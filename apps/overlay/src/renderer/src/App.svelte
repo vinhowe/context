@@ -1,0 +1,229 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { EditorView } from "@codemirror/view";
+  import { createEditor, enterInsert } from "$lib/editor";
+  import { SessionStore } from "$lib/sessions.svelte";
+  import { parseDiff, type DiffLine } from "$lib/diff";
+  import { summarizeCommand } from "$lib/tools";
+  import { renderMarkdown, proseClass } from "$lib/md";
+  import { ACTION_MARKERS } from "@note-agent/shared";
+
+  // Hide OPEN:/PROPOSE_CREATE: marker lines from the displayed agent prose.
+  const cleanAgent = (t: string) =>
+    t.replace(ACTION_MARKERS.line, "").replace(/\n{3,}/g, "\n\n").trim();
+
+  const store = new SessionStore();
+  const active = $derived(store.active);
+
+  let editorEl: HTMLDivElement;
+  let shellEl: HTMLDivElement;
+  let transcriptEl: HTMLDivElement | undefined;
+  let view: EditorView | undefined;
+  let isEmpty = $state(true);
+
+  function reportHeight() {
+    requestAnimationFrame(() => {
+      const h = Math.min(shellEl.getBoundingClientRect().height, 520);
+      window.noteAgent.resize(h);
+    });
+  }
+  function scrollBottom() {
+    requestAnimationFrame(() => {
+      if (transcriptEl) transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    });
+  }
+  function focusEditor() {
+    view?.focus();
+    if (view) enterInsert(view);
+  }
+
+  function submit(text: string) {
+    if (store.activeId) {
+      window.noteAgent.followUp(store.activeId, text);
+    } else {
+      store.pendingNew = true;
+      window.noteAgent.submit(text);
+    }
+    view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
+    isEmpty = true;
+  }
+
+  /** Empty ⌘⏎ confirms a pending action (create the proposed note). */
+  function emptySubmit() {
+    const a = store.active;
+    if (a?.pendingAction) window.noteAgent.confirmAction(a.id);
+  }
+
+  /** Scrub session history. delta +1 = older, -1 = newer (past newest = compose). */
+  function scrub(delta: number) {
+    const n = store.order.length;
+    if (n === 0) return;
+    const idxFromEnd = store.activeId ? n - 1 - store.order.indexOf(store.activeId) : -1;
+    const next = Math.max(-1, Math.min(idxFromEnd + delta, n - 1));
+    store.activeId = next === -1 ? null : (store.order[n - 1 - next] ?? null);
+    focusEditor();
+    reportHeight();
+    scrollBottom();
+  }
+
+  // Position of the active session, newest = 1.
+  const histPos = $derived(active ? store.order.length - store.order.indexOf(active.id) : 0);
+
+  onMount(() => {
+    // Dev affordance: lets CDP focus a session for screenshot verification.
+    (window as unknown as { __noteAgentStore?: SessionStore }).__noteAgentStore = store;
+
+    view = createEditor(editorEl, {
+      onSubmit: submit,
+      onClose: () => window.noteAgent.hide(),
+      onChange: () => {
+        isEmpty = view!.state.doc.length === 0;
+        reportHeight();
+      },
+      onHistoryPrev: () => scrub(1),
+      onHistoryNext: () => scrub(-1),
+      onEmptySubmit: emptySubmit,
+    });
+
+    window.noteAgent.onServerMessage((msg) => {
+      store.apply(msg);
+      reportHeight();
+      scrollBottom();
+    });
+    window.noteAgent.onShowCompose(() => {
+      store.activeId = null;
+      focusEditor();
+      reportHeight();
+    });
+    window.noteAgent.onFocusSession((runId) => {
+      store.activeId = runId;
+      focusEditor();
+      reportHeight();
+      scrollBottom();
+    });
+    window.noteAgent.onShown(() => {
+      focusEditor();
+      reportHeight();
+    });
+
+    view.focus();
+    reportHeight();
+    return () => view?.destroy();
+  });
+
+  // Grow/scroll as the active transcript changes.
+  $effect(() => {
+    active?.events.length;
+    active?.status;
+    reportHeight();
+    scrollBottom();
+  });
+
+  const noteName = (p: string) => p.split("/").pop() ?? p;
+  const statusDot = (s: string) =>
+    s === "running" ? "bg-amber-400" : s === "error" ? "bg-red-400" : s === "done" ? "bg-emerald-400" : "bg-neutral-500";
+  const diffClass = (t: DiffLine["type"]) =>
+    t === "add"
+      ? "bg-emerald-500/10 text-emerald-300"
+      : t === "del"
+        ? "bg-red-500/10 text-red-300"
+        : t === "meta"
+          ? "text-neutral-600"
+          : "text-neutral-400";
+</script>
+
+<!-- Tint fills the whole window (covers any rounding gap); inner shell is measured for sizing. -->
+<div class="min-h-screen w-screen bg-black/45 font-sans">
+  <div bind:this={shellEl} class="flex max-h-[520px] flex-col">
+    {#if active}
+    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px]">
+      <div class="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
+        <span class="h-1.5 w-1.5 rounded-full {statusDot(active.status)}"></span>
+        <span class="text-neutral-400">{noteName(active.notePath)}</span>
+        <span>· {active.status}</span>
+        <span class="ml-auto tabular-nums text-neutral-600">{histPos} / {store.order.length}</span>
+      </div>
+
+      {#each active.events as e, i (i)}
+        {#if e.kind === "user_message"}
+          <div class="mb-1 mt-3 font-medium text-neutral-100">{e.text}</div>
+        {:else if e.kind === "agent_message"}
+          {#if cleanAgent(e.text ?? "")}
+            <div class="mb-1 text-neutral-300 {proseClass}">{@html renderMarkdown(cleanAgent(e.text ?? ""))}</div>
+          {/if}
+        {:else if e.kind === "command"}
+          {#if e.phase !== "started"}
+            <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
+              <span class="text-neutral-600">⎯</span>
+              <span class="truncate">{summarizeCommand(e.command ?? [])}</span>
+            </div>
+          {/if}
+        {:else if e.kind === "file_change"}
+          <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
+            <span class="text-neutral-600">✎</span>
+            <span>edit {(e.paths ?? []).join(", ")}</span>
+          </div>
+        {:else if e.kind === "diff"}
+          <div class="my-1.5 overflow-hidden rounded-md border border-white/10">
+            {#each parseDiff(e.text ?? "") as dl}
+              <div class="whitespace-pre-wrap px-2 py-px text-[12px] leading-snug {diffClass(dl.type)}">{dl.text}</div>
+            {/each}
+          </div>
+        {:else if e.kind === "info"}
+          <div class="mb-0.5 text-[12px] text-neutral-500">{e.text}</div>
+        {/if}
+      {/each}
+
+      {#if active.status === "running"}
+        <div class="mt-1 animate-pulse text-neutral-500">working…</div>
+      {/if}
+      {#if active.error}
+        <div class="mt-1 text-red-400">{active.error}</div>
+      {/if}
+
+      {#if active.pendingAction}
+        <div class="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3">
+          {#if active.pendingAction.kind === "create_note"}
+            <div class="text-[13px] text-neutral-100">
+              Create <span class="font-semibold">{active.pendingAction.path}</span>
+            </div>
+            <div class="text-[12px] text-neutral-400">“{active.pendingAction.title}”</div>
+          {:else if active.pendingAction.kind === "move_note"}
+            <div class="text-[13px] text-neutral-100">Move</div>
+            <div class="text-[12px] text-neutral-400">
+              <span class="text-neutral-300">{active.pendingAction.from}</span>
+              → <span class="font-semibold text-neutral-200">{active.pendingAction.to}</span>
+            </div>
+          {/if}
+          <div class="mt-2 flex items-center gap-3">
+            <button
+              onclick={() => window.noteAgent.confirmAction(active!.id)}
+              class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white [-webkit-app-region:no-drag]"
+            >
+              {active.pendingAction.kind === "move_note" ? "Move & open" : "Create & open"}
+            </button>
+            <span class="text-[11px] text-neutral-500">⌘⏎ to confirm · type to adjust</span>
+          </div>
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  <div
+    class="flex items-start gap-3 px-4 py-2.5 [-webkit-app-region:drag] {active ? 'border-t border-white/10' : ''}"
+  >
+    <div class="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-emerald-400/90"></div>
+    <div class="relative min-w-0 flex-1 [-webkit-app-region:no-drag]">
+      {#if isEmpty}
+        <div
+          class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none gap-3 text-[15px] leading-[1.55] text-neutral-300"
+        >
+          <span>{active ? "Reply to continue…" : "Command…"}</span>
+          <span class="text-neutral-400">⌘⏎ {active ? "· " : "send · "}⌘↑ history · ⇧⎋ close</span>
+        </div>
+      {/if}
+      <div bind:this={editorEl} class="relative z-10"></div>
+    </div>
+  </div>
+  </div>
+</div>

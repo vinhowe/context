@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+/* Only the transparent-window base; all component styling is Tailwind utilities. */
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}

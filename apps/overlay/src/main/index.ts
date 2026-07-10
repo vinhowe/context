@@ -1,0 +1,380 @@
+import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, Notification, screen, shell } from "electron";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
+import type { NoteTarget, RunRecord } from "@note-agent/shared";
+import { ServerConnection } from "./server-connection.js";
+import { VAULT_NAME, todayFile } from "./config.js";
+
+const __dirname = fileURLToPath(new URL(".", import.meta.url));
+
+// Remote debugging (CDP) for headless GUI inspection over an SSH tunnel.
+// Enable with NOTE_AGENT_DEBUG=1; port overridable via NOTE_AGENT_DEBUG_PORT.
+if (process.env.NOTE_AGENT_DEBUG) {
+  app.commandLine.appendSwitch("remote-debugging-port", process.env.NOTE_AGENT_DEBUG_PORT ?? "9222");
+  app.commandLine.appendSwitch("remote-allow-origins", "*");
+}
+
+const OVERLAY_WIDTH = 640;
+const OVERLAY_MIN_HEIGHT = 38;
+
+let overlay: BrowserWindow | null = null;
+const server = new ServerConnection();
+
+function createOverlay(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: OVERLAY_WIDTH,
+    height: OVERLAY_MIN_HEIGHT,
+    show: false,
+    frame: false,
+    // Native macOS glass: the window IS the frosted pill (rounded + vibrancy),
+    // web layer transparent on top. `transparent:false` is required for native
+    // rounded corners + vibrancy to render together.
+    transparent: false,
+    vibrancy: "hud",
+    visualEffectState: "active",
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    hasShadow: true,
+    roundedCorners: true,
+    fullscreenable: false,
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.mjs"),
+      sandbox: false,
+    },
+  });
+
+  win.setBackgroundColor("#00000000");
+
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+  // ⌘⌥I toggles a floating (detached) DevTools window when the overlay is focused.
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+    // Shift+Escape backgrounds the overlay from anywhere in the window (not just the editor).
+    if (input.shift && input.code === "Escape") {
+      hideOverlay();
+      event.preventDefault();
+      return;
+    }
+    const mod = process.platform === "darwin" ? input.meta : input.control;
+    // Match on physical key: Option+i is a dead key on macOS so input.key isn't "i".
+    if (mod && input.alt && input.code === "KeyI") {
+      if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
+      else win.webContents.openDevTools({ mode: "detach" });
+      event.preventDefault();
+    }
+  });
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  } else {
+    win.loadFile(join(__dirname, "../renderer/index.html"));
+  }
+
+  // Stays on top and open until dismissed (⇧⎋) or toggled (⌥Space) — no hide-on-blur.
+  return win;
+}
+
+function positionOverlay(win: BrowserWindow): void {
+  const cursor = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(cursor);
+  const { x, y, width } = display.workArea;
+  const bounds = win.getBounds();
+  win.setPosition(
+    Math.round(x + (width - bounds.width) / 2),
+    Math.round(y + display.workArea.height * 0.22),
+  );
+}
+
+function showOverlay(): void {
+  if (!overlay) overlay = createOverlay();
+  positionOverlay(overlay);
+  overlay.show();
+  overlay.focus();
+}
+
+/** Summon a fresh compose (Opt+Space) — a new session on next submit. */
+function showCompose(): void {
+  showOverlay();
+  overlay!.webContents.send("show-compose");
+}
+
+/** Summon focused on a specific session (notification click). */
+function showSession(runId: string): void {
+  showOverlay();
+  overlay!.webContents.send("focus-session", runId);
+}
+
+function hideOverlay(): void {
+  overlay?.hide();
+  // Return keyboard focus to the previously active app.
+  if (process.platform === "darwin") app.hide();
+}
+
+function toggleOverlay(): void {
+  if (overlay?.isVisible()) hideOverlay();
+  else showCompose();
+}
+
+/** Background the overlay (like ⇧⎋) and open today's daily note in the Obsidian app. */
+function openDailyNote(): void {
+  if (overlay?.isVisible()) hideOverlay();
+  openInObsidian(todayFile());
+}
+
+function openInObsidian(fileNoExt: string): void {
+  const url = `obsidian://open?vault=${encodeURIComponent(VAULT_NAME)}&file=${encodeURIComponent(fileNoExt)}`;
+  void shell.openExternal(url);
+}
+
+/** Find the local path of the Obsidian vault from Obsidian's own config (photon). */
+let cachedVaultPath: string | null = null;
+async function resolveVaultPath(): Promise<string | null> {
+  if (cachedVaultPath) return cachedVaultPath;
+  try {
+    const cfgPath = join(homedir(), "Library", "Application Support", "obsidian", "obsidian.json");
+    const cfg = JSON.parse(await readFile(cfgPath, "utf8")) as { vaults?: Record<string, { path?: string }> };
+    for (const v of Object.values(cfg.vaults ?? {})) {
+      if (v.path && v.path.split("/").pop() === VAULT_NAME) {
+        cachedVaultPath = v.path;
+        return v.path;
+      }
+    }
+  } catch {
+    /* config unreadable — fall back to open-only */
+  }
+  return null;
+}
+
+/** Ensure a note exists locally (on photon) so opening it beats sync latency, then open. */
+async function openNote(msg: { path: string; create?: boolean; title?: string }): Promise<void> {
+  const rel = msg.path.endsWith(".md") ? msg.path : `${msg.path}.md`;
+  if (msg.create) {
+    const vault = await resolveVaultPath();
+    if (vault) {
+      const abs = join(vault, rel);
+      try {
+        await mkdir(dirname(abs), { recursive: true });
+        await access(abs).catch(async () => {
+          await writeFile(abs, `# ${msg.title ?? rel.replace(/\.md$/, "")}\n`, "utf8");
+        });
+      } catch {
+        /* ignore; open may still work once synced */
+      }
+    }
+    // Give Obsidian's file watcher a beat to index the new file before opening.
+    setTimeout(() => openInObsidian(rel.replace(/\.md$/, "")), 400);
+  } else {
+    openInObsidian(rel.replace(/\.md$/, ""));
+  }
+}
+
+/** Move a note locally (on photon) so Obsidian sees it at its new path, then open it. */
+async function moveNoteAndOpen(msg: { from: string; to: string }): Promise<void> {
+  const from = msg.from.endsWith(".md") ? msg.from : `${msg.from}.md`;
+  const to = msg.to.endsWith(".md") ? msg.to : `${msg.to}.md`;
+  const vault = await resolveVaultPath();
+  if (vault) {
+    try {
+      const fromAbs = join(vault, from);
+      const toAbs = join(vault, to);
+      await mkdir(dirname(toAbs), { recursive: true });
+      const srcExists = await access(fromAbs).then(() => true).catch(() => false);
+      const dstExists = await access(toAbs).then(() => true).catch(() => false);
+      if (srcExists && !dstExists) await rename(fromAbs, toAbs);
+    } catch {
+      /* ignore; sync will reconcile */
+    }
+  }
+  setTimeout(() => openInObsidian(to.replace(/\.md$/, "")), 400);
+}
+
+// ---- notifications ------------------------------------------------------
+
+let activeNotification: Notification | null = null;
+const runStatus = new Map<string, string>();
+const runInfo = new Map<string, { note: string; request: string; edited: boolean }>();
+
+interface NotifyOpts {
+  title: string;
+  body: string;
+  runId?: string;
+  /** Show a native reply field that continues the session's thread. */
+  reply?: boolean;
+}
+
+function notify(opts: NotifyOpts): void {
+  if (!Notification.isSupported()) return;
+  // Only surface notifications when the overlay is backgrounded — if it's up
+  // front, you're already watching the run live.
+  if (overlay?.isVisible()) return;
+  activeNotification?.close();
+  const n = new Notification({
+    title: opts.title,
+    body: opts.body,
+    silent: true,
+    hasReply: opts.reply ?? false,
+    replyPlaceholder: "Reply to continue…",
+    actions: opts.runId ? [{ type: "button", text: "Revert" }] : [],
+  });
+  const runId = opts.runId;
+  if (runId) {
+    n.on("click", () => showSession(runId));
+    n.on("reply", (_e, text) => {
+      if (text?.trim()) server.send({ type: "followUp", runId, text });
+    });
+    n.on("action", (_e, index) => {
+      if (index === 0) server.send({ type: "revert", runId });
+    });
+  }
+  n.show();
+  activeNotification = n;
+}
+
+function runningCount(): number {
+  let c = 0;
+  for (const s of runStatus.values()) if (s === "running") c++;
+  return c;
+}
+
+/** Procedural +adds/−dels from a unified patch. */
+function diffCounts(run: RunRecord): { add: number; del: number } {
+  let add = 0;
+  let del = 0;
+  for (const line of (run.diff ?? "").split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) add++;
+    else if (line.startsWith("-") && !line.startsWith("---")) del++;
+  }
+  return { add, del };
+}
+
+function runChanged(run: RunRecord): boolean {
+  const { add, del } = diffCounts(run);
+  return add > 0 || del > 0;
+}
+
+/** Notification body: for edits, diff stat + summary; for answers, just the reply. */
+function doneBody(run: RunRecord): string {
+  const summary = (run.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 180);
+  if (!runChanged(run)) return summary || "done";
+  const { add, del } = diffCounts(run);
+  const stat = `+${add} −${del}`;
+  return summary ? `${stat} · ${summary}` : stat;
+}
+
+// ---- ipc ----------------------------------------------------------------
+
+ipcMain.on("overlay:resize", (_e, height: number) => {
+  if (!overlay) return;
+  const h = Math.max(OVERLAY_MIN_HEIGHT, Math.ceil(height));
+  const [w] = overlay.getSize();
+  overlay.setSize(w, h);
+});
+
+ipcMain.on("overlay:hide", () => hideOverlay());
+
+ipcMain.on("capture:submit", (_e, payload: { text: string; target?: NoteTarget }) => {
+  // Don't hide — the overlay expands into the live session view.
+  server.send({ type: "submit", text: payload.text, target: payload.target });
+});
+
+ipcMain.on("capture:followup", (_e, payload: { runId: string; text: string }) => {
+  server.send({ type: "followUp", runId: payload.runId, text: payload.text });
+});
+
+ipcMain.on("capture:confirm", (_e, payload: { runId: string }) => {
+  server.send({ type: "confirmAction", runId: payload.runId });
+});
+
+ipcMain.on("capture:retry", (_e, payload: { runId: string; feedback: string }) => {
+  server.send({ type: "retry", runId: payload.runId, feedback: payload.feedback });
+});
+
+// ---- lifecycle ----------------------------------------------------------
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.whenReady().then(() => {
+    if (process.platform === "darwin") app.setActivationPolicy("accessory");
+    // Force the dark vibrancy variant so the pill reads on light backgrounds.
+    nativeTheme.themeSource = "dark";
+
+    server.on((msg) => {
+      switch (msg.type) {
+        case "run.started": {
+          runStatus.set(msg.run.id, "running");
+          const request = msg.run.turns[msg.run.turns.length - 1]?.text ?? "";
+          runInfo.set(msg.run.id, { note: basename(msg.run.notePath), request, edited: false });
+          const n = runningCount();
+          // Neutral until it actually edits — it may just be answering a question.
+          notify({ title: "Working…", body: n > 1 ? `${n} running…` : request || "…", runId: msg.run.id });
+          break;
+        }
+        case "run.event": {
+          // The moment it actually edits a note, name it.
+          if (msg.event.kind === "file_change") {
+            const info = runInfo.get(msg.runId);
+            if (info && !info.edited) {
+              info.edited = true;
+              const note = msg.event.paths?.[0] ?? info.note;
+              notify({ title: `Editing ${note}…`, body: info.request || note, runId: msg.runId });
+            }
+          }
+          break;
+        }
+        case "run.updated": {
+          runStatus.set(msg.run.id, msg.run.status);
+          if (msg.run.status === "done") {
+            const n = runningCount();
+            const tail = n > 0 ? ` · ${n} still working` : "";
+            const title = runChanged(msg.run) ? "Note updated" : "Answered";
+            notify({ title, body: doneBody(msg.run) + tail, runId: msg.run.id, reply: true });
+          } else if (msg.run.status === "error") {
+            notify({ title: "Edit failed", body: msg.run.error ?? "unknown error", runId: msg.run.id });
+          }
+          break;
+        }
+        case "run.error":
+          notify({ title: "Edit failed", body: msg.message, runId: msg.runId });
+          break;
+        case "open_note":
+          void openNote(msg);
+          break;
+        case "move_note":
+          void moveNoteAndOpen(msg);
+          break;
+      }
+      // Forward everything to any open renderer windows.
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send("server:message", msg);
+    });
+    server.connect();
+
+    globalShortcut.register("Alt+Space", toggleOverlay);
+    globalShortcut.register("Alt+Shift+Space", openDailyNote);
+    overlay = createOverlay();
+
+    // In debug mode, show immediately so CDP can inspect it without a keypress.
+    if (process.env.NOTE_AGENT_DEBUG) {
+      overlay.once("ready-to-show", () => showCompose());
+    }
+  });
+
+  app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
+    server.dispose();
+  });
+
+  // Overlay app: no windows in dock; don't quit on all-closed.
+  app.on("window-all-closed", () => {});
+}
+
+function basename(p: string): string {
+  return p.split("/").pop() ?? p;
+}

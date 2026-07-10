@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+build/
+*.tsbuildinfo
+/apps/overlay/release/
+
+# Local runtime state (run records, note baselines) — never commit
+/server/.data/
+
+# Logs
+*.log
+
+# OS / editor cruft
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/

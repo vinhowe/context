@@ -1,0 +1,45 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { NoteTarget, ServerMessage } from "@note-agent/shared";
+
+const api = {
+  /** Ask main to resize the overlay window. */
+  resize(height: number): void {
+    ipcRenderer.send("overlay:resize", height);
+  },
+  /** Hide the overlay (background it) and return focus to the previous app. */
+  hide(): void {
+    ipcRenderer.send("overlay:hide");
+  },
+  /** Fire a new session (new thread). Defaults to today's daily note. */
+  submit(text: string, target?: NoteTarget): void {
+    ipcRenderer.send("capture:submit", { text, target });
+  },
+  /** Continue a session (same thread), additively. */
+  followUp(runId: string, text: string): void {
+    ipcRenderer.send("capture:followup", { runId, text });
+  },
+  /** Confirm a run's pending action (create the proposed note). */
+  confirmAction(runId: string): void {
+    ipcRenderer.send("capture:confirm", { runId });
+  },
+  /** Reset the note to the run's baseline and redo with feedback. */
+  retry(runId: string, feedback: string): void {
+    ipcRenderer.send("capture:retry", { runId, feedback });
+  },
+  /** Fired when the overlay is summoned fresh (Opt+Space) — show compose. */
+  onShowCompose(cb: () => void): void {
+    ipcRenderer.on("show-compose", () => cb());
+  },
+  /** Fired when a notification is clicked — focus that session. */
+  onFocusSession(cb: (runId: string) => void): void {
+    ipcRenderer.on("focus-session", (_e, runId: string) => cb(runId));
+  },
+  /** Stream of server messages (run lifecycle + events). */
+  onServerMessage(cb: (msg: ServerMessage) => void): void {
+    ipcRenderer.on("server:message", (_e, msg: ServerMessage) => cb(msg));
+  },
+};
+
+contextBridge.exposeInMainWorld("noteAgent", api);
+
+export type NoteAgentApi = typeof api;

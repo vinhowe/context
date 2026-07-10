@@ -1,0 +1,166 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { createInterface } from "node:readline";
+import type { RunEvent, TokenUsage } from "@note-agent/shared";
+import { config } from "./config.js";
+
+export interface CodexRunOptions {
+  /** Working root for the agent (vault dir, or repo root for NOTES.md edits). */
+  workingDir: string;
+  prompt: string;
+  /** Resume this Codex thread instead of starting fresh (cache-friendly retry). */
+  resumeThreadId?: string | null;
+  images?: { name: string; dataBase64: string }[];
+  onEvent: (event: RunEvent) => void;
+  signal?: AbortSignal;
+}
+
+export interface CodexRunResult {
+  threadId: string | null;
+  usage: TokenUsage | null;
+  summary: string | null; // last agent_message
+  exitCode: number;
+}
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+/**
+ * Drive `codex exec [resume] --json` and normalize its JSONL event stream.
+ * Sandbox mode / approval policy come from the isolated CODEX_HOME config.toml.
+ */
+export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
+  const { workingDir, prompt, resumeThreadId, onEvent, signal } = opts;
+
+  // Stage any pasted images to temp files and attach with -i.
+  let imageDir: string | null = null;
+  const imageArgs: string[] = [];
+  if (opts.images?.length) {
+    imageDir = await mkdtemp(join(tmpdir(), "note-agent-img-"));
+    for (const img of opts.images) {
+      const p = join(imageDir, sanitize(img.name));
+      await writeFile(p, Buffer.from(img.dataBase64, "base64"));
+      imageArgs.push("-i", p);
+    }
+  }
+
+  // `exec resume` doesn't accept -C; working dir comes from the process cwd (set below).
+  const commonArgs = ["--json", "--skip-git-repo-check", ...imageArgs];
+  const args = resumeThreadId
+    ? ["exec", "resume", resumeThreadId, ...commonArgs, prompt]
+    : ["exec", ...commonArgs, "-C", workingDir, prompt];
+
+  const child = spawn("codex", args, {
+    cwd: workingDir,
+    env: { ...process.env, CODEX_HOME: config.codexHome },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
+
+  let threadId: string | null = resumeThreadId ?? null;
+  let usage: TokenUsage | null = null;
+  let summary: string | null = null;
+  let stderr = "";
+  child.stderr.on("data", (d) => (stderr += d.toString()));
+
+  const rl = createInterface({ input: child.stdout });
+  rl.on("line", (line) => {
+    line = line.trim();
+    if (!line) return;
+    let e: any;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      return; // non-JSON banner lines
+    }
+    switch (e.type) {
+      case "thread.started":
+        if (e.thread_id) threadId = e.thread_id;
+        break;
+      case "turn.completed":
+        if (e.usage) {
+          usage = {
+            inputTokens: e.usage.input_tokens ?? 0,
+            cachedInputTokens: e.usage.cached_input_tokens ?? 0,
+            outputTokens: e.usage.output_tokens ?? 0,
+            reasoningOutputTokens: e.usage.reasoning_output_tokens ?? 0,
+          };
+        }
+        break;
+      case "item.started":
+      case "item.completed": {
+        const it = e.item;
+        if (!it) break;
+        const phase = e.type === "item.started" ? "started" : "completed";
+        switch (it.type) {
+          case "agent_message":
+            if (phase === "completed" && it.text) {
+              summary = it.text;
+              onEvent({ at: now(), id: it.id, kind: "agent_message", text: it.text });
+            }
+            break;
+          case "command_execution":
+            onEvent({
+              at: now(),
+              id: it.id,
+              phase,
+              kind: "command",
+              command: Array.isArray(it.command) ? it.command : splitCmd(it.command),
+              exitCode: it.exit_code,
+              output: truncate(it.aggregated_output, 4000),
+              status: it.status,
+            });
+            break;
+          case "file_change":
+            if (phase === "completed") {
+              onEvent({
+                at: now(),
+                id: it.id,
+                kind: "file_change",
+                paths: (it.changes ?? []).map((c: any) => relToVault(c.path, workingDir)),
+                status: it.status,
+              });
+            }
+            break;
+          case "reasoning":
+            if (phase === "completed" && it.text) {
+              onEvent({ at: now(), id: it.id, kind: "reasoning", text: it.text });
+            }
+            break;
+        }
+        break;
+      }
+    }
+  });
+
+  const exitCode: number = await new Promise((resolve) => {
+    child.on("close", (code) => resolve(code ?? 0));
+  });
+
+  if (imageDir) await rm(imageDir, { recursive: true, force: true });
+
+  if (exitCode !== 0 && stderr) {
+    onEvent({ at: now(), kind: "info", text: `codex exited ${exitCode}: ${stderr.slice(0, 500)}` });
+  }
+
+  return { threadId, usage, summary, exitCode };
+}
+
+function sanitize(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_") || "image";
+}
+function splitCmd(s: unknown): string[] {
+  return typeof s === "string" ? s.split(/\s+/) : [];
+}
+function truncate(s: unknown, n: number): string | undefined {
+  if (typeof s !== "string") return undefined;
+  return s.length > n ? s.slice(0, n) + "\n…(truncated)" : s;
+}
+function relToVault(p: string, workingDir: string): string {
+  const r = relative(workingDir, p);
+  return r.startsWith("..") ? p : r;
+}
