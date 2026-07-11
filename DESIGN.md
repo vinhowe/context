@@ -1,150 +1,353 @@
 # note-agent — design
 
-The steering document for the whole system. Every build decision should trace to
-something here; when a build strains an invariant, change this doc first, deliberately.
+The canonical model. Every build decision should trace here; when a build strains an
+invariant, change this doc first, deliberately. Companion: `TESTCASES.md` (the living
+suite the design is checked against) and `NOTES.md` (agent-facing editing policy).
+
+---
 
 ## North star
 
-Externalization, not productivity. A trustworthy external substrate for the contents of
-a mind — attention, commitments, direction, thinking — where an AI absorbs the parsing
-cost so the substrate stays human-shaped. The product is *felt alignment* (the path from
-intention to now being visible); productivity is a side effect. Ultimate control and
-steerability by the user is non-negotiable.
+Externalization, not productivity. A trustworthy external substrate for the contents of a
+mind — attention, commitments, direction, thinking — where an LLM absorbs the parsing cost
+so the substrate stays human-shaped. Built on the user's Obsidian vault (plain markdown,
+synced). The product is **felt alignment** — the visible path from high-level intentions to
+what you're doing right now; productivity is a side effect. The user's ultimate control is
+non-negotiable.
 
-The transport is Obsidian Sync. Everything is plain markdown in the vault. Obsidian keeps
-~1 month of version history — the outer safety net beneath everything below.
+The system we're building toward: an **ambient, reorganizable tool with little-to-no
+precommitment but high expressivity, whose primitives lead by design into virtuous cycles.**
+You speak to it in one line; it maintains your externalized mind; it reaches back on rhythms
+you authored, through sessions it starts on your behalf. It starts nearly empty and becomes
+the exact shape of the arrangements you've found useful — because every arrangement is prose
+you affirmed and can rewrite, and real software is compiled underneath only for the parts you
+proved you use.
 
-## The two axes (the core cut)
+---
 
-State lives on two axes that must never feed on each other:
+## The four primitives
 
-- **Time-indexed — the daily note.** "What happened on the 8th." Append-only, freeform,
-  chronological. A human journal. The *event tape*, not a database.
-- **Topic-indexed — app stores.** `habits.md`, `intentions/`, `inbox.md`. "How's my gym
-  habit." Each app's own file(s); the source of truth for that app.
+The framework is almost embarrassingly small. Everything a user would call a feature
+(habit tracker, seeder, inbox, spaced-rep, morning ritual) is a page of **prose**. The
+framework never learns a use case.
 
-The cardinal error we refuse: making topic-state a **read-time scrape of the time-log**
-(e.g. "the habit tracker = everything under `# Important` in every daily note"). That is
-fragile, slow, and silently breaks when prose drifts. Instead: **route at write-time,
-never re-derive at read-time.**
+**The razor for "is this a primitive":** (a) generic name, not a domain noun — `note`,
+`trigger`, `run`, `channel` yes; `seeder`, `habit`, `inbox`, `router` no; (b) earns its place
+by serving cases it was not designed for; (c) can't be pushed into prose. Operational
+definition of overfitting: **logic in code that could have been prose.**
 
-## Primitives
+### 1. Note
 
-Five, and every feature is a recombination of them:
+A markdown file + frontmatter in the vault. The agent's verbs are deliberately poorer than
+the human's: **read, append, seed (create new), minimal-edit, link** — never rewrite history,
+never delete. The human has all verbs. Sacredness binds the agent only.
 
-1. **Overlay (capture).** The single always-on input surface. You fire text (or images);
-   it goes somewhere useful. Zero-friction, warranted by the act of typing.
-2. **Router.** A write-time, app-aware clerk. Classifies each input and dispatches it to
-   the owning store(s). This is the "queue/bus" — one input fans out to many stores.
-   **The keystone.** More important than any individual app.
-3. **Steering docs.** Editable prose policies a clerk reads before acting. `NOTES.md`
-   (how to edit notes), the day-template doc (how to seed a day), routing rules. One
-   mechanism, many instances. Human-owned; the agent obeys them.
-4. **Stores.** Topic-axis source-of-truth files. Structured enough for cheap software
-   parsing; still human-editable (see File taxonomy).
-5. **Projections.** Summonable views over a store (`/habits` bubbles, a tab), regenerated
-   on demand, never themselves the source of truth. Disposable by construction.
+Everything else DESIGN once called a primitive is a *role a note plays* under a prose
+convention: a **store** is a note whose spec's prose defines a light grammar for it; a
+**steering doc** is a note injected into runs as policy; a **spec** is a note declaring
+triggers + behavior; a **projection** is a note a run regenerates (provenance-stamped,
+backlinks not copies). None are framework kinds.
 
-Plus one connective tissue:
+### 2. Trigger
 
-- **Reconciler.** When a human edits a store/projection off-grammar, the mechanical parser
-  fails on that region and the reconciler (AI, slow path) translates the edit back into
-  store events — or surfaces it as an unsorted capture. Human edits are never a parse error.
+The entire scheduling system is **one frontmatter key + one flag**:
 
-## Invariants
+- `wake: <timestamp>` on any note — a dumb scheduler indexes vault frontmatter; when a note's
+  wake passes, it starts a run focused on that note. Many notes carry their own wake.
+- `input: true` on **exactly one** note (the router) — anything typed into the command bar
+  starts a run focused on that note. Singleton (two = a lint error). *(Design concept; today
+  the router is a fixed server prompt. `input:` is how the routing prose moves into an
+  editable note later. `input: true` vs a known `router.md` filename is a toss-up — kept as
+  frontmatter only to avoid a second "magic path" mechanism alongside the wake scan.)*
 
-- **Church and state.** Alignment/capture (freeform, unjudged) is separate from any
-  enforcement. The two axes carry this: the **time axis stays pure freeform**; the
-  **topic axis** may carry light structure because it is the app's machine-facing state.
-  A one-way valve only: enforcement may read alignment; alignment never depends on it.
-- **Warrant.** Every agent action traces to something the user wrote. No self-originated
-  nagging, no unsolicited judgment, no choosing its own moment to interrupt.
-- **Appends sacred (for the agent).** The agent never rewrites history: it seeds new
-  files, appends, and makes minimal edits. Reset/retry only when the target is clean.
-- **The user owns everything.** The user may edit or delete anything in Obsidian at any
-  time. The system's job is to *absorb* that, never to resist or restore it. Sacredness
-  binds the agent, not the user.
-- **One source of truth per fact.** A fact lives in exactly one store. The daily note
-  carries **backlinks, not copies** — echoes/pointers, so deleting the echo never
-  destroys the fact.
-- **Legibility is the price of implicitness.** Because routing is agent-driven and
-  invisible, the system always shows *where it filed things* (placement receipts) and
-  makes correction cheap (edit = re-route). Implicit + transparent + revertable is safe;
-  implicit alone is not.
-- **Everything revertable.** Every agent run is a diffable, revertable event under one
-  control surface. Placement receipts are safe precisely because any run can be undone.
-- **Schema minimalism.** Structure appears only where a machine genuinely must parse, and
-  only on the topic axis. Every stored field is a confession you don't trust the reader —
-  prefer improving a steering doc over adding a field.
+Three deliberate exclusions, each a finding:
 
-## The daily note is the first app
+- **No recurrence syntax.** The **LLM is the cadence compiler**: a run reads its own prose
+  ("every 2 days," "3 months later," "growing intervals") and writes the next *concrete*
+  `wake:`. The scheduler only compares timestamps. This makes triggers dynamic for free and
+  lets you edit cadence in plain English.
+- **No condition triggers.** "Did I contradict myself?" is not a trigger; it's a run on a
+  clock that decides. Triggers carry zero logic.
+- **No event/presence trigger forms.** External events enter as data a channel writes; a spec
+  that cares polls on its own wake. A channel adapter may do exactly one deterministic async
+  act: write `wake: now` on a designated note. Presence is a *delivery modifier on
+  notifications*, never an originator of action.
 
-- **spec** = the day-template steering doc ("how to template a day").
-- **store** = yesterday's note.
-- **projection** = today's scaffold, agent-materialized each morning (carry unchecked
-  loose ends and active intentions forward *verbatim*; drop the rest; conservative
-  baseline). New file only — never touch yesterday.
-So the daily note is not special-cased; it is the proof-of-concept for the whole app
-model. (This is why "generate today from yesterday, guided by an editable doc" wins over
-"copy a static template": the latter is a projection with no memory.)
+**Anything may write `wake:`** — a run onto itself (recurrence), onto another note
+(invocation; this replaces any spawn/queue primitive — *appends are the message bus*), a
+channel adapter (external poke), or the human. Runs communicate exclusively by editing notes.
 
-The daily note is also the **universal echo index**: whatever the router dispatches to a
-store *also* leaves a backlink line in today's note, so the note remains a complete
-chronological snapshot of the day.
+**min-wake pattern (prose, not framework):** future-dated items are lines in a store; the
+spec's wake = the earliest due item; on firing the run acts on due items and rewrites both the
+item dates and its own wake. Per-item scheduling is *data*. Six unrelated cases (spaced-rep,
+decision journal, anniversaries, waiting-on, someday/maybe, reading queue) reduce to this.
 
-## File taxonomy — who owns what, and the "generated?" question
+### 3. Run
 
-Three kinds of files. None is ever hard-locked ("do not touch" contradicts user
-ownership). Instead each carries a **legibility marker** so you know what editing it means:
+An LLM transaction: **focus note + assembled instructions + tools → a transcript, a diff, and
+a ledger entry.** Sovereignty is baked into the definition — a run you can't watch and undo is
+the wrong primitive.
 
-1. **Human prose** (daily notes, intention notes, freeform). You own it; the LLM parses it
-   only when needed. No required structure, ever. No marker.
-2. **Stores** (`habits.md`, `inbox.md`). Structured-but-editable. A light, forgiving
-   grammar (checklists, `<!-- HH:MM -->` markers, minimal frontmatter for entity ids) that
-   a **deterministic parser reads on the fast path — no AI roundtrip to render a view.**
-   The agent's writes conform to the grammar (its steering doc defines the format). Your
-   edits are welcome: in-grammar edits parse directly; off-grammar edits trigger the
-   reconciler. Marker: `<!-- note-agent:store <name> — edit freely; off-format edits get reconciled -->`.
-3. **Materialized projections** (a rendered `views/…md`, if one exists). Generated from a
-   store. Editing it is meaningful only as interaction: your edit (e.g. checking a box)
-   is absorbed as a store event via the reconciler; the file is regenerated around it.
-   Marker: `<!-- note-agent:generated view — your edits become <store> events; regenerated on change -->`.
+- **Assembly:** the focus note's prose + standing steering docs + a deterministic **senses
+  preamble** (current time+timezone, the focus note, the ~10 recent-mtime files, live channels,
+  and — once built — semantic-index hits). Recently-edited awareness lives here, as
+  information provisioning, not a feature.
+- **Tools:** vault verbs; **deterministic tools** (grep, count, and — the keystone
+  generalization, §Roadmap — a sandboxed evaluator + structured/frontmatter query); channel
+  sends; the **confirm gate**. The gate is a tool a run *chooses* because its prose said to;
+  supervision is prose-driven, not a framework mode. Gated run parks; reply resumes/re-steers;
+  confirm commits.
+- **Ledger:** every run records trigger, focus note, diff summary, timestamp — queryable by
+  later runs. Not a fifth primitive; *watchable implies recorded.* It is the empirical food for
+  "am I using this?"
+- Bounded, revertable, reply-to-continue, retry. **Agent-initiated:** a wake-fired run creates
+  a session exactly like a user-fired one — its first event is an agent message, surfaced via
+  notification. *A ritual firing is just a session you didn't start.*
 
-So: **no locks; parseability comes from grammar + fallback, not from fencing humans out.**
-The steady state (rendering a view, checking a box) is pure software, zero AI. AI enters
-only to (a) route new freeform input, or (b) reconcile an off-grammar human edit.
+**"LLM writes the program; it never *is* the computer."** Anything numeric, temporal, or
+structured must compile (once) to a deterministic tool call executed verbatim, ideally with an
+assertion the scheduler can check. This is the design's own thesis; today's grep/count stop it
+one tool short (see Roadmap #1).
 
-## What happens when the user deletes things
+### 4. Channel
 
-Deletion is just an extreme manual edit, and it is always legitimate.
+A logic-free conduit across the vault boundary. Ingress: the command bar; external adapters
+that either append fetched data to a feed note or write `wake: now`. Egress: native
+notifications (delivery modifiers: now / when-present; every notification links the spec line
+that warrants it) and vault sync. Channels move bytes and hold no opinions; an adapter may only
+append to or wake *its own* feed note (routing stays in prose).
 
-- **Deleting daily-note content** (a section, or the whole note): safe. Because state lives
-  in topic stores and the daily note holds only backlink echoes, you lose journal text,
-  never data. A deleted `gym ✓ → [[habits#gym]]` line does not un-happen the habit event;
-  the streak survives in `habits.md`. The agent does **not** notice-and-restore (that would
-  be unsolicited judgment). A later capture simply appends to the current, pruned state; the
-  next morning's seeder regenerates regardless.
-- **Deleting store content** (removing a habit, clearing the inbox): this edits truth, so it
-  takes effect — it is your data to prune. Nets beneath you: our per-run baselines and
-  Obsidian's version history. We never fight the edit.
-- **Dirtiness never locks up.** A manual edit only means "the agent won't auto-reset over
-  you." A fresh capture always works (new baseline = current content). No dead ends.
+### Orthogonality
 
-This is the strongest argument *for* the two-axis design: pruning your journal is harmless
-precisely because the journal is an index, not the database.
+Note = state, Trigger = when, Run = act, Channel = boundary. Remove one and a test case dies.
+Add a fifth and the razor rejects it — everything tried (router, queue, reconciler, meta-layer,
+scheduler, ledger, senses) decomposed into prose or into an aspect of these four.
 
-## Build order
+---
 
-1. **Overlay** (capture surface) + the note-agent editing the daily note — the router's
-   degenerate case (one app, no classification). *In progress: server engine done.*
-2. **Router** as a real primitive + first non-trivial app: **inbox** (simple store,
-   exercises routing + receipts + a `/inbox` projection without cadence/payment).
-3. **Habits** (cadence, the $5 rule) once routing + projections are trustworthy.
-4. Later: promotion (draft-then-affirm extraction of recurring capture patterns into new
-   apps); meta-layer for trialing/retiring apps.
+## Composition, and how an utterance becomes a live thing
 
-## Deferred (parked deliberately)
+A **spec** is a note with optional trigger frontmatter, a prose body (what it's for, how to
+behave), an optional store (grammar defined in its own prose), and a log section. Nothing about
+this shape is parsed by the framework — it's culture, held in steering docs and the router's
+drafting habits.
 
-- Model tiering (cheap fast-path for procedural edits vs strong agent for interpretation).
-- Meta-layer: a way to trial new apps and manage their lifecycle as a transient arrangement.
-- Queue/bus generalization beyond the router's first form.
+**Draft-then-affirm.** The human speaks natural prose; the agent structures it (schema,
+cadence, path); the human affirms. The user never writes schema. "shave every 2 days" → a run
+on the router recognizes a recurring reminder, drafts a spec note with a `wake:` it *compiled*
+from your words + minimal prose behavior, and proposes via the confirm gate. You affirm or
+re-steer in plain English. The only machine-facing byte (`wake:`) was written by the agent.
+
+**The router is a composer, not just a dispatcher.** For "I'd like to try time blocking for a
+week," it drafts a small *system*: a spec, a schedule, evidence-logging (because "see how it
+goes" mandates data for the review), an end-of-week review offering keep/adjust/drop, and its
+own teardown. The **trial pattern** (end-date wake + evidence + keep/adjust/drop) is a prose
+template the router reaches for, never framework code.
+
+**Bootstrap.** Install seeds one kernel: the router note with a paragraph of baseline prose
+("thought → daily note; question → answer; recurring practice → draft a spec and confirm"). The
+first spec is born from that seed; the router's dispatch table accretes clauses as repeated
+input shapes prove themselves. The system starts nearly empty and grows into your life from
+inputs.
+
+---
+
+## Invariants (the soul — violating any is failure)
+
+- **Church-and-state.** Unjudged capture is strictly separate from enforcement/judgment specs.
+  One-way valve: enforcement may read capture; capture never depends on it, and enforcement
+  never writes into capture notes.
+- **Appends sacred / past immutable (for the agent).** The human owns and may edit/delete
+  anything; the agent appends, seeds, minimal-edits, never rewrites history.
+- **Sovereignty.** Every agent action is watchable and revertable. (This is also what makes the
+  system testable — see below.)
+- **Warrant.** Every agent action traces to user-written prose. You affirm a *rule* once; its
+  conditional consequences fire pre-authorized; a rule that would spawn a *new standing spec*
+  stays gated.
+- **One source of truth.** Derived surfaces carry backlinks/provenance, not copies.
+- **The LLM absorbs specificity.** Use-case logic lives in prose interpreted at runtime.
+- **Interpret first, compile on evidence** (see below).
+
+---
+
+## Memory (no private store)
+
+There is no private agent memory; the vault *is* the memory, and the agent is stateless between
+runs. Opaque evolving memory would break sovereignty + warrant. Three layers, all notes:
+
+- **Working memory** = the senses preamble, assembled fresh per run. Ephemeral.
+- **Standing instructions** = steering docs (compact policy/preferences, always-read, affirmed).
+  Kept lean — factual knowledge stays in the vault and is *retrieved*, not injected wholesale.
+- **Long-term store** = the vault (facts, entities, history, logs, ledger). Retrieved via
+  recent-mtime + the semantic index (the bridge into working memory).
+
+Learning: *recording* is a free append (receipted); *changing standing behavior* (editing a
+steering doc) is draft-then-affirm. Memory forms legibly, never behind your back. This is the
+Karpathy raw / wiki / schema model: vault = raw immutable source, steering docs = the
+LLM-maintained-human-affirmed wiki, retrieval assembles the rest.
+
+---
+
+## Interpret first, compile on evidence (the JIT principle)
+
+The LLM + four primitives + the widgets on hand are an **interpreter**: every tool runs
+immediately, generally, and *badly*. "Baking in" is a **JIT** — tools that prove *hot* (used
+repeatedly, proven valuable) earn bespoke treatment: a real widget, a deterministic path, a
+tuned spec. Cold tools stay interpreted or retire. The framework never has to be complete.
+
+- **Prose declares intent at full fidelity; the runtime renders at best-effort; baking-in raises
+  the ceiling without touching the prose.** A view-spec says "render my day as a *timeline*";
+  today it degrades to a list, next month the timeline widget ships — *same spec*. A behavior
+  spec runs LLM-shittily today, deterministic-crisply once an evaluator is baked in — *same
+  spec*.
+- **When do we write software? Never speculatively — only to compile a path a trial proved hot.**
+  Makes the system shippable now (ship the interpreter) and self-improving forever.
+- **Hazard:** shitty-first can throw *false negatives* (you abandon a tool because its degraded
+  form was unusable, not worthless). The trial's review must separate "didn't help" from "the
+  jank got in the way"; a promising-but-hobbled trial is exactly the evidence that earns baking-in.
+
+### UI is software, not prose
+
+Behavior is infinitely reorganizable in prose; **UI is code with a floor.** Interface
+decomposes into a small **widget vocabulary** (prose block, list/checklist, table, timeline,
+counter, chart, columns, bubbles, prompt box); a **view-spec** (prose) arranges widgets over a
+note's data, and the **reconciler** turns manipulations (drag a block) back into note edits. A
+genuinely new widget is the UI analog of adding a primitive — rare, deliberate, real
+engineering, demand-driven. The **overlay** is the composable widget host; the vault is the
+substrate; Obsidian renders a subset inline. Open question: the minimal general widget
+vocabulary (the UI twin of the primitive basis).
+
+---
+
+## Testability — unit tests for agents
+
+The design is *unusually* testable, and for a structural reason: **because there is no private
+memory, agent behavior is a pure function of (vault state, input) → (new vault state + channel
+outputs).** The diff a run produces *is* the assertable output. Sovereignty ≈ observability ≈
+testability. Two tiers:
+
+**Tier 1 — deterministic unit tests (fast, every commit).** Nondeterminism is confined to the
+Run, so most of the system is classically testable: scheduler dueness (frontmatter + clock →
+which notes fire), `wake:` validation, min-wake computation, the dead-man scan, rate-limit /
+run-mutex / arm-before-act ordering, the reconciler's mechanical fast-path, diff / revert /
+baseline-sha / dirtiness, `seal:` visibility, the evaluator/query tools, and note-verb invariant
+enforcement (the agent cannot rewrite/delete). The minimalism is what makes this cover so much.
+
+**Tier 2 — behavioral evals (statistical, on change).** A corpus of `(fixture vault state,
+input or wake, asserted properties of the resulting state)`. Deterministic properties assert
+directly ("milk is `[x]` and nothing else changed"; "a spec exists in specs/ with a wake ~2
+days out"); fuzzy properties (did the seeder carry forward *verbatim*? did the answer list the
+right todos?) use an LLM judge against a rubric. Run N times; assert **pass-rate thresholds**,
+not single-pass — evals are statistical, not binary. **`TESTCASES.md` is the corpus.**
+
+- **Specs carry their own examples.** A spec may include prose fixtures ("given yesterday had
+  `- [ ] email advisor`, today carries it forward"); the harness runs them. Testing is
+  prose-composable, human-affirmed, lives next to the spec.
+- **Tests migrate interpreted → compiled.** An eval case for a hot path becomes a deterministic
+  Tier-1 test once its path is baked in. The suite hardens as the system compiles.
+- **The corpus is the drift net.** Behavior lives in prose interpreted by an evolving model; the
+  eval corpus is how we catch silent behavioral drift and *manage* the prose-interpretation bet.
+- **Limits (own them):** statistical not binary (flaky by nature — threshold, don't assert);
+  LLM-judge fallibility (rubrics + spot-checks); cost (evals run on-change, not every commit);
+  never exhaustive (cover the adversarial/important cases, i.e. the battery).
+
+---
+
+## Generalization roadmap (ranked; each a generalization, not a new primitive)
+
+Derived from the adversarial battery (`TESTCASES.md`). None teaches the framework a use case.
+
+1. **Complete Run's deterministic tools** — grep/count → sandboxed evaluator + structured/
+   frontmatter query, with "compile once, execute verbatim, assert." *The keystone:* it converts
+   the design's worst failure class (confident wrong numbers/dates on things that matter — doses,
+   taxes, DST, joins, SM-2 store rewrites) into its best pattern, and makes the "LLM writes the
+   program" invariant true. Highest leverage.
+2. **Semantic index** as a derived, rebuildable, read-only fifth *sense* (feeds the preamble;
+   never writes → sovereignty untouched). Grep is literal; "what have I thought about X" and
+   "where did I put Y" are the two highest-value queries and both die on it.
+3. **Note admits attachments + a generic multimodal read verb** (and its dual: write an image
+   artifact). Closes whiteboard photos, voice memos, annotated PDFs, charts — one verb.
+4. **Actuator channel** — outbound payloads that cross the boundary only on explicit human fire
+   (notification "send it" button; the human is always the irreversible actor). Completes the
+   drafts that die in the vault (the weekly advisor email).
+5. **Notes declare their own exceptions** — `scratch:` regions (agent-rewritable ephemeral
+   state), `seal:` (agent-blind — makes church-and-state true at the transport layer for the
+   therapy journal), `derived-from:`/`derived-at:` (provenance-stamped regenerable caches →
+   legalizes hierarchical summarization/map-reduce), timezone-qualified wakes, batch-confirmed
+   transformations. Invariants stay defaults; the note is where exceptions are declared.
+
+---
+
+## Boundaries (stay out — chasing them corrupts the design)
+
+- **Bidirectional sync with external systems-of-record** (shared calendar, team task manager,
+  bank, GitHub). Feed in, propose out, never mirror. Two-way reconciliation is a distributed-
+  systems engine that shreds one-source-of-truth.
+- **Multi-user / shared state.** A second sovereign breaks every invariant at once. Digests out
+  to people; never people in.
+- **Sub-minute real-time / live gaze.** Belongs to the always-on overlay daemon, which reports
+  *into* the vault via a channel. A vault that ticks is never watchable.
+- **Autonomous irreversible world-acts** (spending money, holding secrets in plaintext). This is
+  where "revertable" becomes a lie; the human stays the irreversible actor.
+
+**Division of labor:** vault = deliberate, append-only, reviewable substrate; overlay =
+live/ephemeral/rich-UI daemon reporting in via channels.
+
+---
+
+## Guardrails (the dumb scheduler earns its keep)
+
+The scheduler is the one component allowed deterministic guardrail code — substrate hygiene, not
+domain logic, so the razor holds:
+
+- **Validate `wake:` at the write tool** (reject non-ISO / >1yr out / far-past) — catches LLM
+  date-compilation errors at the source.
+- **Dead-man scan** — "fired recently per ledger but no future wake and not retired → flag." The
+  only defense against *silent schedule death*, whose failure signature is absence (no diff, no
+  notification, nothing to watch).
+- **Rate-limit + run-mutex** — max N runs/note/hour, one run at a time on the server. Kills
+  cascade loops (A wakes B wakes A) and concurrency lost-updates.
+- **Arm-before-act** — a recurring run writes its next `wake:` *before* doing work, so a crash
+  leaves it scheduled (silent death → harmless re-fire).
+- **Deterministic "next 24h" digest** — wakes are frontmatter, so "what fires soon" is a grep,
+  not a run; also the answer to sovereignty-at-scale.
+- **Sync-race guards** — runs execute only on the server against the canonical copy; ignore
+  conflict-copy filenames; "fired within the last hour per ledger → skip" (double-fire guard).
+- **Store line-format convention** (in `NOTES.md`) — store items are single `- ` lines, dated
+  items lead with an ISO date. The cheapest insurance in the design: without it "no schema"
+  becomes "no exit."
+- **Cheap router tier** — the router run uses a fast/small model, escalating to a strong model
+  only for real work.
+- **Unsupervised ⇒ maximally conservative + always-revertable** — the worst case of an
+  unwatched run is "a diff you catch tomorrow," never a quiet mutation.
+
+---
+
+## Year-two nervous list (with the cheapest thing to do now)
+
+1. **LLM-compiled wakes silently dying** → validate-at-write + dead-man scan + tz in senses.
+2. **Sync clobbering armed wakes / double-fires** → server-single-writer + fired-recently guard +
+   ignore conflict copies.
+3. **Prose stores calcifying into unparseable history** → the line-format convention *now*.
+4. **Sovereignty hollowing into theater at ~20 runs/day** → per-note rate limit + the wake digest
+   + an attention budget in a steering doc.
+5. **Enforcement accretion feeling like surveillance** → constitutional cap on enforcement specs
+   (add one, retire one) + a felt-experience prompt in the meta-review.
+
+---
+
+## Build order / status
+
+**Built:** the vault substrate; the server driving Codex per run (submit / follow-up / retry /
+revert; answer-vs-edit classification; confirmable create/move actions); the overlay command bar
++ session view (transcript, markdown, colored diffs, history scrub) + native rich notifications
+(reply/revert) + Obsidian deep-links; per-note serialization, baseline/dirtiness, durable run
+store.
+
+**Next brick — the scheduler:** `wake:` frontmatter scanning + agent-initiated ping-sessions
+(the notification → click → a chat the agent started, using the UI already built), with the
+guardrails above baked in. This is what turns the system from "responds when I type" into
+"reaches me on rhythms I authored." Then the morning ritual as the first prose spec.
+
+**Then:** the router as an editable `input:` note; Run's evaluator/query tools (roadmap #1); the
+semantic index; the widget-host overlay.

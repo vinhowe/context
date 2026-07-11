@@ -26,3 +26,15 @@ They are a living document — expect them to be refined as the taste sharpens.
 - If my input is ambiguous about *where* it goes, pick the most conservative placement
   (append under a general heading) rather than guessing at deep structure.
 - Never touch any file other than the one you were told to edit.
+
+## Store grammar (the one convention that keeps data escapable)
+When a note is a *store* (a spec's machine-readable state — habit events, spaced-rep items,
+future-dated items), keep it to a line grammar so it stays greppable and future-parseable:
+- **One item per line**, as a `- ` bullet.
+- **Dated items lead with an ISO date** (`- 2026-07-11 gym ✓`), or carry machine fields in a
+  trailing HTML comment (`- capital of X :: Y  <!-- due 2026-07-14 ivl 4d -->`).
+- Machine fields (dates, intervals, counts) are yours to rewrite in place; the human-authored
+  prose of an item is sacred — never reword it.
+- Off-grammar human edits are truth: absorb them into the grammar on the next touch; never
+  "correct" them back.
+This is the cheapest insurance in the design — without it, "no schema" quietly becomes "no exit."
