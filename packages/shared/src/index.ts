@@ -19,7 +19,8 @@ export type RunStatus =
 /** A structural action the agent proposes that needs the user's confirmation. */
 export type PendingAction =
   | { kind: "create_note"; path: string; title: string } // vault-relative path
-  | { kind: "move_note"; from: string; to: string }; // move to a different folder (same name)
+  | { kind: "move_note"; from: string; to: string } // move to a different folder (same name)
+  | { kind: "create_spec"; path: string; content: string; summary: string }; // a scheduled spec
 
 /**
  * A single entry in a session's ordered transcript. The transcript is a flat,
@@ -137,16 +138,3 @@ export type ServerMessage =
    *  clicking opens the session (runId); suggestions become native action buttons. */
   | { type: "notify"; runId: string; body: string; suggestions?: string[] }
   | { type: "runs.list"; runs: RunRecord[] };
-
-/** Shared marker convention: the agent emits these on their own line; server parses,
- *  UI strips them from display. */
-export const ACTION_MARKERS = {
-  open: /^\s*OPEN:\s*(.+?)\s*$/im,
-  create: /^\s*PROPOSE_CREATE:\s*(.+?)\s*\|\s*(.+?)\s*$/im,
-  move: /^\s*PROPOSE_MOVE:\s*(.+?)\s*\|\s*(.+?)\s*$/im,
-  /** All NOTIFY lines (global) — a run emits these to push a message to the user. */
-  notify: /^[ \t]*NOTIFY:[ \t]*(.+?)[ \t]*$/gim,
-  /** SUGGEST: a | b | c — agent-suggested quick replies for the notification's session. */
-  suggest: /^[ \t]*SUGGEST:[ \t]*(.+?)[ \t]*$/im,
-  line: /^\s*(OPEN:|PROPOSE_CREATE:|PROPOSE_MOVE:|NOTIFY:|SUGGEST:).*$/gim,
-} as const;

@@ -13,6 +13,8 @@ export interface CodexRunOptions {
   /** Resume this Codex thread instead of starting fresh (cache-friendly retry). */
   resumeThreadId?: string | null;
   images?: { name: string; dataBase64: string }[];
+  /** Run id — registers the MCP tool bridge for this exec so tool calls are attributed. */
+  runId?: string;
   onEvent: (event: RunEvent) => void;
   signal?: AbortSignal;
 }
@@ -47,8 +49,28 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
     }
   }
 
+  // Register the MCP tool bridge for this run (structured tool calls instead of markers).
+  // `-s danger-full-access` is required, not gratuitous: under read-only/workspace-write,
+  // `codex exec` auto-cancels every MCP tool call ("user cancelled MCP tool call") because
+  // exec has no stdin to answer the approval elicitation, so it reads EOF as a decline.
+  // Only danger-full-access lets the call through. See openai/codex#16685, #24135.
+  // Acceptable here: a personal, trusted background agent whose approval_policy is already
+  // `never` and whose prompts we control.
+  const mcpArgs = opts.runId
+    ? [
+        "-s",
+        "danger-full-access",
+        "-c",
+        `mcp_servers.noteagent.command=${JSON.stringify(config.mcpBridgeCommand)}`,
+        "-c",
+        `mcp_servers.noteagent.args=[${JSON.stringify(config.mcpBridgeScript)}]`,
+        "-c",
+        `mcp_servers.noteagent.env.RUN_ID=${JSON.stringify(opts.runId)}`,
+      ]
+    : [];
+
   // `exec resume` doesn't accept -C; working dir comes from the process cwd (set below).
-  const commonArgs = ["--json", "--skip-git-repo-check", ...imageArgs];
+  const commonArgs = ["--json", "--skip-git-repo-check", ...mcpArgs, ...imageArgs];
   const args = resumeThreadId
     ? ["exec", "resume", resumeThreadId, ...commonArgs, prompt]
     : ["exec", ...commonArgs, "-C", workingDir, prompt];

@@ -6,11 +6,9 @@
   import { parseDiff, type DiffLine } from "$lib/diff";
   import { summarizeCommand } from "$lib/tools";
   import { renderMarkdown, proseClass } from "$lib/md";
-  import { ACTION_MARKERS } from "@note-agent/shared";
 
-  // Hide OPEN:/PROPOSE_CREATE: marker lines from the displayed agent prose.
-  const cleanAgent = (t: string) =>
-    t.replace(ACTION_MARKERS.line, "").replace(/\n{3,}/g, "\n\n").trim();
+  // Actions are structured tool calls now; agent prose is already clean.
+  const cleanAgent = (t: string) => t.trim();
 
   const store = new SessionStore();
   const active = $derived(store.active);
@@ -210,13 +208,22 @@
               <span class="text-neutral-300">{active.pendingAction.from}</span>
               → <span class="font-semibold text-neutral-200">{active.pendingAction.to}</span>
             </div>
+          {:else if active.pendingAction.kind === "create_spec"}
+            <div class="text-[13px] text-neutral-100">
+              New spec <span class="font-semibold">{active.pendingAction.path}</span>
+            </div>
+            <div class="text-[12px] text-neutral-400">{active.pendingAction.summary}</div>
           {/if}
           <div class="mt-2 flex items-center gap-3">
             <button
               onclick={() => window.noteAgent.confirmAction(active!.id)}
               class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white [-webkit-app-region:no-drag]"
             >
-              {active.pendingAction.kind === "move_note" ? "Move & open" : "Create & open"}
+              {active.pendingAction.kind === "move_note"
+                ? "Move & open"
+                : active.pendingAction.kind === "create_spec"
+                  ? "Create & schedule"
+                  : "Create & open"}
             </button>
             <span class="text-[11px] text-neutral-500">⌘⏎ to confirm · type to adjust</span>
           </div>

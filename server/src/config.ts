@@ -3,7 +3,9 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HOME = homedir();
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const srcDir = dirname(fileURLToPath(import.meta.url));
+const serverDir = join(srcDir, "..");
+const repoRoot = join(serverDir, "..");
 
 export const config = {
   /** WebSocket port the overlay connects to (over Tailscale). Distinct from the old server's 9300. */
@@ -28,6 +30,10 @@ export const config = {
 
   /** Daily note filename format is bare ISO date at vault root: YYYY-MM-DD.md */
   model: process.env.NOTE_AGENT_MODEL ?? "gpt-5.5",
+
+  /** MCP tool bridge Codex connects to (run via tsx). Configured per-exec with the run id. */
+  mcpBridgeCommand: join(serverDir, "node_modules", ".bin", "tsx"),
+  mcpBridgeScript: join(srcDir, "mcp-bridge.ts"),
 } as const;
 
 /** Current date as YYYY-MM-DD in the configured timezone. */

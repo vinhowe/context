@@ -12,6 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.13.0",
     "@note-agent/shared": "workspace:*",
     "diff": "^7.0.0",
     "ws": "^8.18.0"

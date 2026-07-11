@@ -26,8 +26,9 @@ async function main(): Promise<void> {
 
   // Opt-in for now: the tick loop that fires `wake:` specs. Off unless requested.
   if (process.env.NOTE_AGENT_SCHEDULER) {
-    createScheduler(engine).start();
-    console.log("[note-agent] scheduler: ON");
+    const tickMs = Number(process.env.NOTE_AGENT_TICK_MS ?? 30000);
+    createScheduler(engine, tickMs).start();
+    console.log(`[note-agent] scheduler: ON (tick ${tickMs}ms)`);
   }
 
   wss.on("connection", (ws) => {
@@ -36,14 +37,24 @@ async function main(): Promise<void> {
     send(ws, { type: "runs.list", runs: engine.listRuns() });
 
     ws.on("message", async (raw) => {
-      let msg: ClientMessage;
+      let msg: any;
       try {
         msg = JSON.parse(raw.toString());
       } catch {
         return;
       }
+      // Tool calls from the MCP bridge (internal), not overlay client messages.
+      if (msg.type === "tool_call") {
+        const result = await engine
+          .handleToolCall(msg.runId, msg.tool, msg.args)
+          .catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
+        }
+        return;
+      }
       try {
-        await handle(msg);
+        await handle(msg as ClientMessage);
       } catch (err) {
         console.error("[note-agent] handler error", err);
       }

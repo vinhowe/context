@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile, rm } from "node:fs/promises";
-import { relative, join } from "node:path";
+import { readFile, writeFile, rm, mkdir } from "node:fs/promises";
+import { relative, join, dirname } from "node:path";
 import { createTwoFilesPatch } from "diff";
 import { snapshotMd, changedFiles, combinedDiff, type FileChange } from "./scheduler/vault-snapshot.js";
 import type {
   NoteTarget,
+  PendingAction,
   RunEvent,
   RunRecord,
   ServerMessage,
 } from "@note-agent/shared";
-import { ACTION_MARKERS } from "@note-agent/shared";
 import { config } from "./config.js";
 import { runCodex } from "./codex-runner.js";
 import { RunStore } from "./run-store.js";
@@ -44,6 +44,60 @@ export class Engine {
 
   cancel(runId: string): void {
     this.inflight.get(runId)?.abort();
+  }
+
+  /** Handle a structured tool call from a run (via the MCP bridge). Replaces marker parsing:
+   *  a tool call is unambiguously an action; its args are data. */
+  async handleToolCall(runId: string, tool: string, args: any): Promise<{ ok: boolean; error?: string }> {
+    const rec = this.store.get(runId);
+    if (!rec) return { ok: false, error: "unknown run" };
+    switch (tool) {
+      case "notify": {
+        const body = String(args?.body ?? "").trim();
+        if (!body) return { ok: false, error: "empty body" };
+        const suggestions = Array.isArray(args?.suggestions)
+          ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean)
+          : undefined;
+        this.emitEvent(rec, suggestions ? { kind: "notify", text: body, suggestions } : { kind: "notify", text: body });
+        this.emit({ type: "notify", runId: rec.id, body, ...(suggestions ? { suggestions } : {}) });
+        return { ok: true };
+      }
+      case "open_note": {
+        const path = String(args?.path ?? "").trim();
+        if (!path) return { ok: false, error: "empty path" };
+        this.emit({ type: "open_note", path });
+        return { ok: true };
+      }
+      case "propose_note": {
+        const path = String(args?.path ?? "").trim();
+        const title = String(args?.title ?? "").trim();
+        if (!path) return { ok: false, error: "empty path" };
+        return this.propose(rec, { kind: "create_note", path, title });
+      }
+      case "propose_move": {
+        const from = String(args?.from ?? "").trim();
+        const to = String(args?.to ?? "").trim();
+        if (!from || !to) return { ok: false, error: "need from and to" };
+        return this.propose(rec, { kind: "move_note", from, to });
+      }
+      case "propose_spec": {
+        const path = String(args?.path ?? "").trim();
+        const summary = String(args?.summary ?? "").trim();
+        const content = String(args?.content ?? "");
+        if (!path || !content.trim()) return { ok: false, error: "need path and content" };
+        return this.propose(rec, { kind: "create_spec", path, summary, content });
+      }
+      default:
+        return { ok: false, error: `unknown tool: ${tool}` };
+    }
+  }
+
+  /** Record a pending action from a proposal tool and surface it for confirmation. */
+  private async propose(rec: RunRecord, action: PendingAction): Promise<{ ok: boolean }> {
+    rec.pendingAction = action;
+    await this.store.save(rec);
+    this.emit({ type: "run.updated", run: rec });
+    return { ok: true };
   }
 
   // ---- public operations ------------------------------------------------
@@ -130,7 +184,6 @@ export class Engine {
     await this.enqueue(notePath, async () => {
       const before = await snapshotMd(config.vaultDir);
       const prompt = this.buildScheduledPrompt(noteRel, body, await this.policyText());
-      const turnStart = rec.events.length;
       const ac = new AbortController();
       this.inflight.set(rec.id, ac);
       try {
@@ -138,6 +191,7 @@ export class Engine {
           workingDir: config.vaultDir,
           prompt,
           resumeThreadId: null,
+          runId: rec.id,
           onEvent: (e) => this.emitEvent(rec, e),
           signal: ac.signal,
         });
@@ -150,7 +204,6 @@ export class Engine {
         if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
         rec.status = result.exitCode === 0 ? "done" : "error";
         if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
-        if (rec.status === "done") this.emitNotifications(rec, turnStart);
         await this.store.save(rec);
         this.emit({ type: "run.updated", run: rec });
       } catch (err: any) {
@@ -216,12 +269,18 @@ export class Engine {
       "You maintain my Obsidian markdown notes and can also answer questions about them.",
       `You may read and edit ONLY the file \`${noteRel}\` (relative to your working directory). Never modify any other file.`,
       "",
-      "First decide what my input needs:",
+      "First decide what my input needs. You have tools for the actions below — call them; do not describe the action in prose.",
       "- If it is a QUESTION or a request for information (e.g. 'what are my todos?'), answer it directly from the file's current contents in your reply, and do NOT edit the file.",
       "- If it is an INSTRUCTION or a thought to record, make the minimal edit to honor it (create the file if it doesn't exist).",
-      "- If I ask you to OPEN an existing note, do not edit anything; find its vault-relative path (you may `ls` to look) and output a line exactly: `OPEN: <path>`",
-      "- If I ask you to CREATE a new note, do NOT create it yourself. Propose a sensible vault-relative path and a short title, and output a line exactly: `PROPOSE_CREATE: <path> | <title>` (you may `ls` to pick a good folder).",
-      "- If I ask you to MOVE or relocate a note to a different folder, do NOT move it yourself. Find its current vault-relative path and the destination path (KEEP THE SAME FILENAME), and output a line exactly: `PROPOSE_MOVE: <from> | <to>`",
+      "- If I ask you to OPEN an existing note, do not edit anything; find its vault-relative path (you may `ls`) and call the `open_note` tool with `path`.",
+      "- If I ask you to CREATE a new note, do NOT create it yourself. Pick a sensible vault-relative path and short title (you may `ls` for a good folder) and call the `propose_note` tool with `path` and `title` — I'll confirm.",
+      "- If I ask you to MOVE or relocate a note, do NOT move it yourself. Find its current vault-relative path and the destination (KEEP THE SAME FILENAME) and call the `propose_move` tool with `from` and `to` — I'll confirm.",
+      "- If I want a REMINDER, a recurring task, or anything on a schedule ('remind me to X in 10 min', 'every 2 days', 'review each Sunday'), do NOT act now. Call the `propose_spec` tool with `path` (e.g. `specs/breathe.md`), a one-line `summary`, and `content` — the full note. `content` is `wake:` frontmatter plus prose telling a future run what to do; COMPUTE the wake with the shell (`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ`), never guess it. The prose should tell the future run to call the `notify` tool (e.g. body '🫁 breathe', suggestions ['snooze 10 min','done']); say whether it's one-shot (leave wake cleared) or recurring (reset wake). Example `content`:",
+      "    ---",
+      "    wake: <computed ISO time>",
+      "    ---",
+      "    # breathe",
+      "    On wake: call the `notify` tool with body '🫁 breathe' and suggestions ['snooze 10 min','done']. One-shot — leave the wake cleared.",
       "When genuinely ambiguous, prefer answering over editing.",
       "",
       "## Editing principles (when you do edit)",
@@ -251,7 +310,7 @@ export class Engine {
       "",
       reply,
       "",
-      `Adjust the spec, editing only \`${noteRel}\`. If I asked to snooze / reschedule / postpone, set its \`wake:\` frontmatter to the right time — COMPUTE it with the shell (e.g. \`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ\`), never write a timestamp you worked out yourself. If I said done / dismiss, leave the wake cleared. Do NOT re-send the reminder or output a NOTIFY/SUGGEST line unless I explicitly asked to be reminded again right now. Make the minimal edit and keep your reply brief.`,
+      `Adjust the spec, editing only \`${noteRel}\`. If I asked to snooze / reschedule / postpone, set its \`wake:\` frontmatter to the right time — COMPUTE it with the shell (e.g. \`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ\`), never write a timestamp you worked out yourself. If I said done / dismiss, leave the wake cleared. Do NOT re-send the reminder (do not call the notify tool) unless I explicitly asked to be reminded again right now. Make the minimal edit and keep your reply brief.`,
     ].join("\n");
   }
 
@@ -261,8 +320,7 @@ export class Engine {
       "Execute the instructions in its body below. You MAY read and edit any note in the vault as the instructions direct — but make the minimal edits that honor them and touch nothing they don't call for.",
       `This note's \`wake:\` frontmatter was just cleared. If its instructions are recurring, set \`${noteRel}\`'s next \`wake:\` — COMPUTE the timestamp with the shell (e.g. \`date -u -d '+2 days 09:00' +%Y-%m-%dT%H:%M:%SZ\`), never write one you worked out yourself. If it is one-shot, leave the wake cleared.`,
       "If the instructions are a question or a no-op today, do nothing and say so briefly.",
-      "To send me a message or reminder, output a line exactly: `NOTIFY: <text>` — it becomes a notification. For a pure reminder, use NOTIFY and don't edit any note.",
-      "You may also offer me quick replies for the notification's session with a line: `SUGGEST: reply one | reply two` (e.g. `SUGGEST: snooze 10 min | again tomorrow | done`). If I later reply (e.g. 'snooze 10 min'), reschedule by setting this note's `wake:` accordingly.",
+      'To send me a message or reminder, call the `notify` tool with `body` (and optional `suggestions` like ["snooze 10 min","done"]). For a pure reminder, just call notify and edit no note. If I later reply (e.g. "snooze 10 min"), reschedule by setting this note\'s `wake:` accordingly.',
       "",
       "## Editing principles",
       policy.trim() || "(none provided)",
@@ -366,7 +424,6 @@ export class Engine {
     }
     await this.store.save(rec);
 
-    const turnStart = rec.events.length; // scan only this turn's output for markers/NOTIFY
     const ac = new AbortController();
     this.inflight.set(rec.id, ac);
     try {
@@ -375,6 +432,7 @@ export class Engine {
         prompt: codexPrompt,
         resumeThreadId,
         images,
+        runId: rec.id,
         onEvent: (e) => this.emitEvent(rec, e),
         signal: ac.signal,
       });
@@ -389,10 +447,6 @@ export class Engine {
       if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
       rec.status = result.exitCode === 0 ? "done" : "error";
       if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
-      if (rec.status === "done") {
-        this.applyActionMarkers(rec, turnStart);
-        this.emitNotifications(rec, turnStart);
-      }
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
     } catch (err: any) {
@@ -405,49 +459,6 @@ export class Engine {
       }
     } finally {
       this.inflight.delete(rec.id);
-    }
-  }
-
-  /** Agent-message text from this turn only (events pushed since `since`). Scanning the whole
-   *  transcript would re-fire markers/notifications from earlier turns on every follow-up. */
-  private turnAgentText(rec: RunRecord, since: number): string {
-    return rec.events
-      .slice(since)
-      .filter((e) => e.kind === "agent_message")
-      .map((e) => e.text ?? "")
-      .join("\n");
-  }
-
-  /** Parse OPEN: / PROPOSE_CREATE: markers from this turn's messages. */
-  private applyActionMarkers(rec: RunRecord, since: number): void {
-    const text = this.turnAgentText(rec, since);
-    const create = text.match(ACTION_MARKERS.create);
-    if (create) {
-      rec.pendingAction = { kind: "create_note", path: create[1]!.trim(), title: create[2]!.trim() };
-      return;
-    }
-    const move = text.match(ACTION_MARKERS.move);
-    if (move) {
-      rec.pendingAction = { kind: "move_note", from: move[1]!.trim(), to: move[2]!.trim() };
-      return;
-    }
-    const open = text.match(ACTION_MARKERS.open);
-    if (open) this.emit({ type: "open_note", path: open[1]!.trim() });
-  }
-
-  /** Emit any NOTIFY: lines this turn wrote as user-facing messages (e.g. reminders),
-   *  plus any SUGGEST: quick replies. Each becomes a transcript card + a native push. */
-  private emitNotifications(rec: RunRecord, since: number): void {
-    const text = this.turnAgentText(rec, since);
-    const suggestMatch = text.match(ACTION_MARKERS.suggest);
-    const suggestions = suggestMatch
-      ? suggestMatch[1]!.split("|").map((s) => s.trim()).filter(Boolean)
-      : undefined;
-    for (const m of text.matchAll(ACTION_MARKERS.notify)) {
-      const body = m[1]!.trim();
-      if (!body) continue;
-      this.emitEvent(rec, suggestions ? { kind: "notify", text: body, suggestions } : { kind: "notify", text: body });
-      this.emit({ type: "notify", runId: rec.id, body, ...(suggestions ? { suggestions } : {}) });
     }
   }
 
@@ -473,6 +484,16 @@ export class Engine {
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
       this.emit({ type: "move_note", from, to });
+    } else if (action.kind === "create_spec") {
+      const rel = action.path.endsWith(".md") ? action.path : `${action.path}.md`;
+      const abs = join(config.vaultDir, rel);
+      await mkdir(dirname(abs), { recursive: true });
+      await writeFile(abs, action.content.endsWith("\n") ? action.content : `${action.content}\n`, "utf8");
+      rec.pendingAction = null;
+      rec.status = "done";
+      this.emitEvent(rec, { kind: "info", text: `Created spec ${rel} — the scheduler will run it.` });
+      await this.store.save(rec);
+      this.emit({ type: "run.updated", run: rec });
     }
   }
 
