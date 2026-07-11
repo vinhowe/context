@@ -74,8 +74,10 @@ export interface RunTurn {
 export interface RunRecord {
   id: string;
   threadId: string | null; // Codex thread/session id; resume handle for retries
+  /** Who started it: a user submission, or the scheduler firing a spec's wake. */
+  initiator: "user" | "scheduled";
   target: NoteTarget;
-  notePath: string; // resolved absolute vault path at run time
+  notePath: string; // resolved absolute vault path at run time (the spec, when scheduled)
   status: RunStatus;
   turns: RunTurn[]; // prompt + retries, in order
   events: RunEvent[]; // streamed steps

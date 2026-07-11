@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { relative } from "node:path";
+import { readFile, writeFile, rm } from "node:fs/promises";
+import { relative, join } from "node:path";
 import { createTwoFilesPatch } from "diff";
+import { snapshotMd, changedFiles, combinedDiff, type FileChange } from "./scheduler/vault-snapshot.js";
 import type {
   NoteTarget,
   RunEvent,
@@ -108,10 +109,66 @@ export class Engine {
     });
   }
 
+  /** Fire a scheduled spec: an agent-initiated run that executes the note's own prose,
+   *  editing whatever notes it directs (multi-file diff). The note's wake was already
+   *  cleared by the executor (arm-before-act); a recurring spec re-arms as part of its work. */
+  async fireScheduled(noteRel: string): Promise<string | null> {
+    const notePath = join(config.vaultDir, noteRel);
+    let body: string;
+    try {
+      body = await readFile(notePath, "utf8");
+    } catch {
+      return null; // note vanished
+    }
+    const rec = this.newRecord({ kind: "path", path: noteRel }, notePath, `⏰ ${noteRel}`, "scheduled");
+    await this.store.save(rec);
+    this.emit({ type: "run.started", run: rec });
+
+    await this.enqueue(notePath, async () => {
+      const before = await snapshotMd(config.vaultDir);
+      const prompt = this.buildScheduledPrompt(noteRel, body, await this.policyText());
+      const ac = new AbortController();
+      this.inflight.set(rec.id, ac);
+      try {
+        const result = await runCodex({
+          workingDir: config.vaultDir,
+          prompt,
+          resumeThreadId: null,
+          onEvent: (e) => this.emitEvent(rec, e),
+          signal: ac.signal,
+        });
+        const changes = changedFiles(before, await snapshotMd(config.vaultDir));
+        rec.threadId = result.threadId ?? rec.threadId;
+        rec.diff = combinedDiff(changes);
+        if (changes.length) this.emitEvent(rec, { kind: "diff", text: rec.diff });
+        await this.store.saveBaseline(rec.id, JSON.stringify(changes));
+        rec.summary = result.summary;
+        if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
+        rec.status = result.exitCode === 0 ? "done" : "error";
+        if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
+        await this.store.save(rec);
+        this.emit({ type: "run.updated", run: rec });
+      } catch (err: any) {
+        if (ac.signal.aborted) {
+          rec.status = "canceled";
+          await this.store.save(rec);
+          this.emit({ type: "run.updated", run: rec });
+        } else {
+          this.failRun(rec, err?.message ?? String(err));
+        }
+      } finally {
+        this.inflight.delete(rec.id);
+      }
+    });
+    return rec.id;
+  }
+
   /** Revert the note to the run's baseline (only if not dirtied since). */
   async revert(runId: string): Promise<void> {
     const rec = this.store.get(runId);
-    if (!rec || rec.postSha === null) return;
+    if (!rec) return;
+    if (rec.initiator === "scheduled") return this.revertScheduled(rec);
+    if (rec.postSha === null) return;
     await this.enqueue(rec.notePath, async () => {
       const baseline = await this.baselineContent(rec);
       if (baseline === null) return;
@@ -183,6 +240,44 @@ export class Engine {
     ].join("\n");
   }
 
+  private buildScheduledPrompt(noteRel: string, body: string, policy: string): string {
+    return [
+      `It is ${new Date().toISOString()}. You are running a scheduled note (a "spec"): \`${noteRel}\`.`,
+      "Execute the instructions in its body below. You MAY read and edit any note in the vault as the instructions direct — but make the minimal edits that honor them and touch nothing they don't call for.",
+      `This note's \`wake:\` frontmatter was just cleared. If its instructions are recurring, set \`${noteRel}\`'s next \`wake:\` to the appropriate ISO-8601 timestamp (edit its frontmatter). If it is one-shot, leave the wake cleared.`,
+      "If the instructions are a question or a no-op today, do nothing and say so briefly.",
+      "",
+      "## Editing principles",
+      policy.trim() || "(none provided)",
+      "",
+      `## The spec (\`${noteRel}\`)`,
+      body,
+    ].join("\n");
+  }
+
+  private async revertScheduled(rec: RunRecord): Promise<void> {
+    const raw = await this.baselineContent(rec);
+    if (!raw) return;
+    let changes: FileChange[];
+    try {
+      changes = JSON.parse(raw) as FileChange[];
+    } catch {
+      return;
+    }
+    await this.enqueue(rec.notePath, async () => {
+      for (const c of changes) {
+        const abs = join(config.vaultDir, c.path);
+        const cur = await readFile(abs, "utf8").catch(() => "");
+        if (cur !== c.after) continue; // edited since — skip (protect manual edits)
+        if (c.before === "") await rm(abs, { force: true }).catch(() => {});
+        else await writeFile(abs, c.before, "utf8");
+      }
+      rec.status = "reverted";
+      await this.store.save(rec);
+      this.emit({ type: "run.updated", run: rec });
+    });
+  }
+
   private buildRetryPrompt(noteRel: string, feedback: string): string {
     return [
       `The file \`${noteRel}\` was reset to before your edits. Redo the edit from scratch, taking this feedback into account:`,
@@ -193,11 +288,17 @@ export class Engine {
     ].join("\n");
   }
 
-  private newRecord(target: NoteTarget, notePath: string, text: string): RunRecord {
+  private newRecord(
+    target: NoteTarget,
+    notePath: string,
+    text: string,
+    initiator: "user" | "scheduled" = "user",
+  ): RunRecord {
     const t = new Date().toISOString();
     return {
       id: randomUUID(),
       threadId: null,
+      initiator,
       target,
       notePath,
       status: "running",

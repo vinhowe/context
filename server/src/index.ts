@@ -3,6 +3,7 @@ import { PROTOCOL_VERSION } from "@note-agent/shared";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
 import { config } from "./config.js";
 import { Engine } from "./engine.js";
+import { createScheduler } from "./scheduler/factory.js";
 
 const clients = new Set<WebSocket>();
 
@@ -22,6 +23,12 @@ async function main(): Promise<void> {
   console.log(`[note-agent] server listening on ws://0.0.0.0:${config.port}`);
   console.log(`[note-agent] vault: ${config.vaultDir}`);
   console.log(`[note-agent] codex home: ${config.codexHome}`);
+
+  // Opt-in for now: the tick loop that fires `wake:` specs. Off unless requested.
+  if (process.env.NOTE_AGENT_SCHEDULER) {
+    createScheduler(engine).start();
+    console.log("[note-agent] scheduler: ON");
+  }
 
   wss.on("connection", (ws) => {
     clients.add(ws);
