@@ -112,7 +112,7 @@ describe("runTick", () => {
   it("integrates with RunLedger: a recent fire is double-fire-guarded", async () => {
     const fire = vi.fn(async () => {});
     const view = new RunLedger(
-      [{ notePath: "shave.md", createdAt: "2026-07-11T11:40:00Z" }], // 20m ago
+      [{ notePath: "shave.md", createdAt: "2026-07-11T11:59:00Z" }], // 1m ago
       NOW.getTime(),
       "/vault",
     );

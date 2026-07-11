@@ -130,15 +130,15 @@ describe("planTick — guardrails on due notes", () => {
   it("skips a note that fired within the double-fire window", () => {
     const p = plan({
       notes: [{ path: "a.md", wakeRaw: "2026-07-11T11:00:00Z" }],
-      ledger: ledger({ last: { "a.md": new Date("2026-07-11T11:30:00Z") } }), // 30m ago
+      ledger: ledger({ last: { "a.md": new Date("2026-07-11T11:59:00Z") } }), // 1m ago
     });
     expect(p.fire).toHaveLength(0);
     expect(p.skip[0]).toMatchObject({ path: "a.md", reason: "double-fire" });
   });
-  it("fires again once outside the double-fire window", () => {
+  it("fires again once outside the double-fire window (e.g. a 10-min snooze)", () => {
     const p = plan({
       notes: [{ path: "a.md", wakeRaw: "2026-07-11T11:00:00Z" }],
-      ledger: ledger({ last: { "a.md": new Date("2026-07-11T10:00:00Z") } }), // 2h ago
+      ledger: ledger({ last: { "a.md": new Date("2026-07-11T11:50:00Z") } }), // 10m ago
     });
     expect(p.fire.map((f) => f.path)).toEqual(["a.md"]);
   });

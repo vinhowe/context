@@ -79,7 +79,10 @@ export class Engine {
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
       this.emitEvent(rec, { kind: "user_message", text });
-      const prompt = this.buildFollowUpPrompt(this.noteRel(rec), text);
+      const prompt =
+        rec.initiator === "scheduled"
+          ? this.buildScheduledFollowUpPrompt(this.noteRel(rec), text)
+          : this.buildFollowUpPrompt(this.noteRel(rec), text);
       await this.execute(rec, prompt, undefined, rec.threadId, false);
     });
   }
@@ -146,6 +149,7 @@ export class Engine {
         if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
         rec.status = result.exitCode === 0 ? "done" : "error";
         if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
+        if (rec.status === "done") this.emitNotifications(rec);
         await this.store.save(rec);
         this.emit({ type: "run.updated", run: rec });
       } catch (err: any) {
@@ -240,12 +244,24 @@ export class Engine {
     ].join("\n");
   }
 
+  private buildScheduledFollowUpPrompt(noteRel: string, reply: string): string {
+    return [
+      `You are the scheduled spec \`${noteRel}\`. I just replied to its last notification:`,
+      "",
+      reply,
+      "",
+      `Adjust the spec, editing only \`${noteRel}\`. If I asked to snooze / reschedule / postpone, set its \`wake:\` frontmatter to the right time — COMPUTE it with the shell (e.g. \`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ\`), never write a timestamp you worked out yourself. If I said done / dismiss, leave the wake cleared. Do NOT re-send the reminder or output a NOTIFY/SUGGEST line unless I explicitly asked to be reminded again right now. Make the minimal edit and keep your reply brief.`,
+    ].join("\n");
+  }
+
   private buildScheduledPrompt(noteRel: string, body: string, policy: string): string {
     return [
       `It is ${new Date().toISOString()}. You are running a scheduled note (a "spec"): \`${noteRel}\`.`,
       "Execute the instructions in its body below. You MAY read and edit any note in the vault as the instructions direct — but make the minimal edits that honor them and touch nothing they don't call for.",
-      `This note's \`wake:\` frontmatter was just cleared. If its instructions are recurring, set \`${noteRel}\`'s next \`wake:\` to the appropriate ISO-8601 timestamp (edit its frontmatter). If it is one-shot, leave the wake cleared.`,
+      `This note's \`wake:\` frontmatter was just cleared. If its instructions are recurring, set \`${noteRel}\`'s next \`wake:\` — COMPUTE the timestamp with the shell (e.g. \`date -u -d '+2 days 09:00' +%Y-%m-%dT%H:%M:%SZ\`), never write one you worked out yourself. If it is one-shot, leave the wake cleared.`,
       "If the instructions are a question or a no-op today, do nothing and say so briefly.",
+      "To send me a message or reminder, output a line exactly: `NOTIFY: <text>` — it becomes a notification. For a pure reminder, use NOTIFY and don't edit any note.",
+      "You may also offer me quick replies for the notification's session with a line: `SUGGEST: reply one | reply two` (e.g. `SUGGEST: snooze 10 min | again tomorrow | done`). If I later reply (e.g. 'snooze 10 min'), reschedule by setting this note's `wake:` accordingly.",
       "",
       "## Editing principles",
       policy.trim() || "(none provided)",
@@ -371,7 +387,10 @@ export class Engine {
       if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
       rec.status = result.exitCode === 0 ? "done" : "error";
       if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
-      if (rec.status === "done") this.applyActionMarkers(rec);
+      if (rec.status === "done") {
+        this.applyActionMarkers(rec);
+        this.emitNotifications(rec);
+      }
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
     } catch (err: any) {
@@ -405,6 +424,25 @@ export class Engine {
     }
     const open = text.match(ACTION_MARKERS.open);
     if (open) this.emit({ type: "open_note", path: open[1]!.trim() });
+  }
+
+  /** Emit any NOTIFY: lines the run wrote as user-facing messages (e.g. reminders),
+   *  plus any SUGGEST: quick replies. Each becomes a transcript card + a native push. */
+  private emitNotifications(rec: RunRecord): void {
+    const text = rec.events
+      .filter((e) => e.kind === "agent_message")
+      .map((e) => e.text ?? "")
+      .join("\n");
+    const suggestMatch = text.match(ACTION_MARKERS.suggest);
+    const suggestions = suggestMatch
+      ? suggestMatch[1]!.split("|").map((s) => s.trim()).filter(Boolean)
+      : undefined;
+    for (const m of text.matchAll(ACTION_MARKERS.notify)) {
+      const body = m[1]!.trim();
+      if (!body) continue;
+      this.emitEvent(rec, suggestions ? { kind: "notify", text: body, suggestions } : { kind: "notify", text: body });
+      this.emit({ type: "notify", runId: rec.id, body, ...(suggestions ? { suggestions } : {}) });
+    }
   }
 
   /** Confirm a run's pending action (create the proposed note, then open it). */

@@ -22,6 +22,13 @@ They are a living document — expect them to be refined as the taste sharpens.
 - When appending a discrete thought to a running list, a lightweight `<!-- HH:MM -->` marker
   before it is welcome but never required.
 
+## Computation — never do mental math
+- You have a shell. Never write a date, time, or the result of arithmetic that you computed
+  in your head — compute it deterministically and use the exact output.
+- For times, use `date`: e.g. `date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ`,
+  `date -u -d 'tomorrow 09:00' +%Y-%m-%dT%H:%M:%SZ`. For sums/counts, add them with a tool,
+  not by eye.
+
 ## When unsure
 - If my input is ambiguous about *where* it goes, pick the most conservative placement
   (append under a general heading) rather than guessing at deep structure.

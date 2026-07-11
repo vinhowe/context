@@ -32,7 +32,9 @@ export interface SchedulerConfig {
 }
 
 export const DEFAULT_CONFIG: SchedulerConfig = {
-  doubleFireWindowMs: 60 * 60 * 1000, // 1h
+  // Short: catches rapid sync double-fires without blocking legitimate short re-fires
+  // (e.g. a 10-min snooze). Longer sync races are handled by arm-before-act.
+  doubleFireWindowMs: 2 * 60 * 1000, // 2m
   maxPerNotePerHour: 4,
   maxGlobalPerHour: 30,
   deadManWindowMs: 14 * 24 * 60 * 60 * 1000, // 14d

@@ -199,6 +199,8 @@ async function moveNoteAndOpen(msg: { from: string; to: string }): Promise<void>
 let activeNotification: Notification | null = null;
 const runStatus = new Map<string, string>();
 const runInfo = new Map<string, { note: string; request: string; edited: boolean }>();
+// Scheduled runs speak only through NOTIFY — no generic working/done notifications.
+const scheduledRuns = new Set<string>();
 
 interface NotifyOpts {
   title: string;
@@ -310,6 +312,10 @@ if (!gotLock) {
       switch (msg.type) {
         case "run.started": {
           runStatus.set(msg.run.id, "running");
+          if (msg.run.initiator === "scheduled") {
+            scheduledRuns.add(msg.run.id);
+            break; // no generic notification — it surfaces via NOTIFY only
+          }
           const request = msg.run.turns[msg.run.turns.length - 1]?.text ?? "";
           runInfo.set(msg.run.id, { note: basename(msg.run.notePath), request, edited: false });
           const n = runningCount();
@@ -319,7 +325,7 @@ if (!gotLock) {
         }
         case "run.event": {
           // The moment it actually edits a note, name it.
-          if (msg.event.kind === "file_change") {
+          if (msg.event.kind === "file_change" && !scheduledRuns.has(msg.runId)) {
             const info = runInfo.get(msg.runId);
             if (info && !info.edited) {
               info.edited = true;
@@ -331,6 +337,7 @@ if (!gotLock) {
         }
         case "run.updated": {
           runStatus.set(msg.run.id, msg.run.status);
+          if (msg.run.initiator === "scheduled") break; // NOTIFY-only; no generic ping
           if (msg.run.status === "done") {
             const n = runningCount();
             const tail = n > 0 ? ` · ${n} still working` : "";
@@ -350,6 +357,30 @@ if (!gotLock) {
         case "move_note":
           void moveNoteAndOpen(msg);
           break;
+        case "notify": {
+          // Spec-authored message (e.g. a reminder) — always delivered. Native reply field +
+          // the SUGGEST replies as action buttons; click opens the full session.
+          if (Notification.isSupported()) {
+            const suggestions = msg.suggestions ?? [];
+            const n = new Notification({
+              title: "note-agent",
+              body: msg.body,
+              hasReply: true,
+              replyPlaceholder: "Reply…",
+              actions: suggestions.map((text) => ({ type: "button", text })),
+            });
+            n.on("click", () => showSession(msg.runId));
+            n.on("reply", (_e, text) => {
+              if (text?.trim()) server.send({ type: "followUp", runId: msg.runId, text });
+            });
+            n.on("action", (_e, index) => {
+              const text = suggestions[index];
+              if (text) server.send({ type: "followUp", runId: msg.runId, text });
+            });
+            n.show();
+          }
+          break;
+        }
       }
       // Forward everything to any open renderer windows.
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send("server:message", msg);

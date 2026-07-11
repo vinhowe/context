@@ -169,6 +169,22 @@
               <div class="whitespace-pre-wrap px-2 py-px text-[12px] leading-snug {diffClass(dl.type)}">{dl.text}</div>
             {/each}
           </div>
+        {:else if e.kind === "notify"}
+          <div class="my-1.5 rounded-lg border border-sky-400/30 bg-sky-400/10 p-3">
+            <div class="text-[14px] text-neutral-100">{e.text}</div>
+            {#if e.suggestions?.length}
+              <div class="mt-2 flex flex-wrap gap-2">
+                {#each e.suggestions as s}
+                  <button
+                    onclick={() => active && window.noteAgent.followUp(active.id, s)}
+                    class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 [-webkit-app-region:no-drag]"
+                  >
+                    {s}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
         {:else if e.kind === "info"}
           <div class="mb-0.5 text-[12px] text-neutral-500">{e.text}</div>
         {/if}

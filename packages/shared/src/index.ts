@@ -36,13 +36,15 @@ export interface RunEvent {
     | "command"
     | "file_change"
     | "diff" // the unified diff produced by a turn
+    | "notify" // a spec-authored message (reminder/nudge), shown as a card
     | "reasoning"
     | "info";
-  text?: string; // user_message / agent_message / info / reasoning / diff (patch text)
+  text?: string; // user_message / agent_message / info / reasoning / diff / notify
   command?: string[]; // command
   exitCode?: number; // command
   output?: string; // command aggregated output (may be truncated)
   paths?: string[]; // file_change: affected vault-relative paths
+  suggestions?: string[]; // notify: agent-suggested quick replies (chips)
   status?: string; // codex item status
 }
 
@@ -131,6 +133,9 @@ export type ServerMessage =
   | { type: "open_note"; path: string; create?: boolean; title?: string }
   /** Tell the overlay to move a note locally (on photon) then open it at the destination. */
   | { type: "move_note"; from: string; to: string }
+  /** A spec-authored message to surface to the user (e.g. a reminder). Always delivered;
+   *  clicking opens the session (runId); suggestions become native action buttons. */
+  | { type: "notify"; runId: string; body: string; suggestions?: string[] }
   | { type: "runs.list"; runs: RunRecord[] };
 
 /** Shared marker convention: the agent emits these on their own line; server parses,
@@ -139,5 +144,9 @@ export const ACTION_MARKERS = {
   open: /^\s*OPEN:\s*(.+?)\s*$/im,
   create: /^\s*PROPOSE_CREATE:\s*(.+?)\s*\|\s*(.+?)\s*$/im,
   move: /^\s*PROPOSE_MOVE:\s*(.+?)\s*\|\s*(.+?)\s*$/im,
-  line: /^\s*(OPEN:|PROPOSE_CREATE:|PROPOSE_MOVE:).*$/gim,
+  /** All NOTIFY lines (global) — a run emits these to push a message to the user. */
+  notify: /^[ \t]*NOTIFY:[ \t]*(.+?)[ \t]*$/gim,
+  /** SUGGEST: a | b | c — agent-suggested quick replies for the notification's session. */
+  suggest: /^[ \t]*SUGGEST:[ \t]*(.+?)[ \t]*$/im,
+  line: /^\s*(OPEN:|PROPOSE_CREATE:|PROPOSE_MOVE:|NOTIFY:|SUGGEST:).*$/gim,
 } as const;
