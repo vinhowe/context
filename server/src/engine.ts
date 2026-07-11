@@ -130,6 +130,7 @@ export class Engine {
     await this.enqueue(notePath, async () => {
       const before = await snapshotMd(config.vaultDir);
       const prompt = this.buildScheduledPrompt(noteRel, body, await this.policyText());
+      const turnStart = rec.events.length;
       const ac = new AbortController();
       this.inflight.set(rec.id, ac);
       try {
@@ -149,7 +150,7 @@ export class Engine {
         if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
         rec.status = result.exitCode === 0 ? "done" : "error";
         if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
-        if (rec.status === "done") this.emitNotifications(rec);
+        if (rec.status === "done") this.emitNotifications(rec, turnStart);
         await this.store.save(rec);
         this.emit({ type: "run.updated", run: rec });
       } catch (err: any) {
@@ -365,6 +366,7 @@ export class Engine {
     }
     await this.store.save(rec);
 
+    const turnStart = rec.events.length; // scan only this turn's output for markers/NOTIFY
     const ac = new AbortController();
     this.inflight.set(rec.id, ac);
     try {
@@ -388,8 +390,8 @@ export class Engine {
       rec.status = result.exitCode === 0 ? "done" : "error";
       if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
       if (rec.status === "done") {
-        this.applyActionMarkers(rec);
-        this.emitNotifications(rec);
+        this.applyActionMarkers(rec, turnStart);
+        this.emitNotifications(rec, turnStart);
       }
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
@@ -406,12 +408,19 @@ export class Engine {
     }
   }
 
-  /** Parse OPEN: / PROPOSE_CREATE: markers from the agent's messages. */
-  private applyActionMarkers(rec: RunRecord): void {
-    const text = rec.events
+  /** Agent-message text from this turn only (events pushed since `since`). Scanning the whole
+   *  transcript would re-fire markers/notifications from earlier turns on every follow-up. */
+  private turnAgentText(rec: RunRecord, since: number): string {
+    return rec.events
+      .slice(since)
       .filter((e) => e.kind === "agent_message")
       .map((e) => e.text ?? "")
       .join("\n");
+  }
+
+  /** Parse OPEN: / PROPOSE_CREATE: markers from this turn's messages. */
+  private applyActionMarkers(rec: RunRecord, since: number): void {
+    const text = this.turnAgentText(rec, since);
     const create = text.match(ACTION_MARKERS.create);
     if (create) {
       rec.pendingAction = { kind: "create_note", path: create[1]!.trim(), title: create[2]!.trim() };
@@ -426,13 +435,10 @@ export class Engine {
     if (open) this.emit({ type: "open_note", path: open[1]!.trim() });
   }
 
-  /** Emit any NOTIFY: lines the run wrote as user-facing messages (e.g. reminders),
+  /** Emit any NOTIFY: lines this turn wrote as user-facing messages (e.g. reminders),
    *  plus any SUGGEST: quick replies. Each becomes a transcript card + a native push. */
-  private emitNotifications(rec: RunRecord): void {
-    const text = rec.events
-      .filter((e) => e.kind === "agent_message")
-      .map((e) => e.text ?? "")
-      .join("\n");
+  private emitNotifications(rec: RunRecord, since: number): void {
+    const text = this.turnAgentText(rec, since);
     const suggestMatch = text.match(ACTION_MARKERS.suggest);
     const suggestions = suggestMatch
       ? suggestMatch[1]!.split("|").map((s) => s.trim()).filter(Boolean)
