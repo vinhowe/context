@@ -18,6 +18,10 @@
   let transcriptEl: HTMLDivElement | undefined;
   let view: EditorView | undefined;
   let isEmpty = $state(true);
+  let connected = $state(true);
+  // Queries composed while offline. Held here (never sent) until reconnect, so they can be
+  // seen and cancelled; flushed in order once the server is reachable again.
+  let queued = $state<{ id: string; text: string }[]>([]);
 
   function reportHeight() {
     requestAnimationFrame(() => {
@@ -35,15 +39,37 @@
     if (view) enterInsert(view);
   }
 
+  function clearEditor() {
+    view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
+    isEmpty = true;
+  }
+
   function submit(text: string) {
+    // Offline: hold new queries in a visible, cancelable queue instead of firing into the void.
+    // (Follow-ups need a live session, so they fall through to the normal path.)
+    if (!connected && !store.activeId) {
+      queued = [...queued, { id: crypto.randomUUID(), text }];
+      clearEditor();
+      return;
+    }
     if (store.activeId) {
       window.noteAgent.followUp(store.activeId, text);
     } else {
       store.pendingNew = true;
       window.noteAgent.submit(text);
     }
-    view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
-    isEmpty = true;
+    clearEditor();
+  }
+
+  function cancelQueued(id: string) {
+    queued = queued.filter((q) => q.id !== id);
+    focusEditor();
+  }
+
+  function flushQueued() {
+    const items = queued;
+    queued = [];
+    for (const q of items) window.noteAgent.submit(q.text); // land as sessions, in order
   }
 
   /** Empty ⌘⏎ confirms a pending action (create the proposed note). */
@@ -88,6 +114,12 @@
       reportHeight();
       scrollBottom();
     });
+    window.noteAgent.onConnection((c) => {
+      const reconnected = c && !connected;
+      connected = c;
+      if (reconnected) flushQueued();
+      reportHeight();
+    });
     window.noteAgent.onShowCompose(() => {
       store.activeId = null;
       focusEditor();
@@ -104,10 +136,11 @@
     return () => view?.destroy();
   });
 
-  // Grow/scroll as the active transcript changes.
+  // Grow/scroll as the active transcript or the offline queue changes.
   $effect(() => {
     active?.events.length;
     active?.status;
+    queued.length;
     reportHeight();
     scrollBottom();
   });
@@ -230,7 +263,10 @@
   <div
     class="flex items-start gap-3 px-4 py-2.5 [-webkit-app-region:drag] {active ? 'border-t border-white/10' : ''}"
   >
-    <div class="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-emerald-400/90"></div>
+    <div
+      class="mt-[7px] h-2 w-2 shrink-0 rounded-full {connected ? 'bg-emerald-400/90' : 'bg-amber-400/80'}"
+      title={connected ? "connected" : "offline — queries will queue and send on reconnect"}
+    ></div>
     <div class="relative min-w-0 flex-1 [-webkit-app-region:no-drag]">
       {#if isEmpty}
         <div
@@ -243,5 +279,27 @@
       <div bind:this={editorEl} class="relative z-10"></div>
     </div>
   </div>
+
+  {#if queued.length}
+    <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">
+      <div class="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-wide text-amber-400/80">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-400/80"></span>
+        offline · {queued.length} queued
+      </div>
+      {#each queued as q (q.id)}
+        <div class="flex items-center gap-2 py-0.5 text-[13px] text-neutral-300">
+          <span class="text-neutral-600">⋯</span>
+          <span class="min-w-0 flex-1 truncate">{q.text}</span>
+          <button
+            onclick={() => cancelQueued(q.id)}
+            class="shrink-0 rounded px-1.5 text-[13px] text-neutral-500 hover:text-red-300"
+            title="cancel"
+          >
+            ✕
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
   </div>
 </div>

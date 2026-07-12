@@ -14,7 +14,19 @@ export class ServerConnection {
    *  restart / reconnect window never silently swallows a capture. */
   private outbox: ClientMessage[] = [];
   private static readonly MAX_OUTBOX = 200;
+  private statusCbs = new Set<(connected: boolean) => void>();
   connected = false;
+
+  /** Subscribe to connection up/down transitions (for the renderer's offline indicator). */
+  onStatus(cb: (connected: boolean) => void): void {
+    this.statusCbs.add(cb);
+  }
+
+  private setConnected(c: boolean): void {
+    if (this.connected === c) return;
+    this.connected = c;
+    for (const cb of this.statusCbs) cb(c);
+  }
 
   connect(): void {
     if (this.ws) return;
@@ -22,7 +34,7 @@ export class ServerConnection {
     this.ws = ws;
 
     ws.on("open", () => {
-      this.connected = true;
+      this.setConnected(true);
       console.log(`[overlay] connected to ${SERVER_URL}`);
       this.send({ type: "hello", protocol: 1 });
       this.flush();
@@ -37,7 +49,7 @@ export class ServerConnection {
       for (const l of this.listeners) l(msg);
     });
     ws.on("close", () => {
-      this.connected = false;
+      this.setConnected(false);
       this.ws = null;
       if (!this.closed) this.scheduleReconnect();
     });

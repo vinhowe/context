@@ -38,6 +38,10 @@ const api = {
   onServerMessage(cb: (msg: ServerMessage) => void): void {
     ipcRenderer.on("server:message", (_e, msg: ServerMessage) => cb(msg));
   },
+  /** Connection up/down to the server (for the offline indicator + queue flush). */
+  onConnection(cb: (connected: boolean) => void): void {
+    ipcRenderer.on("connection", (_e, connected: boolean) => cb(connected));
+  },
 };
 
 contextBridge.exposeInMainWorld("noteAgent", api);

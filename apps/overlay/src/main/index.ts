@@ -76,6 +76,9 @@ function createOverlay(): BrowserWindow {
     win.loadFile(join(__dirname, "../renderer/index.html"));
   }
 
+  // Tell the renderer the current connection state as soon as it's ready.
+  win.webContents.on("did-finish-load", () => win.webContents.send("connection", server.connected));
+
   // Stays on top and open until dismissed (⇧⎋) or toggled (⌥Space) — no hide-on-blur.
   return win;
 }
@@ -384,6 +387,9 @@ if (!gotLock) {
       }
       // Forward everything to any open renderer windows.
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send("server:message", msg);
+    });
+    server.onStatus((connected) => {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send("connection", connected);
     });
     server.connect();
 
