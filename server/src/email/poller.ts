@@ -84,32 +84,49 @@ export class EmailPoller {
         await this.del(key); // unparseable — drop it
         continue;
       }
-      // A key holds one received message: an array of email records (a batch forward fans out
-      // to several; a normal email is an array of one). Older single-object values still work.
+      // A key holds one received message: an array of email records (a batch forward carries
+      // several; a normal email is an array of one). Older single-object values still work.
       const emails: EmailRecord[] = Array.isArray(payload) ? payload : [payload as EmailRecord];
+      const fresh: EmailRecord[] = [];
       for (let idx = 0; idx < emails.length; idx++) {
         const email = emails[idx]!;
         const id = email.messageId || `${key}:${idx}`;
         if (this.seen.has(id)) continue; // dedupe by original message-id
         this.seen.add(id);
+        fresh.push(email);
+      }
+      if (fresh.length) {
         await this.persistSeen();
-        await this.ingest(email);
+        await this.ingest(fresh); // one message -> one run, however many emails it carried
       }
       await this.del(key);
     }
   }
 
-  private async ingest(email: EmailRecord): Promise<void> {
+  /** One received message -> one run. A batch forward carrying several .eml attachments is
+   *  handed to a single agent as one combined message, so it can group them thematically. */
+  private async ingest(emails: EmailRecord[]): Promise<void> {
+    let input: string;
+    if (emails.length === 1) {
+      input = this.formatEmail(emails[0]!);
+    } else {
+      const blocks = emails.map((e, i) => this.formatEmail(e, i + 1)).join("\n\n———\n\n");
+      input = `📧 ${emails.length} emails forwarded together — handle them as one set (group related ones; file each appropriately):\n\n${blocks}`;
+    }
+    console.log(`[email] ingest ${emails.length} email(s); first: ${emails[0]?.subject || "(no subject)"}`);
+    await this.engine.submit({ kind: "today" }, input);
+  }
+
+  private formatEmail(email: EmailRecord, n?: number): string {
     const subject = email.subject?.trim() || "(no subject)";
     const who = email.fromName ? `${email.fromName} <${email.from}>` : email.from;
+    const label = n ? `Email ${n} — ` : "";
     const header = email.coverNote
-      ? `📧 Note accompanying a batch of forwarded emails`
+      ? `${label}Note I wrote above the forwarded batch`
       : email.forwardedBy
-        ? `📧 Forwarded email — originally from ${who}${email.date ? ` (${email.date})` : ""} — "${subject}"`
-        : `📧 Email from ${who} — "${subject}"`;
-    const input = `${header}\n\n${email.text}`.trim();
-    console.log(`[email] ingest ${email.forwardedBy ? "(fwd) " : ""}from ${email.from}: ${subject}`);
-    await this.engine.submit({ kind: "today" }, input);
+        ? `${label}Forwarded email, originally from ${who}${email.date ? ` (${email.date})` : ""} — "${subject}"`
+        : `${label}Email from ${who} — "${subject}"`;
+    return `${header}\n\n${email.text}`.trim();
   }
 
   private async del(key: string): Promise<void> {

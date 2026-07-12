@@ -6,13 +6,14 @@ const HOME = homedir();
 const srcDir = dirname(fileURLToPath(import.meta.url));
 const serverDir = join(srcDir, "..");
 const repoRoot = join(serverDir, "..");
+const vaultDir = process.env.NOTE_AGENT_VAULT ?? join(HOME, "obsidian", "main");
 
 export const config = {
   /** WebSocket port the overlay connects to (over Tailscale). Distinct from the old server's 9300. */
   port: Number(process.env.NOTE_AGENT_PORT ?? 9310),
 
   /** Obsidian vault root on neutron; `ob` continuous-sync propagates edits to other devices. */
-  vaultDir: process.env.NOTE_AGENT_VAULT ?? join(HOME, "obsidian", "main"),
+  vaultDir,
 
   /** Isolated Codex home: sessions/config/history separate from the user's normal Codex work. */
   codexHome:
