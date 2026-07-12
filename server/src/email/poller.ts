@@ -1,0 +1,120 @@
+// Inbound email channel. The Cloudflare Email Worker (email-worker/) stashes allowlisted
+// messages in KV; this poller drains them, turns each into router input, and lets the agent
+// decide what to do — same path as bar input. Dedupes by message-id so a failed delete can't
+// double-process. Deleting the KV key is the ack; the Worker's 7-day TTL is the safety net.
+
+import { readFile, writeFile } from "node:fs/promises";
+import { config } from "../config.js";
+import type { Engine } from "../engine.js";
+
+interface EmailRecord {
+  from: string;
+  to?: string;
+  subject: string;
+  text: string;
+  messageId: string;
+  receivedAt: string;
+}
+
+export class EmailPoller {
+  private token: string | null = null;
+  private seen = new Set<string>();
+  private base: string;
+  private stopped = false;
+
+  constructor(private engine: Engine) {
+    const { accountId, kvNamespaceId } = config.cloudflare;
+    this.base = `https://api.cloudflare.com/client/v4/accounts/${accountId}/storage/kv/namespaces/${kvNamespaceId}`;
+  }
+
+  async start(): Promise<void> {
+    const { accountId, kvNamespaceId, tokenPath } = config.cloudflare;
+    if (!accountId || !kvNamespaceId) {
+      console.warn("[email] disabled: set NOTE_AGENT_CF_ACCOUNT and NOTE_AGENT_CF_KV");
+      return;
+    }
+    try {
+      this.token = (await readFile(tokenPath, "utf8")).trim();
+    } catch {
+      console.warn(`[email] disabled: no token at ${tokenPath}`);
+      return;
+    }
+    await this.loadSeen();
+    console.log(`[email] poller ON (every ${config.emailPollMs}ms)`);
+    const loop = async (): Promise<void> => {
+      if (this.stopped) return;
+      try {
+        await this.tick();
+      } catch (e: any) {
+        console.warn("[email] tick error:", e?.message ?? e);
+      }
+      if (!this.stopped) setTimeout(loop, config.emailPollMs);
+    };
+    void loop();
+  }
+
+  stop(): void {
+    this.stopped = true;
+  }
+
+  private headers(): Record<string, string> {
+    return { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" };
+  }
+
+  private async tick(): Promise<void> {
+    const res = await fetch(`${this.base}/keys?prefix=email:`, { headers: this.headers() });
+    if (!res.ok) {
+      console.warn(`[email] list keys ${res.status}`);
+      return;
+    }
+    const body = (await res.json()) as { result?: { name: string }[] };
+    const keys = (body.result ?? []).map((k) => k.name);
+    for (const key of keys) {
+      const vr = await fetch(`${this.base}/values/${encodeURIComponent(key)}`, { headers: this.headers() });
+      if (!vr.ok) continue;
+      let email: EmailRecord;
+      try {
+        email = JSON.parse(await vr.text());
+      } catch {
+        await this.del(key); // unparseable — drop it
+        continue;
+      }
+      const id = email.messageId || key;
+      if (!this.seen.has(id)) {
+        this.seen.add(id);
+        await this.persistSeen();
+        await this.ingest(email);
+      }
+      await this.del(key);
+    }
+  }
+
+  private async ingest(email: EmailRecord): Promise<void> {
+    const subject = email.subject?.trim() || "(no subject)";
+    const input = `📧 Email from ${email.from} — "${subject}"\n\n${email.text}`.trim();
+    console.log(`[email] ingest from ${email.from}: ${subject}`);
+    await this.engine.submit({ kind: "today" }, input);
+  }
+
+  private async del(key: string): Promise<void> {
+    await fetch(`${this.base}/values/${encodeURIComponent(key)}`, {
+      method: "DELETE",
+      headers: this.headers(),
+    }).catch(() => {});
+  }
+
+  private async loadSeen(): Promise<void> {
+    try {
+      const arr = JSON.parse(await readFile(config.emailSeenPath, "utf8"));
+      if (Array.isArray(arr)) this.seen = new Set(arr);
+    } catch {
+      /* first run */
+    }
+  }
+
+  private async persistSeen(): Promise<void> {
+    const arr = [...this.seen].slice(-500); // bound the dedupe memory
+    this.seen = new Set(arr);
+    await writeFile(config.emailSeenPath, JSON.stringify(arr)).catch(() => {});
+  }
+}

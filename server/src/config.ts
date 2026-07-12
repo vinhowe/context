@@ -34,6 +34,16 @@ export const config = {
   /** MCP tool bridge Codex connects to (run via tsx). Configured per-exec with the run id. */
   mcpBridgeCommand: join(serverDir, "node_modules", ".bin", "tsx"),
   mcpBridgeScript: join(srcDir, "mcp-bridge.ts"),
+
+  /** Inbound email channel: poll Cloudflare KV (filled by the email-worker deploy) for
+   *  messages the Worker stashed, and route each one like bar input. */
+  cloudflare: {
+    tokenPath: process.env.NOTE_AGENT_CF_TOKEN_PATH ?? join(HOME, ".cf-token"),
+    accountId: process.env.NOTE_AGENT_CF_ACCOUNT ?? "",
+    kvNamespaceId: process.env.NOTE_AGENT_CF_KV ?? "",
+  },
+  emailPollMs: Number(process.env.NOTE_AGENT_EMAIL_POLL_MS ?? 20000),
+  emailSeenPath: join(process.env.NOTE_AGENT_DATA ?? join(repoRoot, "server", ".data"), "email-seen.json"),
 } as const;
 
 /** Current date as YYYY-MM-DD in the configured timezone. */

@@ -4,6 +4,7 @@ import type { ClientMessage, ServerMessage } from "@note-agent/shared";
 import { config } from "./config.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
+import { EmailPoller } from "./email/poller.js";
 
 const clients = new Set<WebSocket>();
 
@@ -29,6 +30,11 @@ async function main(): Promise<void> {
     const tickMs = Number(process.env.NOTE_AGENT_TICK_MS ?? 30000);
     createScheduler(engine, tickMs).start();
     console.log(`[note-agent] scheduler: ON (tick ${tickMs}ms)`);
+  }
+
+  // Opt-in: drain inbound email from Cloudflare KV and route each message like bar input.
+  if (process.env.NOTE_AGENT_EMAIL) {
+    void new EmailPoller(engine).start();
   }
 
   wss.on("connection", (ws) => {

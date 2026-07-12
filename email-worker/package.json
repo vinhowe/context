@@ -1,0 +1,16 @@
+{
+  "name": "notes-email-inbox",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Email Worker: notes@example.com -> KV, for the note-agent server to poll.",
+  "scripts": {
+    "deploy": "bash scripts/deploy.sh",
+    "tail": "wrangler tail notes-email-inbox"
+  },
+  "dependencies": {
+    "postal-mime": "^2.4.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.42.0"
+  }
+}
