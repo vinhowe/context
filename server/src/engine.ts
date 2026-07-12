@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { relative, join, dirname } from "node:path";
-import { createTwoFilesPatch } from "diff";
 import { snapshotMd, changedFiles, combinedDiff, type FileChange } from "./scheduler/vault-snapshot.js";
 import type {
   NoteTarget,
@@ -14,15 +13,7 @@ import { config } from "./config.js";
 import { runCodex } from "./codex-runner.js";
 import { findRouter, ensureRouter } from "./router.js";
 import { RunStore } from "./run-store.js";
-import {
-  resolveNotePath,
-  workingDirFor,
-  snapshot,
-  revertTo,
-  isClean,
-  createNote,
-  moveNote,
-} from "./note-store.js";
+import { resolveNotePath, workingDirFor, createNote, moveNote } from "./note-store.js";
 
 type Emit = (msg: ServerMessage) => void;
 
@@ -136,7 +127,7 @@ export class Engine {
       }
       const noteRel = this.noteRel(rec);
       const prompt = this.buildRouterPrompt(router.router.prose, noteRel, text, await this.policyText());
-      await this.execute(rec, prompt, images, null, true);
+      await this.execute(rec, prompt, images, null);
     });
     return rec.id;
   }
@@ -155,33 +146,23 @@ export class Engine {
       const prompt =
         rec.initiator === "scheduled"
           ? this.buildScheduledFollowUpPrompt(this.noteRel(rec), text)
-          : this.buildFollowUpPrompt(this.noteRel(rec), text);
-      await this.execute(rec, prompt, undefined, rec.threadId, false);
+          : this.buildFollowUpPrompt(text);
+      await this.execute(rec, prompt, undefined, rec.threadId);
     });
   }
 
-  /** Reset the note to the run's baseline and redo the whole thing with feedback. */
+  /** Undo the run's edits and redo them from scratch with feedback. */
   async retry(runId: string, feedback: string): Promise<void> {
     const rec = this.store.get(runId);
     if (!rec) return;
     await this.enqueue(rec.notePath, async () => {
-      const baseline = await this.baselineContent(rec);
-      if (baseline === null || rec.baselineSha === null) {
-        this.failRun(rec, "No baseline to reset to.");
-        return;
-      }
-      const guard = rec.postSha ?? rec.baselineSha;
-      if (!(await revertTo(rec.notePath, baseline, guard))) {
-        this.emit({ type: "note.dirty", notePath: rec.notePath, dirty: true });
-        this.emit({ type: "run.error", runId, message: "Note edited since the last agent write — retry refused." });
-        return;
-      }
+      await this.applyReset(rec);
       rec.status = "running";
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
       this.emitEvent(rec, { kind: "user_message", text: `↺ ${feedback}` });
-      const prompt = this.buildRetryPrompt(this.noteRel(rec), feedback);
-      await this.execute(rec, prompt, undefined, rec.threadId, false);
+      const prompt = this.buildRetryPrompt(feedback);
+      await this.execute(rec, prompt, undefined, rec.threadId);
     });
   }
 
@@ -201,68 +182,22 @@ export class Engine {
     this.emit({ type: "run.started", run: rec });
 
     await this.enqueue(notePath, async () => {
-      const before = await snapshotMd(config.vaultDir);
       const prompt = this.buildScheduledPrompt(noteRel, body, await this.policyText());
-      const ac = new AbortController();
-      this.inflight.set(rec.id, ac);
-      try {
-        const result = await runCodex({
-          workingDir: config.vaultDir,
-          prompt,
-          resumeThreadId: null,
-          runId: rec.id,
-          onEvent: (e) => this.emitEvent(rec, e),
-          signal: ac.signal,
-        });
-        const changes = changedFiles(before, await snapshotMd(config.vaultDir));
-        rec.threadId = result.threadId ?? rec.threadId;
-        rec.diff = combinedDiff(changes);
-        if (changes.length) this.emitEvent(rec, { kind: "diff", text: rec.diff });
-        await this.store.saveBaseline(rec.id, JSON.stringify(changes));
-        rec.summary = result.summary;
-        if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
-        rec.status = result.exitCode === 0 ? "done" : "error";
-        if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
-        await this.store.save(rec);
-        this.emit({ type: "run.updated", run: rec });
-      } catch (err: any) {
-        if (ac.signal.aborted) {
-          rec.status = "canceled";
-          await this.store.save(rec);
-          this.emit({ type: "run.updated", run: rec });
-        } else {
-          this.failRun(rec, err?.message ?? String(err));
-        }
-      } finally {
-        this.inflight.delete(rec.id);
-      }
+      await this.execute(rec, prompt, undefined, null);
     });
     return rec.id;
   }
 
-  /** Revert the note to the run's baseline (only if not dirtied since). */
+  /** Undo a run's edits (restore every file it changed), unless edited since. */
   async revert(runId: string): Promise<void> {
     const rec = this.store.get(runId);
     if (!rec) return;
-    if (rec.initiator === "scheduled") return this.revertScheduled(rec);
-    if (rec.postSha === null) return;
     await this.enqueue(rec.notePath, async () => {
-      const baseline = await this.baselineContent(rec);
-      if (baseline === null) return;
-      if (!(await revertTo(rec.notePath, baseline, rec.postSha!))) {
-        this.emit({ type: "note.dirty", notePath: rec.notePath, dirty: true });
-        return;
-      }
+      await this.applyReset(rec);
       rec.status = "reverted";
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
     });
-  }
-
-  async noteClean(runId: string): Promise<boolean> {
-    const rec = this.store.get(runId);
-    if (!rec || rec.postSha === null) return false;
-    return isClean(rec.notePath, rec.postSha);
   }
 
   // ---- internals --------------------------------------------------------
@@ -289,7 +224,7 @@ export class Engine {
   private buildRouterPrompt(routerProse: string, noteRel: string, userText: string, policy: string): string {
     return [
       `It is ${new Date().toISOString()}. You maintain my Obsidian markdown notes and answer questions about them.`,
-      `When you record a freeform thought or an instruction directly into a note, edit ONLY \`${noteRel}\` (create it if missing) — never modify another note directly. For everything else use your tools: open_note, propose_note, propose_move, propose_spec, notify.`,
+      `Record freeform thoughts in \`${noteRel}\` (today's daily note; create it if missing). When my input clearly belongs in a particular note — a store like a reading list, or a project/topic note — file it there instead, creating the note if it doesn't exist. Prefer appending under a sensible heading; make minimal edits and preserve everything else. For actions that aren't note edits, use your tools: open_note, propose_move, propose_spec, notify.`,
       "",
       "## Routing policy (from my router note — I edit this in Obsidian)",
       routerProse || "(the router note is empty)",
@@ -304,14 +239,14 @@ export class Engine {
     ].join("\n");
   }
 
-  private buildFollowUpPrompt(noteRel: string, userText: string): string {
+  private buildFollowUpPrompt(userText: string): string {
     return [
-      `Continue with \`${noteRel}\`. Same rules: if my message is a question, answer it from the file's current contents without editing; if it's an instruction, make the minimal edit and keep your previous edits unless I ask otherwise.`,
+      "Continue. If my message is a question, answer it from the notes without editing; if it's an instruction, make the minimal edit (in whatever note it concerns) and keep your previous edits unless I ask otherwise.",
       "",
       "## My follow-up",
       userText,
       "",
-      "Keep replies brief. Add no meta-commentary to the file.",
+      "Keep replies brief. Add no meta-commentary to the files.",
     ].join("\n");
   }
 
@@ -321,7 +256,7 @@ export class Engine {
       "",
       reply,
       "",
-      `Adjust the spec, editing only \`${noteRel}\`. If I asked to snooze / reschedule / postpone, set its \`wake:\` frontmatter to the right time — COMPUTE it with the shell (e.g. \`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ\`), never write a timestamp you worked out yourself. If I said done / dismiss, leave the wake cleared. Do NOT re-send the reminder (do not call the notify tool) unless I explicitly asked to be reminded again right now. Make the minimal edit and keep your reply brief.`,
+      `Respond to my reply, editing whatever notes it concerns (usually just this spec \`${noteRel}\`). If I asked to snooze / reschedule / postpone, set the spec's \`wake:\` — COMPUTE it with the shell (e.g. \`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ\`), never write a timestamp you worked out yourself. If I said done / dismiss, leave the wake cleared. Otherwise do what the reply asks (e.g. mark an item read in the note where it lives). Do NOT re-send the reminder (do not call the notify tool) unless I explicitly asked. Keep the edit minimal and your reply brief.`,
     ].join("\n");
   }
 
@@ -341,36 +276,13 @@ export class Engine {
     ].join("\n");
   }
 
-  private async revertScheduled(rec: RunRecord): Promise<void> {
-    const raw = await this.baselineContent(rec);
-    if (!raw) return;
-    let changes: FileChange[];
-    try {
-      changes = JSON.parse(raw) as FileChange[];
-    } catch {
-      return;
-    }
-    await this.enqueue(rec.notePath, async () => {
-      for (const c of changes) {
-        const abs = join(config.vaultDir, c.path);
-        const cur = await readFile(abs, "utf8").catch(() => "");
-        if (cur !== c.after) continue; // edited since — skip (protect manual edits)
-        if (c.before === "") await rm(abs, { force: true }).catch(() => {});
-        else await writeFile(abs, c.before, "utf8");
-      }
-      rec.status = "reverted";
-      await this.store.save(rec);
-      this.emit({ type: "run.updated", run: rec });
-    });
-  }
-
-  private buildRetryPrompt(noteRel: string, feedback: string): string {
+  private buildRetryPrompt(feedback: string): string {
     return [
-      `The file \`${noteRel}\` was reset to before your edits. Redo the edit from scratch, taking this feedback into account:`,
+      "Your previous edits were undone. Redo them from scratch, taking this feedback into account:",
       "",
       feedback,
       "",
-      "Follow the same editing principles. Make the minimal edit that honors the intent.",
+      "Follow the same editing principles. Make the minimal edits that honor the intent.",
     ].join("\n");
   }
 
@@ -402,11 +314,6 @@ export class Engine {
     };
   }
 
-  private diffOf(notePath: string, before: string, after: string): string {
-    const label = relative(config.vaultDir, notePath) || notePath;
-    return createTwoFilesPatch(label, label, before, after, "before", "after");
-  }
-
   private emitEvent(rec: RunRecord, event: Partial<RunEvent> & { kind: RunEvent["kind"] }): void {
     const full: RunEvent = { at: event.at ?? new Date().toISOString(), ...event };
     rec.events.push(full);
@@ -418,22 +325,17 @@ export class Engine {
     return this.store.loadBaseline(rec.id);
   }
 
+  /** The single run driver for every kind of run (bar, email, follow-up, retry, scheduled).
+   *  Snapshots the vault's markdown before and after, so the run may edit whatever notes it
+   *  needs; the diff and the before-images (for revert) span all changed files. */
   private async execute(
     rec: RunRecord,
     codexPrompt: string,
     images: { name: string; dataBase64: string }[] | undefined,
     resumeThreadId: string | null,
-    recordBaseline: boolean,
   ): Promise<void> {
-    const notePath = rec.notePath;
     const workingDir = workingDirFor(rec.target);
-
-    const before = await snapshot(notePath);
-    if (recordBaseline) {
-      rec.baselineSha = before.sha;
-      await this.store.saveBaseline(rec.id, before.content);
-    }
-    await this.store.save(rec);
+    const before = await snapshotMd(config.vaultDir);
 
     const ac = new AbortController();
     this.inflight.set(rec.id, ac);
@@ -448,12 +350,11 @@ export class Engine {
         signal: ac.signal,
       });
 
-      const after = await snapshot(notePath);
+      const changes = changedFiles(before, await snapshotMd(config.vaultDir));
       rec.threadId = result.threadId ?? rec.threadId;
-      rec.postSha = after.sha;
-      const diff = this.diffOf(notePath, before.content, after.content);
-      rec.diff = diff;
-      if (hasChanges(diff)) this.emitEvent(rec, { kind: "diff", text: diff });
+      rec.diff = combinedDiff(changes);
+      if (changes.length) this.emitEvent(rec, { kind: "diff", text: rec.diff });
+      await this.store.saveBaseline(rec.id, JSON.stringify(changes));
       rec.summary = result.summary;
       if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
       rec.status = result.exitCode === 0 ? "done" : "error";
@@ -470,6 +371,26 @@ export class Engine {
       }
     } finally {
       this.inflight.delete(rec.id);
+    }
+  }
+
+  /** Restore the files a run changed to their pre-run content, skipping any that were edited
+   *  since (protects manual/sync edits). Shared by revert and retry. */
+  private async applyReset(rec: RunRecord): Promise<void> {
+    const raw = await this.baselineContent(rec);
+    if (!raw) return;
+    let changes: FileChange[];
+    try {
+      changes = JSON.parse(raw) as FileChange[];
+    } catch {
+      return;
+    }
+    for (const c of changes) {
+      const abs = join(config.vaultDir, c.path);
+      const cur = await readFile(abs, "utf8").catch(() => "");
+      if (cur !== c.after) continue; // edited since — leave it
+      if (c.before === "") await rm(abs, { force: true }).catch(() => {});
+      else await writeFile(abs, c.before, "utf8");
     }
   }
 
@@ -515,14 +436,4 @@ export class Engine {
     this.emit({ type: "run.error", runId: rec.id, message });
     this.emit({ type: "run.updated", run: rec });
   }
-}
-
-/** A unified patch has changes if any +/- line exists beyond the ---/+++ headers. */
-function hasChanges(diff: string): boolean {
-  for (const line of diff.split("\n")) {
-    if ((line.startsWith("+") && !line.startsWith("+++")) || (line.startsWith("-") && !line.startsWith("---"))) {
-      return true;
-    }
-  }
-  return false;
 }
