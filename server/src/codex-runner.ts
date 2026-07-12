@@ -50,16 +50,17 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
   }
 
   // Register the MCP tool bridge for this run (structured tool calls instead of markers).
-  // `-s danger-full-access` is required, not gratuitous: under read-only/workspace-write,
+  // The sandbox override is required, not gratuitous: under read-only/workspace-write,
   // `codex exec` auto-cancels every MCP tool call ("user cancelled MCP tool call") because
   // exec has no stdin to answer the approval elicitation, so it reads EOF as a decline.
   // Only danger-full-access lets the call through. See openai/codex#16685, #24135.
-  // Acceptable here: a personal, trusted background agent whose approval_policy is already
-  // `never` and whose prompts we control.
+  // Set it via `-c sandbox_mode=...` (not `-s`) because `exec resume` — used for follow-ups
+  // and retries — rejects `-s`. Acceptable here: a personal, trusted background agent whose
+  // approval_policy is already `never` and whose prompts we control.
   const mcpArgs = opts.runId
     ? [
-        "-s",
-        "danger-full-access",
+        "-c",
+        `sandbox_mode="danger-full-access"`,
         "-c",
         `mcp_servers.noteagent.command=${JSON.stringify(config.mcpBridgeCommand)}`,
         "-c",
