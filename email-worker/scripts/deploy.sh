@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 TOKEN="$(cat ~/.cf-token)"
 export CLOUDFLARE_API_TOKEN="$TOKEN"
-DOMAIN="example.test"
+DOMAIN="example.com"
 ADDRESS="notes@example.com"
 WORKER="notes-email-inbox"
 API="https://api.cloudflare.com/client/v4"
@@ -37,13 +37,15 @@ echo "kv=$KV_ID"
 sed -i "s/^id = \".*\"/id = \"$KV_ID\"/" wrangler.toml
 
 echo "== install deps + deploy worker =="
-[ -d node_modules/postal-mime ] || npm install --no-audit --no-fund
-npx wrangler deploy
+# pnpm skips dependency build scripts by default, so wrangler's native cruft (sharp) never
+# tries to compile from source. Only postal-mime needs bundling into the Worker.
+[ -d node_modules/postal-mime ] || pnpm install --config.confirmModulesPurge=false
+pnpm exec wrangler deploy
 
 echo "== enable Email Routing + DNS =="
-curl -s "${auth[@]}" -X POST "$API/zones/$ZONE_ID/email/routing/enable" --data '{}' >/dev/null || true
-# Ensure the required MX/SPF records exist (no-op if already present).
-curl -s "${auth[@]}" -X POST "$API/zones/$ZONE_ID/email/routing/dns" --data '{}' >/dev/null || true
+# Adds the Cloudflare MX/SPF records for the zone, then flips routing on.
+curl -s "${auth[@]}" -X POST "$API/zones/$ZONE_ID/email/routing/dns" --data '{}' | jqr '{dns: .success, errors: [.errors[]?.message]}'
+curl -s "${auth[@]}" -X POST "$API/zones/$ZONE_ID/email/routing/enable" --data '{}' | jqr '{enable: .success, errors: [.errors[]?.message]}'
 
 echo "== route $ADDRESS -> $WORKER (create or update) =="
 RULE_ID="$(curl -s "${auth[@]}" "$API/zones/$ZONE_ID/email/routing/rules?per_page=100" \

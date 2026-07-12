@@ -16,7 +16,7 @@ Everything runs on Cloudflare's free tier (Email Routing + Workers 100k req/day 
 ## Deploy
 
 1. Create a Cloudflare API token (My Profile → API Tokens → Custom) with, scoped to the one
-   account + the `example.test` zone:
+   account + the `example.com` zone:
    - Account · Workers Scripts · Edit
    - Account · Workers KV Storage · Edit
    - Zone · Email Routing · Edit
@@ -24,8 +24,15 @@ Everything runs on Cloudflare's free tier (Email Routing + Workers 100k req/day 
    - Zone · Zone · Read
 2. Put it on neutron: `echo 'TOKEN' > ~/.cf-token && chmod 600 ~/.cf-token`
 3. `cd email-worker && bash scripts/deploy.sh` — creates the KV namespace, deploys the Worker,
-   enables Email Routing, routes `notes@example.com` → the Worker, and prints the account + KV ids.
-4. Start the server with those ids:
+   routes `notes@example.com` → the Worker, and prints the account + KV ids.
+4. **Enable Email Routing in the dashboard** (example.com → Email → Email Routing → Enable).
+   The `.../email/routing/enable` + `.../dns` API endpoints reject a plain API token
+   ("Authentication error") — a scope wrangler tokens don't carry — so this one step is manual.
+   It writes the Cloudflare MX/SPF records; the Worker route already exists, so it goes live at once.
+5. Start the server with the printed ids:
    `NOTE_AGENT_EMAIL=1 NOTE_AGENT_CF_ACCOUNT=<acct> NOTE_AGENT_CF_KV=<kv> ... tsx src/index.ts`
 
-The allowlist (`user@example.com`) lives in `wrangler.toml` `[vars]`.
+Notes:
+- The domain's whole MX goes to Cloudflare, so use a domain not on Google Workspace.
+- The allowlist (`user@example.com`) lives in `wrangler.toml` `[vars]`.
+- The poller reads `~/.cf-token`; a KV-Storage-only token is enough for it (narrower than deploy).

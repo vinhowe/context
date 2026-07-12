@@ -1,0 +1,5 @@
+# Standalone project (not part of the note-agent workspace above it). This file stops pnpm
+# from walking up to the monorepo root, so `pnpm install` here installs wrangler + postal-mime
+# into email-worker/node_modules. (sharp's build is skipped via package.json
+# pnpm.neverBuiltDependencies — it fails to compile on node 25 and isn't needed to deploy.)
+packages: []
