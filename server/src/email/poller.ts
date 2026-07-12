@@ -9,11 +9,16 @@ import type { Engine } from "../engine.js";
 
 interface EmailRecord {
   from: string;
-  to?: string;
+  fromName?: string;
   subject: string;
   text: string;
   messageId: string;
+  date?: string;
   receivedAt: string;
+  /** Set when this record came from a forwarded-as-attachment .eml; value is who forwarded it. */
+  forwardedBy?: string;
+  /** Set on the cover-note record accompanying a batch forward. */
+  coverNote?: boolean;
 }
 
 export class EmailPoller {
@@ -91,8 +96,14 @@ export class EmailPoller {
 
   private async ingest(email: EmailRecord): Promise<void> {
     const subject = email.subject?.trim() || "(no subject)";
-    const input = `📧 Email from ${email.from} — "${subject}"\n\n${email.text}`.trim();
-    console.log(`[email] ingest from ${email.from}: ${subject}`);
+    const who = email.fromName ? `${email.fromName} <${email.from}>` : email.from;
+    const header = email.coverNote
+      ? `📧 Note accompanying a batch of forwarded emails`
+      : email.forwardedBy
+        ? `📧 Forwarded email — originally from ${who}${email.date ? ` (${email.date})` : ""} — "${subject}"`
+        : `📧 Email from ${who} — "${subject}"`;
+    const input = `${header}\n\n${email.text}`.trim();
+    console.log(`[email] ingest ${email.forwardedBy ? "(fwd) " : ""}from ${email.from}: ${subject}`);
     await this.engine.submit({ kind: "today" }, input);
   }
 

@@ -2,10 +2,26 @@
 //
 // A deliberately dumb channel adapter: catch inbound mail, allowlist the sender, parse it,
 // and drop it in KV. It does no thinking — the note-agent server on neutron polls KV, turns
-// each email into router input, and the agent decides what to do. Mirrors the design rule
-// that a channel adapter only moves external data inward; the run is where judgment lives.
+// each email into router input, and the agent decides what to do.
+//
+// Batch forwards: if the message carries forwarded emails as attachments (.eml /
+// message/rfc822 — Gmail's "Forward as attachment"), we fan out one KV entry per forwarded
+// message so each is routed on its own merits, plus the cover note if you typed one.
 
 import PostalMime from "postal-mime";
+
+function record(email, extra) {
+  return {
+    from: email.from?.address ?? "",
+    fromName: email.from?.name ?? "",
+    subject: (email.subject ?? "").trim(),
+    text: (email.text ?? "").trim(),
+    messageId: email.messageId ?? "",
+    date: email.date ?? "",
+    receivedAt: new Date().toISOString(),
+    ...extra,
+  };
+}
 
 export default {
   async email(message, env) {
@@ -20,20 +36,35 @@ export default {
       return;
     }
 
-    const email = await new PostalMime().parse(message.raw);
-    const record = {
-      from: message.from,
-      to: message.to,
-      subject: email.subject ?? message.headers.get("subject") ?? "",
-      text: (email.text ?? "").trim(),
-      messageId: email.messageId ?? message.headers.get("message-id") ?? "",
-      receivedAt: new Date().toISOString(),
-    };
+    const outer = await new PostalMime().parse(message.raw);
+    const forwarded = (outer.attachments || []).filter(
+      (a) => a.mimeType === "message/rfc822" || (a.filename || "").toLowerCase().endsWith(".eml"),
+    );
 
-    const key = `email:${Date.now()}:${crypto.randomUUID()}`;
-    await env.INBOX.put(key, JSON.stringify(record), {
+    const records = [];
+    for (const att of forwarded) {
+      try {
+        const inner = await new PostalMime().parse(att.content);
+        records.push(record(inner, { forwardedBy: message.from }));
+      } catch {
+        // Skip an unparseable attachment; don't fail the whole batch.
+      }
+    }
+    // No forwarded emails -> the message itself is the input. With forwarded emails, also keep
+    // a non-empty cover note (something you typed above the forward) so it isn't lost.
+    const coverText = (outer.text ?? "").trim();
+    if (forwarded.length === 0) {
+      records.push(record(outer));
+    } else if (coverText) {
+      records.push(record(outer, { coverNote: true }));
+    }
+
+    const batch = crypto.randomUUID();
+    let i = 0;
+    for (const rec of records) {
+      const key = `email:${Date.now()}:${batch}:${String(i++).padStart(3, "0")}`;
       // 7-day safety net; the poller deletes each key once it has ingested it.
-      expirationTtl: 60 * 60 * 24 * 7,
-    });
+      await env.INBOX.put(key, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 7 });
+    }
   },
 };
