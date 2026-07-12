@@ -99,11 +99,6 @@
       reportHeight();
       scrollBottom();
     });
-    window.noteAgent.onShown(() => {
-      focusEditor();
-      reportHeight();
-    });
-
     view.focus();
     reportHeight();
     return () => view?.destroy();

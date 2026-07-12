@@ -19,7 +19,9 @@ export class SessionStore {
         break;
       case "run.started":
         this.upsert(msg.run);
-        if (this.pendingNew) {
+        // Adopt only the run *I* just submitted — a scheduled run firing at the same
+        // moment must not steal the fresh-compose slot.
+        if (this.pendingNew && msg.run.initiator === "user") {
           this.activeId = msg.run.id;
           this.pendingNew = false;
         }

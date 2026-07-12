@@ -275,7 +275,7 @@ ipcMain.on("overlay:resize", (_e, height: number) => {
   if (!overlay) return;
   const h = Math.max(OVERLAY_MIN_HEIGHT, Math.ceil(height));
   const [w] = overlay.getSize();
-  overlay.setSize(w, h);
+  overlay.setSize(w!, h);
 });
 
 ipcMain.on("overlay:hide", () => hideOverlay());
