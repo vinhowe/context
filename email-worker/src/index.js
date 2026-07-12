@@ -59,12 +59,16 @@ export default {
       records.push(record(outer, { coverNote: true }));
     }
 
-    const batch = crypto.randomUUID();
-    let i = 0;
-    for (const rec of records) {
-      const key = `email:${Date.now()}:${batch}:${String(i++).padStart(3, "0")}`;
-      // 7-day safety net; the poller deletes each key once it has ingested it.
-      await env.INBOX.put(key, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 7 });
-    }
+    // Fallback: if every forwarded attachment failed to parse and there was no cover note,
+    // don't drop the message — store the outer email itself.
+    if (records.length === 0) records.push(record(outer));
+
+    // One write per received message: the whole batch goes under a single key (a JSON array),
+    // so a big forward isn't a burst of KV writes. The poller expands it into a run per message.
+    const key = `email:${Date.now()}:${crypto.randomUUID()}`;
+    await env.INBOX.put(key, JSON.stringify(records), {
+      // 7-day safety net; the poller deletes the key once it has ingested the batch.
+      expirationTtl: 60 * 60 * 24 * 7,
+    });
   },
 };

@@ -77,15 +77,20 @@ export class EmailPoller {
     for (const key of keys) {
       const vr = await fetch(`${this.base}/values/${encodeURIComponent(key)}`, { headers: this.headers() });
       if (!vr.ok) continue;
-      let email: EmailRecord;
+      let payload: unknown;
       try {
-        email = JSON.parse(await vr.text());
+        payload = JSON.parse(await vr.text());
       } catch {
         await this.del(key); // unparseable — drop it
         continue;
       }
-      const id = email.messageId || key;
-      if (!this.seen.has(id)) {
+      // A key holds one received message: an array of email records (a batch forward fans out
+      // to several; a normal email is an array of one). Older single-object values still work.
+      const emails: EmailRecord[] = Array.isArray(payload) ? payload : [payload as EmailRecord];
+      for (let idx = 0; idx < emails.length; idx++) {
+        const email = emails[idx]!;
+        const id = email.messageId || `${key}:${idx}`;
+        if (this.seen.has(id)) continue; // dedupe by original message-id
         this.seen.add(id);
         await this.persistSeen();
         await this.ingest(email);
