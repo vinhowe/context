@@ -55,10 +55,13 @@ The entire scheduling system is **one frontmatter key + one flag**:
 - `wake: <timestamp>` on any note — a dumb scheduler indexes vault frontmatter; when a note's
   wake passes, it starts a run focused on that note. Many notes carry their own wake.
 - `input: true` on **exactly one** note (the router) — anything typed into the command bar
-  starts a run focused on that note. Singleton (two = a lint error). *(Design concept; today
-  the router is a fixed server prompt. `input:` is how the routing prose moves into an
-  editable note later. `input: true` vs a known `router.md` filename is a toss-up — kept as
-  frontmatter only to avoid a second "magic path" mechanism alongside the wake scan.)*
+  starts a run whose routing prose *is* that note's body (auto-seeded as `_router.md`; edit it
+  in Obsidian to change how the bar behaves, no redeploy). Singleton: zero re-seeds the
+  default, two+ is a surfaced lint error. The server contributes only the mechanical frame
+  (time, the write-sink note, the editing policy, the typed input); the *decisions* live in
+  the note. `input: true` vs a known filename is a toss-up — kept as frontmatter only to avoid
+  a second "magic path" mechanism alongside the wake scan. *(Scope: the write-sink for recorded
+  thoughts is today's daily note; routing edits to an arbitrary note is the next expansion.)*
 
 Three deliberate exclusions, each a finding:
 
@@ -349,5 +352,5 @@ store.
 guardrails above baked in. This is what turns the system from "responds when I type" into
 "reaches me on rhythms I authored." Then the morning ritual as the first prose spec.
 
-**Then:** the router as an editable `input:` note; Run's evaluator/query tools (roadmap #1); the
-semantic index; the widget-host overlay.
+**Then:** Run's evaluator/query tools (roadmap #1); the semantic index; the widget-host overlay.
+*(Done: MCP tool use in place of string markers; the router as an editable `input:` note.)*

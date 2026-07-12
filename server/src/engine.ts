@@ -12,6 +12,7 @@ import type {
 } from "@note-agent/shared";
 import { config } from "./config.js";
 import { runCodex } from "./codex-runner.js";
+import { findRouter, ensureRouter } from "./router.js";
 import { RunStore } from "./run-store.js";
 import {
   resolveNotePath,
@@ -36,6 +37,12 @@ export class Engine {
 
   async init(): Promise<void> {
     await this.store.init();
+    const router = await ensureRouter();
+    if (router === null) {
+      console.warn("[note-agent] multiple `input: true` router notes — bar input errors until one remains");
+    } else {
+      console.log(`[note-agent] router: ${router}`);
+    }
   }
 
   listRuns(limit?: number): RunRecord[] {
@@ -102,7 +109,9 @@ export class Engine {
 
   // ---- public operations ------------------------------------------------
 
-  /** Fire a new session (new Codex thread) editing a note. Defaults to today. */
+  /** Fire a new session from bar input. The routing prose comes from the `input: true`
+   *  router note (editable in the vault); freeform thoughts are recorded in the target
+   *  note (today by default), everything else happens through tools. */
   async submit(
     target: NoteTarget,
     text: string,
@@ -115,8 +124,18 @@ export class Engine {
 
     void this.enqueue(notePath, async () => {
       this.emitEvent(rec, { kind: "user_message", text });
+      const router = await findRouter();
+      if (!router.ok) {
+        this.failRun(
+          rec,
+          router.kind === "none"
+            ? "No router note found (a note with `input: true` frontmatter)."
+            : `Multiple router notes carry \`input: true\` — expected exactly one: ${router.paths.join(", ")}`,
+        );
+        return;
+      }
       const noteRel = this.noteRel(rec);
-      const prompt = this.buildInitialPrompt(noteRel, text, await this.policyText());
+      const prompt = this.buildRouterPrompt(router.router.prose, noteRel, text, await this.policyText());
       await this.execute(rec, prompt, images, null, true);
     });
     return rec.id;
@@ -264,29 +283,21 @@ export class Engine {
     return readFile(config.notesPolicyPath, "utf8").catch(() => "");
   }
 
-  private buildInitialPrompt(noteRel: string, userText: string, policy: string): string {
+  /** Thin mechanical frame around the router note's prose: the routing DECISIONS live in the
+   *  editable note; the server supplies only the mechanical facts (time, the write-sink note,
+   *  policy, the input). "LLM writes the program; the machine executes." */
+  private buildRouterPrompt(routerProse: string, noteRel: string, userText: string, policy: string): string {
     return [
-      "You maintain my Obsidian markdown notes and can also answer questions about them.",
-      `You may read and edit ONLY the file \`${noteRel}\` (relative to your working directory). Never modify any other file.`,
+      `It is ${new Date().toISOString()}. You maintain my Obsidian markdown notes and answer questions about them.`,
+      `When you record a freeform thought or an instruction directly into a note, edit ONLY \`${noteRel}\` (create it if missing) — never modify another note directly. For everything else use your tools: open_note, propose_note, propose_move, propose_spec, notify.`,
       "",
-      "First decide what my input needs. You have tools for the actions below — call them; do not describe the action in prose.",
-      "- If it is a QUESTION or a request for information (e.g. 'what are my todos?'), answer it directly from the file's current contents in your reply, and do NOT edit the file.",
-      "- If it is an INSTRUCTION or a thought to record, make the minimal edit to honor it (create the file if it doesn't exist).",
-      "- If I ask you to OPEN an existing note, do not edit anything; find its vault-relative path (you may `ls`) and call the `open_note` tool with `path`.",
-      "- If I ask you to CREATE a new note, do NOT create it yourself. Pick a sensible vault-relative path and short title (you may `ls` for a good folder) and call the `propose_note` tool with `path` and `title` — I'll confirm.",
-      "- If I ask you to MOVE or relocate a note, do NOT move it yourself. Find its current vault-relative path and the destination (KEEP THE SAME FILENAME) and call the `propose_move` tool with `from` and `to` — I'll confirm.",
-      "- If I want a REMINDER, a recurring task, or anything on a schedule ('remind me to X in 10 min', 'every 2 days', 'review each Sunday'), do NOT act now. Call the `propose_spec` tool with `path` (e.g. `specs/breathe.md`), a one-line `summary`, and `content` — the full note. `content` is `wake:` frontmatter plus prose telling a future run what to do; COMPUTE the wake with the shell (`date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ`), never guess it. The prose should tell the future run to call the `notify` tool (e.g. body '🫁 breathe', suggestions ['snooze 10 min','done']); say whether it's one-shot (leave wake cleared) or recurring (reset wake). Example `content`:",
-      "    ---",
-      "    wake: <computed ISO time>",
-      "    ---",
-      "    # breathe",
-      "    On wake: call the `notify` tool with body '🫁 breathe' and suggestions ['snooze 10 min','done']. One-shot — leave the wake cleared.",
-      "When genuinely ambiguous, prefer answering over editing.",
+      "## Routing policy (from my router note — I edit this in Obsidian)",
+      routerProse || "(the router note is empty)",
       "",
       "## Editing principles (when you do edit)",
       policy.trim() || "(none provided)",
       "",
-      "## My input (verbatim)",
+      "## What I typed (verbatim)",
       userText,
       "",
       "Keep replies brief and to the point. When editing: place freeform thoughts under a sensible heading, check off or append list items as appropriate, preserve everything else, make the minimal edit, and add no meta-commentary to the file.",
