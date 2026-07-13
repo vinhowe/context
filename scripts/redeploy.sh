@@ -10,8 +10,12 @@ rsync -az --exclude node_modules --exclude dist \
   /home/user/dev/note-agent/packages/shared/ "$REMOTE":dev/note-agent/packages/shared/
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent/apps/overlay && \
   pnpm exec electron-vite build >/tmp/build.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build.log; exit 1; }; \
-  pkill -f \"electron .\" 2>/dev/null; sleep 1; \
-  NOTE_AGENT_DEBUG=1 NOTE_AGENT_DEBUG_PORT=9333 nohup pnpm exec electron . >/tmp/overlay.log 2>&1 & \
+  if launchctl print gui/\$(id -u)/com.vinhowe.note-overlay >/dev/null 2>&1; then \
+    launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-overlay; \
+  else \
+    pkill -f \"Electron .\" 2>/dev/null; sleep 1; \
+    NOTE_AGENT_DEBUG=1 NOTE_AGENT_DEBUG_PORT=9333 nohup pnpm exec electron . >/tmp/overlay.log 2>&1 & \
+  fi; \
   sleep 7; node tools/shot.mjs 9333 /tmp/overlay-shot.png 2>&1; \
   echo ===MAIN_LOG===; tail -8 /tmp/overlay.log"'
 scp "$REMOTE":/tmp/overlay-shot.png /tmp/overlay-shot.png
