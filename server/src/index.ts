@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
 import { PROTOCOL_VERSION } from "@note-agent/shared";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
@@ -8,10 +11,39 @@ import { EmailPoller } from "./email/poller.js";
 
 const clients = new Set<WebSocket>();
 
+// A notification fired while no overlay was connected (offline / crashed / off the tailnet)
+// would otherwise vanish — the run completes and the push reaches no one. Hold undelivered
+// notifies (persisted, so a server restart doesn't lose them) and replay them when an overlay
+// reconnects, so a brief disconnect never costs you the nudge. Delivery only; whether the
+// underlying loop stays open until you ack is the spec's job, not this queue's.
+const PENDING_NOTIFIES_PATH = join(config.dataDir, "pending-notifies.json");
+let pendingNotifies: ServerMessage[] = loadPendingNotifies();
+
+function loadPendingNotifies(): ServerMessage[] {
+  try {
+    const arr = JSON.parse(readFileSync(PENDING_NOTIFIES_PATH, "utf8"));
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+function savePendingNotifies(): void {
+  void writeFile(PENDING_NOTIFIES_PATH, JSON.stringify(pendingNotifies)).catch(() => {});
+}
+
 function broadcast(msg: ServerMessage): void {
   const data = JSON.stringify(msg);
+  let delivered = false;
   for (const ws of clients) {
-    if (ws.readyState === WebSocket.OPEN) ws.send(data);
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(data);
+      delivered = true;
+    }
+  }
+  if (msg.type === "notify" && !delivered) {
+    pendingNotifies.push(msg);
+    if (pendingNotifies.length > 100) pendingNotifies = pendingNotifies.slice(-100);
+    savePendingNotifies();
   }
 }
 
@@ -38,10 +70,10 @@ async function main(): Promise<void> {
   }
 
   wss.on("connection", (ws) => {
-    clients.add(ws);
-    send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
-    send(ws, { type: "runs.list", runs: engine.listRuns() });
-
+    // A connection only becomes a delivery target once it says `hello`. Overlays do; the
+    // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
+    // during every run that calls notify) would count as "an overlay is connected" and the
+    // offline backlog would never trigger.
     ws.on("message", async (raw) => {
       let msg: any;
       try {
@@ -56,6 +88,19 @@ async function main(): Promise<void> {
           .catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
+        }
+        return;
+      }
+      if (msg.type === "hello") {
+        clients.add(ws);
+        send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
+        send(ws, { type: "runs.list", runs: engine.listRuns() });
+        // Replay notifications that fired while no overlay was connected, then clear them.
+        if (pendingNotifies.length) {
+          for (const m of pendingNotifies) send(ws, m);
+          console.log(`[note-agent] replayed ${pendingNotifies.length} missed notification(s)`);
+          pendingNotifies = [];
+          savePendingNotifies();
         }
         return;
       }
