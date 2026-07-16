@@ -46,6 +46,7 @@ export interface RunEvent {
   output?: string; // command aggregated output (may be truncated)
   paths?: string[]; // file_change: affected vault-relative paths
   suggestions?: string[]; // notify: agent-suggested quick replies (chips)
+  open?: string; // notify: vault path to open in Obsidian on click (instead of the session)
   status?: string; // codex item status
 }
 
@@ -136,5 +137,5 @@ export type ServerMessage =
   | { type: "move_note"; from: string; to: string }
   /** A spec-authored message to surface to the user (e.g. a reminder). Always delivered;
    *  clicking opens the session (runId); suggestions become native action buttons. */
-  | { type: "notify"; runId: string; body: string; suggestions?: string[] }
+  | { type: "notify"; runId: string; body: string; suggestions?: string[]; open?: string }
   | { type: "runs.list"; runs: RunRecord[] };

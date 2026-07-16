@@ -372,7 +372,8 @@ if (!gotLock) {
               replyPlaceholder: "Reply…",
               actions: suggestions.map((text) => ({ type: "button", text })),
             });
-            n.on("click", () => showSession(msg.runId));
+            // If the notify names a note, clicking opens it in Obsidian; else the session.
+            n.on("click", () => (msg.open ? void openNote({ path: msg.open }) : showSession(msg.runId)));
             n.on("reply", (_e, text) => {
               if (text?.trim()) server.send({ type: "followUp", runId: msg.runId, text });
             });

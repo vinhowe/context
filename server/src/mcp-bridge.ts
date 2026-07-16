@@ -79,6 +79,11 @@ const TOOLS = [
           items: { type: "string" },
           description: "Optional quick replies I can tap (e.g. ['snooze 10 min','done']).",
         },
+        open: {
+          type: "string",
+          description:
+            "Optional vault-relative note path (e.g. 'summaries/2026-W29.md'). If set, clicking the notification opens that note in Obsidian instead of the run's session.",
+        },
       },
       required: ["body"],
     },

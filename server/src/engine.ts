@@ -56,8 +56,20 @@ export class Engine {
         const suggestions = Array.isArray(args?.suggestions)
           ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean)
           : undefined;
-        this.emitEvent(rec, suggestions ? { kind: "notify", text: body, suggestions } : { kind: "notify", text: body });
-        this.emit({ type: "notify", runId: rec.id, body, ...(suggestions ? { suggestions } : {}) });
+        const open = typeof args?.open === "string" && args.open.trim() ? args.open.trim() : undefined;
+        this.emitEvent(rec, {
+          kind: "notify",
+          text: body,
+          ...(suggestions ? { suggestions } : {}),
+          ...(open ? { open } : {}),
+        });
+        this.emit({
+          type: "notify",
+          runId: rec.id,
+          body,
+          ...(suggestions ? { suggestions } : {}),
+          ...(open ? { open } : {}),
+        });
         return { ok: true };
       }
       case "open_note": {
