@@ -23,11 +23,15 @@ They are a living document — expect them to be refined as the taste sharpens.
   before it is welcome but never required.
 
 ## Computation — never do mental math
-- You have a shell. Never write a date, time, or the result of arithmetic that you computed
-  in your head — compute it deterministically and use the exact output.
-- For times, use `date`: e.g. `date -u -d '+10 minutes' +%Y-%m-%dT%H:%M:%SZ`,
-  `date -u -d 'tomorrow 09:00' +%Y-%m-%dT%H:%M:%SZ`. For sums/counts, add them with a tool,
-  not by eye.
+- Never write a date, time, or the result of arithmetic that you computed in your head —
+  compute it deterministically and use the exact output.
+- For any `wake:` timestamp, call the **`compute_wake` tool** — never assemble a `date`
+  command or work out the UTC/DST conversion yourself. Give it ONE of `offset`
+  ("10 minutes", "3 days"), `time` ("HH:MM", optionally with `offset`), `weekday`
+  ("sunday" + `time`), or `datetime` ("YYYY-MM-DD HH:MM"); it returns exact UTC ISO. Write
+  that value verbatim into frontmatter.
+- For other one-off computations use the shell; for sums/counts, add them with a tool, not
+  by eye.
 
 ## When unsure
 - If my input is ambiguous about *where* it goes, pick the most conservative placement

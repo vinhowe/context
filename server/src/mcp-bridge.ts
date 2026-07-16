@@ -9,6 +9,8 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { WebSocket } from "ws";
+import { computeWake } from "./wake-compute.js";
+import { config } from "./config.js";
 
 const RUN_ID = process.env.RUN_ID ?? "";
 const SERVER_URL = process.env.NOTE_AGENT_SERVER ?? "ws://127.0.0.1:9310";
@@ -143,6 +145,36 @@ const TOOLS = [
       required: ["path", "content"],
     },
   },
+  {
+    name: "compute_wake",
+    description:
+      "Compute an exact `wake:` timestamp (UTC ISO). ALWAYS use this instead of computing a date/time yourself or with `date` — it gets timezones and DST right. Give ONE of: offset, time, weekday, or datetime.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        offset: {
+          type: "string",
+          description: 'Relative from now, e.g. "10 minutes", "3 days", "1 week 2 days". Combine with `time` to snap to a time of day.',
+        },
+        time: {
+          type: "string",
+          description: 'Local time "HH:MM". Alone = next occurrence today-or-tomorrow. With `offset` = that time on the offset date. With `weekday` = that time on the weekday.',
+        },
+        weekday: {
+          type: "string",
+          description: 'Next occurrence of this weekday, strictly future, e.g. "sunday". Defaults time to 09:00 if `time` omitted.',
+        },
+        datetime: {
+          type: "string",
+          description: 'Explicit local wall-clock "YYYY-MM-DD HH:MM".',
+        },
+        tz: {
+          type: "string",
+          description: `IANA timezone; defaults to ${config.timezone}.`,
+        },
+      },
+    },
+  },
 ];
 
 const server = new Server({ name: "note-agent", version: "0.1.0" }, { capabilities: { tools: {} } });
@@ -151,6 +183,16 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
 
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;
+  // Pure tools compute locally in the bridge and return their value — no engine round-trip,
+  // no vault side effect. compute_wake returns the timestamp; the run writes it into the note.
+  if (name === "compute_wake") {
+    try {
+      const iso = computeWake((args ?? {}) as any, Date.now(), config.timezone);
+      return { content: [{ type: "text", text: iso }] };
+    } catch (e: any) {
+      return { content: [{ type: "text", text: `error: ${e?.message ?? e}` }], isError: true };
+    }
+  }
   const r = await forward(name, (args ?? {}) as Record<string, unknown>);
   return { content: [{ type: "text", text: r.ok ? "ok" : `error: ${r.error}` }], isError: !r.ok };
 });
