@@ -222,6 +222,110 @@ vocabulary (the UI twin of the primitive basis).
 
 ---
 
+## Lenses — structured, rebuildable projections of text
+
+Inboxes are prose today (`- Thing (2026-07-14)`) — fine at this scale. When a store gets large,
+wants queries, or wants an input-rich UI, prose grammar breaks. The fix is **not a database
+you manage**; it's a **lens**: a declarative grammar (Foster/Pierce bidirectional transforms;
+cf. Augeas/Boomerang) that a single generic executor uses to project a note's text into a
+queryable table and back — losslessly. **Text stays the one source of truth; the table is a
+derived cache, deletable and rebuildable at any moment.** This is the *data* half of the JIT
+dual: `compute_wake` compiled control-flow arithmetic out of prose; the lens compiles data
+schema out of prose. The LLM **authors** the lens (once, gated); it is **never in the read or
+write path** — or "lossless" is a lie.
+
+**The unifying law** (collapses roadmap #1, #2, #5 and the reconciler into one mechanism):
+
+> Every derived surface is a `get` over the text substrate; all are rebuildable; **at most one
+> per region has a `put`.**
+
+- **Queryable table** — a `get` *with laws*; the sole `put`-holder.
+- **Semantic index** (#2) — a *lossy* `get`; no laws possible → structurally read-only (which
+  is why it never writes).
+- **Projection notes / `derived-from:`** (#5) — a `get` whose codomain is text.
+- **The reconciler** (UI edits → note edits) — the `put`, now with laws.
+
+**The lens artifact** (on-substrate, e.g. `lenses/daily-checks.lens.yaml`): a **region
+selector** (heading path / fence tag / frontmatter), a **row grammar** (ordered *templates
+with typed holes* — `"- took {check:slug} to work: {answer:enum(yes,no)}"`, not regexes), and
+a **fallthrough** (any unmatched line → a first-class `raw` row carrying `source_bytes`
+verbatim). A template-with-typed-holes is **invertible by construction** — `get` matches and
+binds, `put` substitutes into the *same* template — so parser and serializer are two readings
+of one declaration and **cannot silently disagree** (which a hand-written parser + serializer
+can). Two regimes: **human line-grammar** (`reading.md` items — the *hard* case; `put` must
+keep untouched rows byte-verbatim) and **fenced structured block** (YAML/CSV — the *trivial*
+case; the lens degenerates to parser + canonical serializer).
+
+**Laws + the guard** (this is the prize): `get` is **total** (mess parses as raw rows, never
+fails). **GetPut** is byte-identical — a no-op edit produces no diff (untouched rows keep their
+bytes; in the block regime, after one canonicalizing first write). **PutGet** is exact over the
+row model. The executor **asserts both on every touch** and refuses on violation. Because human
+mess falls through to raw rows, the guard trips only on *lens bugs*; **human drift surfaces
+instead as a rising raw-row fraction** — a watchable statistic. "Composition-by-unchecked-
+string-agreement" (the `## gym bag` contract between `gym-bag-check.md` and `eod-review.md`,
+today two coincident strings no third artifact checks — drift makes the failure
+*indistinguishable from the empty state*) becomes composition-checked-on-every-touch.
+
+**Write path is typed-by-default.** Raw rows exist for *read*-side losslessness, but a run must
+not *produce* them lazily. Two write ops: **`put_row`** (typed, validated, template-rendered —
+the default, the only one prompts encourage) and an explicit, discouraged **`put_raw`** (for
+genuine freeform annotation the grammar doesn't model). A `put_row` that fails validation
+**errors** — it never silently degrades to raw (silent raw-ification is how structure rots).
+**`put_raw` frequency is itself the signal**: recurring raw writes of a shape are the gardener
+trigger to grow the grammar (usually one new optional field), gated.
+
+**Schema evolution.** An optional field (`(nudged: …)`) is an **optional template group**,
+present in text *iff* its field is non-null. Adding one is a **backward-compatible migration** —
+old rows still match (group absent → binds null → renders absent), so the laws hold and the
+raw-row fraction stays ~0: a green-light change. Renaming a required anchor is **breaking** —
+old sections fall through, the fraction jumps, the gate flags it *at authoring time*, not three
+quiet weeks later. Either way a migration is just a gated text diff — revertable like anything.
+
+**Seat of truth: text only; write-through on commit, never write-back.** Table-as-truth is
+`resumeThreadId` at data scale (revert the note, truth doesn't revert) — forbidden; **no
+table-only durable state** (everything the row model holds must render to text). The commit
+boundary is **interaction-defined** (mouse-up / blur), so N drag events collapse to one write;
+a fenced-block commit is a sub-ms re-serialize + CAS on the baseline sha. The exact line:
+**write-back is when the system believes something the text doesn't say; optimistic UI is when
+the screen shows something the system doesn't yet believe** — the first installs a second
+master, the second is latency-hiding. Timer-based flushing is the trap (it desyncs belief from
+truth). If a genuinely high-rate editor ever needs coalescing, the disciplined form is a
+**bounded edit session**: opened/closed by *interaction* not a timer, one region under the one
+`put`-holder, crash = "session lost" *shown* (dirty indicator), close = one CAS write-through.
+
+**Church-and-state / compilation.** The lens grammar is a *program* — authored by a run,
+affirmed via the gate. **Promotion through the P3 gate is compilation**: the gate is the border
+between the *interpreted* regime (LLM: lossy, flexible, prose) and the *executed* regime
+(machine: exact, rigid, laws). The lens is the first full citizen of the executed side — the
+**deferred-*executed* write** (machinery runs the artifact exactly), dual to the
+deferred-*interpreted* write the four primitives are built on. `compute_wake` was its first
+instance; the lens is the second.
+
+**Obsidian.** No CodeMirror plugin — use the projection role: render a human summary *into* the
+note (summary on top, data below the fold; the viewer is markdown). The legibility spectrum:
+line-grammar (structure *is* the readable text) → same-bytes + get-only lens (identical in
+Obsidian, now queryable — first notch costs nothing) → denser grammars / frontmatter-per-file
+(Obsidian-native `put` via Bases/Dataview) → data-dominant note (fenced block + projection
+summary). Own cost: for data-dominant notes, per-change diffs stop being humanly watchable —
+watchability moves up to the run **reporting properties** of the change ("shifted 0.3 mass from
+9am to 2pm"). A note can migrate along this spectrum over time — that movement *is* the JIT
+principle applied to data.
+
+**Not a boundary violation.** The disposable table is not the banned "bidirectional sync with
+an external system-of-record" — it isn't sovereign; write-through to one truth ≠ reconciliation
+between two truths. The trap that boundary names is *write-back*, ruled out above.
+
+**Build order (premature now — stores are tiny; three break-lines trigger it):** the first
+**aggregate read across notes** grep can't fake; the first **wide record** (the probabilistic
+time-block note); the first **editable UI widget**. Then, in order — (1) get-only lens +
+disposable SQLite (in `.data`, rebuilt on mtime change) + query tool [= roadmap #1, with a
+theory]; (2) the GetPut guard + raw-row statistic (retires the string-agreement gap — rewire
+`gym-bag → eod-review` as the proving case); (3) the `put`, only when the first widget ships.
+**The time-block is the right first tenant** — structured (trivial regime), run-written and
+run-read, so it needs only stage 1 + a projection summary; no `put` until a UI does.
+
+---
+
 ## Testability — unit tests for agents
 
 The design is *unusually* testable, and for a structural reason: **because there is no private
@@ -259,6 +363,8 @@ not single-pass — evals are statistical, not binary. **`TESTCASES.md` is the c
 ## Generalization roadmap (ranked; each a generalization, not a new primitive)
 
 Derived from the adversarial battery (`TESTCASES.md`). None teaches the framework a use case.
+Items 1, 2, and 5 are unified by the **Lenses** section above (every derived surface is a
+`get` over text; one `put` per region).
 
 1. **Complete Run's deterministic tools** — grep/count → sandboxed evaluator + structured/
    frontmatter query, with "compile once, execute verbatim, assert." *The keystone:* it converts
@@ -285,7 +391,8 @@ Derived from the adversarial battery (`TESTCASES.md`). None teaches the framewor
 
 - **Bidirectional sync with external systems-of-record** (shared calendar, team task manager,
   bank, GitHub). Feed in, propose out, never mirror. Two-way reconciliation is a distributed-
-  systems engine that shreds one-source-of-truth.
+  systems engine that shreds one-source-of-truth. (The internal lens table is *not* this — it's
+  a rebuildable projection of the vault, not a second sovereign; see Lenses.)
 - **Multi-user / shared state.** A second sovereign breaks every invariant at once. Digests out
   to people; never people in.
 - **Sub-minute real-time / live gaze.** Belongs to the always-on overlay daemon, which reports
