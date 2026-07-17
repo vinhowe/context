@@ -1,10 +1,11 @@
 // The "unique bundler": Vite rooted at the VAULT, not the repo. It discovers each app under
 // `<vault>/apps/*/view.svelte`, wraps it in a generated mount entry, compiles it to a
-// standalone ESM bundle, and serves it (dev = HMR into the overlay's sandboxed iframe; build =
-// static bundles). App source lives in the vault and syncs; only the compiled output is served.
+// self-contained page (JS with inline CSS + an index.html), and serves it — dev = HMR into the
+// overlay's sandboxed iframe; build+preview = static pages the iframe loads over localhost.
 //
-// Point NOTE_AGENT_VAULT at the real vault to bundle real apps; defaults to the bundled
-// example vault so the toolchain is verifiable in isolation.
+// The Vite/Svelte config lives HERE (repo, trusted) and only pulls .svelte *source* from the
+// vault, so the compiler never auto-loads a vault-side config file. Point NOTE_AGENT_VAULT at
+// the real vault to bundle real apps; defaults to the bundled example vault.
 
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -16,7 +17,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const VAULT = process.env.NOTE_AGENT_VAULT ?? resolve(here, "example-vault");
 const APPS_DIR = join(VAULT, "apps");
 
-/** Every `apps/<name>/view.svelte` in the vault is one app. */
 function discoverApps(): Record<string, string> {
   const apps: Record<string, string> = {};
   if (!existsSync(APPS_DIR)) return apps;
@@ -28,14 +28,13 @@ function discoverApps(): Record<string, string> {
 }
 
 const apps = discoverApps();
-
 if (Object.keys(apps).length === 0) {
   console.warn(`[widget-host] no apps found under ${APPS_DIR} — nothing to build.`);
   process.exit(0);
 }
 
 // A virtual entry per app: mount its view.svelte and open the host channel. Keeps app folders
-// clean (just view.svelte + widget.yaml) — no boilerplate main.ts per app.
+// clean (just view.svelte + widget.yaml).
 const PREFIX = "virtual:widget/";
 function widgetEntries(): Plugin {
   return {
@@ -59,18 +58,60 @@ function widgetEntries(): Plugin {
   };
 }
 
+// Emit a loadable index.html per app + a dev-host harness that embeds one app in a sandboxed
+// iframe and speaks the host RPC — the reference the overlay's WidgetHost mirrors.
+function emitPages(): Plugin {
+  const names = Object.keys(apps);
+  return {
+    name: "widget-pages",
+    generateBundle() {
+      for (const name of names) {
+        this.emitFile({
+          type: "asset",
+          fileName: `apps/${name}/index.html`,
+          source: `<!doctype html><html><head><meta charset="utf8"><title>${name}</title></head><body><script type="module" src="./view.js"></script></body></html>\n`,
+        });
+      }
+      this.emitFile({ type: "asset", fileName: "dev-host.html", source: devHost(names[0]!) });
+    },
+  };
+}
+
+function devHost(app: string): string {
+  return `<!doctype html><html><head><meta charset="utf8"><title>widget dev host</title>
+<style>body{font:14px system-ui;margin:2rem}iframe{width:420px;height:220px;border:1px solid #ccc;border-radius:8px}</style>
+</head><body>
+<p>dev host — embeds <code>${app}</code> in a sandboxed iframe and speaks the RPC.</p>
+<iframe id="f" sandbox="allow-scripts" src="apps/${app}/index.html"></iframe>
+<script>
+  let rows = [{ id: 1, label: "alpha" }, { id: 2, label: "beta" }];
+  const f = document.getElementById("f");
+  function push() { f.contentWindow.postMessage({ type: "rows", rows }, "*"); }
+  addEventListener("message", (e) => {
+    if (e.source !== f.contentWindow) return;          // only our widget frame
+    const m = e.data || {};
+    if (m.type === "ready") push();
+    else if (m.type === "put_row") { rows = rows.map((r) => r.id === m.row.id ? m.row : r); push(); }
+  });
+</script>
+</body></html>\n`;
+}
+
 export default defineConfig({
-  plugins: [svelte(), widgetEntries()],
+  plugins: [svelte({ emitCss: false }), widgetEntries(), emitPages()],
   resolve: {
-    // The SDK is the widget's only sanctioned import; resolve it to source.
     alias: { "@note-agent/widget": resolve(here, "../widget-sdk/src/index.ts") },
   },
+  // A sandboxed iframe has an opaque origin, and `type=module` scripts are CORS-gated, so the
+  // widget server must allow cross-origin script loads. (Widgets are read-only static bundles.)
+  preview: { port: 4477, strictPort: true, headers: { "Access-Control-Allow-Origin": "*" } },
+  server: { headers: { "Access-Control-Allow-Origin": "*" } },
   build: {
-    outDir: resolve(here, "dist/apps"),
+    outDir: resolve(here, "dist"),
     emptyOutDir: true,
     rollupOptions: {
       input: Object.fromEntries(Object.keys(apps).map((name) => [name, `${PREFIX}${name}`])),
-      output: { entryFileNames: "[name]/view.js", chunkFileNames: "_chunks/[name]-[hash].js", format: "es" },
+      output: { entryFileNames: "apps/[name]/view.js", chunkFileNames: "apps/_chunks/[name]-[hash].js", format: "es" },
     },
   },
 });
