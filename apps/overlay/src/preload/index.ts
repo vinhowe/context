@@ -42,6 +42,10 @@ const api = {
   onConnection(cb: (connected: boolean) => void): void {
     ipcRenderer.on("connection", (_e, connected: boolean) => cb(connected));
   },
+  /** Show a vault widget (sandboxed iframe) in the overlay. */
+  onShowWidget(cb: (app: string) => void): void {
+    ipcRenderer.on("show-widget", (_e, app: string) => cb(app));
+  },
 };
 
 contextBridge.exposeInMainWorld("noteAgent", api);

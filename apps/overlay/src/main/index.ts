@@ -5,9 +5,16 @@ import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
 import type { NoteTarget, RunRecord } from "@note-agent/shared";
 import { ServerConnection } from "./server-connection.js";
+import { startWidgetServer } from "./widget-server.js";
 import { VAULT_NAME, todayFile } from "./config.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
+
+const WIDGET_PORT = Number(process.env.NOTE_AGENT_WIDGET_PORT ?? 4477);
+/** Where the compiled widget bundles live (built on neutron, rsynced to photon by redeploy). */
+function widgetDistDir(): string {
+  return process.env.NOTE_AGENT_WIDGET_DIST ?? join(app.getAppPath(), "..", "..", "packages", "widget-host", "dist");
+}
 
 // Remote debugging (CDP) for headless GUI inspection over an SSH tunnel.
 // Enable with NOTE_AGENT_DEBUG=1; port overridable via NOTE_AGENT_DEBUG_PORT.
@@ -111,6 +118,12 @@ function showCompose(): void {
 function showSession(runId: string): void {
   showOverlay();
   overlay!.webContents.send("focus-session", runId);
+}
+
+/** Summon hosting a vault widget (Alt+W) in a sandboxed iframe. */
+function showWidget(appName: string): void {
+  showOverlay();
+  overlay!.webContents.send("show-widget", appName);
 }
 
 function hideOverlay(): void {
@@ -394,13 +407,17 @@ if (!gotLock) {
     });
     server.connect();
 
+    // Serve compiled vault widgets over localhost for the overlay's sandboxed iframes.
+    startWidgetServer(widgetDistDir(), WIDGET_PORT);
+
     globalShortcut.register("Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
+    globalShortcut.register("Alt+W", () => showWidget("hello"));
     overlay = createOverlay();
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
     if (process.env.NOTE_AGENT_DEBUG) {
-      overlay.once("ready-to-show", () => showCompose());
+      overlay.once("ready-to-show", () => (process.env.NOTE_AGENT_SHOW_WIDGET ? showWidget(process.env.NOTE_AGENT_SHOW_WIDGET) : showCompose()));
     }
   });
 

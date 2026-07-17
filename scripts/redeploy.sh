@@ -8,6 +8,11 @@ rsync -az --exclude node_modules --exclude out \
 # shared package too (types), in case it changed
 rsync -az --exclude node_modules --exclude dist \
   /home/user/dev/note-agent/packages/shared/ "$REMOTE":dev/note-agent/packages/shared/
+# Build vault widgets on neutron and ship only the static dist (no build deps on photon);
+# the overlay's main process serves it over localhost to the sandboxed iframes.
+( cd /home/user/dev/note-agent/packages/widget-host && pnpm exec vite build >/tmp/widget-build.log 2>&1 && echo WIDGET_BUILD_OK || { tail -20 /tmp/widget-build.log; exit 1; } )
+ssh "$REMOTE" 'mkdir -p dev/note-agent/packages/widget-host'
+rsync -az --delete /home/user/dev/note-agent/packages/widget-host/dist/ "$REMOTE":dev/note-agent/packages/widget-host/dist/
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent/apps/overlay && \
   pnpm exec electron-vite build >/tmp/build.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build.log; exit 1; }; \
   if launchctl print gui/\$(id -u)/com.vinhowe.note-overlay >/dev/null 2>&1; then \

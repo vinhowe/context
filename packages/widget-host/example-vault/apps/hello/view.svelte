@@ -8,17 +8,19 @@
   });
 </script>
 
-<h1>hello — a vault app</h1>
-<ul>
-  {#each $rows as r (r.id)}
-    <li>
-      {r.label}
-      <button onclick={() => putRow({ ...r, label: r.label + "!" })}>bump</button>
-    </li>
-  {/each}
-</ul>
-
-<style>
-  h1 { font: 600 15px system-ui; }
-  ul { padding-left: 1rem; }
-</style>
+<div class="p-4">
+  <h1 class="text-[15px] font-semibold text-neutral-100">hello — a vault app</h1>
+  <ul class="mt-3 space-y-1.5">
+    {#each $rows as r (r.id)}
+      <li class="flex items-center gap-2 text-[14px] text-neutral-300">
+        <span>{r.label}</span>
+        <button
+          onclick={() => putRow({ ...r, label: r.label + "!" })}
+          class="rounded-md bg-white/10 px-2 py-0.5 text-[12px] text-neutral-200 hover:bg-white/20"
+        >
+          bump
+        </button>
+      </li>
+    {/each}
+  </ul>
+</div>

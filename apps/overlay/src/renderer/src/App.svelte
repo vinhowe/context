@@ -6,9 +6,13 @@
   import { parseDiff, type DiffLine } from "$lib/diff";
   import { summarizeCommand } from "$lib/tools";
   import { renderMarkdown, proseClass } from "$lib/md";
+  import WidgetHost from "$lib/WidgetHost.svelte";
 
   // Actions are structured tool calls now; agent prose is already clean.
   const cleanAgent = (t: string) => t.trim();
+
+  // When set, the overlay hosts a vault widget (sandboxed iframe) instead of the compose UI.
+  let widgetApp = $state<string | null>(null);
 
   const store = new SessionStore();
   const active = $derived(store.active);
@@ -120,6 +124,10 @@
       if (reconnected) flushQueued();
       reportHeight();
     });
+    window.noteAgent.onShowWidget((app) => {
+      widgetApp = app;
+      reportHeight();
+    });
     window.noteAgent.onShowCompose(() => {
       store.activeId = null;
       focusEditor();
@@ -161,6 +169,19 @@
 <!-- Tint fills the whole window (covers any rounding gap); inner shell is measured for sizing. -->
 <div class="min-h-screen w-screen bg-black/45 font-sans">
   <div bind:this={shellEl} class="flex max-h-[520px] flex-col">
+    {#if widgetApp}
+    <div class="flex items-center gap-2 px-4 pt-2 [-webkit-app-region:drag]">
+      <span class="text-[11px] uppercase tracking-wide text-neutral-500">app · {widgetApp}</span>
+      <button
+        onclick={() => { widgetApp = null; reportHeight(); }}
+        class="ml-auto rounded px-1.5 text-[13px] text-neutral-500 hover:text-neutral-200 [-webkit-app-region:no-drag]"
+        title="close"
+      >✕</button>
+    </div>
+    <WidgetHost app={widgetApp} />
+    {/if}
+    <!-- Kept mounted (display:contents) so the editor survives opening/closing a widget. -->
+    <div style:display={widgetApp ? "none" : "contents"}>
     {#if active}
     <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px]">
       <div class="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
@@ -301,5 +322,6 @@
       {/each}
     </div>
   {/if}
+  </div>
   </div>
 </div>

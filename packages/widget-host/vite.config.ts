@@ -9,6 +9,7 @@
 
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
 import { readdirSync, existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,10 +48,14 @@ function widgetEntries(): Plugin {
       const name = id.slice(("\0" + PREFIX).length);
       const view = apps[name];
       if (!view) return;
+      const base = resolve(here, "base.css");
       return [
         `import { mount } from 'svelte';`,
         `import { connectHost } from '@note-agent/widget';`,
+        // Inline the compiled Tailwind + dark base into the bundle (self-contained; no link tag).
+        `import css from ${JSON.stringify(base + "?inline")};`,
         `import View from ${JSON.stringify(view)};`,
+        `const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);`,
         `connectHost();`,
         `mount(View, { target: document.body });`,
       ].join("\n");
@@ -79,7 +84,7 @@ function emitPages(): Plugin {
 
 function devHost(app: string): string {
   return `<!doctype html><html><head><meta charset="utf8"><title>widget dev host</title>
-<style>body{font:14px system-ui;margin:2rem}iframe{width:420px;height:220px;border:1px solid #ccc;border-radius:8px}</style>
+<style>body{font:14px system-ui;margin:2rem;background:#1c1c1e;color:#e5e7eb}iframe{width:420px;height:220px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:transparent}</style>
 </head><body>
 <p>dev host — embeds <code>${app}</code> in a sandboxed iframe and speaks the RPC.</p>
 <iframe id="f" sandbox="allow-scripts" src="apps/${app}/index.html"></iframe>
@@ -98,7 +103,7 @@ function devHost(app: string): string {
 }
 
 export default defineConfig({
-  plugins: [svelte({ emitCss: false }), widgetEntries(), emitPages()],
+  plugins: [svelte({ emitCss: false }), tailwindcss(), widgetEntries(), emitPages()],
   resolve: {
     alias: { "@note-agent/widget": resolve(here, "../widget-sdk/src/index.ts") },
   },
