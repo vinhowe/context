@@ -1,0 +1,10 @@
+{
+  "name": "@note-agent/widget",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "svelte": "^5.16.0"
+  }
+}
