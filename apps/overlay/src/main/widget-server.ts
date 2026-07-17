@@ -39,7 +39,13 @@ export function startWidgetServer(distDir: string, port: number): Server {
       res.writeHead(404).end("not found");
     }
   });
-  server.listen(port, "127.0.0.1");
-  console.log(`[overlay] widget server serving ${root} on http://127.0.0.1:${port}`);
+  // Never let a port conflict (e.g. a lingering instance) crash the overlay — degrade the
+  // widget feature instead. Unhandled 'error' on an http.Server would take down main.
+  server.on("error", (e: any) => {
+    console.warn(`[overlay] widget server not started (${e?.code ?? e}); widgets unavailable this session`);
+  });
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`[overlay] widget server serving ${root} on http://127.0.0.1:${port}`);
+  });
   return server;
 }
