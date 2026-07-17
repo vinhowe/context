@@ -46,6 +46,14 @@ const api = {
   onShowWidget(cb: (app: string) => void): void {
     ipcRenderer.on("show-widget", (_e, app: string) => cb(app));
   },
+  /** Read a widget's rows from its note (via the server's lens). */
+  widgetGet(app: string): Promise<{ rows: unknown[]; error?: string }> {
+    return ipcRenderer.invoke("widget:get", app);
+  },
+  /** Write one row through the lens `put`; returns the updated row set. */
+  widgetPut(app: string, row: unknown): Promise<{ rows: unknown[]; error?: string }> {
+    return ipcRenderer.invoke("widget:put", app, row);
+  },
 };
 
 contextBridge.exposeInMainWorld("noteAgent", api);

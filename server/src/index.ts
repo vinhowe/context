@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
+import { readBlocks, putBlock } from "./widgets/time-block.js";
 
 const clients = new Set<WebSocket>();
 
@@ -88,6 +89,22 @@ async function main(): Promise<void> {
           .catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
+        }
+        return;
+      }
+      // Widget channel: a surface reads/writes its note's data through the lens (server owns
+      // the vault — single writer). get returns rows; put applies one row and returns the set.
+      if (msg.type === "widget.get" || msg.type === "widget.put") {
+        try {
+          const rows =
+            msg.type === "widget.get" ? await readBlocks() : await putBlock(msg.row);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, rows }));
+          }
+        } catch (e: any) {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: String(e?.message ?? e), rows: [] }));
+          }
         }
         return;
       }

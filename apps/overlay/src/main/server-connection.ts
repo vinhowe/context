@@ -15,6 +15,9 @@ export class ServerConnection {
   private outbox: ClientMessage[] = [];
   private static readonly MAX_OUTBOX = 200;
   private statusCbs = new Set<(connected: boolean) => void>();
+  /** In-flight request/response calls (widget get/put), keyed by correlation id. */
+  private pending = new Map<number, (msg: any) => void>();
+  private nextReqId = 1;
   connected = false;
 
   /** Subscribe to connection up/down transitions (for the renderer's offline indicator). */
@@ -40,13 +43,19 @@ export class ServerConnection {
       this.flush();
     });
     ws.on("message", (raw) => {
-      let msg: ServerMessage;
+      let msg: any;
       try {
         msg = JSON.parse(raw.toString());
       } catch {
         return;
       }
-      for (const l of this.listeners) l(msg);
+      // Correlated responses (widget get/put) resolve their caller and don't fan out.
+      if (msg.type === "widget.rows" && typeof msg.id === "number" && this.pending.has(msg.id)) {
+        this.pending.get(msg.id)!(msg);
+        this.pending.delete(msg.id);
+        return;
+      }
+      for (const l of this.listeners) l(msg as ServerMessage);
     });
     ws.on("close", () => {
       this.setConnected(false);
@@ -76,6 +85,25 @@ export class ServerConnection {
     if (msg.type === "hello" || msg.type === "listRuns") return;
     this.outbox.push(msg);
     if (this.outbox.length > ServerConnection.MAX_OUTBOX) this.outbox.shift();
+  }
+
+  /** Request/response over the socket (widget get/put). Resolves on the matching id. */
+  request<T = any>(msg: Record<string, unknown>, timeoutMs = 8000): Promise<T> {
+    return new Promise((resolve) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+        resolve({ error: "disconnected", rows: [] } as T);
+        return;
+      }
+      const id = this.nextReqId++;
+      this.pending.set(id, resolve as (m: any) => void);
+      this.ws.send(JSON.stringify({ ...msg, id }));
+      setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          resolve({ error: "timeout", rows: [] } as T);
+        }
+      }, timeoutMs);
+    });
   }
 
   /** Deliver anything queued while disconnected, oldest first. */

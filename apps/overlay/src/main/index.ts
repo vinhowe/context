@@ -102,7 +102,8 @@ function positionOverlay(win: BrowserWindow): void {
 }
 
 function showOverlay(): void {
-  if (!overlay) overlay = createOverlay();
+  // Recreate if never made or destroyed (e.g. the user closed it with Cmd+W).
+  if (!overlay || overlay.isDestroyed()) overlay = createOverlay();
   positionOverlay(overlay);
   overlay.show();
   overlay.focus();
@@ -410,9 +411,16 @@ if (!gotLock) {
     // Serve compiled vault widgets over localhost for the overlay's sandboxed iframes.
     startWidgetServer(widgetDistDir(), WIDGET_PORT);
 
+    // Widget data channel: the renderer's WidgetHost reads/writes its note's rows via the
+    // server (single writer). All widget writes go through the server's lens `put`.
+    ipcMain.handle("widget:get", (_e, app: string) => server.request({ type: "widget.get", app }));
+    ipcMain.handle("widget:put", (_e, app: string, row: unknown) =>
+      server.request({ type: "widget.put", app, row }),
+    );
+
     globalShortcut.register("Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
-    globalShortcut.register("Alt+W", () => showWidget("hello"));
+    globalShortcut.register("Alt+W", () => showWidget("time-block"));
     overlay = createOverlay();
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
