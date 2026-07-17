@@ -36,6 +36,10 @@ framework never learns a use case.
 by serving cases it was not designed for; (c) can't be pushed into prose. Operational
 definition of overfitting: **logic in code that could have been prose.**
 
+*(The count is really four + one: the four interpreted-regime primitives below, plus **the
+Gate** — the executed regime behind the P3 compilation border. See "The Gate" after Lenses; it
+is where lenses, `compute_wake`, widgets, and app manifests live.)*
+
 ### 1. Note
 
 A markdown file + frontmatter in the vault. The agent's verbs are deliberately poorer than
@@ -119,6 +123,12 @@ that either append fetched data to a feed note or write `wake: now`. Egress: nat
 notifications (delivery modifiers: now / when-present; every notification links the spec line
 that warrants it) and vault sync. Channels move bytes and hold no opinions; an adapter may only
 append to or wake *its own* feed note (routing stays in prose).
+
+Channel spans two axes — **direction** (in / out) × **mediation** (who executes the effect).
+The filled cells: *ingress → Run* (a bar message), *egress → human* (a notification; the human
+is the effect executor), and the third — *bidirectional, lens-mediated, Run-free* — the
+**interactive surface**, Channel's **session mode** (see The Gate). A surface is not a new
+primitive; it is Channel run at high frequency with a `put` lens on the write side.
 
 ### Orthogonality
 
@@ -323,6 +333,92 @@ theory]; (2) the GetPut guard + raw-row statistic (retires the string-agreement 
 `gym-bag → eod-review` as the proving case); (3) the `put`, only when the first widget ships.
 **The time-block is the right first tenant** — structured (trivial regime), run-written and
 run-read, so it needs only stage 1 + a projection summary; no `put` until a UI does.
+
+---
+
+## The Gate — booking the fifth element (apps, surfaces, manifests)
+
+**The honest count was never four.** When P3 became the border between the *interpreted* regime
+(LLM: lossy, flexible, prose) and the *executed* regime (machine: exact, rigid, laws), and
+`compute_wake` + the lens shipped as its first citizens, a fifth element entered the basis
+unbooked: **the Gate** — the compilation border plus the executed regime behind it. It passes
+the razor where nothing else in the app era does: a generic name (gate / compile / lens), it
+earns its keep across unrelated cases (wake arithmetic, tables, the semantic index, widgets,
+class grammars, future migrations), and it *definitionally cannot be pushed into prose* —
+exactness-instead-of-interpretation is its entire content. Promotion through the gate **is**
+compilation; an affirmed artifact is a compiled program the machine runs verbatim. The felt
+sense that "something new arrived with the app platform" is right about the *something* and
+wrong about the *when*: it arrived with the first lens; the widget platform is merely the first
+time enough Gate-citizens sat in one directory to feel like a unit and demand a noun.
+
+**The executed regime mirrors the interpreted one, role for role** — not new kinds, mirrored
+roles a note plays across the border:
+
+- prose grammar ↔ **lens-spec**
+- **spec** (tells the *interpreted* dispatcher — the LLM on wake — what to do) ↔ **manifest**
+  (tells the *executed* dispatcher — the host on load — what to bind and grant)
+- LLM-run ↔ **compiled widget**
+
+"App-ness" is nothing but *enough mirrored roles co-located in one directory to feel like a
+unit* — the same feeling a memory region + an ELF header make ("a program"). Legitimate
+feeling; no ontology behind it.
+
+**An app is a macro, not a primitive.** The test that settles it: *does the app ever act as a
+unit at runtime?* Walk any moment of the time-block capability — the widget renders (a lens
+`get`), a block is dragged (a Channel event → a lens `put`), the daily note generates (a Run
+over a spec), the morning offer arrives (`wake:` → notify). There is no instant at which "the
+app" executes; it has no fetch-decode-execute of its own. *Program is not a primitive of a von
+Neumann machine* — it is a memory region plus a loader convention. So:
+
+> **app = manifest note × note-class × lens × view artifact [× specs]** — the store macro with a
+> surface bolted on, one regime over. A new app needs zero framework additions.
+
+**A surface is Channel's session mode**, not a peer of Run. It fills Channel's empty
+direction×mediation cell: *bidirectional, lens-mediated, Run-free*. Its one genuinely new fact:
+**it is the first vault-write path that bypasses the LLM entirely** (human → widget → `put` →
+vault′; every prior write was LLM-authored or human-direct-in-markdown). It decomposes cleanly —
+`surface = Channel session ∘ lens put` — so it earns a *name and laws*, not primitive status.
+("Continuity" is fake: the transport is discrete messages, and liveness is a `region-changed`
+trigger → push — subscription, not ticking. "Statefulness" is transport ephemera — no private
+*truth*; killing a widget mid-drag loses nothing the ontology cares about.) **The five surface
+laws:**
+
+1. Every surface write passes through a `put` lens — no free writes, ever.
+2. Grants live in the manifest, enforced by the host — a sandbox is an executed-regime
+   invariant; prose can't hold it.
+3. Session state is ephemera; its loss must be free.
+4. Liveness is *subscription* (change-triggered push), never *ticking* — the vault still doesn't
+   tick; the watcher does, beside the wake-scanner.
+5. **A surface never originates an interruption** — presence and interruption are disjoint
+   grants; a surface that wants attention goes through notify like everyone else.
+
+*(A tempting taxonomy to resist: "run / notify / surface = three resolutions of a trigger" is a
+router dispatch table, not ontology. A trigger's codomain has two kinds — a **Run**
+(computation) or a **Channel act** (notify and surface-open are both Channel acts). Keep it in
+the router spec; don't promote it into the basis.)*
+
+**The manifest is a header, not an index.** It *references and never contains*: pointers (which
+note-class, which lens, which view) + grants — no duplicated truth. A pointing-only manifest
+cannot lie semantically; it can only **dangle**, and a dangling pointer is checkable at load
+time, mechanically. (An index copies and drifts — `resumeThreadId`/one-source-of-truth failure
+at capability scale.) This resolves "is the capability itself a note?": the capability is a
+*distributed program*; **its name and privileges are a note — the manifest — and nothing else
+about it is.**
+
+**Note-class already exists, distributed.** A class = a **selector** (a glob like
+`days/{today}.md`) + a **grammar** (a lens-spec). Both exist; the store macro was the note-class
+mechanism half-noticed ("a note + a prose grammar" = a one-member class with an interpreted
+schema). Discipline, not a primitive: *one grammar per class, referenced never copied* — else
+two apps binding the same class drift.
+
+**Disposition** = a manifest field naming which trigger kinds may open a surface, plus one law.
+*Summoned* = an input-trigger resolution (the router opens the view). *Offered* = a wake-trigger
+→ notify (the notification is the handle, never auto-imposed). **Ambient is legal, narrowly:** an
+always-present surface makes *one* spatial claim, *once*, at installation (a human act);
+thereafter it is furniture — a standing `get` + a change-subscription rendering silently (the
+thread overlay has always run this). The boundary "presence is a delivery modifier, not an
+originator" governs *interruptions*, and surface-law 5 holds it: **ambient may render and
+accept; it may never notify.**
 
 ---
 
