@@ -1,0 +1,318 @@
+// Gates: the reason-tap layer at friction points (opening Twitter, etc). Dumb actuators
+// (iOS Shortcuts, browser extensions) POST events here and fetch compiled config; all the
+// intelligence — which form the gate takes this week, what message to show, where rows
+// land — lives server-side. Two vault notes back it, both trivial-lens (fenced JSON,
+// everything outside the fence preserved byte-for-byte):
+//
+//   gates/playbook.md          — the gate roster + rotation policy (editable prose + JSON)
+//   evidence/<warrant>.md      — one note per warrant, accumulating episode rows
+//
+// An episode is open (warrant + pre state) then closed (post state); "did it help" is the
+// COMPUTED delta post-pre, never a question. Open/close correlation state lives in
+// .data/gate-episodes.json — it's correlation, not truth; the notes are the truth.
+
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { config, todayStr } from "./config.js";
+
+const FENCE = /```json\s*\n([\s\S]*?)\n```/;
+
+export interface GateDef {
+  id: string; // "twitter"
+  label: string; // "Twitter/X"
+  warrants: string[]; // menu shown at the gate
+  substitute: string; // the precompiled plan, per gate for now
+  forms: string[]; // rotation roster, e.g. ["baseline","substitute-first","hold-5s","delta-history"]
+  force_form?: string | null; // set = pin this form (no rotation); clear to rotate weekly
+}
+
+export interface EvidenceRow {
+  ts: string;
+  gate: string;
+  form: string;
+  pre?: number; // 1-5 valence at open
+  post?: number; // 1-5 valence at close
+  mins?: number; // episode length, computed at close
+  override?: boolean; // continued past a substitute-first gate
+}
+
+// ---- serialization: gate writes never overlap per note --------------------
+
+const chains = new Map<string, Promise<unknown>>();
+function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const prev = chains.get(key) ?? Promise.resolve();
+  const next = prev.then(task, task);
+  chains.set(key, next.catch(() => {}));
+  return next;
+}
+
+// ---- playbook -------------------------------------------------------------
+
+function playbookPath(): string {
+  return join(config.vaultDir, "gates", "playbook.md");
+}
+
+const DEFAULT_PLAYBOOK: GateDef[] = [
+  {
+    id: "twitter",
+    label: "Twitter/X",
+    warrants: ["check on something", "self-soothe", "bored", "insomnia"],
+    substitute: "Audiobook, screen face-down.",
+    forms: ["baseline", "substitute-first", "hold-5s", "delta-history"],
+    force_form: "baseline",
+  },
+];
+
+function renderPlaybook(gates: GateDef[]): string {
+  return [
+    "# Gate playbook",
+    "",
+    "The roster of gates and their weekly rotation. Each gate's form this week is",
+    "`forms[ISO-week mod forms.length]` — predictable within a week, novel on Monday —",
+    "unless `force_form` pins one (it starts pinned to `baseline`; clear it to begin rotating).",
+    "Edit warrants/substitutes/forms here; actuators fetch the compiled result from the server.",
+    "",
+    "Forms: `baseline` (warrant + state taps only) · `substitute-first` (leads with the plan)",
+    "· `hold-5s` (actuator waits 5s before the taps) · `delta-history` (leads with your own numbers).",
+    "",
+    "```json",
+    JSON.stringify({ gates }, null, 2),
+    "```",
+    "",
+  ].join("\n");
+}
+
+/** Read the playbook, creating the default note if none exists. */
+export async function readPlaybook(): Promise<GateDef[]> {
+  const p = playbookPath();
+  let text: string;
+  try {
+    text = await readFile(p, "utf8");
+  } catch {
+    await mkdir(dirname(p), { recursive: true });
+    await writeFile(p, renderPlaybook(DEFAULT_PLAYBOOK), "utf8");
+    return DEFAULT_PLAYBOOK;
+  }
+  const m = text.match(FENCE);
+  if (!m) return [];
+  try {
+    const data = JSON.parse(m[1]!);
+    return Array.isArray(data.gates) ? (data.gates as GateDef[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** ISO week number of the configured-timezone "today" — the rotation clock. */
+export function isoWeek(dateStr = todayStr()): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y!, m! - 1, d!));
+  // ISO weeks belong to the year containing their Thursday.
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const jan1 = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - jan1.getTime()) / 86_400_000 + 1) / 7);
+}
+
+export function currentForm(gate: GateDef): string {
+  if (gate.force_form) return gate.force_form;
+  if (!gate.forms.length) return "baseline";
+  return gate.forms[isoWeek() % gate.forms.length]!;
+}
+
+// ---- evidence notes -------------------------------------------------------
+
+function warrantSlug(warrant: string): string {
+  return warrant.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "unsorted";
+}
+
+function evidencePath(warrant: string): string {
+  return join(config.vaultDir, "evidence", `${warrantSlug(warrant)}.md`);
+}
+
+function renderEvidence(warrant: string, rows: EvidenceRow[]): string {
+  return [
+    `# Evidence — ${warrant}`,
+    "",
+    "Gate episodes filed under this warrant. `pre`/`post` are 1–5 state taps;",
+    "whether it helped is the computed delta, never a question I was asked.",
+    "",
+    "```json",
+    JSON.stringify({ rows }, null, 2),
+    "```",
+    "",
+  ].join("\n");
+}
+
+async function readEvidence(warrant: string): Promise<EvidenceRow[]> {
+  try {
+    const text = await readFile(evidencePath(warrant), "utf8");
+    const m = text.match(FENCE);
+    if (!m) return [];
+    const data = JSON.parse(m[1]!);
+    return Array.isArray(data.rows) ? (data.rows as EvidenceRow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeEvidence(warrant: string, rows: EvidenceRow[]): Promise<void> {
+  const p = evidencePath(warrant);
+  let text: string;
+  try {
+    text = await readFile(p, "utf8");
+  } catch {
+    await mkdir(dirname(p), { recursive: true });
+    await writeFile(p, renderEvidence(warrant, rows), "utf8");
+    return;
+  }
+  const serialized = JSON.stringify({ rows }, null, 2);
+  const next = text.match(FENCE)
+    ? text.replace(FENCE, "```json\n" + serialized + "\n```")
+    : renderEvidence(warrant, rows);
+  await writeFile(p, next, "utf8");
+}
+
+// ---- open/close correlation ----------------------------------------------
+
+interface Episode {
+  warrant: string;
+  ts: string;
+}
+
+const EPISODES_PATH = join(config.dataDir, "gate-episodes.json");
+const EPISODE_WINDOW_MS = 3 * 3600 * 1000; // a close beyond this matches nothing
+
+async function loadEpisodes(): Promise<Record<string, Episode>> {
+  try {
+    return JSON.parse(await readFile(EPISODES_PATH, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function saveEpisodes(eps: Record<string, Episode>): Promise<void> {
+  await mkdir(config.dataDir, { recursive: true });
+  await writeFile(EPISODES_PATH, JSON.stringify(eps, null, 2), "utf8");
+}
+
+// ---- events ---------------------------------------------------------------
+
+export interface OpenResult {
+  form: string;
+  message: string; // what the actuator shows (may be empty)
+}
+
+/** A gate fired: file the row under its warrant, remember the open episode, and hand the
+ *  actuator its form-dependent message. Unknown warrants still record — the menu is a
+ *  convenience, not a schema. */
+export async function recordOpen(
+  gateId: string,
+  warrant: string,
+  pre?: number,
+): Promise<OpenResult> {
+  const gates = await readPlaybook();
+  const gate = gates.find((g) => g.id === gateId);
+  if (!gate) throw new Error(`unknown gate "${gateId}"`);
+  const form = currentForm(gate);
+  const ts = new Date().toISOString();
+
+  const row: EvidenceRow = { ts, gate: gateId, form };
+  if (pre !== undefined) row.pre = clampState(pre);
+
+  await enqueue(evidencePath(warrant), async () => {
+    const rows = await readEvidence(warrant);
+    rows.push(row);
+    await writeEvidence(warrant, rows);
+  });
+
+  const eps = await loadEpisodes();
+  eps[gateId] = { warrant, ts };
+  await saveEpisodes(eps);
+
+  return { form, message: await openMessage(gate, form, warrant) };
+}
+
+/** The gate's app closed: attach the post tap to the open episode's row and compute the
+ *  episode length. On a substitute-first week, staying ≥2 min past the gate is an override
+ *  — inferred here, no extra tap. Returns false if there was nothing to close. */
+export async function recordClose(gateId: string, post?: number): Promise<boolean> {
+  const eps = await loadEpisodes();
+  const ep = eps[gateId];
+  if (!ep) return false;
+  delete eps[gateId];
+  await saveEpisodes(eps);
+
+  const ageMs = Date.now() - Date.parse(ep.ts);
+  if (!(ageMs >= 0 && ageMs <= EPISODE_WINDOW_MS)) return false;
+  const mins = Math.round(ageMs / 60_000);
+
+  await enqueue(evidencePath(ep.warrant), async () => {
+    const rows = await readEvidence(ep.warrant);
+    const row = rows.find((r) => r.ts === ep.ts && r.gate === gateId);
+    if (!row) return;
+    if (post !== undefined) row.post = clampState(post);
+    row.mins = mins;
+    if (row.form === "substitute-first" && mins >= 2) row.override = true;
+    await writeEvidence(ep.warrant, rows);
+  });
+  return true;
+}
+
+function clampState(n: number): number {
+  return Math.min(5, Math.max(1, Math.round(n)));
+}
+
+// ---- compiled config + stats ---------------------------------------------
+
+interface WarrantStats {
+  n: number; // completed episodes (pre+post) for this warrant on this gate
+  meanDelta: number | null;
+}
+
+async function statsFor(gateId: string, warrant: string): Promise<WarrantStats> {
+  const rows = (await readEvidence(warrant)).filter(
+    (r) => r.gate === gateId && r.pre !== undefined && r.post !== undefined,
+  );
+  if (!rows.length) return { n: 0, meanDelta: null };
+  const mean = rows.reduce((s, r) => s + (r.post! - r.pre!), 0) / rows.length;
+  return { n: rows.length, meanDelta: Math.round(mean * 100) / 100 };
+}
+
+async function openMessage(gate: GateDef, form: string, warrant: string): Promise<string> {
+  const stats = await statsFor(gate.id, warrant);
+  const history =
+    stats.n > 0 ? `${warrant} → ${gate.label}: Δ${fmtDelta(stats.meanDelta!)} over ${stats.n} episode(s).` : "";
+  if (form === "substitute-first") {
+    return [`Your ${warrant} plan: ${gate.substitute}`, history].filter(Boolean).join(" ");
+  }
+  if (form === "delta-history") {
+    return history || `No history yet for ${warrant} → ${gate.label}. Building it now.`;
+  }
+  return ""; // baseline / hold-5s: the taps are the whole interaction
+}
+
+function fmtDelta(d: number): string {
+  return d > 0 ? `+${d}` : `${d}`;
+}
+
+/** Everything an actuator needs, compiled: per gate, this week's form and the warrant menu.
+ *  Stats ride along so a smarter actuator (extension, widget) can render history itself. */
+export async function gateConfig(): Promise<object> {
+  const gates = await readPlaybook();
+  return {
+    week: isoWeek(),
+    gates: await Promise.all(
+      gates.map(async (g) => ({
+        id: g.id,
+        label: g.label,
+        form: currentForm(g),
+        warrants: g.warrants,
+        substitute: g.substitute,
+        stats: Object.fromEntries(
+          await Promise.all(g.warrants.map(async (w) => [w, await statsFor(g.id, w)])),
+        ),
+      })),
+    ),
+  };
+}

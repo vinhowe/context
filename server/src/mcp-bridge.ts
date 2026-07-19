@@ -10,6 +10,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { WebSocket } from "ws";
 import { computeWake } from "./wake-compute.js";
+import { randomPick, logDraw } from "./random-pick.js";
 import { config } from "./config.js";
 
 const RUN_ID = process.env.RUN_ID ?? "";
@@ -146,6 +147,26 @@ const TOOLS = [
     },
   },
   {
+    name: "random_pick",
+    description:
+      "Draw uniformly at random from a list of candidates (e.g. assigning an experiment condition). ALWAYS use this instead of picking 'randomly' yourself — you have sequence biases and your picks can't be audited. Every draw is logged.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        candidates: {
+          type: "array",
+          items: { type: "string" },
+          description: "The options to draw from (at least 2).",
+        },
+        reason: {
+          type: "string",
+          description: "What this draw decides (e.g. 'social-evenings experiment, Thu 2026-07-23'). Goes in the audit log.",
+        },
+      },
+      required: ["candidates"],
+    },
+  },
+  {
     name: "compute_wake",
     description:
       "Compute an exact `wake:` timestamp (UTC ISO). ALWAYS use this instead of computing a date/time yourself or with `date` — it gets timezones and DST right. Give ONE of: offset, time, weekday, or datetime.",
@@ -185,6 +206,15 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;
   // Pure tools compute locally in the bridge and return their value — no engine round-trip,
   // no vault side effect. compute_wake returns the timestamp; the run writes it into the note.
+  if (name === "random_pick") {
+    try {
+      const draw = randomPick((args as any)?.candidates);
+      await logDraw(RUN_ID, String((args as any)?.reason ?? ""), draw);
+      return { content: [{ type: "text", text: draw.pick }] };
+    } catch (e: any) {
+      return { content: [{ type: "text", text: `error: ${e?.message ?? e}` }], isError: true };
+    }
+  }
   if (name === "compute_wake") {
     try {
       const iso = computeWake((args ?? {}) as any, Date.now(), config.timezone);

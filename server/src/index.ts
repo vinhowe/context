@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { PROTOCOL_VERSION } from "@note-agent/shared";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
@@ -9,6 +10,7 @@ import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
 import { readBlocks, putBlock } from "./widgets/time-block.js";
+import { gateConfig, recordOpen, recordClose } from "./gates.js";
 
 const clients = new Set<WebSocket>();
 
@@ -50,10 +52,67 @@ function broadcast(msg: ServerMessage): void {
 
 const engine = new Engine(broadcast);
 
+// ---- gate HTTP routes -----------------------------------------------------
+// Dumb actuators (iOS Shortcuts, browser extensions) speak plain HTTP over the tailnet:
+// fetch compiled config, POST open/close events. Shares the WS port so the phone only
+// ever needs one address. CORS is open — the tailnet is the perimeter.
+
+async function readBody(req: IncomingMessage): Promise<any> {
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 64 * 1024) throw new Error("body too large");
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+
+async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const path = (req.url ?? "/").split("?")[0];
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, headers).end();
+    return;
+  }
+  try {
+    if (req.method === "GET" && path === "/gate/config") {
+      res.writeHead(200, headers).end(JSON.stringify(await gateConfig()));
+      return;
+    }
+    if (req.method === "POST" && path === "/gate/open") {
+      const b = await readBody(req);
+      const gate = String(b.gate ?? "").trim();
+      const warrant = String(b.warrant ?? "").trim();
+      if (!gate || !warrant) throw new Error("need gate and warrant");
+      const r = await recordOpen(gate, warrant, b.pre === undefined ? undefined : Number(b.pre));
+      res.writeHead(200, headers).end(JSON.stringify({ ok: true, ...r }));
+      return;
+    }
+    if (req.method === "POST" && path === "/gate/close") {
+      const b = await readBody(req);
+      const gate = String(b.gate ?? "").trim();
+      if (!gate) throw new Error("need gate");
+      const closed = await recordClose(gate, b.post === undefined ? undefined : Number(b.post));
+      res.writeHead(200, headers).end(JSON.stringify({ ok: true, closed }));
+      return;
+    }
+    res.writeHead(404, headers).end(JSON.stringify({ ok: false, error: "not found" }));
+  } catch (e: any) {
+    res.writeHead(400, headers).end(JSON.stringify({ ok: false, error: String(e?.message ?? e) }));
+  }
+}
+
 async function main(): Promise<void> {
   await engine.init();
 
-  const wss = new WebSocketServer({ port: config.port });
+  const httpServer = createServer((req, res) => void handleHttp(req, res));
+  const wss = new WebSocketServer({ server: httpServer });
+  httpServer.listen(config.port, () => {
+    console.log(`[note-agent] gate HTTP on http://0.0.0.0:${config.port}/gate/*`);
+  });
   console.log(`[note-agent] server listening on ws://0.0.0.0:${config.port}`);
   console.log(`[note-agent] vault: ${config.vaultDir}`);
   console.log(`[note-agent] codex home: ${config.codexHome}`);
