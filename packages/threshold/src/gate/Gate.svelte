@@ -4,8 +4,9 @@
   const gateId = new URLSearchParams(location.search).get("gate") ?? "";
 
   let cfg = $state(null); // {label, form, warrants, stats, substitute}
-  let phase = $state("loading"); // loading | hold | warrant | pre | message
+  let phase = $state("loading"); // loading | hold | warrant | other | pre | message
   let warrant = $state("");
+  let otherText = $state("");
   let hold = $state(5);
   let message = $state("");
   let substituteFirst = $state(false);
@@ -41,6 +42,13 @@
 
   function pick(w) {
     warrant = w;
+    phase = "pre";
+  }
+
+  // The menu is a convenience, not a schema: the server files any warrant string.
+  // Empty free-text lands in `unsorted` — an honest "I don't know why" is data too.
+  function pickOther() {
+    warrant = otherText.trim() || "unsorted";
     phase = "pre";
   }
 
@@ -85,7 +93,30 @@
             {/if}
           </button>
         {/each}
+        <button
+          class="rounded-lg px-4 py-2 text-left text-sm text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+          onclick={() => (phase = "other")}
+        >
+          none of these…
+        </button>
       </div>
+    {:else if phase === "other"}
+      <p class="text-lg font-medium">What for?</p>
+      <p class="mt-1 text-xs text-zinc-500">optional — blank files as “unsorted”</p>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        class="mt-4 w-full rounded-lg border border-white/10 bg-zinc-800 px-4 py-2.5 text-sm outline-none placeholder:text-zinc-600 focus:border-white/25"
+        placeholder="the actual reason"
+        autofocus
+        bind:value={otherText}
+        onkeydown={(e) => e.key === "Enter" && pickOther()}
+      />
+      <button
+        class="mt-3 w-full rounded-lg bg-zinc-800 py-2.5 text-sm hover:bg-zinc-700"
+        onclick={pickOther}
+      >
+        log it
+      </button>
     {:else if phase === "pre"}
       <p class="text-lg font-medium">Right now?</p>
       <p class="mt-1 text-xs text-zinc-500">1 rough — 5 good</p>
