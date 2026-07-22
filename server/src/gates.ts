@@ -24,6 +24,13 @@ export interface GateDef {
   substitute: string; // the precompiled plan, per gate for now
   forms: string[]; // rotation roster, e.g. ["baseline","substitute-first","hold-5s","delta-history"]
   force_form?: string | null; // set = pin this form (no rotation); clear to rotate weekly
+  durations?: number[]; // time-bound menu at the gate, minutes (plus an "open" escape)
+}
+
+export interface Checkin {
+  ts: string;
+  state: number; // 1-5 tap at the check-in
+  more: number; // minutes re-upped (0 = left at this check-in)
 }
 
 export interface EvidenceRow {
@@ -33,8 +40,12 @@ export interface EvidenceRow {
   pre?: number; // 1-5 valence at open
   post?: number; // 1-5 valence at close
   mins?: number; // episode length, computed at close
+  plan?: number; // minutes committed at the gate (absent = open-ended)
+  checkins?: Checkin[]; // mid-session re-decisions when a time bound expired
   override?: boolean; // continued past a substitute-first gate
 }
+
+const DEFAULT_DURATIONS = [5, 10, 20, 30];
 
 // ---- serialization: gate writes never overlap per note --------------------
 
@@ -210,6 +221,7 @@ export async function recordOpen(
   gateId: string,
   warrant: string,
   pre?: number,
+  plan?: number,
 ): Promise<OpenResult> {
   const gates = await readPlaybook();
   const gate = gates.find((g) => g.id === gateId);
@@ -219,6 +231,7 @@ export async function recordOpen(
 
   const row: EvidenceRow = { ts, gate: gateId, form };
   if (pre !== undefined) row.pre = clampState(pre);
+  if (plan !== undefined && plan > 0) row.plan = Math.round(plan);
 
   await enqueue(evidencePath(warrant), async () => {
     const rows = await readEvidence(warrant);
@@ -231,6 +244,26 @@ export async function recordOpen(
   await saveEpisodes(eps);
 
   return { form, message: await openMessage(gate, form, warrant) };
+}
+
+/** A time bound expired and I re-decided mid-session: record the state tap and how many
+ *  minutes I re-upped (0 = I left). The episode stays open; close still ends it. */
+export async function recordCheckin(gateId: string, state: number, more: number): Promise<boolean> {
+  const eps = await loadEpisodes();
+  const ep = eps[gateId];
+  if (!ep) return false;
+  await enqueue(evidencePath(ep.warrant), async () => {
+    const rows = await readEvidence(ep.warrant);
+    const row = rows.find((r) => r.ts === ep.ts && r.gate === gateId);
+    if (!row) return;
+    (row.checkins ??= []).push({
+      ts: new Date().toISOString(),
+      state: clampState(state),
+      more: Math.max(0, Math.round(more)),
+    });
+    await writeEvidence(ep.warrant, rows);
+  });
+  return true;
 }
 
 /** The gate's app closed: attach the post tap to the open episode's row and compute the
@@ -309,6 +342,7 @@ export async function gateConfig(): Promise<object> {
         form: currentForm(g),
         warrants: g.warrants,
         substitute: g.substitute,
+        durations: g.durations ?? DEFAULT_DURATIONS,
         stats: Object.fromEntries(
           await Promise.all(g.warrants.map(async (w) => [w, await statsFor(g.id, w)])),
         ),

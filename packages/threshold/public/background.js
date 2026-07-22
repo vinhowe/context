@@ -71,12 +71,30 @@ async function handle(msg) {
     const r = await serverFetch("/gate/open", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ gate: msg.gate, warrant: msg.warrant, pre: msg.pre }),
+      body: JSON.stringify({ gate: msg.gate, warrant: msg.warrant, pre: msg.pre, plan: msg.plan }),
     });
     const eps = await getEpisodes();
-    eps[msg.gate] = { openedAt: Date.now() };
+    // Mirror what the check-in needs to show: start state, warrant, the committed bound.
+    eps[msg.gate] = { openedAt: Date.now(), pre: msg.pre, warrant: msg.warrant, plan: msg.plan ?? null };
     await setEpisodes(eps);
+    if (msg.plan) armCheckin(msg.gate, msg.plan);
     return r; // {ok, form, message} — or null if the server is unreachable
+  }
+
+  if (msg.type === "gate.episode") {
+    const eps = await getEpisodes();
+    return eps[msg.gate] ?? null;
+  }
+
+  if (msg.type === "gate.checkin") {
+    // A time bound expired and I re-upped: record it, re-arm the next bound.
+    await serverFetch("/gate/checkin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gate: msg.gate, state: msg.state, more: msg.more }),
+    });
+    if (msg.more > 0) armCheckin(msg.gate, msg.more);
+    return { ok: true };
   }
 
   if (msg.type === "gate.close") {
@@ -85,9 +103,9 @@ async function handle(msg) {
   }
 
   if (msg.type === "gate.leave") {
-    // "Do that instead": close the episode first (so tab removal doesn't post-ping),
-    // then close every tab of the gated host.
-    await closeEpisode(msg.gate, undefined);
+    // "Do that instead" / leaving at a check-in: close the episode first (so tab removal
+    // doesn't post-ping), then close every tab of the gated host.
+    await closeEpisode(msg.gate, msg.post);
     const cfg = await getConfig();
     const gate = cfg?.gates.find((g) => g.id === msg.gate);
     if (gate) {
@@ -104,6 +122,7 @@ async function closeEpisode(gateId, post) {
   const eps = await getEpisodes();
   delete eps[gateId];
   await setEpisodes(eps);
+  await chrome.alarms.clear("checkin:" + gateId).catch(() => {});
   await serverFetch("/gate/close", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -155,4 +174,27 @@ async function checkDepartures() {
 chrome.tabs.onRemoved.addListener(() => setTimeout(checkDepartures, 300));
 chrome.tabs.onUpdated.addListener((_id, info) => {
   if (info.url) setTimeout(checkDepartures, 300); // navigated away counts as leaving
+});
+
+// ---- check-in: the gate returns mid-session when the committed bound expires ----
+// chrome.alarms, not setTimeout — MV3 service workers die between events.
+
+function armCheckin(gateId, minutes) {
+  chrome.alarms.create("checkin:" + gateId, { delayInMinutes: minutes });
+}
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (!alarm.name.startsWith("checkin:")) return;
+  const gateId = alarm.name.slice("checkin:".length);
+  const eps = await getEpisodes();
+  if (!eps[gateId]) return; // episode already closed
+  const cfg = await getConfig();
+  const gate = cfg?.gates.find((g) => g.id === gateId);
+  if (!gate) return;
+  const tabs = await gatedTabs(hostsFor(gate));
+  if (!tabs.length) return; // he already left; the departure flow owns the ending
+  const target = tabs.find((t) => t.active) ?? tabs[0];
+  chrome.tabs
+    .sendMessage(target.id, { type: "gate.inject", query: "?gate=" + encodeURIComponent(gateId) + "&mode=checkin" })
+    .catch(() => {});
 });

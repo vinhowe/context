@@ -10,7 +10,7 @@ import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
 import { readBlocks, putBlock } from "./widgets/time-block.js";
-import { gateConfig, recordOpen, recordClose } from "./gates.js";
+import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 
 const clients = new Set<WebSocket>();
 
@@ -87,8 +87,21 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
       const gate = String(b.gate ?? "").trim();
       const warrant = String(b.warrant ?? "").trim();
       if (!gate || !warrant) throw new Error("need gate and warrant");
-      const r = await recordOpen(gate, warrant, b.pre === undefined ? undefined : Number(b.pre));
+      const r = await recordOpen(
+        gate,
+        warrant,
+        b.pre === undefined ? undefined : Number(b.pre),
+        b.plan === undefined ? undefined : Number(b.plan),
+      );
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, ...r }));
+      return;
+    }
+    if (req.method === "POST" && path === "/gate/checkin") {
+      const b = await readBody(req);
+      const gate = String(b.gate ?? "").trim();
+      if (!gate || b.state === undefined) throw new Error("need gate and state");
+      const recorded = await recordCheckin(gate, Number(b.state), Number(b.more ?? 0));
+      res.writeHead(200, headers).end(JSON.stringify({ ok: true, recorded }));
       return;
     }
     if (req.method === "POST" && path === "/gate/close") {
