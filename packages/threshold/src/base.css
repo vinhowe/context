@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+/* Same footing as the overlay widgets: dark, transparent base, system font
+   (Berkeley Mono stays in the CodeMirror editor, never here). */
+:root {
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: #e5e7eb;
+  font-family: system-ui, -apple-system, sans-serif;
+}

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Threshold",
+  "version": "0.1.0",
+  "description": "note-agent gates at the browser threshold: warrant + state taps before the feed.",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["*://twitter.com/*", "*://*.twitter.com/*", "*://x.com/*", "*://*.x.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["http://neutron:9310/*", "http://100.64.0.10:9310/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["gate.html", "assets/*"],
+      "matches": ["*://twitter.com/*", "*://*.twitter.com/*", "*://x.com/*", "*://*.x.com/*"]
+    }
+  ]
+}

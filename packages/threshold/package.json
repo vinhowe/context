@@ -1,0 +1,17 @@
+{
+  "name": "@note-agent/threshold",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser gate extension (Arc/Chromium): warrant + state taps at the threshold of gated sites, wired to the note-agent server's /gate API.",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^4.0.4",
+    "@tailwindcss/vite": "^4.0.0",
+    "svelte": "^5.16.0",
+    "vite": "^5.4.11"
+  }
+}
