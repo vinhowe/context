@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Threshold",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "note-agent gates at the browser threshold: warrant + state taps before the feed.",
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
-      "matches": ["*://twitter.com/*", "*://*.twitter.com/*", "*://x.com/*", "*://*.x.com/*"],
+      "matches": ["http://*/*", "https://*/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
@@ -16,7 +16,7 @@
   "web_accessible_resources": [
     {
       "resources": ["gate.html", "assets/*"],
-      "matches": ["*://twitter.com/*", "*://*.twitter.com/*", "*://x.com/*", "*://*.x.com/*"]
+      "matches": ["http://*/*", "https://*/*"]
     }
   ]
 }

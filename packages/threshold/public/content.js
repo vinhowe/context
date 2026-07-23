@@ -1,7 +1,9 @@
 // Injects the gate iframe: at page load when the background says this host is gated with
 // no open episode, and on demand when the background sends a check-in (a committed time
-// bound expired). Stays dumb: all server talk lives in the service worker; the overlay UI
-// lives in gate.html (extension origin, so page CSS/scripts can't touch it).
+// bound expired). Runs on every page (gates are playbook-driven — which hosts are gated
+// is decided by gates/playbook.md via the server, not by this manifest); on ungated hosts
+// it costs one message round-trip and exits. All server talk lives in the service worker;
+// the overlay UI lives in gate.html (extension origin, so page CSS/scripts can't touch it).
 
 let iframe = null;
 

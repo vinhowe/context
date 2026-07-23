@@ -109,7 +109,9 @@ export async function readPlaybook(): Promise<GateDef[]> {
   try {
     const data = JSON.parse(m[1]!);
     return Array.isArray(data.gates) ? (data.gates as GateDef[]) : [];
-  } catch {
+  } catch (e) {
+    // A botched edit here would silently disable EVERY gate — say so.
+    console.error(`[gates] playbook JSON does not parse — all gates disabled until fixed: ${e}`);
     return [];
   }
 }
