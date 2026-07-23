@@ -25,6 +25,7 @@ export interface GateDef {
   forms: string[]; // rotation roster, e.g. ["baseline","substitute-first","hold-5s","delta-history"]
   force_form?: string | null; // set = pin this form (no rotation); clear to rotate weekly
   durations?: number[]; // time-bound menu at the gate, minutes (plus an "open" escape)
+  match?: string[]; // hostname suffixes the browser gates (e.g. ["youtube.com"]); twitter has a builtin fallback
 }
 
 export interface Checkin {
@@ -345,6 +346,8 @@ export async function gateConfig(): Promise<object> {
         warrants: g.warrants,
         substitute: g.substitute,
         durations: g.durations ?? DEFAULT_DURATIONS,
+        // The browser matches hosts with this — omitting it silently un-gates the site.
+        ...(g.match ? { match: g.match } : {}),
         stats: Object.fromEntries(
           await Promise.all(g.warrants.map(async (w) => [w, await statsFor(g.id, w)])),
         ),
