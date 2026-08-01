@@ -11,6 +11,10 @@ import { setWake } from "./wake.js";
 import { Scheduler, type TickDeps } from "./executor.js";
 import { DEFAULT_CONFIG } from "./plan.js";
 
+/** Last time each note+reason flag was escalated to a notification (in-memory is fine:
+ *  a restart re-notifying a still-broken spec is a feature). */
+const flagNotified = new Map<string, number>();
+
 export function schedulerDeps(engine: Engine): TickDeps {
   const scanner = new VaultScanner(config.vaultDir);
   return {
@@ -35,6 +39,21 @@ export function schedulerDeps(engine: Engine): TickDeps {
       console.log(
         `[scheduler] flag ${flag.reason}: ${flag.path}${flag.detail ? ` (${flag.detail})` : ""}`,
       );
+      // A flag only a log file sees is a safety net that catches and tells no one —
+      // the weekly summary died for 13 days exactly this way. Escalate to a real
+      // notification, once per note+reason per day (the tick repeats every 30s).
+      const key = `${flag.reason}:${flag.path}`;
+      const last = flagNotified.get(key) ?? 0;
+      if (Date.now() - last > 24 * 3600 * 1000) {
+        flagNotified.set(key, Date.now());
+        const what =
+          flag.reason === "dead-man"
+            ? "fired recently but no longer schedules itself (its wake is missing or unreadable)"
+            : flag.reason === "invalid-wake"
+              ? `has an unparseable wake: ${flag.wakeRaw}`
+              : `has a suspicious wake: ${flag.wakeRaw} (${flag.detail})`;
+        engine.systemNotify(`Scheduler: ${flag.path} ${what}. It will not fire until fixed.`, flag.path);
+      }
     },
   };
 }

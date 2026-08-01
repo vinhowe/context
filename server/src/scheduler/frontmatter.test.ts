@@ -20,3 +20,11 @@ describe("readFrontmatter", () => {
     expect(fm).toEqual({ wake: "2026-07-11" });
   });
 });
+
+describe("leading-whitespace tolerance", () => {
+  it("reads frontmatter behind a leading newline (the spec-killer)", () => {
+    expect(readFrontmatter("\n---\nwake: 2026-07-19T02:00:00Z\n---\nbody")).toEqual({
+      wake: "2026-07-19T02:00:00Z",
+    });
+  });
+});

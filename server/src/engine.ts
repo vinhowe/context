@@ -40,6 +40,12 @@ export class Engine {
     return this.store.list(limit);
   }
 
+  /** A notification from the system itself (no run behind it) — e.g. a scheduler
+   *  guardrail flag. Goes through the same emit path, so the offline backlog holds it. */
+  systemNotify(body: string, open?: string): void {
+    this.emit({ type: "notify", runId: "system", body, ...(open ? { open } : {}) });
+  }
+
   cancel(runId: string): void {
     this.inflight.get(runId)?.abort();
   }
