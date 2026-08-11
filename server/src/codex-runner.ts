@@ -163,6 +163,12 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
   });
 
   const exitCode: number = await new Promise((resolve) => {
+    // A spawn failure (e.g. codex not on PATH) emits 'error' with no 'close' to follow;
+    // unhandled it would crash the whole server. Fail the run instead.
+    child.on("error", (err) => {
+      stderr = stderr || String(err?.message ?? err);
+      resolve(127);
+    });
     child.on("close", (code) => resolve(code ?? 0));
   });
 
