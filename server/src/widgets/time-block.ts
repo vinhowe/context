@@ -5,7 +5,8 @@
 // (normalized only for display), bucking the calendar's false certainty.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { join, dirname, relative } from "node:path";
 import { config, todayStr } from "../config.js";
 
 export interface Block {
@@ -56,18 +57,19 @@ function render(blocks: Block[]): string {
   ].join("\n");
 }
 
-/** Read the day's blocks, creating a default note if none exists. */
-export async function readBlocks(): Promise<Block[]> {
-  const p = notePath();
-  let text: string;
-  try {
-    text = await readFile(p, "utf8");
-  } catch {
-    const blocks = defaultDay();
-    await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, render(blocks), "utf8");
-    return blocks;
-  }
+const sha256 = (s: string): string => createHash("sha256").update(s, "utf8").digest("hex");
+
+export interface LensState {
+  rows: Block[];
+  /** Content hash of the whole note — the version a surface's `get` is based on. */
+  sha: string;
+  /** Vault-relative note path, so the surface can subscribe to note.changed events. */
+  path: string;
+  /** Set when a put was refused because the same row changed under the surface. */
+  conflict?: boolean;
+}
+
+function parseBlocks(text: string): Block[] {
   const m = text.match(FENCE);
   if (!m) return [];
   try {
@@ -78,11 +80,42 @@ export async function readBlocks(): Promise<Block[]> {
   }
 }
 
-/** Replace one block (matched by id) and write, preserving the rest of the note exactly.
- *  Returns the full updated block list. */
-export async function putBlock(row: Block): Promise<Block[]> {
+/** Read the day's blocks + version, creating a default note if none exists. */
+export async function readBlocks(): Promise<LensState> {
   const p = notePath();
-  const blocks = await readBlocks();
+  let text: string;
+  try {
+    text = await readFile(p, "utf8");
+  } catch {
+    const blocks = defaultDay();
+    await mkdir(dirname(p), { recursive: true });
+    text = render(blocks);
+    await writeFile(p, text, "utf8");
+  }
+  return { rows: parseBlocks(text), sha: sha256(text), path: relative(config.vaultDir, p) };
+}
+
+/** Replace one block (matched by id) and write, preserving the rest of the note exactly.
+ *
+ *  Optimistic concurrency, row-granular: `base` is what the surface's `get` saw. If the
+ *  note moved since (hand edit, sync) but the TARGET row is unchanged, the put still
+ *  applies — your edit to other rows and the click merge cleanly. If the same row moved,
+ *  the put is refused (conflict) and current truth is returned: a hand edit always beats
+ *  a machine write. No base = legacy last-writer path (phone-gate-style appends). */
+export async function putBlock(
+  row: Block,
+  base?: { sha: string; row?: Block | null },
+): Promise<LensState> {
+  const p = notePath();
+  const current = await readBlocks();
+
+  if (base && base.sha !== current.sha) {
+    const liveRow = current.rows.find((b) => b.id === row.id) ?? null;
+    const sameAsSeen = JSON.stringify(liveRow) === JSON.stringify(base.row ?? null);
+    if (!sameAsSeen) return { ...current, conflict: true };
+  }
+
+  const blocks = current.rows;
   const idx = blocks.findIndex((b) => b.id === row.id);
   if (idx >= 0) blocks[idx] = { ...blocks[idx], ...row };
   else blocks.push(row);
@@ -98,5 +131,5 @@ export async function putBlock(row: Block): Promise<Block[]> {
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : render(blocks);
   await writeFile(p, next, "utf8");
-  return blocks;
+  return { rows: blocks, sha: sha256(next), path: relative(config.vaultDir, p) };
 }

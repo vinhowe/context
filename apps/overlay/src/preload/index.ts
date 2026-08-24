@@ -51,9 +51,15 @@ const api = {
   widgetGet(app: string): Promise<{ rows: unknown[]; error?: string }> {
     return ipcRenderer.invoke("widget:get", app);
   },
-  /** Write one row through the lens `put`; returns the updated row set. */
-  widgetPut(app: string, row: unknown): Promise<{ rows: unknown[]; error?: string }> {
-    return ipcRenderer.invoke("widget:put", app, row);
+  /** Write one row through the lens `put`. `base` = the note version + row state this
+   *  surface last saw; the server refuses the write if that same row moved (hand edits
+   *  win) and returns current truth either way. */
+  widgetPut(
+    app: string,
+    row: unknown,
+    base?: { sha: string; row?: unknown },
+  ): Promise<{ rows: unknown[]; sha?: string; path?: string; conflict?: boolean; error?: string }> {
+    return ipcRenderer.invoke("widget:put", app, row, base);
   },
 };
 

@@ -11,6 +11,7 @@ import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
 import { readBlocks, putBlock } from "./widgets/time-block.js";
 import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
+import { watchVault } from "./vault-watcher.js";
 
 const clients = new Set<WebSocket>();
 /** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
@@ -144,6 +145,22 @@ async function main(): Promise<void> {
     void new EmailPoller(engine).start();
   }
 
+  // Liveness is subscription, not ticking: report note changes (hand edits, sync
+  // arrivals, run writes) so open surfaces re-`get`. Consumers dedupe echoes by sha.
+  let watcherErrNotified = false;
+  watchVault(
+    config.vaultDir,
+    (relPath, sha) => broadcast({ type: "note.changed", path: relPath, sha }),
+    (err) => {
+      console.error("[watcher] error:", err);
+      if (!watcherErrNotified) {
+        watcherErrNotified = true;
+        engine.systemNotify(`Vault watcher failed (${err.message}) — live note refresh is off until restart.`);
+      }
+    },
+  );
+  console.log(`[note-agent] vault watcher: ON`);
+
   wss.on("connection", (ws) => {
     // A connection only becomes a delivery target once it says `hello`. Overlays do; the
     // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
@@ -170,10 +187,12 @@ async function main(): Promise<void> {
       // the vault — single writer). get returns rows; put applies one row and returns the set.
       if (msg.type === "widget.get" || msg.type === "widget.put") {
         try {
-          const rows =
-            msg.type === "widget.get" ? await readBlocks() : await putBlock(msg.row);
+          const state =
+            msg.type === "widget.get"
+              ? await readBlocks()
+              : await putBlock(msg.row, msg.base); // base = {sha, row} the surface saw
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, rows }));
+            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
           }
         } catch (e: any) {
           if (ws.readyState === WebSocket.OPEN) {

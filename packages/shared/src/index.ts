@@ -143,4 +143,7 @@ export type ServerMessage =
   | { type: "notify"; runId: string; body: string; suggestions?: string[]; open?: string }
   /** Delivery receipt for a clientId-tagged message — the sender may forget it now. */
   | { type: "ack"; clientId: string }
+  /** A vault note's content changed on disk (hand edit, sync, or a run's write).
+   *  Surfaces projecting that note should re-`get`; sha lets them skip echoes. */
+  | { type: "note.changed"; path: string; sha: string }
   | { type: "runs.list"; runs: RunRecord[] };

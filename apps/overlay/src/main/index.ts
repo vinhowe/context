@@ -421,8 +421,8 @@ if (!gotLock) {
     // Widget data channel: the renderer's WidgetHost reads/writes its note's rows via the
     // server (single writer). All widget writes go through the server's lens `put`.
     ipcMain.handle("widget:get", (_e, app: string) => server.request({ type: "widget.get", app }));
-    ipcMain.handle("widget:put", (_e, app: string, row: unknown) =>
-      server.request({ type: "widget.put", app, row }),
+    ipcMain.handle("widget:put", (_e, app: string, row: unknown, base?: unknown) =>
+      server.request({ type: "widget.put", app, row, base }),
     );
 
     globalShortcut.register("Alt+Space", toggleOverlay);

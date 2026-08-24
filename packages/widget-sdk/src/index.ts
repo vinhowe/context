@@ -23,7 +23,11 @@ type WidgetToHost =
   | { type: "put_row"; row: Row }
   | { type: "put_raw"; text: string }
   | { type: "open_note"; path: string }
-  | { type: "notify"; body: string };
+  | { type: "notify"; body: string }
+  /** Inferred by the SDK from pointer state — the host defers live refreshes while a
+   *  gesture is in flight so rows never change under a press/drag. Widgets never send
+   *  this themselves. */
+  | { type: "gesture"; active: boolean };
 
 /** The note's data, projected through its lens. Reactive; the host repushes on change. */
 export const rows: Writable<Row[]> = writable([]);
@@ -46,6 +50,12 @@ export function connectHost(): void {
     const m = e.data as HostToWidget;
     if (m && m.type === "rows" && Array.isArray(m.rows)) rows.set(m.rows);
   });
+  // Gesture inference: while a pointer is down anywhere in the widget, tell the host to
+  // hold refreshes — rows must never change under a press. Widgets do nothing.
+  window.addEventListener("pointerdown", () => send({ type: "gesture", active: true }), true);
+  const end = () => send({ type: "gesture", active: false });
+  window.addEventListener("pointerup", end, true);
+  window.addEventListener("pointercancel", end, true);
   send({ type: "ready" });
 }
 
