@@ -400,9 +400,11 @@
   {/if}
   </div>
 
-  <!-- Quiet grab room along the bottom edge — unmarked, because the honest affordance is
-       "the pill is an object: grab it anywhere that isn't text or a button" (Spotlight
-       convention). A painted handle would under-claim the real drag area. -->
-  <div class="h-3 shrink-0 [-webkit-app-region:drag]"></div>
+  <!-- The pill's chin: grab room along the bottom edge with a whisper of a gradient so
+       the base reads as intentional mass, not missing padding. Still just drag surface —
+       no marked handle (the honest affordance stays "grab anywhere that isn't content"). -->
+  <div
+    class="h-2.5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.06] [-webkit-app-region:drag]"
+  ></div>
   </div>
 </div>
