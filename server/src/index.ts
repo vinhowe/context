@@ -58,6 +58,8 @@ function broadcast(msg: ServerMessage): void {
 }
 
 const engine = new Engine(broadcast);
+/** Set in main() once the tracker exists; the /settle/fire route flushes through it. */
+let settleRef: SettleTracker | null = null;
 
 // ---- gate HTTP routes -----------------------------------------------------
 // Dumb actuators (iOS Shortcuts, browser extensions) speak plain HTTP over the tailnet:
@@ -130,6 +132,17 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, ...r }));
       return;
     }
+    // Manual settle trigger: process hand edits NOW instead of waiting out the quiet
+    // window. Body {paths: [...]} ingests those specific notes; empty body flushes
+    // whatever is currently dirty.
+    if (req.method === "POST" && path === "/settle/fire") {
+      const b = await readBody(req);
+      const explicit = Array.isArray(b.paths) ? b.paths.map(String).filter((p: string) => !settleExcluded(p)) : null;
+      const fired = explicit?.length ? explicit : settleRef?.flush() ?? [];
+      if (explicit?.length) void engine.fireSettle(explicit);
+      res.writeHead(200, headers).end(JSON.stringify({ ok: true, fired }));
+      return;
+    }
     if (req.method === "POST" && path === "/gate/checkin") {
       const b = await readBody(req);
       const gate = String(b.gate ?? "").trim();
@@ -181,6 +194,7 @@ async function main(): Promise<void> {
   // vault dirty; one vault-wide quiet timer later, a settle run drafts intake proposals
   // for the overlay's approval backlog. Base machinery, not a scheduled note.
   const settle = new SettleTracker((paths) => void settleFire(paths));
+  settleRef = settle;
   async function settleFire(paths: string[]): Promise<void> {
     // Re-classify at fire time: a write that looked foreign when the watcher saw it may
     // have been a run's own edit registered moments later (the watcher outruns run

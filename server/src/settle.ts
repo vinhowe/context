@@ -40,4 +40,13 @@ export class SettleTracker {
     this.dirty.clear();
     this.onSettle(paths);
   }
+
+  /** Manual lever: process the dirty set now instead of waiting out the quiet window.
+   *  Returns what fired (empty = nothing was dirty). */
+  flush(): string[] {
+    if (this.timer) clearTimeout(this.timer);
+    const paths = [...this.dirty];
+    this.fire();
+    return paths;
+  }
 }
