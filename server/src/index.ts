@@ -73,6 +73,17 @@ async function readBody(req: IncomingMessage): Promise<any> {
   return raw ? JSON.parse(raw) : {};
 }
 
+async function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += (chunk as Buffer).length;
+    if (total > maxBytes) throw new Error("body too large");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const path = (req.url ?? "/").split("?")[0];
   const headers = {
@@ -85,6 +96,22 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     return;
   }
   try {
+    // Voice capture (phone): raw audio body -> local Whisper -> routed exactly like bar
+    // input. The response carries the transcript so the actuator can show what it heard.
+    if (req.method === "POST" && path === "/capture/voice") {
+      const audio = await readRawBody(req, 50 * 1024 * 1024);
+      if (audio.length < 1000) throw new Error("no audio");
+      const tr = await fetch("http://127.0.0.1:9321/transcribe", { method: "POST", body: audio });
+      if (!tr.ok) throw new Error(`transcriber: ${tr.status} ${await tr.text().catch(() => "")}`);
+      const { text } = (await tr.json()) as { text: string };
+      if (!text.trim()) {
+        res.writeHead(200, headers).end(JSON.stringify({ ok: false, error: "heard nothing" }));
+        return;
+      }
+      await engine.submit({ kind: "today" }, text);
+      res.writeHead(200, headers).end(JSON.stringify({ ok: true, text }));
+      return;
+    }
     if (req.method === "GET" && path === "/gate/config") {
       res.writeHead(200, headers).end(JSON.stringify(await gateConfig()));
       return;
