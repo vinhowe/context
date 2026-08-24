@@ -13,6 +13,8 @@ import { readBlocks, putBlock } from "./widgets/time-block.js";
 import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 
 const clients = new Set<WebSocket>();
+/** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
+const seenClientIds = new Set<string>();
 
 // A notification fired while no overlay was connected (offline / crashed / off the tailnet)
 // would otherwise vanish — the run completes and the push reaches no one. Hold undelivered
@@ -179,6 +181,22 @@ async function main(): Promise<void> {
           }
         }
         return;
+      }
+      // Delivery receipts: ack clientId-tagged captures before handling, and drop
+      // resends we've already processed (the overlay re-sends anything unacked after
+      // a reconnect — at-least-once delivery, deduped here to exactly-once).
+      if (typeof msg.clientId === "string" && (msg.type === "submit" || msg.type === "followUp")) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "ack", clientId: msg.clientId }));
+        }
+        if (seenClientIds.has(msg.clientId)) return;
+        seenClientIds.add(msg.clientId);
+        if (seenClientIds.size > 1000) {
+          for (const id of seenClientIds) {
+            seenClientIds.delete(id);
+            if (seenClientIds.size <= 900) break;
+          }
+        }
       }
       if (msg.type === "hello") {
         clients.add(ws);

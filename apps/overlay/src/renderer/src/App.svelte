@@ -25,7 +25,19 @@
   let connected = $state(true);
   // Queries composed while offline. Held here (never sent) until reconnect, so they can be
   // seen and cancelled; flushed in order once the server is reachable again.
-  let queued = $state<{ id: string; text: string }[]>([]);
+  // Every capture sits here until the server acks its clientId — so a green-but-dead
+  // socket can't swallow text (it stays queued and resends on reconnect). `stale` items
+  // are the only ones rendered while connected: a healthy ack lands in ~ms and the queue
+  // never flashes; anything still here after a beat is genuinely in limbo and shows.
+  let queued = $state<{ id: string; text: string; runId: string | null; stale: boolean }[]>([]);
+  const visibleQueued = $derived(connected ? queued.filter((q) => q.stale) : queued);
+
+  function enqueue(id: string, text: string, runId: string | null) {
+    queued = [...queued, { id, text, runId, stale: false }];
+    setTimeout(() => {
+      queued = queued.map((q) => (q.id === id ? { ...q, stale: true } : q));
+    }, 1200);
+  }
 
   function reportHeight() {
     requestAnimationFrame(() => {
@@ -49,19 +61,16 @@
   }
 
   function submit(text: string) {
-    // Offline: hold new queries in a visible, cancelable queue instead of firing into the void.
-    // (Follow-ups need a live session, so they fall through to the normal path.)
-    if (!connected && !store.activeId) {
-      queued = [...queued, { id: crypto.randomUUID(), text }];
-      clearEditor();
-      return;
-    }
-    if (store.activeId) {
-      window.noteAgent.followUp(store.activeId, text);
-    } else {
+    const id = crypto.randomUUID();
+    const runId = store.activeId;
+    enqueue(id, text, runId); // held until the server's ack removes it
+    if (runId) {
+      window.noteAgent.followUp(runId, text, id);
+    } else if (connected) {
       store.pendingNew = true;
-      window.noteAgent.submit(text);
+      window.noteAgent.submit(text, undefined, id);
     }
+    // Offline new-session captures just wait in the queue; reconnect sends them.
     clearEditor();
   }
 
@@ -70,10 +79,13 @@
     focusEditor();
   }
 
+  /** Resend everything unacked, in order, same clientIds — the server dedupes, so a
+   *  message that actually landed (ack lost) never becomes a duplicate run. */
   function flushQueued() {
-    const items = queued;
-    queued = [];
-    for (const q of items) window.noteAgent.submit(q.text); // land as sessions, in order
+    for (const q of queued) {
+      if (q.runId) window.noteAgent.followUp(q.runId, q.text, q.id);
+      else window.noteAgent.submit(q.text, undefined, q.id);
+    }
   }
 
   /** Empty ⌘⏎ confirms a pending action (create the proposed note). */
@@ -124,6 +136,10 @@
       if (reconnected) flushQueued();
       reportHeight();
     });
+    // Delivery receipts: an acked capture is safely on the server — release it.
+    window.noteAgent.onServerMessage((m) => {
+      if (m.type === "ack") queued = queued.filter((q) => q.id !== m.clientId);
+    });
     window.noteAgent.onShowWidget((app) => {
       widgetApp = app;
       reportHeight();
@@ -148,7 +164,7 @@
   $effect(() => {
     active?.events.length;
     active?.status;
-    queued.length;
+    visibleQueued.length;
     reportHeight();
     scrollBottom();
   });
@@ -302,13 +318,13 @@
     </div>
   </div>
 
-  {#if queued.length}
+  {#if visibleQueued.length}
     <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">
       <div class="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-wide text-amber-400/80">
         <span class="h-1.5 w-1.5 rounded-full bg-amber-400/80"></span>
-        offline · {queued.length} queued
+        {connected ? "unconfirmed" : "offline"} · {visibleQueued.length} queued
       </div>
-      {#each queued as q (q.id)}
+      {#each visibleQueued as q (q.id)}
         <div class="flex items-center gap-2 py-0.5 text-[13px] text-neutral-300">
           <span class="text-neutral-600">⋯</span>
           <span class="min-w-0 flex-1 truncate">{q.text}</span>

@@ -304,13 +304,13 @@ ipcMain.on("overlay:resize", (_e, height: number) => {
 
 ipcMain.on("overlay:hide", () => hideOverlay());
 
-ipcMain.on("capture:submit", (_e, payload: { text: string; target?: NoteTarget }) => {
+ipcMain.on("capture:submit", (_e, payload: { text: string; target?: NoteTarget; clientId?: string }) => {
   // Don't hide — the overlay expands into the live session view.
-  server.send({ type: "submit", text: payload.text, target: payload.target });
+  server.send({ type: "submit", text: payload.text, target: payload.target, clientId: payload.clientId });
 });
 
-ipcMain.on("capture:followup", (_e, payload: { runId: string; text: string }) => {
-  server.send({ type: "followUp", runId: payload.runId, text: payload.text });
+ipcMain.on("capture:followup", (_e, payload: { runId: string; text: string; clientId?: string }) => {
+  server.send({ type: "followUp", runId: payload.runId, text: payload.text, clientId: payload.clientId });
 });
 
 ipcMain.on("capture:confirm", (_e, payload: { runId: string }) => {

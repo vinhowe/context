@@ -10,13 +10,14 @@ const api = {
   hide(): void {
     ipcRenderer.send("overlay:hide");
   },
-  /** Fire a new session (new thread). Defaults to today's daily note. */
-  submit(text: string, target?: NoteTarget): void {
-    ipcRenderer.send("capture:submit", { text, target });
+  /** Fire a new session (new thread). Defaults to today's daily note. clientId makes
+   *  delivery ack-tracked: the renderer holds the text until the server confirms. */
+  submit(text: string, target?: NoteTarget, clientId?: string): void {
+    ipcRenderer.send("capture:submit", { text, target, clientId });
   },
   /** Continue a session (same thread), additively. */
-  followUp(runId: string, text: string): void {
-    ipcRenderer.send("capture:followup", { runId, text });
+  followUp(runId: string, text: string, clientId?: string): void {
+    ipcRenderer.send("capture:followup", { runId, text, clientId });
   },
   /** Confirm a run's pending action (create the proposed note). */
   confirmAction(runId: string): void {

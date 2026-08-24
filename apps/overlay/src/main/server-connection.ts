@@ -41,7 +41,9 @@ export class ServerConnection {
       console.log(`[overlay] connected to ${SERVER_URL}`);
       this.send({ type: "hello", protocol: 1 });
       this.flush();
+      this.startHeartbeat(ws);
     });
+    ws.on("pong", () => (this.lastPong = Date.now()));
     ws.on("message", (raw) => {
       let msg: any;
       try {
@@ -60,11 +62,40 @@ export class ServerConnection {
     ws.on("close", () => {
       this.setConnected(false);
       this.ws = null;
+      this.stopHeartbeat();
       if (!this.closed) this.scheduleReconnect();
     });
     ws.on("error", (err) => {
       console.warn(`[overlay] ws error: ${err.message}`);
     });
+  }
+
+  /** A dead socket (sleep/wake, tailnet drop) can sit in readyState OPEN for minutes,
+   *  swallowing writes. Ping every 10s; no pong for 25s → declare it dead so the
+   *  indicator goes honest and reconnect + resend kick in. */
+  private heartbeatTimer: NodeJS.Timeout | null = null;
+  private lastPong = 0;
+
+  private startHeartbeat(ws: WebSocket): void {
+    this.lastPong = Date.now();
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (Date.now() - this.lastPong > 25_000) {
+        console.warn("[overlay] heartbeat lost — terminating stale connection");
+        ws.terminate(); // 'close' fires -> reconnect + flush
+        return;
+      }
+      try {
+        ws.ping();
+      } catch {
+        /* close path handles it */
+      }
+    }, 10_000);
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
   }
 
   private scheduleReconnect(): void {

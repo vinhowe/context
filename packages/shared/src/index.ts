@@ -106,10 +106,13 @@ export type ClientMessage =
       text: string;
       target?: NoteTarget;
       images?: { name: string; dataBase64: string }[];
+      /** Delivery receipt id: the server acks it and dedupes resends carrying the same
+       *  id — so a green-but-dead socket can never silently swallow a capture. */
+      clientId?: string;
     }
   /** Continue a session: resume the same Codex thread with another message,
    *  editing the note further from its current state (no reset). The message line. */
-  | { type: "followUp"; runId: string; text: string }
+  | { type: "followUp"; runId: string; text: string; clientId?: string }
   /** Confirm a run's pending action (e.g. create the proposed note). */
   | { type: "confirmAction"; runId: string }
   /** Reset the note to the run's baseline and re-run with feedback (same Codex thread). */
@@ -138,4 +141,6 @@ export type ServerMessage =
   /** A spec-authored message to surface to the user (e.g. a reminder). Always delivered;
    *  clicking opens the session (runId); suggestions become native action buttons. */
   | { type: "notify"; runId: string; body: string; suggestions?: string[]; open?: string }
+  /** Delivery receipt for a clientId-tagged message — the sender may forget it now. */
+  | { type: "ack"; clientId: string }
   | { type: "runs.list"; runs: RunRecord[] };
