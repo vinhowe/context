@@ -404,7 +404,7 @@
        the base reads as intentional mass, not missing padding. Still just drag surface —
        no marked handle (the honest affordance stays "grab anywhere that isn't content"). -->
   <div
-    class="h-2.5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.06] [-webkit-app-region:drag]"
+    class="h-5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.09] [-webkit-app-region:drag]"
   ></div>
   </div>
 </div>
