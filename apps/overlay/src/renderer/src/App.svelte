@@ -399,5 +399,11 @@
     </div>
   {/if}
   </div>
+
+  <!-- Grab strip: a dedicated drag handle along the pill's bottom edge (the rest of the
+       bottom row is dense with no-drag editor). Present in both compose and widget modes. -->
+  <div class="flex h-3.5 shrink-0 cursor-grab items-center justify-center [-webkit-app-region:drag]">
+    <div class="h-1 w-9 rounded-full bg-white/15"></div>
+  </div>
   </div>
 </div>
