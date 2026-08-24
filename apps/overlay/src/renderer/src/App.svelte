@@ -400,10 +400,9 @@
   {/if}
   </div>
 
-  <!-- Grab strip: a dedicated drag handle along the pill's bottom edge (the rest of the
-       bottom row is dense with no-drag editor). Present in both compose and widget modes. -->
-  <div class="flex h-3.5 shrink-0 cursor-grab items-center justify-center [-webkit-app-region:drag]">
-    <div class="h-1 w-9 rounded-full bg-white/15"></div>
-  </div>
+  <!-- Quiet grab room along the bottom edge — unmarked, because the honest affordance is
+       "the pill is an object: grab it anywhere that isn't text or a button" (Spotlight
+       convention). A painted handle would under-claim the real drag area. -->
+  <div class="h-3 shrink-0 [-webkit-app-region:drag]"></div>
   </div>
 </div>
