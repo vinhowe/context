@@ -79,7 +79,7 @@ export interface RunRecord {
   id: string;
   threadId: string | null; // Codex thread/session id; resume handle for retries
   /** Who started it: a user submission, or the scheduler firing a spec's wake. */
-  initiator: "user" | "scheduled";
+  initiator: "user" | "scheduled" | "system"; // system = settle/apply runs (quiet, never dead-man scanned)
   target: NoteTarget;
   notePath: string; // resolved absolute vault path at run time (the spec, when scheduled)
   status: RunStatus;

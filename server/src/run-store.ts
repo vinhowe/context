@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunRecord } from "@note-agent/shared";
 import { config } from "./config.js";
@@ -39,10 +39,25 @@ export class RunStore {
       .slice(0, limit);
   }
 
+  /** Serialize saves per record: emitEvent fires save() without awaiting, and two
+   *  concurrent writeFiles to one path interleave chunks — we found run files with a
+   *  valid record followed by garbage. Write-to-tmp + rename is atomic; the chain
+   *  guarantees ordering. */
+  private saveChains = new Map<string, Promise<void>>();
+
   async save(rec: RunRecord): Promise<void> {
     rec.updatedAt = new Date().toISOString();
     this.runs.set(rec.id, rec);
-    await writeFile(join(runsDir, `${rec.id}.json`), JSON.stringify(rec, null, 2), "utf8");
+    const path = join(runsDir, `${rec.id}.json`);
+    const json = JSON.stringify(rec, null, 2);
+    const prev = this.saveChains.get(rec.id) ?? Promise.resolve();
+    const next = prev.then(async () => {
+      const tmp = `${path}.tmp`;
+      await writeFile(tmp, json, "utf8");
+      await rename(tmp, path);
+    });
+    this.saveChains.set(rec.id, next.catch(() => {}));
+    await next;
   }
 
   /** The note's pre-image for a run, stored durably so retry/revert survive restarts. */

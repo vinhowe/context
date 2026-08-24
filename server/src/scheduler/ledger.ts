@@ -7,7 +7,7 @@ import type { LedgerView, FiredNote } from "./plan.js";
 export interface RunLite {
   notePath: string; // absolute or vault-relative
   createdAt: string; // ISO
-  initiator?: "user" | "scheduled";
+  initiator?: "user" | "scheduled" | "system";
 }
 
 export class RunLedger implements LedgerView {

@@ -233,7 +233,7 @@ export class Engine {
       { kind: "path", path: dirtyPaths[0] ?? "" },
       notePath,
       `✎ settled: ${dirtyPaths.join(", ")}`,
-      "scheduled", // quiet initiator: no generic notifications for system-initiated runs
+      "system", // quiet like scheduled, but NOT dead-man scanned (its notePath is no spec)
     );
     await this.store.save(rec);
     this.emit({ type: "run.started", run: rec });
@@ -247,7 +247,7 @@ export class Engine {
   /** An approved proposal: apply its intent FRESH against the files as they are now —
    *  never a stored diff. Idempotent: if the item is already there, do nothing. */
   async applyProposal(p: Proposal): Promise<string> {
-    const rec = this.newRecord({ kind: "today" }, resolveNotePath({ kind: "today" }), `✓ ${p.intent}`, "scheduled");
+    const rec = this.newRecord({ kind: "today" }, resolveNotePath({ kind: "today" }), `✓ ${p.intent}`, "system");
     await this.store.save(rec);
     this.emit({ type: "run.started", run: rec });
     await this.enqueue(rec.notePath, async () => {
@@ -383,7 +383,7 @@ export class Engine {
     target: NoteTarget,
     notePath: string,
     text: string,
-    initiator: "user" | "scheduled" = "user",
+    initiator: "user" | "scheduled" | "system" = "user",
   ): RunRecord {
     const t = new Date().toISOString();
     return {

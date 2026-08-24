@@ -346,7 +346,7 @@ if (!gotLock) {
       switch (msg.type) {
         case "run.started": {
           runStatus.set(msg.run.id, "running");
-          if (msg.run.initiator === "scheduled") {
+          if (msg.run.initiator !== "user") {
             scheduledRuns.add(msg.run.id);
             break; // no generic notification — it surfaces via NOTIFY only
           }
@@ -371,7 +371,7 @@ if (!gotLock) {
         }
         case "run.updated": {
           runStatus.set(msg.run.id, msg.run.status);
-          if (msg.run.initiator === "scheduled") break; // NOTIFY-only; no generic ping
+          if (msg.run.initiator !== "user") break; // NOTIFY-only; no generic ping
           if (msg.run.status === "done") {
             const n = runningCount();
             const tail = n > 0 ? ` · ${n} still working` : "";
