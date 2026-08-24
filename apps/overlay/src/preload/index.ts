@@ -23,6 +23,14 @@ const api = {
   confirmAction(runId: string): void {
     ipcRenderer.send("capture:confirm", { runId });
   },
+  /** Approve an intake proposal (⌘n) — applied fresh server-side. */
+  approveProposal(id: string): void {
+    ipcRenderer.send("proposal:approve", { id });
+  },
+  /** Decline an intake proposal (⌘⇧n) — never re-proposed. */
+  declineProposal(id: string): void {
+    ipcRenderer.send("proposal:decline", { id });
+  },
   /** Reset the note to the run's baseline and redo with feedback. */
   retry(runId: string, feedback: string): void {
     ipcRenderer.send("capture:retry", { runId, feedback });

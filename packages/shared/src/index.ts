@@ -121,7 +121,19 @@ export type ClientMessage =
   | { type: "revert"; runId: string }
   | { type: "cancel"; runId: string }
   /** Ask for the full run history (most recent first). */
-  | { type: "listRuns"; limit?: number };
+  | { type: "listRuns"; limit?: number }
+  /** Approve an intake proposal: apply its intent fresh against current files. */
+  | { type: "proposal.approve"; id: string }
+  /** Decline an intake proposal (it will never be re-proposed). */
+  | { type: "proposal.decline"; id: string };
+
+/** A settle-run draft: an intake intent awaiting approval in the overlay. */
+export interface IntakeProposal {
+  id: string;
+  intent: string;
+  source: string; // vault-relative note it came from
+  createdAt: string;
+}
 
 // ---- Server -> Client ---------------------------------------------------
 
@@ -146,4 +158,6 @@ export type ServerMessage =
   /** A vault note's content changed on disk (hand edit, sync, or a run's write).
    *  Surfaces projecting that note should re-`get`; sha lets them skip echoes. */
   | { type: "note.changed"; path: string; sha: string }
+  /** The current intake-proposal backlog (sent on hello and on every change). */
+  | { type: "proposals"; items: IntakeProposal[] }
   | { type: "runs.list"; runs: RunRecord[] };

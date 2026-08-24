@@ -10,6 +10,7 @@ import { RunLedger } from "./ledger.js";
 import { setWake } from "./wake.js";
 import { Scheduler, type TickDeps } from "./executor.js";
 import { DEFAULT_CONFIG } from "./plan.js";
+import { recordSelfWrite } from "../self-writes.js";
 
 /** Last time each note+reason flag was escalated to a notification (in-memory is fine:
  *  a restart re-notifying a still-broken spec is a feature). */
@@ -30,7 +31,9 @@ export function schedulerDeps(engine: Engine): TickDeps {
     disarm: async (relPath) => {
       const abs = join(config.vaultDir, relPath);
       const content = await readFile(abs, "utf8");
-      await writeFile(abs, setWake(content, null), "utf8");
+      const disarmed = setWake(content, null);
+      recordSelfWrite(relPath, disarmed);
+      await writeFile(abs, disarmed, "utf8");
     },
     fire: async (relPath) => {
       await engine.fireScheduled(relPath);

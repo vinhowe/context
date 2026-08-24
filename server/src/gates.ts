@@ -14,6 +14,8 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { config, todayStr } from "./config.js";
+import { recordSelfWrite } from "./self-writes.js";
+import { relative } from "node:path";
 
 const FENCE = /```json\s*\n([\s\S]*?)\n```/;
 
@@ -102,7 +104,9 @@ export async function readPlaybook(): Promise<GateDef[]> {
     text = await readFile(p, "utf8");
   } catch {
     await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, renderPlaybook(DEFAULT_PLAYBOOK), "utf8");
+    const rendered = renderPlaybook(DEFAULT_PLAYBOOK);
+    recordSelfWrite(relative(config.vaultDir, p), rendered);
+    await writeFile(p, rendered, "utf8");
     return DEFAULT_PLAYBOOK;
   }
   const m = text.match(FENCE);
@@ -177,13 +181,16 @@ async function writeEvidence(warrant: string, rows: EvidenceRow[]): Promise<void
     text = await readFile(p, "utf8");
   } catch {
     await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, renderEvidence(warrant, rows), "utf8");
+    const rendered = renderEvidence(warrant, rows);
+    recordSelfWrite(relative(config.vaultDir, p), rendered);
+    await writeFile(p, rendered, "utf8");
     return;
   }
   const serialized = JSON.stringify({ rows }, null, 2);
   const next = text.match(FENCE)
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : renderEvidence(warrant, rows);
+  recordSelfWrite(relative(config.vaultDir, p), next);
   await writeFile(p, next, "utf8");
 }
 

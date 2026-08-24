@@ -145,10 +145,12 @@ function toggleOverlay(): void {
   else showCompose();
 }
 
-/** Background the overlay (like ⇧⎋) and open today's daily note in the Obsidian app. */
+/** Background the overlay (like ⇧⎋) and open today's daily note in the Obsidian app.
+ *  Early in the day the note may not exist yet — create it locally first (same
+ *  ensure-exists path server-created notes use), else Obsidian opens on nothing. */
 function openDailyNote(): void {
   if (overlay?.isVisible()) hideOverlay();
-  openInObsidian(todayFile());
+  void openNote({ path: todayFile(), create: true });
 }
 
 function openInObsidian(fileNoExt: string): void {
@@ -315,6 +317,14 @@ ipcMain.on("capture:followup", (_e, payload: { runId: string; text: string; clie
 
 ipcMain.on("capture:confirm", (_e, payload: { runId: string }) => {
   server.send({ type: "confirmAction", runId: payload.runId });
+});
+
+ipcMain.on("proposal:approve", (_e, payload: { id: string }) => {
+  server.send({ type: "proposal.approve", id: payload.id });
+});
+
+ipcMain.on("proposal:decline", (_e, payload: { id: string }) => {
+  server.send({ type: "proposal.decline", id: payload.id });
 });
 
 ipcMain.on("capture:retry", (_e, payload: { runId: string; feedback: string }) => {

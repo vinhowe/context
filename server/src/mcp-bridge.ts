@@ -167,6 +167,22 @@ const TOOLS = [
     },
   },
   {
+    name: "propose_intake",
+    description:
+      "Draft an intake proposal for approval (used by settle runs). The intent is ONE imperative line precise enough to apply later against changed files. Nothing happens until I approve it in the overlay.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intent: {
+          type: "string",
+          description: 'e.g. `add "milk" to shopping list.md under ## Inbox`',
+        },
+        source: { type: "string", description: "Vault-relative note the item came from." },
+      },
+      required: ["intent"],
+    },
+  },
+  {
     name: "compute_wake",
     description:
       "Compute an exact `wake:` timestamp (UTC ISO). ALWAYS use this instead of computing a date/time yourself or with `date` — it gets timezones and DST right. Give ONE of: offset, time, weekday, or datetime.",

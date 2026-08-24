@@ -1,0 +1,77 @@
+// The proposal backlog: what the settle run drafts, what the overlay approves.
+// Persisted (a restart must not forget offers or re-make declined ones). Rules:
+// - a proposal is an INTENT ("add \"milk\" to shopping list.md"), never a diff —
+//   approval applies it fresh against the files as they are then
+// - unapproved proposals expire silently (3 days): silence means no
+// - anything ever proposed is remembered by content and never proposed again
+
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
+import { config } from "./config.js";
+
+export interface Proposal {
+  id: string;
+  intent: string; // one line, imperative, e.g. 'add "milk" to shopping list.md under ## Inbox'
+  source: string; // vault-relative note it came from
+  createdAt: string;
+}
+
+const EXPIRE_MS = 3 * 24 * 3600 * 1000;
+const PATH = join(config.dataDir, "proposals.json");
+
+interface Store {
+  pending: Proposal[];
+  /** Content-hashes of everything ever proposed — expiry/decline must be durable. */
+  seen: string[];
+}
+
+function load(): Store {
+  try {
+    const s = JSON.parse(readFileSync(PATH, "utf8"));
+    return { pending: s.pending ?? [], seen: s.seen ?? [] };
+  } catch {
+    return { pending: [], seen: [] };
+  }
+}
+
+const store: Store = load();
+
+function save(): void {
+  void writeFile(PATH, JSON.stringify(store, null, 2)).catch(() => {});
+}
+
+const hash = (intent: string): string =>
+  createHash("sha256").update(intent.trim().toLowerCase(), "utf8").digest("hex");
+
+/** Add a proposal unless this intent (by content) was ever proposed before. */
+export function addProposal(intent: string, source: string): Proposal | null {
+  const h = hash(intent);
+  if (store.seen.includes(h)) return null;
+  store.seen.push(h);
+  if (store.seen.length > 5000) store.seen = store.seen.slice(-4000);
+  const p: Proposal = { id: randomUUID(), intent, source, createdAt: new Date().toISOString() };
+  store.pending.push(p);
+  save();
+  return p;
+}
+
+/** Current pending proposals; silently drops expired ones on the way. */
+export function pendingProposals(): Proposal[] {
+  const now = Date.now();
+  const before = store.pending.length;
+  store.pending = store.pending.filter((p) => now - Date.parse(p.createdAt) < EXPIRE_MS);
+  if (store.pending.length !== before) save();
+  return store.pending;
+}
+
+/** Remove (approve or decline) — returns the proposal if it was still pending. */
+export function takeProposal(id: string): Proposal | null {
+  const p = store.pending.find((x) => x.id === id) ?? null;
+  if (p) {
+    store.pending = store.pending.filter((x) => x.id !== id);
+    save();
+  }
+  return p;
+}

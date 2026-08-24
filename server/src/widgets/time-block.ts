@@ -8,6 +8,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join, dirname, relative } from "node:path";
 import { config, todayStr } from "../config.js";
+import { recordSelfWrite } from "../self-writes.js";
 
 export interface Block {
   id: string; // stable per day (its start time)
@@ -90,6 +91,7 @@ export async function readBlocks(): Promise<LensState> {
     const blocks = defaultDay();
     await mkdir(dirname(p), { recursive: true });
     text = render(blocks);
+    recordSelfWrite(relative(config.vaultDir, p), text);
     await writeFile(p, text, "utf8");
   }
   return { rows: parseBlocks(text), sha: sha256(text), path: relative(config.vaultDir, p) };
@@ -130,6 +132,7 @@ export async function putBlock(
   const next = text.match(FENCE)
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : render(blocks);
+  recordSelfWrite(relative(config.vaultDir, p), next);
   await writeFile(p, next, "utf8");
   return { rows: blocks, sha: sha256(next), path: relative(config.vaultDir, p) };
 }

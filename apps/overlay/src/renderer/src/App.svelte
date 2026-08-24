@@ -39,6 +39,37 @@
     }, 1200);
   }
 
+  // Intake proposals (settle-run drafts). Capture-first rule: they render only AFTER a
+  // submit this summon — never before, so there's nothing to hold a thought past. ⌘1–9
+  // approves (applied fresh server-side), ⌘⇧1–9 declines; the editor never loses focus.
+  let proposals = $state<{ id: string; intent: string; source: string }[]>([]);
+  let submittedThisShow = $state(false);
+  let receipts = $state<{ id: string; intent: string }[]>([]);
+  const visibleProposals = $derived(submittedThisShow ? proposals.slice(0, 9) : []);
+
+  function actOnProposal(n: number, decline: boolean) {
+    const p = visibleProposals[n - 1];
+    if (!p) return;
+    if (decline) {
+      window.noteAgent.declineProposal(p.id);
+    } else {
+      window.noteAgent.approveProposal(p.id);
+      const r = { id: p.id, intent: p.intent };
+      receipts = [...receipts, r];
+      setTimeout(() => (receipts = receipts.filter((x) => x.id !== r.id)), 4000);
+    }
+    proposals = proposals.filter((x) => x.id !== p.id); // server broadcast confirms
+  }
+
+  function onProposalKeys(e: KeyboardEvent) {
+    if (!e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!/^[1-9]$/.test(e.key)) return;
+    if (!visibleProposals.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    actOnProposal(Number(e.key), e.shiftKey);
+  }
+
   function reportHeight() {
     requestAnimationFrame(() => {
       const h = Math.min(shellEl.getBoundingClientRect().height, 520);
@@ -61,6 +92,7 @@
   }
 
   function submit(text: string) {
+    submittedThisShow = true; // capture landed — the proposal backlog may now show
     const id = crypto.randomUUID();
     const runId = store.activeId;
     enqueue(id, text, runId); // held until the server's ack removes it
@@ -139,13 +171,16 @@
     // Delivery receipts: an acked capture is safely on the server — release it.
     window.noteAgent.onServerMessage((m) => {
       if (m.type === "ack") queued = queued.filter((q) => q.id !== m.clientId);
+      if (m.type === "proposals") proposals = m.items;
     });
+    window.addEventListener("keydown", onProposalKeys, true);
     window.noteAgent.onShowWidget((app) => {
       widgetApp = app;
       reportHeight();
     });
     window.noteAgent.onShowCompose(() => {
       store.activeId = null;
+      submittedThisShow = false; // fresh summon: capture first, backlog after
       focusEditor();
       reportHeight();
     });
@@ -165,6 +200,8 @@
     active?.events.length;
     active?.status;
     visibleQueued.length;
+    visibleProposals.length;
+    receipts.length;
     reportHeight();
     scrollBottom();
   });
@@ -317,6 +354,28 @@
       <div bind:this={editorEl} class="relative z-10"></div>
     </div>
   </div>
+
+  {#if visibleProposals.length || receipts.length}
+    <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">
+      <div class="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
+        <span class="h-1.5 w-1.5 rounded-full bg-sky-400/70"></span>
+        proposed · ⌘n add · ⌘⇧n skip
+      </div>
+      {#each visibleProposals as p, i (p.id)}
+        <div class="flex items-baseline gap-2 py-0.5 text-[13px] text-neutral-300">
+          <span class="shrink-0 rounded bg-white/10 px-1 text-[11px] tabular-nums text-neutral-400">⌘{i + 1}</span>
+          <span class="min-w-0 flex-1 truncate">{p.intent}</span>
+          <span class="shrink-0 text-[11px] text-neutral-600">{p.source}</span>
+        </div>
+      {/each}
+      {#each receipts as r (r.id)}
+        <div class="flex items-baseline gap-2 py-0.5 text-[13px] text-emerald-300/90">
+          <span class="shrink-0">✓</span>
+          <span class="min-w-0 flex-1 truncate">{r.intent}</span>
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   {#if visibleQueued.length}
     <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
@@ -12,6 +13,9 @@ import { EmailPoller } from "./email/poller.js";
 import { readBlocks, putBlock } from "./widgets/time-block.js";
 import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 import { watchVault } from "./vault-watcher.js";
+import { isSelfWrite } from "./self-writes.js";
+import { SettleTracker, settleExcluded } from "./settle.js";
+import { pendingProposals, takeProposal } from "./proposals.js";
 
 const clients = new Set<WebSocket>();
 /** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
@@ -145,12 +149,37 @@ async function main(): Promise<void> {
     void new EmailPoller(engine).start();
   }
 
+  // Hand edits, once settled, become proposals: any watcher event that isn't the
+  // system's own write (self-write registry) and isn't a machine-owned region marks the
+  // vault dirty; one vault-wide quiet timer later, a settle run drafts intake proposals
+  // for the overlay's approval backlog. Base machinery, not a scheduled note.
+  const settle = new SettleTracker((paths) => void settleFire(paths));
+  async function settleFire(paths: string[]): Promise<void> {
+    // Re-classify at fire time: a write that looked foreign when the watcher saw it may
+    // have been a run's own edit registered moments later (the watcher outruns run
+    // completion). Keep only paths whose CURRENT content is not machine-written.
+    const hand: string[] = [];
+    for (const p of paths) {
+      const content = await readFile(join(config.vaultDir, p), "utf8").catch(() => null);
+      if (content === null) continue; // deleted since — nothing to intake
+      const sha = createHash("sha256").update(content, "utf8").digest("hex");
+      if (!isSelfWrite(p, sha)) hand.push(p);
+    }
+    if (!hand.length) return;
+    console.log(`[settle] vault quiet — processing ${hand.length} hand-edited note(s): ${hand.join(", ")}`);
+    void engine.fireSettle(hand);
+  }
+  engine.onProposalsChanged = () => broadcast({ type: "proposals", items: pendingProposals() });
+
   // Liveness is subscription, not ticking: report note changes (hand edits, sync
   // arrivals, run writes) so open surfaces re-`get`. Consumers dedupe echoes by sha.
   let watcherErrNotified = false;
   watchVault(
     config.vaultDir,
-    (relPath, sha) => broadcast({ type: "note.changed", path: relPath, sha }),
+    (relPath, sha) => {
+      broadcast({ type: "note.changed", path: relPath, sha });
+      if (!isSelfWrite(relPath, sha) && !settleExcluded(relPath)) settle.touch(relPath);
+    },
     (err) => {
       console.error("[watcher] error:", err);
       if (!watcherErrNotified) {
@@ -159,7 +188,7 @@ async function main(): Promise<void> {
       }
     },
   );
-  console.log(`[note-agent] vault watcher: ON`);
+  console.log(`[note-agent] vault watcher + settle pipeline: ON`);
 
   wss.on("connection", (ws) => {
     // A connection only becomes a delivery target once it says `hello`. Overlays do; the
@@ -221,6 +250,7 @@ async function main(): Promise<void> {
         clients.add(ws);
         send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
         send(ws, { type: "runs.list", runs: engine.listRuns() });
+        send(ws, { type: "proposals", items: pendingProposals() });
         // Replay notifications that fired while no overlay was connected, then clear them.
         if (pendingNotifies.length) {
           for (const m of pendingNotifies) send(ws, m);
@@ -266,6 +296,16 @@ async function handle(msg: ClientMessage): Promise<void> {
       return;
     case "listRuns":
       broadcast({ type: "runs.list", runs: engine.listRuns(msg.limit) });
+      return;
+    case "proposal.approve": {
+      const p = takeProposal(msg.id);
+      broadcast({ type: "proposals", items: pendingProposals() });
+      if (p) await engine.applyProposal(p); // fresh application — the intent, not a diff
+      return;
+    }
+    case "proposal.decline":
+      takeProposal(msg.id); // seen-hash stays: never re-proposed
+      broadcast({ type: "proposals", items: pendingProposals() });
       return;
   }
 }

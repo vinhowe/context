@@ -14,6 +14,8 @@ import { runCodex } from "./codex-runner.js";
 import { findRouter, ensureRouter } from "./router.js";
 import { RunStore } from "./run-store.js";
 import { resolveNotePath, workingDirFor, createNote, moveNote } from "./note-store.js";
+import { recordSelfWrite } from "./self-writes.js";
+import { addProposal, type Proposal } from "./proposals.js";
 
 type Emit = (msg: ServerMessage) => void;
 
@@ -25,6 +27,9 @@ export class Engine {
   private inflight = new Map<string, AbortController>();
 
   constructor(private emit: Emit) {}
+
+  /** Set by the server: called whenever the proposal backlog changes (add/approve/decline). */
+  onProposalsChanged: (() => void) | null = null;
 
   async init(): Promise<void> {
     await this.store.init();
@@ -95,6 +100,18 @@ export class Engine {
         const to = String(args?.to ?? "").trim();
         if (!from || !to) return { ok: false, error: "need from and to" };
         return this.propose(rec, { kind: "move_note", from, to });
+      }
+      case "propose_intake": {
+        // The settle run drafting an intake proposal — an INTENT, never a diff. It goes
+        // to the overlay's approval backlog; nothing is applied until approved.
+        const intent = String(args?.intent ?? "").trim();
+        const source = String(args?.source ?? "").trim();
+        if (!intent) return { ok: false, error: "empty intent" };
+        const p = addProposal(intent, source || rec.notePath);
+        if (!p) return { ok: true }; // proposed before (approved, declined, or expired) — silently absorbed
+        this.emitEvent(rec, { kind: "info", text: `proposed: ${intent}` });
+        this.onProposalsChanged?.();
+        return { ok: true };
       }
       case "propose_spec": {
         const path = String(args?.path ?? "").trim();
@@ -204,6 +221,64 @@ export class Engine {
       await this.execute(rec, prompt, undefined, null);
     });
     return rec.id;
+  }
+
+  /** The vault settled after hand edits: read the dirty notes and DRAFT intake proposals
+   *  (via the propose_intake tool) for clearly inbox-shaped additions. Edits nothing. */
+  async fireSettle(dirtyPaths: string[]): Promise<string | null> {
+    const router = await findRouter();
+    if (!router.ok) return null;
+    const notePath = join(config.vaultDir, dirtyPaths[0] ?? "");
+    const rec = this.newRecord(
+      { kind: "path", path: dirtyPaths[0] ?? "" },
+      notePath,
+      `✎ settled: ${dirtyPaths.join(", ")}`,
+      "scheduled", // quiet initiator: no generic notifications for system-initiated runs
+    );
+    await this.store.save(rec);
+    this.emit({ type: "run.started", run: rec });
+    await this.enqueue(notePath, async () => {
+      const prompt = this.buildSettlePrompt(dirtyPaths, router.router.prose);
+      await this.execute(rec, prompt, undefined, null);
+    });
+    return rec.id;
+  }
+
+  /** An approved proposal: apply its intent FRESH against the files as they are now —
+   *  never a stored diff. Idempotent: if the item is already there, do nothing. */
+  async applyProposal(p: Proposal): Promise<string> {
+    const rec = this.newRecord({ kind: "today" }, resolveNotePath({ kind: "today" }), `✓ ${p.intent}`, "scheduled");
+    await this.store.save(rec);
+    this.emit({ type: "run.started", run: rec });
+    await this.enqueue(rec.notePath, async () => {
+      const prompt = [
+        `It is ${new Date().toISOString()}. I just approved this intake action — apply it now:`,
+        "",
+        p.intent,
+        "",
+        `(It was drafted from \`${p.source}\`. The files may have changed since — apply the intent against their CURRENT state. If the item is already present in its target, do nothing. Make the minimal edit; add no meta-commentary; edit nothing else. Reply in one short line.)`,
+      ].join("\n");
+      await this.execute(rec, prompt, undefined, null);
+    });
+    return rec.id;
+  }
+
+  private buildSettlePrompt(dirtyPaths: string[], routerProse: string): string {
+    return [
+      `It is ${new Date().toISOString()}. I hand-edited these notes and have now stopped (they've settled):`,
+      ...dirtyPaths.map((p) => `- \`${p}\``),
+      "",
+      "Read them. Using the routing policy below, look ONLY for clearly inbox-shaped additions I wrote by hand — grammar-prefixed lines (`shopping list: X`, `cause-effect: X -> Y`, `stimulus: X`, …), list items under store-shaped headings (e.g. `## Shopping`), reading items — that are NOT already in their target store note.",
+      "",
+      "For each one, call the `propose_intake` tool with:",
+      '- `intent`: one imperative line describing the exact application, e.g. `add "milk" to shopping list.md under ## Inbox` — precise enough that a later run can apply it against changed files.',
+      "- `source`: the note it came from.",
+      "",
+      "STRICT RULES: Do NOT edit any file. Do NOT propose from free prose — only unambiguous, inbox-shaped lines; when in doubt, leave it alone. Do NOT propose items already in their store. Do not call notify. If nothing qualifies, do nothing and reply 'nothing to propose'.",
+      "",
+      "## Routing policy (from my router note)",
+      routerProse,
+    ].join("\n");
   }
 
   /** Undo a run's edits (restore every file it changed), unless edited since. */
@@ -364,11 +439,19 @@ export class Engine {
         resumeThreadId,
         images,
         runId: rec.id,
-        onEvent: (e) => this.emitEvent(rec, e),
+        onEvent: (e) => {
+          this.emitEvent(rec, e);
+          // Register run writes the moment they happen — the vault watcher fires ~300ms
+          // after the write, mid-run, and must not mistake it for a hand edit.
+          if (e.kind === "file_change" && e.paths) void this.registerRunWrites(e.paths);
+        },
         signal: ac.signal,
       });
 
       const changes = changedFiles(before, await snapshotMd(config.vaultDir));
+      // Run edits are machine writes: register them so the watcher's settle pipeline
+      // never mistakes the system's own work for a hand edit.
+      for (const c of changes) recordSelfWrite(c.path, c.after);
       rec.threadId = result.threadId ?? rec.threadId;
       rec.diff = combinedDiff(changes);
       if (changes.length) this.emitEvent(rec, { kind: "diff", text: rec.diff });
@@ -392,6 +475,13 @@ export class Engine {
     }
   }
 
+  private async registerRunWrites(relPaths: string[]): Promise<void> {
+    for (const rel of relPaths) {
+      const content = await readFile(join(config.vaultDir, rel), "utf8").catch(() => null);
+      if (content !== null) recordSelfWrite(rel, content);
+    }
+  }
+
   /** Restore the files a run changed to their pre-run content, skipping any that were edited
    *  since (protects manual/sync edits). Shared by revert and retry. */
   private async applyReset(rec: RunRecord): Promise<void> {
@@ -408,7 +498,10 @@ export class Engine {
       const cur = await readFile(abs, "utf8").catch(() => "");
       if (cur !== c.after) continue; // edited since — leave it
       if (c.before === "") await rm(abs, { force: true }).catch(() => {});
-      else await writeFile(abs, c.before, "utf8");
+      else {
+        recordSelfWrite(c.path, c.before);
+        await writeFile(abs, c.before, "utf8");
+      }
     }
   }
 
