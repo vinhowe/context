@@ -104,7 +104,14 @@ function positionOverlay(win: BrowserWindow): void {
 function showOverlay(): void {
   // Recreate if never made or destroyed (e.g. the user closed it with Cmd+W).
   if (!overlay || overlay.isDestroyed()) overlay = createOverlay();
-  positionOverlay(overlay);
+  // Home position on every fresh summon: a drag holds only while the overlay stays
+  // visible; hiding and re-summoning returns it to the canonical spot on the display
+  // you're actually on — which is also what un-traps it from a stray desktop/monitor.
+  if (!overlay.isVisible()) positionOverlay(overlay);
+  // Re-assert Space pinning: macOS can quietly drop these across hide/show cycles,
+  // which is how a window ends up stranded on one Space.
+  overlay.setAlwaysOnTop(true, "screen-saver");
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlay.show();
   overlay.focus();
 }

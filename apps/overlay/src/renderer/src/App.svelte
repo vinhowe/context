@@ -167,7 +167,8 @@
 </script>
 
 <!-- Tint fills the whole window (covers any rounding gap); inner shell is measured for sizing. -->
-<div class="min-h-screen w-screen bg-black/45 font-sans">
+<!-- Whole pill is a drag handle; interactive regions opt out below. -->
+<div class="min-h-screen w-screen bg-black/45 font-sans [-webkit-app-region:drag]">
   <div bind:this={shellEl} class="flex max-h-[520px] flex-col">
     {#if widgetApp}
     <div class="flex items-center gap-2 px-4 pt-2 [-webkit-app-region:drag]">
@@ -183,7 +184,7 @@
     <!-- Kept mounted (display:contents) so the editor survives opening/closing a widget. -->
     <div style:display={widgetApp ? "none" : "contents"}>
     {#if active}
-    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px]">
+    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px] [-webkit-app-region:no-drag]">
       <div class="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
         <span class="h-1.5 w-1.5 rounded-full {statusDot(active.status)}"></span>
         <span class="text-neutral-400">{noteName(active.notePath)}</span>
