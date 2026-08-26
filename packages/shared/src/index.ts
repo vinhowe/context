@@ -125,7 +125,9 @@ export type ClientMessage =
   /** Approve an intake proposal: apply its intent fresh against current files. */
   | { type: "proposal.approve"; id: string }
   /** Decline an intake proposal (it will never be re-proposed). */
-  | { type: "proposal.decline"; id: string };
+  | { type: "proposal.decline"; id: string }
+  /** Process hand edits now instead of waiting out the settle window (⌘P). */
+  | { type: "settle.flush" };
 
 /** A settle-run draft: an intake intent awaiting approval in the overlay. */
 export interface IntakeProposal {
@@ -160,4 +162,10 @@ export type ServerMessage =
   | { type: "note.changed"; path: string; sha: string }
   /** The current intake-proposal backlog (sent on hello and on every change). */
   | { type: "proposals"; items: IntakeProposal[] }
+  /** Hand-edited notes waiting for the settle window (ambient indicator in the overlay). */
+  | {
+      type: "settle.state";
+      files: { path: string; added: number; removed: number }[];
+      fireAt: string | null;
+    }
   | { type: "runs.list"; runs: RunRecord[] };

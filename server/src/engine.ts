@@ -16,6 +16,7 @@ import { RunStore } from "./run-store.js";
 import { resolveNotePath, workingDirFor, createNote, moveNote } from "./note-store.js";
 import { recordSelfWrite } from "./self-writes.js";
 import { addProposal, type Proposal } from "./proposals.js";
+import { upsertTranscript } from "./transcripts.js";
 
 type Emit = (msg: ServerMessage) => void;
 
@@ -462,6 +463,8 @@ export class Engine {
       if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
+      // Archive overlay requests (bar/voice/email) in `overlay transcripts.md`, newest first.
+      if (rec.initiator === "user") void upsertTranscript(rec);
     } catch (err: any) {
       if (ac.signal.aborted) {
         rec.status = "canceled";

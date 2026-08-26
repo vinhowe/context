@@ -101,6 +101,6 @@
     sandbox="allow-scripts"
     src={`${serverUrl}/apps/${app}/index.html`}
     title={app}
-    class="h-[420px] w-full border-0 bg-transparent [-webkit-app-region:no-drag]"
+    class="h-[420px] w-full border-0 bg-transparent no-drag"
   ></iframe>
 </div>

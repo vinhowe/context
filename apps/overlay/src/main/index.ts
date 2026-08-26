@@ -1,6 +1,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, Notification, screen, shell } from "electron";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
 import type { NoteTarget, RunRecord } from "@note-agent/shared";
@@ -28,6 +29,53 @@ const OVERLAY_MIN_HEIGHT = 38;
 
 let overlay: BrowserWindow | null = null;
 const server = new ServerConnection();
+
+// ---- two-finger scroll drag ---------------------------------------------
+// Chrome picture-in-picture style: the renderer decides per gesture whether a two-finger
+// scroll belongs to the content or moves the window; main does the moving and keeps the
+// (hidden) cursor riding along by warping it. Needs the native addon in native/cursor.c
+// (built by redeploy.sh / `pnpm build:native`); without it only the mouse-drag fallback works.
+interface CursorAddon {
+  warp(x: number, y: number): void;
+  hide(): void;
+  show(): void;
+  startScrollMonitor(): boolean;
+  getScrollState(): { gesture: number; seq: number; phase: number; momentumPhase: number };
+}
+
+const cursor: CursorAddon | null = (() => {
+  if (process.platform !== "darwin") return null;
+  try {
+    const require = createRequire(import.meta.url);
+    return require(join(__dirname, "../../native/build/Release/cursor.node")) as CursorAddon;
+  } catch (err) {
+    console.warn("[drag] native cursor addon unavailable:", (err as Error).message);
+    return null;
+  }
+})();
+
+const DRAG_SPEED = 2;
+let dragging = false;
+let dragOffset = { x: 0, y: 0 }; // cursor position relative to the window at drag start
+let scrollMonitorStarted = false;
+
+function endDrag(): void {
+  if (!dragging) return;
+  dragging = false;
+  cursor?.show();
+}
+
+/** Move the pill by (dx, dy), clamped to the work area of the display it's on. Returns the
+ *  new position, or null if there's no window. */
+function moveOverlayBy(dx: number, dy: number): { x: number; y: number } | null {
+  if (!overlay || overlay.isDestroyed()) return null;
+  const b = overlay.getBounds();
+  const { x: ax, y: ay, width: aw, height: ah } = screen.getDisplayMatching(b).workArea;
+  const x = Math.max(ax, Math.min(ax + aw - b.width, Math.round(b.x + dx)));
+  const y = Math.max(ay, Math.min(ay + ah - b.height, Math.round(b.y + dy)));
+  overlay.setPosition(x, y);
+  return { x, y };
+}
 
 function createOverlay(): BrowserWindow {
   const win = new BrowserWindow({
@@ -135,6 +183,7 @@ function showWidget(appName: string): void {
 }
 
 function hideOverlay(): void {
+  endDrag();
   overlay?.hide();
   // Return keyboard focus to the previously active app.
   if (process.platform === "darwin") app.hide();
@@ -306,6 +355,44 @@ ipcMain.on("overlay:resize", (_e, height: number) => {
 
 ipcMain.on("overlay:hide", () => hideOverlay());
 
+ipcMain.on("drag:start", () => {
+  if (!cursor || !overlay || overlay.isDestroyed()) return;
+  const c = screen.getCursorScreenPoint();
+  const [wx, wy] = overlay.getPosition();
+  dragOffset = { x: c.x - wx!, y: c.y - wy! };
+  dragging = true;
+  cursor.hide();
+});
+
+ipcMain.on("drag:move", (_e, dx: number, dy: number) => {
+  if (!dragging || !cursor) return;
+  // Natural scrolling: fingers up → deltaY < 0 → window moves up.
+  const p = moveOverlayBy(-dx * DRAG_SPEED, -dy * DRAG_SPEED);
+  if (p) cursor.warp(p.x + dragOffset.x, p.y + dragOffset.y);
+});
+
+ipcMain.on("drag:end", () => endDrag());
+
+// Mouse drag from the renderer: plain 1:1 pan, no cursor games.
+ipcMain.on("drag:pan", (_e, dx: number, dy: number) => {
+  moveOverlayBy(dx, dy);
+});
+
+// Trackpad gesture phases for the renderer's scroll-vs-drag decision. The NSEvent monitor
+// lives in the addon; start it on first use (the app is ready by then). Returns null
+// without the addon so the renderer falls back to its idle-timer heuristic.
+ipcMain.on("drag:scroll-state", (event) => {
+  if (!cursor) {
+    event.returnValue = null;
+    return;
+  }
+  if (!scrollMonitorStarted) {
+    scrollMonitorStarted = true;
+    if (!cursor.startScrollMonitor()) console.warn("[drag] scroll monitor failed to start");
+  }
+  event.returnValue = cursor.getScrollState();
+});
+
 ipcMain.on("capture:submit", (_e, payload: { text: string; target?: NoteTarget; clientId?: string }) => {
   // Don't hide — the overlay expands into the live session view.
   server.send({ type: "submit", text: payload.text, target: payload.target, clientId: payload.clientId });
@@ -325,6 +412,10 @@ ipcMain.on("proposal:approve", (_e, payload: { id: string }) => {
 
 ipcMain.on("proposal:decline", (_e, payload: { id: string }) => {
   server.send({ type: "proposal.decline", id: payload.id });
+});
+
+ipcMain.on("settle:flush", () => {
+  server.send({ type: "settle.flush" });
 });
 
 ipcMain.on("capture:retry", (_e, payload: { runId: string; feedback: string }) => {
@@ -439,6 +530,11 @@ if (!gotLock) {
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
     globalShortcut.register("Alt+W", () => showWidget("time-block"));
     overlay = createOverlay();
+    // Start watching trackpad phases now so even the first gesture has boundaries.
+    if (cursor) {
+      scrollMonitorStarted = true;
+      if (!cursor.startScrollMonitor()) console.warn("[drag] scroll monitor failed to start");
+    }
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
     if (process.env.NOTE_AGENT_DEBUG) {

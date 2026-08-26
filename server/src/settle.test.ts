@@ -47,3 +47,19 @@ describe("settleExcluded", () => {
     expect(settleExcluded("shopping list.md")).toBe(false);
   });
 });
+
+import { intentKey } from "./proposals.js";
+describe("proposal dedupe key", () => {
+  it("ignores rephrasing when item and target match", () => {
+    expect(intentKey('add "Butter" to shopping list.md under ## Inbox')).toBe(
+      intentKey('Add "butter" to shopping list.md under ## Inbox as an unchecked item'),
+    );
+  });
+  it("distinguishes different items and different targets", () => {
+    expect(intentKey('add "Butter" to shopping list.md')).not.toBe(intentKey('add "Swiffer" to shopping list.md'));
+    expect(intentKey('add "Butter" to shopping list.md')).not.toBe(intentKey('add "Butter" to reading.md'));
+  });
+  it("falls back to full text without quotes/target", () => {
+    expect(intentKey("do the thing")).toBe("do the thing");
+  });
+});

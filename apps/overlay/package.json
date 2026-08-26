@@ -8,7 +8,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "build:native": "node-gyp rebuild --directory=native"
   },
   "dependencies": {
     "@note-agent/shared": "workspace:*",
@@ -27,6 +28,7 @@
     "@types/ws": "^8.5.13",
     "electron": "^33.2.1",
     "electron-vite": "^2.3.0",
+    "node-gyp": "^12",
     "svelte": "^5.16.0",
     "svelte-check": "^4.1.1",
     "tailwindcss": "^4.0.0",

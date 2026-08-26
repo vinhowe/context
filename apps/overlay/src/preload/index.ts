@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { NoteTarget, ServerMessage } from "@note-agent/shared";
 
+/** Latest trackpad scroll phase seen by the native NSEvent monitor (see native/cursor.c). */
+export interface ScrollState {
+  /** Increments on every NSEventPhaseBegan — identifies one two-finger gesture. */
+  gesture: number;
+  seq: number;
+  phase: number;
+  momentumPhase: number;
+}
+
 const api = {
   /** Ask main to resize the overlay window. */
   resize(height: number): void {
@@ -30,6 +39,10 @@ const api = {
   /** Decline an intake proposal (⌘⇧n) — never re-proposed. */
   declineProposal(id: string): void {
     ipcRenderer.send("proposal:decline", { id });
+  },
+  /** Process hand edits now instead of waiting out the settle window (⌘P). */
+  settleFlush(): void {
+    ipcRenderer.send("settle:flush");
   },
   /** Reset the note to the run's baseline and redo with feedback. */
   retry(runId: string, feedback: string): void {
@@ -68,6 +81,26 @@ const api = {
     base?: { sha: string; row?: unknown },
   ): Promise<{ rows: unknown[]; sha?: string; path?: string; conflict?: boolean; error?: string }> {
     return ipcRenderer.invoke("widget:put", app, row, base);
+  },
+  /** Two-finger scroll drag (picture-in-picture style). start hides the cursor, move shifts
+   *  the window by wheel deltas and warps the cursor along with it, end shows it again. */
+  dragStart(): void {
+    ipcRenderer.send("drag:start");
+  },
+  dragMove(dx: number, dy: number): void {
+    ipcRenderer.send("drag:move", dx, dy);
+  },
+  dragEnd(): void {
+    ipcRenderer.send("drag:end");
+  },
+  /** Mouse drag: move the window by exactly (dx, dy) screen pixels. */
+  dragPan(dx: number, dy: number): void {
+    ipcRenderer.send("drag:pan", dx, dy);
+  },
+  /** Current trackpad gesture phase, or null when the native addon isn't available. Sync:
+   *  the wheel handler needs it before deciding whether to preventDefault. */
+  scrollState(): ScrollState | null {
+    return ipcRenderer.sendSync("drag:scroll-state") as ScrollState | null;
   },
 };
 

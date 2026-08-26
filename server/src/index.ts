@@ -15,6 +15,8 @@ import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 import { watchVault } from "./vault-watcher.js";
 import { isSelfWrite } from "./self-writes.js";
 import { SettleTracker, settleExcluded } from "./settle.js";
+import { snapshotMd } from "./scheduler/vault-snapshot.js";
+import { diffLines } from "diff";
 import { pendingProposals, takeProposal } from "./proposals.js";
 
 const clients = new Set<WebSocket>();
@@ -195,6 +197,20 @@ async function main(): Promise<void> {
   // for the overlay's approval backlog. Base machinery, not a scheduled note.
   const settle = new SettleTracker((paths) => void settleFire(paths));
   settleRef = settle;
+  settle.onChange = (state) => broadcast({ type: "settle.state", ...state });
+  // Baseline content per note = what the last settle (or startup) saw. Hand edits are
+  // measured against it for the overlay's ambient +/− line counts.
+  const baseline = await snapshotMd(config.vaultDir);
+  function lineDelta(before: string, after: string): { added: number; removed: number } {
+    let added = 0;
+    let removed = 0;
+    for (const part of diffLines(before, after)) {
+      const n = part.count ?? 0;
+      if (part.added) added += n;
+      else if (part.removed) removed += n;
+    }
+    return { added, removed };
+  }
   async function settleFire(paths: string[]): Promise<void> {
     // Re-classify at fire time: a write that looked foreign when the watcher saw it may
     // have been a run's own edit registered moments later (the watcher outruns run
@@ -203,6 +219,7 @@ async function main(): Promise<void> {
     for (const p of paths) {
       const content = await readFile(join(config.vaultDir, p), "utf8").catch(() => null);
       if (content === null) continue; // deleted since — nothing to intake
+      baseline.set(p, content); // next edits are measured from here
       const sha = createHash("sha256").update(content, "utf8").digest("hex");
       if (!isSelfWrite(p, sha)) hand.push(p);
     }
@@ -219,7 +236,16 @@ async function main(): Promise<void> {
     config.vaultDir,
     (relPath, sha) => {
       broadcast({ type: "note.changed", path: relPath, sha });
-      if (!isSelfWrite(relPath, sha) && !settleExcluded(relPath)) settle.touch(relPath);
+      if (settleExcluded(relPath)) return;
+      void (async () => {
+        const content = await readFile(join(config.vaultDir, relPath), "utf8").catch(() => null);
+        if (content === null) return;
+        if (isSelfWrite(relPath, sha)) {
+          baseline.set(relPath, content); // machine write: hand edits measure from here
+          return;
+        }
+        settle.touch(relPath, lineDelta(baseline.get(relPath) ?? "", content));
+      })();
     },
     (err) => {
       console.error("[watcher] error:", err);
@@ -292,6 +318,7 @@ async function main(): Promise<void> {
         send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
         send(ws, { type: "runs.list", runs: engine.listRuns() });
         send(ws, { type: "proposals", items: pendingProposals() });
+        if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
         // Replay notifications that fired while no overlay was connected, then clear them.
         if (pendingNotifies.length) {
           for (const m of pendingNotifies) send(ws, m);
@@ -347,6 +374,9 @@ async function handle(msg: ClientMessage): Promise<void> {
     case "proposal.decline":
       takeProposal(msg.id); // seen-hash stays: never re-proposed
       broadcast({ type: "proposals", items: pendingProposals() });
+      return;
+    case "settle.flush":
+      settleRef?.flush(); // ⌘P: process hand edits now
       return;
   }
 }

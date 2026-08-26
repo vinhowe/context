@@ -7,6 +7,7 @@
   import { summarizeCommand } from "$lib/tools";
   import { renderMarkdown, proseClass } from "$lib/md";
   import WidgetHost from "$lib/WidgetHost.svelte";
+  import { installScrollDrag } from "$lib/scrollDrag";
 
   // Actions are structured tool calls now; agent prose is already clean.
   const cleanAgent = (t: string) => t.trim();
@@ -65,8 +66,28 @@
     proposals = proposals.filter((x) => x.id !== s.id); // server broadcast confirms
   }
 
+  // Ambient settle indicator: hand-edited notes waiting for the quiet window, with
+  // GitHub-style +/− line counts and a countdown. ⌘P processes them now.
+  let settleFiles = $state<{ path: string; added: number; removed: number }[]>([]);
+  let settleFireAt = $state<string | null>(null);
+  let now = $state(Date.now());
+  const settleAdded = $derived(settleFiles.reduce((n, f) => n + f.added, 0));
+  const settleRemoved = $derived(settleFiles.reduce((n, f) => n + f.removed, 0));
+  const settleIn = $derived.by(() => {
+    if (!settleFireAt) return "";
+    const mins = Math.ceil((Date.parse(settleFireAt) - now) / 60_000);
+    return mins <= 0 ? "now" : `in ${mins}m`;
+  });
+
   function onProposalKeys(e: KeyboardEvent) {
     if (!e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "p" && !e.shiftKey) {
+      if (!settleFiles.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      window.noteAgent.settleFlush();
+      return;
+    }
     if (!/^[1-9]$/.test(e.key)) return;
     if (!slots.length) return;
     e.preventDefault();
@@ -178,8 +199,14 @@
         proposals = m.items;
         syncSlots();
       }
+      if (m.type === "settle.state") {
+        settleFiles = m.files;
+        settleFireAt = m.fireAt;
+      }
     });
     window.addEventListener("keydown", onProposalKeys, true);
+    const tick = setInterval(() => (now = Date.now()), 15_000);
+    onDestroyTick = () => clearInterval(tick);
     window.noteAgent.onShowWidget((app) => {
       widgetApp = app;
       reportHeight();
@@ -198,8 +225,15 @@
     });
     view.focus();
     reportHeight();
-    return () => view?.destroy();
+    // Two-finger scroll moves the pill unless the content under the cursor can scroll.
+    const uninstallScrollDrag = installScrollDrag();
+    return () => {
+      uninstallScrollDrag();
+      onDestroyTick?.();
+      view?.destroy();
+    };
   });
+  let onDestroyTick: (() => void) | null = null;
 
   // Grow/scroll as the active transcript or the offline queue changes.
   $effect(() => {
@@ -208,13 +242,12 @@
     visibleQueued.length;
     slots.length;
     slots.filter((s) => s.done).length;
+    settleFiles.length;
     reportHeight();
     scrollBottom();
   });
 
   const noteName = (p: string) => p.split("/").pop() ?? p;
-  const statusDot = (s: string) =>
-    s === "running" ? "bg-amber-400" : s === "error" ? "bg-red-400" : s === "done" ? "bg-emerald-400" : "bg-neutral-500";
   const diffClass = (t: DiffLine["type"]) =>
     t === "add"
       ? "bg-emerald-500/10 text-emerald-300"
@@ -225,16 +258,29 @@
           : "text-neutral-400";
 </script>
 
+<!-- One shortcut-hint style everywhere: a compact bordered key, tiny radius, no decoration. -->
+{#snippet kbd(label: string, dim = false)}
+  <kbd
+    class="inline-block rounded-[3px] border px-[5px] py-px font-sans text-[11px] leading-[14px] {dim
+      ? 'border-white/10 text-neutral-600'
+      : 'border-white/15 text-neutral-400'}"
+  >
+    {label}
+  </kbd>
+{/snippet}
+
 <!-- Tint fills the whole window (covers any rounding gap); inner shell is measured for sizing. -->
-<!-- Whole pill is a drag handle; interactive regions opt out below. -->
-<div class="min-h-screen w-screen bg-black/45 font-sans [-webkit-app-region:drag]">
+<!-- Two-finger scroll (or a mouse drag) anywhere that isn't content moves the pill — see
+     lib/scrollDrag.ts. `no-drag` marks the interactive regions that keep their own gestures.
+     No -webkit-app-region: on macOS it swallows wheel events before the page sees them. -->
+<div class="min-h-screen w-screen bg-black/45 font-sans">
   <div bind:this={shellEl} class="flex max-h-[520px] flex-col">
     {#if widgetApp}
-    <div class="flex items-center gap-2 px-4 pt-2 [-webkit-app-region:drag]">
-      <span class="text-[11px] uppercase tracking-wide text-neutral-500">app · {widgetApp}</span>
+    <div class="flex items-center gap-2 px-4 pt-2">
+      <span class="text-[11px] text-neutral-500">{widgetApp}</span>
       <button
         onclick={() => { widgetApp = null; reportHeight(); }}
-        class="ml-auto rounded px-1.5 text-[13px] text-neutral-500 hover:text-neutral-200 [-webkit-app-region:no-drag]"
+        class="ml-auto rounded px-1.5 text-[13px] text-neutral-500 hover:text-neutral-200 no-drag"
         title="close"
       >✕</button>
     </div>
@@ -243,11 +289,10 @@
     <!-- Kept mounted (display:contents) so the editor survives opening/closing a widget. -->
     <div style:display={widgetApp ? "none" : "contents"}>
     {#if active}
-    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px] [-webkit-app-region:no-drag]">
-      <div class="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
-        <span class="h-1.5 w-1.5 rounded-full {statusDot(active.status)}"></span>
+    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px] no-drag">
+      <div class="mb-2 flex items-center gap-2 text-[11px] text-neutral-500">
         <span class="text-neutral-400">{noteName(active.notePath)}</span>
-        <span>· {active.status}</span>
+        <span>{active.status}</span>
         <span class="ml-auto tabular-nums text-neutral-600">{histPos} / {store.order.length}</span>
       </div>
 
@@ -284,7 +329,7 @@
                 {#each e.suggestions as s}
                   <button
                     onclick={() => active && window.noteAgent.followUp(active.id, s)}
-                    class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 [-webkit-app-region:no-drag]"
+                    class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 no-drag"
                   >
                     {s}
                   </button>
@@ -326,7 +371,7 @@
           <div class="mt-2 flex items-center gap-3">
             <button
               onclick={() => window.noteAgent.confirmAction(active!.id)}
-              class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white [-webkit-app-region:no-drag]"
+              class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white no-drag"
             >
               {active.pendingAction.kind === "move_note"
                 ? "Move & open"
@@ -334,7 +379,9 @@
                   ? "Create & schedule"
                   : "Create & open"}
             </button>
-            <span class="text-[11px] text-neutral-500">⌘⏎ to confirm · type to adjust</span>
+            <span class="flex items-center gap-1.5 text-[11px] text-neutral-500">
+              {@render kbd("⌘⏎")} confirm <span class="ml-1">or type to adjust</span>
+            </span>
           </div>
         </div>
       {/if}
@@ -342,19 +389,30 @@
   {/if}
 
   <div
-    class="flex items-start gap-3 px-4 py-2.5 [-webkit-app-region:drag] {active ? 'border-t border-white/10' : ''}"
+    class="flex items-start gap-3 px-4 py-2.5 {active ? 'border-t border-white/10' : ''}"
   >
-    <div
-      class="mt-[7px] h-2 w-2 shrink-0 rounded-full {connected ? 'bg-emerald-400/90' : 'bg-amber-400/80'}"
-      title={connected ? "connected" : "offline — queries will queue and send on reconnect"}
-    ></div>
-    <div class="relative min-w-0 flex-1 [-webkit-app-region:no-drag]">
+    <!-- The one dot that means something: connection status. Hover for detail. -->
+    <div class="group relative mt-[7px] shrink-0 no-drag">
+      <div class="h-2 w-2 rounded-full {connected ? 'bg-emerald-400/90' : 'bg-amber-400/80'}"></div>
+      <div
+        class="pointer-events-none absolute left-4 top-[-6px] z-50 hidden whitespace-nowrap rounded-[3px] border border-white/10 bg-neutral-900/95 px-2 py-1 text-[11px] text-neutral-300 group-hover:block"
+      >
+        {connected
+          ? "connected to neutron"
+          : `offline${queued.length ? ` — ${queued.length} queued, sends on reconnect` : " — captures will queue"}`}
+      </div>
+    </div>
+    <div class="relative min-w-0 flex-1 no-drag">
       {#if isEmpty}
         <div
-          class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none gap-3 text-[15px] leading-[1.55] text-neutral-300"
+          class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none items-baseline gap-3 text-[15px] leading-[1.55] text-neutral-300"
         >
           <span>{active ? "Reply to continue…" : "Command…"}</span>
-          <span class="text-neutral-400">⌘⏎ {active ? "· " : "send · "}⌘↑ history · ⇧⎋ close</span>
+          <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
+            {@render kbd("⌘⏎")} {active ? "reply" : "send"}
+            <span class="ml-1.5">{@render kbd("⌘↑")}</span> history
+            <span class="ml-1.5">{@render kbd("⇧⎋")}</span> close
+          </span>
         </div>
       {/if}
       <div bind:this={editorEl} class="relative z-10"></div>
@@ -362,15 +420,16 @@
   </div>
 
   {#if slots.length}
-    <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">
-      <div class="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-wide text-neutral-500">
-        <span class="h-1.5 w-1.5 rounded-full bg-sky-400/70"></span>
-        proposed · ⌘n add · ⌘⇧n skip
+    <div class="border-t border-white/10 px-4 py-2 no-drag">
+      <div class="mb-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
+        proposed
+        <span class="ml-2">{@render kbd("⌘n", true)}</span> add
+        <span class="ml-1.5">{@render kbd("⌘⇧n", true)}</span> skip
       </div>
       {#each slots as s, i (s.id)}
         <div class="flex items-center gap-2 py-0.5 text-[13px] {s.done ? 'text-neutral-600' : 'text-neutral-300'}">
-          <span class="shrink-0 tabular-nums {s.done === 'applied' ? 'text-emerald-400/90' : 'text-neutral-600'}">
-            {s.done === "applied" ? "✓" : s.done === "declined" ? "–" : `⌘${i + 1}`}
+          <span class="w-9 shrink-0 tabular-nums {s.done === 'applied' ? 'text-emerald-400/90' : ''}">
+            {#if s.done === "applied"}✓{:else if s.done === "declined"}–{:else}{@render kbd(`⌘${i + 1}`)}{/if}
           </span>
           <span class="min-w-0 flex-1 truncate">{s.intent}</span>
           <span class="shrink-0 text-[11px] text-neutral-700">{s.source}</span>
@@ -380,10 +439,9 @@
   {/if}
 
   {#if visibleQueued.length}
-    <div class="border-t border-white/10 px-4 py-2 [-webkit-app-region:no-drag]">
-      <div class="mb-1 flex items-center gap-2 text-[11px] uppercase tracking-wide text-amber-400/80">
-        <span class="h-1.5 w-1.5 rounded-full bg-amber-400/80"></span>
-        {connected ? "unconfirmed" : "offline"} · {visibleQueued.length} queued
+    <div class="border-t border-white/10 px-4 py-2 no-drag">
+      <div class="mb-1 text-[11px] text-amber-400/80">
+        {connected ? "unconfirmed" : "offline"} — {visibleQueued.length} queued
       </div>
       {#each visibleQueued as q (q.id)}
         <div class="flex items-center gap-2 py-0.5 text-[13px] text-neutral-300">
@@ -402,11 +460,22 @@
   {/if}
   </div>
 
+  {#if settleFiles.length}
+    <!-- Ambient: hand edits waiting for the settle window. Not a section — one quiet line. -->
+    <div class="flex items-center gap-1.5 px-4 pb-1 pt-1.5 text-[11px] text-neutral-500 no-drag">
+      <span>{settleFiles.length} {settleFiles.length === 1 ? "note" : "notes"} edited</span>
+      {#if settleAdded}<span class="text-emerald-400/80">+{settleAdded}</span>{/if}
+      {#if settleRemoved}<span class="text-red-400/80">−{settleRemoved}</span>{/if}
+      <span class="ml-1">processing {settleIn}</span>
+      <span class="ml-2">{@render kbd("⌘P", true)}</span> now
+    </div>
+  {/if}
+
   <!-- The pill's chin: grab room along the bottom edge with a whisper of a gradient so
-       the base reads as intentional mass, not missing padding. Still just drag surface —
-       no marked handle (the honest affordance stays "grab anywhere that isn't content"). -->
+       the base reads as intentional mass, not missing padding. Still just drag surface
+       (scroll or grab) — no marked handle; the affordance stays "anywhere that isn't content". -->
   <div
-    class="h-5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.09] [-webkit-app-region:drag]"
+    class="h-5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.09]"
   ></div>
   </div>
 </div>

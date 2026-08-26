@@ -42,8 +42,16 @@ function save(): void {
   void writeFile(PATH, JSON.stringify(store, null, 2)).catch(() => {});
 }
 
-const hash = (intent: string): string =>
-  createHash("sha256").update(intent.trim().toLowerCase(), "utf8").digest("hex");
+/** Dedupe key. The settle run rephrases freely ("add \"Butter\" to shopping list.md" vs
+ *  "... as an unchecked item"), so exact text re-proposes the same item. Key on what's
+ *  invariant: the quoted item(s) + the target note, when both are present. */
+export function intentKey(intent: string): string {
+  const s = intent.trim().toLowerCase();
+  const quoted = [...s.matchAll(/["“”']([^"“”']+)["“”']/g)].map((m) => m[1]!.trim()).sort();
+  const target = s.match(/[\w][\w .-]*\.md/)?.[0]?.trim();
+  return quoted.length && target ? `${quoted.join("|")}→${target}` : s;
+}
+const hash = (intent: string): string => createHash("sha256").update(intentKey(intent), "utf8").digest("hex");
 
 /** Add a proposal unless this intent (by content) was ever proposed before. */
 export function addProposal(intent: string, source: string): Proposal | null {
