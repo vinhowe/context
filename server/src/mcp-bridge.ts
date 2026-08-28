@@ -147,6 +147,18 @@ const TOOLS = [
     },
   },
   {
+    name: "wrap_up",
+    description:
+      "Call this LAST, on every turn, after any edits: a one-line recap (under 100 chars) of what you did or answered, written for a FUTURE run that will see only this line — e.g. 'Added milk to shopping list.md under ## Inbox' or 'Answered: 3 todos open, none due today'. Not a message to me; I already see your reply.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "One line. What changed, or what was answered/decided." },
+      },
+      required: ["summary"],
+    },
+  },
+  {
     name: "random_pick",
     description:
       "Draw uniformly at random from a list of candidates (e.g. assigning an experiment condition). ALWAYS use this instead of picking 'randomly' yourself — you have sequence biases and your picks can't be audited. Every draw is logged.",
@@ -216,7 +228,11 @@ const TOOLS = [
 
 const server = new Server({ name: "note-agent", version: "0.1.0" }, { capabilities: { tools: {} } });
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+// wrap_up is opt-in (NOTE_AGENT_WRAP_UP=1, passed through by the runner) so the deterministic
+// recency window can be judged before any self-report enters it.
+const EXPOSED = config.wrapUp ? TOOLS : TOOLS.filter((t) => t.name !== "wrap_up");
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: EXPOSED }));
 
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;

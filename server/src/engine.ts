@@ -17,8 +17,17 @@ import { resolveNotePath, workingDirFor, createNote, moveNote } from "./note-sto
 import { recordSelfWrite } from "./self-writes.js";
 import { addProposal, type Proposal } from "./proposals.js";
 import { upsertTranscript } from "./transcripts.js";
+import { renderRecent, firstLine } from "./recent.js";
 
 type Emit = (msg: ServerMessage) => void;
+
+/** Every bar turn ends with the agent's own one-line recap — the reply line future runs see.
+ *  Gated by config.wrapUp; when off, the window falls back to the truncated last message. */
+const WRAP_UP_RULE = config.wrapUp
+  ? [
+      "Finish EVERY turn by calling the `wrap_up` tool with a one-line recap of what you did or answered (after any edits, as your last action). Future runs see only that line of this exchange.",
+    ]
+  : [];
 
 export class Engine {
   private store = new RunStore();
@@ -87,6 +96,7 @@ export class Engine {
       case "open_note": {
         const path = String(args?.path ?? "").trim();
         if (!path) return { ok: false, error: "empty path" };
+        this.emitEvent(rec, { kind: "info", text: `opened ${path}` });
         this.emit({ type: "open_note", path });
         return { ok: true };
       }
@@ -121,6 +131,16 @@ export class Engine {
         if (!path || !content.trim()) return { ok: false, error: "need path and content" };
         return this.propose(rec, { kind: "create_spec", path, summary, content });
       }
+      case "wrap_up": {
+        // The agent's own one-line recap of this turn — the reply line of the recency window.
+        // A follow-up turn overwrites it: the window shows the exchange's latest state.
+        const summary = firstLine(String(args?.summary ?? ""), 160);
+        if (!summary) return { ok: false, error: "empty summary" };
+        rec.recap = summary;
+        await this.store.save(rec);
+        this.emit({ type: "run.updated", run: rec });
+        return { ok: true };
+      }
       default:
         return { ok: false, error: `unknown tool: ${tool}` };
     }
@@ -129,6 +149,15 @@ export class Engine {
   /** Record a pending action from a proposal tool and surface it for confirmation. */
   private async propose(rec: RunRecord, action: PendingAction): Promise<{ ok: boolean }> {
     rec.pendingAction = action;
+    this.emitEvent(rec, {
+      kind: "info",
+      text:
+        action.kind === "create_note"
+          ? `proposed note ${action.path}`
+          : action.kind === "move_note"
+            ? `proposed move ${action.from} → ${action.to}`
+            : `proposed spec ${action.path}`,
+    });
     await this.store.save(rec);
     this.emit({ type: "run.updated", run: rec });
     return { ok: true };
@@ -162,7 +191,8 @@ export class Engine {
         return;
       }
       const noteRel = this.noteRel(rec);
-      const prompt = this.buildRouterPrompt(router.router.prose, noteRel, text, await this.policyText());
+      const recent = renderRecent(this.store.list(), rec.id);
+      const prompt = this.buildRouterPrompt(router.router.prose, noteRel, text, await this.policyText(), recent);
       await this.execute(rec, prompt, images, null);
     });
     return rec.id;
@@ -315,10 +345,24 @@ export class Engine {
   /** Thin mechanical frame around the router note's prose: the routing DECISIONS live in the
    *  editable note; the server supplies only the mechanical facts (time, the write-sink note,
    *  policy, the input). "LLM writes the program; the machine executes." */
-  private buildRouterPrompt(routerProse: string, noteRel: string, userText: string, policy: string): string {
+  private buildRouterPrompt(
+    routerProse: string,
+    noteRel: string,
+    userText: string,
+    policy: string,
+    recent = "",
+  ): string {
     return [
       `It is ${new Date().toISOString()}. You maintain my Obsidian markdown notes and answer questions about them.`,
       `Record freeform thoughts in \`${noteRel}\` (today's daily note; create it if missing). When my input clearly belongs in a particular note — a store like a reading list, or a project/topic note — file it there instead, creating the note if it doesn't exist. Prefer appending under a sensible heading; make minimal edits and preserve everything else. For actions that aren't note edits, use your tools: open_note, propose_move, propose_spec, notify.`,
+      ...(recent
+        ? [
+            "",
+            "## Recent exchanges (my last few bar inputs, oldest first: what I typed, → what changed, ↩ your recap)",
+            "Use these for continuity — a pronoun, a 'that', or a follow-on thought usually refers to one of them. Don't redo anything already done here.",
+            recent,
+          ]
+        : []),
       "",
       "## Routing policy (from my router note — I edit this in Obsidian)",
       routerProse || "(the router note is empty)",
@@ -330,6 +374,7 @@ export class Engine {
       userText,
       "",
       "Keep replies brief and to the point. When editing: place freeform thoughts under a sensible heading, check off or append list items as appropriate, preserve everything else, make the minimal edit, and add no meta-commentary to the file.",
+      ...WRAP_UP_RULE,
     ].join("\n");
   }
 
@@ -341,6 +386,7 @@ export class Engine {
       userText,
       "",
       "Keep replies brief. Add no meta-commentary to the files.",
+      ...WRAP_UP_RULE,
     ].join("\n");
   }
 
@@ -403,6 +449,7 @@ export class Engine {
       summary: null,
       error: null,
       pendingAction: null,
+      recap: null,
       createdAt: t,
       updatedAt: t,
     };
