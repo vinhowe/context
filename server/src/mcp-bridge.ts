@@ -228,7 +228,11 @@ const TOOLS = [
 
 const server = new Server({ name: "note-agent", version: "0.1.0" }, { capabilities: { tools: {} } });
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+// wrap_up is opt-in (NOTE_AGENT_WRAP_UP=1, passed through by the runner) so the deterministic
+// recency window can be judged before any self-report enters it.
+const EXPOSED = config.wrapUp ? TOOLS : TOOLS.filter((t) => t.name !== "wrap_up");
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: EXPOSED }));
 
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;

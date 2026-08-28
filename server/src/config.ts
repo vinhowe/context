@@ -32,6 +32,11 @@ export const config = {
   /** Daily note filename format is bare ISO date at vault root: YYYY-MM-DD.md */
   model: process.env.NOTE_AGENT_MODEL ?? "gpt-5.5",
 
+  /** Recency window: the agent's self-reported `wrap_up` recap line. Off by default so the
+   *  deterministic version (effects from events + truncated last message) can be judged on
+   *  its own first; set NOTE_AGENT_WRAP_UP=1 to register the tool and ask for the recap. */
+  wrapUp: process.env.NOTE_AGENT_WRAP_UP === "1",
+
   /** MCP tool bridge Codex connects to (run via tsx). Configured per-exec with the run id. */
   mcpBridgeCommand: join(serverDir, "node_modules", ".bin", "tsx"),
   mcpBridgeScript: join(srcDir, "mcp-bridge.ts"),

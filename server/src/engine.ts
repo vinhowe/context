@@ -21,9 +21,13 @@ import { renderRecent, firstLine } from "./recent.js";
 
 type Emit = (msg: ServerMessage) => void;
 
-/** Every bar turn ends with the agent's own one-line recap — the reply line future runs see. */
-const WRAP_UP_RULE =
-  "Finish EVERY turn by calling the `wrap_up` tool with a one-line recap of what you did or answered (after any edits, as your last action). Future runs see only that line of this exchange.";
+/** Every bar turn ends with the agent's own one-line recap — the reply line future runs see.
+ *  Gated by config.wrapUp; when off, the window falls back to the truncated last message. */
+const WRAP_UP_RULE = config.wrapUp
+  ? [
+      "Finish EVERY turn by calling the `wrap_up` tool with a one-line recap of what you did or answered (after any edits, as your last action). Future runs see only that line of this exchange.",
+    ]
+  : [];
 
 export class Engine {
   private store = new RunStore();
@@ -370,7 +374,7 @@ export class Engine {
       userText,
       "",
       "Keep replies brief and to the point. When editing: place freeform thoughts under a sensible heading, check off or append list items as appropriate, preserve everything else, make the minimal edit, and add no meta-commentary to the file.",
-      WRAP_UP_RULE,
+      ...WRAP_UP_RULE,
     ].join("\n");
   }
 
@@ -382,7 +386,7 @@ export class Engine {
       userText,
       "",
       "Keep replies brief. Add no meta-commentary to the files.",
-      WRAP_UP_RULE,
+      ...WRAP_UP_RULE,
     ].join("\n");
   }
 

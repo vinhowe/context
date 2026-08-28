@@ -69,6 +69,8 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
         `mcp_servers.noteagent.env.RUN_ID=${JSON.stringify(opts.runId)}`,
         "-c",
         `mcp_servers.noteagent.env.NOTE_AGENT_SERVER=${JSON.stringify(`ws://127.0.0.1:${config.port}`)}`,
+        "-c",
+        `mcp_servers.noteagent.env.NOTE_AGENT_WRAP_UP=${JSON.stringify(config.wrapUp ? "1" : "0")}`,
       ]
     : [];
 
