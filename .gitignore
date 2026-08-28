@@ -21,3 +21,4 @@ build/
 *.swo
 .idea/
 .vscode/
+.claude/

@@ -16,6 +16,9 @@ export interface Proposal {
   intent: string; // one line, imperative, e.g. 'add "milk" to shopping list.md under ## Inbox'
   source: string; // vault-relative note it came from
   createdAt: string;
+  /** Declined proposals stay visible (dimmed) until they expire — "dismissed" is durable
+   *  truth on the server, not a local flag that a re-summon or re-proposal can undo. */
+  status?: "pending" | "declined";
 }
 
 const EXPIRE_MS = 3 * 24 * 3600 * 1000;
@@ -57,6 +60,10 @@ const hash = (intent: string): string => createHash("sha256").update(intentKey(i
 export function addProposal(intent: string, source: string): Proposal | null {
   const h = hash(intent);
   if (store.seen.includes(h)) return null;
+  // Also guard against anything currently in the store (pending OR declined) by invariant
+  // key — covers items recorded before the key scheme changed.
+  const key = intentKey(intent);
+  if (store.pending.some((p) => intentKey(p.intent) === key)) return null;
   store.seen.push(h);
   if (store.seen.length > 5000) store.seen = store.seen.slice(-4000);
   const p: Proposal = { id: randomUUID(), intent, source, createdAt: new Date().toISOString() };
@@ -74,7 +81,16 @@ export function pendingProposals(): Proposal[] {
   return store.pending;
 }
 
-/** Remove (approve or decline) — returns the proposal if it was still pending. */
+/** Mark declined: stays in the list (dimmed) until natural expiry, never re-proposed. */
+export function declineProposal(id: string): void {
+  const p = store.pending.find((x) => x.id === id);
+  if (p && p.status !== "declined") {
+    p.status = "declined";
+    save();
+  }
+}
+
+/** Remove on approval — returns the proposal if it was still pending. */
 export function takeProposal(id: string): Proposal | null {
   const p = store.pending.find((x) => x.id === id) ?? null;
   if (p) {

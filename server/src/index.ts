@@ -17,7 +17,7 @@ import { isSelfWrite } from "./self-writes.js";
 import { SettleTracker, settleExcluded } from "./settle.js";
 import { snapshotMd } from "./scheduler/vault-snapshot.js";
 import { diffLines } from "diff";
-import { pendingProposals, takeProposal } from "./proposals.js";
+import { pendingProposals, takeProposal, declineProposal } from "./proposals.js";
 
 const clients = new Set<WebSocket>();
 /** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
@@ -372,7 +372,7 @@ async function handle(msg: ClientMessage): Promise<void> {
       return;
     }
     case "proposal.decline":
-      takeProposal(msg.id); // seen-hash stays: never re-proposed
+      declineProposal(msg.id); // stays listed as dismissed until expiry; never re-proposed
       broadcast({ type: "proposals", items: pendingProposals() });
       return;
     case "settle.flush":

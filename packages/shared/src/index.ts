@@ -135,6 +135,7 @@ export interface IntakeProposal {
   intent: string;
   source: string; // vault-relative note it came from
   createdAt: string;
+  status?: "pending" | "declined"; // declined = dismissed, shown dimmed until it expires
 }
 
 // ---- Server -> Client ---------------------------------------------------

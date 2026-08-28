@@ -44,17 +44,26 @@
   // by STABLE per-session slots — approving ⌘1 never renumbers the rest. A done slot
   // keeps its number as an inline receipt (✓ / –) until the next summon rebuilds the
   // list. ⌘1–9 applies (fresh, server-side), ⌘⇧1–9 declines; the editor keeps focus.
-  let proposals = $state<{ id: string; intent: string; source: string }[]>([]);
+  let proposals = $state<{ id: string; intent: string; source: string; status?: "pending" | "declined" }[]>([]);
   let slots = $state<{ id: string; intent: string; source: string; done?: "applied" | "declined" }[]>([]);
 
+  const asSlot = (p: (typeof proposals)[number]) => ({
+    id: p.id,
+    intent: p.intent,
+    source: p.source,
+    ...(p.status === "declined" ? { done: "declined" as const } : {}),
+  });
   function rebuildSlots() {
-    slots = proposals.slice(0, 9).map((p) => ({ ...p }));
+    slots = proposals.slice(0, 9).map(asSlot);
   }
-  /** New proposals append to the end; existing slots never reorder or vanish mid-session. */
+  /** New proposals append to the end; existing slots never reorder or vanish mid-session.
+   *  A slot the server now reports as declined (dismissed elsewhere) turns dismissed here. */
   function syncSlots() {
+    const byId = new Map(proposals.map((p) => [p.id, p]));
+    slots = slots.map((s) => (!s.done && byId.get(s.id)?.status === "declined" ? { ...s, done: "declined" } : s));
     const known = new Set(slots.map((s) => s.id));
     const add = proposals.filter((p) => !known.has(p.id));
-    if (add.length && slots.length < 9) slots = [...slots, ...add.slice(0, 9 - slots.length).map((p) => ({ ...p }))];
+    if (add.length && slots.length < 9) slots = [...slots, ...add.slice(0, 9 - slots.length).map(asSlot)];
   }
 
   function actOnSlot(n: number, decline: boolean) {
@@ -63,7 +72,9 @@
     if (decline) window.noteAgent.declineProposal(s.id);
     else window.noteAgent.approveProposal(s.id);
     slots = slots.map((x) => (x.id === s.id ? { ...x, done: decline ? "declined" : "applied" } : x));
-    proposals = proposals.filter((x) => x.id !== s.id); // server broadcast confirms
+    proposals = decline
+      ? proposals.map((x) => (x.id === s.id ? { ...x, status: "declined" as const } : x))
+      : proposals.filter((x) => x.id !== s.id); // server broadcast confirms
   }
 
   // Ambient settle indicator: hand-edited notes waiting for the quiet window, with
@@ -470,12 +481,5 @@
       <span class="ml-2">{@render kbd("⌘P", true)}</span> now
     </div>
   {/if}
-
-  <!-- The pill's chin: grab room along the bottom edge with a whisper of a gradient so
-       the base reads as intentional mass, not missing padding. Still just drag surface
-       (scroll or grab) — no marked handle; the affordance stays "anywhere that isn't content". -->
-  <div
-    class="h-5 shrink-0 bg-gradient-to-b from-transparent to-white/[0.09]"
-  ></div>
   </div>
 </div>
