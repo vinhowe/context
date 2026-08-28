@@ -147,6 +147,18 @@ const TOOLS = [
     },
   },
   {
+    name: "wrap_up",
+    description:
+      "Call this LAST, on every turn, after any edits: a one-line recap (under 100 chars) of what you did or answered, written for a FUTURE run that will see only this line — e.g. 'Added milk to shopping list.md under ## Inbox' or 'Answered: 3 todos open, none due today'. Not a message to me; I already see your reply.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "One line. What changed, or what was answered/decided." },
+      },
+      required: ["summary"],
+    },
+  },
+  {
     name: "random_pick",
     description:
       "Draw uniformly at random from a list of candidates (e.g. assigning an experiment condition). ALWAYS use this instead of picking 'randomly' yourself — you have sequence biases and your picks can't be audited. Every draw is logged.",

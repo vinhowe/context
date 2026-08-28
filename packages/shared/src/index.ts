@@ -90,6 +90,9 @@ export interface RunRecord {
   diff: string | null; // unified diff baseline -> post
   billing: RunBilling | null;
   summary: string | null; // agent's closing message, for the notification
+  /** The agent's one-line `wrap_up` recap — what future bar runs see of this exchange.
+   *  Null on runs from before the tool existed (they fall back to `summary`). */
+  recap?: string | null;
   error: string | null;
   pendingAction: PendingAction | null; // a proposed action awaiting confirmation
   createdAt: string;
