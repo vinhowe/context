@@ -130,7 +130,10 @@ export type ClientMessage =
   /** Decline an intake proposal (it will never be re-proposed). */
   | { type: "proposal.decline"; id: string }
   /** Process hand edits now instead of waiting out the settle window (⌘P). */
-  | { type: "settle.flush" };
+  | { type: "settle.flush" }
+  /** "Open today" (⌥⇧Space): the server ensures today's daily note exists (created from
+   *  `_templates/daily.md` — the backend is the only creator) and answers `daily.ready`. */
+  | { type: "open_daily" };
 
 /** A settle-run draft: an intake intent awaiting approval in the overlay. */
 export interface IntakeProposal {
@@ -156,6 +159,9 @@ export type ServerMessage =
   | { type: "open_note"; path: string; create?: boolean; title?: string }
   /** Tell the overlay to move a note locally (on photon) then open it at the destination. */
   | { type: "move_note"; from: string; to: string }
+  /** Reply to `open_daily`: today's note exists server-side with exactly this content. The
+   *  overlay may mirror those bytes locally (beats sync latency, reconciles cleanly) and open. */
+  | { type: "daily.ready"; path: string; content: string; created: boolean }
   /** A spec-authored message to surface to the user (e.g. a reminder). Always delivered;
    *  clicking opens the session (runId); suggestions become native action buttons. */
   | { type: "notify"; runId: string; body: string; suggestions?: string[]; open?: string }

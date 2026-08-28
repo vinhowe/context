@@ -194,12 +194,53 @@ function toggleOverlay(): void {
   else showCompose();
 }
 
+const DAILY_RE = /^\d{4}-\d{2}-\d{2}\.md$/;
+let dailyOpenFallback: NodeJS.Timeout | null = null;
+
 /** Background the overlay (like ⇧⎋) and open today's daily note in the Obsidian app.
- *  Early in the day the note may not exist yet — create it locally first (same
- *  ensure-exists path server-created notes use), else Obsidian opens on nothing. */
+ *  The overlay never invents the note: the server owns creation (from `_templates/daily.md`)
+ *  and answers `daily.ready` with the exact bytes, which we mirror locally so Obsidian has the
+ *  file before sync lands. Offline (or no answer in time) we just open — Obsidian's own Daily
+ *  notes plugin, pointed at the same template, is the fallback creator there. */
 function openDailyNote(): void {
   if (overlay?.isVisible()) hideOverlay();
-  void openNote({ path: todayFile(), create: true });
+  if (!server.connected) {
+    openInObsidian(todayFile());
+    return;
+  }
+  if (dailyOpenFallback) clearTimeout(dailyOpenFallback);
+  dailyOpenFallback = setTimeout(() => {
+    dailyOpenFallback = null;
+    openInObsidian(todayFile());
+  }, 2500);
+  server.send({ type: "open_daily" });
+}
+
+/** `daily.ready`: mirror the server's bytes locally if the file isn't here yet, then open. */
+async function onDailyReady(msg: { path: string; content: string }): Promise<void> {
+  if (dailyOpenFallback) {
+    clearTimeout(dailyOpenFallback);
+    dailyOpenFallback = null;
+  }
+  const rel = msg.path;
+  let wrote = false;
+  const vault = await resolveVaultPath();
+  if (vault) {
+    const abs = join(vault, rel);
+    try {
+      await access(abs);
+    } catch {
+      try {
+        await writeFile(abs, msg.content, "utf8");
+        wrote = true;
+      } catch {
+        /* ignore; open may still work once synced */
+      }
+    }
+  }
+  const fileNoExt = rel.replace(/\.md$/, "");
+  if (wrote) setTimeout(() => openInObsidian(fileNoExt), 400);
+  else openInObsidian(fileNoExt);
 }
 
 function openInObsidian(fileNoExt: string): void {
@@ -229,7 +270,8 @@ async function resolveVaultPath(): Promise<string | null> {
 /** Ensure a note exists locally (on photon) so opening it beats sync latency, then open. */
 async function openNote(msg: { path: string; create?: boolean; title?: string }): Promise<void> {
   const rel = msg.path.endsWith(".md") ? msg.path : `${msg.path}.md`;
-  if (msg.create) {
+  // Daily notes are never created here with a `# title` — the server owns their shape.
+  if (msg.create && !DAILY_RE.test(rel)) {
     const vault = await resolveVaultPath();
     if (vault) {
       const abs = join(vault, rel);
@@ -478,6 +520,9 @@ if (!gotLock) {
           break;
         case "open_note":
           void openNote(msg);
+          break;
+        case "daily.ready":
+          void onDailyReady(msg);
           break;
         case "move_note":
           void moveNoteAndOpen(msg);

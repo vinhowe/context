@@ -15,6 +15,7 @@ import { findRouter, ensureRouter } from "./router.js";
 import { RunStore } from "./run-store.js";
 import { resolveNotePath, workingDirFor, createNote, moveNote } from "./note-store.js";
 import { recordSelfWrite } from "./self-writes.js";
+import { ensureDailyNote } from "./daily-note.js";
 import { addProposal, type Proposal } from "./proposals.js";
 import { upsertTranscript } from "./transcripts.js";
 import { renderRecent, firstLine } from "./recent.js";
@@ -476,6 +477,10 @@ export class Engine {
     resumeThreadId: string | null,
   ): Promise<void> {
     const workingDir = workingDirFor(rec.target);
+    // Today's daily note exists before any run touches the vault — created here (from the
+    // template), never by the model — and before the baseline snapshot, so a run's diff and
+    // revert never treat the skeleton as the run's own edit.
+    await ensureDailyNote();
     const before = await snapshotMd(config.vaultDir);
 
     const ac = new AbortController();

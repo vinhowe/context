@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { join, isAbsolute, dirname } from "node:path";
 import type { NoteTarget } from "@note-agent/shared";
 import { config, todayStr } from "./config.js";
+import { ensureDailyNote, isDailyNoteRel } from "./daily-note.js";
 
 function ensureMd(p: string): string {
   return p.endsWith(".md") ? p : `${p}.md`;
@@ -35,7 +36,8 @@ export interface Snapshot {
   sha: string;
 }
 
-/** Read current content + hash. A missing note reads as empty (daily notes are created on demand). */
+/** Read current content + hash. A missing note reads as empty (today's daily note is always
+ *  created ahead of a run — see daily-note.ts — so this only happens for other targets). */
 export async function snapshot(notePath: string): Promise<Snapshot> {
   try {
     const content = await readFile(notePath, "utf8");
@@ -72,6 +74,11 @@ export async function revertTo(
  */
 export async function createNote(vaultRelPath: string, title: string): Promise<string> {
   const rel = vaultRelPath.endsWith(".md") ? vaultRelPath : `${vaultRelPath}.md`;
+  // A daily note has one creator and one shape: the template, never `# title`.
+  if (isDailyNoteRel(rel)) {
+    await ensureDailyNote({ date: rel.slice(0, -3) });
+    return rel;
+  }
   const abs = isAbsolute(rel) ? rel : join(config.vaultDir, rel);
   await mkdir(dirname(abs), { recursive: true });
   if (!(await noteExists(abs))) {

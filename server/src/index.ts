@@ -6,7 +6,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { WebSocketServer, WebSocket } from "ws";
 import { PROTOCOL_VERSION } from "@note-agent/shared";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
-import { config } from "./config.js";
+import { config, todayStr } from "./config.js";
+import { ensureDailyNote, DAILY_TEMPLATE_REL } from "./daily-note.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
@@ -167,8 +168,29 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
   }
 }
 
+/** The daily note is backend-owned: this process creates today's from `_templates/daily.md`
+ *  (startup, every local-day rollover, before every run, on the overlay's "open today"), so no
+ *  run, device, or overlay ever has to invent one. */
+async function ensureToday(): Promise<void> {
+  try {
+    const r = await ensureDailyNote();
+    if (r.created) console.log(`[daily] created ${r.rel} from ${DAILY_TEMPLATE_REL}`);
+  } catch (err) {
+    console.error("[daily] ensure failed", err);
+  }
+}
+
 async function main(): Promise<void> {
   await engine.init();
+
+  await ensureToday();
+  let lastDay = todayStr();
+  setInterval(() => {
+    const day = todayStr();
+    if (day === lastDay) return;
+    lastDay = day;
+    void ensureToday();
+  }, 60_000);
 
   const httpServer = createServer((req, res) => void handleHttp(req, res));
   const wss = new WebSocketServer({ server: httpServer });
@@ -312,6 +334,17 @@ async function main(): Promise<void> {
             if (seenClientIds.size <= 900) break;
           }
         }
+      }
+      // "Open today" from the overlay: ensure the note exists here, hand back its bytes.
+      if (msg.type === "open_daily") {
+        try {
+          const r = await ensureDailyNote();
+          if (r.created) console.log(`[daily] created ${r.rel} (open_daily)`);
+          send(ws, { type: "daily.ready", path: r.rel, content: r.content, created: r.created });
+        } catch (err) {
+          console.error("[daily] open_daily failed", err);
+        }
+        return;
       }
       if (msg.type === "hello") {
         clients.add(ws);
