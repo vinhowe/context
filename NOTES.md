@@ -19,9 +19,11 @@ They are a living document — expect them to be refined as the taste sharpens.
 
 ## Timestamps & provenance
 - Daily notes are dated by filename; don't add redundant date headers.
-- Today's daily note (`YYYY-MM-DD.md` at the vault root) always exists before you run — the
-  server creates it from `_templates/daily.md`. Never create a daily note yourself. Its
-  template headings are structure I chose: add under them, don't rename or remove them.
+- Daily notes (`YYYY-MM-DD.md` at the vault root) are governed by `_templates/daily.md`.
+  Today's always exists before you run — the server creates it from that template. If you
+  must touch a daily note that doesn't exist yet (tomorrow's, a future day's), start it by
+  copying the template verbatim, then add. Template headings are structure I chose: add
+  under them, don't rename or remove them.
 - When appending a discrete thought to a running list, a lightweight `<!-- HH:MM -->` marker
   before it is welcome but never required.
 
