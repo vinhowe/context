@@ -24,6 +24,9 @@ They are a living document — expect them to be refined as the taste sharpens.
   must touch a daily note that doesn't exist yet (tomorrow's, a future day's), start it by
   copying the template verbatim, then add. Template headings are structure I chose: add
   under them, don't rename or remove them.
+- The block at the END of a daily note between long-dash rules (`------`) headed `# threads`
+  is machine-owned (the threads bar writes it). Never edit inside it unless a spec tells you
+  the exact line to append; never put captures there — they go above the first `------`.
 - When appending a discrete thought to a running list, a lightweight `<!-- HH:MM -->` marker
   before it is welcome but never required.
 

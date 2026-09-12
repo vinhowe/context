@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { NoteTarget, ServerMessage } from "@note-agent/shared";
+import type { NoteTarget, ServerMessage, ThreadsState } from "@note-agent/shared";
 
 /** Latest trackpad scroll phase seen by the native NSEvent monitor (see native/cursor.c). */
 export interface ScrollState {
@@ -63,6 +63,15 @@ const api = {
   /** Connection up/down to the server (for the offline indicator + queue flush). */
   onConnection(cb: (connected: boolean) => void): void {
     ipcRenderer.on("connection", (_e, connected: boolean) => cb(connected));
+  },
+  /** Fired by ⌥. — open the bar in thread mode with `>` typed. */
+  onShowThreads(cb: () => void): void {
+    ipcRenderer.on("show-threads", () => cb());
+  },
+  /** A thread op (docs/threads.md): cue / wait / new / go / done / park / get. Deterministic,
+   *  answered with the derived stack or an error. */
+  threadOp(op: string, text?: string): Promise<{ state?: ThreadsState; error?: string }> {
+    return ipcRenderer.invoke("thread:op", op, text);
   },
   /** Show a vault widget (sandboxed iframe) in the overlay. */
   onShowWidget(cb: (app: string) => void): void {

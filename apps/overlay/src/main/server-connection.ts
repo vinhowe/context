@@ -52,7 +52,7 @@ export class ServerConnection {
         return;
       }
       // Correlated responses (widget get/put) resolve their caller and don't fan out.
-      if (msg.type === "widget.rows" && typeof msg.id === "number" && this.pending.has(msg.id)) {
+      if ((msg.type === "widget.rows" || msg.type === "thread.result") && typeof msg.id === "number" && this.pending.has(msg.id)) {
         this.pending.get(msg.id)!(msg);
         this.pending.delete(msg.id);
         return;

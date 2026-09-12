@@ -176,6 +176,12 @@ function showSession(runId: string): void {
   overlay!.webContents.send("focus-session", runId);
 }
 
+/** Summon straight into thread mode (⌥.) — the bar opens with `>` typed (docs/threads.md). */
+function showThreads(): void {
+  showOverlay();
+  overlay!.webContents.send("show-threads");
+}
+
 /** Summon hosting a vault widget (Alt+W) in a sandboxed iframe. */
 function showWidget(appName: string): void {
   showOverlay();
@@ -570,10 +576,20 @@ if (!gotLock) {
     ipcMain.handle("widget:put", (_e, app: string, row: unknown, base?: unknown) =>
       server.request({ type: "widget.put", app, row, base }),
     );
+    // Thread ops: deterministic server writes on the hot path (no LLM). Short timeout —
+    // if neutron can't answer in 3s the bar shows the error rather than hanging.
+    ipcMain.handle("thread:op", (_e, op: string, text?: string) =>
+      server.request({ type: "thread.op", op, text }, 3000),
+    );
 
     globalShortcut.register("Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
     globalShortcut.register("Alt+W", () => showWidget("time-block"));
+    try {
+      globalShortcut.register("Alt+.", showThreads);
+    } catch (e) {
+      console.warn("[overlay] could not register Alt+. for threads:", e);
+    }
     overlay = createOverlay();
     // Start watching trackpad phases now so even the first gesture has boundaries.
     if (cursor) {

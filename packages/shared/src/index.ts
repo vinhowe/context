@@ -133,7 +133,10 @@ export type ClientMessage =
   | { type: "settle.flush" }
   /** "Open today" (⌥⇧Space): the server ensures today's daily note exists (created from
    *  `_templates/daily.md` — the backend is the only creator) and answers `daily.ready`. */
-  | { type: "open_daily" };
+  | { type: "open_daily" }
+  /** A thread op from the bar's `>` mode (docs/threads.md). Deterministic, no LLM; answered
+   *  with a correlated `thread.result` and followed by a `threads.state` broadcast. */
+  | { type: "thread.op"; id: number; op: ThreadOp; text?: string };
 
 /** A settle-run draft: an intake intent awaiting approval in the overlay. */
 export interface IntakeProposal {
@@ -162,6 +165,10 @@ export type ServerMessage =
   /** Reply to `open_daily`: today's note exists server-side with exactly this content. The
    *  overlay may mirror those bytes locally (beats sync latency, reconciles cleanly) and open. */
   | { type: "daily.ready"; path: string; content: string; created: boolean }
+  /** Derived thread stack (sent on hello, after every op, and when a daily note changes). */
+  | { type: "threads.state"; state: ThreadsState }
+  /** Correlated reply to `thread.op`. */
+  | { type: "thread.result"; id: number; state?: ThreadsState; error?: string }
   /** A spec-authored message to surface to the user (e.g. a reminder). Always delivered;
    *  clicking opens the session (runId); suggestions become native action buttons. */
   | { type: "notify"; runId: string; body: string; suggestions?: string[]; open?: string }
@@ -179,3 +186,52 @@ export type ServerMessage =
       fireAt: string | null;
     }
   | { type: "runs.list"; runs: RunRecord[] };
+
+// ---- Threads (docs/threads.md) -------------------------------------------------------------
+
+export type ThreadStatus = "active" | "waiting" | "parked" | "done";
+export type ThreadOp = "get" | "cue" | "wait" | "new" | "go" | "done" | "park";
+
+/** One thread as derived from its daily-note sections. Nothing here is stored. */
+export interface Thread {
+  name: string;
+  slug: string;
+  status: ThreadStatus;
+  parent: string | null; // spawned-from (the `from:` line)
+  startedDay: string; // YYYY-MM-DD
+  days: string[]; // days carrying a section, in order
+  lastAt: string; // "YYYY-MM-DD HH:MM" of the last stamped line
+  lastLine: string; // that line's text
+  cue: string; // last plain (non-mark) line — the resumption cue
+  wait: { what: string; untilLocal: string | null; until: string | null } | null;
+}
+
+export interface ThreadsState {
+  threads: Thread[]; // live (not done), newest touch first
+  current: string | null; // name
+  day: string;
+}
+
+/** Tiny fuzzy match for thread names: prefix > word-prefix > substring > subsequence. 0 = no match. */
+export function fuzzyScore(query: string, name: string): number {
+  const q = query.trim().toLowerCase();
+  const n = name.toLowerCase();
+  if (!q) return 0;
+  if (n === q) return 120;
+  if (n.startsWith(q)) return 100;
+  if (n.split(/\s+/).some((w) => w.startsWith(q))) return 80;
+  if (n.includes(q)) return 60;
+  let i = 0;
+  let first = -1;
+  let last = -1;
+  for (let j = 0; j < n.length && i < q.length; j++) {
+    if (n[j] === q[i]) {
+      if (first < 0) first = j;
+      last = j;
+      i++;
+    }
+  }
+  if (i < q.length) return 0;
+  const spread = last - first + 1;
+  return Math.max(1, 30 - (spread - q.length));
+}

@@ -8,6 +8,7 @@ import { PROTOCOL_VERSION } from "@note-agent/shared";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, DAILY_TEMPLATE_REL } from "./daily-note.js";
+import { ThreadsLens, isDailyRel, changedOutsideRegion } from "./threads.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
@@ -61,6 +62,15 @@ function broadcast(msg: ServerMessage): void {
 }
 
 const engine = new Engine(broadcast);
+/** The threads lens (docs/threads.md): deterministic ops on the daily note's `# threads` region. */
+const threads = new ThreadsLens();
+async function broadcastThreads(): Promise<void> {
+  try {
+    broadcast({ type: "threads.state", state: await threads.state() });
+  } catch (err) {
+    console.error("[threads] state failed", err);
+  }
+}
 /** Set in main() once the tracker exists; the /settle/fire route flushes through it. */
 let settleRef: SettleTracker | null = null;
 
@@ -262,11 +272,34 @@ async function main(): Promise<void> {
       void (async () => {
         const content = await readFile(join(config.vaultDir, relPath), "utf8").catch(() => null);
         if (content === null) return;
+        const prev = baseline.get(relPath) ?? "";
+        if (isDailyRel(relPath)) {
+          // Any change to a daily note (hand, sync, or our own op) may move the thread stack.
+          void broadcastThreads();
+          // The `# threads` region is machine-owned: a thread op is a self-write, but it must
+          // not swallow a hand edit made ABOVE the region since the last baseline — and a
+          // hand edit that only touched the region is not intake material either.
+          if (isSelfWrite(relPath, sha)) {
+            const handEditAbove = changedOutsideRegion(prev, content);
+            if (!handEditAbove) {
+              baseline.set(relPath, content);
+              return;
+            }
+            settle.touch(relPath, lineDelta(prev, content));
+            return;
+          }
+          if (!changedOutsideRegion(prev, content)) {
+            baseline.set(relPath, content);
+            return;
+          }
+          settle.touch(relPath, lineDelta(prev, content));
+          return;
+        }
         if (isSelfWrite(relPath, sha)) {
           baseline.set(relPath, content); // machine write: hand edits measure from here
           return;
         }
-        settle.touch(relPath, lineDelta(baseline.get(relPath) ?? "", content));
+        settle.touch(relPath, lineDelta(prev, content));
       })();
     },
     (err) => {
@@ -335,6 +368,18 @@ async function main(): Promise<void> {
           }
         }
       }
+      // Thread ops (bar `>` mode): deterministic lens write, correlated reply, then a
+      // state broadcast so every surface (pill line, HUD) updates from one push.
+      if (msg.type === "thread.op") {
+        try {
+          const state = await threads.op(msg.op, msg.text);
+          send(ws, { type: "thread.result", id: msg.id, state });
+          broadcast({ type: "threads.state", state });
+        } catch (e: any) {
+          send(ws, { type: "thread.result", id: msg.id, error: String(e?.message ?? e) });
+        }
+        return;
+      }
       // "Open today" from the overlay: ensure the note exists here, hand back its bytes.
       if (msg.type === "open_daily") {
         try {
@@ -352,6 +397,7 @@ async function main(): Promise<void> {
         send(ws, { type: "runs.list", runs: engine.listRuns() });
         send(ws, { type: "proposals", items: pendingProposals() });
         if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
+        void threads.state().then((state) => send(ws, { type: "threads.state", state }), () => {});
         // Replay notifications that fired while no overlay was connected, then clear them.
         if (pendingNotifies.length) {
           for (const m of pendingNotifies) send(ws, m);

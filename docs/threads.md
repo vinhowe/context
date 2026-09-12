@@ -1,7 +1,8 @@
 # Threads — an interrupt handler for attention
 
-*Agreed 2026-09-12. Status: design, not built. Litigated one item at a time; the life-plan
-integration (intentions, `for:`) is deliberately punted until this MVP has been lived with.*
+*Agreed 2026-09-12. Status: MVP built 2026-09-12 (build-order items 1–5; the HUD is not yet
+built). Litigated one item at a time; the life-plan integration (intentions, `for:`) is
+deliberately punted until this MVP has been lived with.*
 
 ## What it is for
 
