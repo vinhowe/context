@@ -1,8 +1,8 @@
 # Threads — an interrupt handler for attention
 
-*Agreed 2026-09-12. Status: MVP built 2026-09-12 (build-order items 1–5; the HUD is not yet
-built). Litigated one item at a time; the life-plan integration (intentions, `for:`) is
-deliberately punted until this MVP has been lived with.*
+*Agreed 2026-09-12. Status: MVP built 2026-09-12, all six build-order items including the HUD.
+Litigated one item at a time; the life-plan integration (intentions, `for:`) is deliberately
+punted until this MVP has been lived with.*
 
 ## What it is for
 
@@ -102,9 +102,11 @@ deterministic widget channel (~30 ms, base-sha put). Offline: outbox; ambient ma
 **HUD (optional, `⌥H`).** A second window: transparent, frameless, non-focusable,
 click-through (`setIgnoreMouseEvents(true, {forward: true})`), all Spaces incl. fullscreen,
 screen-saver level. Shows the stack — parent chain, current bold with its cue, waits with live
-countdown, parked dimmed — and disappears when nothing is active. Read-only; drag while holding
-`⌥`; dims when the pill is expanded. Built as a `threads` vault widget in the existing
-widget-host, fed by the same `threads.state` push as the pill.
+countdown, parked dimmed — and disappears when nothing is live. Read-only. `⌥⇧H` toggles
+*move mode* (solid, draggable; position persists in `hud.json`). As built it is the same
+renderer bundle opened at `#hud` (not a widget-host iframe), fed by the same `threads.state`
+push as the pill. Note: dismissing the pill uses `app.hide()`, so the HUD is re-shown
+inactive a beat later.
 
 ## Build order
 

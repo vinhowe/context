@@ -1,7 +1,10 @@
 import "./app.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import Hud from "./Hud.svelte";
 
-const app = mount(App, { target: document.getElementById("app")! });
+// One renderer bundle, two windows: the pill (default) and the threads HUD (`#hud`).
+const isHud = location.hash === "#hud";
+const app = mount(isHud ? Hud : App, { target: document.getElementById("app")! });
 
 export default app;

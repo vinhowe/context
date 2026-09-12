@@ -73,6 +73,14 @@ const api = {
   threadOp(op: string, text?: string): Promise<{ state?: ThreadsState; error?: string }> {
     return ipcRenderer.invoke("thread:op", op, text);
   },
+  /** HUD window: report content height; `empty` asks main to hide the pane entirely. */
+  hudResize(height: number, empty: boolean): void {
+    ipcRenderer.send("hud:resize", height, empty);
+  },
+  /** HUD window: move mode on/off (⌥⇧H) — the pane turns solid and draggable. */
+  onHudMode(cb: (move: boolean) => void): void {
+    ipcRenderer.on("hud-mode", (_e, move: boolean) => cb(move));
+  },
   /** Show a vault widget (sandboxed iframe) in the overlay. */
   onShowWidget(cb: (app: string) => void): void {
     ipcRenderer.on("show-widget", (_e, app: string) => cb(app));

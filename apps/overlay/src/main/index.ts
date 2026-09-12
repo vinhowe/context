@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { NoteTarget, RunRecord } from "@note-agent/shared";
 import { ServerConnection } from "./server-connection.js";
 import { startWidgetServer } from "./widget-server.js";
@@ -191,8 +192,105 @@ function showWidget(appName: string): void {
 function hideOverlay(): void {
   endDrag();
   overlay?.hide();
-  // Return keyboard focus to the previously active app.
-  if (process.platform === "darwin") app.hide();
+  // Return keyboard focus to the previously active app. app.hide() takes every window with
+  // it, so the HUD is re-shown inactive (no focus steal) a beat later.
+  if (process.platform === "darwin") {
+    app.hide();
+    if (hudWanted()) setTimeout(() => hud?.showInactive(), 60);
+  }
+}
+
+// ---- threads HUD (docs/threads.md) -----------------------------------------------------
+// A second, click-through window: glass over everything, on every Space, never focused.
+// ⌥H toggles it; ⌥⇧H toggles move mode (solid + draggable); position and enabled state persist.
+
+const HUD_WIDTH = 340;
+let hud: BrowserWindow | null = null;
+let hudEnabled = true;
+let hudEmpty = true; // renderer reports "no live threads" → keep the pane hidden
+let hudMove = false;
+const hudPrefsPath = () => join(app.getPath("userData"), "hud.json");
+
+function loadHudPrefs(): { x?: number; y?: number; enabled?: boolean } {
+  try {
+    return JSON.parse(readFileSync(hudPrefsPath(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+function saveHudPrefs(): void {
+  if (!hud || hud.isDestroyed()) return;
+  const [x, y] = hud.getPosition();
+  try {
+    writeFileSync(hudPrefsPath(), JSON.stringify({ x, y, enabled: hudEnabled }), "utf8");
+  } catch {
+    /* best effort */
+  }
+}
+const hudWanted = () => hudEnabled && !hudEmpty;
+
+function createHud(): BrowserWindow {
+  const prefs = loadHudPrefs();
+  hudEnabled = prefs.enabled ?? true;
+  const win = new BrowserWindow({
+    width: HUD_WIDTH,
+    height: 40,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    focusable: false,
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    roundedCorners: false,
+    ...(process.platform === "darwin" ? { type: "panel" as const } : {}),
+    webPreferences: { preload: join(__dirname, "../preload/index.mjs"), sandbox: false },
+  });
+  win.setBackgroundColor("#00000000");
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setIgnoreMouseEvents(true, { forward: true });
+  // Default home: top-right of the primary display, or wherever it was last dragged.
+  if (typeof prefs.x === "number" && typeof prefs.y === "number") {
+    win.setPosition(prefs.x, prefs.y);
+  } else {
+    const { x, y, width } = screen.getPrimaryDisplay().workArea;
+    win.setPosition(x + width - HUD_WIDTH - 16, y + 12);
+  }
+  win.on("moved", saveHudPrefs);
+  if (process.env.ELECTRON_RENDERER_URL) {
+    win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#hud`);
+  } else {
+    win.loadFile(join(__dirname, "../renderer/index.html"), { hash: "hud" });
+  }
+  return win;
+}
+
+function syncHudVisibility(): void {
+  if (!hud || hud.isDestroyed()) return;
+  if (hudWanted() || hudMove) {
+    if (!hud.isVisible()) hud.showInactive();
+  } else if (hud.isVisible()) {
+    hud.hide();
+  }
+}
+
+function toggleHud(): void {
+  hudEnabled = !hudEnabled;
+  if (!hudEnabled && hudMove) setHudMove(false);
+  saveHudPrefs();
+  syncHudVisibility();
+}
+
+function setHudMove(move: boolean): void {
+  hudMove = move;
+  if (!hud || hud.isDestroyed()) return;
+  hud.setIgnoreMouseEvents(!move, move ? undefined : { forward: true });
+  hud.webContents.send("hud-mode", move);
+  syncHudVisibility();
 }
 
 function toggleOverlay(): void {
@@ -403,6 +501,15 @@ ipcMain.on("overlay:resize", (_e, height: number) => {
 
 ipcMain.on("overlay:hide", () => hideOverlay());
 
+ipcMain.on("hud:resize", (_e, height: number, empty: boolean) => {
+  if (!hud || hud.isDestroyed()) return;
+  hudEmpty = empty;
+  const h = Math.max(24, Math.ceil(height));
+  const [w = HUD_WIDTH, cur = 0] = hud.getSize();
+  if (h !== cur) hud.setSize(w, h, false);
+  syncHudVisibility();
+});
+
 ipcMain.on("drag:start", () => {
   if (!cursor || !overlay || overlay.isDestroyed()) return;
   const c = screen.getCursorScreenPoint();
@@ -590,7 +697,10 @@ if (!gotLock) {
     } catch (e) {
       console.warn("[overlay] could not register Alt+. for threads:", e);
     }
+    globalShortcut.register("Alt+H", toggleHud);
+    globalShortcut.register("Alt+Shift+H", () => setHudMove(!hudMove));
     overlay = createOverlay();
+    hud = createHud();
     // Start watching trackpad phases now so even the first gesture has boundaries.
     if (cursor) {
       scrollMonitorStarted = true;
