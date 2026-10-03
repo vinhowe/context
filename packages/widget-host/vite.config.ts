@@ -77,7 +77,8 @@ function emitPages(): Plugin {
           source: `<!doctype html><html><head><meta charset="utf8"><title>${name}</title></head><body><script type="module" src="./view.js"></script></body></html>\n`,
         });
       }
-      this.emitFile({ type: "asset", fileName: "dev-host.html", source: devHost(names[0]!) });
+      // The dev host embeds the first app (there always is one: the config exits early without).
+      if (names[0] !== undefined) this.emitFile({ type: "asset", fileName: "dev-host.html", source: devHost(names[0]) });
     },
   };
 }

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "svelte"],
+    "declaration": false,
+    "noEmit": true,
+    "paths": { "@note-agent/widget": ["../widget-sdk/src/index.ts"] }
+  },
+  "include": ["vite.config.ts", "example-vault"]
+}

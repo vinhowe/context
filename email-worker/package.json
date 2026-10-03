@@ -5,15 +5,20 @@
   "description": "Cloudflare Email Worker: notes@example.com -> KV, for the note-agent server to poll.",
   "scripts": {
     "deploy": "bash scripts/deploy.sh",
-    "tail": "wrangler tail notes-email-inbox"
+    "tail": "wrangler tail notes-email-inbox",
+    "typecheck": "tsc --noEmit",
+    "types": "wrangler types"
   },
   "dependencies": {
     "postal-mime": "^2.4.4"
   },
   "devDependencies": {
+    "typescript": "^5.7.2",
     "wrangler": "^4.42.0"
   },
   "pnpm": {
-    "neverBuiltDependencies": ["sharp"]
+    "neverBuiltDependencies": [
+      "sharp"
+    ]
   }
 }

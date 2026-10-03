@@ -16,7 +16,9 @@ import { writable, type Writable } from "svelte/store";
 export type Row = Record<string, unknown>;
 
 /** Messages the host sends down into the widget. */
-type HostToWidget = { type: "rows"; rows: Row[] };
+interface HostToWidget { type: "rows"; rows: Row[] }
+const isHostToWidget = (m: unknown): m is HostToWidget =>
+  typeof m === "object" && m !== null && "type" in m && m.type === "rows" && "rows" in m && Array.isArray(m.rows);
 /** Messages the widget sends up to the host (all subject to host-side capability checks). */
 type WidgetToHost =
   | { type: "ready" }
@@ -38,17 +40,16 @@ export const standalone = typeof window !== "undefined" && window.parent === win
 function send(msg: WidgetToHost): void {
   // The host is the parent frame. Origin is "*" here ONLY because the host-side monitor is the
   // real gate; the host must verify the source frame, not trust this. (Red-team item.)
-  if (typeof window !== "undefined" && window.parent && window.parent !== window) {
-    window.parent.postMessage(msg, "*");
-  }
+  if (typeof window === "undefined") return;
+  const parent = window.parent as Window | null; // null once this frame is detached; lib.dom says never
+  if (parent && parent !== window) parent.postMessage(msg, "*");
 }
 
 /** Wire up the host channel. Called once by the generated widget entry. */
 export function connectHost(): void {
   if (typeof window === "undefined") return;
-  window.addEventListener("message", (e: MessageEvent) => {
-    const m = e.data as HostToWidget;
-    if (m && m.type === "rows" && Array.isArray(m.rows)) rows.set(m.rows);
+  window.addEventListener("message", (e: MessageEvent<unknown>) => {
+    if (isHostToWidget(e.data)) rows.set(e.data.rows);
   });
   // Gesture inference: while a pointer is down anywhere in the widget, tell the host to
   // hold refreshes — rows must never change under a press. Widgets do nothing.
