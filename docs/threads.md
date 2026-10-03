@@ -76,7 +76,7 @@ One surface for acting (the pill), one optional surface for looking (the HUD).
 **Ambient (0 keys).** The collapsed pill's line shows the current thread:
 `● eval sweep · waiting: sweep (18m) · plot loss vs seed`. Dot = status. No thread → nothing.
 
-**Thread mode.** `⌥Space` then `>` — or `⌥.` straight in. Typing `>` alone opens the palette:
+**Thread mode.** `⌃⌥Space` then `>` — or `⌥.` straight in. Typing `>` alone opens the palette:
 current thread's last lines on top, then active threads by recency; type to filter; `⏎`
 switches; `⏎` on no match spawns it as a child of current; `⌘⏎` spawns a root; `esc` leaves.
 

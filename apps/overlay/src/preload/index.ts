@@ -48,7 +48,7 @@ const api = {
   retry(runId: string, feedback: string): void {
     ipcRenderer.send("capture:retry", { runId, feedback });
   },
-  /** Fired when the overlay is summoned fresh (Opt+Space) — show compose. */
+  /** Fired when the overlay is summoned fresh (⌃⌥Space) — show compose. */
   onShowCompose(cb: () => void): void {
     ipcRenderer.on("show-compose", () => cb());
   },

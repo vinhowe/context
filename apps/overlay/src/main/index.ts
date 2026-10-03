@@ -97,6 +97,9 @@ function createOverlay(): BrowserWindow {
     hasShadow: true,
     roundedCorners: true,
     fullscreenable: false,
+    // NSPanel (non-activating): takes key focus without activating the app, so summoning
+    // never triggers macOS's "switch to a Space with this app's windows" jump.
+    ...(process.platform === "darwin" ? { type: "panel" as const } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
@@ -106,7 +109,9 @@ function createOverlay(): BrowserWindow {
   win.setBackgroundColor("#00000000");
 
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType: we're already an accessory app (setActivationPolicy), and the
+  // transform otherwise briefly hides the window + reshuffles activation on every call.
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
 
   // ⌘⌥I toggles a floating (detached) DevTools window when the overlay is focused.
   win.webContents.on("before-input-event", (event, input) => {
@@ -135,7 +140,7 @@ function createOverlay(): BrowserWindow {
   // Tell the renderer the current connection state as soon as it's ready.
   win.webContents.on("did-finish-load", () => win.webContents.send("connection", server.connected));
 
-  // Stays on top and open until dismissed (⇧⎋) or toggled (⌥Space) — no hide-on-blur.
+  // Stays on top and open until dismissed (⇧⎋) or toggled (⌃⌥Space) — no hide-on-blur.
   return win;
 }
 
@@ -160,12 +165,19 @@ function showOverlay(): void {
   // Re-assert Space pinning: macOS can quietly drop these across hide/show cycles,
   // which is how a window ends up stranded on one Space.
   overlay.setAlwaysOnTop(true, "screen-saver");
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  overlay.show();
-  overlay.focus();
+  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  if (process.platform === "darwin") {
+    // showInactive orders it in without activating the app; focus() on a panel then makes
+    // it key without activation either — the frontmost app (and its Space) stays put.
+    overlay.showInactive();
+    overlay.focus();
+  } else {
+    overlay.show();
+    overlay.focus();
+  }
 }
 
-/** Summon a fresh compose (Opt+Space) — a new session on next submit. */
+/** Summon a fresh compose (⌃⌥Space) — a new session on next submit. */
 function showCompose(): void {
   showOverlay();
   overlay!.webContents.send("show-compose");
@@ -191,13 +203,9 @@ function showWidget(appName: string): void {
 
 function hideOverlay(): void {
   endDrag();
+  // No app.hide() needed: the overlay is a non-activating panel, so the previously active
+  // app never lost activation and gets key focus back as soon as the panel orders out.
   overlay?.hide();
-  // Return keyboard focus to the previously active app. app.hide() takes every window with
-  // it, so the HUD is re-shown inactive (no focus steal) a beat later.
-  if (process.platform === "darwin") {
-    app.hide();
-    if (hudWanted()) setTimeout(() => hud?.showInactive(), 60);
-  }
 }
 
 // ---- threads HUD (docs/threads.md) -----------------------------------------------------
@@ -251,7 +259,7 @@ function createHud(): BrowserWindow {
   });
   win.setBackgroundColor("#00000000");
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   win.setIgnoreMouseEvents(true, { forward: true });
   // Default home: top-right of the primary display, or wherever it was last dragged.
   if (typeof prefs.x === "number" && typeof prefs.y === "number") {
@@ -689,7 +697,8 @@ if (!gotLock) {
       server.request({ type: "thread.op", op, text }, 3000),
     );
 
-    globalShortcut.register("Alt+Space", toggleOverlay);
+    // ⌃⌥Space: plain ⌥Space belongs to the sidebar (apps/sidebar) now.
+    globalShortcut.register("Control+Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
     globalShortcut.register("Alt+W", () => showWidget("time-block"));
     try {
