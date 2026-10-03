@@ -21,7 +21,7 @@ rsync -az --delete /home/user/dev/note-agent/packages/widget-host/dist/ "$REMOTE
 # photon's /usr/local Python 3.7 can't parse gyp.
 # Every workspace member's manifest must match the lockfile, or the frozen install refuses.
 ( cd /home/user/dev/note-agent && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml \
-  server/package.json packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
+  server/package.json hub/package.json packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   pnpm install --frozen-lockfile --prefer-offline >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \
   cd apps/overlay && N=native/build/Release/cursor.node && \

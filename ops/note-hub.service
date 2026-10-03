@@ -1,0 +1,13 @@
+[Unit]
+Description=note-hub: sync hub for the threads sidebar (WS /sync + HTTP on 9330)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/user/dev/note-agent/hub
+Environment=PATH=/home/user/.local/share/pnpm:/home/user/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env pnpm exec tsx src/index.ts
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
