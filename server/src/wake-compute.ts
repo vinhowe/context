@@ -17,17 +17,19 @@ export interface WakeSpec {
   tz?: string;
 }
 
+import { capture } from "./narrow.js";
+
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 /** Compute an absolute wake timestamp as UTC ISO (`YYYY-MM-DDTHH:MM:SSZ`). */
 export function computeWake(spec: WakeSpec, nowMs: number, defaultTz: string): string {
-  const tz = spec.tz?.trim() || defaultTz;
+  const tz = (spec.tz ?? "").trim() || defaultTz;
 
   if (spec.datetime) {
-    const m = spec.datetime.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(spec.datetime.trim());
     if (!m) throw new Error(`bad datetime "${spec.datetime}" (want "YYYY-MM-DD HH:MM")`);
-    const [, y, mo, d, h, mi, s] = m;
-    return toIso(wallClockToUtc(+y!, +mo!, +d!, +h!, +mi!, +(s ?? 0), tz));
+    const g = (i: number): number => Number(capture(m, i));
+    return toIso(wallClockToUtc(g(1), g(2), g(3), g(4), g(5), Number(m[6] ?? 0), tz));
   }
 
   if (spec.weekday) {
@@ -64,10 +66,10 @@ export function computeWake(spec: WakeSpec, nowMs: number, defaultTz: string): s
 }
 
 function parseTime(t: string): { hh: number; mm: number } {
-  const m = t.trim().match(/^(\d{1,2}):(\d{2})$/);
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim());
   if (!m) throw new Error(`bad time "${t}" (want "HH:MM")`);
-  const hh = +m[1]!;
-  const mm = +m[2]!;
+  const hh = Number(capture(m, 1));
+  const mm = Number(capture(m, 2));
   if (hh > 23 || mm > 59) throw new Error(`bad time "${t}"`);
   return { hh, mm };
 }
@@ -83,7 +85,9 @@ function parseOffsetMs(offset: string): number {
   let total = 0;
   let matched = false;
   for (const m of offset.matchAll(/(\d+)\s*(week|day|hour|minute|min)s?/gi)) {
-    total += +m[1]! * units[m[2]!.toLowerCase()]!;
+    const unit = units[capture(m, 2).toLowerCase()];
+    if (unit === undefined) throw new Error(`bad offset unit in "${offset}"`); // never: the pattern only matches known units
+    total += Number(capture(m, 1)) * unit;
     matched = true;
   }
   if (!matched) throw new Error(`bad offset "${offset}" (e.g. "10 minutes", "3 days")`);
@@ -100,8 +104,8 @@ function zonedParts(ms: number, tz: string): { year: number; month: number; day:
     weekday: "short",
   });
   const parts = Object.fromEntries(dtf.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
-  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday!);
-  return { year: +parts.year!, month: +parts.month!, day: +parts.day!, weekday };
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday ?? "");
+  return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day), weekday };
 }
 
 /** Convert a wall clock (as seen in `tz`) to the UTC instant, DST-correct. */
@@ -119,7 +123,7 @@ function wallClockToUtc(y: number, mo: number, d: number, h: number, mi: number,
     second: "2-digit",
   });
   const p = Object.fromEntries(dtf.formatToParts(new Date(asIfUtc)).map((x) => [x.type, x.value]));
-  const shown = Date.UTC(+p.year!, +p.month! - 1, +p.day!, +p.hour!, +p.minute!, +p.second!);
+  const shown = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
   return asIfUtc - (shown - asIfUtc);
 }
 

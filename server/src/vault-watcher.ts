@@ -8,6 +8,7 @@ import { watch, type FSWatcher } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join, sep } from "node:path";
+import { asError, errorCode } from "./narrow.js";
 
 const DEBOUNCE_MS = 300;
 
@@ -37,8 +38,8 @@ export function watchVault(
     let content: string;
     try {
       content = await readFile(join(vaultDir, rel), "utf8");
-    } catch (err: any) {
-      if (err?.code !== "ENOENT") { onError(err); return; }
+    } catch (err) {
+      if (errorCode(err) !== "ENOENT") { onError(asError(err)); return; }
       shas.delete(rel); // deleted/renamed away — subscribers must invalidate cached state
       onChange(rel, "");
       return;
@@ -53,7 +54,7 @@ export function watchVault(
   try {
     watcher = watch(vaultDir, { recursive: true }, (_event, filename) => {
       if (!filename) return;
-      const rel = filename.toString();
+      const rel = filename;
       if (ignored(rel)) return;
       // Debounce per path: editors and sync write in bursts; report once, settled.
       const t = timers.get(rel);
@@ -63,9 +64,9 @@ export function watchVault(
         setTimeout(() => void settle(rel), DEBOUNCE_MS),
       );
     });
-  } catch (err: any) {
-    onError(err);
-    return { close: () => {} };
+  } catch (err) {
+    onError(asError(err));
+    return { close: () => undefined };
   }
   // A watcher that dies silently is a scheduler-flag-to-a-log-file all over again.
   watcher.on("error", (err) => onError(err));

@@ -11,7 +11,7 @@ const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z", extra: Parti
     baselineSha: null, postSha: null, diff: null, billing: null, summary: null, error: null,
     pendingAction: null, recap: null, createdAt: at, updatedAt: at,
     ...extra,
-  }) as RunRecord;
+  });
 
 describe("firstLine", () => {
   it("skips blank lines, strips bullets, truncates", () => {

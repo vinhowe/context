@@ -50,10 +50,11 @@ export class EmailPoller {
       if (this.stopped) return;
       try {
         await this.tick();
-      } catch (e: any) {
-        console.warn("[email] tick error:", e?.message ?? e);
+      } catch (e) {
+        console.warn("[email] tick error:", e instanceof Error ? e.message : e);
       }
-      if (!this.stopped) setTimeout(loop, config.emailPollMs);
+      // `as boolean`: stop() may have run during the tick, whatever the check above narrowed.
+      if (!(this.stopped as boolean)) setTimeout(() => void loop(), config.emailPollMs);
     };
     void loop();
   }
@@ -86,10 +87,10 @@ export class EmailPoller {
       }
       // A key holds one received message: an array of email records (a batch forward carries
       // several; a normal email is an array of one). Older single-object values still work.
-      const emails: EmailRecord[] = Array.isArray(payload) ? payload : [payload as EmailRecord];
+      // Records are the email Worker's own output (email-worker/src/index.ts), trusted as such.
+      const emails = (Array.isArray(payload) ? payload : [payload]) as EmailRecord[];
       const fresh: EmailRecord[] = [];
-      for (let idx = 0; idx < emails.length; idx++) {
-        const email = emails[idx]!;
+      for (const [idx, email] of emails.entries()) {
         const id = email.messageId || `${key}:${idx}`;
         if (this.seen.has(id)) continue; // dedupe by original message-id
         this.seen.add(id);
@@ -106,19 +107,21 @@ export class EmailPoller {
   /** One received message -> one run. A batch forward carrying several .eml attachments is
    *  handed to a single agent as one combined message, so it can group them thematically. */
   private async ingest(emails: EmailRecord[]): Promise<void> {
+    const [first] = emails;
+    if (!first) return; // never: tick only ingests a non-empty batch
     let input: string;
     if (emails.length === 1) {
-      input = this.formatEmail(emails[0]!);
+      input = this.formatEmail(first);
     } else {
       const blocks = emails.map((e, i) => this.formatEmail(e, i + 1)).join("\n\n———\n\n");
       input = `📧 ${emails.length} emails forwarded together — handle them as one set (group related ones; file each appropriately):\n\n${blocks}`;
     }
-    console.log(`[email] ingest ${emails.length} email(s); first: ${emails[0]?.subject || "(no subject)"}`);
+    console.log(`[email] ingest ${emails.length} email(s); first: ${first.subject || "(no subject)"}`);
     await this.engine.submit({ kind: "today" }, input);
   }
 
   private formatEmail(email: EmailRecord, n?: number): string {
-    const subject = email.subject?.trim() || "(no subject)";
+    const subject = email.subject.trim() || "(no subject)";
     const who = email.fromName ? `${email.fromName} <${email.from}>` : email.from;
     const label = n ? `Email ${n} — ` : "";
     const header = email.coverNote
@@ -133,13 +136,13 @@ export class EmailPoller {
     await fetch(`${this.base}/values/${encodeURIComponent(key)}`, {
       method: "DELETE",
       headers: this.headers(),
-    }).catch(() => {});
+    }).catch(() => undefined);
   }
 
   private async loadSeen(): Promise<void> {
     try {
-      const arr = JSON.parse(await readFile(config.emailSeenPath, "utf8"));
-      if (Array.isArray(arr)) this.seen = new Set(arr);
+      const arr: unknown = JSON.parse(await readFile(config.emailSeenPath, "utf8"));
+      if (Array.isArray(arr)) this.seen = new Set(arr as string[]); // our own file (persistSeen)
     } catch {
       /* first run */
     }
@@ -148,6 +151,6 @@ export class EmailPoller {
   private async persistSeen(): Promise<void> {
     const arr = [...this.seen].slice(-500); // bound the dedupe memory
     this.seen = new Set(arr);
-    await writeFile(config.emailSeenPath, JSON.stringify(arr)).catch(() => {});
+    await writeFile(config.emailSeenPath, JSON.stringify(arr)).catch(() => undefined);
   }
 }

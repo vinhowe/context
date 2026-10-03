@@ -3,9 +3,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { WebSocketServer, WebSocket } from "ws";
+import { WebSocketServer, WebSocket, type RawData } from "ws";
 import { PROTOCOL_VERSION } from "@note-agent/shared";
-import type { ClientMessage, ServerMessage } from "@note-agent/shared";
+import type { ClientMessage, DocumentRequest, ServerMessage } from "@note-agent/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, DAILY_TEMPLATE_REL } from "./daily-note.js";
 import { ThreadsLens, isDailyRel, changedOutsideRegion } from "./threads.js";
@@ -22,6 +22,8 @@ import { SettleTracker, settleExcluded } from "./settle.js";
 import { snapshotMd } from "./scheduler/vault-snapshot.js";
 import { diffLines } from "diff";
 import { pendingProposals, takeProposal, declineProposal } from "./proposals.js";
+import { errorMessage, isRecord, str } from "./narrow.js";
+import { detached, isDocumentFrame, parseFrame } from "./inbound.js";
 
 const clients = new Set<WebSocket>();
 /** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
@@ -37,14 +39,14 @@ let pendingNotifies: ServerMessage[] = loadPendingNotifies();
 
 function loadPendingNotifies(): ServerMessage[] {
   try {
-    const arr = JSON.parse(readFileSync(PENDING_NOTIFIES_PATH, "utf8"));
-    return Array.isArray(arr) ? arr : [];
+    const arr: unknown = JSON.parse(readFileSync(PENDING_NOTIFIES_PATH, "utf8"));
+    return Array.isArray(arr) ? (arr as ServerMessage[]) : []; // our own file (savePendingNotifies)
   } catch {
     return [];
   }
 }
 function savePendingNotifies(): void {
-  void writeFile(PENDING_NOTIFIES_PATH, JSON.stringify(pendingNotifies)).catch(() => {});
+  void writeFile(PENDING_NOTIFIES_PATH, JSON.stringify(pendingNotifies)).catch(() => undefined);
 }
 
 function broadcast(msg: ServerMessage): void {
@@ -81,13 +83,15 @@ let settleRef: SettleTracker | null = null;
 // fetch compiled config, POST open/close events. Shares the WS port so the phone only
 // ever needs one address. CORS is open — the tailnet is the perimeter.
 
-async function readBody(req: IncomingMessage): Promise<any> {
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = "";
   for await (const chunk of req) {
-    raw += chunk;
+    raw += (chunk as Buffer).toString();
     if (raw.length > 64 * 1024) throw new Error("body too large");
   }
-  return raw ? JSON.parse(raw) : {};
+  const body: unknown = raw ? JSON.parse(raw) : {};
+  if (body === null) throw new Error("body is null"); // reading a field of it threw here before
+  return isRecord(body) ? body : {}; // a JSON primitive has none of the fields routes read
 }
 
 async function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
@@ -135,8 +139,8 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     }
     if (req.method === "POST" && path === "/gate/open") {
       const b = await readBody(req);
-      const gate = String(b.gate ?? "").trim();
-      const warrant = String(b.warrant ?? "").trim();
+      const gate = str(b.gate).trim();
+      const warrant = str(b.warrant).trim();
       if (!gate || !warrant) throw new Error("need gate and warrant");
       const r = await recordOpen(
         gate,
@@ -152,7 +156,7 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     // whatever is currently dirty.
     if (req.method === "POST" && path === "/settle/fire") {
       const b = await readBody(req);
-      const explicit = Array.isArray(b.paths) ? b.paths.map(String).filter((p: string) => !settleExcluded(p)) : null;
+      const explicit = Array.isArray(b.paths) ? b.paths.map(String).filter((p) => !settleExcluded(p)) : null;
       const fired = explicit?.length ? explicit : settleRef?.flush() ?? [];
       if (explicit?.length) void engine.fireSettle(explicit);
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, fired }));
@@ -160,7 +164,7 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     }
     if (req.method === "POST" && path === "/gate/checkin") {
       const b = await readBody(req);
-      const gate = String(b.gate ?? "").trim();
+      const gate = str(b.gate).trim();
       if (!gate || b.state === undefined) throw new Error("need gate and state");
       const recorded = await recordCheckin(gate, Number(b.state), Number(b.more ?? 0));
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, recorded }));
@@ -168,15 +172,15 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     }
     if (req.method === "POST" && path === "/gate/close") {
       const b = await readBody(req);
-      const gate = String(b.gate ?? "").trim();
+      const gate = str(b.gate).trim();
       if (!gate) throw new Error("need gate");
       const closed = await recordClose(gate, b.post === undefined ? undefined : Number(b.post));
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, closed }));
       return;
     }
     res.writeHead(404, headers).end(JSON.stringify({ ok: false, error: "not found" }));
-  } catch (e: any) {
-    res.writeHead(400, headers).end(JSON.stringify({ ok: false, error: String(e?.message ?? e) }));
+  } catch (e) {
+    res.writeHead(400, headers).end(JSON.stringify({ ok: false, error: errorMessage(e) }));
   }
 }
 
@@ -332,24 +336,19 @@ async function main(): Promise<void> {
     // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
     // during every run that calls notify) would count as "an overlay is connected" and the
     // offline backlog would never trigger.
-    ws.on("message", async (raw) => {
-      let msg: any;
-      try {
-        msg = JSON.parse(raw.toString());
-      } catch {
-        return;
-      }
-      if (msg && typeof msg.type === "string" && msg.type.startsWith("document.")) {
+    ws.on("message", detached(async (raw: RawData) => {
+      const msg = parseFrame(raw);
+      if (!msg) return;
+      if (isDocumentFrame(msg)) {
         documentRequests = documentRequests.then(() => documentChannel.handle(ws, msg))
-          .catch(error => console.error("[documents] channel error:", error));
+          .catch((error: unknown) => console.error("[documents] channel error:", error));
         return;
       }
-      if (!msg || typeof msg !== "object") return;
       // Tool calls from the MCP bridge (internal), not overlay client messages.
       if (msg.type === "tool_call") {
         const result = await engine
           .handleToolCall(msg.runId, msg.tool, msg.args)
-          .catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+          .catch((e: unknown) => ({ ok: false, error: errorMessage(e) }));
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
         }
@@ -366,9 +365,9 @@ async function main(): Promise<void> {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
           }
-        } catch (e: any) {
+        } catch (e) {
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: String(e?.message ?? e), rows: [] }));
+            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: errorMessage(e), rows: [] }));
           }
         }
         return;
@@ -376,7 +375,7 @@ async function main(): Promise<void> {
       // Delivery receipts: ack clientId-tagged captures before handling, and drop
       // resends we've already processed (the overlay re-sends anything unacked after
       // a reconnect — at-least-once delivery, deduped here to exactly-once).
-      if (typeof msg.clientId === "string" && (msg.type === "submit" || msg.type === "followUp")) {
+      if ((msg.type === "submit" || msg.type === "followUp") && typeof msg.clientId === "string") {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "ack", clientId: msg.clientId }));
         }
@@ -396,8 +395,8 @@ async function main(): Promise<void> {
           const state = await threads.op(msg.op, msg.text);
           send(ws, { type: "thread.result", id: msg.id, state });
           broadcast({ type: "threads.state", state });
-        } catch (e: any) {
-          send(ws, { type: "thread.result", id: msg.id, error: String(e?.message ?? e) });
+        } catch (e) {
+          send(ws, { type: "thread.result", id: msg.id, error: errorMessage(e) });
         }
         return;
       }
@@ -418,7 +417,7 @@ async function main(): Promise<void> {
         send(ws, { type: "runs.list", runs: engine.listRuns() });
         send(ws, { type: "proposals", items: pendingProposals() });
         if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
-        void threads.state().then((state) => send(ws, { type: "threads.state", state }), () => {});
+        void threads.state().then((state) => send(ws, { type: "threads.state", state }), () => undefined);
         // Replay notifications that fired while no overlay was connected, then clear them.
         if (pendingNotifies.length) {
           for (const m of pendingNotifies) send(ws, m);
@@ -429,18 +428,18 @@ async function main(): Promise<void> {
         return;
       }
       try {
-        await handle(msg as ClientMessage);
+        await handle(msg);
       } catch (err) {
         console.error("[note-agent] handler error", err);
       }
-    });
+    }));
 
     ws.on("close", () => { clients.delete(ws); documentChannel.disconnect(ws); });
     ws.on("error", () => { clients.delete(ws); documentChannel.disconnect(ws); });
   });
 }
 
-async function handle(msg: ClientMessage): Promise<void> {
+async function handle(msg: Exclude<ClientMessage, DocumentRequest | { type: "thread.op" | "open_daily" }>): Promise<void> {
   switch (msg.type) {
     case "hello":
       return;
@@ -485,7 +484,7 @@ function send(ws: WebSocket, msg: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
 }
 
-main().catch((err) => {
+main().catch((err: unknown) => {
   console.error("[note-agent] fatal", err);
   process.exit(1);
 });

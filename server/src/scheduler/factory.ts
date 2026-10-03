@@ -21,12 +21,12 @@ export function schedulerDeps(engine: Engine): TickDeps {
   return {
     now: () => new Date(),
     scan: () => scanner.scan(),
-    loadLedger: async (now) => {
+    loadLedger: (now) => {
       const runs = engine
         .listRuns(1000)
         .map((r) => ({ notePath: r.notePath, createdAt: r.createdAt, initiator: r.initiator }));
       const led = new RunLedger(runs, now.getTime(), config.vaultDir);
-      return { view: led, firedNotes: led.recentlyFired(DEFAULT_CONFIG.deadManWindowMs) };
+      return Promise.resolve({ view: led, firedNotes: led.recentlyFired(DEFAULT_CONFIG.deadManWindowMs) });
     },
     disarm: async (relPath) => {
       const abs = join(config.vaultDir, relPath);

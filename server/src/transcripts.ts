@@ -79,6 +79,6 @@ export function upsertTranscript(rec: RunRecord): Promise<void> {
       recordSelfWrite(TRANSCRIPTS_NOTE, next);
       await writeFile(abs, next, "utf8");
     })
-    .catch((e) => console.error("[transcripts] write failed:", e));
+    .catch((e: unknown) => console.error("[transcripts] write failed:", e));
   return chain;
 }

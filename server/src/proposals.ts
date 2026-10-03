@@ -10,6 +10,7 @@ import { writeFile } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { config } from "./config.js";
+import { capture } from "./narrow.js";
 
 export interface Proposal {
   id: string;
@@ -32,7 +33,7 @@ interface Store {
 
 function load(): Store {
   try {
-    const s = JSON.parse(readFileSync(PATH, "utf8"));
+    const s = JSON.parse(readFileSync(PATH, "utf8")) as Partial<Store>; // our own file (save)
     return { pending: s.pending ?? [], seen: s.seen ?? [] };
   } catch {
     return { pending: [], seen: [] };
@@ -42,7 +43,7 @@ function load(): Store {
 const store: Store = load();
 
 function save(): void {
-  void writeFile(PATH, JSON.stringify(store, null, 2)).catch(() => {});
+  void writeFile(PATH, JSON.stringify(store, null, 2)).catch(() => undefined);
 }
 
 /** Dedupe key. The settle run rephrases freely ("add \"Butter\" to shopping list.md" vs
@@ -50,8 +51,8 @@ function save(): void {
  *  invariant: the quoted item(s) + the target note, when both are present. */
 export function intentKey(intent: string): string {
   const s = intent.trim().toLowerCase();
-  const quoted = [...s.matchAll(/["“”']([^"“”']+)["“”']/g)].map((m) => m[1]!.trim()).sort();
-  const target = s.match(/[\w][\w .-]*\.md/)?.[0]?.trim();
+  const quoted = [...s.matchAll(/["“”']([^"“”']+)["“”']/g)].map((m) => capture(m, 1).trim()).sort();
+  const target = (/[\w][\w .-]*\.md/.exec(s))?.[0]?.trim();
   return quoted.length && target ? `${quoted.join("|")}→${target}` : s;
 }
 const hash = (intent: string): string => createHash("sha256").update(intentKey(intent), "utf8").digest("hex");

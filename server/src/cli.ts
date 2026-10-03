@@ -4,6 +4,7 @@
 import { WebSocket } from "ws";
 import type { ClientMessage, ServerMessage } from "@note-agent/shared";
 import { config } from "./config.js";
+import { frameText } from "./narrow.js";
 
 // Optional "--note <vault-relative-path>" targets a specific note (default: today).
 const argv = process.argv.slice(2);
@@ -63,11 +64,15 @@ ws.on("open", () => {
   }
 });
 
+// The messages this client prints; everything else is for richer surfaces.
+const SHOWN = ["runs.list", "run.started", "run.event", "run.updated", "run.error", "note.dirty"] as const;
+type Shown = Extract<ServerMessage, { type: (typeof SHOWN)[number] }>;
+const isShown = (m: ServerMessage): m is Shown => (SHOWN as readonly string[]).includes(m.type);
+
 ws.on("message", (raw) => {
-  const msg = JSON.parse(raw.toString()) as ServerMessage;
+  const msg = JSON.parse(frameText(raw)) as ServerMessage; // a dev client: trusts its own server
+  if (!isShown(msg)) return;
   switch (msg.type) {
-    case "hello":
-      break;
     case "runs.list":
       for (const r of msg.runs) {
         console.log(`${r.createdAt}  ${r.status.padEnd(8)}  ${r.notePath}`);

@@ -28,8 +28,8 @@ export class VaultScanner {
         continue;
       }
       let entry = this.cache.get(abs);
-      if (!entry || entry.mtimeMs !== mtimeMs) {
-        let wake: string | null = null;
+      if (entry?.mtimeMs !== mtimeMs) {
+        let wake: string | null;
         try {
           wake = readFrontmatter(await readFile(abs, "utf8")).wake ?? null;
         } catch {

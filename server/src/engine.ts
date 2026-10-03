@@ -19,6 +19,7 @@ import { ensureDailyNote } from "./daily-note.js";
 import { addProposal, type Proposal } from "./proposals.js";
 import { upsertTranscript } from "./transcripts.js";
 import { renderRecent, firstLine } from "./recent.js";
+import { errorMessage, isRecord, str } from "./narrow.js";
 
 type Emit = (msg: ServerMessage) => void;
 
@@ -68,17 +69,16 @@ export class Engine {
 
   /** Handle a structured tool call from a run (via the MCP bridge). Replaces marker parsing:
    *  a tool call is unambiguously an action; its args are data. */
-  async handleToolCall(runId: string, tool: string, args: any): Promise<{ ok: boolean; error?: string }> {
+  async handleToolCall(runId: string, tool: string, rawArgs: unknown): Promise<{ ok: boolean; error?: string }> {
+    const args: Record<string, unknown> = isRecord(rawArgs) ? rawArgs : {};
     const rec = this.store.get(runId);
     if (!rec) return { ok: false, error: "unknown run" };
     switch (tool) {
       case "notify": {
-        const body = String(args?.body ?? "").trim();
+        const body = str(args.body).trim();
         if (!body) return { ok: false, error: "empty body" };
-        const suggestions = Array.isArray(args?.suggestions)
-          ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean)
-          : undefined;
-        const open = typeof args?.open === "string" && args.open.trim() ? args.open.trim() : undefined;
+        const suggestions = Array.isArray(args.suggestions) ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean) : undefined;
+        const open = typeof args.open === "string" && args.open.trim() ? args.open.trim() : undefined;
         this.emitEvent(rec, {
           kind: "notify",
           text: body,
@@ -95,29 +95,29 @@ export class Engine {
         return { ok: true };
       }
       case "open_note": {
-        const path = String(args?.path ?? "").trim();
+        const path = str(args.path).trim();
         if (!path) return { ok: false, error: "empty path" };
         this.emitEvent(rec, { kind: "info", text: `opened ${path}` });
         this.emit({ type: "open_note", path });
         return { ok: true };
       }
       case "propose_note": {
-        const path = String(args?.path ?? "").trim();
-        const title = String(args?.title ?? "").trim();
+        const path = str(args.path).trim();
+        const title = str(args.title).trim();
         if (!path) return { ok: false, error: "empty path" };
         return this.propose(rec, { kind: "create_note", path, title });
       }
       case "propose_move": {
-        const from = String(args?.from ?? "").trim();
-        const to = String(args?.to ?? "").trim();
+        const from = str(args.from).trim();
+        const to = str(args.to).trim();
         if (!from || !to) return { ok: false, error: "need from and to" };
         return this.propose(rec, { kind: "move_note", from, to });
       }
       case "propose_intake": {
         // The settle run drafting an intake proposal — an INTENT, never a diff. It goes
         // to the overlay's approval backlog; nothing is applied until approved.
-        const intent = String(args?.intent ?? "").trim();
-        const source = String(args?.source ?? "").trim();
+        const intent = str(args.intent).trim();
+        const source = str(args.source).trim();
         if (!intent) return { ok: false, error: "empty intent" };
         const p = addProposal(intent, source || rec.notePath);
         if (!p) return { ok: true }; // proposed before (approved, declined, or expired) — silently absorbed
@@ -126,16 +126,16 @@ export class Engine {
         return { ok: true };
       }
       case "propose_spec": {
-        const path = String(args?.path ?? "").trim();
-        const summary = String(args?.summary ?? "").trim();
-        const content = String(args?.content ?? "");
+        const path = str(args.path).trim();
+        const summary = str(args.summary).trim();
+        const content = str(args.content);
         if (!path || !content.trim()) return { ok: false, error: "need path and content" };
         return this.propose(rec, { kind: "create_spec", path, summary, content });
       }
       case "wrap_up": {
         // The agent's own one-line recap of this turn — the reply line of the recency window.
         // A follow-up turn overwrites it: the window shows the exchange's latest state.
-        const summary = firstLine(String(args?.summary ?? ""), 160);
+        const summary = firstLine(str(args.summary), 160);
         if (!summary) return { ok: false, error: "empty summary" };
         rec.recap = summary;
         await this.store.save(rec);
@@ -335,7 +335,7 @@ export class Engine {
   private enqueue<T>(notePath: string, task: () => Promise<T>): Promise<T> {
     const prev = this.chains.get(notePath) ?? Promise.resolve();
     const next = prev.then(task, task);
-    this.chains.set(notePath, next.catch(() => {}));
+    this.chains.set(notePath, next.catch(() => undefined));
     return next;
   }
 
@@ -518,13 +518,13 @@ export class Engine {
       this.emit({ type: "run.updated", run: rec });
       // Archive overlay requests (bar/voice/email) in `overlay transcripts.md`, newest first.
       if (rec.initiator === "user") void upsertTranscript(rec);
-    } catch (err: any) {
+    } catch (err) {
       if (ac.signal.aborted) {
         rec.status = "canceled";
         await this.store.save(rec);
         this.emit({ type: "run.updated", run: rec });
       } else {
-        this.failRun(rec, err?.message ?? String(err));
+        this.failRun(rec, errorMessage(err));
       }
     } finally {
       this.inflight.delete(rec.id);
@@ -553,7 +553,7 @@ export class Engine {
       const abs = join(config.vaultDir, c.path);
       const cur = await readFile(abs, "utf8").catch(() => "");
       if (cur !== c.after) continue; // edited since — leave it
-      if (c.before === "") await rm(abs, { force: true }).catch(() => {});
+      if (c.before === "") await rm(abs, { force: true }).catch(() => undefined);
       else {
         recordSelfWrite(c.path, c.before);
         await writeFile(abs, c.before, "utf8");
@@ -583,7 +583,7 @@ export class Engine {
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
       this.emit({ type: "move_note", from, to });
-    } else if (action.kind === "create_spec") {
+    } else {
       const rel = action.path.endsWith(".md") ? action.path : `${action.path}.md`;
       const abs = join(config.vaultDir, rel);
       await mkdir(dirname(abs), { recursive: true });

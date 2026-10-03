@@ -8,6 +8,7 @@ import { DocumentChannel } from "./document-channel.js";
 import { DocumentStore } from "./documents.js";
 import type { DocumentResponse } from "@note-agent/shared";
 import { watchVault } from "./vault-watcher.js";
+import { frameText, isRecord } from "./narrow.js";
 
 let vault: string;
 let wss: WebSocketServer;
@@ -29,7 +30,7 @@ beforeEach(async () => {
   wss.on("connection", ws => {
     channel.connect(ws, m => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); });
     let queue = Promise.resolve();
-    ws.on("message", raw => { queue = queue.then(() => channel.handle(ws, JSON.parse(raw.toString()))); });
+    ws.on("message", raw => { queue = queue.then(() => channel.handle(ws, JSON.parse(frameText(raw)))); });
     ws.on("close", () => channel.disconnect(ws));
   });
 });
@@ -44,13 +45,16 @@ async function client() {
   const ws = new WebSocket(`ws://127.0.0.1:${(wss.address() as AddressInfo).port}`);
   sockets.push(ws);
   const inbox: DocumentResponse[] = [];
-  ws.on("message", raw => inbox.push(JSON.parse(raw.toString())));
+  ws.on("message", raw => inbox.push(JSON.parse(frameText(raw)) as DocumentResponse));
   await new Promise<void>(resolve => ws.once("open", resolve));
   async function receive(predicate: (m: DocumentResponse) => boolean): Promise<DocumentResponse> {
     const deadline = Date.now() + 3000;
     while (Date.now() < deadline) {
-      const index = inbox.findIndex(predicate);
-      if (index >= 0) return inbox.splice(index, 1)[0]!;
+      const match = inbox.find(predicate);
+      if (match) {
+        inbox.splice(inbox.indexOf(match), 1);
+        return match;
+      }
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     throw new Error(`No matching reply: ${JSON.stringify(inbox)}`);
@@ -70,7 +74,7 @@ it("serves and subscribes over WebSocket without hello, including hand edits and
   const path = join(vault, "generic.md");
   const original = await readFile(path, "utf8");
   await writeFile(path, original.replace('"value": 1', '"value": 2'));
-  await a.receive(m => m.type === "document.changed" && (m.state.data as any).value === 2);
+  await a.receive(m => m.type === "document.changed" && isRecord(m.state.data) && m.state.data.value === 2);
   await writeFile(path, "broken json");
   expect(await a.receive(m => m.type === "document.error")).toMatchObject({ code: "invalid_document" });
   await rm(path);

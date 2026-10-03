@@ -22,7 +22,9 @@ export function randomPick(candidates: unknown): Draw {
     : [];
   if (list.length < 2) throw new Error("need at least 2 candidates to draw from");
   const index = randomInt(list.length);
-  return { pick: list[index]!, index, candidates: list };
+  const pick = list[index];
+  if (pick === undefined) throw new Error("draw out of range"); // never: randomInt(n) is in [0, n)
+  return { pick, index, candidates: list };
 }
 
 /** Append a draw to the audit ledger (.data/draws.jsonl). Best-effort: a logging failure

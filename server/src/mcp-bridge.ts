@@ -5,13 +5,14 @@
 //
 // IMPORTANT: stdout is the MCP JSON-RPC channel — never write to it. Logs go to stderr.
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { WebSocket } from "ws";
 import { computeWake } from "./wake-compute.js";
 import { randomPick, logDraw } from "./random-pick.js";
 import { config } from "./config.js";
+import { errorMessage, frameText, isRecord, str } from "./narrow.js";
 
 const RUN_ID = process.env.RUN_ID ?? "";
 const SERVER_URL = process.env.NOTE_AGENT_SERVER ?? "ws://127.0.0.1:9310";
@@ -22,22 +23,27 @@ let ws: WebSocket | null = null;
 let nextId = 1;
 const pending = new Map<number, (r: { ok: boolean; error?: string }) => void>();
 
+/** The server's answer to one forwarded call (index.ts), trusted as it writes it. */
+interface ToolResult { type: "tool_result"; id: number; ok: boolean; error?: string }
+const isToolResult = (m: unknown): m is ToolResult => isRecord(m) && m.type === "tool_result";
+
 function connect(): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
     const sock = new WebSocket(SERVER_URL);
     sock.on("open", () => resolve(sock));
     sock.on("error", (e) => reject(e));
     sock.on("message", (raw) => {
-      let m: any;
+      let m: unknown;
       try {
-        m = JSON.parse(raw.toString());
+        m = JSON.parse(frameText(raw));
       } catch {
         return;
       }
-      if (m.type === "tool_result" && pending.has(m.id)) {
-        pending.get(m.id)!({ ok: m.ok, error: m.error });
-        pending.delete(m.id);
-      }
+      if (!isToolResult(m)) return;
+      const settle = pending.get(m.id);
+      if (!settle) return;
+      settle({ ok: m.ok, error: m.error });
+      pending.delete(m.id);
     });
     sock.on("close", () => {
       ws = null;
@@ -46,17 +52,18 @@ function connect(): Promise<WebSocket> {
 }
 
 async function forward(tool: string, args: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
+  if (ws?.readyState !== WebSocket.OPEN) {
     try {
       ws = await connect();
-    } catch (e: any) {
-      return { ok: false, error: `no server: ${e?.message ?? e}` };
+    } catch (e) {
+      return { ok: false, error: `no server: ${errorMessage(e)}` };
     }
   }
+  const sock = ws;
   const id = nextId++;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    ws!.send(JSON.stringify({ type: "tool_call", runId: RUN_ID, id, tool, args }));
+    sock.send(JSON.stringify({ type: "tool_call", runId: RUN_ID, id, tool, args }));
     setTimeout(() => {
       if (pending.has(id)) {
         pending.delete(id);
@@ -226,13 +233,14 @@ const TOOLS = [
   },
 ];
 
-const server = new Server({ name: "note-agent", version: "0.1.0" }, { capabilities: { tools: {} } });
+// The low-level server under McpServer: tools here are plain JSON Schema, served by hand.
+const server = new McpServer({ name: "note-agent", version: "0.1.0" }, { capabilities: { tools: {} } }).server;
 
 // wrap_up is opt-in (NOTE_AGENT_WRAP_UP=1, passed through by the runner) so the deterministic
 // recency window can be judged before any self-report enters it.
 const EXPOSED = config.wrapUp ? TOOLS : TOOLS.filter((t) => t.name !== "wrap_up");
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: EXPOSED }));
+server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: EXPOSED }));
 
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;
@@ -240,22 +248,22 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   // no vault side effect. compute_wake returns the timestamp; the run writes it into the note.
   if (name === "random_pick") {
     try {
-      const draw = randomPick((args as any)?.candidates);
-      await logDraw(RUN_ID, String((args as any)?.reason ?? ""), draw);
+      const draw = randomPick(args?.candidates);
+      await logDraw(RUN_ID, str(args?.reason), draw);
       return { content: [{ type: "text", text: draw.pick }] };
-    } catch (e: any) {
-      return { content: [{ type: "text", text: `error: ${e?.message ?? e}` }], isError: true };
+    } catch (e) {
+      return { content: [{ type: "text", text: `error: ${errorMessage(e)}` }], isError: true };
     }
   }
   if (name === "compute_wake") {
     try {
-      const iso = computeWake((args ?? {}) as any, Date.now(), config.timezone);
+      const iso = computeWake((args ?? {}), Date.now(), config.timezone);
       return { content: [{ type: "text", text: iso }] };
-    } catch (e: any) {
-      return { content: [{ type: "text", text: `error: ${e?.message ?? e}` }], isError: true };
+    } catch (e) {
+      return { content: [{ type: "text", text: `error: ${errorMessage(e)}` }], isError: true };
     }
   }
-  const r = await forward(name, (args ?? {}) as Record<string, unknown>);
+  const r = await forward(name, (args ?? {}));
   return { content: [{ type: "text", text: r.ok ? "ok" : `error: ${r.error}` }], isError: !r.ok };
 });
 

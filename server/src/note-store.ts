@@ -4,6 +4,7 @@ import { join, isAbsolute, dirname } from "node:path";
 import type { NoteTarget } from "@note-agent/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, isDailyNoteRel } from "./daily-note.js";
+import { errorCode } from "./narrow.js";
 
 function ensureMd(p: string): string {
   return p.endsWith(".md") ? p : `${p}.md`;
@@ -42,8 +43,8 @@ export async function snapshot(notePath: string): Promise<Snapshot> {
   try {
     const content = await readFile(notePath, "utf8");
     return { content, sha: sha256(content) };
-  } catch (err: any) {
-    if (err?.code === "ENOENT") return { content: "", sha: sha256("") };
+  } catch (err) {
+    if (errorCode(err) === "ENOENT") return { content: "", sha: sha256("") };
     throw err;
   }
 }

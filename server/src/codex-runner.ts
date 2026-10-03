@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import type { RunEvent, TokenUsage } from "@note-agent/shared";
 import { config } from "./config.js";
+import { isRecord } from "./narrow.js";
 
 export interface CodexRunOptions {
   /** Working root for the agent (vault dir, or repo root for NOTES.md edits). */
@@ -26,6 +27,27 @@ export interface CodexRunResult {
   exitCode: number;
   /** Why the run failed, from Codex's own `turn.failed`/`error` events (falls back to stderr). */
   failure: string | null;
+}
+
+/** The fields of a `codex exec --json` event that this runner reads. Codex's own stream, so the
+ *  shapes are trusted once a line parses to an object; which fields appear varies by `type`. */
+interface CodexEvent {
+  type: string;
+  error?: { message?: string } | null;
+  message?: string;
+  thread_id?: string;
+  usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number };
+  item?: CodexItem | null;
+}
+interface CodexItem {
+  type: string;
+  id?: string;
+  text?: string;
+  command?: string[] | string;
+  exit_code?: number;
+  aggregated_output?: unknown;
+  status?: string;
+  changes?: { path: string }[];
 }
 
 function now(): string {
@@ -51,33 +73,8 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
     }
   }
 
-  // Register the MCP tool bridge for this run (structured tool calls instead of markers).
-  // The sandbox override is required, not gratuitous: under read-only/workspace-write,
-  // `codex exec` auto-cancels every MCP tool call ("user cancelled MCP tool call") because
-  // exec has no stdin to answer the approval elicitation, so it reads EOF as a decline.
-  // Only danger-full-access lets the call through. See openai/codex#16685, #24135.
-  // Set it via `-c sandbox_mode=...` (not `-s`) because `exec resume` — used for follow-ups
-  // and retries — rejects `-s`. Acceptable here: a personal, trusted background agent whose
-  // approval_policy is already `never` and whose prompts we control.
-  const mcpArgs = opts.runId
-    ? [
-        "-c",
-        `sandbox_mode="danger-full-access"`,
-        "-c",
-        `mcp_servers.noteagent.command=${JSON.stringify(config.mcpBridgeCommand)}`,
-        "-c",
-        `mcp_servers.noteagent.args=[${JSON.stringify(config.mcpBridgeScript)}]`,
-        "-c",
-        `mcp_servers.noteagent.env.RUN_ID=${JSON.stringify(opts.runId)}`,
-        "-c",
-        `mcp_servers.noteagent.env.NOTE_AGENT_SERVER=${JSON.stringify(`ws://127.0.0.1:${config.port}`)}`,
-        "-c",
-        `mcp_servers.noteagent.env.NOTE_AGENT_WRAP_UP=${JSON.stringify(config.wrapUp ? "1" : "0")}`,
-      ]
-    : [];
-
   // `exec resume` doesn't accept -C; working dir comes from the process cwd (set below).
-  const commonArgs = ["--json", "--skip-git-repo-check", ...mcpArgs, ...imageArgs];
+  const commonArgs = ["--json", "--skip-git-repo-check", ...mcpArgs(opts.runId), ...imageArgs];
   const args = resumeThreadId
     ? ["exec", "resume", resumeThreadId, ...commonArgs, prompt]
     : ["exec", ...commonArgs, "-C", workingDir, prompt];
@@ -94,27 +91,22 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
   let usage: TokenUsage | null = null;
   let summary: string | null = null;
   let stderr = "";
-  let failure: string | null = null;
-  child.stderr.on("data", (d) => (stderr += d.toString()));
+  // Typed by assertion so the checks after `close` don't assume the callbacks never ran.
+  let failure = null as string | null;
+  child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
 
   const rl = createInterface({ input: child.stdout });
   rl.on("line", (line) => {
-    line = line.trim();
-    if (!line) return;
-    let e: any;
-    try {
-      e = JSON.parse(line);
-    } catch {
-      return; // non-JSON banner lines
-    }
+    const e = parseEvent(line);
+    if (!e) return;
     switch (e.type) {
       case "turn.failed":
         // Authoritative reason; stderr usually only says "Reading additional input from stdin...".
-        failure = String(e.error?.message ?? failure ?? "turn failed");
+        failure = e.error?.message ?? failure ?? "turn failed";
         break;
       case "error":
         // Interim errors; skip retry/transport chatter. turn.failed overrides this below.
-        if (e.message && !/^(Reconnecting|Falling back)/.test(String(e.message))) failure = String(e.message);
+        if (e.message && !/^(Reconnecting|Falling back)/.test(e.message)) failure = e.message;
         break;
       case "thread.started":
         if (e.thread_id) threadId = e.thread_id;
@@ -159,7 +151,7 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
                 at: now(),
                 id: it.id,
                 kind: "file_change",
-                paths: (it.changes ?? []).map((c: any) => relToVault(c.path, workingDir)),
+                paths: (it.changes ?? []).map((c) => relToVault(c.path, workingDir)),
                 status: it.status,
               });
             }
@@ -179,7 +171,7 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
     // A spawn failure (e.g. codex not on PATH) emits 'error' with no 'close' to follow;
     // unhandled it would crash the whole server. Fail the run instead.
     child.on("error", (err) => {
-      stderr = stderr || String(err?.message ?? err);
+      stderr = stderr || err.message;
       resolve(127);
     });
     child.on("close", (code) => resolve(code ?? 0));
@@ -190,11 +182,51 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
   if (exitCode !== 0) {
     const reason = (failure ?? stderr).trim();
     if (reason) onEvent({ at: now(), kind: "info", text: `codex exited ${exitCode}: ${reason.slice(0, 500)}` });
-    if (!failure) failure = reason || null;
+    if (failure === null || failure === "") failure = reason || null;
   }
 
   return { threadId, usage, summary, exitCode, failure };
 }
+
+// Register the MCP tool bridge for this run (structured tool calls instead of markers).
+// The sandbox override is required, not gratuitous: under read-only/workspace-write,
+// `codex exec` auto-cancels every MCP tool call ("user cancelled MCP tool call") because
+// exec has no stdin to answer the approval elicitation, so it reads EOF as a decline.
+// Only danger-full-access lets the call through. See openai/codex#16685, #24135.
+// Set it via `-c sandbox_mode=...` (not `-s`) because `exec resume` — used for follow-ups
+// and retries — rejects `-s`. Acceptable here: a personal, trusted background agent whose
+// approval_policy is already `never` and whose prompts we control.
+function mcpArgs(runId: string | undefined): string[] {
+  if (!runId) return [];
+  return [
+    "-c",
+    `sandbox_mode="danger-full-access"`,
+    "-c",
+    `mcp_servers.noteagent.command=${JSON.stringify(config.mcpBridgeCommand)}`,
+    "-c",
+    `mcp_servers.noteagent.args=[${JSON.stringify(config.mcpBridgeScript)}]`,
+    "-c",
+    `mcp_servers.noteagent.env.RUN_ID=${JSON.stringify(runId)}`,
+    "-c",
+    `mcp_servers.noteagent.env.NOTE_AGENT_SERVER=${JSON.stringify(`ws://127.0.0.1:${config.port}`)}`,
+    "-c",
+    `mcp_servers.noteagent.env.NOTE_AGENT_WRAP_UP=${JSON.stringify(config.wrapUp ? "1" : "0")}`,
+  ];
+}
+
+/** One stdout line as an event, or null for blank and non-JSON lines (banners). */
+function parseEvent(line: string): CodexEvent | null {
+  line = line.trim();
+  if (!line) return null;
+  let e: unknown;
+  try {
+    e = JSON.parse(line);
+  } catch {
+    return null; // non-JSON banner lines
+  }
+  return isCodexEvent(e) ? e : null;
+}
+const isCodexEvent = (e: unknown): e is CodexEvent => isRecord(e) && typeof e.type === "string";
 
 function sanitize(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_") || "image";

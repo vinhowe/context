@@ -8,6 +8,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { readFrontmatter } from "./scheduler/frontmatter.js";
 import { config } from "./config.js";
+import { sole } from "./narrow.js";
 
 const IGNORE_DIRS = new Set([".obsidian", ".git", ".trash", "node_modules"]);
 const ROUTER_SEED_PATH = "_router.md";
@@ -61,8 +62,8 @@ async function scanInputNotes(): Promise<{ path: string; content: string }[]> {
 /** Find the singleton `input: true` router note. Zero or many is a lint condition. */
 export async function findRouter(): Promise<RouterResult> {
   const matches = await scanInputNotes();
-  if (matches.length === 1) {
-    const m = matches[0]!;
+  const m = sole(matches);
+  if (m) {
     return { ok: true, router: { path: m.path, prose: stripFrontmatter(m.content) } };
   }
   return { ok: false, kind: matches.length === 0 ? "none" : "multiple", paths: matches.map((m) => m.path) };

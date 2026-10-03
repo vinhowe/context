@@ -55,8 +55,8 @@ describe("note-backed documents", () => {
     const store = makeStore();
     const results = await Promise.allSettled([store.commit(request(null, "a")), store.commit(request(null, "b"))]);
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.find(r => r.status === "rejected") as PromiseRejectedResult;
-    expect(rejected.reason).toMatchObject({ code: "conflict", state: { data: { items: ["walk"] } } });
+    const rejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(rejected?.reason).toMatchObject({ code: "conflict", state: { data: { items: ["walk"] } } });
   });
   it("deduplicates after restart, tolerates reordered object keys, and refuses changed payloads", async () => {
     const commit = request(null);
@@ -89,7 +89,7 @@ describe("note-backed documents", () => {
   it("refuses prototype modifications", async () => {
     const store = makeStore([{ ...binding, jsonSchema: { type: "object" } }]);
     await expect(store.commit({ ...request(null), changes: [{ op: "add", path: "/__proto__/polluted", value: true }] })).rejects.toMatchObject({ code: "invalid_patch" });
-    expect(({} as any).polluted).toBeUndefined();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
   it.each([
     "# human text without a JSON block\n", "```json\n{broken\n```\n",
@@ -135,7 +135,7 @@ describe("recoverable daily activity", () => {
     expect(changedOutsideRegion(prose + threads, stripDocumentActivity(text))).toBe(false);
   });
   it("keeps canonical success and recovers failed activity after restart", async () => {
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await mkdir(join(vault, day)); // force a mirror write failure
     const commit = { ...request(null), activity: { text: "Captured" } };
     const saved = await makeStore().commit(commit);
@@ -158,7 +158,7 @@ describe("recoverable daily activity", () => {
   });
   it("requires an activity grant and leaves malformed daily regions untouched", async () => {
     await expect(makeStore([{ ...binding, activity: undefined }]).commit({ ...request(null), activity: { text: "no" } })).rejects.toMatchObject({ code: "invalid_request" });
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const text = "human\n<!-- document-activity:start -->\nbroken\n";
     await writeFile(join(vault, day), text);
     expect(await makeStore().commit({ ...request(null), activity: { text: "pending" } })).toMatchObject({ activityPending: true });

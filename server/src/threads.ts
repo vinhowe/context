@@ -25,7 +25,8 @@ import { config, todayStr } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
 import { ensureDailyNote, shiftDay } from "./daily-note.js";
 import { fuzzyScore } from "@note-agent/shared";
-import type { Thread, ThreadStatus, ThreadsState, ThreadOp } from "@note-agent/shared";
+import type { Thread, ThreadsState, ThreadOp } from "@note-agent/shared";
+import { capture, missingAsNull } from "./narrow.js";
 
 export const RULE = "------";
 const HEADER = "# threads";
@@ -77,7 +78,7 @@ export function parseSections(body: string, day: string): Section[] {
     }
     if (!cur) continue;
     const m = LINE_RE.exec(raw);
-    if (m) cur.lines.push({ time: m[1]!, text: m[2] ?? "" });
+    if (m) cur.lines.push({ time: capture(m, 1), text: m[2] ?? "" });
     // anything else inside a section (hand-typed, unstamped) is preserved by never
     // rewriting sections we don't touch — see render()
   }
@@ -113,15 +114,19 @@ export function slugify(name: string): string {
   );
 }
 
-function markOf(text: string): { kind: "from" | "wait" | "done" | "park" | "resumed" | "continued" | "started" | "cue"; rest: string } {
+function markOf(text: string): { kind: "from" | "wait" | "done" | "park" | "resume" | "cue"; rest: string } {
   if (text.startsWith("from: ")) return { kind: "from", rest: text.slice(6) };
   if (text.startsWith("wait: ")) return { kind: "wait", rest: text.slice(6) };
   if (text === "done") return { kind: "done", rest: "" };
   if (text === "park") return { kind: "park", rest: "" };
-  if (text === "resumed") return { kind: "resumed", rest: "" };
-  if (text === "continued") return { kind: "continued", rest: "" };
-  if (text === "started") return { kind: "started", rest: "" };
+  if (text === "resumed" || text === "continued" || text === "started") return { kind: "resume", rest: "" };
   return { kind: "cue", rest: text };
+}
+
+/** A `wait: what · until` mark (`until` = the local wall-clock time, when stamped). */
+function waitOf(rest: string): NonNullable<Thread["wait"]> {
+  const [what, until] = rest.split(" · ");
+  return { what: (what ?? "").trim(), untilLocal: until?.trim() ?? null, until: null };
 }
 
 const normName = (n: string) => n.trim().toLowerCase();
@@ -157,15 +162,13 @@ export function deriveThreads(sections: Section[]): Thread[] {
       t.lastLine = l.text;
       switch (m.kind) {
         case "from":
-          if (!t.parent) t.parent = m.rest.trim();
+          if (t.parent === null || t.parent === "") t.parent = m.rest.trim();
           t.status = "active";
           break;
-        case "wait": {
-          const [what, until] = m.rest.split(" · ");
-          t.wait = { what: (what ?? "").trim(), untilLocal: until?.trim() ?? null, until: null };
+        case "wait":
+          t.wait = waitOf(m.rest);
           t.status = "waiting";
           break;
-        }
         case "done":
           t.status = "done";
           break;
@@ -174,10 +177,8 @@ export function deriveThreads(sections: Section[]): Thread[] {
           break;
         case "cue":
           t.cue = m.rest;
-          t.status = "active";
-          t.wait = null;
-          break;
-        default:
+        // falls through: a cue, like a resume mark, makes the thread active again
+        case "resume":
           t.status = "active";
           t.wait = null;
       }
@@ -205,15 +206,16 @@ export function parseDuration(tok: string): number | null {
   const m = DUR_RE.exec(tok);
   if (!m) return null;
   const n = Number(m[1]);
-  return /^h/i.test(m[2]!) ? n * 60 : n;
+  return /^h/i.test(capture(m, 2)) ? n * 60 : n;
 }
 
 /** `~sweep 20m then plot loss` → { what: "sweep", minutes: 20, cue: "then plot loss" } */
 export function parseWait(text: string): { what: string; minutes: number | null; cue: string } {
   const toks = text.trim().split(/\s+/).filter(Boolean);
   const i = toks.findIndex((t) => parseDuration(t) !== null);
-  if (i < 0) return { what: toks.join(" "), minutes: null, cue: "" };
-  return { what: toks.slice(0, i).join(" "), minutes: parseDuration(toks[i]!), cue: toks.slice(i + 1).join(" ") };
+  const tok = toks[i];
+  if (tok === undefined) return { what: toks.join(" "), minutes: null, cue: "" };
+  return { what: toks.slice(0, i).join(" "), minutes: parseDuration(tok), cue: toks.slice(i + 1).join(" ") };
 }
 
 // ---- the lens ------------------------------------------------------------------------------
@@ -252,7 +254,7 @@ export class ThreadsLens {
     return join(this.vaultDir, `${day}.md`);
   }
   private async readDay(day: string): Promise<string | null> {
-    return readFile(this.dayPath(day), "utf8").catch((e: any) => (e?.code === "ENOENT" ? null : Promise.reject(e)));
+    return readFile(this.dayPath(day), "utf8").catch(missingAsNull);
   }
   private async write(rel: string, content: string): Promise<void> {
     recordSelfWrite(rel, content);
@@ -277,7 +279,7 @@ export class ThreadsLens {
   private async waitUntil(slug: string): Promise<string | null> {
     const text = await readFile(join(this.vaultDir, "specs", "waits", `${slug}.md`), "utf8").catch(() => null);
     const m = text && /^wake:\s*(\S+)/m.exec(text);
-    return m ? m[1]! : null;
+    return m ? capture(m, 1) : null;
   }
 
   async state(): Promise<ThreadsState> {
@@ -295,7 +297,7 @@ export class ThreadsLens {
   /** Serialize ops: two hot-path writes must never interleave on the same note. */
   op(op: ThreadOp, text = ""): Promise<ThreadsState> {
     const run = this.chain.then(() => this.apply(op, text), () => this.apply(op, text));
-    this.chain = run.catch(() => {});
+    this.chain = run.catch(() => undefined);
     return run;
   }
 
@@ -441,7 +443,7 @@ export class ThreadsLens {
 
   private async disarmWait(t: Thread): Promise<void> {
     const abs = join(this.vaultDir, "specs", "waits", `${t.slug}.md`);
-    await unlink(abs).catch(() => {});
+    await unlink(abs).catch(() => undefined);
   }
 
   // -- promotion: an embed index for any thread that has lived more than one day

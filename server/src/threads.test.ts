@@ -15,11 +15,16 @@ import {
 import { fuzzyScore } from "@note-agent/shared";
 
 const exists = (p: string) => access(p).then(() => true, () => false);
+/** The value, or a failed test when it's missing. */
+function must<T>(v: T | null | undefined): T {
+  if (v == null) throw new Error("expected a value");
+  return v;
+}
 
 describe("region parse/render", () => {
   const note = "## plan\n\n- captured thing\n\n------\n# threads\n## eval sweep\n- 14:02 from: paper eval\n- 14:40 wait: sweep · 15:00\n------\n";
   it("finds the region only at the end and preserves everything above byte-for-byte", () => {
-    const r = findRegion(note)!;
+    const r = must(findRegion(note));
     expect(r.body).toBe("## eval sweep\n- 14:02 from: paper eval\n- 14:40 wait: sweep · 15:00");
     expect(stripThreadsRegion(note)).toBe("## plan\n\n- captured thing\n");
     const sections = parseSections(r.body, "2026-09-12");
@@ -44,11 +49,11 @@ describe("deriveThreads", () => {
     ];
     const ts = deriveThreads(secs);
     expect(ts).toHaveLength(2);
-    expect(ts[0]!.status).toBe("done");
-    expect(ts[0]!.days).toEqual(["2026-09-10", "2026-09-11"]);
-    expect(ts[0]!.cue).toBe("plot it");
-    expect(ts[1]!.status).toBe("active");
-    expect(ts[1]!.startedDay).toBe("2026-09-11");
+    expect(must(ts[0]).status).toBe("done");
+    expect(must(ts[0]).days).toEqual(["2026-09-10", "2026-09-11"]);
+    expect(must(ts[0]).cue).toBe("plot it");
+    expect(must(ts[1]).status).toBe("active");
+    expect(must(ts[1]).startedDay).toBe("2026-09-11");
   });
 });
 
@@ -88,10 +93,10 @@ describe("ThreadsLens ops", () => {
     tick(2);
     s = await lens.op("new", "eval sweep");
     expect(s.current).toBe("eval sweep");
-    expect(s.threads.find((t) => t.name === "eval sweep")!.parent).toBe("paper eval");
+    expect(must(s.threads.find((t) => t.name === "eval sweep")).parent).toBe("paper eval");
     tick(38);
     s = await lens.op("wait", "sweep 20m then plot loss");
-    const t = s.threads.find((x) => x.name === "eval sweep")!;
+    const t = must(s.threads.find((x) => x.name === "eval sweep"));
     expect(t.status).toBe("waiting");
     expect(t.wait).toEqual({ what: "sweep", untilLocal: "15:00", until: "2026-09-12T21:00:00.000Z" });
     expect(t.cue).toBe("then plot loss"); // cue line precedes the wait mark
@@ -114,7 +119,7 @@ describe("ThreadsLens ops", () => {
     );
     tick(30);
     s = await lens.op("cue", "plotted; loss flat");
-    expect(s.threads.find((x) => x.name === "eval sweep")!.status).toBe("active");
+    expect(must(s.threads.find((x) => x.name === "eval sweep")).status).toBe("active");
     expect(await exists(join(vault, "specs", "waits", "eval-sweep.md"))).toBe(false); // wait over → spec gone
     tick(1);
     s = await lens.op("done");
@@ -126,8 +131,8 @@ describe("ThreadsLens ops", () => {
   });
 
   it("same-minute ops: the thread the op landed on is current (stamps tie)", async () => {
-    let s = await lens.op("new", "a");
-    s = await lens.op("new", "b"); // same minute as a
+    await lens.op("new", "a");
+    let s = await lens.op("new", "b"); // same minute as a
     expect(s.current).toBe("b");
     s = await lens.op("go", "a"); // resumed on a, still the same minute
     expect(s.current).toBe("a");
@@ -145,11 +150,11 @@ describe("ThreadsLens ops", () => {
     expect(await exists(spec)).toBe(true);
     tick(1);
     let s = await lens.op("go", "a");
-    expect(s.threads[0]!.status).toBe("waiting");
+    expect(must(s.threads[0]).status).toBe("waiting");
     expect(await exists(spec)).toBe(true);
     tick(1);
     s = await lens.op("cue", "back");
-    expect(s.threads[0]!.status).toBe("active");
+    expect(must(s.threads[0]).status).toBe("active");
     expect(await exists(spec)).toBe(false);
   });
 
@@ -196,7 +201,7 @@ describe("ThreadsLens ops", () => {
     await lens.op("new", "long thing");
     clock = new Date("2026-09-13T16:00:00Z"); // next day, 10:00
     const s = await lens.op("cue", "back at it");
-    const t = s.threads[0]!;
+    const t = must(s.threads[0]);
     expect(t.days).toEqual(["2026-09-12", "2026-09-13"]);
     const day2 = await readFile(join(vault, "2026-09-13.md"), "utf8");
     expect(day2).toContain("## long thing\n- 10:00 continued\n- 10:00 back at it");
@@ -219,7 +224,7 @@ describe("ThreadsLens ops", () => {
     tick(1);
     const s = await lens.op("park");
     expect(s.current).toBe("a");
-    expect(s.threads.find((t) => t.name === "b")!.status).toBe("parked");
+    expect(must(s.threads.find((t) => t.name === "b")).status).toBe("parked");
     const text = await today();
     expect(stripThreadsRegion(text)).toBe("## plan\n\n## observations\n- a thought (2026-09-12)\n");
     expect(changedOutsideRegion("## plan\n\n## observations\n- a thought (2026-09-12)\n", text)).toBe(false);

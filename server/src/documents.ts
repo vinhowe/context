@@ -8,6 +8,7 @@ import type { ValidateFunction } from "ajv";
 import jsonPatch from "fast-json-patch";
 import type { DocumentActivity, DocumentRequest, DocumentState, JsonValue } from "@note-agent/shared";
 import { ensureDailyNote } from "./daily-note.js";
+import { capture, isRecord, missingAsNull, sole } from "./narrow.js";
 import { recordSelfWrite } from "./self-writes.js";
 import { findRegion } from "./threads.js";
 
@@ -31,11 +32,11 @@ export class DocumentError extends Error {
   constructor(public code: string, message: string, public state?: DocumentState) { super(message); }
 }
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-const fail = (code: string, message: string): never => { throw new DocumentError(code, message); };
+function fail(code: string, message: string): never { throw new DocumentError(code, message); }
 // Canonical request hashing: JSON object key order must not change retry identity.
 function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (v !== null && typeof v === "object") return `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canonical((v as any)[k])}`).join(",")}}`;
+  if (v !== null && typeof v === "object") return `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`;
   return JSON.stringify(v);
 }
 const START = "<!-- document-activity:start -->";
@@ -52,15 +53,14 @@ function jsonRegion(text: string): { start: number; end: number; body: string } 
     const bare = line.replace(/\r?\n$/, "");
     if (!fence) {
       const m = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(bare);
-      if (m) fence = { char: m[2]![0]!, count: m[2]!.length, start: offset, bodyStart: offset + line.length, json: m[3]!.trim() === "json" };
+      if (m) fence = { char: capture(m, 2).charAt(0), count: capture(m, 2).length, start: offset, bodyStart: offset + line.length, json: capture(m, 3).trim() === "json" };
     } else if (new RegExp(`^ {0,3}${fence.char}{${fence.count},}[ \\t]*$`).test(bare)) {
       if (fence.json) found.push({ start: fence.start, end: offset + bare.length, body: text.slice(fence.bodyStart, offset) });
       fence = null;
     }
     offset += line.length;
   }
-  if (fence?.json || found.length !== 1) fail("invalid_document", "Expected exactly one complete top-level json fence; note left untouched.");
-  return found[0]!;
+  return (fence?.json ? undefined : sole(found)) ?? fail("invalid_document", "Expected exactly one complete top-level json fence; note left untouched.");
 }
 function render(text: string | null, envelope: Envelope): string {
   const block = "```json\n" + JSON.stringify(envelope, null, 2) + "\n```";
@@ -69,32 +69,63 @@ function render(text: string | null, envelope: Envelope): string {
   return text.slice(0, r.start) + block + text.slice(r.end);
 }
 function checkActivity(activity: unknown): asserts activity is DocumentActivity {
-  const a = activity as DocumentActivity;
+  const a = isRecord(activity) ? activity : undefined;
   if (!a || typeof a.text !== "string" || !a.text.trim() || a.text.length > 16_000 ||
       (a.references !== undefined && (!Array.isArray(a.references) || a.references.length > 30 ||
-        a.references.some(r => typeof r !== "string" || !r || r.length > 500 || /[\[\]\r\n|]/.test(r))))) {
+        a.references.some((r: unknown) => typeof r !== "string" || !r || r.length > 500 || /[[\]\r\n|]/.test(r))))) {
     fail("invalid_request", "Invalid activity text or note references.");
   }
+}
+/** A note's json-fence envelope, checked down to its receipts; `load` checks the data itself
+ *  against the binding's JSON Schema. */
+function parseEnvelope(body: string, schema: string): Envelope {
+  let v: unknown;
+  try { v = JSON.parse(body); }
+  catch { return fail("invalid_document", "Malformed JSON; note left untouched."); }
+  if (!isRecord(v) || v.formatVersion !== 1 || v.schema !== schema || !Array.isArray(v.receipts)) {
+    return fail("invalid_document", "Unsupported document envelope or schema; note left untouched.");
+  }
+  checkReceipts(v.receipts as unknown[]);
+  return v as unknown as Envelope; // checked above, but for `data`
+}
+function checkReceipts(receipts: unknown[]): void {
+  const ids = new Set<string>();
+  for (const r of receipts) {
+    if (!isRecord(r) || typeof r.operationId !== "string" || ids.has(r.operationId) || typeof r.fingerprint !== "string" || typeof r.at !== "string") fail("invalid_document", "Invalid operation receipts.");
+    ids.add(r.operationId);
+    if (r.activity) checkStamped(r.activity);
+  }
+}
+/** A receipt's activity: checked as on commit, plus the local day and time it was stamped with. */
+function checkStamped(activity: unknown): void {
+  checkActivity(activity);
+  const { day, time } = activity as { day?: unknown; time?: unknown };
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time)) fail("invalid_document", "Invalid activity timestamp.");
+}
+/** A binding's own shape (uniqueness is the store's check; ajv compiles the schema itself). */
+function isBinding(b: unknown): b is DocumentBinding {
+  return isRecord(b) && typeof b.id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(b.id) && isStorage(b.storage) &&
+    hasDefinition(b) && (b.activity === undefined || (isRecord(b.activity) && b.activity.destination === "daily"));
+}
+function isStorage(s: unknown): s is DocumentBinding["storage"] {
+  return isRecord(s) && s.format === "json-fence" && typeof s.note === "string" && s.note.endsWith(".md") &&
+    !s.note.includes("\\") && !s.note.split("/").some(p => !p || p.startsWith(".")) && !/^\d{4}-\d{2}-\d{2}\.md$/.test(s.note);
+}
+function hasDefinition(b: Record<string, unknown>): boolean {
+  return typeof b.schema === "string" && !!b.schema && !!b.jsonSchema && Object.hasOwn(b, "initialData") && b.initialData !== undefined;
 }
 export class DocumentStore {
   private bindings = new Map<string, DocumentBinding>();
   private validators = new Map<string, ValidateFunction>();
   // One queue also serializes daily mirrors shared by different documents.
   private tail: Promise<unknown> = Promise.resolve();
-  constructor(private options: { vaultDir: string; timeZone: string; bindings: DocumentBinding[]; now?: () => Date }) {
+  /** `bindings` as read from the bindings file: each is checked here before it is used. */
+  constructor(private options: { vaultDir: string; timeZone: string; bindings: unknown[]; now?: () => Date }) {
     const ajv = new Ajv({ strict: true, allErrors: true });
     const paths = new Set<string>();
     const schemas = new Map<string, { definition: string; validate: ValidateFunction }>();
     for (const b of options.bindings) {
-      if (!b || !/^[a-zA-Z0-9_-]{1,80}$/.test(b.id) || this.bindings.has(b.id) ||
-          b.storage?.format !== "json-fence" || typeof b.storage.note !== "string" ||
-          !b.storage.note.endsWith(".md") || b.storage.note.includes("\\") ||
-          b.storage.note.split("/").some(p => !p || p.startsWith(".")) ||
-          /^\d{4}-\d{2}-\d{2}\.md$/.test(b.storage.note) || paths.has(b.storage.note) ||
-          typeof b.schema !== "string" || !b.schema || !b.jsonSchema || !Object.hasOwn(b, "initialData") || b.initialData === undefined ||
-          (b.activity !== undefined && b.activity.destination !== "daily")) {
-        throw new Error("Invalid or duplicate document binding");
-      }
+      if (!isBinding(b) || this.bindings.has(b.id) || paths.has(b.storage.note)) throw new Error("Invalid or duplicate document binding");
       const definition = canonical(b.jsonSchema);
       const previous = schemas.get(b.schema);
       if (previous && previous.definition !== definition) throw new Error(`Conflicting definitions for schema ${b.schema}`);
@@ -108,11 +139,14 @@ export class DocumentStore {
   }
   private serial<T>(work: () => Promise<T>): Promise<T> {
     const next = this.tail.then(work, work);
-    this.tail = next.catch(() => {});
+    this.tail = next.catch(() => undefined);
     return next;
   }
   private binding(id: string): DocumentBinding {
     return this.bindings.get(id) ?? fail("unknown_document", "Document is not registered.");
+  }
+  private valid(id: string, data: JsonValue): boolean {
+    return (this.validators.get(id) ?? fail("unknown_document", "Document is not registered."))(data);
   }
   documentsForPath(path: string): string[] {
     return [...this.bindings.values()].filter(b => b.storage.note === path).map(b => b.id);
@@ -122,36 +156,21 @@ export class DocumentStore {
     let current = root;
     for (const part of rel.split("/")) {
       current = join(current, part);
-      const info = await lstat(current).catch(e => { if (e.code === "ENOENT") return null; throw e; });
+      const info = await lstat(current).catch(missingAsNull);
       if (info?.isSymbolicLink()) fail("invalid_path", "Document paths may not traverse symbolic links.");
     }
     return current;
   }
   private async read(rel: string): Promise<string | null> {
-    return readFile(await this.safePath(rel), "utf8").catch(e => { if (e.code === "ENOENT") return null; throw e; });
+    return readFile(await this.safePath(rel), "utf8").catch(missingAsNull);
   }
   private async load(id: string): Promise<Loaded> {
     const b = this.binding(id);
     const text = await this.read(b.storage.note);
-    let envelope: Envelope;
-    if (text === null) envelope = { formatVersion: 1, schema: b.schema, data: structuredClone(b.initialData), receipts: [] };
-    else {
-      try { envelope = JSON.parse(jsonRegion(text).body); }
-      catch (e) { if (e instanceof DocumentError) throw e; return fail("invalid_document", "Malformed JSON; note left untouched."); }
-      if (!envelope || envelope.formatVersion !== 1 || envelope.schema !== b.schema || !Array.isArray(envelope.receipts)) {
-        fail("invalid_document", "Unsupported document envelope or schema; note left untouched.");
-      }
-      const ids = new Set<string>();
-      for (const r of envelope.receipts) {
-        if (!r || typeof r.operationId !== "string" || ids.has(r.operationId) || typeof r.fingerprint !== "string" || typeof r.at !== "string") fail("invalid_document", "Invalid operation receipts.");
-        ids.add(r.operationId);
-        if (r.activity) {
-          checkActivity(r.activity);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(r.activity.day) || !/^\d{2}:\d{2}$/.test(r.activity.time)) fail("invalid_document", "Invalid activity timestamp.");
-        }
-      }
-    }
-    if (!this.validators.get(id)!(envelope.data)) fail("invalid_document", "Document data does not match its registered JSON Schema.");
+    const envelope: Envelope = text === null
+      ? { formatVersion: 1, schema: b.schema, data: structuredClone(b.initialData), receipts: [] }
+      : parseEnvelope(jsonRegion(text).body, b.schema);
+    if (!this.valid(id, envelope.data)) fail("invalid_document", "Document data does not match its registered JSON Schema.");
     return { text, envelope, state: { document: id, schema: b.schema, data: envelope.data, exists: text !== null, revision: text === null ? null : hash(text) } };
   }
   get(id: string): Promise<DocumentState> { return this.serial(async () => (await this.load(id)).state); }
@@ -170,7 +189,7 @@ export class DocumentStore {
       await rename(tmp, path);
       const dir = await open(dirname(path), "r");
       try { await dir.sync(); } finally { await dir.close(); }
-    } finally { await unlink(tmp).catch(e => { if (e.code !== "ENOENT") throw e; }); }
+    } finally { await unlink(tmp).catch(missingAsNull); }
   }
   commit(request: Commit): Promise<{ state: DocumentState; replayed: boolean; activityPending: boolean }> {
     return this.serial(async () => {
@@ -195,11 +214,12 @@ export class DocumentStore {
       if (request.baseRevision !== current.state.revision) throw new DocumentError("conflict", "Document changed; reapply your intended action against current state.", current.state);
       let data: JsonValue;
       try {
-        data = jsonPatch.applyPatch(structuredClone(current.envelope.data) as any, request.changes, true, true, true).newDocument;
+        const patched = jsonPatch.applyPatch<JsonValue | undefined>(structuredClone(current.envelope.data), request.changes, true, true, true).newDocument;
         // JSON Patch root removal produces undefined, which is not a JSON document.
-        if (data === undefined || !isDeepStrictEqual(JSON.parse(JSON.stringify(data)), data)) throw new Error("Result is not JSON");
+        if (patched === undefined || !isDeepStrictEqual(JSON.parse(JSON.stringify(patched)), patched)) throw new Error("Result is not JSON");
+        data = patched;
       } catch { return fail("invalid_patch", "Invalid JSON Patch or failed test; nothing was written."); }
-      if (!this.validators.get(b.id)!(data)) fail("invalid_data", "Result does not match the registered JSON Schema.");
+      if (!this.valid(b.id, data)) fail("invalid_data", "Result does not match the registered JSON Schema.");
       const now = this.options.now?.() ?? new Date();
       const nextReceipt: Receipt = { operationId: request.operationId, fingerprint, at: now.toISOString() };
       if (request.activity) {
@@ -221,17 +241,16 @@ export class DocumentStore {
     let complete = true;
     for (const r of receipts) {
       if (!r.activity) continue;
-      try { await this.mirrorOne(b, r); }
+      try { await this.mirrorOne(b, r.operationId, r.activity); }
       catch (e) { complete = false; console.error(`[documents] activity pending for ${b.id}/${r.operationId}:`, e); }
     }
     return complete;
   }
-  private async mirrorOne(b: DocumentBinding, receipt: Receipt): Promise<void> {
-    const a = receipt.activity!;
+  private async mirrorOne(b: DocumentBinding, operationId: string, a: NonNullable<Receipt["activity"]>): Promise<void> {
     const rel = `${a.day}.md`;
     await this.safePath(rel);
     await ensureDailyNote({ date: a.day, vaultDir: this.options.vaultDir });
-    const marker = `<!-- document-event:${hash(b.id + ":" + receipt.operationId)} -->`;
+    const marker = `<!-- document-event:${hash(b.id + ":" + operationId)} -->`;
     for (let attempt = 0; attempt < 3; attempt++) {
       const text = await this.read(rel);
       if (text === null) continue;
@@ -243,7 +262,7 @@ export class DocumentStore {
       const entry = `${marker}\n- ${a.time} · ${a.text.replace(/\r?\n/g, "\n  ")}${refs ? `\n  ${refs}` : ""}\n`;
       let next: string;
       if (region) {
-        const pos = region.index! + region[0].lastIndexOf(END);
+        const pos = region.index + region[0].lastIndexOf(END);
         next = text.slice(0, pos) + entry + text.slice(pos);
       } else {
         // The existing attention-thread region MUST remain at the end of the note.
@@ -267,9 +286,10 @@ export class DocumentStore {
   }
 }
 
-export async function loadDocumentBindings(path: string | undefined): Promise<DocumentBinding[]> {
+/** The bindings file's entries, unchecked: the DocumentStore validates each one. */
+export async function loadDocumentBindings(path: string | undefined): Promise<unknown[]> {
   if (!path) return [];
-  const bindings = JSON.parse(await readFile(path, "utf8"));
+  const bindings: unknown = JSON.parse(await readFile(path, "utf8"));
   if (!Array.isArray(bindings)) throw new Error("Document bindings file must contain an array.");
-  return bindings;
+  return bindings as unknown[];
 }

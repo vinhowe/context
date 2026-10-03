@@ -1,5 +1,11 @@
 import type { DocumentRequest, DocumentResponse } from "@note-agent/shared";
-import { DocumentError, DocumentStore } from "./documents.js";
+import { DocumentError, type DocumentStore } from "./documents.js";
+import { isRecord } from "./narrow.js";
+
+/** The fields every request needs before it reaches the store, which validates the rest. */
+function isRequest(m: unknown): m is DocumentRequest {
+  return isRecord(m) && typeof m.id === "string" && m.id.length > 0 && m.id.length <= 128 && typeof m.document === "string";
+}
 
 /** Independent subscription channel: never registers a client for agent notifications. */
 export class DocumentChannel {
@@ -12,11 +18,9 @@ export class DocumentChannel {
   async handle(key: object, message: unknown): Promise<void> {
     const peer = this.peers.get(key);
     if (!peer) return;
-    const m = message as DocumentRequest;
     try {
-      if (!m || typeof m.id !== "string" || !m.id || m.id.length > 128 || typeof m.document !== "string") {
-        throw new DocumentError("invalid_request", "Request requires string id and document.");
-      }
+      if (!isRequest(message)) throw new DocumentError("invalid_request", "Request requires string id and document.");
+      const m = message;
       switch (m.type) {
         case "document.get":
           peer.send({ type: "document.state", id: m.id, state: await this.store.get(m.document) });
@@ -43,8 +47,9 @@ export class DocumentChannel {
     } catch (error) {
       const e = error instanceof DocumentError ? error : new DocumentError("storage_error", "Document storage failed; retry with the same operation ID.");
       if (!(error instanceof DocumentError)) console.error("[documents] request failed:", error);
-      peer.send({ type: "document.error", id: typeof m?.id === "string" ? m.id : undefined,
-        document: typeof m?.document === "string" ? m.document : "", code: e.code, message: e.message, state: e.state });
+      const m = isRecord(message) ? message : {};
+      peer.send({ type: "document.error", id: typeof m.id === "string" ? m.id : undefined,
+        document: typeof m.document === "string" ? m.document : "", code: e.code, message: e.message, state: e.state });
     }
   }
   async noteChanged(path: string): Promise<void> {

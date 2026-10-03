@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { join, dirname, relative } from "node:path";
 import { config, todayStr } from "../config.js";
 import { recordSelfWrite } from "../self-writes.js";
+import { capture } from "../narrow.js";
 
 export interface Block {
   id: string; // stable per day (its start time)
@@ -24,8 +25,6 @@ const FENCE = /```json\s*\n([\s\S]*?)\n```/;
 function notePath(): string {
   return join(config.vaultDir, "time-blocks", `${todayStr()}.md`);
 }
-
-const DEFAULT_ACTIVITIES = ["deep-work", "meetings", "email", "break", "errands"];
 
 function defaultDay(): Block[] {
   const blocks: Block[] = [];
@@ -71,11 +70,11 @@ export interface LensState {
 }
 
 function parseBlocks(text: string): Block[] {
-  const m = text.match(FENCE);
+  const m = FENCE.exec(text);
   if (!m) return [];
   try {
-    const data = JSON.parse(m[1]!);
-    return Array.isArray(data.blocks) ? (data.blocks as Block[]) : [];
+    const { blocks } = JSON.parse(capture(m, 1)) as { blocks?: unknown }; // rows as written, by this lens or by hand
+    return Array.isArray(blocks) ? (blocks as Block[]) : [];
   } catch {
     return [];
   }
@@ -129,7 +128,7 @@ export async function putBlock(
     text = render(blocks);
   }
   const serialized = JSON.stringify({ blocks }, null, 2);
-  const next = text.match(FENCE)
+  const next = (FENCE.exec(text))
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : render(blocks);
   recordSelfWrite(relative(config.vaultDir, p), next);

@@ -9,6 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { config, todayStr } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
+import { errorCode, missingAsNull } from "./narrow.js";
 
 /** Vault-relative path of the template. Missing template → an empty daily note. */
 export const DAILY_TEMPLATE_REL = "_templates/daily.md";
@@ -144,10 +145,7 @@ export async function ensureDailyNote(
   const rel = dailyNoteRel(date);
   const path = join(vaultDir, rel);
 
-  const existing = await readFile(path, "utf8").catch((err: any) => {
-    if (err?.code === "ENOENT") return null;
-    throw err;
-  });
+  const existing = await readFile(path, "utf8").catch(missingAsNull);
   if (existing !== null) return { rel, path, content: existing, created: false };
 
   const template = await readFile(join(vaultDir, DAILY_TEMPLATE_REL), "utf8").catch(() => "");
@@ -156,8 +154,8 @@ export async function ensureDailyNote(
   try {
     await writeFile(path, content, { encoding: "utf8", flag: "wx" });
     return { rel, path, content, created: true };
-  } catch (err: any) {
-    if (err?.code !== "EEXIST") throw err;
+  } catch (err) {
+    if (errorCode(err) !== "EEXIST") throw err;
     // Lost a race (sync, or a concurrent ensure) — whatever landed is the note.
     const raced = await readFile(path, "utf8");
     return { rel, path, content: raced, created: false };

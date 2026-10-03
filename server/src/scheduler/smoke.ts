@@ -35,7 +35,7 @@ async function main() {
 
   console.log("=== results ===");
   console.log("_sched-out.md:", JSON.stringify(await readFile(out, "utf8").catch(() => "(missing)")));
-  console.log("_sched-spec.md wake line:", (await readFile(spec, "utf8")).match(/wake:.*/)?.[0] ?? "(no wake)");
+  console.log("_sched-spec.md wake line:", (/wake:.*/.exec((await readFile(spec, "utf8"))))?.[0] ?? "(no wake)");
 
   await rm(spec, { force: true });
   await rm(out, { force: true });
@@ -43,7 +43,7 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => {
+main().catch((e: unknown) => {
   console.error(e);
   process.exit(1);
 });

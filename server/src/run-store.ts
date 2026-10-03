@@ -56,7 +56,7 @@ export class RunStore {
       await writeFile(tmp, json, "utf8");
       await rename(tmp, path);
     });
-    this.saveChains.set(rec.id, next.catch(() => {}));
+    this.saveChains.set(rec.id, next.catch(() => undefined));
     await next;
   }
 

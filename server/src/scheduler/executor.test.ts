@@ -21,18 +21,18 @@ function deps(over: {
 }): TickDeps {
   return {
     now: () => NOW,
-    scan: async () => over.notes,
-    loadLedger: async () => ({ view: over.view ?? emptyLedger, firedNotes: over.firedNotes ?? [] }),
-    disarm: over.disarm ?? (async () => {}),
-    fire: over.fire ?? (async () => {}),
-    onFlag: over.onFlag ?? (() => {}),
+    scan: () => Promise.resolve(over.notes),
+    loadLedger: () => Promise.resolve({ view: over.view ?? emptyLedger, firedNotes: over.firedNotes ?? [] }),
+    disarm: over.disarm ?? (() => Promise.resolve()),
+    fire: over.fire ?? (() => Promise.resolve()),
+    onFlag: over.onFlag ?? (() => undefined),
     config: over.config,
   };
 }
 
 describe("runTick", () => {
   it("fires due notes and skips future ones", async () => {
-    const fire = vi.fn(async () => {});
+    const fire = vi.fn(() => Promise.resolve());
     const plan = await runTick(
       deps({
         notes: [
@@ -55,8 +55,8 @@ describe("runTick", () => {
           { path: "b.md", wakeRaw: "2026-07-11T11:59:00Z" },
           { path: "a.md", wakeRaw: "2026-07-11T09:00:00Z" },
         ],
-        disarm: async (p) => void calls.push(`disarm:${p}`),
-        fire: async (p) => void calls.push(`fire:${p}`),
+        disarm: (p) => { calls.push(`disarm:${p}`); return Promise.resolve(); },
+        fire: (p) => { calls.push(`fire:${p}`); return Promise.resolve(); },
       }),
     );
     // earliest-due first, and each disarm immediately precedes its own fire
@@ -65,9 +65,9 @@ describe("runTick", () => {
 
   it("fires sequentially — the next disarm waits for the previous fire (the mutex)", async () => {
     const calls: string[] = [];
-    let enteredFirst: () => void = () => {};
+    let enteredFirst: () => void = () => undefined;
     const inFirstFire = new Promise<void>((r) => (enteredFirst = r));
-    let release: () => void = () => {};
+    let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     let n = 0;
     const tick = runTick(
@@ -76,7 +76,7 @@ describe("runTick", () => {
           { path: "a.md", wakeRaw: "2026-07-11T09:00:00Z" },
           { path: "b.md", wakeRaw: "2026-07-11T10:00:00Z" },
         ],
-        disarm: async (p) => void calls.push(`disarm:${p}`),
+        disarm: (p) => { calls.push(`disarm:${p}`); return Promise.resolve(); },
         fire: async (p) => {
           calls.push(`fire:${p}`);
           if (n++ === 0) {
@@ -94,8 +94,8 @@ describe("runTick", () => {
   });
 
   it("surfaces flags and does not fire them", async () => {
-    const fire = vi.fn(async () => {});
-    const onFlag = vi.fn();
+    const fire = vi.fn(() => Promise.resolve());
+    const onFlag = vi.fn<(f: FlagDecision) => void>();
     await runTick(
       deps({
         notes: [{ path: "bad.md", wakeRaw: "every 2 days" }],
@@ -110,7 +110,7 @@ describe("runTick", () => {
   });
 
   it("integrates with RunLedger: a recent fire is double-fire-guarded", async () => {
-    const fire = vi.fn(async () => {});
+    const fire = vi.fn(() => Promise.resolve());
     const view = new RunLedger(
       [{ notePath: "shave.md", createdAt: "2026-07-11T11:59:00Z" }], // 1m ago
       NOW.getTime(),

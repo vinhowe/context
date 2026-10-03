@@ -16,6 +16,7 @@ import { join, dirname } from "node:path";
 import { config, todayStr } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
 import { relative } from "node:path";
+import { capture } from "./narrow.js";
 
 const FENCE = /```json\s*\n([\s\S]*?)\n```/;
 
@@ -56,7 +57,7 @@ const chains = new Map<string, Promise<unknown>>();
 function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
   const prev = chains.get(key) ?? Promise.resolve();
   const next = prev.then(task, task);
-  chains.set(key, next.catch(() => {}));
+  chains.set(key, next.catch(() => undefined));
   return next;
 }
 
@@ -109,22 +110,23 @@ export async function readPlaybook(): Promise<GateDef[]> {
     await writeFile(p, rendered, "utf8");
     return DEFAULT_PLAYBOOK;
   }
-  const m = text.match(FENCE);
+  const m = FENCE.exec(text);
   if (!m) return [];
   try {
-    const data = JSON.parse(m[1]!);
-    return Array.isArray(data.gates) ? (data.gates as GateDef[]) : [];
+    // The playbook is my own hand-edited note: its gate entries are taken as written.
+    const { gates } = JSON.parse(capture(m, 1)) as { gates?: unknown };
+    return Array.isArray(gates) ? (gates as GateDef[]) : [];
   } catch (e) {
     // A botched edit here would silently disable EVERY gate — say so.
-    console.error(`[gates] playbook JSON does not parse — all gates disabled until fixed: ${e}`);
+    console.error(`[gates] playbook JSON does not parse — all gates disabled until fixed: ${String(e)}`);
     return [];
   }
 }
 
 /** ISO week number of the configured-timezone "today" — the rotation clock. */
 export function isoWeek(dateStr = todayStr()): number {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const date = new Date(Date.UTC(y!, m! - 1, d!));
+  const [y = NaN, m = NaN, d = NaN] = dateStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
   // ISO weeks belong to the year containing their Thursday.
   const day = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - day);
@@ -135,7 +137,7 @@ export function isoWeek(dateStr = todayStr()): number {
 export function currentForm(gate: GateDef): string {
   if (gate.force_form) return gate.force_form;
   if (!gate.forms.length) return "baseline";
-  return gate.forms[isoWeek() % gate.forms.length]!;
+  return gate.forms[isoWeek() % gate.forms.length] ?? "baseline";
 }
 
 // ---- evidence notes -------------------------------------------------------
@@ -165,10 +167,10 @@ function renderEvidence(warrant: string, rows: EvidenceRow[]): string {
 async function readEvidence(warrant: string): Promise<EvidenceRow[]> {
   try {
     const text = await readFile(evidencePath(warrant), "utf8");
-    const m = text.match(FENCE);
+    const m = FENCE.exec(text);
     if (!m) return [];
-    const data = JSON.parse(m[1]!);
-    return Array.isArray(data.rows) ? (data.rows as EvidenceRow[]) : [];
+    const { rows } = JSON.parse(capture(m, 1)) as { rows?: unknown }; // rows this module wrote
+    return Array.isArray(rows) ? (rows as EvidenceRow[]) : [];
   } catch {
     return [];
   }
@@ -187,7 +189,7 @@ async function writeEvidence(warrant: string, rows: EvidenceRow[]): Promise<void
     return;
   }
   const serialized = JSON.stringify({ rows }, null, 2);
-  const next = text.match(FENCE)
+  const next = (FENCE.exec(text))
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : renderEvidence(warrant, rows);
   recordSelfWrite(relative(config.vaultDir, p), next);
@@ -206,7 +208,7 @@ const EPISODE_WINDOW_MS = 3 * 3600 * 1000; // a close beyond this matches nothin
 
 async function loadEpisodes(): Promise<Record<string, Episode>> {
   try {
-    return JSON.parse(await readFile(EPISODES_PATH, "utf8"));
+    return JSON.parse(await readFile(EPISODES_PATH, "utf8")) as Record<string, Episode>; // saveEpisodes' own file
   } catch {
     return {};
   }
@@ -280,11 +282,9 @@ export async function recordCheckin(gateId: string, state: number, more: number)
  *  episode length. On a substitute-first week, staying ≥2 min past the gate is an override
  *  — inferred here, no extra tap. Returns false if there was nothing to close. */
 export async function recordClose(gateId: string, post?: number): Promise<boolean> {
-  const eps = await loadEpisodes();
-  const ep = eps[gateId];
+  const { [gateId]: ep, ...rest } = await loadEpisodes();
   if (!ep) return false;
-  delete eps[gateId];
-  await saveEpisodes(eps);
+  await saveEpisodes(rest);
 
   const ageMs = Date.now() - Date.parse(ep.ts);
   if (!(ageMs >= 0 && ageMs <= EPISODE_WINDOW_MS)) return false;
@@ -315,17 +315,17 @@ interface WarrantStats {
 
 async function statsFor(gateId: string, warrant: string): Promise<WarrantStats> {
   const rows = (await readEvidence(warrant)).filter(
-    (r) => r.gate === gateId && r.pre !== undefined && r.post !== undefined,
+    (r): r is EvidenceRow & { pre: number; post: number } => r.gate === gateId && r.pre !== undefined && r.post !== undefined,
   );
   if (!rows.length) return { n: 0, meanDelta: null };
-  const mean = rows.reduce((s, r) => s + (r.post! - r.pre!), 0) / rows.length;
+  const mean = rows.reduce((s, r) => s + (r.post - r.pre), 0) / rows.length;
   return { n: rows.length, meanDelta: Math.round(mean * 100) / 100 };
 }
 
 async function openMessage(gate: GateDef, form: string, warrant: string): Promise<string> {
   const stats = await statsFor(gate.id, warrant);
   const history =
-    stats.n > 0 ? `${warrant} → ${gate.label}: Δ${fmtDelta(stats.meanDelta!)} over ${stats.n} episode(s).` : "";
+    stats.meanDelta !== null ? `${warrant} → ${gate.label}: Δ${fmtDelta(stats.meanDelta)} over ${stats.n} episode(s).` : "";
   if (form === "substitute-first") {
     return [`Your ${warrant} plan: ${gate.substitute}`, history].filter(Boolean).join(" ");
   }
@@ -356,7 +356,7 @@ export async function gateConfig(): Promise<object> {
         // The browser matches hosts with this — omitting it silently un-gates the site.
         ...(g.match ? { match: g.match } : {}),
         stats: Object.fromEntries(
-          await Promise.all(g.warrants.map(async (w) => [w, await statsFor(g.id, w)])),
+          await Promise.all(g.warrants.map(async (w): Promise<[string, WarrantStats]> => [w, await statsFor(g.id, w)])),
         ),
       })),
     ),
