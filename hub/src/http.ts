@@ -1,0 +1,96 @@
+// The hub's HTTP side, for scripts and agents (and asset transfer for devices).
+import { createReadStream, statSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { ASSET_NAME } from "./protocol.js";
+import type { AssetStore, EventStore } from "./store.js";
+
+export const MAX_BODY = 50 * 1024 * 1024;
+const TYPES: Partial<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+export interface HttpContext {
+  events: EventStore;
+  assets: AssetStore;
+  /** Store pushed events and tell connected devices; returns the ids taken. */
+  accept: (incoming: unknown[], from: string) => string[];
+  devices: () => string[];
+}
+
+function json(res: ServerResponse, code: number, body: unknown): void {
+  res.writeHead(code, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+function body(req: IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const parts: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error("too large"));
+        req.destroy();
+      } else parts.push(c);
+    });
+    req.on("end", () => {
+      resolve(Buffer.concat(parts));
+    });
+    req.on("error", reject);
+  });
+}
+
+async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
+  if (req.method === "PUT") {
+    const ok = ctx.assets.put(name, await body(req));
+    json(res, ok ? 201 : 400, ok ? { ok: true } : { error: "hash mismatch" }); return;
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { error: "method" }); return; }
+  if (!ctx.assets.has(name)) { json(res, 404, { error: "no such asset" }); return; }
+  const path = ctx.assets.path(name);
+  const type = TYPES[name.slice(name.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+  res.writeHead(200, { "content-type": type, "content-length": statSync(path).size });
+  if (req.method === "HEAD") return void res.end();
+  createReadStream(path).pipe(res);
+}
+
+async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const parsed: unknown = JSON.parse((await body(req)).toString("utf8"));
+  const events = typeof parsed === "object" && parsed !== null && "events" in parsed ? parsed.events : undefined;
+  if (!Array.isArray(events)) { json(res, 400, { error: "expected { events: [...] }" }); return; }
+  json(res, 200, { ids: ctx.accept(events as unknown[], "http"), seq: ctx.events.seq });
+}
+
+type Route = (ctx: HttpContext, req: IncomingMessage, res: ServerResponse, url: URL) => void | Promise<void>;
+
+const ROUTES: Partial<Record<string, Route>> = {
+  "GET /health": (ctx, _req, res) => {
+    json(res, 200, { events: ctx.events.seq, devices: ctx.devices() });
+  },
+  "GET /events": (ctx, _req, res, url) => {
+    const after = Math.max(0, Number(url.searchParams.get("after") ?? 0) || 0);
+    json(res, 200, { events: ctx.events.events.slice(after), seq: ctx.events.seq });
+  },
+  "POST /events": (ctx, req, res) => postEvents(ctx, req, res),
+};
+
+export async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://hub");
+  if (url.pathname.startsWith("/assets/")) {
+    const name = url.pathname.slice("/assets/".length);
+    if (!ASSET_NAME.test(name)) { json(res, 404, { error: "not found" }); return; }
+    return asset(ctx, req, res, name);
+  }
+  const route = ROUTES[`${req.method ?? "GET"} ${url.pathname}`];
+  if (route) await route(ctx, req, res, url);
+  else json(res, 404, { error: "not found" });
+}
+
+/** Errors become a 400 with the message, never an unhandled rejection. */
+export function handler(ctx: HttpContext, say: (line: string) => void) {
+  return (req: IncomingMessage, res: ServerResponse): void => {
+    handle(ctx, req, res).catch((e: unknown) => {
+      const message = e instanceof Error ? e.message : String(e);
+      say(`http error: ${message}`);
+      if (!res.headersSent) json(res, 400, { error: message });
+    });
+  };
+}

@@ -16,18 +16,22 @@ afterEach(async () => {
 async function hub(dir?: string): Promise<{ hub: Hub; dir: string; base: string }> {
   const d = dir ?? mkdtempSync(join(tmpdir(), "hub-"));
   if (!dir) dirs.push(d);
-  const h = await createHub({ dir: d, port: 0, host: "127.0.0.1", log: () => {} });
+  const h = await createHub({ dir: d, port: 0, host: "127.0.0.1", log: quiet });
   hubs.push(h);
   return { hub: h, dir: d, base: `127.0.0.1:${h.port}` };
 }
 
-const ev = (id: string, type = "create"): HubEvent => ({ id, at: `2026-10-03T10:00:0${id.length}Z`, type, data: {} });
+const quiet = (): void => undefined;
+const text = (raw: WebSocket.RawData) =>
+  (Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw).toString("utf8");
+
+const ev = (id: string, type = "create"): HubEvent & { data: object } => ({ id, at: `2026-10-03T10:00:0${id.length}Z`, type, data: {} });
 
 /** A device: connects, says hello, collects what it hears. */
 async function device(base: string, name: string, after = 0) {
   const ws = new WebSocket(`ws://${base}/sync`);
   const heard: HubMessage[] = [];
-  ws.on("message", (raw) => heard.push(JSON.parse(raw.toString()) as HubMessage));
+  ws.on("message", (raw) => heard.push(JSON.parse(text(raw)) as HubMessage));
   await new Promise((r) => ws.on("open", r));
   ws.send(JSON.stringify({ t: "hello", device: name, after }));
   const until = async (pred: () => boolean) => {
