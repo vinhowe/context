@@ -24,6 +24,8 @@ export interface CodexRunResult {
   usage: TokenUsage | null;
   summary: string | null; // last agent_message
   exitCode: number;
+  /** Why the run failed, from Codex's own `turn.failed`/`error` events (falls back to stderr). */
+  failure: string | null;
 }
 
 function now(): string {
@@ -92,6 +94,7 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
   let usage: TokenUsage | null = null;
   let summary: string | null = null;
   let stderr = "";
+  let failure: string | null = null;
   child.stderr.on("data", (d) => (stderr += d.toString()));
 
   const rl = createInterface({ input: child.stdout });
@@ -105,6 +108,14 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
       return; // non-JSON banner lines
     }
     switch (e.type) {
+      case "turn.failed":
+        // Authoritative reason; stderr usually only says "Reading additional input from stdin...".
+        failure = String(e.error?.message ?? failure ?? "turn failed");
+        break;
+      case "error":
+        // Interim errors; skip retry/transport chatter. turn.failed overrides this below.
+        if (e.message && !/^(Reconnecting|Falling back)/.test(String(e.message))) failure = String(e.message);
+        break;
       case "thread.started":
         if (e.thread_id) threadId = e.thread_id;
         break;
@@ -176,11 +187,13 @@ export async function runCodex(opts: CodexRunOptions): Promise<CodexRunResult> {
 
   if (imageDir) await rm(imageDir, { recursive: true, force: true });
 
-  if (exitCode !== 0 && stderr) {
-    onEvent({ at: now(), kind: "info", text: `codex exited ${exitCode}: ${stderr.slice(0, 500)}` });
+  if (exitCode !== 0) {
+    const reason = (failure ?? stderr).trim();
+    if (reason) onEvent({ at: now(), kind: "info", text: `codex exited ${exitCode}: ${reason.slice(0, 500)}` });
+    if (!failure) failure = reason || null;
   }
 
-  return { threadId, usage, summary, exitCode };
+  return { threadId, usage, summary, exitCode, failure };
 }
 
 function sanitize(name: string): string {

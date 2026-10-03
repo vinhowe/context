@@ -512,7 +512,8 @@ export class Engine {
       rec.summary = result.summary;
       if (result.usage) rec.billing = { mode: "subscription", usage: result.usage };
       rec.status = result.exitCode === 0 ? "done" : "error";
-      if (result.exitCode !== 0) rec.error = `codex exited ${result.exitCode}`;
+      if (result.exitCode !== 0)
+        rec.error = `codex exited ${result.exitCode}` + (result.failure ? `: ${result.failure.slice(0, 300)}` : "");
       await this.store.save(rec);
       this.emit({ type: "run.updated", run: rec });
       // Archive overlay requests (bar/voice/email) in `overlay transcripts.md`, newest first.
