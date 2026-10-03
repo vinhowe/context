@@ -1,0 +1,19 @@
+[
+  {
+    "id": "context",
+    "storage": { "note": "context.md", "format": "json-fence" },
+    "schema": "context/v1",
+    "jsonSchema": {
+      "type": "object",
+      "required": ["version", "nextID", "threads"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 2 },
+        "nextID": { "type": "integer", "minimum": 1 },
+        "threads": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "initialData": { "version": 2, "nextID": 1, "threads": [] },
+    "activity": { "destination": "daily" }
+  }
+]

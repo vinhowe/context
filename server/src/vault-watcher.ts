@@ -37,8 +37,10 @@ export function watchVault(
     let content: string;
     try {
       content = await readFile(join(vaultDir, rel), "utf8");
-    } catch {
-      shas.delete(rel); // deleted/renamed away — a future recreate is a change
+    } catch (err: any) {
+      if (err?.code !== "ENOENT") { onError(err); return; }
+      shas.delete(rel); // deleted/renamed away — subscribers must invalidate cached state
+      onChange(rel, "");
       return;
     }
     const sha = createHash("sha256").update(content, "utf8").digest("hex");

@@ -12,6 +12,8 @@ import { ThreadsLens, isDailyRel, changedOutsideRegion } from "./threads.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
+import { DocumentStore, loadDocumentBindings, stripDocumentActivity } from "./documents.js";
+import { DocumentChannel } from "./document-channel.js";
 import { readBlocks, putBlock } from "./widgets/time-block.js";
 import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 import { watchVault } from "./vault-watcher.js";
@@ -191,6 +193,13 @@ async function ensureToday(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  const documents = new DocumentStore({
+    vaultDir: config.vaultDir, timeZone: config.timezone,
+    bindings: await loadDocumentBindings(process.env.NOTE_AGENT_DOCUMENTS),
+  });
+  const documentChannel = new DocumentChannel(documents);
+  await documents.recoverActivity();
+  setInterval(() => void documents.recoverActivity(), 60_000).unref();
   await engine.init();
 
   await ensureToday();
@@ -268,6 +277,7 @@ async function main(): Promise<void> {
     config.vaultDir,
     (relPath, sha) => {
       broadcast({ type: "note.changed", path: relPath, sha });
+      void documentChannel.noteChanged(relPath);
       if (settleExcluded(relPath)) return;
       void (async () => {
         const content = await readFile(join(config.vaultDir, relPath), "utf8").catch(() => null);
@@ -280,7 +290,7 @@ async function main(): Promise<void> {
           // not swallow a hand edit made ABOVE the region since the last baseline — and a
           // hand edit that only touched the region is not intake material either.
           if (isSelfWrite(relPath, sha)) {
-            const handEditAbove = changedOutsideRegion(prev, content);
+            const handEditAbove = changedOutsideRegion(stripDocumentActivity(prev), stripDocumentActivity(content));
             if (!handEditAbove) {
               baseline.set(relPath, content);
               return;
@@ -288,7 +298,7 @@ async function main(): Promise<void> {
             settle.touch(relPath, lineDelta(prev, content));
             return;
           }
-          if (!changedOutsideRegion(prev, content)) {
+          if (!changedOutsideRegion(stripDocumentActivity(prev), stripDocumentActivity(content))) {
             baseline.set(relPath, content);
             return;
           }
@@ -313,6 +323,11 @@ async function main(): Promise<void> {
   console.log(`[note-agent] vault watcher + settle pipeline: ON`);
 
   wss.on("connection", (ws) => {
+    documentChannel.connect(ws, message => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    });
+    // Preserve request order on each connection (notably subscribe/unsubscribe).
+    let documentRequests: Promise<void> = Promise.resolve();
     // A connection only becomes a delivery target once it says `hello`. Overlays do; the
     // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
     // during every run that calls notify) would count as "an overlay is connected" and the
@@ -324,6 +339,12 @@ async function main(): Promise<void> {
       } catch {
         return;
       }
+      if (msg && typeof msg.type === "string" && msg.type.startsWith("document.")) {
+        documentRequests = documentRequests.then(() => documentChannel.handle(ws, msg))
+          .catch(error => console.error("[documents] channel error:", error));
+        return;
+      }
+      if (!msg || typeof msg !== "object") return;
       // Tool calls from the MCP bridge (internal), not overlay client messages.
       if (msg.type === "tool_call") {
         const result = await engine
@@ -414,8 +435,8 @@ async function main(): Promise<void> {
       }
     });
 
-    ws.on("close", () => clients.delete(ws));
-    ws.on("error", () => clients.delete(ws));
+    ws.on("close", () => { clients.delete(ws); documentChannel.disconnect(ws); });
+    ws.on("error", () => { clients.delete(ws); documentChannel.disconnect(ws); });
   });
 }
 

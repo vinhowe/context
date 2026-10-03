@@ -1,3 +1,6 @@
+import type { DocumentRequest, DocumentResponse } from "./documents.js";
+export * from "./documents.js";
+
 // Wire protocol shared between the overlay (Electron/Svelte) and the server (neutron).
 // The markdown file in the Obsidian vault is the only source of truth; everything
 // here is coordination state, never user-facing prose.
@@ -102,6 +105,7 @@ export interface RunRecord {
 // ---- Client -> Server ---------------------------------------------------
 
 export type ClientMessage =
+  | DocumentRequest
   | { type: "hello"; protocol: number }
   /** Fire a new edit. Defaults to today's daily note. */
   | {
@@ -150,6 +154,7 @@ export interface IntakeProposal {
 // ---- Server -> Client ---------------------------------------------------
 
 export type ServerMessage =
+  | DocumentResponse
   | { type: "hello"; protocol: number }
   | { type: "run.started"; run: RunRecord }
   | { type: "run.event"; runId: string; event: RunEvent }
