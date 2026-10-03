@@ -1,0 +1,45 @@
+{
+  "name": "@note-agent/sidebar",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pinned threads sidebar (desktop prototype): event-log entries/threads, vim-first, AX-managed screen strip.",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "build:native": "node-gyp rebuild --directory=native"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.3",
+    "marked": "^15.0.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.7.1",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.1",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@lucide/svelte": "^1.51.0",
+    "@replit/codemirror-vim": "^6.3.0",
+    "@sveltejs/vite-plugin-svelte": "^4.0.4",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "cn": "^0.4.0",
+    "electron": "^33.2.1",
+    "electron-vite": "^2.3.0",
+    "node-gyp": "^12",
+    "shadcn-svelte": "^1.7.0",
+    "svelte": "^5.16.0",
+    "svelte-check": "^4.1.1",
+    "tailwind-variants": "^3.3.1",
+    "tailwindcss": "^4.0.0",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

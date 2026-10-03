@@ -1,0 +1,208 @@
+<script lang="ts">
+  // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
+  // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open.
+  import type { Snippet } from "svelte";
+  import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
+  import { store } from "./store.svelte";
+  import { renderMarkdown } from "./md";
+  import { ago, clock } from "./time";
+  import { Badge } from "$lib/components/ui/badge";
+  import { STANCE_TONE } from "./stance";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Keys from "./Keys.svelte";
+
+  let {
+    entry,
+    rev,
+    context,
+    depth = 0,
+    threadRow = false,
+    expanded = false,
+    selected,
+    focused,
+    editor,
+    onselect,
+    ontoggle,
+    onjump,
+  }: {
+    entry: Entry;
+    /** Store revision: entries are mutable model objects, so this is what signals a change. */
+    rev: number;
+    /** The thread this row is shown under (stance and "also in" are relative to it). */
+    context: Id | null;
+    depth?: number;
+    threadRow?: boolean;
+    expanded?: boolean;
+    selected: boolean;
+    focused: boolean;
+    editor?: Snippet;
+    onselect: () => void;
+    ontoggle: () => void;
+    onjump: (thread: Id) => void;
+  } = $props();
+
+  // Rendered markdown, keyed by version so edits re-render and nothing else does.
+  const cache = new Map<string, string>();
+  const html = $derived.by(() => {
+    void rev;
+    const key = `${entry.id}:${entry.versions}`;
+    let out = cache.get(key);
+    if (out === undefined) {
+      out = renderMarkdown(entry.text);
+      cache.clear();
+      cache.set(key, out);
+    }
+    return out;
+  });
+  const stance = $derived.by(() => {
+    void rev;
+    return context ? stanceIn(entry, context) : undefined;
+  });
+  const alsoIn = $derived.by(() => {
+    void rev;
+    if (threadRow) return [];
+    return [...entry.filings.keys()].filter((t) => t !== context).map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
+  });
+  const meta = $derived.by(() => {
+    void rev;
+    return {
+      title: titleOf(entry),
+      count: entry.members.size,
+      activeAt: entry.activeAt,
+      resolved: entry.state === "resolved",
+      hasText: entry.text.trim() !== "",
+      attachments: [...entry.attachments],
+      edited: entry.versions > 1,
+      via: entry.createdBy !== "you" ? entry.createdBy : null,
+    };
+  });
+
+  // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off.
+  let proseEl = $state<HTMLDivElement>();
+  let overflowing = $state(false);
+  let long = $state(false);
+  let hiddenLines = $state(0);
+  $effect(() => {
+    void html;
+    void expanded;
+    const el = proseEl;
+    if (!el) return;
+    const measure = () => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 19.5;
+      const cap = 240; // max-h-60
+      long = el.scrollHeight > cap + 1;
+      overflowing = !expanded && el.scrollHeight > el.clientHeight + 1;
+      hiddenLines = Math.max(1, Math.round((el.scrollHeight - cap) / lh));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+
+  function onclick(e: MouseEvent): void {
+    const a = (e.target as HTMLElement).closest("a");
+    if (a?.href) {
+      e.preventDefault();
+      window.sidebar.openExternal(a.href);
+      return;
+    }
+    onselect();
+  }
+</script>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  data-entry={entry.id}
+  class="relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {selected ? (focused ? 'bg-muted' : 'bg-muted/50') : ''}"
+  {onclick}
+>
+  {#if selected}
+    <div class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"></div>
+  {/if}
+  <div class="w-8 shrink-0 tabular-nums text-muted-foreground/60">
+    {threadRow ? "" : clock(entry.createdAt)}
+  </div>
+  <div class="min-w-0 flex-1" style:padding-left="{depth * 12}px">
+    {#if threadRow && !editor}
+      <div class="relative flex min-w-0 items-baseline gap-1">
+        <button
+          class="absolute top-[3px] -left-3.5 flex w-3 justify-center text-muted-foreground hover:text-foreground"
+          title="l / h to open and fold"
+          onclick={(e) => {
+            e.stopPropagation();
+            ontoggle();
+          }}>{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
+        >
+        <button
+          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {meta.resolved ? 'text-muted-foreground line-through' : ''}"
+          title="Enter to go in"
+          ondblclick={(e) => {
+            e.stopPropagation();
+            onjump(entry.id);
+          }}>{meta.title}</button
+        >
+        <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
+          ><span class="rounded-sm bg-muted px-1" title="entries">{meta.count}</span><span title="last activity"
+            >{ago(meta.activeAt)}</span
+          ></span
+        >
+      </div>
+    {:else if editor}
+      {@render editor()}
+    {:else if meta.hasText}
+      <div
+        bind:this={proseEl}
+        class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
+          ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
+          : ''}"
+      >
+        {@html html}
+      </div>
+      {#if overflowing || (expanded && long)}
+        <button
+          class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
+          onclick={(e) => {
+            e.stopPropagation();
+            ontoggle();
+          }}
+        >
+          {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines === 1
+              ? ""
+              : "s"}{/if}
+          <Keys keys={expanded ? "h" : "l"} class="h-3.5" />
+        </button>
+      {/if}
+    {/if}
+    {#each meta.attachments as a (a.sha)}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <img
+        src="asset://{a.sha}.{a.ext}"
+        alt=""
+        class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
+        ondblclick={() => window.sidebar.openAsset(`${a.sha}.${a.ext}`)}
+      />
+    {/each}
+    {#if stance || alsoIn.length || meta.via || meta.edited}
+      <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+        {#if stance}
+          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+        {/if}
+        {#each alsoIn as t (t.id)}
+          <Badge
+            variant="outline"
+            class="h-4 max-w-40 cursor-default rounded-sm px-1 hover:bg-muted"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onjump(t.id);
+            }}><span class="truncate">{t.title}</span></Badge
+          >
+        {/each}
+        {#if meta.via}<span class="italic">via {meta.via}</span>{/if}
+        {#if meta.edited && !threadRow}<span>edited</span>{/if}
+      </div>
+    {/if}
+  </div>
+</div>

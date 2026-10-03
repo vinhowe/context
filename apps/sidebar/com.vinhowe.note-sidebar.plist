@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.vinhowe.note-sidebar</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/user/dev/note-agent/apps/sidebar/run-sidebar.sh</string>
+  </array>
+  <!-- Prototype: started by redeploy (launchctl kickstart), not at login. Flip RunAtLoad
+       to true once it should always be there. -->
+  <key>RunAtLoad</key>
+  <false/>
+  <!-- Restart only after a crash (a normal quit or launchctl kickstart exits cleanly). -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/tmp/sidebar.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/sidebar.log</string>
+</dict>
+</plist>

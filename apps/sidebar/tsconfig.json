@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "$lib/*": ["./src/renderer/src/lib/*"],
+      "$shared/*": ["./src/shared/*"]
+    },
+    "allowJs": true,
+    "checkJs": false,
+    "declaration": false,
+    "noEmit": true
+  },
+  "include": ["src", "electron.vite.config.ts", "svelte.config.js"]
+}

@@ -1,0 +1,51 @@
+// The outline's undo/redo: a linear stack of actions for this session. Each step keeps the
+// batch it appended and that batch's inverse (computed before it applied). Undo appends the
+// inverse; redo appends the inverse's inverse. Nothing in the log is ever removed or rewritten.
+import { inverseOf, isUndoable } from "$shared/undo";
+import type { Draft } from "$shared/model";
+import { store } from "./store.svelte";
+
+interface Step {
+  label: string;
+  applied: Draft[];
+  inverse: Draft[] | null;
+}
+
+const LIMIT = 500;
+const undoStack: Step[] = [];
+const redoStack: Step[] = [];
+
+function push(stack: Step[], step: Step): void {
+  stack.push(step);
+  if (stack.length > LIMIT) stack.shift();
+}
+
+/** Append an action, remembering how to take it back. */
+export async function perform(label: string, drafts: Draft[]): Promise<string[]> {
+  const inverse = isUndoable(drafts) ? inverseOf(drafts, store.model) : [];
+  const ids = await store.append(drafts);
+  if (isUndoable(drafts)) {
+    push(undoStack, { label, applied: drafts, inverse });
+    redoStack.length = 0;
+  }
+  return ids;
+}
+
+/** Record an action something else already appended (e.g. a capture made by the main process). */
+export function record(label: string, applied: Draft[], inverse: Draft[]): void {
+  push(undoStack, { label, applied, inverse });
+  redoStack.length = 0;
+}
+
+async function step(from: Step[], to: Step[]): Promise<{ label: string } | { blocked: string } | null> {
+  const s = from.pop();
+  if (!s) return null;
+  if (!s.inverse) return { blocked: s.label };
+  const back = inverseOf(s.inverse, store.model);
+  await store.append(s.inverse);
+  push(to, { label: s.label, applied: s.inverse, inverse: back });
+  return { label: s.label };
+}
+
+export const undo = () => step(undoStack, redoStack);
+export const redo = () => step(redoStack, undoStack);

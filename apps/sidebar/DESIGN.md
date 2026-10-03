@@ -1,0 +1,312 @@
+# Threads sidebar: design and motivation
+
+Start here if you're new to this part of the repo. This document covers the threads system:
+- the pinned macOS sidebar in `apps/sidebar`;
+- the sync hub in `hub/`;
+- a phone app, which is designed but not yet built.
+
+[README.md](README.md) covers the mechanics: keys, files, the dev loop. This document covers why
+the system is shaped the way it is.
+
+It is a separate system from the older overlay (`apps/overlay` + `server/`). The overlay is
+described in the top-level `DESIGN.md` and `docs/threads.md`. Despite the shared word "threads",
+those documents describe a different model. The two systems run side by side and share nothing
+at runtime.
+
+---
+
+## 1. What it's for
+
+The user wanted something that is "almost but not" a journal, notes app, to-do list, calendar or
+time tracker, built from very few primitives. Its job is to **provide emotional context when it's
+needed**: when you come back to something, you recover both *what* you were doing and *why* you
+cared.
+
+The original brief asked for:
+
+- **Threads.** A thread is a continuity of a desire or a regret. Threads are cheap to start and
+  easy to step into and out of.
+- **Stance.** The brief starts from the hot–cold empathy gap: the self that's fired up about
+  something (5) and the self that's skeptical or exhausted (1) can't feel each other's view. The
+  system should carry messages between them, so you spend most of your time around 3–4, able to
+  see both.
+- **A universal inbox.** It takes anything: thoughts, recipes, shopping lists, writing. The
+  structure must never become something you fight.
+- **Dependencies and planning.** "I'm uneasy about job apps because I need the framing the blog
+  outline would give me, so do a bounded outline first." Pick threads in the morning, review in
+  the evening.
+- **Tiered capture.** Fleeting thoughts get caught (a scribble, a photo) and firmed up soon after.
+  There has to be a habit of processing them, or trust in the system collapses.
+- **Misalignment.** Revenge scrolling is an example. The antidote is probably moving toward
+  alignment rather than blocking vices.
+
+### First principles (agreed in design)
+
+1. **The cost of an interruption is getting back in.** The core job is cheap re-entry: what you
+   were doing, and why.
+2. **You're several people over time.** The 5 knows why something matters; the 1 knows what it
+   costs. The system is a channel between them.
+3. **Unease comes from loops with no plan, not from unfinished work** (Masicampo & Baumeister).
+   "Not now, revisit Friday" counts as a plan.
+4. **Structure has to pay for itself by bringing things back.** The aim is "accessible", not
+   "organized". Organizing that never resurfaces anything is a tax you'll stop paying.
+5. **It has to survive a week of neglect.** Queues need caps, old captures fade gracefully, and
+   getting back in is easy.
+
+## 2. The model
+
+### Three layers, kept to very different sizes
+
+| Layer | Size | Why |
+|---|---|---|
+| Concepts you have to understand | tiny: entry, thread, stance, open, focus | Overlapping concepts force a choice at every capture. Task vs. note vs. project vs. tag is the failure this avoids. |
+| Event vocabulary (facts in the log) | allowed to grow | A new fact type is cheap, as long as it really is a fact. |
+| Projections (views, stacks, visits) | unlimited | Derived, disposable, rebuilt by replaying the log. |
+
+### Everything is an entry
+
+- **A thread is an entry** that has entries filed into it, or that was opened as a pursuit, or
+  that was focused. Nobody declares a type; it emerges from use.
+- **Title and notes:** a thread's first line is its title, and the rest is its notes.
+- **Promotion and collapse are free.** A capture you keep adding to becomes a thread. A resolved
+  thread collapses to a line.
+
+### `in` is loose, many-to-many, and cheap
+
+- **Many-to-many:** an entry, or a thread, can be in any number of threads.
+- **Not a tree:** there's no primary parent and no "child wins" rule. Filing into many threads is
+  encouraged, and associating things should feel low-cost.
+- **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
+  reversible merge, which can be explored separately if it's ever needed.
+- **Root view:** the zoomed-out "All threads" view is organized by attention, not structure. It
+  lists every unfinished thread, most recently focused first, plus entries filed nowhere ("No
+  thread").
+
+### Stance (1–5)
+
+- **It lives on the filing**, the entry *as filed in a particular thread*, not on the entry
+  itself. A bridge entry can be a 5 toward the blog and a 2 toward job apps; that gap is the
+  tangle.
+- **The first stance is kept as felt.** Later changes are recorded as readings
+  (`restance`). Nothing is overwritten.
+- **It decides what to show you; it isn't a mood log.** At 1–2 you should see your 5-self's
+  reasons; at 4–5, your 1-self's costs. This routing is designed but not built yet.
+- **Only you write stance.** Agents and extensions never do.
+
+### Open and resolved
+
+- **`open` turns a thread into a pursuit.** A pursuit resolves as `done` or `let_go` ("let go,
+  because…" matters for reviving it later).
+- **Containers are never opened.** Groceries, recipes, people and filing-only threads therefore
+  never nag you or show up as something to resume.
+
+### Focus belongs to the person
+
+- **`focus` and `unfocus` record which thread you're in.** A focus from any device moves *you*.
+- **Viewing and being in are different.** With focus tracking on, going to a thread records a
+  focus. With it off, browsing only changes the view, and `t` records a focus by hand.
+- **Tracking is itself an event** (`track`), so it's on or off on every device at once.
+- **Visits** (spans of time in a thread) are derived from focus events and shown in that thread's
+  log ("Focused for 38m, then Exercise").
+- **Away rule.** After 30+ minutes idle, asleep or locked, or with the app not running (detected
+  by a heartbeat), you leave the thread, stamped with when you actually went away. A machine
+  sitting idle only ends a focus that started on *that* machine.
+
+### No hidden state
+
+The user's principle, applied repeatedly:
+- **Anything that changes behavior should be readable somewhere.** That's why focus visits
+  appear in the log, why tracking is an event rather than a local setting, and why sync status
+  sits in the mode line.
+- **When something is derived, the facts behind it are still recorded.**
+
+### Event log rules
+
+- **One append-only JSONL log per device is the source of truth.** Everything else is rebuilt
+  from it.
+- **Envelope:** every event is `{ id, type, v, at, actor, device, data }`. Ids are ULID-shaped,
+  and ids made within one millisecond count up.
+- **Naming:** event names are present tense (`create`, `file`, `focus`).
+- **Readers are tolerant.** They skip unknown types and dangling references, so old clients
+  survive new logs.
+- **Log facts, derive interpretations.**
+  - A focus is a fact; a "session" is an interpretation, so sessions are never stored.
+  - Nothing derived goes into an event.
+  - Events never carry free text other than the text of the entry they create or edit.
+- **Never reuse a type for a new meaning.** Add a new type instead. Under-recording is the one
+  mistake no migration can fix.
+- **Undo appends the inverse facts.** `inverseOf(batch, model)` in `src/shared/undo.ts` computes
+  them, and history is a linear stack, not vim's undo tree. Navigation (`focus`, `unfocus`,
+  `track`) isn't undoable.
+
+**Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`.
+
+**Designed, not built yet:**
+- `settle`: leave the raw queue without filing.
+- `schedule` / `reschedule`: a `when` produces *occurrences*, which are windows with optional
+  opens and due times. Recurrence uses RRULE. Occurrences are computed, keyed by
+  `(entry, original start)`, and never stored.
+- `gate`: an "after X" precondition.
+- `commit` / `uncommit` / `decline`: day planning. A commit with no occurrence key is a standing
+  commitment.
+- Excerpts: an entry that quotes a span of another entry.
+- `file(…, at: occurrence)`: notes addressed to one day's instance.
+
+### Sync (per device, through a hub)
+
+- **Every device keeps its full log** and syncs it through `hub/` on neutron
+  (`ws://neutron:9330/sync`).
+- **The hub stores without interpreting.** It holds events in arrival order and hands out
+  everything after a sequence number. It never interprets events, so the vocabulary can grow
+  without touching it.
+- **Devices push their own events until the hub acknowledges them.** What's still waiting is in
+  `sync.json` and survives restarts.
+- **Offline is normal.** Writes wait, and reconnecting retries with backoff, immediately on wake.
+- **One order everywhere.** Every device applies events by `at`, then `device`, then the order
+  that device made them in (`src/shared/timeline.ts`). An event that arrives late triggers a
+  replay of the projection, so every device converges. Later facts win: the latest focus, the
+  latest edit.
+- **Screenshots travel with their entries**, stored by sha256 on the hub.
+- **Test data stays local.** With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is set
+  too.
+
+## 3. The desktop surface
+
+### The sidebar is part of the screen, not a window you manage
+
+- **Pinned:** it owns a strip at one screen edge. A native Accessibility module (`native/wm.m`)
+  keeps every other app's windows out of the strip:
+  - shrink a window if what's left is a sensible size, otherwise slide it out;
+  - wait until the mouse is released, so it never fights a drag;
+  - put windows back on unpin.
+- **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
+  cycling.
+- **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
+  gets out of the way and comes back when that Space is gone. ⌥Space still brings it up over the
+  fullscreen app.
+- **`H` hides it entirely** and stops window management. ⌥Space brings it back.
+- **Keyboard:** ⌥Space is the one global trigger, and it lands in the entry box. ⇧Esc hands the
+  keyboard back to the app you came from, without the sidebar blinking.
+
+### Vim-first, and text-first without being monospace
+
+- **The outline is always in normal mode.** j/k move, folds work like vim, and you edit in place
+  (`i`/`a`/`e`).
+- **Every editing surface is CodeMirror 6 with vim.**
+- **Moving between threads works like switching apps:**
+  - ⌥Tab: a stack in focus order;
+  - Space: a fuzzy finder;
+  - ⌃6: the previous thread;
+  - `-`: back;
+  - `_`: up to a thread this one is in;
+  - `F`: change which threads this one is in;
+  - `N`: a new thread inside this one.
+- **Filing:** `f` files an entry into another thread too, `m` moves it, `dd` removes it from this
+  thread, and `D` deletes it.
+- **While writing:** `#` in the entry box picks extra threads or a stance.
+- **Full key list:** see the README.
+
+### Visual conventions (user preferences; keep them)
+
+- **Components:** shadcn-svelte "mira" preset, neutral palette, following the system light/dark
+  theme.
+- **Type:** compact (`text-xs/relaxed`), in a proportional font (Inter).
+- **Icons:** Lucide only, never Unicode symbols.
+- **Keys:** shown as Kbd chips.
+- **Never use the centered dot "·"** anywhere in the UI. Separate items with chips, pills,
+  spacing or commas.
+- **Counts** sit in a small rounded pill.
+- **Long entries** are capped with a fade and expand in place.
+
+## 4. Architecture map
+
+```
+apps/sidebar/
+  native/wm.m             Accessibility window manager, panel behavior, fullscreen-Space check (N-API)
+  src/shared/             runs in main and the renderer (and the tests)
+    model.ts              event types, Model projection (entries, filings, mru/current, visits, tracking)
+    timeline.ts           canonical ordering, replay when an event arrives late
+    undo.ts               inverseOf / isUndoable
+    ids.ts, fuzzy.ts
+  src/main/               Electron main
+    index.ts              window, layout/pinning, shortcuts, summon/yield, away rule, fullscreen, IPC
+    store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
+    sync.ts               SyncClient: push/ack, pull by seq, assets, backoff, status
+    wm.ts, capture.ts, diag.ts
+  src/preload/index.ts    the window.sidebar API
+  src/renderer/src/       Svelte 5 (runes)
+    App.svelte            the whole UI state machine: outline rows, keys, pickers, overlays, mode line
+    lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
+    lib/actions.ts        every write goes through here (undoable ones via history.perform)
+    lib/Entry, Editor, Switcher, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+hub/src/hub.ts            the sync hub (WS /sync + HTTP /events, /assets, /health)
+ops/note-hub.service      systemd user unit on neutron
+scripts/redeploy-sidebar.sh, scripts/sidebar-diag.sh
+```
+
+- **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
+  read `store.rev`. Always reach the model through `store.model`, never a cached reference: it's
+  replaced wholesale on replay.
+- **Diagnostics are ambient.**
+  - Errors from main, the renderer and native crashes are appended to
+    `~/Library/Logs/note-sidebar/errors.jsonl` on photon.
+  - A Claude Code hook (`.claude/settings.local.json` → `scripts/sidebar-diag.sh`) puts anything
+    new into the agent's context on every prompt.
+  - It also reports when the hub service is down, or when the hub has logged errors.
+
+## 5. Machines and dev loop
+
+- **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status note-hub`;
+  data in `~/.local/share/note-hub/`).
+- **photon:** the user's macOS 26 laptop (arm64), where the app runs.
+  - Data lives in `~/Library/Application Support/note-sidebar/`.
+  - The launchd label is `com.vinhowe.note-sidebar`, and its log is `/tmp/sidebar.log`.
+  - CDP listens on 9334.
+- **Network:** both machines are on Tailscale, as `neutron` and `photon`.
+- **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
+  build if needed, the bundle build, a launchd restart, then takes a screenshot.
+- **Drive the UI:** `node tools/cdp.mjs 9334 eval|keys|type|shot …`, run on photon.
+- **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
+- **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
+  in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
+- **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
+  real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
+  `npx tsc -p .` in `hub/`.
+- **Working conventions with this user:**
+  - Commit only when asked.
+  - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user
+    is on it, without asking.
+  - Check real behavior on photon before calling something done.
+
+## 6. Status
+
+**Built:** capture into threads (with stance, extra threads, screen capture), the outline with
+folds and in-place editing, thread switching, `in` association, focus tracking with visits in
+the log, undo, idle and away handling, the pinned strip, panel behavior, fullscreen handling,
+sync with the hub, and diagnostics.
+
+**Next, as designed:**
+- the day view: commits, suggestions, pursuits by focus, calendar for context;
+- schedules and occurrences;
+- the raw queue with fading and settle;
+- stance-routed re-entry;
+- the phone app (capture first; focus and tracking are already shared).
+
+**Deliberately punted:**
+- Activity tracking (website, app and phone usage measured against focus). It was discussed as
+  evidence that would sit inside focus visits, never as entries. The user wants a workflow first.
+
+**Known issues / open questions:**
+- An "An object could not be cloned" error appeared once at startup. It hasn't recurred and
+  hasn't been root-caused; it's likely a non-cloneable value crossing IPC.
+- **Fullscreen return timing:**
+  - Coming back from fullscreen still needs confirming with a real exit (green button, ⌃⌘F).
+    When the attribute was set remotely, macOS took about 10 seconds to switch Spaces.
+  - Apps that cover the screen without their own fullscreen Space aren't detected.
+- **The hub has no authentication.** It listens on all interfaces, like the overlay's server on
+  9310.
+- **Clock skew:** ordering uses each device's clock, so a badly skewed clock can win or lose
+  "latest".
+- **Noisy visits:** brief focus visits (seconds long, from browsing with tracking on) clutter
+  thread logs. Quick returns within 2 minutes merge, but a filter for very short visits may be
+  needed.

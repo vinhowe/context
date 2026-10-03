@@ -1,0 +1,131 @@
+# sidebar (desktop prototype)
+
+A pinned, vim-first threads sidebar. Separate from `apps/overlay` (own name, data, launchd label,
+CDP port) so both run side by side. For why it's shaped this way, read [DESIGN.md](DESIGN.md) first.
+
+## Model
+
+One append-only log, `events.jsonl`, in `~/Library/Application Support/note-sidebar/`. Override
+the location with `SIDEBAR_DATA`. Everything else is a projection of that log
+(`src/shared/model.ts`), which main and the renderer each replay.
+
+- **Events** are present tense: `create edit file unfile restance open resolve focus unfocus
+  delete restore track`.
+  - Each carries `{id, type, v, at, actor, device, data}`.
+  - Readers skip anything they don't recognize.
+- **Threads.** A thread is an entry that has entries filed into it, or that was opened or
+  focused.
+  - Its first line is the title and the rest is its notes.
+  - The focus stack (most recently used first) comes from `focus` events.
+- **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
+- **Focus is the person's**, not the device's: a focus from any device moves you, and focus
+  tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
+
+## Sync
+
+Every device keeps its own full log and syncs it through the hub on neutron (`hub/`, systemd
+unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
+
+- This device's events are pushed until the hub acknowledges them; the ones still waiting are
+  listed in `sync.json` next to the log, and survive restarts. Offline works: they wait.
+- Everything else comes down, is added to the local log, and updates the window like any
+  other event. Images travel with the entries that use them.
+- Every device applies events in one order (time, then device, then the order made), so one
+  arriving late replays the projection and all devices end up showing the same thing
+  (`src/shared/timeline.ts`).
+- `SIDEBAR_HUB` points elsewhere. With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is
+  set too, so test data never reaches the real hub.
+- The mode line shows a cloud: dim when synced, with a count while sending, amber when offline.
+
+## Window management (`native/wm.m`)
+
+While pinned, the sidebar owns a strip at one edge of the work area. Every other app's standard
+windows are kept out of it using the Accessibility API:
+
+- **Shrink or slide.** A window overlapping the strip is shrunk. If shrinking would squash it, or
+  the app refuses the size, it slides out whole instead.
+- **Drags.** Enforcement waits for mouse-up, so drags and resizes are never fought mid-gesture.
+- **Restore.** Unpinning (or quitting / SIGTERM) restores the windows it moved, unless you've
+  moved them since.
+- **Permission.** Requires Accessibility for Electron. Without it the sidebar still works; it just
+  can't move other windows (the mode line shows `AX off`).
+
+## Keys
+
+Press `?` in the sidebar for the full list.
+
+### Global
+
+| Key | Action |
+|---|---|
+| ⌥Space | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
+| ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
+| ⌥Tab | switch thread: hold ⌥, release to go |
+| ⌥S | capture a screen region into the current thread |
+| ⌥P | pin / unpin |
+| ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. ⌥Space also brings it back. (In the sidebar: `H` or `:hide`.) |
+
+### In the sidebar
+
+The log is an outline. Threads inside the one you're viewing are folds you can open in place.
+
+| Keys | Action |
+|---|---|
+| `Space` or `;` | find or create a thread |
+| `⌃6` | previous thread |
+| `N` | new thread inside this one (also `:sub name`) |
+| `-` | back to where you were (repeat to keep going back; with nothing left, All threads) |
+| `_` | up to a thread this one is in (if it's in several, pick one; if none, All threads) |
+| `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
+| `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view; the chip names the thread you're still in. Writing always goes into what's on screen. |
+| `t` | record by hand that you're in the thread on screen (at All threads: in no thread) |
+| `q` | leave the thread: the view becomes All threads (every unfinished thread, most recent first, then entries in no thread) |
+| `j` `k` `gg` `G` | move |
+| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row |
+| `za` `zR` `zM` | toggle fold / open all visible / close all |
+| | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
+| `↵` | go into a thread row; on an entry, append to it |
+| `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes |
+| `e` | edit in normal mode |
+| `o` | write a new entry |
+| `b` | edit the thread's notes |
+| `s` | capture into this thread |
+| `f` | also file into another thread |
+| `dd` | remove from the thread it's shown under |
+| `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
+| `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
+| `1`–`5` | set stance |
+| `:` | command line: `:e`, `:rename`, `:done`, `:letgo`, `:pin`, `:side`, `:width` |
+
+### Editing (CodeMirror + vim)
+
+| Keys | Action |
+|---|---|
+| ⌘↵ or `:w` | save |
+| `Esc` | insert → normal → back to the outline |
+| `j` / `k` past the first or last line | save and carry on in the next / previous entry |
+| `:q!` | discard |
+| `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. |
+| `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. |
+| ⌘T | the full finder, to file into any thread |
+
+There's one relation, "in", and it's loose: a thread in another shows up there as a fold you can
+open, and nothing else changes. No tree, no hiding, no silent re-filing: an entry goes exactly
+where you file it, and a thread can be in any number of others.
+
+After 30+ minutes idle, asleep or locked, you're no longer in a thread (an `unfocus` stamped with
+when you left).
+
+## Dev loop
+
+```bash
+pnpm --filter @note-agent/sidebar test   # model tests (vitest)
+./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, relaunch, screenshot
+```
+
+On photon:
+
+- `node tools/cdp.mjs 9334 shot|eval|keys|type …` drives the renderer.
+- The app runs under launchd (`com.vinhowe.note-sidebar`), so macOS attributes permissions to the
+  app rather than to ssh.
+- It logs to `/tmp/sidebar.log`.
