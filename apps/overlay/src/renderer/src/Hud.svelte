@@ -5,11 +5,12 @@
   // (and asks main to hide the window) when no thread is live.
   import { onMount } from "svelte";
   import type { ThreadsState, Thread } from "@note-agent/shared";
+  import { track } from "$lib/track";
 
   let ts = $state<ThreadsState>({ threads: [], current: null, day: "" });
   let now = $state(Date.now());
   let moveMode = $state(false);
-  let rootEl: HTMLDivElement;
+  let rootEl: HTMLDivElement | undefined;
 
   const current = $derived(ts.threads.find((t) => t.name === ts.current) ?? null);
   /** Ancestors of the current thread (nearest first), resolved among live threads. */
@@ -17,7 +18,8 @@
     const out: Thread[] = [];
     let p = current?.parent ?? null;
     while (p && out.length < 3) {
-      const t = ts.threads.find((x) => x.name.toLowerCase() === p!.toLowerCase());
+      const want = p.toLowerCase();
+      const t = ts.threads.find((x) => x.name.toLowerCase() === want);
       if (!t) break;
       out.push(t);
       p = t.parent;
@@ -31,7 +33,7 @@
   const waitIn = (t: Thread): string => {
     if (!t.wait?.until) return "";
     const mins = Math.ceil((Date.parse(t.wait.until) - now) / 60_000);
-    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? (mins % 60) + "m" : ""}`;
+    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
   };
   const dot = (t: Thread) => (t.status === "waiting" ? "◔" : t.status === "parked" ? "○" : "●");
   const dotClass = (t: Thread) =>
@@ -57,9 +59,7 @@
   });
 
   $effect(() => {
-    ts.threads.length;
-    ts.current;
-    moveMode;
+    track(ts.threads.length, ts.current, moveMode);
     report();
   });
 </script>

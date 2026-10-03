@@ -4,11 +4,11 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
-import { readFileSync, writeFileSync } from "node:fs";
-import type { NoteTarget, RunRecord } from "@note-agent/shared";
+import type { NoteTarget, RunRecord, ServerMessage } from "@note-agent/shared";
 import { ServerConnection } from "./server-connection.js";
 import { startWidgetServer } from "./widget-server.js";
 import { VAULT_NAME, todayFile } from "./config.js";
+import { loadHudPrefs, writeHudPrefs } from "./hud-prefs.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -132,9 +132,9 @@ function createOverlay(): BrowserWindow {
   });
 
   if (process.env.ELECTRON_RENDERER_URL) {
-    win.loadURL(process.env.ELECTRON_RENDERER_URL);
+    void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
-    win.loadFile(join(__dirname, "../renderer/index.html"));
+    void win.loadFile(join(__dirname, "../renderer/index.html"));
   }
 
   // Tell the renderer the current connection state as soon as it's ready.
@@ -155,7 +155,7 @@ function positionOverlay(win: BrowserWindow): void {
   );
 }
 
-function showOverlay(): void {
+function showOverlay(): BrowserWindow {
   // Recreate if never made or destroyed (e.g. the user closed it with Cmd+W).
   if (!overlay || overlay.isDestroyed()) overlay = createOverlay();
   // Home position on every fresh summon: a drag holds only while the overlay stays
@@ -175,30 +175,27 @@ function showOverlay(): void {
     overlay.show();
     overlay.focus();
   }
+  return overlay;
 }
 
 /** Summon a fresh compose (⌃⌥Space) — a new session on next submit. */
 function showCompose(): void {
-  showOverlay();
-  overlay!.webContents.send("show-compose");
+  showOverlay().webContents.send("show-compose");
 }
 
 /** Summon focused on a specific session (notification click). */
 function showSession(runId: string): void {
-  showOverlay();
-  overlay!.webContents.send("focus-session", runId);
+  showOverlay().webContents.send("focus-session", runId);
 }
 
 /** Summon straight into thread mode (⌥.) — the bar opens with `>` typed (docs/threads.md). */
 function showThreads(): void {
-  showOverlay();
-  overlay!.webContents.send("show-threads");
+  showOverlay().webContents.send("show-threads");
 }
 
 /** Summon hosting a vault widget (Alt+W) in a sandboxed iframe. */
 function showWidget(appName: string): void {
-  showOverlay();
-  overlay!.webContents.send("show-widget", appName);
+  showOverlay().webContents.send("show-widget", appName);
 }
 
 function hideOverlay(): void {
@@ -217,23 +214,11 @@ let hud: BrowserWindow | null = null;
 let hudEnabled = true;
 let hudEmpty = true; // renderer reports "no live threads" → keep the pane hidden
 let hudMove = false;
-const hudPrefsPath = () => join(app.getPath("userData"), "hud.json");
 
-function loadHudPrefs(): { x?: number; y?: number; enabled?: boolean } {
-  try {
-    return JSON.parse(readFileSync(hudPrefsPath(), "utf8"));
-  } catch {
-    return {};
-  }
-}
 function saveHudPrefs(): void {
   if (!hud || hud.isDestroyed()) return;
   const [x, y] = hud.getPosition();
-  try {
-    writeFileSync(hudPrefsPath(), JSON.stringify({ x, y, enabled: hudEnabled }), "utf8");
-  } catch {
-    /* best effort */
-  }
+  writeHudPrefs({ x, y, enabled: hudEnabled });
 }
 const hudWanted = () => hudEnabled && !hudEmpty;
 
@@ -270,9 +255,9 @@ function createHud(): BrowserWindow {
   }
   win.on("moved", saveHudPrefs);
   if (process.env.ELECTRON_RENDERER_URL) {
-    win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#hud`);
+    void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#hud`);
   } else {
-    win.loadFile(join(__dirname, "../renderer/index.html"), { hash: "hud" });
+    void win.loadFile(join(__dirname, "../renderer/index.html"), { hash: "hud" });
   }
   return win;
 }
@@ -368,7 +353,7 @@ async function resolveVaultPath(): Promise<string | null> {
     const cfgPath = join(homedir(), "Library", "Application Support", "obsidian", "obsidian.json");
     const cfg = JSON.parse(await readFile(cfgPath, "utf8")) as { vaults?: Record<string, { path?: string }> };
     for (const v of Object.values(cfg.vaults ?? {})) {
-      if (v.path && v.path.split("/").pop() === VAULT_NAME) {
+      if (v.path?.split("/").pop() === VAULT_NAME) {
         cachedVaultPath = v.path;
         return v.path;
       }
@@ -425,6 +410,11 @@ async function moveNoteAndOpen(msg: { from: string; to: string }): Promise<void>
 
 // ---- notifications ------------------------------------------------------
 
+/** The server messages main acts on itself; every message is also forwarded to the renderers. */
+const MAIN_TYPES = ["run.started", "run.event", "run.updated", "run.error", "open_note", "daily.ready", "move_note", "notify"] as const;
+type MainMessage = Extract<ServerMessage, { type: (typeof MAIN_TYPES)[number] }>;
+const isMainMessage = (msg: ServerMessage): msg is MainMessage => (MAIN_TYPES as readonly string[]).includes(msg.type);
+
 let activeNotification: Notification | null = null;
 const runStatus = new Map<string, string>();
 const runInfo = new Map<string, { note: string; request: string; edited: boolean }>();
@@ -457,7 +447,7 @@ function notify(opts: NotifyOpts): void {
   if (runId) {
     n.on("click", () => showSession(runId));
     n.on("reply", (_e, text) => {
-      if (text?.trim()) server.send({ type: "followUp", runId, text });
+      if (text.trim()) server.send({ type: "followUp", runId, text });
     });
     n.on("action", (_e, index) => {
       if (index === 0) server.send({ type: "revert", runId });
@@ -498,13 +488,37 @@ function doneBody(run: RunRecord): string {
   return summary ? `${stat} · ${summary}` : stat;
 }
 
+/** Spec-authored message (e.g. a reminder) — always delivered. Native reply field +
+ *  the SUGGEST replies as action buttons; click opens the full session. */
+function notifyMessage(msg: Extract<ServerMessage, { type: "notify" }>): void {
+  if (!Notification.isSupported()) return;
+  const suggestions = msg.suggestions ?? [];
+  const n = new Notification({
+    title: "note-agent",
+    body: msg.body,
+    hasReply: true,
+    replyPlaceholder: "Reply…",
+    actions: suggestions.map((text) => ({ type: "button", text })),
+  });
+  // If the notify names a note, clicking opens it in Obsidian; else the session.
+  n.on("click", () => (msg.open ? void openNote({ path: msg.open }) : showSession(msg.runId)));
+  n.on("reply", (_e, text) => {
+    if (text.trim()) server.send({ type: "followUp", runId: msg.runId, text });
+  });
+  n.on("action", (_e, index) => {
+    const text = suggestions[index];
+    if (text) server.send({ type: "followUp", runId: msg.runId, text });
+  });
+  n.show();
+}
+
 // ---- ipc ----------------------------------------------------------------
 
 ipcMain.on("overlay:resize", (_e, height: number) => {
   if (!overlay) return;
   const h = Math.max(OVERLAY_MIN_HEIGHT, Math.ceil(height));
-  const [w] = overlay.getSize();
-  overlay.setSize(w!, h);
+  const [w = OVERLAY_WIDTH] = overlay.getSize();
+  overlay.setSize(w, h);
 });
 
 ipcMain.on("overlay:hide", () => hideOverlay());
@@ -521,8 +535,8 @@ ipcMain.on("hud:resize", (_e, height: number, empty: boolean) => {
 ipcMain.on("drag:start", () => {
   if (!cursor || !overlay || overlay.isDestroyed()) return;
   const c = screen.getCursorScreenPoint();
-  const [wx, wy] = overlay.getPosition();
-  dragOffset = { x: c.x - wx!, y: c.y - wy! };
+  const [wx = 0, wy = 0] = overlay.getPosition();
+  dragOffset = { x: c.x - wx, y: c.y - wy };
   dragging = true;
   cursor.hide();
 });
@@ -591,12 +605,13 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.whenReady().then(() => {
+  void app.whenReady().then(() => {
     if (process.platform === "darwin") app.setActivationPolicy("accessory");
     // Force the dark vibrancy variant so the pill reads on light backgrounds.
     nativeTheme.themeSource = "dark";
 
     server.on((msg) => {
+      if (!isMainMessage(msg)) return;
       switch (msg.type) {
         case "run.started": {
           runStatus.set(msg.run.id, "running");
@@ -648,33 +663,13 @@ if (!gotLock) {
         case "move_note":
           void moveNoteAndOpen(msg);
           break;
-        case "notify": {
-          // Spec-authored message (e.g. a reminder) — always delivered. Native reply field +
-          // the SUGGEST replies as action buttons; click opens the full session.
-          if (Notification.isSupported()) {
-            const suggestions = msg.suggestions ?? [];
-            const n = new Notification({
-              title: "note-agent",
-              body: msg.body,
-              hasReply: true,
-              replyPlaceholder: "Reply…",
-              actions: suggestions.map((text) => ({ type: "button", text })),
-            });
-            // If the notify names a note, clicking opens it in Obsidian; else the session.
-            n.on("click", () => (msg.open ? void openNote({ path: msg.open }) : showSession(msg.runId)));
-            n.on("reply", (_e, text) => {
-              if (text?.trim()) server.send({ type: "followUp", runId: msg.runId, text });
-            });
-            n.on("action", (_e, index) => {
-              const text = suggestions[index];
-              if (text) server.send({ type: "followUp", runId: msg.runId, text });
-            });
-            n.show();
-          }
+        case "notify":
+          notifyMessage(msg);
           break;
-        }
       }
-      // Forward everything to any open renderer windows.
+    });
+    // Forward everything to any open renderer windows (after the handling above: listeners run in order).
+    server.on((msg) => {
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send("server:message", msg);
     });
     server.onStatus((connected) => {
@@ -728,7 +723,9 @@ if (!gotLock) {
   });
 
   // Overlay app: no windows in dock; don't quit on all-closed.
-  app.on("window-all-closed", () => {});
+  app.on("window-all-closed", () => {
+    /* listening at all is what keeps Electron from quitting */
+  });
 }
 
 function basename(p: string): string {

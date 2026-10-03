@@ -1,7 +1,7 @@
 import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { vim, getCM, Vim } from "@replit/codemirror-vim";
+import { vim, getCM, Vim, type CodeMirrorV } from "@replit/codemirror-vim";
 
 // CM's internal DOM is styled via its own theme API (not Tailwind classes).
 // Berkeley Mono lives here — the only monospace surface in the app.
@@ -113,12 +113,9 @@ export function setDoc(view: EditorView, text: string): void {
 /** Put vim into insert mode (used on open and after each summon). */
 export function enterInsert(view: EditorView): void {
   const cm = getCM(view);
-  if (cm && (Vim as any).getVimGlobalState) {
-    // No-op guard; below is the actual mode switch.
-  }
   if (cm) {
     try {
-      (Vim as any).exitVisualMode?.(cm, false);
+      Vim.exitVisualMode(cm as CodeMirrorV, false);
     } catch {
       /* ignore */
     }

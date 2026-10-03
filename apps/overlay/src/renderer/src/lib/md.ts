@@ -5,7 +5,7 @@ marked.setOptions({ gfm: true, breaks: true });
 
 /** Render agent markdown to sanitized HTML for {@html}. */
 export function renderMarkdown(text: string): string {
-  const html = marked.parse(text ?? "", { async: false });
+  const html = marked.parse(text, { async: false });
   return DOMPurify.sanitize(html);
 }
 

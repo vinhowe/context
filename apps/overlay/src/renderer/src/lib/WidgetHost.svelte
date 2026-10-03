@@ -11,8 +11,13 @@
   // - refreshes are held while the SDK reports a pointer gesture in flight
   // - puts carry {sha, row} the surface last saw; the server refuses same-row conflicts
   //   (hand edits win) and the dropped click is explained by the edge pulse + new truth
-  let { app = "time-block", serverUrl = "http://127.0.0.1:4477" }: { app?: string; serverUrl?: string } =
+  const { app = "time-block", serverUrl = "http://127.0.0.1:4477" }: { app?: string; serverUrl?: string } =
     $props();
+
+  /** What a widget frame posts up (packages/widget-sdk). Untrusted: every field is checked. */
+  interface WidgetMessage { type?: unknown; active?: unknown; row?: unknown }
+  const idOf = (row: unknown): unknown =>
+    typeof row === "object" && row !== null ? (row as { id?: unknown }).id : undefined;
 
   let iframe: HTMLIFrameElement | undefined = $state();
   let rows = $state<Record<string, unknown>[]>([]);
@@ -54,9 +59,9 @@
     apply(await window.noteAgent.widgetGet(app), true);
   }
 
-  async function onMessage(e: MessageEvent) {
-    if (!iframe || e.source !== iframe.contentWindow) return; // only our widget frame
-    const m = e.data ?? {};
+  function onMessage(e: MessageEvent<WidgetMessage | null | undefined>) {
+    if (e.source !== iframe?.contentWindow) return; // only our widget frame
+    const m: WidgetMessage = e.data ?? {};
     if (m.type === "ready") {
       push(); // serve whatever we have; load() also pushes when it returns
     } else if (m.type === "gesture") {
@@ -66,15 +71,19 @@
         void refresh();
       }
     } else if (m.type === "put_row") {
-      // Attach what this surface last saw: note version + that row's prior state.
-      const baseRow = rows.find((r) => (r as any).id === (m.row as any)?.id) ?? null;
-      const r = await window.noteAgent.widgetPut(app, m.row, {
-        sha: sha ?? "",
-        row: $state.snapshot(baseRow as any),
-      });
-      // conflict: the same row moved under us — the click was dropped; show truth + pulse.
-      apply(r, !!r?.conflict);
+      void putRow(m.row);
     }
+  }
+
+  async function putRow(row: unknown) {
+    // Attach what this surface last saw: note version + that row's prior state.
+    const baseRow = rows.find((r) => r.id === idOf(row)) ?? null;
+    const r = await window.noteAgent.widgetPut(app, row, {
+      sha: sha ?? "",
+      row: $state.snapshot(baseRow),
+    });
+    // conflict: the same row moved under us — the click was dropped; show truth + pulse.
+    apply(r, !!r.conflict);
   }
 
   onMount(() => {

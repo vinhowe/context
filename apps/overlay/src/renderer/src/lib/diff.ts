@@ -1,4 +1,6 @@
-export type DiffLine = { type: "add" | "del" | "meta" | "ctx"; text: string };
+export interface DiffLine { type: "add" | "del" | "meta" | "ctx"; text: string }
+
+const isBlankContext = (line: DiffLine | undefined) => line?.type === "ctx" && line.text === "";
 
 /** Parse a unified patch into typed lines, dropping file/index headers. */
 export function parseDiff(patch: string): DiffLine[] {
@@ -17,8 +19,6 @@ export function parseDiff(patch: string): DiffLine[] {
     else if (line.startsWith("-")) out.push({ type: "del", text: line.slice(1) });
     else out.push({ type: "ctx", text: line.startsWith(" ") ? line.slice(1) : line });
   }
-  while (out.length && out[out.length - 1]!.type === "ctx" && out[out.length - 1]!.text === "") {
-    out.pop();
-  }
+  while (isBlankContext(out[out.length - 1])) out.pop();
   return out;
 }

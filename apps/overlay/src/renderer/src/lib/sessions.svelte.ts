@@ -1,5 +1,10 @@
 import type { RunRecord, ServerMessage } from "@note-agent/shared";
 
+/** The server messages that carry run state; the rest belong to other parts of the overlay. */
+const RUN_TYPES = ["runs.list", "run.started", "run.event", "run.updated", "run.error"] as const;
+type RunMessage = Extract<ServerMessage, { type: (typeof RUN_TYPES)[number] }>;
+const isRunMessage = (msg: ServerMessage): msg is RunMessage => (RUN_TYPES as readonly string[]).includes(msg.type);
+
 /** Reactive store of sessions (runs), fed by the main-process server stream. */
 export class SessionStore {
   runs = $state<Record<string, RunRecord>>({});
@@ -13,18 +18,14 @@ export class SessionStore {
   }
 
   apply(msg: ServerMessage): void {
+    if (!isRunMessage(msg)) return;
     switch (msg.type) {
       case "runs.list":
         for (const r of msg.runs) this.upsert(r);
         break;
       case "run.started":
         this.upsert(msg.run);
-        // Adopt only the run *I* just submitted — a scheduled run firing at the same
-        // moment must not steal the fresh-compose slot.
-        if (this.pendingNew && msg.run.initiator === "user") {
-          this.activeId = msg.run.id;
-          this.pendingNew = false;
-        }
+        this.adopt(msg.run);
         break;
       case "run.event": {
         const r = this.runs[msg.runId];
@@ -43,6 +44,14 @@ export class SessionStore {
         break;
       }
     }
+  }
+
+  /** Adopt only the run *I* just submitted — a scheduled run firing at the same
+   *  moment must not steal the fresh-compose slot. */
+  private adopt(run: RunRecord): void {
+    if (!this.pendingNew || run.initiator !== "user") return;
+    this.activeId = run.id;
+    this.pendingNew = false;
   }
 
   private upsert(run: RunRecord): void {

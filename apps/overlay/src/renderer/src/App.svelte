@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { EditorView } from "@codemirror/view";
+  import { type EditorView } from "@codemirror/view";
   import { createEditor, enterInsert, setDoc } from "$lib/editor";
   import { fuzzyScore, type ThreadsState, type Thread, type ThreadOp } from "@note-agent/shared";
   import { SessionStore } from "$lib/sessions.svelte";
@@ -8,7 +8,9 @@
   import { summarizeCommand } from "$lib/tools";
   import { renderMarkdown, proseClass } from "$lib/md";
   import WidgetHost from "$lib/WidgetHost.svelte";
+  import Kbd from "$lib/Kbd.svelte";
   import { installScrollDrag } from "$lib/scrollDrag";
+  import { track } from "$lib/track";
 
   // Actions are structured tool calls now; agent prose is already clean.
   const cleanAgent = (t: string) => t.trim();
@@ -55,7 +57,7 @@
       .map((x) => x.t);
   });
   $effect(() => {
-    paletteItems.length;
+    track(paletteItems.length);
     paletteSel = 0;
   });
 
@@ -115,7 +117,7 @@
   const waitIn = (t: Thread): string => {
     if (!t.wait?.until) return "";
     const mins = Math.ceil((Date.parse(t.wait.until) - now) / 60_000);
-    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? mins % 60 + "m" : ""}`;
+    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
   };
   const statusDot = (t: Thread): string => (t.status === "waiting" ? "◔" : t.status === "parked" ? "○" : "●");
   const threadWhen = (t: Thread): string => {
@@ -220,6 +222,13 @@
     if (view) enterInsert(view);
   }
 
+  function onChange() {
+    if (!view) return;
+    isEmpty = view.state.doc.length === 0;
+    docText = view.state.doc.toString();
+    reportHeight();
+  }
+
   function clearEditor() {
     view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
     isEmpty = true;
@@ -286,11 +295,7 @@
     view = createEditor(editorEl, {
       onSubmit: submit,
       onClose: () => window.noteAgent.hide(),
-      onChange: () => {
-        isEmpty = view!.state.doc.length === 0;
-        docText = view!.state.doc.toString();
-        reportHeight();
-      },
+      onChange,
       onEnter,
       onArrow,
       onHistoryPrev: () => scrub(1),
@@ -356,16 +361,18 @@
 
   // Grow/scroll as the active transcript or the offline queue changes.
   $effect(() => {
-    active?.events.length;
-    active?.status;
-    visibleQueued.length;
-    slots.length;
-    slots.filter((s) => s.done).length;
-    settleFiles.length;
-    threadMode;
-    paletteItems.length;
-    threadError;
-    threadsState.current;
+    track(
+      active?.events.length,
+      active?.status,
+      visibleQueued.length,
+      slots.length,
+      slots.filter((s) => s.done).length,
+      settleFiles.length,
+      threadMode,
+      paletteItems.length,
+      threadError,
+      threadsState.current,
+    );
     reportHeight();
     scrollBottom();
   });
@@ -380,17 +387,6 @@
           ? "text-neutral-600"
           : "text-neutral-400";
 </script>
-
-<!-- One shortcut-hint style everywhere: a compact bordered key, tiny radius, no decoration. -->
-{#snippet kbd(label: string, dim = false)}
-  <kbd
-    class="inline-block rounded-[3px] border px-[5px] py-px font-sans text-[11px] leading-[14px] {dim
-      ? 'border-white/10 text-neutral-600'
-      : 'border-white/15 text-neutral-400'}"
-  >
-    {label}
-  </kbd>
-{/snippet}
 
 <!-- Tint fills the whole window (covers any rounding gap); inner shell is measured for sizing. -->
 <!-- Two-finger scroll (or a mouse drag) anywhere that isn't content moves the pill — see
@@ -424,6 +420,7 @@
           <div class="mb-1 mt-3 font-medium text-neutral-100">{e.text}</div>
         {:else if e.kind === "agent_message"}
           {#if cleanAgent(e.text ?? "")}
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown ($lib/md) -->
             <div class="mb-1 text-neutral-300 {proseClass}">{@html renderMarkdown(cleanAgent(e.text ?? ""))}</div>
           {/if}
         {:else if e.kind === "command"}
@@ -440,7 +437,7 @@
           </div>
         {:else if e.kind === "diff"}
           <div class="my-1.5 overflow-hidden rounded-md border border-white/10">
-            {#each parseDiff(e.text ?? "") as dl}
+            {#each parseDiff(e.text ?? "") as dl, j (j)}
               <div class="whitespace-pre-wrap px-2 py-px text-[12px] leading-snug {diffClass(dl.type)}">{dl.text}</div>
             {/each}
           </div>
@@ -449,9 +446,9 @@
             <div class="text-[14px] text-neutral-100">{e.text}</div>
             {#if e.suggestions?.length}
               <div class="mt-2 flex flex-wrap gap-2">
-                {#each e.suggestions as s}
+                {#each e.suggestions as s, j (j)}
                   <button
-                    onclick={() => active && window.noteAgent.followUp(active.id, s)}
+                    onclick={() => window.noteAgent.followUp(active.id, s)}
                     class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 no-drag"
                   >
                     {s}
@@ -493,7 +490,7 @@
           {/if}
           <div class="mt-2 flex items-center gap-3">
             <button
-              onclick={() => window.noteAgent.confirmAction(active!.id)}
+              onclick={() => window.noteAgent.confirmAction(active.id)}
               class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white no-drag"
             >
               {active.pendingAction.kind === "move_note"
@@ -503,7 +500,7 @@
                   : "Create & open"}
             </button>
             <span class="flex items-center gap-1.5 text-[11px] text-neutral-500">
-              {@render kbd("⌘⏎")} confirm <span class="ml-1">or type to adjust</span>
+              <Kbd label="⌘⏎" /> confirm <span class="ml-1">or type to adjust</span>
             </span>
           </div>
         </div>
@@ -538,13 +535,13 @@
               <span class="text-neutral-300">{currentThread.name}</span>
               {#if currentThread.wait}<span>· ~{currentThread.wait.what}{waitIn(currentThread) ? ` (${waitIn(currentThread)})` : ""}</span>{/if}
               {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
-              <span class="ml-1">{@render kbd(">", true)}</span>
+              <span class="ml-1"><Kbd label=">" dim /></span>
             </span>
           {:else}
             <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
-              {@render kbd("⌘⏎")} {active ? "reply" : "send"}
-              <span class="ml-1.5">{@render kbd("⌘↑")}</span> history
-              <span class="ml-1.5">{@render kbd("⇧⎋")}</span> close
+              <Kbd label="⌘⏎" /> {active ? "reply" : "send"}
+              <span class="ml-1.5"><Kbd label="⌘↑" /></span> history
+              <span class="ml-1.5"><Kbd label="⇧⎋" /></span> close
             </span>
           {/if}
         </div>
@@ -589,12 +586,12 @@
         {/if}
       {/if}
       <div class="mt-1.5 flex items-center gap-2 text-[11px] text-neutral-600">
-        <span>{@render kbd("~", true)} wait</span>
-        <span>{@render kbd("+", true)} new</span>
-        <span>{@render kbd("@", true)} go</span>
-        <span>{@render kbd("x", true)} done</span>
-        <span>{@render kbd("z", true)} park</span>
-        <span class="ml-auto">{@render kbd("⏎", true)} {threadBusy ? "…" : "send"}</span>
+        <span><Kbd label="~" dim /> wait</span>
+        <span><Kbd label="+" dim /> new</span>
+        <span><Kbd label="@" dim /> go</span>
+        <span><Kbd label="x" dim /> done</span>
+        <span><Kbd label="z" dim /> park</span>
+        <span class="ml-auto"><Kbd label="⏎" dim /> {threadBusy ? "…" : "send"}</span>
       </div>
     </div>
   {/if}
@@ -603,13 +600,13 @@
     <div class="border-t border-white/10 px-4 py-2 no-drag">
       <div class="mb-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
         proposed
-        <span class="ml-2">{@render kbd("⌘n", true)}</span> add
-        <span class="ml-1.5">{@render kbd("⌘⇧n", true)}</span> skip
+        <span class="ml-2"><Kbd label="⌘n" dim /></span> add
+        <span class="ml-1.5"><Kbd label="⌘⇧n" dim /></span> skip
       </div>
       {#each slots as s, i (s.id)}
         <div class="flex items-center gap-2 py-0.5 text-[13px] {s.done ? 'text-neutral-600' : 'text-neutral-300'}">
           <span class="w-9 shrink-0 tabular-nums {s.done === 'applied' ? 'text-emerald-400/90' : ''}">
-            {#if s.done === "applied"}✓{:else if s.done === "declined"}–{:else}{@render kbd(`⌘${i + 1}`)}{/if}
+            {#if s.done === "applied"}✓{:else if s.done === "declined"}–{:else}<Kbd label={`⌘${i + 1}`} />{/if}
           </span>
           <span class="min-w-0 flex-1 truncate">{s.intent}</span>
           <span class="shrink-0 text-[11px] text-neutral-700">{s.source}</span>
@@ -647,7 +644,7 @@
       {#if settleAdded}<span class="text-emerald-400/80">+{settleAdded}</span>{/if}
       {#if settleRemoved}<span class="text-red-400/80">−{settleRemoved}</span>{/if}
       <span class="ml-1">processing {settleIn}</span>
-      <span class="ml-2">{@render kbd("⌘P", true)}</span> now
+      <span class="ml-2"><Kbd label="⌘P" dim /></span> now
     </div>
   {/if}
   </div>
