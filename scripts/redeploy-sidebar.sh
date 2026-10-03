@@ -7,8 +7,8 @@ REMOTE=photon
 ROOT=/home/user/dev/note-agent
 rsync -az --exclude node_modules --exclude out --exclude native/build \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml \
-  server/package.json hub/package.json packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/cdp.ts \
+  server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   pnpm install --frozen-lockfile --prefer-offline >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \
   cd apps/sidebar && N=native/build/Release/wm.node && \
@@ -23,6 +23,6 @@ ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   : > /tmp/sidebar.log; \
   launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar; \
   for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1; \
-  node tools/cdp.mjs 9334 shot /tmp/sidebar-shot.png 2>&1; \
+  node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1; \
   echo ===LOG===; tail -12 /tmp/sidebar.log"'
 scp -q "$REMOTE":/tmp/sidebar-shot.png /tmp/sidebar-shot.png && echo "screenshot -> /tmp/sidebar-shot.png"

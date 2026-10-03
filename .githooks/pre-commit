@@ -1,0 +1,4 @@
+#!/bin/sh
+# Complexity and size limits on what's being committed (scripts/check-size.ts): only what's new
+# or worse than HEAD fails. Runs in well under a second.
+exec node scripts/check-size.ts --staged

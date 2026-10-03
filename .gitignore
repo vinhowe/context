@@ -7,6 +7,8 @@ dist/
 out/
 build/
 *.tsbuildinfo
+# Vite writes these next to a config while loading it; never source
+*.timestamp-*.mjs
 /apps/overlay/release/
 
 # Local runtime state (run records, note baselines) — never commit
@@ -21,4 +23,6 @@ build/
 *.swo
 .idea/
 .vscode/
-.claude/
+# Claude Code: local state stays out; the shared project settings (hooks) are committed.
+.claude/*
+!.claude/settings.json

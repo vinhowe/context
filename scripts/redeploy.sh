@@ -20,7 +20,7 @@ rsync -az --delete /home/user/dev/note-agent/packages/widget-host/dist/ "$REMOTE
 # when nothing changed; both machines run pnpm 10). Python is pinned to Homebrew's —
 # photon's /usr/local Python 3.7 can't parse gyp.
 # Every workspace member's manifest must match the lockfile, or the frozen install refuses.
-( cd /home/user/dev/note-agent && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml \
+( cd /home/user/dev/note-agent && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/cdp.ts \
   server/package.json hub/package.json packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   pnpm install --frozen-lockfile --prefer-offline >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \
@@ -36,7 +36,7 @@ ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent/apps/overlay && \
     pkill -f \"Electron .\" 2>/dev/null; sleep 1; \
     NOTE_AGENT_DEBUG=1 NOTE_AGENT_DEBUG_PORT=9333 nohup pnpm exec electron . >/tmp/overlay.log 2>&1 & \
   fi; \
-  sleep 7; node tools/shot.mjs 9333 /tmp/overlay-shot.png 2>&1; \
+  sleep 7; node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9333 shot /tmp/overlay-shot.png 2>&1; \
   echo ===MAIN_LOG===; tail -8 /tmp/overlay.log"'
 scp "$REMOTE":/tmp/overlay-shot.png /tmp/overlay-shot.png
 echo "screenshot -> /tmp/overlay-shot.png"

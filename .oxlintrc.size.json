@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off", "suspicious": "off", "pedantic": "off", "perf": "off", "style": "off", "restriction": "off", "nursery": "off" },
+  "rules": {
+    "complexity": ["error", 10],
+    "max-lines-per-function": ["error", { "max": 60, "skipBlankLines": true, "skipComments": true, "IIFEs": true }],
+    "max-depth": ["error", 4],
+    "max-params": ["error", 4]
+  },
+  "overrides": [
+    { "files": ["**/*.test.ts"], "rules": { "max-lines-per-function": "off" } }
+  ]
+}
