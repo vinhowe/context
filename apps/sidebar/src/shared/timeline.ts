@@ -35,10 +35,11 @@ export class Timeline {
       this.byId.set(e.id, e);
       added.push(e);
     }
-    if (!added.length) return { added, rebuilt: false };
     added.sort(compareEvents); // stable: same-device ties keep their order
+    const first = added[0];
+    if (!first) return { added, rebuilt: false };
     const last = this.events[this.events.length - 1];
-    if (!last || compareEvents(added[0]!, last) >= 0) {
+    if (!last || compareEvents(first, last) >= 0) {
       for (const e of added) {
         this.events.push(e);
         this.model.apply(e);

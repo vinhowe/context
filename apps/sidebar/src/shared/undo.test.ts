@@ -6,7 +6,7 @@ import { newId } from "./ids";
 let clock = Date.parse("2026-10-03T09:00:00Z");
 const stamp = (d: Draft): Ev => {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d } as Ev;
+  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 };
 const apply = (m: Model, batch: Draft[]) => batch.forEach((d) => m.apply(stamp(d)));
 
@@ -14,7 +14,7 @@ const apply = (m: Model, batch: Draft[]) => batch.forEach((d) => m.apply(stamp(d
 function snapshot(m: Model) {
   const live = [...m.entries.values()].filter((e) => !e.deleted);
   return {
-    roots: m.roots().map((e) => e.id),
+    threads: m.threads().map((e) => e.id).sort(), // which, not their order: focus isn't undone
     unfiled: m.unfiled().map((e) => e.id),
     entries: live
       .map((e) => ({
@@ -79,6 +79,16 @@ describe("inverseOf", () => {
   it("rename a thread", () => roundTrip([{ type: "edit", data: { entry: "R", text: "Research, renamed" } }]));
   it("file into another thread", () => roundTrip([{ type: "file", data: { entry: "e1", thread: "C" } }]));
   it("unfile keeps the felt stance on the way back", () => roundTrip([{ type: "unfile", data: { entry: "e1", thread: "R" } }]));
+  it("unfile keeps a later reading too, after the felt stance", () => {
+    const m = base();
+    apply(m, [{ type: "restance", data: { entry: "e1", thread: "R", stance: 4 } }]);
+    const before = snapshot(m);
+    const inv = inverseOf([{ type: "unfile", data: { entry: "e1", thread: "R" } }], m);
+    apply(m, [{ type: "unfile", data: { entry: "e1", thread: "R" } }]);
+    apply(m, inv ?? []);
+    expect(snapshot(m)).toEqual(before);
+    expect(m.get("e1")?.filings.get("R")).toMatchObject({ felt: 2, read: 4 });
+  });
   it("move to another thread, stance and all", () =>
     roundTrip([
       { type: "file", data: { entry: "e1", thread: "C", stance: 2 } },
@@ -92,9 +102,9 @@ describe("inverseOf", () => {
     const inv = inverseOf([{ type: "delete", data: { entry: "R" } }], m)!;
     apply(m, [{ type: "delete", data: { entry: "R" } }]);
     expect(m.current).toBeUndefined();
-    expect(m.roots().map((e) => e.id)).toEqual(["C"]); // its child surfaces rather than vanishing
+    expect(m.threads().map((e) => e.id)).toEqual(["C"]); // its child stays rather than vanishing
     apply(m, inv);
-    expect(m.roots().map((e) => e.id)).toEqual(["R"]);
+    expect(m.threads().map((e) => e.id).sort()).toEqual(["C", "R"]);
   });
 
   it("navigation alone isn't something to undo; opening a plain entry has no inverse", () => {

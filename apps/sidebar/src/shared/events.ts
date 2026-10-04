@@ -1,0 +1,64 @@
+// The kernel's vocabulary: the facts the log records. (The projection: model.ts.)
+//
+// Everything is an entry. A thread is just an entry that other entries are filed into (or that
+// you've opened as a pursuit, or focused). Its title is the first line of its text; the rest is
+// its body. Events never carry prose beyond the text of the entry they create or edit.
+//
+// Readers tolerate the unexpected: unknown event types and events naming unknown entries are
+// skipped, never fatal, so older clients survive newer logs.
+
+export type Id = string;
+export type Stance = 1 | 2 | 3 | 4 | 5;
+export type Outcome = "done" | "let_go";
+
+export interface Attachment {
+  kind: "image";
+  /** sha256 of the bytes; the file lives in the asset store as `<sha>.<ext>`. */
+  sha: string;
+  ext: string;
+  width?: number;
+  height?: number;
+}
+
+/** Event payloads, keyed by type. Names are present tense. */
+export interface EventData {
+  create: { entry: Id; text: string; attachments?: Attachment[] };
+  edit: { entry: Id; text: string };
+  file: { entry: Id; thread: Id; stance?: Stance };
+  unfile: { entry: Id; thread: Id };
+  restance: { entry: Id; thread: Id; stance: Stance | null };
+  open: { entry: Id };
+  resolve: { entry: Id; outcome: Outcome };
+  /** Standard tier: which thread you're in. Sessions and the MRU stack derive from these.
+   *  Focus is the person's, not the device's: a focus from any device moves you. */
+  focus: { thread: Id };
+  /** Leaving a thread without entering another: you're in no thread until the next focus.
+   *  `reason: "idle"` when the machine sat idle/asleep/locked; `since` is when you actually left. */
+  unfocus: { thread: Id; reason?: "idle"; since?: string };
+  /** Take an entry out of every view (its facts stay in the log); `restore` brings it back.
+   *  This is how creating something is undone. */
+  delete: { entry: Id };
+  restore: { entry: Id };
+  /** Focus tracking on/off, for every device: on, going to a thread records a focus; off, it
+   *  only changes what that device shows. */
+  track: { on: boolean };
+}
+
+export type EventType = keyof EventData;
+
+export interface Envelope<K extends EventType = EventType> {
+  id: string;
+  type: K;
+  /** Schema version of this event's payload. */
+  v: 1;
+  /** When it was recorded (ISO-8601). */
+  at: string;
+  /** Who wrote it: "you", or an extension/agent name. */
+  actor: string;
+  device: string;
+  data: EventData[K];
+}
+
+export type Ev = { [K in EventType]: Envelope<K> }[EventType];
+/** What clients submit; the log stamps id/v/at/actor/device. */
+export type Draft = { [K in EventType]: { type: K; data: EventData[K] } }[EventType];

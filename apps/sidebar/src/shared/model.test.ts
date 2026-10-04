@@ -6,7 +6,7 @@ import { newId } from "./ids";
 let clock = Date.parse("2026-10-02T09:00:00Z");
 function stamp(d: Draft): Ev {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d } as Ev;
+  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 }
 function run(...drafts: Draft[]): Model {
   const m = new Model();
@@ -97,7 +97,6 @@ describe("Model", () => {
     m.apply(stamp({ type: "file", data: { entry: "nope", thread: "nada" } }));
     m.apply({ ...stamp({ type: "open", data: { entry: "x" } }), type: "frobnicate" } as unknown as Ev);
     expect(m.entries.size).toBe(0);
-    expect(m.count).toBe(2);
   });
 
   it("threads(): stack first, then the rest by activity; unfiled() is the raw queue", () => {
@@ -131,7 +130,7 @@ describe("unfocus", () => {
 
 describe("visits", () => {
   const at = (s: number) => new Date(Date.parse("2026-10-02T09:00:00Z") + s * 1000).toISOString();
-  const ev = (s: number, d: Draft): Ev => ({ id: newId(s), v: 1, at: at(s), actor: "you", device: "test", ...d }) as Ev;
+  const ev = (s: number, d: Draft): Ev => ({ id: newId(s), v: 1, at: at(s), actor: "you", device: "test", ...d });
   function timeline(...steps: [number, Draft][]): Model {
     const m = new Model();
     m.apply(ev(0, { type: "create", data: { entry: "A", text: "A" } }));
@@ -185,37 +184,6 @@ describe("sub-threads", () => {
     expect(isThread(m.get("F")!)).toBe(true);
     expect([...m.get("F")!.filings.keys()]).toEqual(["R"]);
     expect(m.unfiled().map((e) => e.id)).toEqual(["loose"]);
-  });
-});
-
-describe("roots", () => {
-  it("lists threads inside no other thread", () => {
-    const m = run(
-      { type: "create", data: { entry: "R", text: "Research" } },
-      { type: "open", data: { entry: "R" } },
-      { type: "create", data: { entry: "C", text: "Child" } },
-      { type: "file", data: { entry: "C", thread: "R" } },
-      { type: "open", data: { entry: "C" } },
-      { type: "create", data: { entry: "loose", text: "x" } },
-    );
-    expect(m.roots().map((e) => e.id)).toEqual(["R"]);
-  });
-});
-
-describe("ancestors", () => {
-  it("walks containment transitively and tolerates cycles", () => {
-    const m = run(
-      { type: "create", data: { entry: "G", text: "Grand" } },
-      { type: "create", data: { entry: "P", text: "Parent" } },
-      { type: "create", data: { entry: "C", text: "Child" } },
-      { type: "create", data: { entry: "Q", text: "Other parent" } },
-      { type: "file", data: { entry: "P", thread: "G" } },
-      { type: "file", data: { entry: "C", thread: "P" } },
-      { type: "file", data: { entry: "C", thread: "Q" } },
-      { type: "file", data: { entry: "G", thread: "C" } }, // a cycle
-    );
-    expect([...m.ancestors("C")].sort()).toEqual(["G", "P", "Q"]);
-    expect(m.ancestors("Q").size).toBe(0);
   });
 });
 

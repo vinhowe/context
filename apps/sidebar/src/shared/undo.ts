@@ -4,87 +4,88 @@
 // drafts that would put things back. Undo appends the inverse; redo appends the inverse of that
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
-// Navigation (focus / unfocus) is not undone, the way vim's undo leaves your cursor alone.
-import { stanceIn, type Draft, type Id, type Model } from "./model";
+// Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
+import { stanceIn, type Draft, type EventType, type Id, type Model } from "./model";
+
+interface Context {
+  model: Model;
+  /** Created in this same batch: everything else about it is covered by deleting it. */
+  isNew: (id: Id) => boolean;
+}
+
+type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
+/** The drafts that reverse one draft, or null when it can't be reversed. */
+type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
+
+const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track"]);
+const nothing = (): Draft[] => [];
+
+const INVERT: { [K in EventType]: Inverter<K> } = {
+  create: ({ data }) => [{ type: "delete", data: { entry: data.entry } }],
+  edit: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry)) return [];
+    const e = model.get(data.entry);
+    return e ? [{ type: "edit", data: { entry: e.id, text: e.text } }] : null;
+  },
+  file: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry) || isNew(data.thread)) return [];
+    const e = model.get(data.entry);
+    if (!e) return null;
+    return e.filings.has(data.thread) ? [] : [{ type: "unfile", data: { entry: e.id, thread: data.thread } }];
+  },
+  unfile: ({ data }, { model }) => {
+    const f = model.get(data.entry)?.filings.get(data.thread);
+    if (!f) return []; // wasn't filed: nothing to put back
+    const back: Draft[] = [{ type: "file", data: { entry: data.entry, thread: f.thread, ...(f.felt ? { stance: f.felt } : {}) } }];
+    if (f.read !== undefined) back.push({ type: "restance", data: { entry: data.entry, thread: f.thread, stance: f.read } });
+    return back;
+  },
+  restance: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry)) return [];
+    const e = model.get(data.entry);
+    if (!e?.filings.has(data.thread)) return [];
+    return [{ type: "restance", data: { entry: e.id, thread: data.thread, stance: stanceIn(e, data.thread) ?? null } }];
+  },
+  open: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry)) return [];
+    const e = model.get(data.entry);
+    // There's no fact for "back to not a pursuit", so opening a plain entry can't be undone.
+    if (!e || e.state === "none") return null;
+    return e.state === "resolved" ? [{ type: "resolve", data: { entry: e.id, outcome: e.outcome ?? "done" } }] : [];
+  },
+  resolve: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry)) return [];
+    const e = model.get(data.entry);
+    if (e?.state === "open") return [{ type: "open", data: { entry: e.id } }];
+    if (e?.state === "resolved" && e.outcome) return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome } }];
+    return null;
+  },
+  delete: ({ data }, { model }) => {
+    const e = model.get(data.entry);
+    return e && !e.deleted ? [{ type: "restore", data: { entry: e.id } }] : [];
+  },
+  restore: ({ data }, { model }) => (model.get(data.entry)?.deleted ? [{ type: "delete", data: { entry: data.entry } }] : []),
+  focus: nothing,
+  unfocus: nothing,
+  track: nothing,
+};
 
 /** null: some part of the batch can't be reversed, so the batch as a whole isn't undoable. */
 export function inverseOf(batch: Draft[], model: Model): Draft[] | null {
-  // Everything about an entry created in this batch is covered by deleting it.
-  const created = new Set(batch.filter((d) => d.type === "create").map((d) => d.data.entry));
-  const isNew = (id: Id) => created.has(id);
-  const out: Draft[] = [];
-
+  const created = new Set(batch.flatMap((d) => (d.type === "create" ? [d.data.entry] : [])));
+  const ctx: Context = { model, isNew: (id) => created.has(id) };
+  const groups: Draft[][] = [];
   for (const d of batch) {
-    switch (d.type) {
-      case "create":
-        out.push({ type: "delete", data: { entry: d.data.entry } });
-        break;
-      case "edit": {
-        if (isNew(d.data.entry)) break;
-        const e = model.get(d.data.entry);
-        if (!e) return null;
-        out.push({ type: "edit", data: { entry: e.id, text: e.text } });
-        break;
-      }
-      case "file": {
-        if (isNew(d.data.entry) || isNew(d.data.thread)) break;
-        const e = model.get(d.data.entry);
-        if (!e) return null;
-        if (!e.filings.has(d.data.thread)) out.push({ type: "unfile", data: { entry: e.id, thread: d.data.thread } });
-        break;
-      }
-      case "unfile": {
-        const e = model.get(d.data.entry);
-        const f = e?.filings.get(d.data.thread);
-        if (!e || !f) break; // wasn't filed: nothing to put back
-        out.push({ type: "file", data: { entry: e.id, thread: f.thread, ...(f.felt ? { stance: f.felt } : {}) } });
-        if (f.read !== undefined) out.push({ type: "restance", data: { entry: e.id, thread: f.thread, stance: f.read } });
-        break;
-      }
-      case "restance": {
-        if (isNew(d.data.entry)) break;
-        const e = model.get(d.data.entry);
-        if (!e?.filings.has(d.data.thread)) break;
-        out.push({ type: "restance", data: { entry: e.id, thread: d.data.thread, stance: stanceIn(e, d.data.thread) ?? null } });
-        break;
-      }
-      case "open": {
-        if (isNew(d.data.entry)) break;
-        const e = model.get(d.data.entry);
-        if (!e) return null;
-        if (e.state === "resolved") out.push({ type: "resolve", data: { entry: e.id, outcome: e.outcome ?? "done" } });
-        else if (e.state === "none") return null; // there's no fact for "back to not a pursuit"
-        break;
-      }
-      case "resolve": {
-        if (isNew(d.data.entry)) break;
-        const e = model.get(d.data.entry);
-        if (!e) return null;
-        if (e.state === "open") out.push({ type: "open", data: { entry: e.id } });
-        else if (e.state === "resolved" && e.outcome) out.push({ type: "resolve", data: { entry: e.id, outcome: e.outcome } });
-        else return null;
-        break;
-      }
-      case "delete": {
-        const e = model.get(d.data.entry);
-        if (e && !e.deleted) out.push({ type: "restore", data: { entry: e.id } });
-        break;
-      }
-      case "restore": {
-        const e = model.get(d.data.entry);
-        if (e?.deleted) out.push({ type: "delete", data: { entry: e.id } });
-        break;
-      }
-      case "focus":
-      case "unfocus":
-      case "track":
-        break; // navigation
-    }
+    const invert = INVERT[d.type] as (d: Draft, ctx: Context) => Draft[] | null;
+    const back = invert(d, ctx);
+    if (!back) return null;
+    groups.push(back);
   }
-  return out.reverse();
+  // Undo in reverse order, each draft's own reversal kept in its order (re-file, then re-read).
+  return groups.reverse().flat();
 }
 
 /** Does this batch change anything undo cares about (i.e. more than navigation)? */
 export function isUndoable(batch: Draft[]): boolean {
-  return batch.some((d) => d.type !== "focus" && d.type !== "unfocus" && d.type !== "track");
+  return batch.some((d) => !NAVIGATION.has(d.type));
 }
