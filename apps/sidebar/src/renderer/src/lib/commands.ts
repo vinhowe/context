@@ -101,7 +101,7 @@ const COMMANDS: Command[] = [
   { names: ["delete"], run: onCurrent(deleteThread) },
   { names: ["rename"], run: onCurrent(rename) },
   { names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },
-  { names: ["done"], run: mark((id) => act.resolve(id, "done"), "Done") },
+  { names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
   { names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
   { names: ["hide"], run: () => setLayout({ hidden: true }) },
   { names: ["pin", "unpin"], run: (_arg, name) => setLayout({ pinned: name === "pin" }) },

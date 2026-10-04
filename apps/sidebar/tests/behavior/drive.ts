@@ -7,7 +7,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { STEPS, type Action } from "./steps.ts";
+import { STEPS, type Action } from "./script.ts";
+import "./steps.ts";
+import "./days.ts"; // the rest of the script, after steps.ts
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */

@@ -80,6 +80,16 @@ describe("Today's outline", () => {
     expect(arrivalKey([])).toBeNull();
   });
 
+  it("passes over Also (a record, not something to do), unless a day is only a record", () => {
+    const also: [Section, string[]][] = [
+      ["also", ["a"]],
+      ["suggested", ["b"]],
+      ["unfiled", ["c"]],
+    ];
+    expect(arrivalKey(rowsOf(m, also))).toBe("/b");
+    expect(arrivalKey(rowsOf(m, [["also", ["a", "b"]]]))).toBe("/a");
+  });
+
   it("puts day headings only among the entries in no thread", () => {
     const rows = rowsOf(m, [
       ["plan", ["a"]],

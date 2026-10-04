@@ -1,0 +1,104 @@
+// What Today shows for any day, worked out from the model: the day's lists (each entry once,
+// earlier sections winning), the sections the rows go in, and how each row about the day reads.
+// A day gone by is a record (its plan with outcomes, and what else got time); today and later
+// days are plans in the making, followed by everything else.
+import { aimText } from "$shared/aim";
+import { titleOf, type Entry, type Id, type Model } from "$shared/model";
+import {
+  carryOver,
+  planFor,
+  suggestions,
+  waitingUntil,
+  type Carried,
+  type DayItem,
+  type Suggestion,
+} from "$shared/plan";
+import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
+import type { Section, TopSection } from "./outline";
+import { alsoRow, carriedRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
+
+/** The day on screen, the day it is, and the time (open visits count up to it). */
+export interface DayAt {
+  day: string;
+  today: string;
+  now: number;
+}
+
+export type DayKind = "past" | "today" | "future";
+export const kindOf = (day: string, today: string): DayKind =>
+  day < today ? "past" : day > today ? "future" : "today";
+
+/** The day's lists. Carried over only on today; Also not on later days; Suggested not on days
+ *  gone by. */
+export interface DayParts {
+  carried: Carried[];
+  plan: DayItem[];
+  also: Also[];
+  suggested: Suggestion[];
+}
+
+export function dayParts(m: Model, { day, today, now }: DayAt): DayParts {
+  const kind = kindOf(day, today);
+  const carried = kind === "today" ? carryOver(m, day) : [];
+  const plan = planFor(m, day);
+  const taken = new Set([...carried, ...plan].map((i) => i.entry));
+  const also = kind === "future" ? [] : alsoOn(m, day, now).filter((a) => !taken.has(a.entry));
+  for (const a of also) taken.add(a.entry);
+  const suggested = kind === "past" ? [] : suggestions(m, day).filter((s) => !taken.has(s.entry));
+  return { carried, plan, also, suggested };
+}
+
+const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
+  items.map((i) => m.get(i.entry)).filter((e): e is Entry => !!e);
+
+interface Top {
+  sections: TopSection[];
+  /** How many in Threads and No thread are left out because they're waiting for a later day. */
+  waiting: Partial<Record<Section, number>>;
+}
+
+/** The day's sections; on today and later days, then the unfinished `threads` and the entries in
+ *  no thread, less what's shown above and what's waiting for a later day. */
+export function topSections(m: Model, parts: DayParts, { day, today }: DayAt, threads: Entry[]): Top {
+  const { carried, plan, also, suggested } = parts;
+  const sections: TopSection[] = [
+    { section: "carried", entries: entriesOf(m, carried) },
+    { section: "plan", entries: entriesOf(m, plan) },
+    { section: "also", entries: entriesOf(m, also) },
+    { section: "suggested", entries: entriesOf(m, suggested) },
+  ];
+  if (kindOf(day, today) === "past") return { sections, waiting: {} };
+  const shown = new Set([...carried, ...plan, ...also, ...suggested].map((i) => i.entry));
+  const later = (e: Entry) => waitingUntil(m, e.id, day) !== undefined;
+  const rest = threads.filter((e) => !shown.has(e.id));
+  const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
+  sections.push(
+    { section: "threads", entries: rest.filter((e) => !later(e)) },
+    { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
+  );
+  return { sections, waiting: { threads: rest.filter(later).length, unfiled: unfiled.filter(later).length } };
+}
+
+/** Under a row: that day's aim, and the latest thing written in it that day. */
+function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote"> {
+  const aim = aimText(m, entry, day);
+  const wrote = wroteOn(m, entry, day);
+  const last = wrote.at(-1);
+  return { ...(aim ? { aim } : {}), ...(last ? { wrote: { title: titleOf(last), more: wrote.length - 1 } } : {}) };
+}
+
+/** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
+ *  is about the day it was carried from: its aim and what was written then. */
+export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
+  const planned = (i: DayItem): RowPlan => {
+    const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
+    return day < today ? pastRow(i, spent, movedTo(m, i.entry, day), today) : plannedRow(i, spent);
+  };
+  const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
+  return new Map<Id, RowPlan>([
+    ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
+    ...parts.plan.map((i) => row(i.entry, planned(i))),
+    ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
+    ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, suggestedRow(s, today)]),
+  ]);
+}

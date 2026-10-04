@@ -1,7 +1,7 @@
 <script lang="ts">
   // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
-  // else), with time spent in the thread among its entries, day and section headings, and the
-  // in-place editor.
+  // else; a day gone by, its record), with time spent in the thread among its entries, day and
+  // section headings, and the in-place editor.
   import { tick, untrack } from "svelte";
   import { compose } from "./compose.svelte";
   import { cancelEdit, handoff, hasNeighbor, saveEdit } from "./edit";
@@ -19,16 +19,16 @@
   import Keys from "./Keys.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
 
-  // Follow the tail: switching threads selects the newest row (arriving at Today, the first row
-  // about the day, if any), and a new entry arriving while the newest was selected moves the
-  // selection along.
+  // Follow the tail: switching threads selects the newest row (arriving at Today, or at another
+  // day, the first row that asks for something, if any), and a new entry arriving while the
+  // newest was selected moves the selection along.
   let lastView: string | undefined;
   let prevLast: string | null = null;
   $effect(() => {
-    const at = view.current?.id ?? "";
+    const at = view.current?.id ?? `day:${view.looking ?? "today"}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
-      const arrive = at ? last : arrivalKey(outline.rows);
+      const arrive = view.current ? last : arrivalKey(outline.rows);
       if (at !== lastView) {
         lastView = at;
         outline.selectedKey = arrive;
@@ -96,6 +96,8 @@
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
       {#if view.current}
         <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>
+      {:else if view.kind === "past"}
+        <p>Nothing planned or tracked that day</p>
       {:else}
         <p>No threads yet.</p>
         <p><Keys keys="Space" /> find or create a thread</p>

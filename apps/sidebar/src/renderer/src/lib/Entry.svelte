@@ -1,7 +1,8 @@
 <script lang="ts">
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
   // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. At
-  // Today, a row about the day also shows how it's going: a circle, and details on the right.
+  // Today, a row about the day also shows how it's going: a circle (not for Also: nothing was
+  // planned), details on the right, and under the title the day's aim and what was written.
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
@@ -18,6 +19,7 @@
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
+  import DayLines from "./DayLines.svelte";
   import Keys from "./Keys.svelte";
 
   const {
@@ -195,7 +197,7 @@
           }}
           >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
         >
-        {#if plan}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
+        {#if plan && !plan.unplanned}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
         <button
           class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
           title="Enter to go in"
@@ -212,7 +214,7 @@
       </div>
     {:else if editor}
       {@render editor()}
-    {:else if plan}
+    {:else if plan && !plan.unplanned}
       <div class="flex items-start gap-1 {done ? 'text-muted-foreground' : ''}">
         <PlanIcon class="mt-1 size-3 shrink-0 text-muted-foreground" />
         <div class="min-w-0 flex-1">{@render prose()}</div>
@@ -220,6 +222,7 @@
     {:else}
       {@render prose()}
     {/if}
+    {#if plan && !editor}<DayLines {plan} />{/if}
     {#each meta.attachments as a (a.sha)}
       <img
         src="asset://{assetName(a)}"

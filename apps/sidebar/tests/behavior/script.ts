@@ -1,0 +1,48 @@
+// How the script is written: a step is a label and some actions, and these build the actions.
+// The steps themselves are in steps.ts, then days.ts (drive.ts loads them in that order). Rows are
+// found by what they say, not counted with j/k, so a step still acts on the row its label names
+// whatever sections sit above it; a row that isn't there fails the run rather than letting the
+// step act on another.
+
+export type Action = { key: string } | { type: string } | { js: string } | { click: string } | { wait: number };
+export interface Step {
+  label: string;
+  do: Action[];
+}
+
+export const STEPS: Step[] = [];
+export const S = (label: string, ...actions: (Action | Action[])[]) => STEPS.push({ label, do: actions.flat() });
+
+export const k = (...keys: string[]): Action[] => keys.map((key) => ({ key }));
+export const t = (type: string): Action => ({ type });
+export const js = (code: string): Action => ({ js: code });
+export const emit = (channel: string, payload: unknown): Action =>
+  js(`window.__test.emit(${JSON.stringify(channel)}, ${JSON.stringify(payload)})`);
+/** An entry written during the run, found by its text (its id is made at runtime). */
+export const written = (text: string): string =>
+  `window.__test.log.find((e) => e.type === "create" && e.data.text === ${JSON.stringify(text)})?.data.entry`;
+/** A keydown the browser itself would swallow (⌃R, ⌃6), dispatched straight to the focus. */
+export const kd = (key: string, code: string, mods: Record<string, boolean> = {}): Action =>
+  js(
+    `document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, code: ${JSON.stringify(code)}, bubbles: true, cancelable: true, ...${JSON.stringify(mods)} }))`,
+  );
+export const cmd = (line: string): Action[] => [...k(":"), t(line), ...k("Enter")];
+/** A fact from another device. */
+export const remote = (id: string, type: string, at: string, data: unknown): Action =>
+  emit("store:events", [{ id, type, v: 1, at, actor: "you", device: "other", data }]);
+
+/** The top-level row titled `title` (a thread's name, or an entry's first line), as code that
+ *  finds its element or throws. */
+const rowOf = (title: string): string =>
+  `([...document.querySelectorAll("main [data-row]")]
+    .filter((r) => r.dataset.row.split("/").length === 2)
+    .map((r) => r.querySelector("[data-entry]"))
+    .find((e) => e?.querySelector("button[title='Enter to go in'], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})
+    ?? (() => { throw new Error(${JSON.stringify(`no row “${title}”`)}); })())`;
+/** Select a row by its title, as a click does (the keyboard comes back to the outline). */
+export const row = (title: string): Action => js(`${rowOf(title)}.click()`);
+/** A thread row's chevron: open or fold it in place. */
+export const chevron = (title: string): Action => js(`${rowOf(title)}.querySelector("button").click()`);
+/** Double-click a thread row's title: go into it. */
+export const dblclick = (title: string): Action =>
+  js(`${rowOf(title)}.querySelector("button + button").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);

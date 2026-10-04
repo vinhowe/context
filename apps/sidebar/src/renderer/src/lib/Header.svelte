@@ -1,13 +1,12 @@
 <script lang="ts">
-  // Where you are: the thread's title and how today sees it (or Today, and how the day's going),
-  // focus tracking, the thread you're still in while looking elsewhere, the threads this one is
-  // in, the ⌥Tab stack behind you, and the thread's notes. Names wrap rather than clip.
+  // Where you are: the thread's title and how today sees it (or the day on screen, and how it's
+  // going), focus tracking, the thread you're still in while looking elsewhere, the threads this
+  // one is in, the ⌥Tab stack behind you, and the thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
-  import { dayStart } from "$shared/plan";
   import { editBody, cancelEdit, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
-  import { progress } from "./plantext";
+  import { dayTitle, progress } from "./plantext";
   import { outline } from "./selection.svelte";
   import { ui } from "./ui.svelte";
   import { switchTo, toggleTracking, view } from "./view.svelte";
@@ -18,11 +17,6 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
 
   const threadCount = $derived(view.topThreads.length);
-  /** "Sat Oct 3" */
-  const date = $derived.by(() => {
-    const d = dayStart(view.today);
-    return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  });
   const save = (text: string): void => void saveEdit(text);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
@@ -35,7 +29,7 @@
       <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">{view.head.title}</h1>
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
-          >{view.head.outcome === "done" ? "done" : "let go"}</span
+          >{view.head.outcome === "done" ? "finished" : "let go"}</span
         >
       {/if}
       {#if view.chip}
@@ -51,9 +45,10 @@
         >{outline.topCount}</span
       >
     {:else}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Today, {date}</h1>
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{#if view.day.plan.length}{progress(view.day.plan)}{:else}{threadCount} thread{threadCount === 1
+        >{#if view.day.plan.length}{progress(view.day.plan)}{:else if view.kind === "today"}{threadCount} thread{threadCount ===
+          1
             ? ""
             : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}{/if}</span
       >

@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { DayItem } from "$shared/plan";
-import { carriedRow, commitWords, pastLimit, plannedRow, progress, spentOf, suggestedRow, todayChip } from "./plantext";
+import {
+  alsoRow,
+  carriedRow,
+  commitWords,
+  dayTitle,
+  notOn,
+  onPlan,
+  pastLimit,
+  pastRow,
+  plannedRow,
+  progress,
+  spentOf,
+  suggestedRow,
+  todayChip,
+} from "./plantext";
 
 const SAT = "2026-10-03";
 const item = (more: Partial<DayItem> = {}): DayItem => ({ entry: "a", choice: "in", since: "", ...more });
@@ -38,6 +52,23 @@ describe("Today's rows", () => {
     ]);
   });
 
+  it("on a day gone by, say where an unsettled one went", () => {
+    const fri = "2026-10-02";
+    expect(pastRow(item({ outcome: "done" }), 0, SAT, fri).details).toEqual([]);
+    expect(pastRow(item(), 0, SAT, SAT).details).toEqual([{ text: "moved to today" }]);
+    expect(pastRow(item({ limit: 30 }), 10, undefined, SAT).details).toEqual([
+      { text: "10 of 30m", warn: false },
+      { text: "not done" },
+    ]);
+  });
+
+  it("show the time spent on Also, without a circle", () => {
+    expect(alsoRow(111)).toEqual({
+      unplanned: true,
+      details: [{ text: "1h 51m", title: "Time spent in it that day" }],
+    });
+  });
+
   it("add up in the header", () => {
     expect(progress([item({ outcome: "done" }), item(), item({ outcome: "skipped" })])).toBe("1 of 3 done");
   });
@@ -63,5 +94,24 @@ describe("words", () => {
     expect(commitWords({})).toBe("");
     expect(commitWords({ limit: 60, at: "15:00" })).toBe("1h at 15:00");
     expect(commitWords({ at: "09:00" })).toBe("at 09:00");
+  });
+
+  it("name the day's plan, with the details and the aim", () => {
+    expect(onPlan(SAT, SAT, {})).toBe("On today's plan");
+    expect(onPlan(SAT, SAT, { limit: 45, at: "15:00", aim: "outline the first three sections" })).toBe(
+      "On today's plan, 45m at 15:00: outline the first three sections",
+    );
+    expect(onPlan("2026-10-04", SAT, { aim: "draft" })).toBe("On tomorrow's plan: draft");
+    expect(onPlan("2026-10-06", SAT, {})).toBe("On the plan for Tue");
+    expect(notOn(SAT, SAT)).toBe("Not today");
+    expect(notOn("2026-10-06", SAT)).toBe("Not on Tue");
+  });
+
+  it("title the header by the day", () => {
+    expect(dayTitle(SAT, SAT)).toBe("Today, Sat Oct 3");
+    expect(dayTitle("2026-10-02", SAT)).toBe("Yesterday, Fri Oct 2");
+    expect(dayTitle("2026-10-04", SAT)).toBe("Tomorrow, Sun Oct 4");
+    expect(dayTitle("2026-10-01", SAT)).toBe("Thu Oct 1");
+    expect(dayTitle("2025-12-31", "2026-01-01")).toBe("Yesterday, Wed Dec 31, 2025");
   });
 });

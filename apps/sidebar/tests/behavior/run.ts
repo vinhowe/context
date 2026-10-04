@@ -1,4 +1,4 @@
-// The renderer's behavior test: 224 steps through every key, picker and command, compared with
+// The renderer's behavior test: 248 steps through every key, picker and command, compared with
 // what they showed last time it was right. Slow (about a minute), so it's run on purpose, never
 // from a hook:
 //
@@ -59,7 +59,8 @@ function compare(was: Snapshot[], now: Snapshot[]): string[] {
       out.push(`#${String(i)} ${a.label} [${k}]` + (k === "dom" || k === "shot" ? "" : `\n${where(va, vb)}`));
     }
   }
-  return out;
+  const fresh = now.slice(was.length).map((s, i) => `#${String(was.length + i)} ${s.label}: new (not recorded yet)`);
+  return [...out, ...fresh];
 }
 
 const realErrors = (t: Trace) => t.errors.filter((e) => !e.includes("ERR_UNKNOWN_URL_SCHEME")); // asset:// images

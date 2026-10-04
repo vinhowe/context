@@ -79,8 +79,9 @@ The original brief asked for:
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
 - **Root view:** the zoomed-out view, "Today", is organized by attention, not structure. It
-  starts with the day (what's carried over, the plan, what's suggested), then lists every
-  unfinished thread, most recently focused first, plus entries filed nowhere ("No thread").
+  starts with the day (what's carried over, the plan, what else got time, what's suggested),
+  then lists every unfinished thread, most recently focused first, plus entries filed nowhere
+  ("No thread").
 
 ### Stance (1–5)
 
@@ -95,8 +96,8 @@ The original brief asked for:
 
 ### Open and resolved
 
-- **`open` turns a thread into a pursuit.** A pursuit resolves as `done` or `let_go` ("let go,
-  because…" matters for reviving it later).
+- **`open` turns a thread into a pursuit.** A pursuit resolves as `done` (`:finish`) or
+  `let_go` ("let go, because…" matters for reviving it later).
 - **Containers are never opened.** Groceries, recipes, people and filing-only threads therefore
   never nag you or show up as something to resume.
 
@@ -116,9 +117,10 @@ The original brief asked for:
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
-  commitments), the *Plan*, *Suggested* (things put off until a day that has come), then the
-  threads and the loose entries as before.
-- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?}`,
+  commitments), the *Plan*, *Also* (threads that got real time without being planned),
+  *Suggested* (things put off until a day that has come), then the threads and the loose entries
+  as before.
+- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?}`,
   `decline` ("not that day", for a suggestion), `uncommit`, `mark {outcome: done | skipped |
   null}`, and `schedule {entry, opens}` (put off until a day; null ends the wait). A day is a
   local date stored as written, so changing time zones can't move a plan, and it starts at 4am.
@@ -127,12 +129,22 @@ The original brief asked for:
   focus tracking first pays off without any new habit.
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
   off until a day, with the reason written into it as an entry. Carry-over asks for each
-  unsettled commitment of the last week to be settled once (done, moved or dropped); after a
+  unsettled commitment of the last week to be settled once (done, moved or skipped); after a
   week it lapses quietly.
 - **Each entry shows in one place at most** in Today, and each suggestion says why it's there.
   Things waiting for later days leave the Threads list, with a line saying how many.
-- The rules live in `src/shared/plan.ts` (pure queries over the model, given the day); the keys
-  append small batches (`lib/planning.ts`), each one undo.
+- **What was meant, and what happened.** A commitment can have an *aim*: the words after `c`'s
+  details ("45m outline the first three sections") become an ordinary entry in the thread, and
+  the commit points at it. Nothing about the entry is special; editing it edits the aim. What
+  actually happened is derived, never declared: *wrote* is what you wrote in the thread that day,
+  and *Also* lists threads that got real time (10m+) without being planned, so `x` can log them.
+- **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
+  aims, what you wrote, Also, where unsettled things moved to); a future day is for planning
+  ahead. The keys act on the day you're looking at.
+- **One "done":** `x` is done for the day; `:finish` resolves a thread for good.
+- The rules live in `src/shared/plan.ts` (pure queries over the model, given the day), what a
+  day actually held in `record.ts` (time per thread, what was written, where things moved), aims
+  in `aim.ts`; the keys append small batches (`lib/planning.ts`), each one undo.
 
 ### No hidden state
 
@@ -162,7 +174,8 @@ The user's principle, applied repeatedly:
   `track`) isn't undoable.
 
 **Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
-and for plans `commit decline uncommit mark schedule` (`schedule` with `opens` only, so far).
+and for plans `commit decline uncommit mark schedule` (`commit` with an optional `aim` entry;
+`schedule` with `opens` only, so far).
 
 **Designed, not built yet:**
 - `settle`: leave the raw queue without filing.
@@ -255,6 +268,8 @@ apps/sidebar/
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
     plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
+    aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
+                          focus minutes, Also, what was written, where things moved to
     when.ts               reading what's typed after c and > (60m 15:00, fri, oct 20); day names
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
@@ -274,17 +289,18 @@ apps/sidebar/
     lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
     lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
     lib/outline.ts, selection.svelte.ts   rows, focus marks, day/section headings; folds, selection
+    lib/today.ts          any day's lists and sections (each entry once) and how its rows read
     lib/Outline, FocusMark, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
     lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
     lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
-    lib/planning.ts       the plan keys' writes: commit, done, off/not today/drop, defer
+    lib/planning.ts       the plan keys' writes: commit, done, off/not that day/skip, defer
     lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
     lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
-    lib/Entry, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+    lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user unit on neutron
@@ -333,8 +349,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 224 steps in headless
-  Chrome and compares with `tests/behavior/golden.json` (~30s, run on purpose: never a hook).
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 248 steps in headless
+  Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
   most over random histories: any arrival order converges, and undo/redo restore exactly
@@ -350,8 +366,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 **Built:** capture into threads (with stance, extra threads, screen capture), the outline with
 folds and in-place editing, thread switching, `in` association, focus tracking with visits in
 the log, undo, idle and away handling, the pinned strip, panel behavior, fullscreen handling,
-sync with the hub, diagnostics, and Today (day plans, limits filled by focus, deferral,
-carry-over).
+sync with the hub, diagnostics, and Today (day plans with aims, limits filled by focus,
+deferral, carry-over, Also, and stepping through days).
 
 **Next, as designed:**
 - deadlines with lead time (`:due`), then recurrence and experiments (`:every tue thu`);

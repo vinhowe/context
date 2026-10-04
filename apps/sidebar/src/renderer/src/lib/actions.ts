@@ -77,5 +77,5 @@ export function openPursuit(entry: Id): Promise<string[]> {
 }
 
 export function resolve(entry: Id, outcome: Outcome): Promise<string[]> {
-  return perform(outcome === "done" ? "done" : "let go", [{ type: "resolve", data: { entry, outcome } }]);
+  return perform(outcome === "done" ? "finish" : "let go", [{ type: "resolve", data: { entry, outcome } }]);
 }

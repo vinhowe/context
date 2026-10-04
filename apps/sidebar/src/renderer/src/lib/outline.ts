@@ -5,20 +5,25 @@
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import { dayKey } from "./time";
 
-/** Today's sections, in the order they're shown. */
-export type Section = "carried" | "plan" | "suggested" | "threads" | "unfiled";
-const SECTIONS: Section[] = ["carried", "plan", "suggested", "threads", "unfiled"];
+/** The sections about the day, whose rows show how it's going. */
+export type DaySection = "carried" | "plan" | "also" | "suggested";
+/** Today's sections, in the order they're shown (any day shows some of them). */
+export type Section = DaySection | "threads" | "unfiled";
+const SECTIONS: Section[] = ["carried", "plan", "also", "suggested", "threads", "unfiled"];
+const DAY_SECTIONS = new Set<Section | null>(["carried", "plan", "also", "suggested"]);
 
 export const SECTION_NAMES: Record<Section, string> = {
   carried: "From yesterday",
   plan: "Plan",
+  also: "Also",
   suggested: "Suggested",
   threads: "Threads",
   unfiled: "No thread",
 };
 
-/** The sections about the day, whose rows show how it's going. */
-export const isDaySection = (s: Section | null): boolean => s === "carried" || s === "plan" || s === "suggested";
+export const isDaySection = (s: Section | null): s is DaySection => DAY_SECTIONS.has(s);
+/** Rows that ask for something: settle, do, or decide on. (Also is a record of what you did.) */
+const asks = (s: Section | null): boolean => isDaySection(s) && s !== "also";
 
 /** At Today, one section's entries. */
 export interface TopSection {
@@ -147,11 +152,12 @@ export function buildRootLayout(rows: Row[], waiting: Partial<Record<Section, nu
   return { before, after: pending };
 }
 
-/** Arriving at Today: the first row about the day (carried over, planned or suggested), else the
- *  newest row. */
+/** Arriving at a day: the first row that asks for something (carried over, planned or
+ *  suggested), else the newest row; on a day that's only a record, its first row. */
 export function arrivalKey(rows: Row[]): string | null {
-  const first = rows[0];
-  return first && isDaySection(first.section) ? first.key : (rows.at(-1)?.key ?? null);
+  const last = rows.at(-1);
+  const asking = rows.find((r) => r.depth === 0 && asks(r.section));
+  return (asking ?? (last && isDaySection(last.section) ? rows[0] : last))?.key ?? null;
 }
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the

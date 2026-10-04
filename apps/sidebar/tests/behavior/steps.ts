@@ -1,32 +1,10 @@
 // The script the renderer is driven through: each step is a label and some actions; a snapshot
 // of what's visible follows every step. It covers the README's keys, folds and in-place editing,
 // the composer and # picker, every finder purpose, ⌥Tab, summon/yield, captures, the header and
-// mode-line buttons, pushes from main, and every `:` command. Add steps at the end, so existing
-// steps keep their numbers in the golden record.
-
-export type Action = { key: string } | { type: string } | { js: string } | { click: string } | { wait: number };
-export interface Step {
-  label: string;
-  do: Action[];
-}
-
-const k = (...keys: string[]): Action[] => keys.map((key) => ({ key }));
-const t = (type: string): Action => ({ type });
-const js = (code: string): Action => ({ js: code });
-const emit = (channel: string, payload: unknown): Action =>
-  js(`window.__test.emit(${JSON.stringify(channel)}, ${JSON.stringify(payload)})`);
-/** An entry written during the run, found by its text (its id is made at runtime). */
-const written = (text: string): string =>
-  `window.__test.log.find((e) => e.type === "create" && e.data.text === ${JSON.stringify(text)})?.data.entry`;
-/** A keydown the browser itself would swallow (⌃R, ⌃6), dispatched straight to the focus. */
-const kd = (key: string, code: string, mods: Record<string, boolean> = {}): Action =>
-  js(
-    `document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, code: ${JSON.stringify(code)}, bubbles: true, cancelable: true, ...${JSON.stringify(mods)} }))`,
-  );
-const cmd = (line: string): Action[] => [...k(":"), t(line), ...k("Enter")];
-
-export const STEPS: Step[] = [];
-const S = (label: string, ...actions: (Action | Action[])[]) => STEPS.push({ label, do: actions.flat() });
+// mode-line buttons, pushes from main, and every `:` command. Add steps at the end (of days.ts,
+// which runs after this file), so existing steps keep their numbers in the golden record. How
+// actions are written is in script.ts.
+import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t, written } from "./script.ts";
 
 S("start");
 S("j", k("j"));
@@ -122,7 +100,7 @@ S("q leave", k("q"));
 S("q again", k("q"));
 S("root j k", k("j", "j", "k"));
 S("root G gg", k("G"), k("g", "g"));
-S("root Enter thread", k("Enter"));
+S("root Enter thread", row("Recipes"), k("Enter"));
 S("q, Space No thread row", k("q"), k("Space"));
 S("finder at root", t("no"));
 S("Esc, go blog, Space No thread", k("Escape"), k("Space"), t("blog"), k("Enter"), k("Space"));
@@ -248,13 +226,8 @@ S(
 );
 S("behind chip click", js(`document.querySelector("header div[title^='Option-Tab'] button")?.click()`));
 S("focus mark badge click", js(`document.querySelector("main [data-slot=badge]")?.click()`));
-S("thread row chevron", k("q"), js(`document.querySelector("main [data-entry] button")?.click()`));
-S(
-  "thread row dblclick",
-  js(
-    `document.querySelector("main [data-entry] button + button")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`,
-  ),
-);
+S("thread row chevron", k("q"), chevron("kid"));
+S("thread row dblclick", dblclick("kid"));
 S(
   "notes dblclick",
   js(`document.querySelector("section .prose-entry")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`),
@@ -264,12 +237,8 @@ S("long scroll: G then gg", k("G"), k("g", "g"));
 S("C-d C-d", k("Control+d", "Control+d"));
 
 // ---- Today: the day's plan
-/** A fact from another device. */
-const remote = (id: string, type: string, at: string, data: unknown): Action =>
-  emit("store:events", [{ id, type, v: 1, at, actor: "you", device: "other", data }]);
-
 S("q to Today", k("q"));
-S("c on a thread: the line to edit", k("g", "g", "j", "j", "c"));
+S("c on a thread: the line to edit", row("Job apps"), k("c"));
 S("Enter: on today's plan", k("Enter"));
 S("c again: 1h 15:00", k("c"), k("Control+a"), t("commit 1h 15:00"), k("Enter"));
 S("c shows what's committed", k("c"));
@@ -293,7 +262,7 @@ S(
 S("in and q: lands on the first row about the day", k("Space"), t("recipes"), k("Enter"), k("q"));
 S("dd on From yesterday: dropped", k("d", "d"));
 S("u", k("u"));
-S("dd on Suggested: not today", k("j", "d", "d"));
+S("dd on Suggested: not today", row("cap loose note two, with a link"), k("d", "d"));
 S("u", k("u"));
 S("x on From yesterday: done that day", k("g", "g", "x"));
 S("u", k("u"));
@@ -302,6 +271,6 @@ S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));
 S(":commit 1m on the thread you're in", cmd("commit 1m"));
 S("two minutes in: past the limit", { wait: 150000 }); // (the clock ticks every 30s)
 S("q: the plan row past its limit", k("q"));
-S(":commit soon", cmd("commit soon"));
+S(":commit 25:00", cmd("commit 25:00"));
 S(":defer today", cmd("defer today"));
 S(":defer with no day", cmd("defer"));

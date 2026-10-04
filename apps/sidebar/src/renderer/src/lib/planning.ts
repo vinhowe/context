@@ -1,5 +1,6 @@
 // Plans, intent → facts: what c, x, dd and > append (each one batch, so one undo). The rules
 // for what Today then shows are in $shared/plan.
+import { aimDrafts } from "$shared/aim";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
@@ -10,9 +11,9 @@ import { store } from "./store.svelte";
 /** The day it is now (days start at 4am). */
 const today = (): string => dayOf(Date.now());
 
-const commitDraft = (entry: Id, day: string, { limit, at }: CommitArgs = {}): Draft => ({
+const commitDraft = (entry: Id, day: string, { limit, at }: CommitArgs = {}, aim?: Id): Draft => ({
   type: "commit",
-  data: { entry, day, ...(limit ? { limit } : {}), ...(at ? { at } : {}) },
+  data: { entry, day, ...(limit ? { limit } : {}), ...(at ? { at } : {}), ...(aim ? { aim } : {}) },
 });
 
 /** Chosen before the day it was put off until: it's not waiting any more. */
@@ -22,9 +23,10 @@ function stopWaiting(entry: Id, day: string): Draft[] {
 }
 
 /** c: on the day's plan with exactly these details (c's line starts from the current ones, so
- *  clearing it clears them). */
+ *  clearing it clears them). The aim's words become an entry in it (aimDrafts says which). */
 export function commit(entry: Id, args: CommitArgs, day = today()): Promise<string[]> {
-  return perform("commit", [commitDraft(entry, day, args), ...stopWaiting(entry, day)]);
+  const { aim, drafts } = aimDrafts(store.model, { entry, day, words: args.aim ?? "" }, () => newId());
+  return perform("commit", [...drafts, commitDraft(entry, day, args, aim), ...stopWaiting(entry, day)]);
 }
 
 /** x: done that day, or not done any more. Something not on that day's plan is put on it and
@@ -43,19 +45,19 @@ export async function toggleDone(entry: Id, day = today()): Promise<"done" | "no
   return "done";
 }
 
-/** dd on today's plan: off it. */
+/** dd on a day's plan: off it. */
 export function takeOff(entry: Id, day = today()): Promise<string[]> {
-  return perform("off today", [{ type: "uncommit", data: { entry, day } }]);
+  return perform("off the plan", [{ type: "uncommit", data: { entry, day } }]);
 }
 
-/** dd on a suggestion: not today (it's suggested again tomorrow; > puts it off further). */
-export function notToday(entry: Id): Promise<string[]> {
-  return perform("not today", [{ type: "decline", data: { entry, day: today() } }]);
+/** dd on a suggestion: not that day (it's suggested again the next; > puts it off further). */
+export function notToday(entry: Id, day = today()): Promise<string[]> {
+  return perform("not today", [{ type: "decline", data: { entry, day } }]);
 }
 
-/** dd on something carried over: settled, as not done, on the day it was for. */
-export function drop(entry: Id, day: string): Promise<string[]> {
-  return perform("drop", [{ type: "mark", data: { entry, day, outcome: "skipped" } }]);
+/** dd on something carried over: settled, as skipped, on the day it was for. */
+export function skip(entry: Id, day: string): Promise<string[]> {
+  return perform("skip", [{ type: "mark", data: { entry, day, outcome: "skipped" } }]);
 }
 
 /** >: out of the way until `opens`, off today's plan if it's on it, with the reason (if any)

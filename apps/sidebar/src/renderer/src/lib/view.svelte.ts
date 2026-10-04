@@ -1,23 +1,22 @@
 // What you're looking at vs. the thread you're in. With focus tracking on (the default) they're
 // the same: going somewhere records a focus. With it off, going somewhere only changes the view,
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
-// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today:
-// the day's plan, then everything else (plan.ts says what goes where).
+// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today,
+// for any day ([ and ] move between them): the day's plan, then everything else (today.ts says
+// what goes where).
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
-import { carryOver, dayOf, planFor, suggestions, waitingUntil, type DayItem } from "$shared/plan";
+import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/plan";
 import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
-import type { TopSection } from "./outline";
-import { carriedRow, pastLimit, plannedRow, suggestedRow, todayChip, type Chip, type RowPlan } from "./plantext";
+import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
+import { dayParts, kindOf, rowPlansOf, topSections, type DayAt } from "./today";
 import { track } from "./track";
 import { flash, ui } from "./ui.svelte";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
-const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
-  items.map((i) => m.get(i.entry)).filter((e): e is Entry => !!e);
 /** Minutes spent today against an item's limit (none without one). */
 const spentOn = (m: Model, item: DayItem, today: string): number =>
   item.limit ? focusMinutes(m, item.entry, today, ui.now) : 0;
@@ -78,41 +77,27 @@ class View {
   });
   /** The day it is (days start at 4am). From the clock, so Today rolls over by itself. */
   today = $derived(dayOf(ui.now));
-  /** Today's plan, commitments carried over from earlier days, and suggestions (plan.ts). */
+  /** The day [ and ] moved to (null: today, so it follows the clock). */
+  looking = $state<string | null>(null);
+  /** The day on screen at Today, and what kind of day it is. */
+  date = $derived(this.looking ?? this.today);
+  kind = $derived(kindOf(this.date, this.today));
+  private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
+  /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
   day = $derived.by(() => {
     track(store.rev);
-    const m = store.model;
-    return { plan: planFor(m, this.today), carried: carryOver(m, this.today), suggested: suggestions(m, this.today) };
+    return dayParts(store.model, this.at);
   });
-  /** Today's sections (an entry shows in one at most), and how many in the last two are left out
-   *  because they're waiting for a later day. */
+  /** That day's sections (an entry shows in one at most), and how many in the last two are left
+   *  out because they're waiting for a later day. */
   top = $derived.by(() => {
     track(store.rev);
-    const m = store.model;
-    const { plan, carried, suggested } = this.day;
-    const shown = new Set([...carried, ...plan, ...suggested].map((i) => i.entry));
-    const later = (e: Entry) => waitingUntil(m, e.id, this.today) !== undefined;
-    const threads = this.topThreads.filter((e) => !shown.has(e.id));
-    const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
-    const sections: TopSection[] = [
-      { section: "carried", entries: entriesOf(m, carried) },
-      { section: "plan", entries: entriesOf(m, plan) },
-      { section: "suggested", entries: entriesOf(m, suggested) },
-      { section: "threads", entries: threads.filter((e) => !later(e)) },
-      { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
-    ];
-    return { sections, waiting: { threads: threads.filter(later).length, unfiled: unfiled.filter(later).length } };
+    return topSections(store.model, this.day, this.at, this.topThreads);
   });
-  /** How each row in Today's day sections shows the day (limits fill with the clock). */
+  /** How each row in the day's sections shows the day (limits and Also fill with the clock). */
   rowPlans = $derived.by(() => {
     track(store.rev);
-    const m = store.model;
-    const { carried, plan, suggested } = this.day;
-    return new Map<Id, RowPlan>([
-      ...carried.map((c): [Id, RowPlan] => [c.entry, carriedRow(c, this.today)]),
-      ...plan.map((i): [Id, RowPlan] => [i.entry, plannedRow(i, spentOn(m, i, this.today))]),
-      ...suggested.map((s): [Id, RowPlan] => [s.entry, suggestedRow(s, this.today)]),
-    ]);
+    return rowPlansOf(store.model, this.day, this.at);
   });
   /** The thread on screen as today sees it: on the plan, and how it's going; or put off. */
   chip = $derived.by((): Chip | null => {
@@ -137,7 +122,7 @@ class View {
     const later = [...store.model.plans.waiting].filter(([, opens]) => opens > this.today);
     return new Map<Id, string>([
       ...later.map(([entry, opens]): [Id, string] => [entry, `until ${dayName(opens, this.today)}`]),
-      ...this.day.plan.map((i): [Id, string] => [i.entry, "today"]),
+      ...planFor(store.model, this.today).map((i): [Id, string] => [i.entry, "today"]),
     ]);
   });
   /** The ⌥Tab stack behind the thread on screen. */
@@ -206,17 +191,30 @@ export async function createAndGo(name: string, parent?: Id): Promise<void> {
   if (!view.tracking) view.id = id;
 }
 
-/** q: to Today (with tracking on, that also means you're in no thread). */
+/** q: to Today, the day it is (with tracking on, that also means you're in no thread). */
 export async function leave(): Promise<void> {
   const c = view.current;
+  const away = view.looking;
+  view.looking = null;
   if (!c) {
-    flash("Already at Today");
+    if (away) ui.message = null;
+    else flash("Already at Today");
     return;
   }
   const t = titleOf(c);
   visited.push(c.id);
   await goTo(null);
   flash(view.tracking ? `Left ${t}, [[-]] to go back` : "Today, [[-]] to go back");
+}
+
+/** [ and ]: at Today, the day before or after the one on screen. Back at today, nothing to say:
+ *  it's where q goes. */
+export function shiftDay(n: number): void {
+  if (view.current) return;
+  const day = addDays(view.date, n);
+  view.looking = day === view.today ? null : day;
+  if (view.looking) flash(`${dateOf(day, view.today)}, [[q]] back to today`);
+  else ui.message = null;
 }
 
 /** t: record that you're in what you're looking at (at Today: in no thread). */

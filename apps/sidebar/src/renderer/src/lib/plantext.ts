@@ -1,8 +1,9 @@
 // How the day's plan reads on screen: the details beside Today's rows, the thread's chip in the
-// header, the header's progress, the mode line's note and c's flash. Plain words from plan.ts's
-// items; days read relative to today (when.ts), lengths of time as everywhere else (time.ts).
+// header, the header's title and progress, the mode line's note and the keys' flashes. Plain
+// words from plan.ts's items; days read relative to today (when.ts), lengths of time as
+// everywhere else (time.ts).
 import type { DayOutcome } from "$shared/events";
-import type { Carried, DayItem, Suggestion } from "$shared/plan";
+import { addDays, dayStart, type Carried, type DayItem, type Suggestion } from "$shared/plan";
 import { dayName, type CommitArgs } from "$shared/when";
 import { duration } from "./time";
 
@@ -30,10 +31,15 @@ interface Detail {
 }
 
 /** How a row in Today's day sections shows the day: its circle (by outcome) and, on the right,
- *  its details. */
+ *  its details; under its title, the day's aim and what was written in it that day. */
 export interface RowPlan {
   outcome?: DayOutcome;
+  /** Not on the plan (Also): no circle, there's nothing to settle. */
+  unplanned?: boolean;
   details: Detail[];
+  aim?: string;
+  /** The latest entry written in it that day, and how many more there were. */
+  wrote?: { title: string; more: number };
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */
@@ -42,6 +48,18 @@ export function plannedRow(item: DayItem, spent: number): RowPlan {
   if (item.at) details.push({ text: item.at });
   if (item.limit) details.push({ text: spentOf(spent, item.limit), warn: over(item, spent) });
   return { outcome: item.outcome, details };
+}
+
+/** On a day gone by: as planned, and if it never got an outcome, where it went next. */
+export function pastRow(item: DayItem, spent: number, moved: string | undefined, today: string): RowPlan {
+  const row = plannedRow(item, spent);
+  if (item.outcome) return row;
+  return { ...row, details: [...row.details, { text: moved ? `moved to ${dayName(moved, today)}` : "not done" }] };
+}
+
+/** Also: time spent in it that day, without a plan. */
+export function alsoRow(spent: number): RowPlan {
+  return { unplanned: true, details: [{ text: minutes(spent), title: "Time spent in it that day" }] };
 }
 
 /** Carried over: the day it was planned for. */
@@ -84,4 +102,45 @@ export function pastLimit(limit: number, title: string): string {
 /** A commitment's details in words, for c's flash: "1h at 15:00", "45m", "at 9:00", "". */
 export function commitWords({ limit, at }: CommitArgs): string {
   return [limit ? minutes(limit) : "", at ? `at ${at}` : ""].filter(Boolean).join(" ");
+}
+
+/** c's flash: "On today's plan, 45m at 15:00: outline the first three sections". */
+export function onPlan(day: string, today: string, args: CommitArgs): string {
+  const words = commitWords(args);
+  const aim = args.aim?.trim();
+  return `On ${planOf(day, today)}${words ? `, ${words}` : ""}${aim ? `: ${aim}` : ""}`;
+}
+
+/** today, tomorrow and yesterday read as nouns ("today's plan"); other days take "on"/"for". */
+const RELATIVE = new Set(["today", "tomorrow", "yesterday"]);
+
+/** A day's plan, in a flash: "today's plan", "tomorrow's plan", "the plan for Tue". */
+export function planOf(day: string, today: string): string {
+  const name = dayName(day, today);
+  return RELATIVE.has(name) ? `${name}'s plan` : `the plan for ${name}`;
+}
+
+/** dd on a suggestion: "Not today", "Not tomorrow", "Not on Tue". */
+export function notOn(day: string, today: string): string {
+  const name = dayName(day, today);
+  return RELATIVE.has(name) ? `Not ${name}` : `Not on ${name}`;
+}
+
+/** "Sat Oct 3", with the year when it isn't this one ("Thu Oct 1, 2025"). */
+export function dateOf(day: string, today: string): string {
+  const d = dayStart(day);
+  const date = `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  return day.slice(0, 4) === today.slice(0, 4) ? date : `${date}, ${day.slice(0, 4)}`;
+}
+
+const NEAR: [number, string][] = [
+  [0, "Today"],
+  [-1, "Yesterday"],
+  [1, "Tomorrow"],
+];
+
+/** The header at Today: "Today, Sat Oct 3", "Yesterday, Fri Oct 2", else the date. */
+export function dayTitle(day: string, today: string): string {
+  const near = NEAR.find(([n]) => addDays(today, n) === day)?.[1];
+  return near ? `${near}, ${dateOf(day, today)}` : dateOf(day, today);
 }

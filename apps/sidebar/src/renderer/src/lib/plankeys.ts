@@ -1,14 +1,16 @@
-// The day's keys, on the selected row: c commits it to today, x marks it done (or not), dd in
-// Today's day sections takes it off the plan, says not today or drops it, and > puts it off
-// until a day. c and > open the command line on a line to edit (:commit, :defer), so the keys
-// teach the commands. The facts each one appends are in planning.ts.
+// The day's keys, on the selected row, for the day on screen (in a thread: today): c commits it
+// to that day, x marks it done (or not), dd in the day's sections takes it off the plan, says not
+// that day or skips it, and > puts it off from today until a day. c and > open the command line
+// on a line to edit (:commit, :defer), so the keys teach the commands. The facts each one
+// appends are in planning.ts.
+import { aimText } from "$shared/aim";
 import type { Id } from "$shared/model";
 import type { Carried } from "$shared/plan";
 import { commitLine, dayName, parseCommit, parseDefer } from "$shared/when";
 import { unfileSelected } from "./changes";
-import { isDaySection } from "./outline";
+import { isDaySection, type DaySection } from "./outline";
 import * as plan from "./planning";
-import { commitWords } from "./plantext";
+import { notOn, onPlan, planOf } from "./plantext";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -16,6 +18,11 @@ import { view } from "./view.svelte";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
+
+/** The day the keys are about: the one on screen at Today; in a thread, today. */
+const keyDay = (): string => (view.current ? view.today : view.date);
+
+const OVER = "That day's over: [[x]] logs what you did";
 
 const carriedOf = (entry: Id): Carried | undefined => view.day.carried.find((c) => c.entry === entry);
 
@@ -25,14 +32,20 @@ function carriedRow(): Carried | undefined {
   return r?.depth === 0 && r.section === "carried" ? carriedOf(r.entry.id) : undefined;
 }
 
-/** c: the command line on `commit` and what's committed now (today's, else what's carried over),
- *  so editing the line edits them. */
+/** c: the command line on `commit` and what's committed now (that day's, else what's carried
+ *  over), so editing the line edits them. Not on a day gone by. */
 export function startCommit(): void {
   const entry = selectedEntry();
+  const day = keyDay();
   if (!entry) return;
-  const item = store.model.plans.item(view.today, entry);
-  const now = item?.choice === "in" ? item : carriedOf(entry);
-  ui.overlay = { kind: "command", text: `commit ${commitLine(now ?? {})}`, entry };
+  if (day < view.today) {
+    flash(OVER, "warn");
+    return;
+  }
+  const item = store.model.plans.item(day, entry);
+  const from = item?.choice === "in" ? { ...item, day } : carriedOf(entry);
+  const aim = from ? aimText(store.model, entry, from.day) : "";
+  ui.overlay = { kind: "command", text: `commit ${commitLine({ limit: from?.limit, at: from?.at, aim })}`, entry };
 }
 
 /** >: the command line on `defer `, to say until when (and why). */
@@ -45,16 +58,17 @@ export function startDefer(): void {
  *  Today on the selected row. */
 const commandTarget = (opened?: Id): Id | undefined => opened ?? view.current?.id ?? outline.selected?.id;
 
-/** :commit [limit] [time]: on today's plan with exactly these details. */
+/** :commit [limit] [time] [aim]: on that day's plan with exactly these details. */
 export async function commitCommand(arg: string, opened?: Id): Promise<void> {
   const args = parseCommit(arg);
   const entry = commandTarget(opened);
+  const day = keyDay();
   if ("error" in args) flash(args.error, "warn");
   else if (!entry) flash("Nothing to commit", "warn");
+  else if (day < view.today) flash(OVER, "warn");
   else {
-    await keepSelected(() => plan.commit(entry, args, view.today));
-    const words = commitWords(args);
-    flash(`On today's plan${words ? `, ${words}` : ""}, u to undo`);
+    await keepSelected(() => plan.commit(entry, args, day));
+    flash(`${onPlan(day, view.today, args)}, u to undo`);
   }
 }
 
@@ -70,25 +84,41 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
   }
 }
 
-/** x: done today (a row carried over: done on the day it was for), or not done any more. */
+/** x: done that day (a row carried over: done on the day it was for), or not done any more. On
+ *  a row that isn't planned (Also, Threads), that's logging what you did. */
 export async function toggleDoneSelected(): Promise<void> {
   const entry = selectedEntry();
   if (!entry) return;
-  const day = carriedRow()?.day;
-  const res = await keepSelected(() => plan.toggleDone(entry, day ?? view.today));
-  const when = day ? ` (${dayName(day, view.today)})` : "";
+  const day = carriedRow()?.day ?? keyDay();
+  if (day > view.today) {
+    flash("That day hasn't come yet: [[c]] plans it", "warn");
+    return;
+  }
+  const res = await keepSelected(() => plan.toggleDone(entry, day));
+  const when = day === view.today ? "" : ` (${dayName(day, view.today)})`;
   flash(`${res === "done" ? "Done" : "Not done"}${when}, u to undo`);
 }
 
-/** dd: in Today's day sections, off the plan, not today, or dropped (by section); anywhere else,
- *  out of the thread it's shown under. */
+/** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
+ *  spent, so there's nothing to take back. */
+const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
+  plan: (entry, day) => settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day)),
+  suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
+  also: () => {
+    flash("Not on the plan: that's time you spent", "warn");
+  },
+  carried: (entry) => {
+    const c = carriedOf(entry);
+    if (c) return settle(`Skipped (${dayName(c.day, view.today)})`, () => plan.skip(c.entry, c.day));
+  },
+};
+
+/** dd: in the day's sections, by section (SETTLE); anywhere else, out of the thread it's shown
+ *  under. */
 export async function removeSelected(): Promise<void> {
   const r = outline.selRow;
-  const carried = carriedRow();
   if (r?.depth !== 0 || !isDaySection(r.section)) await unfileSelected();
-  else if (r.section === "plan") await settle("Off today's plan", () => plan.takeOff(r.entry.id, view.today));
-  else if (r.section === "suggested") await settle("Not today", () => plan.notToday(r.entry.id));
-  else if (carried) await settle("Dropped", () => plan.drop(carried.entry, carried.day));
+  else await SETTLE[r.section](r.entry.id, view.date);
 }
 
 /** A change to the selected row's place in the day, then a word about it. */
