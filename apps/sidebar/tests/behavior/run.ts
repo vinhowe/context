@@ -1,4 +1,4 @@
-// The renderer's behavior test: 394 steps through every key, picker and command, compared with
+// The renderer's behavior test: 402 steps through every key, picker and command, compared with
 // what they showed last time it was right. Slow (about a minute), so it's run on purpose, never
 // from a hook:
 //

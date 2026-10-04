@@ -110,6 +110,7 @@
         [["#1", "#5"], "stance for the new entry (↵)"],
         [["⇥"], "with a stance: filter the thread to the other side"],
         [["#"], "file into another thread (pick, ↵)"],
+        [['#"…"'], "only threads, spaces allowed: one named like #pin or #3 too"],
         [["#pin"], "pin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)"],
         [["⌘T"], "find any thread to file into"],
       ],

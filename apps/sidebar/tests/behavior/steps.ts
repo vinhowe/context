@@ -1,8 +1,9 @@
 // The script the renderer is driven through: each step is a label and some actions; a snapshot
 // of what's visible follows every step. It covers the README's keys, folds and in-place editing,
 // the composer and # picker, every finder purpose, ⌥Tab, summon/yield, captures, the header and
-// mode-line buttons, pushes from main, and every `:` command. Add steps at the end (of filter.ts,
-// which runs last), so existing steps keep their numbers in the golden record. How actions are written is in script.ts.
+// mode-line buttons, pushes from main, and every `:` command. Add steps at the end of the last
+// file drive.ts loads, so existing steps keep their numbers in the golden record. How actions
+// are written is in script.ts.
 import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t, written } from "./script.ts";
 
 S("start");

@@ -140,7 +140,8 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `:q!` | discard |
 | `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. While there's a stance, a panel above the entry box shows what the other self said in the thread: at 1–2, your latest 4–5 entries there; at 4–5, your 1–2; at 3, both. It goes with the stance. |
 | ⇥ (with a stance) | filter the thread to the other side, its own entries as the panel shows them, as `g/` would (`g/#>=4`) |
-| `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. |
+| `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. A thread titled exactly what's typed comes first among the threads. |
+| `#"…"` | only threads, spaces allowed (`#"get back in sh`, the closing quote optional): no stance or `#pin` is offered, so a thread named `pin` or `3` is never out of reach |
 | `#pin` | pin it in the thread it's written into once it's sent (`#pin 2w`, `#pin oct 31`, `#pin always`; a week if no term), from the same picker: a `pin 1w` chip shows by the stance; one undo takes back the entry and its pin. Sending with ⌘↵ while the picker still shows `#pin …` or `#1`–`#5` takes it as picked. `:pin 2w` in the entry box sets the chip, and `:pin 2w` while editing an entry in place saves it and pins it where it's shown, one undo for both |
 | ⌘T | the full finder, to file into any thread |
 

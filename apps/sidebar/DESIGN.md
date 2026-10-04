@@ -278,6 +278,16 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 - **Filing:** `f` files an entry into another thread too, `m` moves it, `dd` removes it from this
   thread, and `D` deletes it.
 - **While writing:** `#` in the entry box picks extra threads or a stance.
+- **No word is reserved.** What `#` offers is a menu, and what's picked decides what it means,
+  so actions like `#pin` and `#3` never take a name away from a thread:
+  - an action is offered only on its whole word, and first, whatever threads exist, so `#pin ↵`
+    always means the same thing;
+  - threads that match are listed under it, never hidden, and an exact title comes first;
+  - `#"…"` (spaces allowed) is always a thread, with no action offered;
+  - actions carry an icon, threads never do, and nothing is applied without being shown.
+  - Capture without a picker (the phone, a share sheet, an agent) is to read text the same way:
+    `#pin` is the action, `#"Get back in shape"` the thread. Not built: nothing captures that way
+    yet.
 - **Full key list:** see the README.
 
 ### Visual conventions (user preferences; keep them)
@@ -426,7 +436,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 394 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 402 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

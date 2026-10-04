@@ -2,6 +2,9 @@
 // picker on the text after it. Picking adds the thread as a destination and removes the
 // "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance, and
 // "#pin" (or "#pin 2w", "#pin always") pins it in the thread it's written into, once it's sent.
+// No word is reserved: an action is offered on its whole word only, ahead of the threads that
+// match it, and '#"…"' (spaces allowed) offers threads alone, so a thread named "pin" or "3" is
+// never out of reach.
 import type { EditorView } from "@codemirror/view";
 import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
 import { exactMatch, fuzzyRank } from "$shared/fuzzy";
@@ -45,28 +48,40 @@ function pinItem(query: string): MentionItem | undefined {
     : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today, overall) };
 }
 
-/** What # offers: "#pin" first (and "#pin 2w" only that), then threads and stances. */
+/** '#"name"' (the closing quote optional): the name, for threads alone. */
+const quotedName = (query: string): string | undefined =>
+  query.startsWith('"') ? query.slice(1).replace(/"$/, "").trim() : undefined;
+
+/** What # offers: "#pin" first (and "#pin 2w" only that), then threads and stances; '#"…"'
+ *  only threads. */
 function itemsFor(query: string): MentionItem[] {
+  const quoted = quotedName(query);
+  if (quoted !== undefined) return threadsFor(quoted);
   const pin = pinItem(query);
   if (/^pin\s/i.test(query)) return pin ? [pin] : [];
-  const rest = threadsFor(query);
+  const q = query.trim();
+  const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
+  // "#3": stance for this entry, offered first (and nothing to create).
+  if (stance) return [{ kind: "stance", value: stance, current: compose.stance === stance }, ...ranked(q)];
+  const rest = threadsFor(q);
   return pin ? [pin, ...rest] : rest;
 }
 
-function threadsFor(query: string): MentionItem[] {
+/** Threads for a name, the one titled exactly that first, and a new one if none is. */
+function threadsFor(q: string): MentionItem[] {
+  const out = ranked(q);
+  if (q && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
+  return out;
+}
+
+function ranked(q: string): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
-  const q = query.trim();
   const added = compose.extra;
-  const ranked = q ? fuzzyRank(q, pool, titleOf) : addedFirst(pool, added);
-  const out: MentionItem[] = ranked
-    .slice(0, 6)
-    .map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
-  const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
-  // "#3": stance for this entry, offered first.
-  if (stance) out.unshift({ kind: "stance", value: stance, current: compose.stance === stance });
-  else if (q && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
-  return out;
+  const exact = q ? exactMatch(q, pool, titleOf) : undefined;
+  const matches = q ? fuzzyRank(q, pool, titleOf) : addedFirst(pool, added);
+  const order = exact ? [exact, ...matches.filter((t) => t !== exact)] : matches;
+  return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }
 
 class Mention {
@@ -89,8 +104,8 @@ let dismissed = -1; // Esc closes the picker for that "#" until the text changes
 export function watchMention(editor: EditorView): void {
   const { head } = editor.state.selection.main;
   const line = editor.state.doc.lineAt(head);
-  // (A pin's term can take a word or two after it: "#pin oct 31".)
-  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|[^\s#]*)$/i.exec(line.text.slice(0, head - line.from))?.[2];
+  // (A pin's term can take a word or two after it: "#pin oct 31"; a quoted name, any words.)
+  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*)$/i.exec(line.text.slice(0, head - line.from))?.[2];
   if (query === undefined || !editor.hasFocus) {
     mention.at = null;
     if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
@@ -116,7 +131,7 @@ export async function acceptMention(item: MentionItem | undefined, via: string):
   const at = mention.at;
   const editor = ui.composer;
   if (!at || !item || !editor) return;
-  used(PICKED[item.kind], via);
+  used(PICKED[item.kind], at.query.startsWith('"') ? '"' : via);
   editor.dispatch({ changes: { from: at.from, to: at.to, insert: "" } });
   mention.at = null;
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;

@@ -1,0 +1,12 @@
+// More of the script, after nav.ts: the # picker and names. '#"…"' offers threads alone, so no
+// word (pin, a stance) is ever taken from a thread.
+import { k, S, t } from "./script.ts";
+
+S('#"pin: threads alone, and a new thread called pin', k("o", "Meta+a"), t('a note #"pin'));
+S("↵: the thread pin, made and filed into", k("Enter"));
+S("#pin: the action first, the thread pin under it", t(" #pin"));
+S('#"pin": the thread alone, exact title first', k("Backspace", "Backspace", "Backspace"), t('"pin"'));
+S('#"job ap: spaces and all', k("Meta+a"), t('x #"job ap'));
+S("↵ picks Job apps, the quoted text gone", k("Enter"));
+S('#"3: threads, no stance', t(' #"3'));
+S("clear and leave", k("Meta+a", "Backspace", "Escape", "Escape"));
