@@ -169,6 +169,8 @@ The original brief asked for:
 - **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
   state of mind: what you're fired up about, torn on, dreading. Due ones come first, then the
   overall ones.
+- **Pins stay in view.** A thread's pins (at Today, the overall ones) sit in a strip under the
+  header, due ones first, however far the log scrolls; a line, or `gp`, jumps to the entry.
 - **Pins come first** in the stance preview, so a strong moment beats recent noise.
 - **"This moves me"** (a mark for evidence that accumulates and feeds action at choice points)
   is a different move, agreed on in principle and not built: pins are for understanding and
@@ -409,7 +411,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 345 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 353 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

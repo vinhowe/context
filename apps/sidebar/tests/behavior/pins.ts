@@ -106,3 +106,13 @@ S("q back", k("q"));
 S("#pin picked at Today: the chip says pin overall 1w", k("o", "Meta+a"), t("a thought #pin"), k("Enter"));
 S("its ×: not pinned after all", { click: 'button[title="Don\'t pin it"]' });
 S("clear and leave", k("Meta+a", "Backspace", "Escape", "Escape"));
+
+// ---- The pinned strip: pins stay in view at the top
+S("Today's strip: the overall pins; gp to the first", k("g", "g"), k("g", "p"));
+S("gp again: the next", k("g", "p"));
+S("into Blog renamed: its three pins", k("Space"), t("blog"), k("Enter"));
+S("gp: the first, scrolled to", k("g", "p"));
+S("clicking the third pin in the strip", { click: "header button[title='Pinned: go to it (gp)']:nth-of-type(3)" });
+S("a fourth pin: +1 more pinned", row("steady now"), k("P"), k("Enter"));
+S("+1 more pinned opens every pin", { click: 'header button[title="Every pin (\')"]' });
+S("q back", k("q"));

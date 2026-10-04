@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { Model, type Draft, type Stance } from "$shared/model";
 import { pinOf } from "$shared/pins";
-import { pinCount, pinGroups, pinnedWords, pinOffer, termOf } from "./pinview";
+import { pinCount, pinGroups, pinnedWords, pinOffer, stripPins, termOf } from "./pinview";
 
 const SAT = "2026-10-03";
 let clock = Date.parse("2026-09-20T15:00:00Z");
@@ -66,6 +66,16 @@ describe("the pins view", () => {
       { text: "always" },
       { text: "due Thu", warn: false },
     ]);
+  });
+});
+
+describe("the pinned strip", () => {
+  it("holds a thread's pins (at Today, the overall ones), due first, then newest", () => {
+    const m = pinned();
+    apply(m, { type: "create", data: { entry: "loose", text: "loose" } }, pin("loose", null, null));
+    expect(stripPins(m, "T", SAT).map((p) => p.entry)).toEqual(["c", "d", "b", "a"]);
+    expect(stripPins(m, null, SAT).map((p) => p.entry)).toEqual(["loose"]);
+    expect(stripPins(m, "F", SAT).map((p) => p.entry)).toEqual(["e"]);
   });
 });
 

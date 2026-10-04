@@ -15,6 +15,7 @@
   import { switchTo, toggleTracking, view } from "./view.svelte";
   import Editor from "./Editor.svelte";
   import Keys from "./Keys.svelte";
+  import PinnedStrip from "./PinnedStrip.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -115,6 +116,7 @@
       {/each}
     </div>
   {/if}
+  <PinnedStrip />
 </header>
 
 <!-- thread notes (the thread entry's own body) -->

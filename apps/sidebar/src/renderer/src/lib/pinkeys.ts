@@ -12,6 +12,7 @@ import * as pinning from "./pinning";
 import { pinnedWords } from "./pinview";
 import { keepSelected, outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
+import { filterOf } from "./filters.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { used } from "./usage";
 import { goInto, leave, view } from "./view.svelte";
@@ -88,6 +89,24 @@ export async function unpinCommand(opened?: Opened): Promise<void> {
     flash("Unpinned, u to undo");
   }
 }
+
+/** gp, or a click in the pinned strip: the pinned entry selected in the log, which scrolls to it;
+ *  gp again, the next pin in the strip (round). */
+export function jumpToPin(entry?: Id): void {
+  const pins = view.strip.map((p) => p.entry);
+  const at = pins.indexOf(outline.selRow?.entry.id ?? "");
+  const target = entry ?? pins[(at + 1) % pins.length];
+  if (!target) flash("Nothing pinned here", "warn");
+  else if (!outline.rows.some((r) => r.depth === 0 && r.entry.id === target)) flash(notShown(), "warn");
+  else {
+    selectEntry(target);
+    focusRoot();
+  }
+}
+
+/** Why a pinned entry has no row on screen. */
+const notShown = (): string =>
+  view.current && filterOf(view.current.id) ? "Hidden by the filter, / to change it" : "Not in view here";
 
 /** ↵ on a pin's row in the pins view: into its thread with it selected; pinned overall and not
  *  a thread, to Today with it selected. False: not a pin's row there (↵ does what it does). */

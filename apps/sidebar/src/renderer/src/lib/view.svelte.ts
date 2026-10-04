@@ -10,7 +10,7 @@ import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/pla
 import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
-import { pinGroups } from "./pinview";
+import { pinGroups, stripPins } from "./pinview";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
 import { dayParts, kindOf, rowPlansOf, topSections, type DayAt } from "./today";
@@ -102,6 +102,12 @@ class View {
   pinGroups = $derived.by(() => {
     track(store.rev);
     return this.pins ? pinGroups(store.model, this.today) : [];
+  });
+  /** The pinned strip at the top: the thread's pins, or at Today the overall ones (none in the
+   *  pins view, which is all pins). Due ones first. */
+  strip = $derived.by(() => {
+    track(store.rev);
+    return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today);
   });
   /** How each row in the day's sections shows the day (limits and Also fill with the clock). */
   rowPlans = $derived.by(() => {

@@ -53,6 +53,7 @@
       [
         [["P", ":pin"], "pin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)"],
         [[":unpin"], "unpin"],
+        [["gp"], "to a pin in the strip at the top (again: the next)"],
         [["'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
         [["dd"], "on a pin in Pins due (Today) or in ': unpin"],
       ],

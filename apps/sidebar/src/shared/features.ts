@@ -89,7 +89,8 @@ export const AREAS = {
   Pins: {
     "pin.pin": "P, :pin",
     "pin.unpin": ":unpin",
-    "pins.view": "'",
+    "pin.jump": "gp, or clicking a pin in the strip at the top",
+    "pins.view": '\', or "+N more pinned" in the strip',
   },
   Filter: {
     "filter.open": "/, or clicking the filter in the mode line",
