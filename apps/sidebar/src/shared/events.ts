@@ -42,7 +42,27 @@ export interface EventData {
   /** Focus tracking on/off, for every device: on, going to a thread records a focus; off, it
    *  only changes what that device shows. */
   track: { on: boolean };
+
+  // ---- planning. A `day` is a local date ("2026-10-03"), stored as written, so a device in
+  // another time zone can't move it; a day starts at 4am (late nights belong to the day they
+  // began). For each entry and day, the latest commit/decline/uncommit is the choice, and the
+  // latest mark is the outcome.
+
+  /** On that day's plan. `limit`: minutes, a bounded bet (filled by time focused in the thread);
+   *  `at`: "HH:MM". Committing again updates them. */
+  commit: { entry: Id; day: string; limit?: number; at?: string };
+  /** "Not that day", for something that was suggested. */
+  decline: { entry: Id; day: string };
+  /** Neither on nor off that day's plan any more. */
+  uncommit: { entry: Id; day: string };
+  /** How a day's commitment went; null clears it. Marking something not on the plan doesn't
+   *  plan it: the app commits it first, in the same batch. */
+  mark: { entry: Id; day: string; outcome: DayOutcome | null };
+  /** Out of the way until `opens` (a day), when it's suggested again; null: no longer waiting. */
+  schedule: { entry: Id; opens: string | null };
 }
+
+export type DayOutcome = "done" | "skipped";
 
 export type EventType = keyof EventData;
 

@@ -8,6 +8,7 @@
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome, Stance } from "./events";
+import { Plans, PLAN_APPLY } from "./plan";
 import { focus, unfocus, type Visit } from "./visits";
 
 export type * from "./events";
@@ -121,6 +122,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   track: (m, { data }) => {
     m.tracking = data.on;
   },
+  ...PLAN_APPLY,
 };
 
 export class Model {
@@ -133,6 +135,8 @@ export class Model {
   readonly visits: Visit[] = [];
   /** Focus tracking (the `track` event); on until turned off. */
   tracking = true;
+  /** Day plans and what's waiting for a later day (plan.ts). */
+  readonly plans = new Plans();
 
   apply(ev: Ev): void {
     // Unknown types (from a newer client) have no applier and are skipped.

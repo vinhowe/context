@@ -1,0 +1,198 @@
+// Planning, as the log has it: what's on each day's plan, how it went, and what's waiting for a
+// later day. The facts are commit/decline/uncommit/mark/schedule (events.ts); per entry and day
+// the latest choice and the latest outcome stand. The Today view's sections are queries over
+// this and take the day explicitly, so they're plain functions of the log and the clock.
+//
+// Each entry shows in at most one place in Today: on the plan (or declined), else carried over
+// from an unsettled commitment, else suggested because the day it was put off until has come.
+import type { DayOutcome, Envelope, EventType, Id } from "./events";
+import type { Entry, Model } from "./model";
+
+/** A day starts at 4am: late nights belong to the day they began. */
+const DAY_STARTS_AT = 4;
+/** Unsettled commitments this many days back still ask to be settled; older ones lapse. */
+const CARRY_DAYS = 7;
+
+export interface DayItem {
+  entry: Id;
+  choice: "in" | "out";
+  /** Minutes: a bounded bet. */
+  limit?: number;
+  /** "HH:MM" */
+  at?: string;
+  outcome?: DayOutcome;
+  /** When it was first chosen that day: a plan keeps the order it was made in. */
+  since: string;
+}
+
+export class Plans {
+  /** day → entry → choice and outcome */
+  readonly days = new Map<string, Map<Id, DayItem>>();
+  /** Entries put off until a day (`opens`). */
+  readonly waiting = new Map<Id, string>();
+
+  item(day: string, entry: Id): DayItem | undefined {
+    return this.days.get(day)?.get(entry);
+  }
+
+  private choose(day: string, entry: Id, at: string): DayItem {
+    let items = this.days.get(day);
+    if (!items) this.days.set(day, (items = new Map<Id, DayItem>()));
+    let item = items.get(entry);
+    if (!item) items.set(entry, (item = { entry, choice: "in", since: at }));
+    return item;
+  }
+
+  commit({ at, data }: Envelope<"commit">): void {
+    const item = this.choose(data.day, data.entry, at);
+    item.choice = "in";
+    item.limit = data.limit;
+    item.at = data.at;
+  }
+
+  decline({ at, data }: Envelope<"decline">): void {
+    const item = this.choose(data.day, data.entry, at);
+    item.choice = "out";
+    item.limit = item.at = undefined;
+  }
+
+  uncommit({ data }: Envelope<"uncommit">): void {
+    const items = this.days.get(data.day);
+    items?.delete(data.entry);
+    if (items?.size === 0) this.days.delete(data.day);
+  }
+
+  mark({ data }: Envelope<"mark">): void {
+    const item = this.item(data.day, data.entry);
+    if (item) item.outcome = data.outcome ?? undefined;
+  }
+
+  schedule({ data }: Envelope<"schedule">): void {
+    if (data.opens === null) this.waiting.delete(data.entry);
+    else this.waiting.set(data.entry, data.opens);
+  }
+}
+
+type PlanEvent = Extract<EventType, "commit" | "decline" | "uncommit" | "mark" | "schedule">;
+
+/** The model's appliers for planning (choices only for entries the model knows). */
+export const PLAN_APPLY: { [K in PlanEvent]: (m: Model, ev: Envelope<K>) => void } = {
+  commit: (m, ev) => {
+    if (m.entries.has(ev.data.entry)) m.plans.commit(ev);
+  },
+  decline: (m, ev) => {
+    if (m.entries.has(ev.data.entry)) m.plans.decline(ev);
+  },
+  uncommit: (m, ev) => {
+    m.plans.uncommit(ev);
+  },
+  mark: (m, ev) => {
+    m.plans.mark(ev);
+  },
+  schedule: (m, ev) => {
+    if (m.entries.has(ev.data.entry)) m.plans.schedule(ev);
+  },
+};
+
+// ---- days: local dates, "2026-10-03"
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const dateOf = (d: Date) => `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** The day a moment belongs to. */
+export function dayOf(t: number | Date): string {
+  const d = new Date(typeof t === "number" ? t : t.getTime());
+  d.setHours(d.getHours() - DAY_STARTS_AT);
+  return dateOf(d);
+}
+
+/** When a day starts, local time. */
+export function dayStart(day: string): Date {
+  const [y = 1970, m = 1, d = 1] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, DAY_STARTS_AT);
+}
+
+export function addDays(day: string, n: number): string {
+  const d = dayStart(day);
+  d.setDate(d.getDate() + n);
+  return dateOf(d);
+}
+
+// ---- what Today shows
+
+const visible = (e: Entry | undefined): e is Entry => !!e && !e.deleted;
+/** Still asking for attention: not deleted, not resolved. */
+const pending = (e: Entry | undefined): e is Entry => visible(e) && e.state !== "resolved";
+const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
+
+/** A day's plan, in the order it was made. */
+export function planFor(m: Model, day: string): DayItem[] {
+  return [...(m.plans.days.get(day)?.values() ?? [])]
+    .filter((item) => item.choice === "in" && visible(m.get(item.entry)))
+    .sort(bySince);
+}
+
+export interface Carried extends DayItem {
+  /** The day it was committed to. */
+  day: string;
+}
+
+/** Commitments from the past week that never got an outcome, newest first; each asks to be
+ *  settled (done, moved or dropped). Only an entry's latest commitment counts, and not if it's
+ *  chosen for today, finished, or has been put off past that day. */
+export function carryOver(m: Model, today: string): Carried[] {
+  const latest: Carried[] = [];
+  const seen = new Set(m.plans.days.get(today)?.keys());
+  for (let back = 1; back <= CARRY_DAYS; back++) {
+    const day = addDays(today, -back);
+    for (const item of m.plans.days.get(day)?.values() ?? []) {
+      if (item.choice !== "in" || seen.has(item.entry)) continue;
+      seen.add(item.entry);
+      latest.push({ ...item, day });
+    }
+  }
+  return latest.filter((c) => unsettled(m, c));
+}
+
+function unsettled(m: Model, { entry, day, outcome }: Carried): boolean {
+  const opens = m.plans.waiting.get(entry);
+  return !outcome && pending(m.get(entry)) && !(opens && opens > day);
+}
+
+export interface Suggestion {
+  entry: Id;
+  /** Why it's here: the day it was put off until. */
+  opens: string;
+}
+
+/** Things put off until today or earlier, not chosen for any day since, nor for today. */
+export function suggestions(m: Model, today: string): Suggestion[] {
+  const committedSince = (entry: Id, opens: string) =>
+    [...m.plans.days].some(([day, items]) => day >= opens && day < today && items.get(entry)?.choice === "in");
+  return [...m.plans.waiting]
+    .filter(([entry, opens]) => opens <= today && !m.plans.item(today, entry) && pending(m.get(entry)))
+    .filter(([entry, opens]) => !committedSince(entry, opens))
+    .map(([entry, opens]) => ({ entry, opens }))
+    .sort((a, b) => (a.opens < b.opens ? -1 : a.opens > b.opens ? 1 : 0));
+}
+
+/** The day an entry is put off until, if that's still to come. */
+export function waitingUntil(m: Model, entry: Id, today: string): string | undefined {
+  const opens = m.plans.waiting.get(entry);
+  return opens && opens > today ? opens : undefined;
+}
+
+/** Minutes spent focused in a thread during a day (its visits, clipped to the day; one still
+ *  open counts up to `now`). This is what fills a commitment's limit. */
+export function focusMinutes(m: Model, thread: Id, day: string, now: number): number {
+  const from = dayStart(day).getTime();
+  const to = dayStart(addDays(day, 1)).getTime();
+  let ms = 0;
+  for (const v of m.visits) {
+    if (v.thread !== thread) continue;
+    const start = Math.max(from, Date.parse(v.start));
+    const end = Math.min(to, v.end ? Date.parse(v.end) : now);
+    if (end > start) ms += end - start;
+  }
+  return Math.floor(ms / 60_000);
+}

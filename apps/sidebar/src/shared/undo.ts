@@ -72,7 +72,33 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   focus: nothing,
   unfocus: nothing,
   track: nothing,
+  commit: ({ data }, { model, isNew }) => (isNew(data.entry) ? [] : choiceAsWas(model, data.entry, data.day)),
+  decline: ({ data }, { model, isNew }) => (isNew(data.entry) ? [] : choiceAsWas(model, data.entry, data.day)),
+  uncommit: ({ data }, { model }) =>
+    model.plans.item(data.day, data.entry) ? choiceAsWas(model, data.entry, data.day) : [],
+  mark: ({ data }, { model }) => {
+    const item = model.plans.item(data.day, data.entry);
+    return item ? [{ type: "mark", data: { ...data, outcome: item.outcome ?? null } }] : [];
+  },
+  schedule: ({ data }, { model, isNew }) =>
+    isNew(data.entry)
+      ? []
+      : [{ type: "schedule", data: { entry: data.entry, opens: model.plans.waiting.get(data.entry) ?? null } }],
 };
+
+/** What puts an entry's choice for a day back as it is now (no choice: uncommit). */
+function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
+  const item = model.plans.item(day, entry);
+  if (!item) return [{ type: "uncommit", data: { entry, day } }];
+  const { limit, at, outcome } = item;
+  const back: Draft[] = [
+    item.choice === "out"
+      ? { type: "decline", data: { entry, day } }
+      : { type: "commit", data: { entry, day, ...(limit === undefined ? {} : { limit }), ...(at ? { at } : {}) } },
+  ];
+  if (outcome) back.push({ type: "mark", data: { entry, day, outcome } });
+  return back;
+}
 
 /** null: some part of the batch can't be reversed, so the batch as a whole isn't undoable. */
 export function inverseOf(batch: Draft[], model: Model): Draft[] | null {

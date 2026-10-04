@@ -4,6 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { Model, stanceIn, type Draft, type Ev, type Stance } from "./model";
+import { carryOver, planFor, suggestions } from "./plan";
 import { Timeline } from "./timeline";
 import { inverseOf } from "./undo";
 
@@ -13,6 +14,25 @@ fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
 const IDS = ["a", "b", "c", "d"] as const;
 const id = fc.constantFrom(...IDS);
 const stance = fc.constantFrom<Stance>(1, 2, 3, 4, 5);
+const DAYS = ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"] as const;
+const day = fc.constantFrom(...DAYS);
+
+/** Planning: day choices, outcomes, deferrals. */
+const planning: fc.Arbitrary<Draft> = fc.oneof(
+  fc.record({
+    type: fc.constant("commit"),
+    data: fc.record(
+      { entry: id, day, limit: fc.constantFrom(15, 60), at: fc.constantFrom("09:00", "15:30") },
+      { requiredKeys: ["entry", "day"] },
+    ),
+  }),
+  fc.record({ type: fc.constantFrom("decline", "uncommit"), data: fc.record({ entry: id, day }) }),
+  fc.record({
+    type: fc.constant("mark"),
+    data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", null) }),
+  }),
+  fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
+);
 
 /** Any change to existing entries (all of IDS exist; any of them can act as a thread). */
 const change: fc.Arbitrary<Draft> = fc.oneof(
@@ -33,6 +53,7 @@ const change: fc.Arbitrary<Draft> = fc.oneof(
   }),
   fc.record({ type: fc.constant("delete"), data: fc.record({ entry: id }) }),
   fc.record({ type: fc.constant("restore"), data: fc.record({ entry: id }) }),
+  planning,
 );
 
 /** Navigation too: focus, leaving, tracking. */
@@ -69,12 +90,29 @@ function picture(m: Model) {
     current: m.current?.id,
     tracking: m.tracking,
     visits: m.visits,
+    days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
+    waiting: [...m.plans.waiting].sort(),
   });
 }
+
+const byEntry = (a: { entry: string }, b: { entry: string }) => (a.entry < b.entry ? -1 : 1);
 
 /** What undo answers for: the entries in view, their text, filings and stances, pursuit state
  *  (not navigation). Undoing a create deletes it: still in the log, gone from view. */
 function content(m: Model) {
+  const visible = (entry: string) => m.get(entry)?.deleted !== true && m.entries.has(entry);
+  const days = [...m.plans.days].sort().map(([d, items]) => [
+    d,
+    [...items.values()]
+      .filter((i) => visible(i.entry))
+      .sort(byEntry)
+      .map(({ entry, choice, limit, at, outcome }) => ({ entry, choice, limit, at, outcome })),
+  ]);
+  const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
+  return { entries: entries(m), days, waiting };
+}
+
+function entries(m: Model) {
   return [...m.entries.values()]
     .filter((e) => !e.deleted)
     .map((e) => ({
@@ -187,6 +225,22 @@ function roundTrip(history: Draft[], batch: Draft[]): void {
   expect(content(m)).toEqual(after);
 }
 
+describe("Today", () => {
+  it("shows each entry in one place at most: plan, carried over, or suggested", () => {
+    fc.assert(
+      fc.property(fc.array(anything, { maxLength: 25 }), day, (h, today) => {
+        const m = modelFrom(h);
+        const shown = [
+          ...planFor(m, today).map((i) => i.entry),
+          ...carryOver(m, today).map((c) => c.entry),
+          ...suggestions(m, today).map((s) => s.entry),
+        ];
+        expect(new Set(shown).size).toBe(shown.length);
+      }),
+    );
+  });
+});
+
 describe("undo", () => {
   const history = fc.array(anything, { maxLength: 15 });
 
@@ -200,7 +254,7 @@ describe("undo", () => {
 
   // Inverses are computed draft by draft against the state before the batch, so arbitrary
   // batches aren't promised to undo exactly; these are the batches the app actually makes.
-  it("the batches the app makes (new entry, move, new thread) undo and redo exactly", () => {
+  it("the batches the app makes (new entry, move, new thread, plans) undo and redo exactly", () => {
     const newEntry = fc
       .tuple(fc.uniqueArray(id, { maxLength: 2 }), fc.option(stance, { nil: undefined }))
       .map(([dests, s]): Draft[] => [
@@ -219,8 +273,29 @@ describe("undo", () => {
         { type: "open", data: { entry: "t" } },
         { type: "focus", data: { thread: "t" } },
       ]);
+    // `x` on something not planned: on the plan and done, in one step.
+    const logDone = fc
+      .tuple(id, day, fc.boolean())
+      .map(([entry, d, early]): Draft[] => [
+        { type: "commit", data: { entry, day: d } },
+        ...(early ? [{ type: "schedule", data: { entry, opens: null } } as Draft] : []),
+        { type: "mark", data: { entry, day: d, outcome: "done" } },
+      ]);
+    // `>` from the plan, with a reason filed in the thread.
+    const defer = fc
+      .tuple(id, day, day, fc.boolean())
+      .map(([entry, d, opens, reason]): Draft[] => [
+        ...(reason
+          ? [
+              { type: "create", data: { entry: "r", text: "waiting on Sam" } } as Draft,
+              { type: "file", data: { entry: "r", thread: entry } } as Draft,
+            ]
+          : []),
+        { type: "uncommit", data: { entry, day: d } },
+        { type: "schedule", data: { entry, opens } },
+      ]);
     fc.assert(
-      fc.property(history, fc.oneof(newEntry, move, newThread), (h, batch) => {
+      fc.property(history, fc.oneof(newEntry, move, newThread, logDone, defer), (h, batch) => {
         roundTrip(h, batch);
       }),
     );
