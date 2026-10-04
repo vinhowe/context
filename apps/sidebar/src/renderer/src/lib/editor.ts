@@ -158,6 +158,8 @@ export interface EditorOptions {
   insert?: "start" | "end" | false;
   /** Without insert: where to put the (normal-mode) cursor. */
   cursor?: "start" | "end";
+  /** One line that scrolls sideways (the command line) instead of wrapping. */
+  oneLine?: boolean;
 }
 
 export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
@@ -174,7 +176,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         theme,
-        EditorView.lineWrapping,
+        opts.oneLine ? [] : EditorView.lineWrapping,
         placeholderExt(opts.placeholder ?? ""),
         listen(hooks),
       ],

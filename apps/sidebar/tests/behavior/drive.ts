@@ -95,7 +95,7 @@ async function act(page: Page, a: Action): Promise<void> {
   await settle(page, "wait" in a ? a.wait : 60);
 }
 
-/** Read the page (runs in the browser). */
+/** Read the page (runs in the browser, so everything it uses is inside it). */
 function look() {
   const describe = (el: Element | null): string => {
     if (!el || el === document.body) return "body";
@@ -119,11 +119,13 @@ function look() {
   };
   const app = document.getElementById("app");
   const active = document.activeElement;
+  // The command line is a one-line editor, not an input: its text, while it has the keyboard.
+  const line = active?.closest("[data-command-line]")?.querySelector(".cm-content")?.textContent;
   return {
     scroll: [...document.querySelectorAll("main, .scroll-quiet")].map((el) => Math.round(el.scrollTop)).join(","),
     text: app?.innerText ?? "",
     focus: describe(active),
-    input: active instanceof HTMLInputElement ? active.value : undefined,
+    input: active instanceof HTMLInputElement ? active.value : (line ?? undefined),
     selected: [...document.querySelectorAll("[data-entry]")]
       .filter((el) => el.querySelector(":scope > div.absolute"))
       .map((el) => el.getAttribute("data-entry") ?? ""),

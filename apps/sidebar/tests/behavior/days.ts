@@ -8,12 +8,12 @@ S(
   "c with words: a limit and an aim",
   row("Fresh"),
   k("c"),
-  k("Control+a"),
+  k("Escape", "c", "c"),
   t("commit 45m outline the first three sections"),
   k("Enter"),
 );
 S("c again: the aim prefilled", k("c"));
-S("an edited aim", k("Control+a"), t("commit 45m outline the first two sections"), k("Enter"));
+S("an edited aim", k("Escape", "c", "c"), t("commit 45m outline the first two sections"), k("Enter"));
 S("inside the thread: the aim is an entry, edited", k("Enter"));
 // (⌘A first: the entry box keeps whatever an earlier step left in it.)
 S("write in it", k("o", "Meta+a"), t("drafted section one"), k("Meta+Enter"), k("Escape", "Escape"));
@@ -44,3 +44,10 @@ S(":finish in a thread", k("Space"), t("fresh"), k("Enter"), cmd("finish"));
 S("> on a thread with no time today: waiting for later days", k("q"), row("Sub one"), k(">"), t("fri"), k("Enter"));
 S("] and x on tomorrow: that day hasn't come", k("]"), row("kid"), k("x"));
 S("q: back to today", k("q"));
+
+// ---- The command line is vim too
+S("c on a planned row: the line, in insert mode", row("Fresh"), k("c"));
+S("Esc: normal mode, still open", k("Escape"));
+S("b cw: change a word of the aim", k("b", "c", "w"), t("parts"));
+S("Enter from insert: run", k("Enter"));
+S("c, Esc, Enter from normal: run as is", k("c", "Escape", "Enter"));

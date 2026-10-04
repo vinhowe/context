@@ -54,7 +54,7 @@ function compare(was: Snapshot[], now: Snapshot[]): string[] {
     if (!b) return [...out, `#${String(i)} ${a.label}: missing (the script is shorter now)`];
     for (const k of FIELDS) {
       const va = JSON.stringify(a[k]);
-      const vb = JSON.stringify(b[k]);
+      const vb = b[k] === undefined ? "(none)" : JSON.stringify(b[k]); // a field can go: the input closed
       if (va === vb || a[k] === undefined) continue;
       out.push(`#${String(i)} ${a.label} [${k}]` + (k === "dom" || k === "shot" ? "" : `\n${where(va, vb)}`));
     }
