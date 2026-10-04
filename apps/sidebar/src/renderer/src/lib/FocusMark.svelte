@@ -1,25 +1,21 @@
 <script lang="ts">
   // Time spent in the thread, as a line in its log: "Focused for 38m, then Exercise". Not a row:
-  // j/k pass over it.
+  // j/k pass over it. One that starts a sitting (or a day) has a divider above it saying when.
   import { titleOf } from "$shared/model";
   import { Badge } from "$lib/components/ui/badge";
   import type { Mark } from "./outline";
   import { store } from "./store.svelte";
-  import { clock, dayLabel, duration } from "./time";
+  import { duration } from "./time";
   import { switchTo } from "./view.svelte";
+  import Divider from "./Divider.svelte";
   import Timer from "@lucide/svelte/icons/timer";
 
   const { mark, now }: { mark: Mark; now: number } = $props();
   const span = $derived(mark.span);
 </script>
 
-{#if mark.day}
-  <div class="px-2 pt-1 pb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground/70 uppercase">
-    {dayLabel(mark.day)}
-  </div>
-{/if}
+{#if mark.time}<Divider day={mark.day} time={span.start} />{/if}
 <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
-  <div class="w-8 shrink-0 tabular-nums text-muted-foreground/60">{clock(span.start)}</div>
   <div class="flex min-w-0 flex-1 items-center gap-1">
     <Timer class="size-3 shrink-0" />
     {#if span.end}

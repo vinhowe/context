@@ -42,11 +42,13 @@ export interface Row {
   section: Section | null;
 }
 
-/** Time spent in the thread, shown among its entries (`day`: it starts a new day). */
+/** Time spent in the thread, shown among its entries (`day`: it starts a new day; `time`: it
+ *  starts a sitting, so it says when). */
 export interface Mark {
   key: string;
   span: Visit;
   day?: string;
+  time: boolean;
 }
 
 export interface Layout {
@@ -55,7 +57,17 @@ export interface Layout {
   after: Mark[];
   /** Top-level rows that start a new day. */
   rowDay: Set<number>;
+  /** Top-level entries that start a sitting: their time is shown above them (in the day heading,
+   *  if they start a day). */
+  rowTime: Set<number>;
 }
+
+/** A gap this long starts a new sitting (the away rule's 30 minutes). Times show only where a
+ *  sitting or a day starts; within one, the order says enough, and the selected row says when. */
+const SITTING_GAP = 30 * 60_000;
+/** Whether `at` comes a sitting's gap after `last` (ms; -Infinity: nothing yet, Infinity: a visit
+ *  still going). */
+const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
 /** The thread's entries (`current`), or at Today each of the `top` sections' entries, with the
  *  `expanded` folds opened. */
@@ -88,13 +100,23 @@ export function buildLayout(spans: Visit[], rows: Row[]): Layout {
   const before = new Map<number, Mark[]>();
   const after: Mark[] = [];
   const rowDay = new Set<number>();
+  const rowTime = new Set<number>();
   let k = 0;
   let lastDay = "";
+  // When the last thing shown happened (a visit: when it ended).
+  let last = -Infinity;
   const take = (until: string | null, into: Mark[]): void => {
     for (let s = spans[k]; s && (until === null || s.start <= until); s = spans[++k]) {
       const d = dayKey(s.start);
-      into.push({ key: `focus:${s.start}`, span: s, day: d !== lastDay ? s.start : undefined });
+      const day = d !== lastDay;
+      into.push({
+        key: `focus:${s.start}`,
+        span: s,
+        day: day ? s.start : undefined,
+        time: day || gapBefore(last, s.start),
+      });
       lastDay = d;
+      last = Math.max(last, s.end ? Date.parse(s.end) : Infinity);
     }
   };
   rows.forEach((r, i) => {
@@ -103,11 +125,16 @@ export function buildLayout(spans: Visit[], rows: Row[]): Layout {
     take(r.entry.createdAt, marks);
     if (marks.length) before.set(i, marks);
     const d = dayKey(r.entry.createdAt);
-    if (d !== lastDay) rowDay.add(i);
+    const day = d !== lastDay;
+    if (day) rowDay.add(i);
     lastDay = d;
+    // A thread row sits where the thread was made, which isn't something done here.
+    if (r.thread) return;
+    if (day || gapBefore(last, r.entry.createdAt)) rowTime.add(i);
+    last = Math.max(last, Date.parse(r.entry.createdAt));
   });
   take(null, after);
-  return { before, after, rowDay };
+  return { before, after, rowDay, rowTime };
 }
 
 /** The nearest top-level row above row i. */
@@ -167,6 +194,14 @@ export function rootDayBreak(rows: Row[], i: number): boolean {
   if (r?.depth !== 0 || r.section !== "unfiled") return false;
   const prev = topAbove(rows, i);
   return prev?.section !== "unfiled" || dayKey(prev.entry.createdAt) !== dayKey(r.entry.createdAt);
+}
+
+/** At Today, a time above an entry in no thread where a sitting starts: a new day, or a gap. */
+export function rootTimeBreak(rows: Row[], i: number): boolean {
+  const r = rows[i];
+  if (r?.depth !== 0 || r.section !== "unfiled") return false;
+  const prev = topAbove(rows, i);
+  return !prev || rootDayBreak(rows, i) || gapBefore(Date.parse(prev.entry.createdAt), r.entry.createdAt);
 }
 
 /** Open folds plus more keys, each once. */

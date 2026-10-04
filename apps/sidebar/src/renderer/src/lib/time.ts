@@ -22,6 +22,13 @@ export function dayLabel(iso: string, now = new Date()): string {
   return d.toLocaleDateString(undefined, opts);
 }
 
+/** When something happened, with the day unless it's today: 14:05, Yesterday 14:05,
+ *  Thursday 14:05, Sat, Sep 12 14:05. */
+export function stamp(iso: string, now = new Date()): string {
+  const day = dayLabel(iso, now);
+  return day === "Today" ? clock(iso) : `${day} ${clock(iso)}`;
+}
+
 /** A length of time: 40s, 38m, 1h 20m, 3h. */
 export function duration(ms: number): string {
   const m = Math.floor(ms / 60_000);

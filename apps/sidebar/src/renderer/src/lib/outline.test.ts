@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Entry } from "$shared/model";
-import { arrivalKey, buildRootLayout, buildRows, rootDayBreak, type Section } from "./outline";
+import { Model, type Entry, type Visit } from "$shared/model";
+import {
+  arrivalKey,
+  buildLayout,
+  buildRootLayout,
+  buildRows,
+  rootDayBreak,
+  rootTimeBreak,
+  type Section,
+} from "./outline";
 
-/** Entries a, b, c…, written a day apart. */
-function model(...ids: string[]): Model {
+/** Entries written at the given times. */
+function modelAt(written: [string, string][]): Model {
   const m = new Model();
-  ids.forEach((entry, i) =>
+  written.forEach(([entry, at], i) =>
     m.apply({
       id: `E${String(i)}`,
       v: 1,
-      at: `2026-10-0${String(i + 1)}T15:00:00.000Z`,
+      at,
       actor: "you",
       device: "test",
       type: "create",
@@ -18,6 +26,12 @@ function model(...ids: string[]): Model {
   );
   return m;
 }
+
+/** Entries a, b, c…, written a day apart. */
+const model = (...ids: string[]): Model => modelAt(ids.map((id, i) => [id, `2026-10-0${String(i + 1)}T15:00:00.000Z`]));
+
+/** A local time of day on Oct 1 (or `days` later), as the log stores it. */
+const at = (h: number, m: number, days = 0): string => new Date(2026, 9, 1 + days, h, m).toISOString();
 
 function rowsOf(m: Model, sections: [Section, string[]][]) {
   const get = (id: string): Entry => m.get(id)!;
@@ -96,5 +110,60 @@ describe("Today's outline", () => {
       ["unfiled", ["b", "c"]],
     ]);
     expect(rows.map((_, i) => rootDayBreak(rows, i))).toEqual([false, true, true]);
+  });
+});
+
+describe("Times in the log", () => {
+  it("shows one where a sitting starts: first, on a new day, or after 30 minutes", () => {
+    const m = modelAt([
+      ["a", at(9, 0)],
+      ["b", at(9, 10)],
+      ["c", at(9, 39)],
+      ["d", at(10, 9)],
+      ["e", at(9, 0, 1)],
+    ]);
+    const rows = rowsOf(m, [["unfiled", ["a", "b", "c", "d", "e"]]]);
+    expect([...buildLayout([], rows).rowTime]).toEqual([0, 3, 4]);
+  });
+
+  it("counts time in the thread as part of the sitting, and a visit that starts one says when", () => {
+    const m = modelAt([
+      ["x", at(10, 20)],
+      ["y", at(11, 5)],
+      ["z", at(15, 0)],
+    ]);
+    const visit = (start: string, end?: string): Visit => ({ thread: "t", start, end, how: end ? "leave" : undefined });
+    const spans = [visit(at(9, 0), at(10, 0)), visit(at(11, 0), at(11, 10)), visit(at(13, 0))];
+    const { before, rowTime } = buildLayout(spans, rowsOf(m, [["unfiled", ["x", "y", "z"]]]));
+    // x is 20 minutes after the first visit ended; y is during the second; z, during the one
+    // still going.
+    expect([...rowTime]).toEqual([]);
+    expect([0, 1, 2].map((i) => before.get(i)?.map((mk) => mk.time))).toEqual([[true], [true], [true]]);
+  });
+
+  it("leaves out thread rows: they sit where the thread was made", () => {
+    const m = modelAt([
+      ["t", at(9, 0)],
+      ["a", at(9, 10)],
+    ]);
+    m.apply({ id: "E9", v: 1, at: at(9, 0), actor: "you", device: "test", type: "open", data: { entry: "t" } });
+    const rows = rowsOf(m, [["unfiled", ["t", "a"]]]);
+    expect(rows.map((r) => r.thread)).toEqual([true, false]);
+    const { rowDay, rowTime } = buildLayout([], rows);
+    expect([[...rowDay], [...rowTime]]).toEqual([[0], [1]]);
+  });
+
+  it("at Today, shows them only among the entries in no thread", () => {
+    const m = modelAt([
+      ["a", at(8, 0)],
+      ["b", at(9, 0)],
+      ["c", at(9, 20)],
+      ["d", at(10, 0)],
+    ]);
+    const rows = rowsOf(m, [
+      ["plan", ["a"]],
+      ["unfiled", ["b", "c", "d"]],
+    ]);
+    expect(rows.map((_, i) => rootTimeBreak(rows, i))).toEqual([false, true, false, true]);
   });
 });

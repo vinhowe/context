@@ -9,7 +9,7 @@
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
   import type { RowPlan } from "./plantext";
-  import { ago, clock } from "./time";
+  import { ago, stamp } from "./time";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
   import { STANCE_TONE } from "./stance";
@@ -31,6 +31,7 @@
     expanded = false,
     plan,
     selected,
+    timed = false,
     focused,
     editor,
     onselect,
@@ -48,6 +49,8 @@
     /** At Today, in the day's sections: how it's going. */
     plan?: RowPlan;
     selected: boolean;
+    /** Its time is shown just above it (it starts a sitting), so it needn't say it again. */
+    timed?: boolean;
     focused: boolean;
     editor?: Snippet;
     onselect: () => void;
@@ -92,6 +95,7 @@
     };
   });
 
+  const tint = $derived(selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
   const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited);
   const done = $derived(plan?.outcome === "done");
   const PlanIcon = $derived(done ? CircleCheck : plan?.outcome === "skipped" ? CircleSlash : Circle);
@@ -168,28 +172,17 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div
-  data-entry={entry.id}
-  class="relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {selected
-    ? focused
-      ? 'bg-muted'
-      : 'bg-muted/50'
-    : ''}"
-  {onclick}
->
+<div data-entry={entry.id} class="group relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {tint}" {onclick}>
   {#if selected}
     <div
       class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
     ></div>
   {/if}
-  <div class="w-8 shrink-0 tabular-nums text-muted-foreground/60">
-    {threadRow ? "" : clock(entry.createdAt)}
-  </div>
   <div class="min-w-0 flex-1" style:padding-left="{depth * 12}px">
     {#if threadRow && !editor}
       <div class="relative flex min-w-0 items-baseline gap-1">
         <button
-          class="absolute top-[3px] -left-3.5 flex w-3 justify-center text-muted-foreground hover:text-foreground"
+          class="flex w-3 shrink-0 justify-center self-center text-muted-foreground hover:text-foreground"
           title="l / h to open and fold"
           onclick={(e) => {
             e.stopPropagation();
@@ -222,7 +215,8 @@
     {:else}
       {@render prose()}
     {/if}
-    {#if plan && !editor}<DayLines {plan} />{/if}
+    <!-- Under the title, past the chevron or circle in front of it. -->
+    {#if plan && !editor}<div class="pl-4"><DayLines {plan} /></div>{/if}
     {#each meta.attachments as a (a.sha)}
       <img
         src="asset://{assetName(a)}"
@@ -254,6 +248,16 @@
   {#if plan?.details.length && !threadRow}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
       >{@render planDetails(plan)}</span
+    >
+  {:else if !threadRow && !editor && !timed}
+    <!-- When it was written, on the selected row (or under the mouse), over the end of its first
+         line. Opaque, in the row's own color, so the text runs under it. -->
+    <span
+      class="pointer-events-none absolute top-0.5 right-0 rounded-sm bg-sidebar {selected
+        ? ''
+        : 'hidden group-hover:block'}"
+      ><span class="block rounded-sm px-1.5 tabular-nums text-muted-foreground/70 {tint}">{stamp(entry.createdAt)}</span
+      ></span
     >
   {/if}
 </div>

@@ -9,12 +9,12 @@
   import { arrivalKey, isDaySection, openAndEmpty, SECTION_NAMES, type RootMark } from "./outline";
   import { outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
-  import { dayLabel } from "./time";
   import { track } from "./track";
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
   import EntryView from "./Entry.svelte";
   import Editor from "./Editor.svelte";
+  import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
   import Keys from "./Keys.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
@@ -68,7 +68,6 @@
     </div>
   {:else}
     <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
-      <div class="w-8 shrink-0"></div>
       <CalendarClock class="size-3 shrink-0" />{m.waiting} waiting for later days
     </div>
   {/if}
@@ -112,10 +111,11 @@
     {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
       {@render rootMark(m)}
     {/each}
-    {#if outline.dayBreak(i)}
-      <div class="px-2 pt-1 pb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground/70 uppercase">
-        {dayLabel(row.entry.createdAt)}
-      </div>
+    {#if outline.dayBreak(i) || outline.timeBreak(i)}
+      <Divider
+        day={outline.dayBreak(i) ? row.entry.createdAt : undefined}
+        time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
+      />
     {/if}
     <div data-row={row.key}>
       <EntryView
@@ -127,6 +127,7 @@
         expanded={row.expanded}
         plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
         selected={row.key === outline.selRow?.key}
+        timed={outline.timeBreak(i)}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
         onselect={() => {
           outline.selectedKey = row.key;
@@ -137,8 +138,7 @@
         editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
       />
       {#if openAndEmpty(outline.rows, i)}
-        <div class="flex gap-1.5 px-1.5 pb-0.5 text-muted-foreground/60">
-          <div class="w-8 shrink-0"></div>
+        <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
           <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">
             <span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write
           </div>

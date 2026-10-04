@@ -252,6 +252,9 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   spacing or commas.
 - **Counts** sit in a small rounded pill.
 - **Long entries** are capped with a fade and expand in place.
+- **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
+  after the last entry or visit. Within a sitting, order says enough. The selected row (or the
+  one under the mouse) shows its own time at the right. No time column.
 
 ## 4. Architecture map
 

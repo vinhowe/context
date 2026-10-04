@@ -2,7 +2,7 @@
 // the fold keys move through it; the selection follows the tail as entries arrive. (Named apart
 // from Outline.svelte: macOS file names ignore case, so ./outline.svelte would find the component.)
 import { store } from "./store.svelte";
-import { buildLayout, buildRootLayout, buildRows, rootDayBreak, withKeys, type Row } from "./outline";
+import { buildLayout, buildRootLayout, buildRows, rootDayBreak, rootTimeBreak, withKeys, type Row } from "./outline";
 import { track } from "./track";
 import { flash, focusRoot } from "./ui.svelte";
 import { view } from "./view.svelte";
@@ -37,6 +37,11 @@ class Outline {
   /** A day heading before row i: top-level entries only, when the day changes. */
   dayBreak(i: number): boolean {
     return view.current ? this.layout.rowDay.has(i) : rootDayBreak(this.rows, i);
+  }
+
+  /** A time before row i: top-level entries only, where a sitting starts. */
+  timeBreak(i: number): boolean {
+    return view.current ? this.layout.rowTime.has(i) : rootTimeBreak(this.rows, i);
   }
 }
 
