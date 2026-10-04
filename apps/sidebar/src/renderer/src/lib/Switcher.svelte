@@ -71,6 +71,18 @@
   let sel = $derived(startRow());
   const active = $derived(cycle ?? sel);
 
+  // A long list renders its rows from the top as far as you've scrolled or walked (and a little
+  // past), with the rest as space of their height: opening the finder over hundreds of threads
+  // costs what opening it over a few dozen does.
+  const AHEAD = 40;
+  let reach = $state(AHEAD);
+  let rowHeight = $state(23.5);
+  const shown = $derived(rows.length > AHEAD ? rows.slice(0, Math.max(reach, active + AHEAD)) : rows);
+  function onscroll(): void {
+    if (!list) return;
+    reach = Math.max(reach, Math.ceil((list.scrollTop + list.clientHeight) / rowHeight) + AHEAD);
+  }
+
   $effect(() => {
     track(active);
     void tick().then(() => list?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" }));
@@ -106,7 +118,11 @@
     }
   }
 
-  onMount(() => input?.focus());
+  onMount(() => {
+    input?.focus();
+    // (Rows are one line each: the first says how tall the rest are.)
+    if (rows.length > AHEAD) rowHeight = list?.querySelector("[data-row]")?.getBoundingClientRect().height ?? rowHeight;
+  });
 </script>
 
 {#snippet thread(e: Entry)}
@@ -142,8 +158,8 @@
       class="border-b border-border bg-transparent px-2 py-1.5 text-xs/relaxed text-foreground outline-none placeholder:text-muted-foreground"
     />
   {/if}
-  <div bind:this={list} class="scroll-quiet min-h-0 flex-1 overflow-y-auto py-0.5">
-    {#each rows as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
+  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto py-0.5">
+    {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         data-row={i}
@@ -166,5 +182,6 @@
     {:else}
       <div class="px-2 py-1 text-xs text-muted-foreground/70">No threads yet. Type a name to create one.</div>
     {/each}
+    {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
   </div>
 </div>

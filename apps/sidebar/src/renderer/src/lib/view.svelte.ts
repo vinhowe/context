@@ -167,9 +167,10 @@ class View {
 export const view = new View();
 
 /** Tracking on: the view follows the recorded focus (including focus changes from elsewhere,
- *  like ⌥Tab or the away rule). Called while the app sets up. */
+ *  like ⌥Tab or the away rule). Called while the app sets up. Before the screen updates, so a
+ *  focus that arrives moves the view in the same update, not after drawing where it was. */
 export function followFocus(): void {
-  $effect(() => {
+  $effect.pre(() => {
     const f = view.focused?.id ?? null;
     const on = view.tracking;
     untrack(() => {

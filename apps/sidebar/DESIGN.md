@@ -311,7 +311,7 @@ apps/sidebar/
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
     features.ts, usage.ts every feature by a name that keeps its meaning; usage counts, checked
-    ids.ts, fuzzy.ts
+    ids.ts, fuzzy.ts, format.ts (dates in words, one Intl formatter each)
   src/main/               Electron main
     index.ts              startup wiring only
     window.ts             the window: placement, pinning, hiding, fullscreen, summon/yield
@@ -328,6 +328,7 @@ apps/sidebar/
     lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
     lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
     lib/outline.ts, selection.svelte.ts   rows, focus marks, day/section headings; folds, selection
+    lib/inview.svelte.ts, span.ts   a long log renders only the rows in and near view
     lib/today.ts          any day's lists and sections (each entry once) and how its rows read
     lib/Outline, FocusMark, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
     lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
@@ -344,7 +345,9 @@ apps/sidebar/
     lib/ui.svelte.ts      overlay, flash, focus helpers
     lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
     lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+    lib/md.ts, resize.ts   markdown (kept by text); one ResizeObserver for every row
   src/report/             `pnpm usage` on neutron: the usage report (Node runs it from the source)
+  tests/perf/             `pnpm test:perf`: generated year-long logs, timed in Node and headless Chrome
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user unit on neutron
@@ -355,6 +358,13 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
   read `store.rev`. Always reach the model through `store.model`, never a cached reference: it's
   replaced wholesale on replay.
+- **Speed with a long history.** Every view asks again on every new fact, so what's asked must
+  be cheap: the model keeps its lists (threads, stack, members, no thread) until a fact that can
+  change them, the plans are indexed by entry, and a day's visits are found by halving
+  (`src/shared/indexes.test.ts` holds each to the long way). A log of more than 40 rows renders
+  only what's in and near view. `pnpm test:perf` times every common key on a year of generated
+  use and a heavier log, against a frame (16 ms) per key; `tests/perf/check.ts` compares what a
+  long log shows with another commit's.
 - **Diagnostics are ambient.**
   - Errors from main, the renderer and native crashes are appended to
     `~/Library/Logs/note-sidebar/errors.jsonl` on photon.

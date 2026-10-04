@@ -17,6 +17,7 @@
     type Row,
   } from "./outline";
   import { termOf } from "./pinview";
+  import { inview, sized } from "./inview.svelte";
   import { keepShown, outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
@@ -69,15 +70,19 @@
   // A row the filter hides can't stay selected.
   $effect(keepShown);
 
-  // Keep the selection in sight (the newest row: scrolled to the very bottom).
+  // Keep the selection in sight (the newest row: scrolled to the very bottom). In a long log, the
+  // rows around it are rendered first (inview.svelte.ts), and where it scrolled to is taken in at
+  // once, not a frame later.
   $effect(() => {
     const i = outline.selIndex;
     const key = outline.selRow?.key;
     track(outline.rows.length, ui.editing);
+    inview.reveal(i);
     void tick().then(() => {
       const log = outline.log;
       if (i === outline.rows.length - 1) log?.scrollTo({ top: log.scrollHeight });
       else log?.querySelector(`[data-row="${CSS.escape(key ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
+      if (log && inview.on) inview.scrolled(log.scrollTop);
     });
   });
 
@@ -87,15 +92,20 @@
     return pin ? termOf(store.model, pin, view.today) : undefined;
   }
 
+  const HEADING = "px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70";
+  const HEADING_TOP = "px-2 pt-0.5 pb-0.5 text-[0.625rem] font-medium text-foreground/70";
+
   const save = (text: string): void => void saveEdit(text);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
 </script>
 
-{#snippet rootMark(m: RootMark)}
+<!-- A heading is closer to the top of the log than to rows above it. (In a long log each row
+     sits in its own box, so the first heading is said, not found with first:.) -->
+{#snippet rootMark(m: RootMark, top = false)}
   {#if "heading" in m}
-    <div class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70 first:pt-0.5">
+    <div class={inview.on ? (top ? HEADING_TOP : HEADING) : `${HEADING} first:pt-0.5`}>
       {SECTION_NAMES[m.heading]}
     </div>
   {:else if "empty" in m}
@@ -129,7 +139,68 @@
   {/if}
 {/snippet}
 
-<main bind:this={outline.log} class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1">
+{#snippet block(row: Row, i: number)}
+  {#each outline.layout.before.get(i) ?? [] as m (m.key)}
+    <FocusMark mark={m} now={ui.now} />
+  {/each}
+  {#each outline.rootLayout.before.get(i) ?? [] as m, k (m.key)}
+    {@render rootMark(m, i === 0 && k === 0)}
+  {/each}
+  {#if outline.dayBreak(i) || outline.timeBreak(i)}
+    <Divider
+      day={outline.dayBreak(i) ? row.entry.createdAt : undefined}
+      time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
+    />
+  {/if}
+  <div data-row={row.key}>
+    <EntryView
+      entry={row.entry}
+      rev={store.rev}
+      context={row.context}
+      depth={row.depth}
+      threadRow={row.thread}
+      expanded={row.expanded}
+      plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
+      term={termOfRow(row)}
+      today={view.today}
+      selected={row.key === outline.selRow?.key}
+      timed={outline.timeBreak(i)}
+      focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+      onselect={() => {
+        outline.selectedKey = row.key;
+        focusRoot();
+      }}
+      ontoggle={() => setOpen(row.key, !row.expanded)}
+      onjump={switchTo}
+      editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
+    />
+    {#if row.expanded && row.earlier}
+      <div class="flex px-1.5 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+        <button
+          class="flex items-center gap-1 hover:text-foreground"
+          style:padding-left="{(row.depth + 1) * 12}px"
+          title="Go in to see them all"
+          use:tally={"fold.earlier"}
+          onclick={() => switchTo(row.entry.id)}>{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
+        >
+      </div>
+    {/if}
+    {#if openAndEmpty(outline.rows, i)}
+      <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
+        <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">
+          <span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write
+        </div>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<main
+  bind:this={outline.log}
+  bind:clientHeight={inview.height}
+  onscroll={() => inview.on && outline.log && inview.scrolled(outline.log.scrollTop)}
+  class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1"
+>
   {#if !outline.rows.length && !outline.rootLayout.after.length}
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
       {#if view.current && outline.allRows.length}
@@ -147,62 +218,17 @@
       {/if}
     </div>
   {/if}
-  {#each outline.rows as row, i (row.key)}
-    {#each outline.layout.before.get(i) ?? [] as m (m.key)}
-      <FocusMark mark={m} now={ui.now} />
+  {#if inview.on}
+    <div style:height="{inview.span.above}px"></div>
+    {#each inview.rows as row, j (row.key)}
+      <div use:sized={row.key}>{@render block(row, inview.span.from + j)}</div>
     {/each}
-    {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
-      {@render rootMark(m)}
+    <div style:height="{inview.span.below}px"></div>
+  {:else}
+    {#each outline.rows as row, i (row.key)}
+      {@render block(row, i)}
     {/each}
-    {#if outline.dayBreak(i) || outline.timeBreak(i)}
-      <Divider
-        day={outline.dayBreak(i) ? row.entry.createdAt : undefined}
-        time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
-      />
-    {/if}
-    <div data-row={row.key}>
-      <EntryView
-        entry={row.entry}
-        rev={store.rev}
-        context={row.context}
-        depth={row.depth}
-        threadRow={row.thread}
-        expanded={row.expanded}
-        plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
-        term={termOfRow(row)}
-        today={view.today}
-        selected={row.key === outline.selRow?.key}
-        timed={outline.timeBreak(i)}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          outline.selectedKey = row.key;
-          focusRoot();
-        }}
-        ontoggle={() => setOpen(row.key, !row.expanded)}
-        onjump={switchTo}
-        editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
-      />
-      {#if row.expanded && row.earlier}
-        <div class="flex px-1.5 pb-0.5 text-[0.625rem] text-muted-foreground/70">
-          <button
-            class="flex items-center gap-1 hover:text-foreground"
-            style:padding-left="{(row.depth + 1) * 12}px"
-            title="Go in to see them all"
-            use:tally={"fold.earlier"}
-            onclick={() => switchTo(row.entry.id)}
-            >{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
-          >
-        </div>
-      {/if}
-      {#if openAndEmpty(outline.rows, i)}
-        <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
-          <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">
-            <span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write
-          </div>
-        </div>
-      {/if}
-    </div>
-  {/each}
+  {/if}
   {#each outline.layout.after as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
   {/each}

@@ -12,6 +12,7 @@
   import { dayName } from "$shared/when";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
+  import { onResize } from "./resize";
   import type { Detail, RowPlan } from "./plantext";
   import { ago, stamp } from "./time";
   import { track } from "./track";
@@ -135,7 +136,11 @@
     meta.resolved ? "text-muted-foreground line-through" : done ? "text-muted-foreground" : "",
   );
 
-  // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off.
+  // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off, now
+  // (so following the tail scrolls past what it adds) and whenever its size changes. Text this
+  // short can't reach the cap, so it isn't measured until it's laid out anyway.
+  const mayOverflow = (text: string): boolean =>
+    text.length > 160 || text.split("\n").length > 4 || text.includes("![");
   let proseEl = $state<HTMLDivElement>();
   let overflowing = $state(false);
   let long = $state(false);
@@ -151,10 +156,8 @@
       overflowing = !expanded && el.scrollHeight > el.clientHeight + 1;
       hiddenLines = Math.max(1, Math.round((el.scrollHeight - cap) / lh));
     };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (mayOverflow(entry.text)) measure(); // (short ones can't: the observer still checks)
+    return onResize(el, measure);
   });
 
   function onclick(e: MouseEvent): void {
