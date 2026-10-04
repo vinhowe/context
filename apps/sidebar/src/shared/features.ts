@@ -106,6 +106,7 @@ export const AREAS = {
   },
   App: {
     help: "?, :help, or clicking ?",
+    "help.search": "typing in ? to find a key",
     "line.command": ":",
     "line.cancel": "Esc or ⌫ leaving the : or / line without running it",
     "command.unknown": "a : command that doesn't exist",

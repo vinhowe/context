@@ -70,7 +70,7 @@ windows are kept out of it using the Accessibility API:
 
 ## Keys
 
-Press `?` in the sidebar for the full list.
+Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`, `dd`; every word must match). Esc closes it.
 
 ### Global
 

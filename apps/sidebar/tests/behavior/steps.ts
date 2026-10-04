@@ -129,7 +129,7 @@ S(":side right", cmd("side right"));
 S(":width bad", cmd("width 100"));
 S(":width ok", cmd("width 300"));
 S(":help", cmd("help"));
-S("help q", k("q"));
+S("help Esc (q types into the search now)", k("Escape"));
 S(":hide", cmd("hide"));
 S(":capture", cmd("capture"));
 S(":bogus", cmd("bogus"));

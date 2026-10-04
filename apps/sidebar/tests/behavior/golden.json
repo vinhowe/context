@@ -1549,15 +1549,15 @@
   "i": 122,
   "label": ":help",
   "scroll": "0,0",
-  "text": "Fresh\n0\nBrand new\nJob apps\nkid\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nYour 1–2 and 4–5 here\nNothing at 1–2 or 4–5 here yet\nWrite an entry…\n\nFresh\nstance 3\nHELP\nusage: :width <px ≥ 240>\n2 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\n? or Esc to close",
-  "focus": "div",
+  "text": "Fresh\n0\nBrand new\nJob apps\nkid\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nYour 1–2 and 4–5 here\nNothing at 1–2 or 4–5 here yet\nWrite an entry…\n\nFresh\nstance 3\nHELP\nusage: :width <px ≥ 240>\n2 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "7d3cddb38698"
+  "dom": "94c92d4f5632"
  },
  {
   "i": 123,
-  "label": "help q",
+  "label": "help Esc (q types into the search now)",
   "scroll": "0",
   "text": "Fresh\n0\nBrand new\nJob apps\nkid\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nYour 1–2 and 4–5 here\nNothing at 1–2 or 4–5 here yet\nWrite an entry…\n\nFresh\nstance 3\nNORMAL\nusage: :width <px ≥ 240>\n2 in no thread\ndocked\n?",
   "focus": "div",
@@ -1771,11 +1771,11 @@
   "i": 141,
   "label": "? help",
   "scroll": "0,0",
-  "text": "Brand new\n0\nJob apps\nkid\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nYour 1–2 and 4–5 here\nNothing at 1–2 or 4–5 here yet\nWrite an entry…\n\nBrand new\nstance 3\nHELP\nAlready at Today\n2 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\n? or Esc to close",
-  "focus": "div",
+  "text": "Brand new\n0\nJob apps\nkid\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nYour 1–2 and 4–5 here\nNothing at 1–2 or 4–5 here yet\nWrite an entry…\n\nBrand new\nstance 3\nHELP\nAlready at Today\n2 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "11b94b068b8b"
+  "dom": "3f6979122ede"
  },
  {
   "i": 142,
@@ -2039,11 +2039,11 @@
   "i": 165,
   "label": "help button",
   "scroll": "0,0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nHELP\n1 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\n? or Esc to close",
-  "focus": "button",
+  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nHELP\n1 in no thread\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "41a86d47c11c"
+  "dom": "3a53111acd09"
  },
  {
   "i": 166,
@@ -4047,5 +4047,82 @@
   ],
   "calls": [],
   "dom": "21a10c8e9618"
+ },
+ {
+  "i": 323,
+  "label": "? opens with the search box",
+  "scroll": "0,0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\n/\nfilter this thread (#2, #<3, #>=4, #1-2, words)\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#pin\npin it there once sent (#pin 2w, #pin always)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "focus": "input \"Search keys…\"",
+  "selected": [
+   "groc"
+  ],
+  "calls": [
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
+  ],
+  "dom": "6bde0547062d"
+ },
+ {
+  "i": 324,
+  "label": "typing narrows it: pin",
+  "scroll": "0,0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?\nPINS\nP\n:pin\npin in the thread it's shown under, or renew (2w, oct 31, always)\n:unpin\nunpin\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nEDITING (VIM)\n#pin\npin it there once sent (#pin 2w, #pin always)\nEsc to close",
+  "focus": "input \"Search keys…\"",
+  "input": "pin",
+  "selected": [
+   "groc"
+  ],
+  "calls": [],
+  "dom": "91ef78cc9fbc"
+ },
+ {
+  "i": 325,
+  "label": "every word must match: pin due",
+  "scroll": "0,0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?\nPINS\n'\nevery pin, due first, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in ': unpin\nEsc to close",
+  "focus": "input \"Search keys…\"",
+  "input": "pin due",
+  "selected": [
+   "groc"
+  ],
+  "calls": [],
+  "dom": "89317e16d8ad"
+ },
+ {
+  "i": 326,
+  "label": "nothing matches",
+  "scroll": "0,0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?\nNo keys match “pin due zzz”\nEsc to close",
+  "focus": "input \"Search keys…\"",
+  "input": "pin due zzz",
+  "selected": [
+   "groc"
+  ],
+  "calls": [],
+  "dom": "8fcb059d40f9"
+ },
+ {
+  "i": 327,
+  "label": "Esc closes",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "groc"
+  ],
+  "calls": [],
+  "dom": "bcf66e546e2a"
+ },
+ {
+  "i": 328,
+  "label": "? ? still toggles",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "groc"
+  ],
+  "calls": [],
+  "dom": "bcf66e546e2a"
  }
 ]

@@ -1,4 +1,10 @@
 <script lang="ts">
+  // ? : every key, by group, with a search box that has the keyboard: type to keep only the rows
+  // whose keys, words or group match (every word typed, case aside). Esc closes; so does ? while
+  // the box is empty, so ? ? still toggles.
+  import { onMount } from "svelte";
+  import { closeOverlay } from "./ui.svelte";
+  import { used } from "./usage";
   import Keys from "./Keys.svelte";
 
   const groups: [string, [string[], string][]][] = [
@@ -103,12 +109,54 @@
       ],
     ],
   ];
+
+  let query = $state("");
+  let input = $state<HTMLInputElement>();
+  let searched = false;
+
+  const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
+  const shown = $derived(
+    groups
+      .map(([name, rows]): (typeof groups)[number] => [
+        name,
+        rows.filter(([keys, what]) => {
+          const text = `${name} ${keys.join(" ")} ${what}`.toLowerCase();
+          return words.every((w) => text.includes(w));
+        }),
+      ])
+      .filter(([, rows]) => rows.length > 0),
+  );
+
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.key === "Escape" || (e.key === "?" && !query)) {
+      e.preventDefault();
+      closeOverlay();
+    }
+  }
+
+  function oninput(): void {
+    if (searched || !query) return;
+    searched = true; // once each time ? opens
+    used("help.search");
+  }
+
+  onMount(() => input?.focus());
 </script>
 
 <div
   class="scroll-quiet max-h-full overflow-y-auto rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg"
 >
-  {#each groups as [name, rows] (name)}
+  <input
+    bind:this={input}
+    bind:value={query}
+    {onkeydown}
+    {oninput}
+    placeholder="Search keys…"
+    spellcheck="false"
+    class="mb-2 w-full rounded-md border border-border bg-transparent px-2 py-1 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-ring"
+  />
+  {#if !shown.length}<div class="py-1 text-xs text-muted-foreground">No keys match “{query.trim()}”</div>{/if}
+  {#each shown as [name, rows] (name)}
     <div class="mb-2 last:mb-0">
       <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">{name}</div>
       {#each rows as [keys, what] (keys.join())}
@@ -121,5 +169,5 @@
       {/each}
     </div>
   {/each}
-  <div class="mt-1 text-[0.625rem] text-muted-foreground">? or Esc to close</div>
+  <div class="mt-1 text-[0.625rem] text-muted-foreground">Esc to close</div>
 </div>

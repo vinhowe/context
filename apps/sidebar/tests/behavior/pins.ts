@@ -62,3 +62,11 @@ S("Esc Esc, q: back in the thread", k("Escape", "Escape"), k("q"));
 // ---- The stance preview: pins first
 S("#2: the 4–5 self here, the pinned entry first", k("o", "Meta+a"), t("#2"), k("Enter"));
 S("⌘0, Esc: no stance, the outline", k("Meta+0"), k("Escape"));
+
+// ---- Searching ?
+S("? opens with the search box", k("q"), k("?"));
+S("typing narrows it: pin", t("pin"));
+S("every word must match: pin due", t(" due"));
+S("nothing matches", t(" zzz"));
+S("Esc closes", k("Escape"));
+S("? ? still toggles", k("?"), k("?"));
