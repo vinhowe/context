@@ -1,18 +1,28 @@
 // What you're looking at vs. the thread you're in. With focus tracking on (the default) they're
 // the same: going somewhere records a focus. With it off, going somewhere only changes the view,
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
-// Tracking itself is a fact in the log, so it's the same on every device.
+// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today:
+// the day's plan, then everything else (plan.ts says what goes where).
 import { untrack } from "svelte";
-import { bodyOf, titleOf, type Entry, type Id } from "$shared/model";
+import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
+import { carryOver, dayOf, focusMinutes, planFor, suggestions, waitingUntil, type DayItem } from "$shared/plan";
+import { dayName } from "$shared/when";
 import * as act from "./actions";
+import type { TopSection } from "./outline";
+import { carriedRow, pastLimit, plannedRow, suggestedRow, todayChip, type Chip, type RowPlan } from "./plantext";
 import { store } from "./store.svelte";
 import { track } from "./track";
 import { flash, ui } from "./ui.svelte";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
+const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
+  items.map((i) => m.get(i.entry)).filter((e): e is Entry => !!e);
+/** Minutes spent today against an item's limit (none without one). */
+const spentOn = (m: Model, item: DayItem, today: string): number =>
+  item.limit ? focusMinutes(m, item.entry, today, ui.now) : 0;
 
 class View {
-  /** The thread on screen (null: All threads). */
+  /** The thread on screen (null: Today). */
   id = $state<Id | null>(null);
   tracking = $derived.by(() => {
     track(store.rev);
@@ -59,11 +69,75 @@ class View {
     const c = this.current;
     return c ? { id: c.id, title: titleOf(c), state: c.state, outcome: c.outcome, text: c.text } : null;
   });
-  /** Threads the current one sits inside (`_` goes up to one; with none, to All threads). */
+  /** Threads the current one sits inside (`_` goes up to one; with none, to Today). */
   parents = $derived.by(() => {
     track(store.rev);
     const c = this.current;
     return c ? [...c.filings.keys()].map((id) => ({ id, title: titleOf(store.model.get(id)) })) : [];
+  });
+  /** The day it is (days start at 4am). From the clock, so Today rolls over by itself. */
+  today = $derived(dayOf(ui.now));
+  /** Today's plan, commitments carried over from earlier days, and suggestions (plan.ts). */
+  day = $derived.by(() => {
+    track(store.rev);
+    const m = store.model;
+    return { plan: planFor(m, this.today), carried: carryOver(m, this.today), suggested: suggestions(m, this.today) };
+  });
+  /** Today's sections (an entry shows in one at most), and how many in the last two are left out
+   *  because they're waiting for a later day. */
+  top = $derived.by(() => {
+    track(store.rev);
+    const m = store.model;
+    const { plan, carried, suggested } = this.day;
+    const shown = new Set([...carried, ...plan, ...suggested].map((i) => i.entry));
+    const later = (e: Entry) => waitingUntil(m, e.id, this.today) !== undefined;
+    const threads = this.topThreads.filter((e) => !shown.has(e.id));
+    const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
+    const sections: TopSection[] = [
+      { section: "carried", entries: entriesOf(m, carried) },
+      { section: "plan", entries: entriesOf(m, plan) },
+      { section: "suggested", entries: entriesOf(m, suggested) },
+      { section: "threads", entries: threads.filter((e) => !later(e)) },
+      { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
+    ];
+    return { sections, waiting: { threads: threads.filter(later).length, unfiled: unfiled.filter(later).length } };
+  });
+  /** How each row in Today's day sections shows the day (limits fill with the clock). */
+  rowPlans = $derived.by(() => {
+    track(store.rev);
+    const m = store.model;
+    const { carried, plan, suggested } = this.day;
+    return new Map<Id, RowPlan>([
+      ...carried.map((c): [Id, RowPlan] => [c.entry, carriedRow(c, this.today)]),
+      ...plan.map((i): [Id, RowPlan] => [i.entry, plannedRow(i, spentOn(m, i, this.today))]),
+      ...suggested.map((s): [Id, RowPlan] => [s.entry, suggestedRow(s, this.today)]),
+    ]);
+  });
+  /** The thread on screen as today sees it: on the plan, and how it's going; or put off. */
+  chip = $derived.by((): Chip | null => {
+    track(store.rev);
+    const c = this.current;
+    const item = c && store.model.plans.item(this.today, c.id);
+    if (item?.choice === "in") return todayChip(item, spentOn(store.model, item, this.today));
+    const until = c && waitingUntil(store.model, c.id, this.today);
+    return until ? { text: `until ${dayName(until, this.today)}`, warn: false } : null;
+  });
+  /** Said quietly in the mode line: the thread you're in is past the limit you gave it today. */
+  overLimit = $derived.by(() => {
+    track(store.rev);
+    const f = this.focused;
+    const item = f && store.model.plans.item(this.today, f.id);
+    if (item?.choice !== "in" || !item.limit || item.outcome === "done") return null;
+    return spentOn(store.model, item, this.today) >= item.limit ? pastLimit(item.limit, titleOf(f)) : null;
+  });
+  /** For the finder: threads on today's plan, and ones put off until a later day. */
+  dayTags = $derived.by(() => {
+    track(store.rev);
+    const later = [...store.model.plans.waiting].filter(([, opens]) => opens > this.today);
+    return new Map<Id, string>([
+      ...later.map(([entry, opens]): [Id, string] => [entry, `until ${dayName(opens, this.today)}`]),
+      ...this.day.plan.map((i): [Id, string] => [i.entry, "today"]),
+    ]);
   });
   /** The ⌥Tab stack behind the thread on screen. */
   behind = $derived.by(() => {
@@ -104,11 +178,11 @@ export function followFocus(): void {
 }
 
 // ---- navigation between threads ------------------------------------------------------------
-// Where you've been this session, like a browser's back list (null = All threads). Every
+// Where you've been this session, like a browser's back list (null = Today). Every
 // navigation records where it came from; going back doesn't.
 const visited: (Id | null)[] = [];
 
-/** Go somewhere (null = All threads). Tracking on: that's a recorded focus or unfocus.
+/** Go somewhere (null = Today). Tracking on: that's a recorded focus or unfocus.
  *  Off: only the view changes. */
 async function goTo(id: Id | null): Promise<void> {
   if (!view.tracking) view.id = id;
@@ -131,20 +205,20 @@ export async function createAndGo(name: string, parent?: Id): Promise<void> {
   if (!view.tracking) view.id = id;
 }
 
-/** q: to All threads (with tracking on, that also means you're in no thread). */
+/** q: to Today (with tracking on, that also means you're in no thread). */
 export async function leave(): Promise<void> {
   const c = view.current;
   if (!c) {
-    flash("Already at All threads");
+    flash("Already at Today");
     return;
   }
   const t = titleOf(c);
   visited.push(c.id);
   await goTo(null);
-  flash(view.tracking ? `Left ${t}, [[-]] to go back` : "All threads, [[-]] to go back");
+  flash(view.tracking ? `Left ${t}, [[-]] to go back` : "Today, [[-]] to go back");
 }
 
-/** t: record that you're in what you're looking at (at All threads: in no thread). */
+/** t: record that you're in what you're looking at (at Today: in no thread). */
 export async function recordFocus(): Promise<void> {
   const c = view.current;
   if (c) {
@@ -170,7 +244,7 @@ function stale(id: Id): boolean {
   return id === view.current?.id || !e || !!e.deleted;
 }
 
-/** -: back to where you were before (repeat to keep going back). With nothing left: All threads. */
+/** -: back to where you were before (repeat to keep going back). With nothing left: Today. */
 export async function back(): Promise<void> {
   let prev: Id | null | undefined;
   do {
@@ -181,10 +255,10 @@ export async function back(): Promise<void> {
   else if (prev === undefined) flash("Nothing to go back to");
 }
 
-/** _: up to a thread this one is in. One: go there. Several: pick. None: All threads. */
+/** _: up to a thread this one is in. One: go there. Several: pick. None: Today. */
 export function goUp(): void {
   if (!view.current) {
-    flash("Already at All threads");
+    flash("Already at Today");
     return;
   }
   const [first, ...more] = view.parents.filter((p) => !store.model.get(p.id)?.deleted);

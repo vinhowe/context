@@ -45,7 +45,14 @@
   <!-- overlays sit over the log -->
   {#if picker}
     <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col">
-      <Switcher {picker} cycle={cycleIndex} currentId={view.current?.id} now={ui.now} onclose={closeOverlay} />
+      <Switcher
+        {picker}
+        cycle={cycleIndex}
+        currentId={view.current?.id}
+        now={ui.now}
+        tags={view.dayTags}
+        onclose={closeOverlay}
+      />
     </div>
   {:else if ui.overlay?.kind === "help"}
     <div class="absolute inset-x-1.5 top-9 bottom-7 z-10">

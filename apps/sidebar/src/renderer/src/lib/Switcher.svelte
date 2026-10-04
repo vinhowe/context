@@ -17,6 +17,7 @@
     cycle,
     currentId,
     now,
+    tags,
     onclose,
   }: {
     picker: Picker;
@@ -24,6 +25,8 @@
     cycle?: number;
     currentId?: Id;
     now: number;
+    /** A word on some threads: "today" (on today's plan), "until Fri" (put off). */
+    tags?: Map<Id, string>;
     onclose: () => void;
   } = $props();
 
@@ -112,6 +115,7 @@
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
       : ''}">{titleOf(e)}</span
   >
+  {#if tags?.has(e.id)}<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
   {#if e.id === currentId}<span class="text-[0.625rem] text-primary">current</span>{/if}
   {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
       ><X class="size-3" />remove</span

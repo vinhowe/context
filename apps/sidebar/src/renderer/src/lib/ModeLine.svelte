@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The mode line: the mode (or, without the keyboard, how to get it), messages, a key sequence
-  // in progress, entries in no thread, Accessibility and sync status, pinning and help. The :
-  // command line takes its place while open.
+  // The mode line: the mode (or, without the keyboard, how to get it), messages (between them, a
+  // quiet note when the thread you're in is past today's limit), a key sequence in progress,
+  // entries in no thread, Accessibility and sync status, pinning and help. The : command line
+  // takes its place while open.
   import type { SyncStatus } from "$shared/ipc";
   import { store } from "./store.svelte";
   import { ago } from "./time";
@@ -57,10 +58,10 @@
       >
     {/if}
     <span
-      class="min-w-0 flex-1 truncate {ui.message?.tone === 'warn'
+      class="min-w-0 flex-1 truncate {ui.message?.tone === 'warn' || (!ui.message && view.overLimit)
         ? 'text-amber-600 dark:text-amber-400'
         : 'text-foreground/80'}"
-      >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
+      >{#if ui.message}<Rich text={ui.message.text} />{:else if view.overLimit}{view.overLimit}{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && view.current}

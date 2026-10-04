@@ -10,7 +10,7 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 (`src/shared/model.ts`), which main and the renderer each replay.
 
 - **Events** are present tense: `create edit file unfile restance open resolve focus unfocus
-  delete restore track`.
+  delete restore track`, and for day plans `commit decline uncommit mark schedule`.
   - Each carries `{id, type, v, at, actor, device, data}`.
   - Readers skip anything they don't recognize.
 - **Threads.** A thread is an entry that has entries filed into it, or that was opened or
@@ -20,6 +20,11 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
 - **Focus is the person's**, not the device's: a focus from any device moves you, and focus
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
+- **Today** is the top view: what's carried over from earlier days (unsettled commitments from
+  the last week), today's plan (`2 of 4 done`), what's suggested (things put off until today),
+  then every unfinished thread and the entries in no thread. Anything put off until a later day
+  is left out, and says so (`2 waiting for later days`). A day starts at 4am. A limit on a
+  commitment fills with time focused in the thread; past it, the mode line says so.
 
 ## Sync
 
@@ -74,12 +79,16 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `Space` or `;` | find or create a thread |
 | `⌃6` | previous thread |
 | `N` | new thread inside this one (also `:sub name`) |
-| `-` | back to where you were (repeat to keep going back; with nothing left, All threads) |
-| `_` | up to a thread this one is in (if it's in several, pick one; if none, All threads) |
+| `-` | back to where you were (repeat to keep going back; with nothing left, Today) |
+| `_` | up to a thread this one is in (if it's in several, pick one; if none, Today) |
 | `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view; the chip names the thread you're still in. Writing always goes into what's on screen. |
-| `t` | record by hand that you're in the thread on screen (at All threads: in no thread) |
-| `q` | leave the thread: the view becomes All threads (every unfinished thread, most recent first, then entries in no thread) |
+| `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
+| `q` | leave the thread: the view becomes Today (the day's plan first, then every unfinished thread, most recent first, then entries in no thread) |
+| `c` | commit the selected row to today: opens `:commit` to edit, with what's committed now; a limit and a time, both optional (`:commit 1h 15:00`) |
+| `x` | done today / not done (on a row carried over: done on the day it was for). Not on the plan: put on it, done. |
+| `>` | put off until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
+| `dd` in Today | on the plan: off it; suggested: not today; carried over: dropped |
 | `j` `k` `gg` `G` | move |
 | `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
@@ -95,7 +104,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance |
-| `:` | command line: `:e`, `:rename`, `:done`, `:letgo`, `:pin`, `:side`, `:width` |
+| `:` | command line: `:e`, `:rename`, `:done`, `:letgo`, `:commit`, `:defer`, `:pin`, `:side`, `:width` |
 
 ### Editing (CodeMirror + vim)
 

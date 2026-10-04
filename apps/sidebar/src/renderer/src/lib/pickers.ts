@@ -18,7 +18,7 @@ export interface Picker {
   createFirst?: boolean;
   /** Threads that picking would remove rather than add (shown with "remove"). */
   marked?: Set<Id>;
-  /** A first row for entries in no thread: picking it goes to All threads. */
+  /** A first row for entries in no thread: picking it goes to Today. */
   noThread?: { count: number; choose: () => void };
   /** Empty query: like ⌘Tab, start on the thread behind the current one. */
   startBehind?: boolean;

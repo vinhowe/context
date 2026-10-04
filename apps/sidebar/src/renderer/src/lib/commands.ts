@@ -1,14 +1,16 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
-import { titleOf, withTitle, type Entry } from "$shared/model";
+import { titleOf, withTitle, type Entry, type Id } from "$shared/model";
 import { exactMatch } from "$shared/fuzzy";
 import * as act from "./actions";
 import { capture } from "./changes";
 import { openSwitcher } from "./pickers";
+import { commitCommand, deferCommand } from "./plankeys";
 import { flash, setLayout, ui } from "./ui.svelte";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
-type Run = (arg: string, name: string) => void | Promise<void>;
+/** `entry`: what the line was opened for (c and > open it on a line about an entry). */
+type Run = (arg: string, name: string, entry?: Id) => void | Promise<void>;
 
 interface Command {
   names: string[];
@@ -92,7 +94,7 @@ function width(arg: string): Promise<void> | undefined {
 const COMMANDS: Command[] = [
   { names: ["e", "edit", "t", "thread"], run: named(goOrCreate) },
   { names: ["new"], run: named((arg) => createAndGo(arg)) },
-  // The usage check comes first: :sub with no name says so even at All threads.
+  // The usage check comes first: :sub with no name says so even at Today.
   { names: ["sub", "child"], run: named(subThread) },
   { names: ["in"], run: putIn },
   { names: ["leave", "close", "top", "root", "unfiled"], run: () => leave() },
@@ -106,6 +108,8 @@ const COMMANDS: Command[] = [
   { names: ["side"], run: side },
   { names: ["width"], run: width },
   { names: ["capture"], run: () => capture() },
+  { names: ["commit"], run: (arg, _name, entry) => commitCommand(arg, entry) },
+  { names: ["defer"], run: (arg, _name, entry) => deferCommand(arg, entry) },
   {
     names: ["help", "h"],
     run: () => {
@@ -115,10 +119,10 @@ const COMMANDS: Command[] = [
   { names: ["q", "quit"], run: () => window.sidebar.yieldFocus() },
 ];
 
-export async function runCommand(line: string): Promise<void> {
+export async function runCommand(line: string, entry?: Id): Promise<void> {
   const [name = "", ...rest] = line.trim().replace(/^:/, "").split(/\s+/);
   if (!name) return;
   const command = COMMANDS.find((c) => c.names.includes(name));
-  if (command) await command.run(rest.join(" ").trim(), name);
+  if (command) await command.run(rest.join(" ").trim(), name, entry);
   else flash(`Not a command: ${name}`, "warn");
 }

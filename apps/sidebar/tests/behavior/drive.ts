@@ -1,7 +1,8 @@
 // Drive one renderer build through the steps in headless Chrome and record what's visible after
-// each: text, focus, selection, calls into main, scroll, a normalized DOM (hashed), and
-// optionally a screenshot hash. The clock is frozen, the platform is a Mac (so Mod is ⌘), and
-// window.sidebar is the stub, so runs are repeatable.
+// each: text, focus (and what's typed in a focused input), selection, calls into main, scroll, a
+// normalized DOM (hashed), and optionally a screenshot hash. The clock is frozen, the time zone
+// is pinned (days are local dates), the platform is a Mac (so Mod is ⌘), and window.sidebar is
+// the stub, so runs are repeatable.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -16,6 +17,8 @@ export interface Snapshot {
   scroll: string;
   text: string;
   focus: string;
+  /** The focused input's value (an input's text isn't in the page's text). */
+  input?: string;
   selected: string[];
   calls: string[];
   dom: string;
@@ -42,6 +45,8 @@ const TYPES: Partial<Record<string, string>> = {
   ".woff2": "font/woff2",
 };
 const START = "2026-10-03T15:00:00.000Z";
+/** Where the record was made (neutron's zone): 9am, a Saturday. */
+const ZONE = "America/Denver";
 
 const sha = (data: string | Buffer) => createHash("sha1").update(data).digest("hex").slice(0, 12);
 
@@ -58,7 +63,7 @@ async function serve(page: Page, root: string): Promise<void> {
 
 async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; close: () => Promise<void> }> {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-  const page = await browser.newPage({ viewport: { width: 340, height: o.height ?? 820 } });
+  const page = await browser.newPage({ viewport: { width: 340, height: o.height ?? 820 }, timezoneId: ZONE });
   await page.clock.install({ time: new Date(Date.parse(START) - 1000) });
   await page.clock.pauseAt(new Date(START)); // from here, time moves only with runFor
   // CodeMirror reads the platform when it loads: be a Mac, so Mod is ⌘ as on photon.
@@ -111,10 +116,12 @@ function look() {
     return `<${node.tagName.toLowerCase()} ${attrs.join(" ")}>${[...node.childNodes].map(dom).join("")}</>`;
   };
   const app = document.getElementById("app");
+  const active = document.activeElement;
   return {
     scroll: [...document.querySelectorAll("main, .scroll-quiet")].map((el) => Math.round(el.scrollTop)).join(","),
     text: app?.innerText ?? "",
-    focus: describe(document.activeElement),
+    focus: describe(active),
+    input: active instanceof HTMLInputElement ? active.value : undefined,
     selected: [...document.querySelectorAll("[data-entry]")]
       .filter((el) => el.querySelector(":scope > div.absolute"))
       .map((el) => el.getAttribute("data-entry") ?? ""),
@@ -153,6 +160,7 @@ export async function drive(o: DriveOptions): Promise<Trace> {
       scroll: seen.scroll,
       text: norm(seen.text),
       focus: seen.focus,
+      ...(seen.input ? { input: norm(seen.input) } : {}),
       selected: seen.selected.map(norm),
       calls,
       dom: sha(norm(seen.dom)),

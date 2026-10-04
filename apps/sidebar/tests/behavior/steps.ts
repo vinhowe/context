@@ -15,6 +15,9 @@ const t = (type: string): Action => ({ type });
 const js = (code: string): Action => ({ js: code });
 const emit = (channel: string, payload: unknown): Action =>
   js(`window.__test.emit(${JSON.stringify(channel)}, ${JSON.stringify(payload)})`);
+/** An entry written during the run, found by its text (its id is made at runtime). */
+const written = (text: string): string =>
+  `window.__test.log.find((e) => e.type === "create" && e.data.text === ${JSON.stringify(text)})?.data.entry`;
 /** A keydown the browser itself would swallow (⌃R, ⌃6), dispatched straight to the focus. */
 const kd = (key: string, code: string, mods: Record<string, boolean> = {}): Action =>
   js(
@@ -171,10 +174,14 @@ S("? closes", k("?"));
 S("? Esc", k("?"), k("Escape"));
 S("Esc normal", k("Escape"));
 S("s capture", k("s"));
-S("summon composer at root", emit("win:summon", { kind: "composer" }));
-S("o at root and submit", k("o"), t("rootless"), k("Meta+Enter"));
+// (- at root went back to Brand new: the next steps are in a thread, so a summon writes.)
+S("summon composer in Brand new", emit("win:summon", { kind: "composer" }));
+S("Esc to normal, o and submit", k("Escape", "o"), t("rootless"), k("Meta+Enter"));
 S("Esc", k("Escape"));
-S("summon caption e7", emit("win:summon", { kind: "caption", entry: "e7" }));
+S(
+  "summon caption for the entry just written",
+  js(`window.__test.emit("win:summon", { kind: "caption", entry: ${written("rootless")} })`),
+);
 S("caption type + save", t("cap "), k("Meta+Enter"));
 S("captured push", emit("capture:done", "e6"));
 S("u after captured", k("u"));
@@ -255,3 +262,46 @@ S(
 S("Esc Esc", k("Escape", "Escape"));
 S("long scroll: G then gg", k("G"), k("g", "g"));
 S("C-d C-d", k("Control+d", "Control+d"));
+
+// ---- Today: the day's plan
+/** A fact from another device. */
+const remote = (id: string, type: string, at: string, data: unknown): Action =>
+  emit("store:events", [{ id, type, v: 1, at, actor: "you", device: "other", data }]);
+
+S("q to Today", k("q"));
+S("c on a thread: the line to edit", k("g", "g", "j", "j", "c"));
+S("Enter: on today's plan", k("Enter"));
+S("c again: 1h 15:00", k("c"), k("Control+a"), t("commit 1h 15:00"), k("Enter"));
+S("c shows what's committed", k("c"));
+S("Esc", k("Escape"));
+S("x: done", k("x"));
+S("x again: not done", k("x"));
+S("u: done again", k("u"));
+S("> opens the line", k(">"));
+S("fri waiting on Sam", t("fri waiting on Sam"), k("Enter"));
+S("finder: until Fri", k("Space"), t("job"));
+S("into it: the reason, until Fri", k("Enter"));
+S("q: waiting for later days", k("q"));
+S(
+  "another device: yesterday's plan, unsettled",
+  remote("R2", "commit", "2026-10-02T16:00:00.000Z", { entry: "groc", day: "2026-10-02" }),
+);
+S(
+  "another device: put off until today",
+  remote("R3", "schedule", "2026-10-03T14:30:00.000Z", { entry: "e7", opens: "2026-10-03" }),
+);
+S("in and q: lands on the first row about the day", k("Space"), t("recipes"), k("Enter"), k("q"));
+S("dd on From yesterday: dropped", k("d", "d"));
+S("u", k("u"));
+S("dd on Suggested: not today", k("j", "d", "d"));
+S("u", k("u"));
+S("x on From yesterday: done that day", k("g", "g", "x"));
+S("u", k("u"));
+S("x on an entry in no thread: on the plan, done", k("G", "x"));
+S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));
+S(":commit 1m on the thread you're in", cmd("commit 1m"));
+S("two minutes in: past the limit", { wait: 150000 }); // (the clock ticks every 30s)
+S("q: the plan row past its limit", k("q"));
+S(":commit soon", cmd("commit soon"));
+S(":defer today", cmd("defer today"));
+S(":defer with no day", cmd("defer"));

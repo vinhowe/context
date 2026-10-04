@@ -78,9 +78,9 @@ The original brief asked for:
   encouraged, and associating things should feel low-cost.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out "All threads" view is organized by attention, not structure. It
-  lists every unfinished thread, most recently focused first, plus entries filed nowhere ("No
-  thread").
+- **Root view:** the zoomed-out view, "Today", is organized by attention, not structure. It
+  starts with the day (what's carried over, the plan, what's suggested), then lists every
+  unfinished thread, most recently focused first, plus entries filed nowhere ("No thread").
 
 ### Stance (1–5)
 
@@ -112,6 +112,28 @@ The original brief asked for:
   by a heartbeat), you leave the thread, stamped with when you actually went away. A machine
   sitting idle only ends a focus that started on *that* machine.
 
+### Plans: the day is a view, not a container
+
+- **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
+  that live where they always do. Today shows, in order: *From yesterday* (unsettled
+  commitments), the *Plan*, *Suggested* (things put off until a day that has come), then the
+  threads and the loose entries as before.
+- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?}`,
+  `decline` ("not that day", for a suggestion), `uncommit`, `mark {outcome: done | skipped |
+  null}`, and `schedule {entry, opens}` (put off until a day; null ends the wait). A day is a
+  local date stored as written, so changing time zones can't move a plan, and it starts at 4am.
+- **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent
+  focused in the thread that day; past it, a quiet amber note, nothing blocked. This is where
+  focus tracking first pays off without any new habit.
+- **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
+  off until a day, with the reason written into it as an entry. Carry-over asks for each
+  unsettled commitment of the last week to be settled once (done, moved or dropped); after a
+  week it lapses quietly.
+- **Each entry shows in one place at most** in Today, and each suggestion says why it's there.
+  Things waiting for later days leave the Threads list, with a line saying how many.
+- The rules live in `src/shared/plan.ts` (pure queries over the model, given the day); the keys
+  append small batches (`lib/planning.ts`), each one undo.
+
 ### No hidden state
 
 The user's principle, applied repeatedly:
@@ -139,16 +161,16 @@ The user's principle, applied repeatedly:
   them, and history is a linear stack, not vim's undo tree. Navigation (`focus`, `unfocus`,
   `track`) isn't undoable.
 
-**Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`.
+**Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
+and for plans `commit decline uncommit mark schedule` (`schedule` with `opens` only, so far).
 
 **Designed, not built yet:**
 - `settle`: leave the raw queue without filing.
-- `schedule` / `reschedule`: a `when` produces *occurrences*, which are windows with optional
-  opens and due times. Recurrence uses RRULE. Occurrences are computed, keyed by
-  `(entry, original start)`, and never stored.
+- More of `schedule`: `due` (deadlines with lead time, suggested as they near) and `rule`
+  (recurrence, RRULE). A `when` then produces *occurrences*, windows with optional opens and due
+  times, computed, keyed by `(entry, original start)`, and never stored.
 - `gate`: an "after X" precondition.
-- `commit` / `uncommit` / `decline`: day planning. A commit with no occurrence key is a standing
-  commitment.
+- A standing commitment (`C`): one commit that holds every day until withdrawn.
 - Excerpts: an entry that quotes a span of another entry.
 - `file(…, at: occurrence)`: notes addressed to one day's instance.
 
@@ -232,6 +254,8 @@ apps/sidebar/
     events.ts             the event vocabulary (the facts the log records)
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
+    plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
+    when.ts               reading what's typed after c and > (60m 15:00, fri, oct 20); day names
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
     ids.ts, fuzzy.ts
@@ -255,6 +279,8 @@ apps/sidebar/
     lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
+    lib/planning.ts       the plan keys' writes: commit, done, off/not today/drop, defer
+    lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
     lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
@@ -307,12 +333,12 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 193 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 224 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~30s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
   most over random histories: any arrival order converges, and undo/redo restore exactly
-  (`FC_RUNS=20000` to search harder).
+  (`FC_RUNS=20000` to search harder). Also: Today shows each entry in one place at most.
 - **Working conventions with this user:**
   - Commit only when asked.
   - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user
@@ -324,11 +350,14 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 **Built:** capture into threads (with stance, extra threads, screen capture), the outline with
 folds and in-place editing, thread switching, `in` association, focus tracking with visits in
 the log, undo, idle and away handling, the pinned strip, panel behavior, fullscreen handling,
-sync with the hub, and diagnostics.
+sync with the hub, diagnostics, and Today (day plans, limits filled by focus, deferral,
+carry-over).
 
 **Next, as designed:**
-- the day view: commits, suggestions, pursuits by focus, calendar for context;
-- schedules and occurrences;
+- deadlines with lead time (`:due`), then recurrence and experiments (`:every tue thu`);
+- calendar for context (macOS EventKit);
+- a count of deferrals, to ask "let it go?" after the third: left out of v1 because a count that
+  undo can't put back exactly would be state you can't trust;
 - the raw queue with fading and settle;
 - stance-routed re-entry;
 - the phone app (capture first; focus and tracking are already shared).

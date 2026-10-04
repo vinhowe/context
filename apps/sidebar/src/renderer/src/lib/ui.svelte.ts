@@ -17,7 +17,8 @@ type Overlay =
   | ({ kind: "switcher"; back: "root" | "composer" } & Switch)
   | { kind: "cycle"; index: number }
   | { kind: "help" }
-  | { kind: "command" };
+  /** The : command line; c and > open it with a line to edit, for the entry they were pressed on. */
+  | { kind: "command"; text?: string; entry?: Id };
 
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }

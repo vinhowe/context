@@ -1,4 +1,4 @@
-// The renderer's behavior test: 193 steps through every key, picker and command, compared with
+// The renderer's behavior test: 224 steps through every key, picker and command, compared with
 // what they showed last time it was right. Slow (about a minute), so it's run on purpose, never
 // from a hook:
 //
@@ -17,7 +17,7 @@ const HERE = import.meta.dirname;
 const APP = resolve(HERE, "../..");
 const REPO = resolve(APP, "../..");
 const GOLDEN = join(HERE, "golden.json");
-const FIELDS = ["scroll", "text", "focus", "selected", "calls", "dom", "shot"] as const;
+const FIELDS = ["scroll", "text", "focus", "input", "selected", "calls", "dom", "shot"] as const;
 
 function build(app: string): string {
   execFileSync("pnpm", ["exec", "electron-vite", "build"], { cwd: app, stdio: "ignore" });

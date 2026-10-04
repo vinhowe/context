@@ -1,7 +1,7 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
 import type { Stance } from "$shared/model";
-import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, unfileSelected, yank } from "./changes";
+import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
 import { KeySeq, keyToken, type Bindings } from "./keys";
 import {
@@ -16,6 +16,7 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
+import { removeSelected, startCommit, startDefer, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { alternate, back, goUp, leave, recordFocus, toggleTracking } from "./view.svelte";
 
@@ -64,7 +65,7 @@ const BINDINGS: Bindings = {
   q: () => void leave(),
   f: fileSelected,
   m: moveSelected,
-  dd: () => void unfileSelected(),
+  dd: () => void removeSelected(),
   D: () => void deleteSelected(),
   u: () => void undoRedo("undo"),
   "<C-r>": () => void undoRedo("redo"),
@@ -74,6 +75,9 @@ const BINDINGS: Bindings = {
   gx: openAsset,
   ...stanceKeys,
   "0": () => setSelectedStance(null),
+  c: startCommit,
+  x: () => void toggleDoneSelected(),
+  ">": startDefer,
   ":": () => (ui.overlay = { kind: "command" }),
   "?": toggleHelp,
   "<Esc>": escape,

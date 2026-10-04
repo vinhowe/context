@@ -24,10 +24,20 @@
         [["F"], "put this thread in another (↵ toggles)"],
         [["T"], "focus tracking on / off"],
         [["t"], "record: I'm in this thread now"],
-        [["q"], "leave thread, view all threads"],
         [[":e name"], "go to or create"],
         [[":rename", ":open"], "rename / mark as pursuit"],
         [[":done", ":letgo"], "resolve"],
+      ],
+    ],
+    [
+      "Today",
+      [
+        [["q"], "leave the thread, to Today"],
+        [["c"], "commit to today (60m, 15:00)"],
+        [["x"], "done / not done"],
+        [["dd"], "in Today: off the plan, not today, drop"],
+        [[">"], "put off until a day (> fri waiting on Sam)"],
+        [[":commit", ":defer"], "the same, typed"],
       ],
     ],
     [

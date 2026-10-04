@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The log: an outline of the thread on screen (or of everything, at All threads), with time
-  // spent in the thread among its entries, day and section headings, and the in-place editor.
+  // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
+  // else), with time spent in the thread among its entries, day and section headings, and the
+  // in-place editor.
   import { tick, untrack } from "svelte";
   import { compose } from "./compose.svelte";
   import { cancelEdit, handoff, hasNeighbor, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { openAndEmpty, sectionStart } from "./outline";
+  import { arrivalKey, isDaySection, openAndEmpty, SECTION_NAMES, type RootMark } from "./outline";
   import { outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { dayLabel } from "./time";
@@ -16,21 +17,26 @@
   import Editor from "./Editor.svelte";
   import FocusMark from "./FocusMark.svelte";
   import Keys from "./Keys.svelte";
+  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
 
-  // Follow the tail: switching threads selects the newest row, and a new entry arriving while
-  // the newest was selected moves the selection along.
+  // Follow the tail: switching threads selects the newest row (arriving at Today, the first row
+  // about the day, if any), and a new entry arriving while the newest was selected moves the
+  // selection along.
   let lastView: string | undefined;
   let prevLast: string | null = null;
   $effect(() => {
     const at = view.current?.id ?? "";
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
+      const arrive = at ? last : arrivalKey(outline.rows);
       if (at !== lastView) {
         lastView = at;
-        outline.selectedKey = last;
+        outline.selectedKey = arrive;
         compose.extra = [];
         ui.editing = null;
-      } else if (outline.selectedKey === null || outline.selectedKey === prevLast) {
+      } else if (outline.selectedKey === null) {
+        outline.selectedKey = arrive;
+      } else if (outline.selectedKey === prevLast) {
         outline.selectedKey = last;
       }
       prevLast = last;
@@ -55,6 +61,19 @@
   };
 </script>
 
+{#snippet rootMark(m: RootMark)}
+  {#if "heading" in m}
+    <div class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70 first:pt-0.5">
+      {SECTION_NAMES[m.heading]}
+    </div>
+  {:else}
+    <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
+      <div class="w-8 shrink-0"></div>
+      <CalendarClock class="size-3 shrink-0" />{m.waiting} waiting for later days
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet entryEditor()}
   {#if ui.editing?.kind === "entry"}
     <Editor
@@ -73,7 +92,7 @@
 {/snippet}
 
 <main bind:this={outline.log} class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1">
-  {#if !outline.rows.length}
+  {#if !outline.rows.length && !outline.rootLayout.after.length}
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
       {#if view.current}
         <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>
@@ -88,11 +107,9 @@
     {#each outline.layout.before.get(i) ?? [] as m (m.key)}
       <FocusMark mark={m} now={ui.now} />
     {/each}
-    {#if !view.current && row.depth === 0 && sectionStart(outline.rows, i)}
-      <div class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70 first:pt-0.5">
-        {row.thread ? "Threads" : "No thread"}
-      </div>
-    {/if}
+    {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
+      {@render rootMark(m)}
+    {/each}
     {#if outline.dayBreak(i)}
       <div class="px-2 pt-1 pb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground/70 uppercase">
         {dayLabel(row.entry.createdAt)}
@@ -106,6 +123,7 @@
         depth={row.depth}
         threadRow={row.thread}
         expanded={row.expanded}
+        plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
         selected={row.key === outline.selRow?.key}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
         onselect={() => {
@@ -128,5 +146,8 @@
   {/each}
   {#each outline.layout.after as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
+  {/each}
+  {#each outline.rootLayout.after as m (m.key)}
+    {@render rootMark(m)}
   {/each}
 </main>

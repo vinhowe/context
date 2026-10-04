@@ -11,7 +11,7 @@ import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
 import { switchTo, view } from "./view.svelte";
 
-/** ⌥Space. In a thread it means "write": the entry box. At the top (All threads) it means
+/** ⌥Space. In a thread it means "write": the entry box. At the top (Today) it means
  *  "navigate": normal mode on the outline, j/k across threads; o still writes if you want a
  *  threadless entry. */
 function summonComposer(): void {

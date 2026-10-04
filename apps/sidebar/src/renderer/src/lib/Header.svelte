@@ -1,11 +1,13 @@
 <script lang="ts">
-  // Where you are: the thread's title (or All threads), focus tracking, the thread you're still
-  // in while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
-  // thread's notes. Names wrap rather than clip.
+  // Where you are: the thread's title and how today sees it (or Today, and how the day's going),
+  // focus tracking, the thread you're still in while looking elsewhere, the threads this one is
+  // in, the ⌥Tab stack behind you, and the thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
+  import { dayStart } from "$shared/plan";
   import { editBody, cancelEdit, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
+  import { progress } from "./plantext";
   import { outline } from "./selection.svelte";
   import { ui } from "./ui.svelte";
   import { switchTo, toggleTracking, view } from "./view.svelte";
@@ -13,8 +15,14 @@
   import Keys from "./Keys.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
 
   const threadCount = $derived(view.topThreads.length);
+  /** "Sat Oct 3" */
+  const date = $derived.by(() => {
+    const d = dayStart(view.today);
+    return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  });
   const save = (text: string): void => void saveEdit(text);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
@@ -30,15 +38,24 @@
           >{view.head.outcome === "done" ? "done" : "let go"}</span
         >
       {/if}
+      {#if view.chip}
+        <span
+          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap tabular-nums {view
+            .chip.warn
+            ? 'text-amber-600 dark:text-amber-400'
+            : 'text-muted-foreground'}"
+          >{#if view.chip.outcome === "done"}<CircleCheck class="size-3" />{/if}{view.chip.text}</span
+        >
+      {/if}
       <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries"
         >{outline.topCount}</span
       >
     {:else}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">All threads</h1>
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Today, {date}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
-          ? `, ${view.unfiledCount} in no thread`
-          : ""}</span
+        >{#if view.day.plan.length}{progress(view.day.plan)}{:else}{threadCount} thread{threadCount === 1
+            ? ""
+            : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}{/if}</span
       >
     {/if}
     <button

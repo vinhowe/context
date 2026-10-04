@@ -2,7 +2,7 @@
 // the fold keys move through it; the selection follows the tail as entries arrive. (Named apart
 // from Outline.svelte: macOS file names ignore case, so ./outline.svelte would find the component.)
 import { store } from "./store.svelte";
-import { buildLayout, buildRows, rootDayBreak, withKeys } from "./outline";
+import { buildLayout, buildRootLayout, buildRows, rootDayBreak, withKeys, type Row } from "./outline";
 import { track } from "./track";
 import { flash, focusRoot } from "./ui.svelte";
 import { view } from "./view.svelte";
@@ -16,7 +16,7 @@ class Outline {
   log = $state<HTMLElement>();
   rows = $derived.by(() => {
     track(store.rev);
-    return buildRows(store.model, view.current, view.topThreads, this.expanded);
+    return buildRows(store.model, view.current, view.current ? [] : view.top.sections, this.expanded);
   });
   topCount = $derived(this.rows.filter((r) => r.depth === 0).length);
   layout = $derived.by(() => {
@@ -24,6 +24,8 @@ class Outline {
     const c = view.current;
     return c ? buildLayout(store.model.spansIn(c.id), this.rows) : buildLayout([], []);
   });
+  /** At Today: section headings, and what's waiting for later days. */
+  rootLayout = $derived(buildRootLayout(view.current ? [] : this.rows, view.current ? {} : view.top.waiting));
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
@@ -64,6 +66,23 @@ export function selectEntry(id: Id): void {
 export function selectNeighbor(): void {
   const { rows, selIndex } = outline;
   outline.selectedKey = (rows[selIndex + 1] ?? rows[selIndex - 1])?.key ?? null;
+}
+
+/** The row to land on if row i goes: the next one that isn't inside it, else the one above. */
+function besideOf(rows: Row[], i: number): string | null {
+  const depth = rows[i]?.depth ?? 0;
+  return (rows.slice(i + 1).find((r) => r.depth <= depth) ?? rows[i - 1])?.key ?? null;
+}
+
+/** Make a change to the selected row's entry, then keep it selected wherever its row is now (at
+ *  Today it can move to another section); if it has no row any more, select its neighbor. */
+export async function keepSelected<T>(change: () => Promise<T>): Promise<T> {
+  const { rows, selIndex } = outline;
+  const key = rows[selIndex]?.key;
+  const beside = besideOf(rows, selIndex);
+  const out = await change();
+  outline.selectedKey = outline.rows.some((r) => r.key === key) ? (key ?? null) : beside;
+  return out;
 }
 
 /** From the entry box to the outline: land on the newest row, which then follows the tail. */

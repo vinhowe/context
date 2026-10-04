@@ -1,11 +1,13 @@
 <script lang="ts">
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
-  // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open.
+  // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. At
+  // Today, a row about the day also shows how it's going: a circle, and details on the right.
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
+  import type { RowPlan } from "./plantext";
   import { ago, clock } from "./time";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
@@ -13,6 +15,9 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Circle from "@lucide/svelte/icons/circle";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import Keys from "./Keys.svelte";
 
   const {
@@ -22,6 +27,7 @@
     depth = 0,
     threadRow = false,
     expanded = false,
+    plan,
     selected,
     focused,
     editor,
@@ -37,6 +43,8 @@
     depth?: number;
     threadRow?: boolean;
     expanded?: boolean;
+    /** At Today, in the day's sections: how it's going. */
+    plan?: RowPlan;
     selected: boolean;
     focused: boolean;
     editor?: Snippet;
@@ -83,6 +91,11 @@
   });
 
   const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited);
+  const done = $derived(plan?.outcome === "done");
+  const PlanIcon = $derived(done ? CircleCheck : plan?.outcome === "skipped" ? CircleSlash : Circle);
+  const titleTone = $derived(
+    meta.resolved ? "text-muted-foreground line-through" : done ? "text-muted-foreground" : "",
+  );
 
   // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off.
   let proseEl = $state<HTMLDivElement>();
@@ -117,6 +130,41 @@
   }
 </script>
 
+{#snippet planDetails(p: RowPlan)}
+  {#each p.details as d, i (i)}
+    <span class="text-[0.625rem] {d.warn ? 'text-amber-600 dark:text-amber-400' : ''}" title={d.title}>{d.text}</span>
+  {/each}
+{/snippet}
+
+{#snippet prose()}
+  {#if meta.hasText}
+    <div
+      bind:this={proseEl}
+      class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
+        ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
+        : ''}"
+    >
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
+      {@html html}
+    </div>
+    {#if overflowing || (expanded && long)}
+      <button
+        class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
+        onclick={(e) => {
+          e.stopPropagation();
+          ontoggle();
+        }}
+      >
+        {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
+          1
+            ? ""
+            : "s"}{/if}
+        <Keys keys={expanded ? "h" : "l"} class="h-3.5" />
+      </button>
+    {/if}
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   data-entry={entry.id}
@@ -147,10 +195,9 @@
           }}
           >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
         >
+        {#if plan}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
         <button
-          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {meta.resolved
-            ? 'text-muted-foreground line-through'
-            : ''}"
+          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
           title="Enter to go in"
           ondblclick={(e) => {
             e.stopPropagation();
@@ -158,38 +205,20 @@
           }}>{meta.title}</button
         >
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          ><span class="rounded-sm bg-muted px-1" title="entries">{meta.count}</span><span title="last activity"
-            >{ago(meta.activeAt)}</span
-          ></span
+          >{#if plan}{@render planDetails(plan)}{/if}<span class="rounded-sm bg-muted px-1" title="entries"
+            >{meta.count}</span
+          ><span title="last activity">{ago(meta.activeAt)}</span></span
         >
       </div>
     {:else if editor}
       {@render editor()}
-    {:else if meta.hasText}
-      <div
-        bind:this={proseEl}
-        class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
-          ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
-          : ''}"
-      >
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-        {@html html}
+    {:else if plan}
+      <div class="flex items-start gap-1 {done ? 'text-muted-foreground' : ''}">
+        <PlanIcon class="mt-1 size-3 shrink-0 text-muted-foreground" />
+        <div class="min-w-0 flex-1">{@render prose()}</div>
       </div>
-      {#if overflowing || (expanded && long)}
-        <button
-          class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
-          onclick={(e) => {
-            e.stopPropagation();
-            ontoggle();
-          }}
-        >
-          {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
-            1
-              ? ""
-              : "s"}{/if}
-          <Keys keys={expanded ? "h" : "l"} class="h-3.5" />
-        </button>
-      {/if}
+    {:else}
+      {@render prose()}
     {/if}
     {#each meta.attachments as a (a.sha)}
       <img
@@ -219,4 +248,9 @@
       </div>
     {/if}
   </div>
+  {#if plan?.details.length && !threadRow}
+    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
+      >{@render planDetails(plan)}</span
+    >
+  {/if}
 </div>
