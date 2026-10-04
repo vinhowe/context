@@ -368,6 +368,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
   in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
+  `SIDEBAR_AWAY_MS=60000` shortens the away rule's 30 minutes for testing it; the rule says what
+  it decided (and why) in `/tmp/sidebar.log` as `[away] …` lines.
 - **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
   real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
   `npx tsc -p .` in `hub/` (or `pnpm typecheck` at the root for everything).
