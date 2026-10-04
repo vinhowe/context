@@ -12,6 +12,7 @@
     "test": "vitest run",
     "build:native": "node-gyp rebuild --directory=native",
     "test:behavior": "node tests/behavior/run.ts",
+    "test:perf": "node --import ./tests/perf/resolve.ts tests/perf/run.ts",
     "usage": "node --import ./src/report/resolve.ts src/report/cli.ts"
   },
   "dependencies": {

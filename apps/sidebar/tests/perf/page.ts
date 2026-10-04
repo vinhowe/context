@@ -1,0 +1,156 @@
+// What the measurements install in the page (Playwright's addInitScript, by source text, so each
+// function uses nothing from outside itself). installPerf times a key from its keydown to the
+// frame after it's done: the next frame, or the first frame once a condition holds (a change
+// came back from "main", something showed). It goes in before the app, so its keydown listener
+// runs first. withLog makes the behavior stub's log the generated one, fetched as main's would be
+// handed over.
+
+/** What a measured key waits for before the frame that ends it. */
+export type Until =
+  | { kind: "frame" }
+  /** Events came back from main (the stub emits them a task after append). */
+  | { kind: "events" }
+  /** An element matching the selector exists (or, `gone`, no longer does). */
+  | { kind: "sel"; sel: string; gone?: boolean }
+  /** The header's title reads this. */
+  | { kind: "title"; text: string }
+  /** The nth keydown from now (keys sent back to back, as when one is held). */
+  | { kind: "keys"; n: number };
+
+interface PerfHooks {
+  /** Time the next keydown (or a remote event, with `remote`) until `until`. */
+  arm: (until: Until) => void;
+  /** The armed measurement, in ms (NaN: it never finished). */
+  result: () => Promise<number>;
+  /** Push events as if from another device, timed to the next frame. */
+  remote: (evs: unknown[]) => Promise<number>;
+  /** Times from page start: the log handed over, the first row painted. */
+  startup: { loaded?: number; painted?: number };
+  emitted: number;
+}
+
+declare global {
+  interface Window {
+    __perf: PerfHooks;
+  }
+}
+
+export function installPerf(): void {
+  let armed: {
+    until: Until;
+    start?: number;
+    seen: number;
+    emitted: number;
+    done: Promise<number>;
+    finish: (ms: number) => void;
+  } | null = null;
+  const holds = (u: Until, seen: number, emitted: number): boolean => {
+    if (u.kind === "events") return window.__perf.emitted > emitted;
+    if (u.kind === "sel") return !!document.querySelector(u.sel) !== !!u.gone;
+    if (u.kind === "title") return document.querySelector("header h1")?.textContent.trim() === u.text;
+    if (u.kind === "keys") return seen >= u.n;
+    return true;
+  };
+  /** Each frame until it holds; then that frame's style and layout are worked out at once (what
+   *  the browser would do next, before painting), and that's the time. Not the task after the
+   *  frame: work the app puts off until after a frame is drawn could run first, and be counted. */
+  const watch = (start: number, check: () => boolean, finish: (ms: number) => void): void => {
+    const frame = () =>
+      requestAnimationFrame(() => {
+        if (performance.now() - start > 10_000) finish(NaN);
+        else if (!check()) frame();
+        else {
+          document.body.getBoundingClientRect();
+          finish(performance.now() - start);
+        }
+      });
+    frame();
+  };
+  const arm = (until: Until): void => {
+    let finish = (_ms: number): void => undefined;
+    const done = new Promise<number>((resolve) => (finish = resolve));
+    armed = { until, seen: 0, emitted: window.__perf.emitted, done, finish };
+  };
+  const nudge = () => window.dispatchEvent(new Event("perf-nudge"));
+  addEventListener(
+    "keydown",
+    (e) => {
+      const a = armed;
+      if (!a) return;
+      a.seen++;
+      nudge();
+      if (a.start !== undefined) return;
+      const start = (a.start = e.timeStamp);
+      watch(start, () => holds(a.until, a.seen, a.emitted), a.finish);
+    },
+    true,
+  );
+  const remote = (evs: unknown[]): Promise<number> =>
+    new Promise((resolve) => {
+      const start = performance.now();
+      nudge();
+      window.__test.emit("store:events", evs);
+      watch(start, () => true, resolve);
+    });
+  window.__perf = { arm, result: () => armed?.done ?? Promise.resolve(NaN), remote, startup: {}, emitted: 0 };
+}
+
+/** When Today's first row is painted (from the page's start). */
+export function watchStartup(): void {
+  const frame = () =>
+    requestAnimationFrame(() => {
+      if (!document.querySelector("main [data-row]")) return frame();
+      document.body.getBoundingClientRect();
+      window.__perf.startup.painted = performance.now();
+    });
+  frame();
+}
+
+/** A speck that changes with every timed key (on "perf-nudge"), so a frame is always drawn for
+ *  it: a key that changes nothing would otherwise wait for the browser's next idle frame, and be
+ *  timed by that. */
+export function installSpeck(): void {
+  const speck = document.createElement("div");
+  speck.style.cssText =
+    "position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;background:#808080;opacity:0.02";
+  addEventListener("DOMContentLoaded", () => document.documentElement.append(speck));
+  addEventListener("perf-nudge", () => (speck.style.width = speck.style.width === "1px" ? "2px" : "1px"));
+}
+
+/** The log is the generated one, fetched (as main hands it over at startup), and every batch
+ *  main pushes is counted (so a key can wait for its change to come back). */
+export function withLog(): void {
+  const test = window.__test;
+  const api = test.storeApi;
+  if (!api) throw new Error("installStoreApi runs first");
+  api.load = () =>
+    fetch("/perf-log.json")
+      .then((r) => r.json() as Promise<typeof test.log>)
+      .then((evs) => {
+        window.__perf.startup.loaded = performance.now();
+        test.log = evs;
+        return evs;
+      });
+  const emit = test.emit;
+  test.emit = (channel, payload) => {
+    emit(channel, payload);
+    if (channel === "store:events") window.__perf.emitted++;
+  };
+}
+
+/** The page's clock, `offset` ms from the real one, still running (Playwright's clock would stop
+ *  frames too). performance.now() is left alone: it's what the timings use. */
+export function shiftClock(offset: number): void {
+  const Real = Date;
+  class Shifted extends Real {
+    constructor(...args: unknown[]) {
+      if (args.length) super(...(args as [string]));
+      else super(Real.now() + offset);
+    }
+
+    static override now(): number {
+      return Real.now() + offset;
+    }
+  }
+  window.Date = Shifted as DateConstructor;
+}

@@ -22,6 +22,10 @@ const config: KnipConfig = {
       // mcp-bridge.ts is spawned per Codex run; smoke.ts is run by hand.
       entry: ["src/mcp-bridge.ts", "src/scheduler/smoke.ts"],
     },
+    "apps/sidebar": {
+      // The long-log check, run by path (tests/perf/check.ts says how).
+      entry: ["tests/perf/check.ts"],
+    },
     "packages/widget-host": {
       // The widget host finds vault apps (apps/*/view.svelte) itself, and inlines base.css.
       entry: ["example-vault/apps/*/view.svelte", "base.css"],
