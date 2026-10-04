@@ -298,12 +298,21 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Lint:** `pnpm lint` at the root: one strict ESLint config for the whole repo
   (`eslint.config.ts`: typescript-eslint's strict and stylistic type-checked sets, Svelte's
   recommended set). Everything is TypeScript; only tool config files are JS.
-- **Size limits, as hooks:** `scripts/check-size.ts` (oxlint plus a line counter, under a second):
-  complexity 10, 60 code lines per function, depth 4, 4 parameters, 300 code lines per file
-  (400 for tests). It runs after every edit and at the end of each turn (`.claude/settings.json`)
-  and before every commit (`.githooks/pre-commit`; `pnpm install` sets `core.hooksPath`). Only
-  violations new or worse than HEAD fail, so old files never block unrelated fixes: split things
-  up rather than raising a limit.
+- **Size limits, as hooks:** `scripts/check-size.ts` (oxlint plus a line counter, ~0.1s per
+  edit): complexity 10, 60 code lines per function, depth 4, 4 parameters, 300 code lines per
+  file (400 for tests). It runs after every edit and at the end of each turn
+  (`.claude/settings.json`) and before every commit (`.githooks/pre-commit`; `pnpm install` sets
+  `core.hooksPath`). Only violations new or worse than HEAD fail (HEAD as Prettier would format
+  it), so old files never block unrelated fixes: split things up rather than raising a limit.
+- **Formatting:** Prettier, applied to staged files when committing (not after every edit).
+- **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
+  before every push (`.githooks/pre-push`).
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 193 steps in headless
+  Chrome and compares with `tests/behavior/golden.json` (~30s, run on purpose: never a hook).
+  `--update` records an intended change; `--against <ref>` compares with another commit live.
+- **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
+  most over random histories: any arrival order converges, and undo/redo restore exactly
+  (`FC_RUNS=20000` to search harder).
 - **Working conventions with this user:**
   - Commit only when asked.
   - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user
