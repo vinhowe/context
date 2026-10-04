@@ -1,8 +1,24 @@
-// Stance colors: 1 (resisting) red through 5 (fully behind it) sky; 3 is neutral.
+// Stance colors, red (1, resisting) through yellow (3) to green (5, fully behind it): the stance
+// badge, and the whole row of an entry as filed in the thread it's shown under, tinted lightly so
+// a log reads at a glance (more strongly when the row is selected). Written out in full, so the
+// stylesheet has every class.
+import type { Stance } from "$shared/model";
+
 export const STANCE_TONE: Record<number, string> = {
   1: "bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400",
-  2: "bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400",
-  3: "bg-muted text-muted-foreground",
-  4: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400",
-  5: "bg-sky-500/10 text-sky-700 dark:bg-sky-500/20 dark:text-sky-400",
+  2: "bg-orange-500/10 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400",
+  3: "bg-yellow-500/15 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-400",
+  4: "bg-lime-500/15 text-lime-700 dark:bg-lime-500/20 dark:text-lime-400",
+  5: "bg-green-500/10 text-green-700 dark:bg-green-500/20 dark:text-green-400",
 };
+
+const ROW: Record<Stance, [rest: string, selected: string]> = {
+  1: ["bg-red-500/[0.07] dark:bg-red-500/10", "bg-red-500/15 dark:bg-red-500/25"],
+  2: ["bg-orange-500/[0.07] dark:bg-orange-500/10", "bg-orange-500/15 dark:bg-orange-500/25"],
+  3: ["bg-yellow-500/10 dark:bg-yellow-500/10", "bg-yellow-500/20 dark:bg-yellow-500/25"],
+  4: ["bg-lime-500/10 dark:bg-lime-500/10", "bg-lime-500/20 dark:bg-lime-500/25"],
+  5: ["bg-green-500/[0.07] dark:bg-green-500/10", "bg-green-500/15 dark:bg-green-500/25"],
+};
+
+/** A row's background by its stance: light at rest, stronger when selected. */
+export const stanceRow = (s: Stance, selected: boolean): string => ROW[s][selected ? 1 : 0];

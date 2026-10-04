@@ -16,7 +16,7 @@
   import { ago, stamp } from "./time";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
-  import { STANCE_TONE } from "./stance";
+  import { STANCE_TONE, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -124,7 +124,8 @@
     };
   });
 
-  const tint = $derived(selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
+  /** The row's background: its stance's color here (red to green), else the plain selection. */
+  const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
   const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread);
   /** At the right: how the day's going, or a pin's term. */
   const side = $derived(plan?.details ?? (term ? [term] : []));
