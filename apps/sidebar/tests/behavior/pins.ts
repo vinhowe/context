@@ -46,7 +46,7 @@ S("a on a pin that's due: rewritten in place", row("milk"), k("a"), t(", oat"), 
 S("P ↵: renewed", k("P", "Enter"));
 S("dd on a pin that's due: unpinned", row("bridge entry"), k("d", "d"));
 S("u: due again", k("u"));
-S("P on a row that isn't a pin: pin it inside a thread", row("Recipes"), k("P"));
+S("P at Today opens the line for an overall pin (Esc Esc: not now)", row("Recipes"), k("P"), k("Escape", "Escape"));
 
 // ---- The pins view
 S("': every pin, due first, then by stance, then finished threads", k("'"));
@@ -91,3 +91,13 @@ S(
   k("Enter"),
 );
 S("u: the pin and the edit go together", k("u"));
+
+// ---- Pinning overall: no thread, above any one pursuit
+S("q to Today; P on a thread row: pin 1w", k("q"), row("Recipes"), k("P"));
+S("↵: Recipes pinned overall", k("Enter"));
+S("#pin at Today offers pinning overall", k("o", "Meta+a"), t("the whole point of all this #pin"));
+S("↵ then ⌘↵: a loose entry, pinned overall", k("Enter"), k("Meta+Enter"), k("Escape", "Escape"));
+S("': the Overall group, after Due", k("'"));
+S("↵ on the loose one: Today, with it selected", row("the whole point of all this"), k("Enter"));
+S("' and dd on Recipes: unpinned overall, then u", k("'"), row("Recipes"), k("d", "d"), k("u"));
+S("q back", k("q"));

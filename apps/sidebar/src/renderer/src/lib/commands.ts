@@ -17,7 +17,8 @@ import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
  *  a thread), `keyed` the command they opened it on (the key already counted as its use). */
 interface Opened {
   entry?: Id;
-  thread?: Id;
+  /** null: overall (P at the top of Today). */
+  thread?: Id | null;
   keyed?: string;
 }
 

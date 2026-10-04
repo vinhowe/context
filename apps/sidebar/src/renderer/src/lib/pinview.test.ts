@@ -12,7 +12,7 @@ function apply(m: Model, ...drafts: Draft[]): void {
     m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
-const pin = (entry: string, thread: string, until: string | null): Draft => ({
+const pin = (entry: string, thread: string | null, until: string | null): Draft => ({
   type: "pin",
   data: { entry, thread, until },
 });
@@ -46,6 +46,17 @@ describe("the pins view", () => {
     expect(pinCount(pinGroups(new Model(), SAT))).toBe("");
   });
 
+  it("puts overall pins (a loose entry, or a whole thread) after the due ones", () => {
+    const m = pinned();
+    apply(m, { type: "create", data: { entry: "loose", text: "loose" } });
+    apply(m, pin("loose", null, "2026-10-10"), pin("T", null, null), pin("a", null, "2026-10-01"));
+    const groups = pinGroups(m, SAT).filter((g) => g.entries.length);
+    expect(groups.slice(0, 2).map((g) => [g.section, g.entries.map((e) => e.id), g.threads])).toEqual([
+      ["due", ["c", "a", "d"], ["T", null, "T"]],
+      ["overall", ["T", "loose"], [null, null]],
+    ]);
+  });
+
   it("says each pin's term: due (amber while it asks), until a day, or always", () => {
     const m = pinned();
     const term = (entry: string, thread = "T") => termOf(m, pinOf(m, entry, thread)!, SAT);
@@ -59,6 +70,11 @@ describe("the pins view", () => {
 });
 
 describe("pins in words", () => {
+  it("offers pinning overall when there's no thread to write into", () => {
+    expect(pinOffer("1w", "2026-10-10", SAT, true)).toBe("Pin overall for 1w");
+    expect(pinOffer("always", null, SAT, true)).toBe("Pin overall, always");
+  });
+
   it("for :pin's flash and the # picker's offer", () => {
     expect(pinnedWords("2026-10-10", false, SAT)).toBe("Pinned until Oct 10, u to undo");
     expect(pinnedWords("2026-10-10", true, SAT)).toBe("Pin renewed until Oct 10, u to undo");

@@ -33,13 +33,16 @@ function addedFirst(pool: Entry[], added: Id[]): Entry[] {
   return [...mine, ...pool.filter((t) => !added.includes(t.id))];
 }
 
-/** "#pin [term]": offered when there's a thread to write into and the term reads as one. */
+/** "#pin [term]": offered when the term reads as one; in the thread written into, or overall. */
 function pinItem(query: string): MentionItem | undefined {
   const typed = /^pin(?:\s+(.*))?$/i.exec(query);
-  if (!typed || !compose.dests.length) return undefined;
+  if (!typed) return undefined;
   const term = (typed[1] ?? "").trim().toLowerCase() || termLine(undefined, view.today);
   const parsed = parseTerm(term, view.today);
-  return "error" in parsed ? undefined : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today) };
+  const overall = !compose.dests.length; // nothing to write into: it's pinned overall
+  return "error" in parsed
+    ? undefined
+    : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today, overall) };
 }
 
 /** What # offers: "#pin" first (and "#pin 2w" only that), then threads and stances. */
@@ -133,7 +136,7 @@ export async function settleMention(): Promise<void> {
 export function pinFromEx(term: string): void {
   const item = pinItem(term ? `pin ${term}` : "pin");
   if (item?.kind !== "pin") {
-    flash(view.current ? "How long? 1w, 10d, oct 31, or always" : "Pin it inside a thread", "warn");
+    flash("How long? 1w, 10d, oct 31, or always", "warn");
     return;
   }
   used("mention.pin", ":pin");

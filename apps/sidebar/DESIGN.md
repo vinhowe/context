@@ -159,18 +159,22 @@ The original brief asked for:
 
 - **A pin holds up an entry, as filed in a thread,** as part of what that thread means to you
   right now. It's still an ordinary entry; the thread points at it. A thread can have several.
+  With no thread (`P` or `#pin` at Today), it's pinned **overall**: a loose entry or a whole
+  thread, held up above any one pursuit (`pin {thread: null}`).
 - **Pins ask for upkeep instead of lasting by default.** Each has a term (a week unless you say
   otherwise; `always` is allowed, never the default). When it ends, the pin is *due*: still
   pinned, asking in Today's *Pins due* to be renewed, rewritten and renewed (rewriting is how a
   pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
   a finished thread's pins stop asking.
 - **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
-  state of mind: what you're fired up about, torn on, dreading. Due ones come first.
+  state of mind: what you're fired up about, torn on, dreading. Due ones come first, then the
+  overall ones.
 - **Pins come first** in the stance preview, so a strong moment beats recent noise.
 - **"This moves me"** (a mark for evidence that accumulates and feeds action at choice points)
   is a different move, agreed on in principle and not built: pins are for understanding and
   must stay few; marks are for action and may pile up.
-- Facts: `pin {entry, thread, until}`, `unpin {entry, thread}`, latest wins (`src/shared/pins.ts`).
+- Facts: `pin {entry, thread, until}`, `unpin {entry, thread}` (`thread` null: overall), latest
+  wins (`src/shared/pins.ts`).
 
 ### No hidden state
 
@@ -405,7 +409,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 334 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 342 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

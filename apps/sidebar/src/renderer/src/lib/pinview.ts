@@ -18,31 +18,37 @@ export function pinSection(m: Model, section: Section, pins: Pin[]): TopSection 
 }
 
 /** A finished or let-go thread's pins don't ask. */
-const finished = (m: Model, p: Pin): boolean => m.get(p.thread)?.state === "resolved";
+const finished = (m: Model, p: Pin): boolean => p.thread !== null && m.get(p.thread)?.state === "resolved";
 
 const BY_STANCE: Record<Stance, PinGroup> = { 5: "stance5", 4: "stance4", 3: "stance3", 2: "stance2", 1: "stance1" };
 const STANCE_GROUPS: PinGroup[] = ["stance5", "stance4", "stance3", "stance2", "stance1", "nostance"];
 
-/** The group for a pin that isn't due: its stance as filed in its thread, or none. */
-function stanceGroup(m: Model, p: Pin): PinGroup {
+/** The group for a pin that isn't due: overall, or its stance as filed in its thread, or none. */
+function groupOf(m: Model, p: Pin): PinGroup {
+  if (p.thread === null) return "overall";
   const e = m.get(p.entry);
   const s = e && stanceIn(e, p.thread);
   return s ? BY_STANCE[s] : "nostance";
 }
 
-/** The pins view: the due ones (longest due first), then the rest by stance in their thread, 5
- *  to 1, then no stance, and last the pins of finished threads; newest first within each. Read
- *  together, the stances say how you stand toward what you've held up. */
+/** The pins view: the due ones (longest due first), then the overall ones, then the rest by
+ *  stance in their thread, 5 to 1, then no stance, and last the pins of finished threads; newest
+ *  first within each. Read together, the stances say how you stand toward what you've held up. */
 export function pinGroups(m: Model, today: string): TopSection[] {
   const all = pinsAll(m);
   const held = all.filter((p) => !finished(m, p) && !isDue(p, today));
   return [
     pinSection(m, "due", pinsDue(m, today)),
+    pinSection(
+      m,
+      "overall",
+      held.filter((p) => p.thread === null),
+    ),
     ...STANCE_GROUPS.map((g) =>
       pinSection(
         m,
         g,
-        held.filter((p) => stanceGroup(m, p) === g),
+        held.filter((p) => groupOf(m, p) === g),
       ),
     ),
     pinSection(
@@ -76,8 +82,10 @@ export function pinnedWords(until: string | null, renewing: boolean, today: stri
   return `${what}, u to undo`;
 }
 
-/** The # picker's offer: "Pin here for 1w", "Pin here until Fri", "Pin here, always". */
-export function pinOffer(term: string, until: string | null, today: string): string {
-  if (until === null) return "Pin here, always";
-  return /^\d+[dw]$/.test(term) ? `Pin here for ${term}` : `Pin here until ${dayName(until, today)}`;
+/** The # picker's offer: "Pin here for 1w", "Pin here until Fri", "Pin here, always"; with no
+ *  thread to write into, "Pin overall …". */
+export function pinOffer(term: string, until: string | null, today: string, overall = false): string {
+  const where = overall ? "Pin overall" : "Pin here";
+  if (until === null) return `${where}, always`;
+  return /^\d+[dw]$/.test(term) ? `${where} for ${term}` : `${where} until ${dayName(until, today)}`;
 }

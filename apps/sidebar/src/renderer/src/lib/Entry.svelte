@@ -94,19 +94,21 @@
       .filter((t) => t !== context)
       .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
-  /** Pinned in the thread it's shown under: until when, in words, and whether it's due. */
+  /** Pinned in the thread it's shown under (with none, at the top: overall): until when, in
+   *  words, and whether it's due. */
   const pinned = $derived.by(() => {
     track(rev);
-    const p = context ? pinOf(store.model, entry.id, context) : undefined;
+    const p = pinOf(store.model, entry.id, context);
     if (!p) return null;
     const due = isDue(p, today);
     const until = p.until === null ? "always" : `${due ? "due" : "until"} ${dayName(p.until, today)}`;
-    return { due, title: `Pinned here, ${until}` };
+    return { due, title: `Pinned ${context ? "here" : "overall"}, ${until}` };
   });
-  /** A pin's own row names its thread. */
+  /** A pin's own row names its thread (an overall pin says so). */
   const pinThread = $derived.by(() => {
     track(rev);
-    return term && context ? { id: context, title: titleOf(store.model.get(context)) } : null;
+    if (!term) return null;
+    return context ? { id: context, title: titleOf(store.model.get(context)) } : { overall: true as const };
   });
   const meta = $derived.by(() => {
     track(rev);
@@ -262,7 +264,9 @@
     {/each}
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        {#if pinThread}
+        {#if pinThread && "overall" in pinThread}
+          <span class="rounded-sm bg-muted px-1" title="Pinned overall, above any one thread">overall</span>
+        {:else if pinThread}
           {@const t = pinThread}
           <button
             class="max-w-40 truncate rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"

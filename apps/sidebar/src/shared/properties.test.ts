@@ -36,9 +36,9 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
   fc.record({
     type: fc.constant("pin"),
-    data: fc.record({ entry: id, thread: id, until: fc.option(day, { nil: null }) }),
+    data: fc.record({ entry: id, thread: fc.option(id, { nil: null }), until: fc.option(day, { nil: null }) }),
   }),
-  fc.record({ type: fc.constant("unpin"), data: fc.record({ entry: id, thread: id }) }),
+  fc.record({ type: fc.constant("unpin"), data: fc.record({ entry: id, thread: fc.option(id, { nil: null }) }) }),
 );
 
 /** Any change to existing entries (all of IDS exist; any of them can act as a thread). */

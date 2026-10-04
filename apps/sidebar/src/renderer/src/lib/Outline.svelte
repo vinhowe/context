@@ -82,8 +82,7 @@
 
   /** A pin's row (Today's Pins due, the pins view): its term, at the right. */
   function termOfRow(row: Row) {
-    const pin =
-      row.depth === 0 && row.context && isPinSection(row.section) && pinOf(store.model, row.entry.id, row.context);
+    const pin = row.depth === 0 && isPinSection(row.section) && pinOf(store.model, row.entry.id, row.context);
     return pin ? termOf(store.model, pin, view.today) : undefined;
   }
 

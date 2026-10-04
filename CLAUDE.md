@@ -33,7 +33,7 @@ unicode symbols. Plain words over jargon.
 ## Commands
 
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel.
-- `pnpm test:behavior`: the sidebar's 334-step behavior record (~40s; `--against <ref>` for a
+- `pnpm test:behavior`: the sidebar's 342-step behavior record (~40s; `--against <ref>` for a
   live side-by-side).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).

@@ -18,7 +18,8 @@ class Compose {
   /** Threads added with # or ⌘T, in the order added. */
   extra = $state<Id[]>([]);
   stance = $state<Stance | null>(null);
-  /** #pin: pinned in the first thread once sent, for this term (as typed: 1w, oct 31, always). */
+  /** #pin: pinned in the first thread once sent (none: overall), for this term (as typed: 1w,
+   *  oct 31, always). */
   pin = $state<string | null>(null);
   dests = $derived.by(() => {
     const c = view.current;
@@ -57,9 +58,9 @@ function addedTo(to: Id[]): string {
   return `Added to ${titleOf(store.model.get(to[0]))}${more}`;
 }
 
-/** The #pin to make on sending, its term read as of now (none without a thread to pin it in). */
-function pinToMake(to: Id[]): { until: string | null } | undefined {
-  const term = compose.pin !== null && to.length ? parseTerm(compose.pin, view.today) : undefined;
+/** The #pin to make on sending, its term read as of now. */
+function pinToMake(): { until: string | null } | undefined {
+  const term = compose.pin !== null ? parseTerm(compose.pin, view.today) : undefined;
   return term && !("error" in term) ? term : undefined;
 }
 
@@ -72,7 +73,7 @@ export async function submitComposer(): Promise<void> {
   used("write.send");
   const to = $state.snapshot(compose.dests);
   const hidden = hiddenHere(text, compose.stance);
-  const pin = pinToMake(to);
+  const pin = pinToMake();
   await act.addEntry(text, to, compose.stance, pin);
   setDoc(editor, "");
   compose.stance = null;

@@ -51,9 +51,9 @@
     [
       "Pins",
       [
-        [["P", ":pin"], "pin in the thread it's shown under, or renew (2w, oct 31, always)"],
+        [["P", ":pin"], "pin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)"],
         [[":unpin"], "unpin"],
-        [["'"], "every pin, due first, then by stance (↵ goes there)"],
+        [["'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
         [["dd"], "on a pin in Pins due (Today) or in ': unpin"],
       ],
     ],
@@ -97,7 +97,7 @@
         [["#1", "#5"], "stance for the new entry (↵)"],
         [["⇥"], "with a stance: filter the thread to the other side"],
         [["#"], "file into another thread (pick, ↵)"],
-        [["#pin"], "pin it there once sent (#pin 2w, #pin always; ⌘↵ takes it as is)"],
+        [["#pin"], "pin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)"],
         [["⌘T"], "find any thread to file into"],
       ],
     ],

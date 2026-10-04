@@ -81,7 +81,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     return item ? [{ type: "mark", data: { ...data, outcome: item.outcome ?? null } }] : [];
   },
   pin: ({ data }, { model, isNew }) =>
-    isNew(data.entry) || isNew(data.thread) ? [] : pinAsWas(model, data.entry, data.thread),
+    isNew(data.entry) || (data.thread !== null && isNew(data.thread)) ? [] : pinAsWas(model, data.entry, data.thread),
   unpin: ({ data }, { model }) =>
     model.pins.get(data.thread, data.entry) ? pinAsWas(model, data.entry, data.thread) : [],
   schedule: ({ data }, { model, isNew }) =>
@@ -91,7 +91,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
 };
 
 /** What puts a pin back as it is now (not pinned: unpin). */
-function pinAsWas(model: Model, entry: Id, thread: Id): Draft[] {
+function pinAsWas(model: Model, entry: Id, thread: Id | null): Draft[] {
   const p = model.pins.get(thread, entry);
   return [p ? { type: "pin", data: { entry, thread, until: p.until } } : { type: "unpin", data: { entry, thread } }];
 }

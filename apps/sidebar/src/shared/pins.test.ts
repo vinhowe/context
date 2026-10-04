@@ -12,7 +12,7 @@ function apply(m: Model, ...drafts: Draft[]): void {
   }
 }
 const TODAY = "2026-10-04";
-const pin = (entry: string, until: string | null, thread = "T"): Draft => ({
+const pin = (entry: string, until: string | null, thread: string | null = "T"): Draft => ({
   type: "pin",
   data: { entry, thread, until },
 });
@@ -70,6 +70,22 @@ describe("pins", () => {
     expect(pinsAll(m)).toEqual([]);
     apply(m, ...(back ?? []));
     expect(pinOf(m, "a", "T")?.until).toBeNull();
+  });
+
+  it("overall: no thread, held while the entry's in view, due like any other", () => {
+    const m = thread();
+    apply(m, { type: "create", data: { entry: "loose", text: "loose" } });
+    apply(m, pin("loose", "2026-10-04", null), pin("T", null, null));
+    expect(pinsAll(m).map((p) => [p.entry, p.thread])).toEqual([
+      ["T", null],
+      ["loose", null],
+    ]);
+    expect(pinsDue(m, TODAY).map((p) => p.entry)).toEqual(["loose"]);
+    expect(pinOf(m, "T", null)?.until).toBeNull();
+    apply(m, { type: "delete", data: { entry: "loose" } });
+    expect(pinsAll(m).map((p) => p.entry)).toEqual(["T"]);
+    const back = inverseOf([{ type: "unpin", data: { entry: "T", thread: null } }], m) ?? [];
+    expect(back).toEqual([{ type: "pin", data: { entry: "T", thread: null, until: null } }]);
   });
 
   it("undo puts the term back, or the pin", () => {

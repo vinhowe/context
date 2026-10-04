@@ -3,7 +3,7 @@
 // so a thread edits like one vim buffer.
 import type { Id } from "$shared/model";
 import * as act from "./actions";
-import { openPin } from "./pinkeys";
+import { enterPin } from "./pinkeys";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { focusComposer, focusRoot, ui } from "./ui.svelte";
@@ -20,8 +20,8 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
 /** ↵: into a thread row; on an entry, append to it. In the pins view, into the pin's thread. */
 export function enterSelected(): void {
   const r = outline.selRow;
-  if (view.pins && r?.depth === 0 && r.context) void openPin(r.entry.id, r.context);
-  else if (r?.thread) switchTo(r.entry.id);
+  if (enterPin(r)) return;
+  if (r?.thread) switchTo(r.entry.id);
   else editRow("end");
 }
 

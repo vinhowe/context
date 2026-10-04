@@ -46,7 +46,7 @@ export async function addEntry(
   dests.forEach((thread, i) =>
     drafts.push({ type: "file", data: { entry, thread, ...(i === 0 && stance ? { stance } : {}) } }),
   );
-  if (pin && dests[0]) drafts.push(pinOnSend(entry, dests[0], pin.until));
+  if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall
   await perform("new entry", drafts);
   return entry;
 }

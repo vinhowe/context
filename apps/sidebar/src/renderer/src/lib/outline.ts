@@ -9,12 +9,14 @@ import { dayKey } from "./time";
 export type DaySection = "carried" | "plan" | "also" | "suggested";
 /** The pins view's groups: due, then by stance as filed in the pin's thread, then the pins of
  *  finished threads. */
-export type PinGroup = "due" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
+export type PinGroup =
+  "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
 /** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
  *  only today), then the pins view's groups. */
 export type Section = DaySection | "pins" | "threads" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
+  "overall",
   "stance5",
   "stance4",
   "stance3",
@@ -36,6 +38,7 @@ export const SECTION_NAMES: Record<Section, string> = {
   threads: "Threads",
   unfiled: "No thread",
   due: "Due",
+  overall: "Overall",
   stance5: "Stance 5",
   stance4: "Stance 4",
   stance3: "Stance 3",
@@ -61,7 +64,7 @@ const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.ha
 export interface TopSection {
   section: Section;
   entries: Entry[];
-  threads?: Id[];
+  threads?: (Id | null)[];
 }
 
 export interface Row {
