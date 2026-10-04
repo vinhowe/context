@@ -35,6 +35,8 @@ unicode symbols. Plain words over jargon.
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel.
 - `pnpm test:behavior`: the sidebar's 361-step behavior record (~40s; `--against <ref>` for a
   live side-by-side).
+- `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown
+  to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).
 - `pnpm format`; `scripts/redeploy-sidebar.sh` and `scripts/redeploy.sh` deploy to photon.
