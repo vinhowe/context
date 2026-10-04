@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The pinned strip, under the header: the thread's pins (at Today, the overall ones), due ones
-  // first, so they stay in view however far the log scrolls. A line jumps to its entry in the log
-  // (so does gp, then the next); with more than three, the rest are a click (or ') away.
+  // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
+  // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
+  // scrolls. A line jumps to its entry in the log (so does gp, then the next); with more than
+  // three, the rest are a click (or ') away.
   import { stanceIn, titleOf } from "$shared/model";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
@@ -10,6 +11,7 @@
   import { tally } from "./tally";
   import { track } from "./track";
   import { togglePins, view } from "./view.svelte";
+  import Keys from "./Keys.svelte";
   import Pin from "@lucide/svelte/icons/pin";
 
   const SHOWN = 3;
@@ -27,7 +29,10 @@
 </script>
 
 {#if lines.length}
-  <div class="mt-1 flex flex-col gap-px text-xs">
+  <section class="flex shrink-0 flex-col gap-px border-t border-border px-2 pt-1 pb-1.5 text-xs">
+    <div class="flex items-center gap-1 pb-0.5 text-[0.625rem] font-medium text-foreground/70">
+      Pinned<span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
+    </div>
     {#each lines as l (l.id)}
       <button
         class="flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-px text-left hover:opacity-80 {l.stance
@@ -54,5 +59,5 @@
         onclick={togglePins}>+{more} more pinned</button
       >
     {/if}
-  </div>
+  </section>
 {/if}

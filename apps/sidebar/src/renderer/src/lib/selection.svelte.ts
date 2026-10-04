@@ -56,7 +56,11 @@ class Outline {
   /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
    *  headings). */
   rootLayout = $derived(
-    buildRootLayout(view.current ? [] : this.rows, view.current || view.pins ? {} : view.top.waiting),
+    buildRootLayout(
+      view.current ? [] : this.rows,
+      view.current || view.pins ? {} : view.top.waiting,
+      view.current || view.pins || view.kind === "past" ? [] : ["plan"],
+    ),
   );
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;

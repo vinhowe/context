@@ -212,7 +212,8 @@ function topAbove(rows: Row[], i: number): Row | undefined {
 /** What sits between Today's rows: a heading where each section starts, and at the end of a
  *  section, how many of its entries are waiting for later days (nothing is hidden without
  *  saying so). A section with only those still gets both. Not rows: j/k pass over them. */
-export type RootMark = { key: string; heading: Section } | { key: string; waiting: number };
+export type RootMark =
+  { key: string; heading: Section } | { key: string; waiting: number } | { key: string; empty: Section };
 
 export interface RootLayout {
   /** Marks shown before a row, by row index. */
@@ -220,7 +221,13 @@ export interface RootLayout {
   after: RootMark[];
 }
 
-export function buildRootLayout(rows: Row[], waiting: Partial<Record<Section, number>>): RootLayout {
+/** `kept`: sections that keep their place when empty (the plan, on today and later days), with
+ *  a line saying how to fill them. */
+export function buildRootLayout(
+  rows: Row[],
+  waiting: Partial<Record<Section, number>>,
+  kept: Section[] = [],
+): RootLayout {
   const starts = new Map<Section, number>();
   rows.forEach((r, i) => {
     if (r.depth === 0 && r.section && !starts.has(r.section)) starts.set(r.section, i);
@@ -233,7 +240,8 @@ export function buildRootLayout(rows: Row[], waiting: Partial<Record<Section, nu
     const heading: RootMark = { key: `heading:${s}`, heading: s };
     const line: RootMark[] = n ? [{ key: `waiting:${s}`, waiting: n }] : [];
     if (start === undefined) {
-      if (n) pending.push(heading, ...line);
+      if (kept.includes(s)) pending.push(heading, { key: `empty:${s}`, empty: s }, ...line);
+      else if (n) pending.push(heading, ...line);
       continue;
     }
     before.set(start, [...pending, heading]);

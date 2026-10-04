@@ -97,6 +97,12 @@
     <div class="px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70 first:pt-0.5">
       {SECTION_NAMES[m.heading]}
     </div>
+  {:else if "empty" in m}
+    <div class="flex items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
+      Nothing planned yet: <Keys keys="c" class="h-3.5" /> on a row puts it on {view.kind === "today"
+        ? "today's"
+        : "this day's"} plan
+    </div>
   {:else}
     <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
       <CalendarClock class="size-3 shrink-0" />{m.waiting} waiting for later days

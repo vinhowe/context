@@ -116,7 +116,6 @@
       {/each}
     </div>
   {/if}
-  <PinnedStrip />
 </header>
 
 <!-- thread notes (the thread entry's own body) -->
@@ -144,3 +143,5 @@
     {/if}
   </section>
 {/if}
+
+<PinnedStrip />
