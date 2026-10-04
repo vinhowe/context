@@ -4,14 +4,21 @@ import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 
 /** hud.json, as writeHudPrefs writes it. */
-export interface HudPrefs { x?: number; y?: number; enabled?: boolean }
+export interface HudPrefs {
+  x?: number;
+  y?: number;
+  enabled?: boolean;
+}
 
 const hudPrefsPath = () => join(app.getPath("userData"), "hud.json");
 
 function isHudPrefs(p: unknown): p is HudPrefs {
   if (typeof p !== "object" || p === null) return false;
   const { x, y, enabled } = p as Record<string, unknown>;
-  return [x, y].every((n) => n === undefined || typeof n === "number") && (enabled === undefined || typeof enabled === "boolean");
+  return (
+    [x, y].every((n) => n === undefined || typeof n === "number") &&
+    (enabled === undefined || typeof enabled === "boolean")
+  );
 }
 
 export function loadHudPrefs(): HudPrefs {

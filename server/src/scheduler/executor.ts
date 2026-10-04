@@ -3,7 +3,15 @@
 // orchestration is deterministically testable and `fire` (the agent-initiated run) is
 // swapped in from the engine in prod.
 
-import { planTick, type FirePlan, type FlagDecision, type LedgerView, type FiredNote, type WakeNote, type SchedulerConfig } from "./plan.js";
+import {
+  planTick,
+  type FirePlan,
+  type FlagDecision,
+  type LedgerView,
+  type FiredNote,
+  type WakeNote,
+  type SchedulerConfig,
+} from "./plan.js";
 
 export interface TickDeps {
   now: () => Date;

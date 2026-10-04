@@ -24,7 +24,7 @@ import { handler, MAX_BODY, type HttpContext } from "./http.js";
 import { parseClientMessage, type HubMessage } from "./protocol.js";
 import { AssetStore, EventStore } from "./store.js";
 
-export type { ClientMessage, HubEvent, HubMessage } from "./protocol.js";
+export type { HubEvent, HubMessage } from "./protocol.js";
 
 export interface HubOptions {
   dir: string;

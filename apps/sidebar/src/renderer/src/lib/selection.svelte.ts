@@ -105,7 +105,10 @@ export function toggleFold(): void {
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
 export function openAllVisible(): void {
   const { expanded, rows } = outline;
-  outline.expanded = withKeys(expanded, rows.filter((r) => r.thread).map((r) => r.key));
+  outline.expanded = withKeys(
+    expanded,
+    rows.filter((r) => r.thread).map((r) => r.key),
+  );
 }
 
 export function closeAll(): void {

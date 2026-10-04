@@ -34,9 +34,7 @@ export class RunStore {
 
   /** Most recent first. */
   list(limit = 100): RunRecord[] {
-    return [...this.runs.values()]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, limit);
+    return [...this.runs.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   /** Serialize saves per record: emitEvent fires save() without awaiting, and two
@@ -56,7 +54,10 @@ export class RunStore {
       await writeFile(tmp, json, "utf8");
       await rename(tmp, path);
     });
-    this.saveChains.set(rec.id, next.catch(() => undefined));
+    this.saveChains.set(
+      rec.id,
+      next.catch(() => undefined),
+    );
     await next;
   }
 

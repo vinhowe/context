@@ -36,7 +36,12 @@ interface CodexEvent {
   error?: { message?: string } | null;
   message?: string;
   thread_id?: string;
-  usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number };
+  usage?: {
+    input_tokens?: number;
+    cached_input_tokens?: number;
+    output_tokens?: number;
+    reasoning_output_tokens?: number;
+  };
   item?: CodexItem | null;
 }
 interface CodexItem {

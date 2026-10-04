@@ -55,8 +55,14 @@ describe("runTick", () => {
           { path: "b.md", wakeRaw: "2026-07-11T11:59:00Z" },
           { path: "a.md", wakeRaw: "2026-07-11T09:00:00Z" },
         ],
-        disarm: (p) => { calls.push(`disarm:${p}`); return Promise.resolve(); },
-        fire: (p) => { calls.push(`fire:${p}`); return Promise.resolve(); },
+        disarm: (p) => {
+          calls.push(`disarm:${p}`);
+          return Promise.resolve();
+        },
+        fire: (p) => {
+          calls.push(`fire:${p}`);
+          return Promise.resolve();
+        },
       }),
     );
     // earliest-due first, and each disarm immediately precedes its own fire
@@ -76,7 +82,10 @@ describe("runTick", () => {
           { path: "a.md", wakeRaw: "2026-07-11T09:00:00Z" },
           { path: "b.md", wakeRaw: "2026-07-11T10:00:00Z" },
         ],
-        disarm: (p) => { calls.push(`disarm:${p}`); return Promise.resolve(); },
+        disarm: (p) => {
+          calls.push(`disarm:${p}`);
+          return Promise.resolve();
+        },
         fire: async (p) => {
           calls.push(`fire:${p}`);
           if (n++ === 0) {

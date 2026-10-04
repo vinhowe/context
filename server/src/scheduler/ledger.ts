@@ -13,7 +13,11 @@ export interface RunLite {
 export class RunLedger implements LedgerView {
   private rel: { path: string; at: number; scheduled: boolean }[];
 
-  constructor(runs: RunLite[], private nowMs: number, vaultDir: string) {
+  constructor(
+    runs: RunLite[],
+    private nowMs: number,
+    vaultDir: string,
+  ) {
     this.rel = runs.map((r) => ({
       path: isAbsolute(r.notePath) ? relative(vaultDir, r.notePath) : r.notePath,
       at: Date.parse(r.createdAt),

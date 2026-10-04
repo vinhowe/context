@@ -157,7 +157,7 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     if (req.method === "POST" && path === "/settle/fire") {
       const b = await readBody(req);
       const explicit = Array.isArray(b.paths) ? b.paths.map(String).filter((p) => !settleExcluded(p)) : null;
-      const fired = explicit?.length ? explicit : settleRef?.flush() ?? [];
+      const fired = explicit?.length ? explicit : (settleRef?.flush() ?? []);
       if (explicit?.length) void engine.fireSettle(explicit);
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, fired }));
       return;
@@ -198,7 +198,8 @@ async function ensureToday(): Promise<void> {
 
 async function main(): Promise<void> {
   const documents = new DocumentStore({
-    vaultDir: config.vaultDir, timeZone: config.timezone,
+    vaultDir: config.vaultDir,
+    timeZone: config.timezone,
     bindings: await loadDocumentBindings(process.env.NOTE_AGENT_DOCUMENTS),
   });
   const documentChannel = new DocumentChannel(documents);
@@ -327,7 +328,7 @@ async function main(): Promise<void> {
   console.log(`[note-agent] vault watcher + settle pipeline: ON`);
 
   wss.on("connection", (ws) => {
-    documentChannel.connect(ws, message => {
+    documentChannel.connect(ws, (message) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
     });
     // Preserve request order on each connection (notably subscribe/unsubscribe).
@@ -336,110 +337,122 @@ async function main(): Promise<void> {
     // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
     // during every run that calls notify) would count as "an overlay is connected" and the
     // offline backlog would never trigger.
-    ws.on("message", detached(async (raw: RawData) => {
-      const msg = parseFrame(raw);
-      if (!msg) return;
-      if (isDocumentFrame(msg)) {
-        documentRequests = documentRequests.then(() => documentChannel.handle(ws, msg))
-          .catch((error: unknown) => console.error("[documents] channel error:", error));
-        return;
-      }
-      // Tool calls from the MCP bridge (internal), not overlay client messages.
-      if (msg.type === "tool_call") {
-        const result = await engine
-          .handleToolCall(msg.runId, msg.tool, msg.args)
-          .catch((e: unknown) => ({ ok: false, error: errorMessage(e) }));
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
+    ws.on(
+      "message",
+      detached(async (raw: RawData) => {
+        const msg = parseFrame(raw);
+        if (!msg) return;
+        if (isDocumentFrame(msg)) {
+          documentRequests = documentRequests
+            .then(() => documentChannel.handle(ws, msg))
+            .catch((error: unknown) => console.error("[documents] channel error:", error));
+          return;
         }
-        return;
-      }
-      // Widget channel: a surface reads/writes its note's data through the lens (server owns
-      // the vault — single writer). get returns rows; put applies one row and returns the set.
-      if (msg.type === "widget.get" || msg.type === "widget.put") {
-        try {
-          const state =
-            msg.type === "widget.get"
-              ? await readBlocks()
-              : await putBlock(msg.row, msg.base); // base = {sha, row} the surface saw
+        // Tool calls from the MCP bridge (internal), not overlay client messages.
+        if (msg.type === "tool_call") {
+          const result = await engine
+            .handleToolCall(msg.runId, msg.tool, msg.args)
+            .catch((e: unknown) => ({ ok: false, error: errorMessage(e) }));
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
+            ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
           }
-        } catch (e) {
+          return;
+        }
+        // Widget channel: a surface reads/writes its note's data through the lens (server owns
+        // the vault — single writer). get returns rows; put applies one row and returns the set.
+        if (msg.type === "widget.get" || msg.type === "widget.put") {
+          try {
+            const state = msg.type === "widget.get" ? await readBlocks() : await putBlock(msg.row, msg.base); // base = {sha, row} the surface saw
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
+            }
+          } catch (e) {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: errorMessage(e), rows: [] }));
+            }
+          }
+          return;
+        }
+        // Delivery receipts: ack clientId-tagged captures before handling, and drop
+        // resends we've already processed (the overlay re-sends anything unacked after
+        // a reconnect — at-least-once delivery, deduped here to exactly-once).
+        if ((msg.type === "submit" || msg.type === "followUp") && typeof msg.clientId === "string") {
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: errorMessage(e), rows: [] }));
+            ws.send(JSON.stringify({ type: "ack", clientId: msg.clientId }));
+          }
+          if (seenClientIds.has(msg.clientId)) return;
+          seenClientIds.add(msg.clientId);
+          if (seenClientIds.size > 1000) {
+            for (const id of seenClientIds) {
+              seenClientIds.delete(id);
+              if (seenClientIds.size <= 900) break;
+            }
           }
         }
-        return;
-      }
-      // Delivery receipts: ack clientId-tagged captures before handling, and drop
-      // resends we've already processed (the overlay re-sends anything unacked after
-      // a reconnect — at-least-once delivery, deduped here to exactly-once).
-      if ((msg.type === "submit" || msg.type === "followUp") && typeof msg.clientId === "string") {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: "ack", clientId: msg.clientId }));
-        }
-        if (seenClientIds.has(msg.clientId)) return;
-        seenClientIds.add(msg.clientId);
-        if (seenClientIds.size > 1000) {
-          for (const id of seenClientIds) {
-            seenClientIds.delete(id);
-            if (seenClientIds.size <= 900) break;
+        // Thread ops (bar `>` mode): deterministic lens write, correlated reply, then a
+        // state broadcast so every surface (pill line, HUD) updates from one push.
+        if (msg.type === "thread.op") {
+          try {
+            const state = await threads.op(msg.op, msg.text);
+            send(ws, { type: "thread.result", id: msg.id, state });
+            broadcast({ type: "threads.state", state });
+          } catch (e) {
+            send(ws, { type: "thread.result", id: msg.id, error: errorMessage(e) });
           }
+          return;
         }
-      }
-      // Thread ops (bar `>` mode): deterministic lens write, correlated reply, then a
-      // state broadcast so every surface (pill line, HUD) updates from one push.
-      if (msg.type === "thread.op") {
-        try {
-          const state = await threads.op(msg.op, msg.text);
-          send(ws, { type: "thread.result", id: msg.id, state });
-          broadcast({ type: "threads.state", state });
-        } catch (e) {
-          send(ws, { type: "thread.result", id: msg.id, error: errorMessage(e) });
+        // "Open today" from the overlay: ensure the note exists here, hand back its bytes.
+        if (msg.type === "open_daily") {
+          try {
+            const r = await ensureDailyNote();
+            if (r.created) console.log(`[daily] created ${r.rel} (open_daily)`);
+            send(ws, { type: "daily.ready", path: r.rel, content: r.content, created: r.created });
+          } catch (err) {
+            console.error("[daily] open_daily failed", err);
+          }
+          return;
         }
-        return;
-      }
-      // "Open today" from the overlay: ensure the note exists here, hand back its bytes.
-      if (msg.type === "open_daily") {
+        if (msg.type === "hello") {
+          clients.add(ws);
+          send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
+          send(ws, { type: "runs.list", runs: engine.listRuns() });
+          send(ws, { type: "proposals", items: pendingProposals() });
+          if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
+          void threads.state().then(
+            (state) => send(ws, { type: "threads.state", state }),
+            () => undefined,
+          );
+          // Replay notifications that fired while no overlay was connected, then clear them.
+          if (pendingNotifies.length) {
+            for (const m of pendingNotifies) send(ws, m);
+            console.log(`[note-agent] replayed ${pendingNotifies.length} missed notification(s)`);
+            pendingNotifies = [];
+            savePendingNotifies();
+          }
+          return;
+        }
         try {
-          const r = await ensureDailyNote();
-          if (r.created) console.log(`[daily] created ${r.rel} (open_daily)`);
-          send(ws, { type: "daily.ready", path: r.rel, content: r.content, created: r.created });
+          await handle(msg);
         } catch (err) {
-          console.error("[daily] open_daily failed", err);
+          console.error("[note-agent] handler error", err);
         }
-        return;
-      }
-      if (msg.type === "hello") {
-        clients.add(ws);
-        send(ws, { type: "hello", protocol: PROTOCOL_VERSION });
-        send(ws, { type: "runs.list", runs: engine.listRuns() });
-        send(ws, { type: "proposals", items: pendingProposals() });
-        if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
-        void threads.state().then((state) => send(ws, { type: "threads.state", state }), () => undefined);
-        // Replay notifications that fired while no overlay was connected, then clear them.
-        if (pendingNotifies.length) {
-          for (const m of pendingNotifies) send(ws, m);
-          console.log(`[note-agent] replayed ${pendingNotifies.length} missed notification(s)`);
-          pendingNotifies = [];
-          savePendingNotifies();
-        }
-        return;
-      }
-      try {
-        await handle(msg);
-      } catch (err) {
-        console.error("[note-agent] handler error", err);
-      }
-    }));
+      }),
+    );
 
-    ws.on("close", () => { clients.delete(ws); documentChannel.disconnect(ws); });
-    ws.on("error", () => { clients.delete(ws); documentChannel.disconnect(ws); });
+    ws.on("close", () => {
+      clients.delete(ws);
+      documentChannel.disconnect(ws);
+    });
+    ws.on("error", () => {
+      clients.delete(ws);
+      documentChannel.disconnect(ws);
+    });
   });
 }
 
-async function handle(msg: Exclude<ClientMessage, DocumentRequest | { type: "thread.op" | "open_daily" }>): Promise<void> {
+async function handle(
+  msg: Exclude<ClientMessage, DocumentRequest | { type: "thread.op" | "open_daily" }>,
+): Promise<void> {
   switch (msg.type) {
     case "hello":
       return;

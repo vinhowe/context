@@ -122,14 +122,21 @@ async function shot(out = "/tmp/cdp-shot.png", scheme?: string): Promise<void> {
   rmSync(out, { force: true }); // a failed capture must not leave an old PNG behind
   if (scheme) await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
   await call("Page.enable");
-  const { data } = await call<{ data: string }>("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
+  const { data } = await call<{ data: string }>("Page.captureScreenshot", {
+    format: "png",
+    captureBeyondViewport: true,
+  });
   if (scheme) await call("Emulation.setEmulatedMedia", { features: [] });
   writeFileSync(out, Buffer.from(data, "base64"));
   console.log("wrote", out);
 }
 
 async function evaluate(expression = ""): Promise<void> {
-  const r = await call<{ result?: { value?: unknown } }>("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  const r = await call<{ result?: { value?: unknown } }>("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
   console.log(JSON.stringify(r.result?.value ?? r, null, 1));
 }
 

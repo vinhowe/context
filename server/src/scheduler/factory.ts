@@ -39,9 +39,7 @@ export function schedulerDeps(engine: Engine): TickDeps {
       await engine.fireScheduled(relPath);
     },
     onFlag: (flag) => {
-      console.log(
-        `[scheduler] flag ${flag.reason}: ${flag.path}${flag.detail ? ` (${flag.detail})` : ""}`,
-      );
+      console.log(`[scheduler] flag ${flag.reason}: ${flag.path}${flag.detail ? ` (${flag.detail})` : ""}`);
       // A flag only a log file sees is a safety net that catches and tells no one —
       // the weekly summary died for 13 days exactly this way. Escalate to a real
       // notification, once per note+reason per day (the tick repeats every 30s).

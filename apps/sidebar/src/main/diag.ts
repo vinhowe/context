@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { app, crashReporter, type WebContents } from "electron";
 import { previousCrashes } from "./crash-report.js";
 
-export type Source = "main" | "renderer" | "native" | "crash";
+type Source = "main" | "renderer" | "native" | "crash";
 export interface Problem {
   source: Source;
   level: "error" | "warn";
@@ -35,7 +35,8 @@ export function report(p: Problem): void {
   else console.warn(line);
 }
 
-const errText = (e: unknown) => (e instanceof Error ? { message: e.message, ...(e.stack ? { stack: e.stack } : {}) } : { message: String(e) });
+const errText = (e: unknown) =>
+  e instanceof Error ? { message: e.message, ...(e.stack ? { stack: e.stack } : {}) } : { message: String(e) };
 
 /** Call once, before anything else can fail. */
 export function initDiagnostics(): void {
@@ -52,7 +53,12 @@ export function initDiagnostics(): void {
     report({ source: "main", level: "error", ...errText(e) });
   });
   app.on("child-process-gone", (_e, d) => {
-    if (d.reason !== "clean-exit") report({ source: "main", level: "error", message: `${d.type} process gone: ${d.reason} (exit ${String(d.exitCode)})` });
+    if (d.reason !== "clean-exit")
+      report({
+        source: "main",
+        level: "error",
+        message: `${d.type} process gone: ${d.reason} (exit ${String(d.exitCode)})`,
+      });
   });
   for (const crash of previousCrashes(dir)) report({ source: "crash", level: "error", ...crash });
 }
@@ -63,10 +69,19 @@ export function watchRenderer(wc: WebContents): void {
   wc.on("console-message", (_e, level, message, line, sourceId) => {
     if (level < WARNING) return;
     if (message.startsWith("Uncaught")) return; // already reported, with its stack, by the page
-    report({ source: "renderer", level: level >= ERROR ? "error" : "warn", message, where: `${sourceId.split("/").pop() ?? ""}:${String(line)}` });
+    report({
+      source: "renderer",
+      level: level >= ERROR ? "error" : "warn",
+      message,
+      where: `${sourceId.split("/").pop() ?? ""}:${String(line)}`,
+    });
   });
   wc.on("render-process-gone", (_e, d) => {
-    report({ source: "renderer", level: "error", message: `renderer gone: ${d.reason} (exit ${String(d.exitCode)}), reloading` });
+    report({
+      source: "renderer",
+      level: "error",
+      message: `renderer gone: ${d.reason} (exit ${String(d.exitCode)}), reloading`,
+    });
     if (d.reason === "clean-exit") return;
     setTimeout(() => {
       if (!wc.isDestroyed()) wc.reload();

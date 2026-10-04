@@ -36,7 +36,10 @@ function cycleStart(delta: number): void {
   const { stack } = view;
   if (!stack.length) return;
   // Start on the first thread in the stack that isn't the one on screen.
-  const first = Math.max(0, stack.findIndex((t) => t.id !== view.current?.id));
+  const first = Math.max(
+    0,
+    stack.findIndex((t) => t.id !== view.current?.id),
+  );
   ui.overlay = { kind: "cycle", index: delta > 0 ? first : stack.length - 1 };
 }
 

@@ -242,7 +242,9 @@ export class SidebarWindow {
     const now = this.native.fullscreenSpace(this.layout.display.id).fullscreen;
     if (now === this.underFullscreen) return;
     this.underFullscreen = now;
-    console.log(`[wm] ${(Date.now() / 1000).toFixed(3)} ${now ? "fullscreen Space showing: out of the way" : "fullscreen Space gone: back"}`);
+    console.log(
+      `[wm] ${(Date.now() / 1000).toFixed(3)} ${now ? "fullscreen Space showing: out of the way" : "fullscreen Space gone: back"}`,
+    );
     this.applyLayout();
   }
 

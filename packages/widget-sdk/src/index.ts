@@ -16,7 +16,10 @@ import { writable, type Writable } from "svelte/store";
 export type Row = Record<string, unknown>;
 
 /** Messages the host sends down into the widget. */
-interface HostToWidget { type: "rows"; rows: Row[] }
+interface HostToWidget {
+  type: "rows";
+  rows: Row[];
+}
 const isHostToWidget = (m: unknown): m is HostToWidget =>
   typeof m === "object" && m !== null && "type" in m && m.type === "rows" && "rows" in m && Array.isArray(m.rows);
 /** Messages the widget sends up to the host (all subject to host-side capability checks). */

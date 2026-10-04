@@ -5,7 +5,13 @@ import { ASSET_NAME } from "./protocol.js";
 import type { AssetStore, EventStore } from "./store.js";
 
 export const MAX_BODY = 50 * 1024 * 1024;
-const TYPES: Partial<Record<string, string>> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const TYPES: Partial<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
 
 export interface HttpContext {
   events: EventStore;
@@ -41,10 +47,17 @@ function body(req: IncomingMessage): Promise<Buffer> {
 async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
   if (req.method === "PUT") {
     const ok = ctx.assets.put(name, await body(req));
-    json(res, ok ? 201 : 400, ok ? { ok: true } : { error: "hash mismatch" }); return;
+    json(res, ok ? 201 : 400, ok ? { ok: true } : { error: "hash mismatch" });
+    return;
   }
-  if (req.method !== "GET" && req.method !== "HEAD") { json(res, 405, { error: "method" }); return; }
-  if (!ctx.assets.has(name)) { json(res, 404, { error: "no such asset" }); return; }
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    json(res, 405, { error: "method" });
+    return;
+  }
+  if (!ctx.assets.has(name)) {
+    json(res, 404, { error: "no such asset" });
+    return;
+  }
   const path = ctx.assets.path(name);
   const type = TYPES[name.slice(name.lastIndexOf(".") + 1)] ?? "application/octet-stream";
   res.writeHead(200, { "content-type": type, "content-length": statSync(path).size });
@@ -55,7 +68,10 @@ async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse
 async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const parsed: unknown = JSON.parse((await body(req)).toString("utf8"));
   const events = typeof parsed === "object" && parsed !== null && "events" in parsed ? parsed.events : undefined;
-  if (!Array.isArray(events)) { json(res, 400, { error: "expected { events: [...] }" }); return; }
+  if (!Array.isArray(events)) {
+    json(res, 400, { error: "expected { events: [...] }" });
+    return;
+  }
   json(res, 200, { ids: ctx.accept(events as unknown[], "http"), seq: ctx.events.seq });
 }
 
@@ -72,11 +88,14 @@ const ROUTES: Partial<Record<string, Route>> = {
   "POST /events": (ctx, req, res) => postEvents(ctx, req, res),
 };
 
-export async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
   if (url.pathname.startsWith("/assets/")) {
     const name = url.pathname.slice("/assets/".length);
-    if (!ASSET_NAME.test(name)) { json(res, 404, { error: "not found" }); return; }
+    if (!ASSET_NAME.test(name)) {
+      json(res, 404, { error: "not found" });
+      return;
+    }
     return asset(ctx, req, res, name);
   }
   const route = ROUTES[`${req.method ?? "GET"} ${url.pathname}`];

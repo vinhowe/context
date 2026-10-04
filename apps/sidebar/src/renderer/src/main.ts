@@ -12,10 +12,19 @@ function messageOf(err: unknown): string {
 
 // Uncaught problems go to the diagnostics log with their stacks (console errors are picked up too).
 window.addEventListener("error", (e) =>
-  window.sidebar.report({ level: "error", message: e.message, stack: stackOf(e.error), where: `${e.filename.split("/").pop() ?? ""}:${e.lineno}` }),
+  window.sidebar.report({
+    level: "error",
+    message: e.message,
+    stack: stackOf(e.error),
+    where: `${e.filename.split("/").pop() ?? ""}:${e.lineno}`,
+  }),
 );
 window.addEventListener("unhandledrejection", (e) => {
-  window.sidebar.report({ level: "error", message: `unhandled rejection: ${messageOf(e.reason)}`, stack: stackOf(e.reason) });
+  window.sidebar.report({
+    level: "error",
+    message: `unhandled rejection: ${messageOf(e.reason)}`,
+    stack: stackOf(e.reason),
+  });
 });
 import { mount } from "svelte";
 import App from "./App.svelte";

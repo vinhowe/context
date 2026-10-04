@@ -13,7 +13,7 @@ import { focus, unfocus, type Visit } from "./visits";
 export type * from "./events";
 export type { Visit } from "./visits";
 
-export interface Filing {
+interface Filing {
   thread: Id;
   at: string;
   /** Stance as first felt (set at filing); never overwritten. */
@@ -153,7 +153,8 @@ export class Model {
     for (const v of this.visits) {
       if (v.thread !== thread) continue;
       const last = out[out.length - 1];
-      if (last?.end && Date.parse(v.start) - Date.parse(last.end) < gapMs) Object.assign(last, { end: v.end, how: v.how, to: v.to });
+      if (last?.end && Date.parse(v.start) - Date.parse(last.end) < gapMs)
+        Object.assign(last, { end: v.end, how: v.how, to: v.to });
       else out.push({ ...v });
     }
     return out;
@@ -230,7 +231,12 @@ export function bodyOf(e: Entry | undefined): string {
   if (!e) return "";
   const lines = e.text.split("\n");
   const i = lines.findIndex((l) => l.trim() !== "");
-  return i < 0 ? "" : lines.slice(i + 1).join("\n").trim();
+  return i < 0
+    ? ""
+    : lines
+        .slice(i + 1)
+        .join("\n")
+        .trim();
 }
 
 /** Replace the title line, keeping the body. */

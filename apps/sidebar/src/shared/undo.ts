@@ -36,8 +36,11 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   unfile: ({ data }, { model }) => {
     const f = model.get(data.entry)?.filings.get(data.thread);
     if (!f) return []; // wasn't filed: nothing to put back
-    const back: Draft[] = [{ type: "file", data: { entry: data.entry, thread: f.thread, ...(f.felt ? { stance: f.felt } : {}) } }];
-    if (f.read !== undefined) back.push({ type: "restance", data: { entry: data.entry, thread: f.thread, stance: f.read } });
+    const back: Draft[] = [
+      { type: "file", data: { entry: data.entry, thread: f.thread, ...(f.felt ? { stance: f.felt } : {}) } },
+    ];
+    if (f.read !== undefined)
+      back.push({ type: "restance", data: { entry: data.entry, thread: f.thread, stance: f.read } });
     return back;
   },
   restance: ({ data }, { model, isNew }) => {
@@ -64,7 +67,8 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     const e = model.get(data.entry);
     return e && !e.deleted ? [{ type: "restore", data: { entry: e.id } }] : [];
   },
-  restore: ({ data }, { model }) => (model.get(data.entry)?.deleted ? [{ type: "delete", data: { entry: data.entry } }] : []),
+  restore: ({ data }, { model }) =>
+    model.get(data.entry)?.deleted ? [{ type: "delete", data: { entry: data.entry } }] : [],
   focus: nothing,
   unfocus: nothing,
   track: nothing,

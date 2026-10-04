@@ -61,7 +61,5 @@ export function changedFiles(before: Map<string, string>, after: Map<string, str
 
 /** Pure: a combined unified diff across all changed files. */
 export function combinedDiff(changes: FileChange[]): string {
-  return changes
-    .map((c) => createTwoFilesPatch(c.path, c.path, c.before, c.after, "before", "after"))
-    .join("\n");
+  return changes.map((c) => createTwoFilesPatch(c.path, c.path, c.before, c.after, "before", "after")).join("\n");
 }

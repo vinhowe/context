@@ -11,10 +11,7 @@ const EXCLUDED_PREFIXES = ["gates/", "evidence/", "time-blocks/", "summaries/", 
 const EXCLUDED_FILES = ["_router.md", "overlay transcripts.md"];
 
 export function settleExcluded(relPath: string): boolean {
-  return (
-    EXCLUDED_FILES.includes(relPath) ||
-    EXCLUDED_PREFIXES.some((p) => relPath.startsWith(p))
-  );
+  return EXCLUDED_FILES.includes(relPath) || EXCLUDED_PREFIXES.some((p) => relPath.startsWith(p));
 }
 
 /** What the overlay shows ambiently: which notes are waiting, how much changed, when. */

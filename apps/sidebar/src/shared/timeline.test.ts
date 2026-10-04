@@ -4,8 +4,14 @@ import type { Draft, Ev } from "./model";
 
 let n = 0;
 /** An event as some device made it, at a given second; ids deliberately not in time order. */
-const ev = (device: string, s: number, d: Draft): Ev =>
-  ({ id: String(999 - n++).padStart(3, "0"), v: 1, at: new Date(Date.UTC(2026, 9, 3, 9, 0, s)).toISOString(), actor: "you", device, ...d });
+const ev = (device: string, s: number, d: Draft): Ev => ({
+  id: String(999 - n++).padStart(3, "0"),
+  v: 1,
+  at: new Date(Date.UTC(2026, 9, 3, 9, 0, s)).toISOString(),
+  actor: "you",
+  device,
+  ...d,
+});
 
 function view(t: Timeline) {
   const m = t.model;

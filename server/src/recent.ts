@@ -8,14 +8,15 @@
 import type { RunRecord } from "@note-agent/shared";
 import { config } from "./config.js";
 
-export const RECENT_LIMIT = 10;
+const RECENT_LIMIT = 10;
 
 /** First non-empty line, bullets stripped, truncated. */
 export function firstLine(s: string | null | undefined, max = 100): string {
-  const l = (s ?? "")
-    .split("\n")
-    .map((x) => x.trim().replace(/^([-*•]|\d+\.)\s+/, ""))
-    .find((x) => x.length > 0) ?? "";
+  const l =
+    (s ?? "")
+      .split("\n")
+      .map((x) => x.trim().replace(/^([-*•]|\d+\.)\s+/, ""))
+      .find((x) => x.length > 0) ?? "";
   return l.length > max ? l.slice(0, max - 1) + "…" : l;
 }
 
@@ -90,7 +91,12 @@ export function selectRecent(runs: RunRecord[], exclude?: string, limit = RECENT
 }
 
 /** Pure: the full window as prompt text, or "" when there is nothing to show. */
-export function renderRecent(runs: RunRecord[], exclude?: string, limit = RECENT_LIMIT, timeZone = config.timezone): string {
+export function renderRecent(
+  runs: RunRecord[],
+  exclude?: string,
+  limit = RECENT_LIMIT,
+  timeZone = config.timezone,
+): string {
   return selectRecent(runs, exclude, limit)
     .map((r) => renderExchange(r, timeZone))
     .join("\n");

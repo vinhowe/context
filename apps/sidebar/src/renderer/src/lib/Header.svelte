@@ -26,20 +26,28 @@
     {#if view.head}
       <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">{view.head.title}</h1>
       {#if view.head.state === "resolved"}
-        <span class="mt-0.5 text-[0.625rem] text-muted-foreground">{view.head.outcome === "done" ? "done" : "let go"}</span>
+        <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
+          >{view.head.outcome === "done" ? "done" : "let go"}</span
+        >
       {/if}
-      <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries">{outline.topCount}</span>
+      <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries"
+        >{outline.topCount}</span
+      >
     {:else}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">All threads</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}</span
+        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
+          ? `, ${view.unfiledCount} in no thread`
+          : ""}</span
       >
     {/if}
     <button
       class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
         ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
         : 'text-muted-foreground hover:bg-muted'}"
-      title={view.tracking ? "Focus tracking on (T to turn off)" : "Focus tracking off (T to turn on, t to record by hand)"}
+      title={view.tracking
+        ? "Focus tracking on (T to turn off)"
+        : "Focus tracking off (T to turn on, t to record by hand)"}
       onclick={() => void toggleTracking()}
       >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
     >
@@ -48,18 +56,22 @@
     {@const focused = view.focused}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
       <span class="shrink-0 text-muted-foreground/70">still in</span>
-      <button class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground" onclick={() => switchTo(focused.id)}
-        >{titleOf(focused)}</button
+      <button
+        class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+        onclick={() => switchTo(focused.id)}>{titleOf(focused)}</button
       >
-      <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"><Keys keys="t" class="h-3.5" />here instead</span>
+      <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"
+        ><Keys keys="t" class="h-3.5" />here instead</span
+      >
     </div>
   {/if}
   {#if view.parents.length}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
       <span class="shrink-0 text-muted-foreground/70">in</span>
       {#each view.parents as p (p.id)}
-        <button class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground" onclick={() => switchTo(p.id)}
-          >{p.title}</button
+        <button
+          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+          onclick={() => switchTo(p.id)}>{p.title}</button
         >
       {/each}
       <Keys keys="_" class="h-3.5 shrink-0" />
@@ -73,7 +85,9 @@
       <Keys keys="⌥⇥" />
       {#each view.behind as t, i (t.id)}
         <button
-          class="max-w-full truncate rounded-sm px-1 hover:bg-muted hover:text-foreground {i === 0 ? 'bg-muted text-foreground/80' : 'bg-muted/50'}"
+          class="max-w-full truncate rounded-sm px-1 hover:bg-muted hover:text-foreground {i === 0
+            ? 'bg-muted text-foreground/80'
+            : 'bg-muted/50'}"
           onclick={() => switchTo(t.id)}>{t.title}</button
         >
       {/each}
@@ -85,7 +99,14 @@
 {#if view.current && (view.body || ui.editing?.kind === "body")}
   <section class="shrink-0 px-2 pb-1.5">
     {#if ui.editing?.kind === "body" && ui.editing.id === view.current.id}
-      <Editor bind:this={ui.editor} doc={view.head?.text ?? ""} insert="end" onsave={save} oncancel={cancelEdit} onmode={setMode} />
+      <Editor
+        bind:this={ui.editor}
+        doc={view.head?.text ?? ""}
+        insert="end"
+        onsave={save}
+        oncancel={cancelEdit}
+        onmode={setMode}
+      />
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="prose-entry line-clamp-6 text-xs/relaxed text-foreground/80" ondblclick={editBody}>

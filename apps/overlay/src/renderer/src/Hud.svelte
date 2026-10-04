@@ -26,14 +26,16 @@
     }
     return out.reverse(); // root first
   });
-  const others = $derived(
-    ts.threads.filter((t) => t !== current && !chain.includes(t)).slice(0, 5),
-  );
+  const others = $derived(ts.threads.filter((t) => t !== current && !chain.includes(t)).slice(0, 5));
 
   const waitIn = (t: Thread): string => {
     if (!t.wait?.until) return "";
     const mins = Math.ceil((Date.parse(t.wait.until) - now) / 60_000);
-    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
+    return mins <= 0
+      ? "overdue"
+      : mins < 60
+        ? `${mins}m`
+        : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
   };
   const dot = (t: Thread) => (t.status === "waiting" ? "◔" : t.status === "parked" ? "○" : "●");
   const dotClass = (t: Thread) =>
@@ -83,7 +85,9 @@
         <span class={dotClass(current)}>{dot(current)}</span>
         <span class="truncate font-medium text-neutral-50">{current.name}</span>
         {#if current.wait}
-          <span class="shrink-0 text-amber-200/90">~{current.wait.what}{waitIn(current) ? ` ${waitIn(current)}` : ""}</span>
+          <span class="shrink-0 text-amber-200/90"
+            >~{current.wait.what}{waitIn(current) ? ` ${waitIn(current)}` : ""}</span
+          >
         {/if}
       </div>
       {#if current.cue}

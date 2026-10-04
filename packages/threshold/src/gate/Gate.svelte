@@ -37,10 +37,16 @@
 
   async function init(): Promise<void> {
     cfg = await send<GateUi>({ type: "gate.ui.init", gate: gateId });
-    if (!cfg) { done(); return; }
+    if (!cfg) {
+      done();
+      return;
+    }
     if (mode === "checkin") {
       ep = await send<Episode>({ type: "gate.episode", gate: gateId });
-      if (!ep) { done(); return; }
+      if (!ep) {
+        done();
+        return;
+      }
       phase = "now";
       return;
     }
@@ -182,10 +188,7 @@
           >
             Do that instead
           </button>
-          <button
-            class="rounded-lg bg-zinc-800 px-4 py-2.5 text-sm text-zinc-400 hover:bg-zinc-700"
-            onclick={done}
-          >
+          <button class="rounded-lg bg-zinc-800 px-4 py-2.5 text-sm text-zinc-400 hover:bg-zinc-700" onclick={done}>
             Continue
           </button>
         </div>

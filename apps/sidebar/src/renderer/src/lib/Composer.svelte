@@ -81,21 +81,30 @@
         <button
           class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
           title="Remove"
-          onclick={() => removeDest(d.id)}><span class="truncate">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
+          onclick={() => removeDest(d.id)}
+          ><span class="truncate">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
       {:else}
-        <span class="max-w-36 truncate rounded-sm px-1 {i === 0 ? 'bg-secondary text-primary' : 'bg-muted text-foreground/80'}">{d.title}</span>
+        <span
+          class="max-w-36 truncate rounded-sm px-1 {i === 0
+            ? 'bg-secondary text-primary'
+            : 'bg-muted text-foreground/80'}">{d.title}</span
+        >
       {/if}
     {:else}
       <span class="italic">no thread</span>
     {/each}
     {#if ui.composerFocused}
-      <span class="flex items-center gap-1 px-1 text-muted-foreground/70"><Keys keys="#" class="h-3.5" />thread or stance</span>
+      <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
+        ><Keys keys="#" class="h-3.5" />thread or stance</span
+      >
     {/if}
     <span class="flex-1"></span>
     {#if compose.stance}
       <button
-        class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[compose.stance]}"
+        class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[
+          compose.stance
+        ]}"
         title="Clear stance"
         onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
       >

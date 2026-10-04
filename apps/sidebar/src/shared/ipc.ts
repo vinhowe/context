@@ -33,7 +33,7 @@ export interface SyncStatus {
   lastSync?: string;
 }
 
-export interface CaptureRequest {
+interface CaptureRequest {
   thread?: Id;
   caption?: boolean;
 }
@@ -42,7 +42,7 @@ export interface CaptureResult {
   cancelled?: boolean;
 }
 
-export interface ProblemReport {
+interface ProblemReport {
   level: "error" | "warn";
   message: string;
   stack?: string;

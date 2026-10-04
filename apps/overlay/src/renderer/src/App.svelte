@@ -117,7 +117,11 @@
   const waitIn = (t: Thread): string => {
     if (!t.wait?.until) return "";
     const mins = Math.ceil((Date.parse(t.wait.until) - now) / 60_000);
-    return mins <= 0 ? "overdue" : mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
+    return mins <= 0
+      ? "overdue"
+      : mins < 60
+        ? `${mins}m`
+        : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
   };
   const statusDot = (t: Thread): string => (t.status === "waiting" ? "◔" : t.status === "parked" ? "○" : "●");
   const threadWhen = (t: Thread): string => {
@@ -395,257 +399,282 @@
 <div class="min-h-screen w-screen bg-black/45 font-sans">
   <div bind:this={shellEl} class="flex max-h-[520px] flex-col">
     {#if widgetApp}
-    <div class="flex items-center gap-2 px-4 pt-2">
-      <span class="text-[11px] text-neutral-500">{widgetApp}</span>
-      <button
-        onclick={() => { widgetApp = null; reportHeight(); }}
-        class="ml-auto rounded px-1.5 text-[13px] text-neutral-500 hover:text-neutral-200 no-drag"
-        title="close"
-      >✕</button>
-    </div>
-    <WidgetHost app={widgetApp} />
+      <div class="flex items-center gap-2 px-4 pt-2">
+        <span class="text-[11px] text-neutral-500">{widgetApp}</span>
+        <button
+          onclick={() => {
+            widgetApp = null;
+            reportHeight();
+          }}
+          class="ml-auto rounded px-1.5 text-[13px] text-neutral-500 hover:text-neutral-200 no-drag"
+          title="close">✕</button
+        >
+      </div>
+      <WidgetHost app={widgetApp} />
     {/if}
     <!-- Kept mounted (display:contents) so the editor survives opening/closing a widget. -->
     <div style:display={widgetApp ? "none" : "contents"}>
-    {#if active}
-    <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px] no-drag">
-      <div class="mb-2 flex items-center gap-2 text-[11px] text-neutral-500">
-        <span class="text-neutral-400">{noteName(active.notePath)}</span>
-        <span>{active.status}</span>
-        <span class="ml-auto tabular-nums text-neutral-600">{histPos} / {store.order.length}</span>
-      </div>
+      {#if active}
+        <div bind:this={transcriptEl} class="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3 text-[13px] no-drag">
+          <div class="mb-2 flex items-center gap-2 text-[11px] text-neutral-500">
+            <span class="text-neutral-400">{noteName(active.notePath)}</span>
+            <span>{active.status}</span>
+            <span class="ml-auto tabular-nums text-neutral-600">{histPos} / {store.order.length}</span>
+          </div>
 
-      {#each active.events as e, i (i)}
-        {#if e.kind === "user_message"}
-          <div class="mb-1 mt-3 font-medium text-neutral-100">{e.text}</div>
-        {:else if e.kind === "agent_message"}
-          {#if cleanAgent(e.text ?? "")}
-            <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown ($lib/md) -->
-            <div class="mb-1 text-neutral-300 {proseClass}">{@html renderMarkdown(cleanAgent(e.text ?? ""))}</div>
-          {/if}
-        {:else if e.kind === "command"}
-          {#if e.phase !== "started"}
-            <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
-              <span class="text-neutral-600">⎯</span>
-              <span class="truncate">{summarizeCommand(e.command ?? [])}</span>
-            </div>
-          {/if}
-        {:else if e.kind === "file_change"}
-          <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
-            <span class="text-neutral-600">✎</span>
-            <span>edit {(e.paths ?? []).join(", ")}</span>
-          </div>
-        {:else if e.kind === "diff"}
-          <div class="my-1.5 overflow-hidden rounded-md border border-white/10">
-            {#each parseDiff(e.text ?? "") as dl, j (j)}
-              <div class="whitespace-pre-wrap px-2 py-px text-[12px] leading-snug {diffClass(dl.type)}">{dl.text}</div>
-            {/each}
-          </div>
-        {:else if e.kind === "notify"}
-          <div class="my-1.5 rounded-lg border border-sky-400/30 bg-sky-400/10 p-3">
-            <div class="text-[14px] text-neutral-100">{e.text}</div>
-            {#if e.suggestions?.length}
-              <div class="mt-2 flex flex-wrap gap-2">
-                {#each e.suggestions as s, j (j)}
-                  <button
-                    onclick={() => window.noteAgent.followUp(active.id, s)}
-                    class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 no-drag"
-                  >
-                    {s}
-                  </button>
+          {#each active.events as e, i (i)}
+            {#if e.kind === "user_message"}
+              <div class="mb-1 mt-3 font-medium text-neutral-100">{e.text}</div>
+            {:else if e.kind === "agent_message"}
+              {#if cleanAgent(e.text ?? "")}
+                <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in renderMarkdown ($lib/md) -->
+                <div class="mb-1 text-neutral-300 {proseClass}">{@html renderMarkdown(cleanAgent(e.text ?? ""))}</div>
+              {/if}
+            {:else if e.kind === "command"}
+              {#if e.phase !== "started"}
+                <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
+                  <span class="text-neutral-600">⎯</span>
+                  <span class="truncate">{summarizeCommand(e.command ?? [])}</span>
+                </div>
+              {/if}
+            {:else if e.kind === "file_change"}
+              <div class="mb-0.5 flex items-center gap-2 text-[12px] text-neutral-500">
+                <span class="text-neutral-600">✎</span>
+                <span>edit {(e.paths ?? []).join(", ")}</span>
+              </div>
+            {:else if e.kind === "diff"}
+              <div class="my-1.5 overflow-hidden rounded-md border border-white/10">
+                {#each parseDiff(e.text ?? "") as dl, j (j)}
+                  <div class="whitespace-pre-wrap px-2 py-px text-[12px] leading-snug {diffClass(dl.type)}">
+                    {dl.text}
+                  </div>
                 {/each}
               </div>
+            {:else if e.kind === "notify"}
+              <div class="my-1.5 rounded-lg border border-sky-400/30 bg-sky-400/10 p-3">
+                <div class="text-[14px] text-neutral-100">{e.text}</div>
+                {#if e.suggestions?.length}
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    {#each e.suggestions as s, j (j)}
+                      <button
+                        onclick={() => window.noteAgent.followUp(active.id, s)}
+                        class="rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-neutral-200 hover:bg-white/20 no-drag"
+                      >
+                        {s}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {:else if e.kind === "info"}
+              <div class="mb-0.5 text-[12px] text-neutral-500">{e.text}</div>
             {/if}
-          </div>
-        {:else if e.kind === "info"}
-          <div class="mb-0.5 text-[12px] text-neutral-500">{e.text}</div>
-        {/if}
-      {/each}
+          {/each}
 
-      {#if active.status === "running"}
-        <div class="mt-1 animate-pulse text-neutral-500">working…</div>
-      {/if}
-      {#if active.error}
-        <div class="mt-1 text-red-400">{active.error}</div>
-      {/if}
-
-      {#if active.pendingAction}
-        <div class="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3">
-          {#if active.pendingAction.kind === "create_note"}
-            <div class="text-[13px] text-neutral-100">
-              Create <span class="font-semibold">{active.pendingAction.path}</span>
-            </div>
-            <div class="text-[12px] text-neutral-400">“{active.pendingAction.title}”</div>
-          {:else if active.pendingAction.kind === "move_note"}
-            <div class="text-[13px] text-neutral-100">Move</div>
-            <div class="text-[12px] text-neutral-400">
-              <span class="text-neutral-300">{active.pendingAction.from}</span>
-              → <span class="font-semibold text-neutral-200">{active.pendingAction.to}</span>
-            </div>
-          {:else if active.pendingAction.kind === "create_spec"}
-            <div class="text-[13px] text-neutral-100">
-              New spec <span class="font-semibold">{active.pendingAction.path}</span>
-            </div>
-            <div class="text-[12px] text-neutral-400">{active.pendingAction.summary}</div>
+          {#if active.status === "running"}
+            <div class="mt-1 animate-pulse text-neutral-500">working…</div>
           {/if}
-          <div class="mt-2 flex items-center gap-3">
-            <button
-              onclick={() => window.noteAgent.confirmAction(active.id)}
-              class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white no-drag"
-            >
-              {active.pendingAction.kind === "move_note"
-                ? "Move & open"
-                : active.pendingAction.kind === "create_spec"
-                  ? "Create & schedule"
-                  : "Create & open"}
-            </button>
-            <span class="flex items-center gap-1.5 text-[11px] text-neutral-500">
-              <Kbd label="⌘⏎" /> confirm <span class="ml-1">or type to adjust</span>
-            </span>
-          </div>
-        </div>
-      {/if}
-    </div>
-  {/if}
+          {#if active.error}
+            <div class="mt-1 text-red-400">{active.error}</div>
+          {/if}
 
-  <div
-    class="flex items-start gap-3 px-4 py-2.5 {active ? 'border-t border-white/10' : ''}"
-  >
-    <!-- The one dot that means something: connection status. Hover for detail. -->
-    <div class="group relative mt-[7px] shrink-0 no-drag">
-      <div class="h-2 w-2 rounded-full {connected ? 'bg-emerald-400/90' : 'bg-amber-400/80'}"></div>
-      <div
-        class="pointer-events-none absolute left-4 top-[-6px] z-50 hidden whitespace-nowrap rounded-[3px] border border-white/10 bg-neutral-900/95 px-2 py-1 text-[11px] text-neutral-300 group-hover:block"
-      >
-        {connected
-          ? "connected to neutron"
-          : `offline${queued.length ? ` — ${queued.length} queued, sends on reconnect` : " — captures will queue"}`}
-      </div>
-    </div>
-    <div class="relative min-w-0 flex-1 no-drag">
-      {#if isEmpty}
-        <div
-          class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none items-baseline gap-3 text-[15px] leading-[1.55] text-neutral-300"
-        >
-          <span>{active ? "Reply to continue…" : "Command…"}</span>
-          {#if !active && currentThread}
-            <!-- Ambient: the current thread and its resumption cue, in place of the hints. -->
-            <span class="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-neutral-500">
-              <span class={currentThread.status === "waiting" ? "text-amber-300/80" : "text-emerald-400/80"}>{statusDot(currentThread)}</span>
-              <span class="text-neutral-300">{currentThread.name}</span>
-              {#if currentThread.wait}<span>· ~{currentThread.wait.what}{waitIn(currentThread) ? ` (${waitIn(currentThread)})` : ""}</span>{/if}
-              {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
-              <span class="ml-1"><Kbd label=">" dim /></span>
-            </span>
-          {:else}
-            <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
-              <Kbd label="⌘⏎" /> {active ? "reply" : "send"}
-              <span class="ml-1.5"><Kbd label="⌘↑" /></span> history
-              <span class="ml-1.5"><Kbd label="⇧⎋" /></span> close
-            </span>
+          {#if active.pendingAction}
+            <div class="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3">
+              {#if active.pendingAction.kind === "create_note"}
+                <div class="text-[13px] text-neutral-100">
+                  Create <span class="font-semibold">{active.pendingAction.path}</span>
+                </div>
+                <div class="text-[12px] text-neutral-400">“{active.pendingAction.title}”</div>
+              {:else if active.pendingAction.kind === "move_note"}
+                <div class="text-[13px] text-neutral-100">Move</div>
+                <div class="text-[12px] text-neutral-400">
+                  <span class="text-neutral-300">{active.pendingAction.from}</span>
+                  → <span class="font-semibold text-neutral-200">{active.pendingAction.to}</span>
+                </div>
+              {:else if active.pendingAction.kind === "create_spec"}
+                <div class="text-[13px] text-neutral-100">
+                  New spec <span class="font-semibold">{active.pendingAction.path}</span>
+                </div>
+                <div class="text-[12px] text-neutral-400">{active.pendingAction.summary}</div>
+              {/if}
+              <div class="mt-2 flex items-center gap-3">
+                <button
+                  onclick={() => window.noteAgent.confirmAction(active.id)}
+                  class="rounded-md bg-emerald-500/90 px-2.5 py-1 text-[12px] font-medium text-white no-drag"
+                >
+                  {active.pendingAction.kind === "move_note"
+                    ? "Move & open"
+                    : active.pendingAction.kind === "create_spec"
+                      ? "Create & schedule"
+                      : "Create & open"}
+                </button>
+                <span class="flex items-center gap-1.5 text-[11px] text-neutral-500">
+                  <Kbd label="⌘⏎" /> confirm <span class="ml-1">or type to adjust</span>
+                </span>
+              </div>
+            </div>
           {/if}
         </div>
       {/if}
-      <div bind:this={editorEl} class="relative z-10"></div>
-    </div>
-  </div>
 
-  {#if threadMode}
-    <!-- Thread mode: the resume palette. Current thread's tail on top, then live threads. -->
-    <div class="border-t border-white/10 px-4 py-2 no-drag text-[13px]">
-      {#if threadError}
-        <div class="mb-1 text-[12px] text-red-400">{threadError}</div>
-      {/if}
-      {#if paletteQuery === null}
-        {#if currentThread}
-          <div class="flex items-center gap-2 text-[12px] text-neutral-500">
-            <span class="text-neutral-400">on</span>
-            <span class="text-neutral-200">{currentThread.name}</span>
-            {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
-          </div>
-        {:else}
-          <div class="text-[12px] text-neutral-500">no current thread — <span class="text-neutral-300">+name</span> starts one</div>
-        {/if}
-      {:else}
-        {#each paletteItems as t, i (t.slug + t.startedDay)}
-          <div class="flex items-center gap-2 rounded px-1 py-0.5 {i === paletteSel ? 'bg-white/10 text-neutral-100' : 'text-neutral-400'}">
-            <span class={t.status === "waiting" ? "text-amber-300/80" : t.status === "parked" ? "text-neutral-600" : "text-emerald-400/80"}>{statusDot(t)}</span>
-            <span class="shrink-0 {t.name === threadsState.current ? 'font-medium' : ''}">{t.name}</span>
-            {#if t.wait}<span class="shrink-0 text-[12px] text-neutral-500">~{t.wait.what}{waitIn(t) ? ` ${waitIn(t)}` : ""}</span>{/if}
-            {#if t.parent}<span class="shrink-0 text-[11px] text-neutral-600">↰ {t.parent}</span>{/if}
-            <span class="min-w-0 flex-1 truncate text-[12px] text-neutral-500">{t.cue}</span>
-            <span class="shrink-0 text-[11px] tabular-nums text-neutral-600">{threadWhen(t)}</span>
-          </div>
-        {/each}
-        {#if paletteQuery && !paletteItems.length}
-          <div class="text-[12px] text-neutral-500">
-            {#if threadBody.startsWith("+")}⏎ starts <span class="text-neutral-300">{paletteQuery}</span>{:else}no thread matches “{paletteQuery}”{/if}
-          </div>
-        {:else if !threadsState.threads.length}
-          <div class="text-[12px] text-neutral-500">no threads yet — <span class="text-neutral-300">+name</span> starts one</div>
-        {/if}
-      {/if}
-      <div class="mt-1.5 flex items-center gap-2 text-[11px] text-neutral-600">
-        <span><Kbd label="~" dim /> wait</span>
-        <span><Kbd label="+" dim /> new</span>
-        <span><Kbd label="@" dim /> go</span>
-        <span><Kbd label="x" dim /> done</span>
-        <span><Kbd label="z" dim /> park</span>
-        <span class="ml-auto"><Kbd label="⏎" dim /> {threadBusy ? "…" : "send"}</span>
-      </div>
-    </div>
-  {/if}
-
-  {#if slots.length}
-    <div class="border-t border-white/10 px-4 py-2 no-drag">
-      <div class="mb-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
-        proposed
-        <span class="ml-2"><Kbd label="⌘n" dim /></span> add
-        <span class="ml-1.5"><Kbd label="⌘⇧n" dim /></span> skip
-      </div>
-      {#each slots as s, i (s.id)}
-        <div class="flex items-center gap-2 py-0.5 text-[13px] {s.done ? 'text-neutral-600' : 'text-neutral-300'}">
-          <span class="w-9 shrink-0 tabular-nums {s.done === 'applied' ? 'text-emerald-400/90' : ''}">
-            {#if s.done === "applied"}✓{:else if s.done === "declined"}–{:else}<Kbd label={`⌘${i + 1}`} />{/if}
-          </span>
-          <span class="min-w-0 flex-1 truncate">{s.intent}</span>
-          <span class="shrink-0 text-[11px] text-neutral-700">{s.source}</span>
-        </div>
-      {/each}
-    </div>
-  {/if}
-
-  {#if visibleQueued.length}
-    <div class="border-t border-white/10 px-4 py-2 no-drag">
-      <div class="mb-1 text-[11px] text-amber-400/80">
-        {connected ? "unconfirmed" : "offline"} — {visibleQueued.length} queued
-      </div>
-      {#each visibleQueued as q (q.id)}
-        <div class="flex items-center gap-2 py-0.5 text-[13px] text-neutral-300">
-          <span class="text-neutral-600">⋯</span>
-          <span class="min-w-0 flex-1 truncate">{q.text}</span>
-          <button
-            onclick={() => cancelQueued(q.id)}
-            class="shrink-0 rounded px-1.5 text-[13px] text-neutral-500 hover:text-red-300"
-            title="cancel"
+      <div class="flex items-start gap-3 px-4 py-2.5 {active ? 'border-t border-white/10' : ''}">
+        <!-- The one dot that means something: connection status. Hover for detail. -->
+        <div class="group relative mt-[7px] shrink-0 no-drag">
+          <div class="h-2 w-2 rounded-full {connected ? 'bg-emerald-400/90' : 'bg-amber-400/80'}"></div>
+          <div
+            class="pointer-events-none absolute left-4 top-[-6px] z-50 hidden whitespace-nowrap rounded-[3px] border border-white/10 bg-neutral-900/95 px-2 py-1 text-[11px] text-neutral-300 group-hover:block"
           >
-            ✕
-          </button>
+            {connected
+              ? "connected to neutron"
+              : `offline${queued.length ? ` — ${queued.length} queued, sends on reconnect` : " — captures will queue"}`}
+          </div>
         </div>
-      {/each}
-    </div>
-  {/if}
-  </div>
+        <div class="relative min-w-0 flex-1 no-drag">
+          {#if isEmpty}
+            <div
+              class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none items-baseline gap-3 text-[15px] leading-[1.55] text-neutral-300"
+            >
+              <span>{active ? "Reply to continue…" : "Command…"}</span>
+              {#if !active && currentThread}
+                <!-- Ambient: the current thread and its resumption cue, in place of the hints. -->
+                <span class="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-neutral-500">
+                  <span class={currentThread.status === "waiting" ? "text-amber-300/80" : "text-emerald-400/80"}
+                    >{statusDot(currentThread)}</span
+                  >
+                  <span class="text-neutral-300">{currentThread.name}</span>
+                  {#if currentThread.wait}<span
+                      >· ~{currentThread.wait.what}{waitIn(currentThread) ? ` (${waitIn(currentThread)})` : ""}</span
+                    >{/if}
+                  {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
+                  <span class="ml-1"><Kbd label=">" dim /></span>
+                </span>
+              {:else}
+                <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
+                  <Kbd label="⌘⏎" />
+                  {active ? "reply" : "send"}
+                  <span class="ml-1.5"><Kbd label="⌘↑" /></span> history
+                  <span class="ml-1.5"><Kbd label="⇧⎋" /></span> close
+                </span>
+              {/if}
+            </div>
+          {/if}
+          <div bind:this={editorEl} class="relative z-10"></div>
+        </div>
+      </div>
 
-  {#if settleFiles.length}
-    <!-- Ambient: hand edits waiting for the settle window. Not a section — one quiet line. -->
-    <div class="flex items-center gap-1.5 px-4 pb-1 pt-1.5 text-[11px] text-neutral-500 no-drag">
-      <span>{settleFiles.length} {settleFiles.length === 1 ? "note" : "notes"} edited</span>
-      {#if settleAdded}<span class="text-emerald-400/80">+{settleAdded}</span>{/if}
-      {#if settleRemoved}<span class="text-red-400/80">−{settleRemoved}</span>{/if}
-      <span class="ml-1">processing {settleIn}</span>
-      <span class="ml-2"><Kbd label="⌘P" dim /></span> now
+      {#if threadMode}
+        <!-- Thread mode: the resume palette. Current thread's tail on top, then live threads. -->
+        <div class="border-t border-white/10 px-4 py-2 no-drag text-[13px]">
+          {#if threadError}
+            <div class="mb-1 text-[12px] text-red-400">{threadError}</div>
+          {/if}
+          {#if paletteQuery === null}
+            {#if currentThread}
+              <div class="flex items-center gap-2 text-[12px] text-neutral-500">
+                <span class="text-neutral-400">on</span>
+                <span class="text-neutral-200">{currentThread.name}</span>
+                {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
+              </div>
+            {:else}
+              <div class="text-[12px] text-neutral-500">
+                no current thread — <span class="text-neutral-300">+name</span> starts one
+              </div>
+            {/if}
+          {:else}
+            {#each paletteItems as t, i (t.slug + t.startedDay)}
+              <div
+                class="flex items-center gap-2 rounded px-1 py-0.5 {i === paletteSel
+                  ? 'bg-white/10 text-neutral-100'
+                  : 'text-neutral-400'}"
+              >
+                <span
+                  class={t.status === "waiting"
+                    ? "text-amber-300/80"
+                    : t.status === "parked"
+                      ? "text-neutral-600"
+                      : "text-emerald-400/80"}>{statusDot(t)}</span
+                >
+                <span class="shrink-0 {t.name === threadsState.current ? 'font-medium' : ''}">{t.name}</span>
+                {#if t.wait}<span class="shrink-0 text-[12px] text-neutral-500"
+                    >~{t.wait.what}{waitIn(t) ? ` ${waitIn(t)}` : ""}</span
+                  >{/if}
+                {#if t.parent}<span class="shrink-0 text-[11px] text-neutral-600">↰ {t.parent}</span>{/if}
+                <span class="min-w-0 flex-1 truncate text-[12px] text-neutral-500">{t.cue}</span>
+                <span class="shrink-0 text-[11px] tabular-nums text-neutral-600">{threadWhen(t)}</span>
+              </div>
+            {/each}
+            {#if paletteQuery && !paletteItems.length}
+              <div class="text-[12px] text-neutral-500">
+                {#if threadBody.startsWith("+")}⏎ starts <span class="text-neutral-300">{paletteQuery}</span>{:else}no
+                  thread matches “{paletteQuery}”{/if}
+              </div>
+            {:else if !threadsState.threads.length}
+              <div class="text-[12px] text-neutral-500">
+                no threads yet — <span class="text-neutral-300">+name</span> starts one
+              </div>
+            {/if}
+          {/if}
+          <div class="mt-1.5 flex items-center gap-2 text-[11px] text-neutral-600">
+            <span><Kbd label="~" dim /> wait</span>
+            <span><Kbd label="+" dim /> new</span>
+            <span><Kbd label="@" dim /> go</span>
+            <span><Kbd label="x" dim /> done</span>
+            <span><Kbd label="z" dim /> park</span>
+            <span class="ml-auto"><Kbd label="⏎" dim /> {threadBusy ? "…" : "send"}</span>
+          </div>
+        </div>
+      {/if}
+
+      {#if slots.length}
+        <div class="border-t border-white/10 px-4 py-2 no-drag">
+          <div class="mb-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
+            proposed
+            <span class="ml-2"><Kbd label="⌘n" dim /></span> add
+            <span class="ml-1.5"><Kbd label="⌘⇧n" dim /></span> skip
+          </div>
+          {#each slots as s, i (s.id)}
+            <div class="flex items-center gap-2 py-0.5 text-[13px] {s.done ? 'text-neutral-600' : 'text-neutral-300'}">
+              <span class="w-9 shrink-0 tabular-nums {s.done === 'applied' ? 'text-emerald-400/90' : ''}">
+                {#if s.done === "applied"}✓{:else if s.done === "declined"}–{:else}<Kbd label={`⌘${i + 1}`} />{/if}
+              </span>
+              <span class="min-w-0 flex-1 truncate">{s.intent}</span>
+              <span class="shrink-0 text-[11px] text-neutral-700">{s.source}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      {#if visibleQueued.length}
+        <div class="border-t border-white/10 px-4 py-2 no-drag">
+          <div class="mb-1 text-[11px] text-amber-400/80">
+            {connected ? "unconfirmed" : "offline"} — {visibleQueued.length} queued
+          </div>
+          {#each visibleQueued as q (q.id)}
+            <div class="flex items-center gap-2 py-0.5 text-[13px] text-neutral-300">
+              <span class="text-neutral-600">⋯</span>
+              <span class="min-w-0 flex-1 truncate">{q.text}</span>
+              <button
+                onclick={() => cancelQueued(q.id)}
+                class="shrink-0 rounded px-1.5 text-[13px] text-neutral-500 hover:text-red-300"
+                title="cancel"
+              >
+                ✕
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
     </div>
-  {/if}
+
+    {#if settleFiles.length}
+      <!-- Ambient: hand edits waiting for the settle window. Not a section — one quiet line. -->
+      <div class="flex items-center gap-1.5 px-4 pb-1 pt-1.5 text-[11px] text-neutral-500 no-drag">
+        <span>{settleFiles.length} {settleFiles.length === 1 ? "note" : "notes"} edited</span>
+        {#if settleAdded}<span class="text-emerald-400/80">+{settleAdded}</span>{/if}
+        {#if settleRemoved}<span class="text-red-400/80">−{settleRemoved}</span>{/if}
+        <span class="ml-1">processing {settleIn}</span>
+        <span class="ml-2"><Kbd label="⌘P" dim /></span> now
+      </div>
+    {/if}
   </div>
 </div>

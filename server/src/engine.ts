@@ -2,13 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { relative, join, dirname } from "node:path";
 import { snapshotMd, changedFiles, combinedDiff, type FileChange } from "./scheduler/vault-snapshot.js";
-import type {
-  NoteTarget,
-  PendingAction,
-  RunEvent,
-  RunRecord,
-  ServerMessage,
-} from "@note-agent/shared";
+import type { NoteTarget, PendingAction, RunEvent, RunRecord, ServerMessage } from "@note-agent/shared";
 import { config } from "./config.js";
 import { runCodex } from "./codex-runner.js";
 import { findRouter, ensureRouter } from "./router.js";
@@ -77,7 +71,9 @@ export class Engine {
       case "notify": {
         const body = str(args.body).trim();
         if (!body) return { ok: false, error: "empty body" };
-        const suggestions = Array.isArray(args.suggestions) ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean) : undefined;
+        const suggestions = Array.isArray(args.suggestions)
+          ? args.suggestions.map((s: unknown) => String(s)).filter(Boolean)
+          : undefined;
         const open = typeof args.open === "string" && args.open.trim() ? args.open.trim() : undefined;
         this.emitEvent(rec, {
           kind: "notify",
@@ -169,11 +165,7 @@ export class Engine {
   /** Fire a new session from bar input. The routing prose comes from the `input: true`
    *  router note (editable in the vault); freeform thoughts are recorded in the target
    *  note (today by default), everything else happens through tools. */
-  async submit(
-    target: NoteTarget,
-    text: string,
-    images?: { name: string; dataBase64: string }[],
-  ): Promise<string> {
+  async submit(target: NoteTarget, text: string, images?: { name: string; dataBase64: string }[]): Promise<string> {
     const notePath = resolveNotePath(target);
     const rec = this.newRecord(target, notePath, text);
     await this.store.save(rec);
@@ -335,7 +327,10 @@ export class Engine {
   private enqueue<T>(notePath: string, task: () => Promise<T>): Promise<T> {
     const prev = this.chains.get(notePath) ?? Promise.resolve();
     const next = prev.then(task, task);
-    this.chains.set(notePath, next.catch(() => undefined));
+    this.chains.set(
+      notePath,
+      next.catch(() => undefined),
+    );
     return next;
   }
 

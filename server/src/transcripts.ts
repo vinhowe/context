@@ -10,7 +10,7 @@ import type { RunRecord } from "@note-agent/shared";
 import { config } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
 
-export const TRANSCRIPTS_NOTE = "overlay transcripts.md";
+const TRANSCRIPTS_NOTE = "overlay transcripts.md";
 const HEADER = "# Overlay transcripts\n\nEvery overlay request, newest first. Maintained by the server.\n";
 
 function stamp(iso: string): string {
@@ -34,7 +34,7 @@ const firstLine = (s: string, max = 80): string => {
 };
 
 /** Pure: render one session as a markdown section. */
-export function renderSection(rec: RunRecord): string {
+function renderSection(rec: RunRecord): string {
   const title = firstLine(rec.turns[0]?.text ?? "(empty)");
   const lines: string[] = [`## ${stamp(rec.createdAt)} — ${title}`, `<!-- run:${rec.id} -->`];
   for (const e of rec.events) {

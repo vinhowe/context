@@ -64,7 +64,9 @@
   const alsoIn = $derived.by(() => {
     track(rev);
     if (threadRow) return [];
-    return [...entry.filings.keys()].filter((t) => t !== context).map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
+    return [...entry.filings.keys()]
+      .filter((t) => t !== context)
+      .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
   const meta = $derived.by(() => {
     track(rev);
@@ -118,11 +120,17 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   data-entry={entry.id}
-  class="relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {selected ? (focused ? 'bg-muted' : 'bg-muted/50') : ''}"
+  class="relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {selected
+    ? focused
+      ? 'bg-muted'
+      : 'bg-muted/50'
+    : ''}"
   {onclick}
 >
   {#if selected}
-    <div class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"></div>
+    <div
+      class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
+    ></div>
   {/if}
   <div class="w-8 shrink-0 tabular-nums text-muted-foreground/60">
     {threadRow ? "" : clock(entry.createdAt)}
@@ -136,10 +144,13 @@
           onclick={(e) => {
             e.stopPropagation();
             ontoggle();
-          }}>{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
+          }}
+          >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
         >
         <button
-          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {meta.resolved ? 'text-muted-foreground line-through' : ''}"
+          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {meta.resolved
+            ? 'text-muted-foreground line-through'
+            : ''}"
           title="Enter to go in"
           ondblclick={(e) => {
             e.stopPropagation();
@@ -172,7 +183,8 @@
             ontoggle();
           }}
         >
-          {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines === 1
+          {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
+            1
               ? ""
               : "s"}{/if}
           <Keys keys={expanded ? "h" : "l"} class="h-3.5" />

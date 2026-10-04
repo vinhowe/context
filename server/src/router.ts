@@ -13,18 +13,16 @@ import { sole } from "./narrow.js";
 const IGNORE_DIRS = new Set([".obsidian", ".git", ".trash", "node_modules"]);
 const ROUTER_SEED_PATH = "_router.md";
 
-export interface RouterNote {
+interface RouterNote {
   path: string;
   /** The note body with its frontmatter stripped — the routing instructions. */
   prose: string;
 }
 
-export type RouterResult =
-  | { ok: true; router: RouterNote }
-  | { ok: false; kind: "none" | "multiple"; paths: string[] };
+export type RouterResult = { ok: true; router: RouterNote } | { ok: false; kind: "none" | "multiple"; paths: string[] };
 
 /** A note body with its leading YAML frontmatter block removed. */
-export function stripFrontmatter(content: string): string {
+function stripFrontmatter(content: string): string {
   return content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
 }
 

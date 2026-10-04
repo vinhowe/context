@@ -7,7 +7,7 @@
 // applied means the projection is rebuilt by replaying, which is cheap.
 import { Model, type Ev } from "./model";
 
-export function compareEvents(a: Ev, b: Ev): number {
+function compareEvents(a: Ev, b: Ev): number {
   if (a.at !== b.at) return a.at < b.at ? -1 : 1;
   if (a.device !== b.device) return a.device < b.device ? -1 : 1;
   return 0; // same device, same instant: keep the order they arrived in (the order made)

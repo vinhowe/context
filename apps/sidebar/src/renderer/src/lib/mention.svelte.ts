@@ -33,7 +33,9 @@ function itemsFor(query: string): MentionItem[] {
   const q = query.trim();
   const added = compose.extra;
   const ranked = q ? fuzzyRank(q, pool, titleOf) : addedFirst(pool, added);
-  const out: MentionItem[] = ranked.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
+  const out: MentionItem[] = ranked
+    .slice(0, 6)
+    .map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
   const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
   // "#3": stance for this entry, offered first.
   if (stance) out.unshift({ kind: "stance", value: stance, current: compose.stance === stance });

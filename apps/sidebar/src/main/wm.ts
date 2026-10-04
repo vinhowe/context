@@ -30,7 +30,11 @@ export function loadNative(dir: string): NativeWM | null {
     const require = createRequire(import.meta.url);
     return require(join(dir, "native/build/Release/wm.node")) as NativeWM;
   } catch (err) {
-    report({ source: "native", level: "warn", message: `native addon unavailable: ${err instanceof Error ? err.message : String(err)}` });
+    report({
+      source: "native",
+      level: "warn",
+      message: `native addon unavailable: ${err instanceof Error ? err.message : String(err)}`,
+    });
     return null;
   }
 }

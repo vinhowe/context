@@ -1,17 +1,11 @@
-import { readFile, writeFile, access, mkdir, rename } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { writeFile, access, mkdir, rename } from "node:fs/promises";
 import { join, isAbsolute, dirname } from "node:path";
 import type { NoteTarget } from "@note-agent/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, isDailyNoteRel } from "./daily-note.js";
-import { errorCode } from "./narrow.js";
 
 function ensureMd(p: string): string {
   return p.endsWith(".md") ? p : `${p}.md`;
-}
-
-export function sha256(content: string): string {
-  return createHash("sha256").update(content, "utf8").digest("hex");
 }
 
 /** Resolve a NoteTarget to an absolute path on disk. `today` -> vault/<YYYY-MM-DD>.md */
@@ -30,43 +24,6 @@ export function workingDirFor(target: NoteTarget): string {
     return join(config.notesPolicyPath, "..");
   }
   return config.vaultDir;
-}
-
-export interface Snapshot {
-  content: string;
-  sha: string;
-}
-
-/** Read current content + hash. A missing note reads as empty (today's daily note is always
- *  created ahead of a run — see daily-note.ts — so this only happens for other targets). */
-export async function snapshot(notePath: string): Promise<Snapshot> {
-  try {
-    const content = await readFile(notePath, "utf8");
-    return { content, sha: sha256(content) };
-  } catch (err) {
-    if (errorCode(err) === "ENOENT") return { content: "", sha: sha256("") };
-    throw err;
-  }
-}
-
-/** Whether the note on disk still matches the hash we last wrote (else: user/sync touched it). */
-export async function isClean(notePath: string, expectedSha: string): Promise<boolean> {
-  const snap = await snapshot(notePath);
-  return snap.sha === expectedSha;
-}
-
-/**
- * Restore a note to a known baseline — but only if it hasn't drifted from `guardSha`
- * since we last wrote it. Returns false (refuses) if dirty, protecting manual edits.
- */
-export async function revertTo(
-  notePath: string,
-  baselineContent: string,
-  guardSha: string,
-): Promise<boolean> {
-  if (!(await isClean(notePath, guardSha))) return false;
-  await writeFile(notePath, baselineContent, "utf8");
-  return true;
 }
 
 /**
@@ -105,7 +62,7 @@ export async function moveNote(fromRel: string, toRel: string): Promise<{ from: 
   return { from, to };
 }
 
-export async function noteExists(notePath: string): Promise<boolean> {
+async function noteExists(notePath: string): Promise<boolean> {
   try {
     await access(notePath);
     return true;

@@ -103,10 +103,7 @@ export async function readBlocks(): Promise<LensState> {
  *  applies — your edit to other rows and the click merge cleanly. If the same row moved,
  *  the put is refused (conflict) and current truth is returned: a hand edit always beats
  *  a machine write. No base = legacy last-writer path (phone-gate-style appends). */
-export async function putBlock(
-  row: Block,
-  base?: { sha: string; row?: Block | null },
-): Promise<LensState> {
+export async function putBlock(row: Block, base?: { sha: string; row?: Block | null }): Promise<LensState> {
   const p = notePath();
   const current = await readBlocks();
 
@@ -128,9 +125,7 @@ export async function putBlock(
     text = render(blocks);
   }
   const serialized = JSON.stringify({ blocks }, null, 2);
-  const next = (FENCE.exec(text))
-    ? text.replace(FENCE, "```json\n" + serialized + "\n```")
-    : render(blocks);
+  const next = FENCE.exec(text) ? text.replace(FENCE, "```json\n" + serialized + "\n```") : render(blocks);
   recordSelfWrite(relative(config.vaultDir, p), next);
   await writeFile(p, next, "utf8");
   return { rows: blocks, sha: sha256(next), path: relative(config.vaultDir, p) };

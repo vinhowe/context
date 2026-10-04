@@ -31,13 +31,13 @@ export interface GateDef {
   match?: string[]; // hostname suffixes the browser gates (e.g. ["youtube.com"]); twitter has a builtin fallback
 }
 
-export interface Checkin {
+interface Checkin {
   ts: string;
   state: number; // 1-5 tap at the check-in
   more: number; // minutes re-upped (0 = left at this check-in)
 }
 
-export interface EvidenceRow {
+interface EvidenceRow {
   ts: string;
   gate: string;
   form: string;
@@ -57,7 +57,10 @@ const chains = new Map<string, Promise<unknown>>();
 function enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
   const prev = chains.get(key) ?? Promise.resolve();
   const next = prev.then(task, task);
-  chains.set(key, next.catch(() => undefined));
+  chains.set(
+    key,
+    next.catch(() => undefined),
+  );
   return next;
 }
 
@@ -98,7 +101,7 @@ function renderPlaybook(gates: GateDef[]): string {
 }
 
 /** Read the playbook, creating the default note if none exists. */
-export async function readPlaybook(): Promise<GateDef[]> {
+async function readPlaybook(): Promise<GateDef[]> {
   const p = playbookPath();
   let text: string;
   try {
@@ -143,7 +146,12 @@ export function currentForm(gate: GateDef): string {
 // ---- evidence notes -------------------------------------------------------
 
 function warrantSlug(warrant: string): string {
-  return warrant.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "unsorted";
+  return (
+    warrant
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "unsorted"
+  );
 }
 
 function evidencePath(warrant: string): string {
@@ -189,7 +197,7 @@ async function writeEvidence(warrant: string, rows: EvidenceRow[]): Promise<void
     return;
   }
   const serialized = JSON.stringify({ rows }, null, 2);
-  const next = (FENCE.exec(text))
+  const next = FENCE.exec(text)
     ? text.replace(FENCE, "```json\n" + serialized + "\n```")
     : renderEvidence(warrant, rows);
   recordSelfWrite(relative(config.vaultDir, p), next);
@@ -229,12 +237,7 @@ export interface OpenResult {
 /** A gate fired: file the row under its warrant, remember the open episode, and hand the
  *  actuator its form-dependent message. Unknown warrants still record — the menu is a
  *  convenience, not a schema. */
-export async function recordOpen(
-  gateId: string,
-  warrant: string,
-  pre?: number,
-  plan?: number,
-): Promise<OpenResult> {
+export async function recordOpen(gateId: string, warrant: string, pre?: number, plan?: number): Promise<OpenResult> {
   const gates = await readPlaybook();
   const gate = gates.find((g) => g.id === gateId);
   if (!gate) throw new Error(`unknown gate "${gateId}"`);
@@ -315,7 +318,8 @@ interface WarrantStats {
 
 async function statsFor(gateId: string, warrant: string): Promise<WarrantStats> {
   const rows = (await readEvidence(warrant)).filter(
-    (r): r is EvidenceRow & { pre: number; post: number } => r.gate === gateId && r.pre !== undefined && r.post !== undefined,
+    (r): r is EvidenceRow & { pre: number; post: number } =>
+      r.gate === gateId && r.pre !== undefined && r.post !== undefined,
   );
   if (!rows.length) return { n: 0, meanDelta: null };
   const mean = rows.reduce((s, r) => s + (r.post - r.pre), 0) / rows.length;
@@ -325,7 +329,9 @@ async function statsFor(gateId: string, warrant: string): Promise<WarrantStats> 
 async function openMessage(gate: GateDef, form: string, warrant: string): Promise<string> {
   const stats = await statsFor(gate.id, warrant);
   const history =
-    stats.meanDelta !== null ? `${warrant} → ${gate.label}: Δ${fmtDelta(stats.meanDelta)} over ${stats.n} episode(s).` : "";
+    stats.meanDelta !== null
+      ? `${warrant} → ${gate.label}: Δ${fmtDelta(stats.meanDelta)} over ${stats.n} episode(s).`
+      : "";
   if (form === "substitute-first") {
     return [`Your ${warrant} plan: ${gate.substitute}`, history].filter(Boolean).join(" ");
   }

@@ -25,7 +25,12 @@ const wordStart = (t: string, at: number): boolean => at === 0 || /[\s\-_/.]/.te
 
 /** The items that match, best first (ties keep their order). `bias` adjusts an item's score
  *  before the cut, so a penalty can drop a weak match entirely. */
-export function fuzzyRank<T>(query: string, items: readonly T[], text: (item: T) => string, bias = (_item: T) => 0): T[] {
+export function fuzzyRank<T>(
+  query: string,
+  items: readonly T[],
+  text: (item: T) => string,
+  bias = (_item: T) => 0,
+): T[] {
   return items
     .map((item) => ({ item, s: fuzzyScore(query, text(item)) + bias(item) }))
     .filter((x) => x.s > 0)

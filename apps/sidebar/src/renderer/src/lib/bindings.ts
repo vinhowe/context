@@ -4,7 +4,17 @@ import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, unfileSelected, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
 import { KeySeq, keyToken, type Bindings } from "./keys";
-import { closeAll, closeFold, halfPage, move, moveTo, openAllVisible, openFold, outline, toggleFold } from "./selection.svelte";
+import {
+  closeAll,
+  closeFold,
+  halfPage,
+  move,
+  moveTo,
+  openAllVisible,
+  openFold,
+  outline,
+  toggleFold,
+} from "./selection.svelte";
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { alternate, back, goUp, leave, recordFocus, toggleTracking } from "./view.svelte";
@@ -69,7 +79,10 @@ const BINDINGS: Bindings = {
   "<Esc>": escape,
 };
 
-const seq = new KeySeq(() => BINDINGS, (p) => (ui.pending = p));
+const seq = new KeySeq(
+  () => BINDINGS,
+  (p) => (ui.pending = p),
+);
 
 /** Keys typed into an editor or an input are theirs. */
 function typing(target: EventTarget | null): boolean {

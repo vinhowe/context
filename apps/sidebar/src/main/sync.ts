@@ -230,7 +230,8 @@ export class SyncClient {
     // Fetch screenshots first, so an entry never shows up with its image missing. A failed
     // download is reported, and the entry still comes through.
     const downloads = fresh.flatMap(attachmentsOf).map((a) => downloadAsset(this.http, this.o.log.assetsDir, a));
-    for (const r of await Promise.allSettled(downloads)) if (r.status === "rejected") this.o.onProblem?.(`asset ${errorText(r.reason)}`);
+    for (const r of await Promise.allSettled(downloads))
+      if (r.status === "rejected") this.o.onProblem?.(`asset ${errorText(r.reason)}`);
     this.o.log.ingest(fresh);
     this.state.cursor = Math.max(this.state.cursor, seq);
     this.saveState();

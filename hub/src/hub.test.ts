@@ -25,7 +25,12 @@ const quiet = (): void => undefined;
 const text = (raw: WebSocket.RawData) =>
   (Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw).toString("utf8");
 
-const ev = (id: string, type = "create"): HubEvent & { data: object } => ({ id, at: `2026-10-03T10:00:0${id.length}Z`, type, data: {} });
+const ev = (id: string, type = "create"): HubEvent & { data: object } => ({
+  id,
+  at: `2026-10-03T10:00:0${id.length}Z`,
+  type,
+  data: {},
+});
 
 /** A device: connects, says hello, collects what it hears. */
 async function device(base: string, name: string, after = 0) {
@@ -40,7 +45,14 @@ async function device(base: string, name: string, after = 0) {
   };
   const received = () => heard.flatMap((m) => (m.t === "events" ? m.events.map((e) => e.id) : []));
   const lastSeq = () => Math.max(0, ...heard.map((m) => (m.t === "events" ? m.seq : 0)));
-  return { ws, heard, until, received, lastSeq, push: (events: HubEvent[]) => ws.send(JSON.stringify({ t: "push", events })) };
+  return {
+    ws,
+    heard,
+    until,
+    received,
+    lastSeq,
+    push: (events: HubEvent[]) => ws.send(JSON.stringify({ t: "push", events })),
+  };
 }
 
 describe("hub", () => {
@@ -102,7 +114,9 @@ describe("hub", () => {
     const bytes = Buffer.from("not really a png");
     const sha = createHash("sha256").update(bytes).digest("hex");
     expect((await fetch(`http://${base}/assets/${sha}.png`, { method: "HEAD" })).status).toBe(404);
-    expect((await fetch(`http://${base}/assets/${"0".repeat(64)}.png`, { method: "PUT", body: bytes })).status).toBe(400);
+    expect((await fetch(`http://${base}/assets/${"0".repeat(64)}.png`, { method: "PUT", body: bytes })).status).toBe(
+      400,
+    );
     expect((await fetch(`http://${base}/assets/${sha}.png`, { method: "PUT", body: bytes })).status).toBe(201);
     const got = await fetch(`http://${base}/assets/${sha}.png`);
     expect(got.headers.get("content-type")).toBe("image/png");

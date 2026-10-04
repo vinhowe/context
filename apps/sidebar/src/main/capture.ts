@@ -13,7 +13,7 @@ import type { Attachment, Draft, Id } from "$shared/model";
 import { writeAtomic } from "./files.js";
 import type { EventLog } from "./store.js";
 
-export function captureRegion(): Promise<Buffer | null> {
+function captureRegion(): Promise<Buffer | null> {
   const tmp = join(tmpdir(), `sidebar-capture-${String(process.pid)}-${String(Date.now())}.png`);
   return new Promise((resolve) => {
     // -i interactive (space toggles window mode), -x no sound, -o no window shadow.
@@ -29,7 +29,7 @@ export function captureRegion(): Promise<Buffer | null> {
   });
 }
 
-export function storeAsset(assetsDir: string, buf: Buffer, ext = "png"): Attachment {
+function storeAsset(assetsDir: string, buf: Buffer, ext = "png"): Attachment {
   const sha = createHash("sha256").update(buf).digest("hex");
   const file = join(assetsDir, assetName({ sha, ext }));
   if (!existsSync(file)) writeAtomic(file, buf);

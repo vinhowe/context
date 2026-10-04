@@ -8,16 +8,9 @@ export * from "./documents.js";
 export const PROTOCOL_VERSION = 1;
 
 /** A note the agent can edit. `today` resolves server-side to the current daily note. */
-export type NoteTarget =
-  | { kind: "today" }
-  | { kind: "path"; path: string }; // vault-relative path, e.g. "2026-07-08.md" or "NOTES.md"
+export type NoteTarget = { kind: "today" } | { kind: "path"; path: string }; // vault-relative path, e.g. "2026-07-08.md" or "NOTES.md"
 
-export type RunStatus =
-  | "running"
-  | "done"
-  | "error"
-  | "reverted"
-  | "canceled";
+export type RunStatus = "running" | "done" | "error" | "reverted" | "canceled";
 
 /** A structural action the agent proposes that needs the user's confirmation. */
 export type PendingAction =

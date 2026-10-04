@@ -8,9 +8,15 @@ import type { Block } from "./widgets/time-block.js";
 import { frameText, isRecord } from "./narrow.js";
 
 /** A run's tool call, from the MCP bridge (mcp-bridge.ts); answered with `tool_result`. */
-export interface ToolCallFrame { type: "tool_call"; id: number; runId: string; tool: string; args: unknown }
+interface ToolCallFrame {
+  type: "tool_call";
+  id: number;
+  runId: string;
+  tool: string;
+  args: unknown;
+}
 /** A widget surface reading its note's rows, or writing one row (`base` = what its get saw). */
-export type WidgetFrame =
+type WidgetFrame =
   | { type: "widget.get"; id: unknown; app?: unknown }
   | { type: "widget.put"; id: unknown; app?: unknown; row: Block; base?: { sha: string; row?: Block | null } };
 export type InboundFrame = ClientMessage | ToolCallFrame | WidgetFrame;
@@ -32,5 +38,7 @@ export const isDocumentFrame = (m: InboundFrame): m is DocumentRequest => m.type
 
 /** An async listener for an emitter that ignores what listeners return. It runs detached, as an
  *  async listener always did; failures are the listener's own to catch. */
-export const detached = <A extends unknown[]>(listener: (...args: A) => Promise<void>) =>
-  (...args: A): void => void listener(...args);
+export const detached =
+  <A extends unknown[]>(listener: (...args: A) => Promise<void>) =>
+  (...args: A): void =>
+    void listener(...args);

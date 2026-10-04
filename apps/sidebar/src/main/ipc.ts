@@ -9,7 +9,9 @@ import type { EventLog } from "./store.js";
 import type { SyncClient } from "./sync.js";
 import type { SidebarWindow } from "./window.js";
 
-type Handler<K extends keyof Requests> = (...args: Requests[K]["args"]) => Requests[K]["result"] | Promise<Requests[K]["result"]>;
+type Handler<K extends keyof Requests> = (
+  ...args: Requests[K]["args"]
+) => Requests[K]["result"] | Promise<Requests[K]["result"]>;
 
 function answer<K extends keyof Requests>(channel: K, fn: Handler<K>): void {
   ipcMain.handle(channel, (_e, ...args: unknown[]) => fn(...(args as Requests[K]["args"])));

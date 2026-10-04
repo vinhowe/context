@@ -54,7 +54,11 @@ const theme = EditorView.theme({
   ".cm-placeholder": { color: "var(--muted-foreground)" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--foreground)", borderLeftWidth: "1.5px" },
   ".cm-fat-cursor": { background: "var(--primary) !important", color: "var(--primary-foreground) !important" },
-  "&:not(.cm-focused) .cm-fat-cursor": { background: "none !important", outline: "none !important", color: "inherit !important" },
+  "&:not(.cm-focused) .cm-fat-cursor": {
+    background: "none !important",
+    outline: "none !important",
+    color: "inherit !important",
+  },
   "&:not(.cm-focused) .cm-cursorLayer": { display: "none" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
     background: "color-mix(in oklab, var(--ring) 35%, transparent) !important",

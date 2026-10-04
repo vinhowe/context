@@ -80,7 +80,9 @@
   ];
 </script>
 
-<div class="scroll-quiet max-h-full overflow-y-auto rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg">
+<div
+  class="scroll-quiet max-h-full overflow-y-auto rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg"
+>
   {#each groups as [name, rows] (name)}
     <div class="mb-2 last:mb-0">
       <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">{name}</div>

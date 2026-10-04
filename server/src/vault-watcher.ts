@@ -39,7 +39,10 @@ export function watchVault(
     try {
       content = await readFile(join(vaultDir, rel), "utf8");
     } catch (err) {
-      if (errorCode(err) !== "ENOENT") { onError(asError(err)); return; }
+      if (errorCode(err) !== "ENOENT") {
+        onError(asError(err));
+        return;
+      }
       shas.delete(rel); // deleted/renamed away — subscribers must invalidate cached state
       onChange(rel, "");
       return;

@@ -23,7 +23,9 @@ const NATIVE_LOG_MS = 1500;
 app.setName("note-sidebar");
 initDiagnostics();
 
-protocol.registerSchemesAsPrivileged([{ scheme: "asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: "asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
 
 if (process.env.SIDEBAR_DEBUG) {
   app.commandLine.appendSwitch("remote-debugging-port", process.env.SIDEBAR_DEBUG_PORT ?? "9334");

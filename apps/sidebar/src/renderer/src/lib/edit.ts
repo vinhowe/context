@@ -59,5 +59,6 @@ export function handoff(dir: 1 | -1): void {
   const next = outline.rows[outline.selIndex + dir];
   if (!next) return;
   outline.selectedKey = next.key;
-  if (!next.thread) ui.editing = { kind: "entry", key: next.key, id: next.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
+  if (!next.thread)
+    ui.editing = { kind: "entry", key: next.key, id: next.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
 }

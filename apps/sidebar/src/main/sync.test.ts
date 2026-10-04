@@ -78,7 +78,10 @@ describe("sync", () => {
     expect(waiting.pending.length).toBe(1);
 
     laptop.sync.start();
-    await until(() => laptop.log.model.get("x")?.text === "phone, later" && phone.log.events.length === 3, "convergence");
+    await until(
+      () => laptop.log.model.get("x")?.text === "phone, later" && phone.log.events.length === 3,
+      "convergence",
+    );
     expect(phone.log.model.get("x")?.text).toBe("phone, later");
     // And it's all on disk: a fresh load sees the same thing.
     expect(new EventLog(laptop.dir, "laptop").model.get("x")?.text).toBe("phone, later");
@@ -91,7 +94,9 @@ describe("sync", () => {
     const bytes = Buffer.from("pretend png");
     const sha = createHash("sha256").update(bytes).digest("hex");
     writeFileSync(join(laptop.log.assetsDir, `${sha}.png`), bytes);
-    laptop.log.append([{ type: "create", data: { entry: "s", text: "", attachments: [{ kind: "image", sha, ext: "png" }] } }]);
+    laptop.log.append([
+      { type: "create", data: { entry: "s", text: "", attachments: [{ kind: "image", sha, ext: "png" }] } },
+    ]);
     laptop.sync.start();
     phone.sync.start();
     await until(() => Boolean(phone.log.model.get("s")), "the capture to arrive");

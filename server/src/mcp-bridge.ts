@@ -24,7 +24,12 @@ let nextId = 1;
 const pending = new Map<number, (r: { ok: boolean; error?: string }) => void>();
 
 /** The server's answer to one forwarded call (index.ts), trusted as it writes it. */
-interface ToolResult { type: "tool_result"; id: number; ok: boolean; error?: string }
+interface ToolResult {
+  type: "tool_result";
+  id: number;
+  ok: boolean;
+  error?: string;
+}
 const isToolResult = (m: unknown): m is ToolResult => isRecord(m) && m.type === "tool_result";
 
 function connect(): Promise<WebSocket> {
@@ -111,8 +116,7 @@ const TOOLS = [
   },
   {
     name: "propose_note",
-    description:
-      "Propose creating a new note. I confirm before it is created — do not create the file yourself.",
+    description: "Propose creating a new note. I confirm before it is created — do not create the file yourself.",
     inputSchema: {
       type: "object",
       properties: {
@@ -124,8 +128,7 @@ const TOOLS = [
   },
   {
     name: "propose_move",
-    description:
-      "Propose moving a note to a different folder (keep the same filename). I confirm before it moves.",
+    description: "Propose moving a note to a different folder (keep the same filename). I confirm before it moves.",
     inputSchema: {
       type: "object",
       properties: {
@@ -179,7 +182,8 @@ const TOOLS = [
         },
         reason: {
           type: "string",
-          description: "What this draw decides (e.g. 'social-evenings experiment, Thu 2026-07-23'). Goes in the audit log.",
+          description:
+            "What this draw decides (e.g. 'social-evenings experiment, Thu 2026-07-23'). Goes in the audit log.",
         },
       },
       required: ["candidates"],
@@ -210,15 +214,18 @@ const TOOLS = [
       properties: {
         offset: {
           type: "string",
-          description: 'Relative from now, e.g. "10 minutes", "3 days", "1 week 2 days". Combine with `time` to snap to a time of day.',
+          description:
+            'Relative from now, e.g. "10 minutes", "3 days", "1 week 2 days". Combine with `time` to snap to a time of day.',
         },
         time: {
           type: "string",
-          description: 'Local time "HH:MM". Alone = next occurrence today-or-tomorrow. With `offset` = that time on the offset date. With `weekday` = that time on the weekday.',
+          description:
+            'Local time "HH:MM". Alone = next occurrence today-or-tomorrow. With `offset` = that time on the offset date. With `weekday` = that time on the weekday.',
         },
         weekday: {
           type: "string",
-          description: 'Next occurrence of this weekday, strictly future, e.g. "sunday". Defaults time to 09:00 if `time` omitted.',
+          description:
+            'Next occurrence of this weekday, strictly future, e.g. "sunday". Defaults time to 09:00 if `time` omitted.',
         },
         datetime: {
           type: "string",
@@ -257,13 +264,13 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   }
   if (name === "compute_wake") {
     try {
-      const iso = computeWake((args ?? {}), Date.now(), config.timezone);
+      const iso = computeWake(args ?? {}, Date.now(), config.timezone);
       return { content: [{ type: "text", text: iso }] };
     } catch (e) {
       return { content: [{ type: "text", text: `error: ${errorMessage(e)}` }], isError: true };
     }
   }
-  const r = await forward(name, (args ?? {}));
+  const r = await forward(name, args ?? {});
   return { content: [{ type: "text", text: r.ok ? "ok" : `error: ${r.error}` }], isError: !r.ok };
 });
 

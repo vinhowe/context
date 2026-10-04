@@ -17,7 +17,9 @@ const atByteZero = (s: string): string => s.replace(/^\uFEFF?\s*\n/, "");
 export function setWake(content: string, iso: string | null): string {
   const m = FM_RE.exec(content);
   if (m) {
-    const others = capture(m, 1).split(/\r?\n/).filter((l) => !/^wake:\s*/.test(l));
+    const others = capture(m, 1)
+      .split(/\r?\n/)
+      .filter((l) => !/^wake:\s*/.test(l));
     const nonEmpty = others.filter((l) => l.trim() !== "");
     const rest = content.slice(m[0].length);
     if (!iso && nonEmpty.length === 0) {

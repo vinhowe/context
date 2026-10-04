@@ -2,13 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  ensureDailyNote,
-  renderDailyTemplate,
-  shiftDay,
-  isDailyNoteRel,
-  DAILY_TEMPLATE_REL,
-} from "./daily-note.js";
+import { ensureDailyNote, renderDailyTemplate, shiftDay, isDailyNoteRel, DAILY_TEMPLATE_REL } from "./daily-note.js";
 import { isSelfWrite, contentSha } from "./self-writes.js";
 
 describe("renderDailyTemplate", () => {

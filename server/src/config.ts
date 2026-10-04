@@ -16,9 +16,7 @@ export const config = {
   vaultDir,
 
   /** Isolated Codex home: sessions/config/history separate from the user's normal Codex work. */
-  codexHome:
-    process.env.NOTE_AGENT_CODEX_HOME ??
-    join(HOME, ".local", "share", "note-agent", "codex"),
+  codexHome: process.env.NOTE_AGENT_CODEX_HOME ?? join(HOME, ".local", "share", "note-agent", "codex"),
 
   /** Where run records + snapshots live. Persisted forever (gitignored). */
   dataDir: process.env.NOTE_AGENT_DATA ?? join(repoRoot, "server", ".data"),

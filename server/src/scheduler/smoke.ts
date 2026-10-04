@@ -31,11 +31,14 @@ async function main() {
 
   console.log("=== running one tick ===");
   const plan = await runTick(schedulerDeps(engine));
-  console.log("plan.fire:", plan.fire.map((f) => f.path));
+  console.log(
+    "plan.fire:",
+    plan.fire.map((f) => f.path),
+  );
 
   console.log("=== results ===");
   console.log("_sched-out.md:", JSON.stringify(await readFile(out, "utf8").catch(() => "(missing)")));
-  console.log("_sched-spec.md wake line:", (/wake:.*/.exec((await readFile(spec, "utf8"))))?.[0] ?? "(no wake)");
+  console.log("_sched-spec.md wake line:", /wake:.*/.exec(await readFile(spec, "utf8"))?.[0] ?? "(no wake)");
 
   await rm(spec, { force: true });
   await rm(out, { force: true });

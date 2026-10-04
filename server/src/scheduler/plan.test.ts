@@ -20,11 +20,7 @@ const emptyLedger: LedgerView = {
 };
 
 /** Build a ledger from simple facts for a test. */
-function ledger(opts: {
-  last?: Record<string, Date>;
-  perNote?: Record<string, number>;
-  global?: number;
-}): LedgerView {
+function ledger(opts: { last?: Record<string, Date>; perNote?: Record<string, number>; global?: number }): LedgerView {
   return {
     lastFiredAt: (p) => opts.last?.[p] ?? null,
     runsInWindow: (p) => opts.perNote?.[p] ?? 0,

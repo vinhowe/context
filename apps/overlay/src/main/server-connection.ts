@@ -65,7 +65,11 @@ export class ServerConnection {
       const msg = parseFrame(raw);
       if (!msg) return;
       // Correlated responses (widget get/put) resolve their caller and don't fan out.
-      if ((msg.type === "widget.rows" || msg.type === "thread.result") && typeof msg.id === "number" && this.settle(msg.id, msg)) {
+      if (
+        (msg.type === "widget.rows" || msg.type === "thread.result") &&
+        typeof msg.id === "number" &&
+        this.settle(msg.id, msg)
+      ) {
         return;
       }
       for (const l of this.listeners) l(msg as ServerMessage);

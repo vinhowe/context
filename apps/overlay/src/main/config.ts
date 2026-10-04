@@ -6,7 +6,7 @@ export const SERVER_URL = process.env.NOTE_AGENT_SERVER ?? "ws://neutron:9310";
 export const VAULT_NAME = process.env.NOTE_AGENT_VAULT_NAME ?? "main";
 
 // Timezone for resolving "today" — must match the server (local timezone).
-export const TIMEZONE = process.env.NOTE_AGENT_TZ ?? "America/Denver";
+const TIMEZONE = process.env.NOTE_AGENT_TZ ?? "America/Denver";
 
 /** Today's daily-note base name (YYYY-MM-DD) in the configured timezone. */
 export function todayFile(now = new Date()): string {

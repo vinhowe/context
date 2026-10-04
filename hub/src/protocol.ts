@@ -12,7 +12,8 @@ export interface HubEvent {
 export type ClientMessage<E = HubEvent> = { t: "hello"; device: string; after: number } | { t: "push"; events: E[] };
 
 /** Hub → device. `seq` is the hub's sequence number of the batch's last event. */
-export type HubMessage<E = HubEvent> = { t: "events"; events: E[]; seq: number } | { t: "ack"; ids: string[] } | { t: "error"; message: string };
+export type HubMessage<E = HubEvent> =
+  { t: "events"; events: E[]; seq: number } | { t: "ack"; ids: string[] } | { t: "error"; message: string };
 
 /** Screenshots and other assets are stored by content: `<sha256>.<ext>`. */
 export const ASSET_NAME = /^[a-f0-9]{64}\.[a-z0-9]{1,8}$/;
@@ -23,7 +24,14 @@ const MAX_ID = 64;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 export function isEvent(e: unknown): e is HubEvent {
-  return isRecord(e) && typeof e.id === "string" && e.id.length > 0 && e.id.length <= MAX_ID && typeof e.at === "string" && typeof e.type === "string";
+  return (
+    isRecord(e) &&
+    typeof e.id === "string" &&
+    e.id.length > 0 &&
+    e.id.length <= MAX_ID &&
+    typeof e.at === "string" &&
+    typeof e.type === "string"
+  );
 }
 
 /** A device's message, checked; null if it isn't one. */
@@ -35,7 +43,12 @@ export function parseClientMessage(raw: string): ClientMessage<unknown> | null {
     return null;
   }
   if (!isRecord(m)) return null;
-  if (m.t === "hello") return { t: "hello", device: typeof m.device === "string" ? m.device : "?", after: typeof m.after === "number" ? m.after : 0 };
+  if (m.t === "hello")
+    return {
+      t: "hello",
+      device: typeof m.device === "string" ? m.device : "?",
+      after: typeof m.after === "number" ? m.after : 0,
+    };
   if (m.t === "push" && Array.isArray(m.events)) return { t: "push", events: m.events as unknown[] };
   return null;
 }

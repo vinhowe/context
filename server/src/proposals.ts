@@ -52,7 +52,7 @@ function save(): void {
 export function intentKey(intent: string): string {
   const s = intent.trim().toLowerCase();
   const quoted = [...s.matchAll(/["“”']([^"“”']+)["“”']/g)].map((m) => capture(m, 1).trim()).sort();
-  const target = (/[\w][\w .-]*\.md/.exec(s))?.[0]?.trim();
+  const target = /[\w][\w .-]*\.md/.exec(s)?.[0]?.trim();
   return quoted.length && target ? `${quoted.join("|")}→${target}` : s;
 }
 const hash = (intent: string): string => createHash("sha256").update(intentKey(intent), "utf8").digest("hex");

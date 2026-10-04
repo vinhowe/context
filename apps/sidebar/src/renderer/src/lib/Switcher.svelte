@@ -45,7 +45,10 @@
 
   const rows = $derived.by((): Row[] => {
     const q = query.trim();
-    const threads: Row[] = (q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items).map((entry) => ({ kind: "thread", entry }));
+    const threads: Row[] = (q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items).map((entry) => ({
+      kind: "thread",
+      entry,
+    }));
     const out = q ? withCreate(threads, q) : threads;
     const none = picker.noThread;
     return none && (!q || fuzzyScore(q, "no thread") > 0) ? [{ kind: "none", count: none.count }, ...out] : out;
@@ -56,7 +59,8 @@
     if (query.trim()) return 0;
     const i = rows.findIndex((r) => r.kind === "thread");
     const first = rows[i];
-    const behind = picker.startBehind && first?.kind === "thread" && first.entry.id === currentId && rows.length > i + 1;
+    const behind =
+      picker.startBehind && first?.kind === "thread" && first.entry.id === currentId && rows.length > i + 1;
     return behind ? i + 1 : Math.max(i, 0);
   }
 
@@ -103,8 +107,10 @@
 </script>
 
 {#snippet thread(e: Entry)}
-  <span class="min-w-0 flex-1 truncate {e.state === 'resolved' ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40' : ''}"
-    >{titleOf(e)}</span
+  <span
+    class="min-w-0 flex-1 truncate {e.state === 'resolved'
+      ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
+      : ''}">{titleOf(e)}</span
   >
   {#if e.id === currentId}<span class="text-[0.625rem] text-primary">current</span>{/if}
   {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
@@ -115,7 +121,9 @@
   >
 {/snippet}
 
-<div class="flex max-h-full flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
+<div
+  class="flex max-h-full flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+>
   {#if cycle !== undefined}
     <div class="flex items-center gap-1 border-b border-border px-2 py-1 text-[0.625rem] text-muted-foreground">
       Release <Keys keys="⌥" class="h-3.5" /> to switch
@@ -135,7 +143,9 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         data-row={i}
-        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === active ? 'bg-accent text-foreground' : 'text-foreground/80'}"
+        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === active
+          ? 'bg-accent text-foreground'
+          : 'text-foreground/80'}"
         onclick={() => choose(i)}
       >
         {#if row.kind === "none"}

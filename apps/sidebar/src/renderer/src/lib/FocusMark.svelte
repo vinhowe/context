@@ -26,14 +26,20 @@
       <span class="shrink-0">Focused for {duration(Date.parse(span.end) - Date.parse(span.start))}, then</span>
       {#if span.how === "switch" && span.to}
         {@const to = span.to}
-        <Badge variant="outline" class="h-4 max-w-40 min-w-0 shrink cursor-default rounded-sm px-1 font-normal hover:bg-muted" onclick={() => switchTo(to)}
-          ><span class="truncate">{titleOf(store.model.get(to))}</span></Badge
+        <Badge
+          variant="outline"
+          class="h-4 max-w-40 min-w-0 shrink cursor-default rounded-sm px-1 font-normal hover:bg-muted"
+          onclick={() => switchTo(to)}><span class="truncate">{titleOf(store.model.get(to))}</span></Badge
         >
       {:else}
         <span class="shrink-0">{span.how === "idle" ? "away" : "no thread"}</span>
       {/if}
     {:else}
-      <span>{now - Date.parse(span.start) < 60_000 ? "Focused now" : `Focused, ${duration(now - Date.parse(span.start))} so far`}</span>
+      <span
+        >{now - Date.parse(span.start) < 60_000
+          ? "Focused now"
+          : `Focused, ${duration(now - Date.parse(span.start))} so far`}</span
+      >
     {/if}
   </div>
 </div>

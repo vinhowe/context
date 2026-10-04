@@ -16,5 +16,8 @@ body {
   margin: 0;
   background: transparent;
   color: #e5e7eb;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
 }

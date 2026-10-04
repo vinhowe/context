@@ -17,9 +17,7 @@ export interface Draw {
 
 /** Uniform draw from a candidate list. Throws on fewer than 2 usable candidates. */
 export function randomPick(candidates: unknown): Draw {
-  const list = Array.isArray(candidates)
-    ? candidates.map((c) => String(c).trim()).filter(Boolean)
-    : [];
+  const list = Array.isArray(candidates) ? candidates.map((c) => String(c).trim()).filter(Boolean) : [];
   if (list.length < 2) throw new Error("need at least 2 candidates to draw from");
   const index = randomInt(list.length);
   const pick = list[index];

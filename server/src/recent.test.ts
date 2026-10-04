@@ -3,15 +3,30 @@ import { firstLine, effectsOf, recapOf, renderExchange, renderRecent, selectRece
 import type { RunRecord } from "@note-agent/shared";
 
 const TZ = "UTC";
-const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z", extra: Partial<RunRecord> = {}): RunRecord =>
-  ({
-    id, threadId: null, initiator: "user", target: { kind: "today" }, notePath: "x", status: "done",
-    turns: [{ at, text }],
-    events: [{ at, kind: "user_message", text }, { at, kind: "agent_message", text: "Done — added it.\nMore detail here." }],
-    baselineSha: null, postSha: null, diff: null, billing: null, summary: null, error: null,
-    pendingAction: null, recap: null, createdAt: at, updatedAt: at,
-    ...extra,
-  });
+const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z", extra: Partial<RunRecord> = {}): RunRecord => ({
+  id,
+  threadId: null,
+  initiator: "user",
+  target: { kind: "today" },
+  notePath: "x",
+  status: "done",
+  turns: [{ at, text }],
+  events: [
+    { at, kind: "user_message", text },
+    { at, kind: "agent_message", text: "Done — added it.\nMore detail here." },
+  ],
+  baselineSha: null,
+  postSha: null,
+  diff: null,
+  billing: null,
+  summary: null,
+  error: null,
+  pendingAction: null,
+  recap: null,
+  createdAt: at,
+  updatedAt: at,
+  ...extra,
+});
 
 describe("firstLine", () => {
   it("skips blank lines, strips bullets, truncates", () => {
@@ -39,7 +54,9 @@ describe("effectsOf", () => {
     ]);
   });
   it("shows a still-pending proposal", () => {
-    const r = rec("a", "new note for X", undefined, { pendingAction: { kind: "create_note", path: "ideas/x.md", title: "X" } });
+    const r = rec("a", "new note for X", undefined, {
+      pendingAction: { kind: "create_note", path: "ideas/x.md", title: "X" },
+    });
     expect(effectsOf(r)).toEqual(["proposed note ideas/x.md (awaiting my confirm)"]);
   });
 });

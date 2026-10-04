@@ -13,13 +13,13 @@ export type Switch =
   | { purpose: "file"; entry: Id }
   | { purpose: "move"; entry: Id; from: Id };
 
-export type Overlay =
+type Overlay =
   | ({ kind: "switcher"; back: "root" | "composer" } & Switch)
   | { kind: "cycle"; index: number }
   | { kind: "help" }
   | { kind: "command" };
 
-export type Editing =
+type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }
   | { kind: "body"; id: Id };
 

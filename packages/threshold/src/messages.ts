@@ -1,7 +1,7 @@
 // What the extension's pieces say to each other (content script and UI pages → service worker),
 // and the shapes the note-agent server sends back (server/src/gates.ts: gateConfig, recordOpen).
 
-export interface WarrantStats {
+interface WarrantStats {
   /** Completed episodes (pre and post) for this warrant on this gate. */
   n: number;
   meanDelta: number | null;

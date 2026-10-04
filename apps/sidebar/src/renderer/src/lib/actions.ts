@@ -6,7 +6,10 @@ import { perform } from "./history";
 
 /** A new thread, opened as a pursuit. `parent`: filed inside that thread. `focus`: you're going
  *  there, so it records that you're in it (with tracking off, nothing is recorded). */
-export async function newThread(name: string, { parent, focus = false }: { parent?: Id; focus?: boolean } = {}): Promise<Id> {
+export async function newThread(
+  name: string,
+  { parent, focus = false }: { parent?: Id; focus?: boolean } = {},
+): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });

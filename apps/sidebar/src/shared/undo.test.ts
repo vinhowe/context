@@ -14,7 +14,10 @@ const apply = (m: Model, batch: Draft[]) => batch.forEach((d) => m.apply(stamp(d
 function snapshot(m: Model) {
   const live = [...m.entries.values()].filter((e) => !e.deleted);
   return {
-    threads: m.threads().map((e) => e.id).sort(), // which, not their order: focus isn't undone
+    threads: m
+      .threads()
+      .map((e) => e.id)
+      .sort(), // which, not their order: focus isn't undone
     unfiled: m.unfiled().map((e) => e.id),
     entries: live
       .map((e) => ({
@@ -78,7 +81,8 @@ describe("inverseOf", () => {
   it("edit ↔ previous text", () => roundTrip([{ type: "edit", data: { entry: "e1", text: "changed" } }]));
   it("rename a thread", () => roundTrip([{ type: "edit", data: { entry: "R", text: "Research, renamed" } }]));
   it("file into another thread", () => roundTrip([{ type: "file", data: { entry: "e1", thread: "C" } }]));
-  it("unfile keeps the felt stance on the way back", () => roundTrip([{ type: "unfile", data: { entry: "e1", thread: "R" } }]));
+  it("unfile keeps the felt stance on the way back", () =>
+    roundTrip([{ type: "unfile", data: { entry: "e1", thread: "R" } }]));
   it("unfile keeps a later reading too, after the felt stance", () => {
     const m = base();
     apply(m, [{ type: "restance", data: { entry: "e1", thread: "R", stance: 4 } }]);
@@ -104,7 +108,12 @@ describe("inverseOf", () => {
     expect(m.current).toBeUndefined();
     expect(m.threads().map((e) => e.id)).toEqual(["C"]); // its child stays rather than vanishing
     apply(m, inv);
-    expect(m.threads().map((e) => e.id).sort()).toEqual(["C", "R"]);
+    expect(
+      m
+        .threads()
+        .map((e) => e.id)
+        .sort(),
+    ).toEqual(["C", "R"]);
   });
 
   it("navigation alone isn't something to undo; opening a plain entry has no inverse", () => {

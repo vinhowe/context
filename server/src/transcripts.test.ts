@@ -2,14 +2,28 @@ import { describe, it, expect } from "vitest";
 import { upsert } from "./transcripts.js";
 import type { RunRecord } from "@note-agent/shared";
 
-const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z"): RunRecord =>
-  ({
-    id, threadId: null, initiator: "user", target: { kind: "today" }, notePath: "x", status: "done",
-    turns: [{ at, text }],
-    events: [{ at, kind: "user_message", text }, { at, kind: "agent_message", text: "Done." }],
-    baselineSha: null, postSha: null, diff: null, billing: null, summary: null, error: null,
-    pendingAction: null, createdAt: at, updatedAt: at,
-  });
+const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z"): RunRecord => ({
+  id,
+  threadId: null,
+  initiator: "user",
+  target: { kind: "today" },
+  notePath: "x",
+  status: "done",
+  turns: [{ at, text }],
+  events: [
+    { at, kind: "user_message", text },
+    { at, kind: "agent_message", text: "Done." },
+  ],
+  baselineSha: null,
+  postSha: null,
+  diff: null,
+  billing: null,
+  summary: null,
+  error: null,
+  pendingAction: null,
+  createdAt: at,
+  updatedAt: at,
+});
 
 describe("overlay transcripts", () => {
   it("newest session lands at the top", () => {

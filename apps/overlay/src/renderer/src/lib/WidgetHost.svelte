@@ -11,11 +11,14 @@
   // - refreshes are held while the SDK reports a pointer gesture in flight
   // - puts carry {sha, row} the surface last saw; the server refuses same-row conflicts
   //   (hand edits win) and the dropped click is explained by the edge pulse + new truth
-  const { app = "time-block", serverUrl = "http://127.0.0.1:4477" }: { app?: string; serverUrl?: string } =
-    $props();
+  const { app = "time-block", serverUrl = "http://127.0.0.1:4477" }: { app?: string; serverUrl?: string } = $props();
 
   /** What a widget frame posts up (packages/widget-sdk). Untrusted: every field is checked. */
-  interface WidgetMessage { type?: unknown; active?: unknown; row?: unknown }
+  interface WidgetMessage {
+    type?: unknown;
+    active?: unknown;
+    row?: unknown;
+  }
   const idOf = (row: unknown): unknown =>
     typeof row === "object" && row !== null ? (row as { id?: unknown }).id : undefined;
 
@@ -100,11 +103,7 @@
   });
 </script>
 
-<div
-  class="rounded-lg transition-shadow duration-300 {pulse
-    ? 'ring-2 ring-amber-300/70'
-    : 'ring-0 ring-transparent'}"
->
+<div class="rounded-lg transition-shadow duration-300 {pulse ? 'ring-2 ring-amber-300/70' : 'ring-0 ring-transparent'}">
   <iframe
     bind:this={iframe}
     sandbox="allow-scripts"

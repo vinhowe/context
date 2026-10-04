@@ -35,7 +35,11 @@
 
   const mode = $derived(modeOf());
   const modeTone = $derived(
-    mode === "NORMAL" ? "bg-muted text-foreground/80" : mode === "INSERT" ? "bg-primary text-primary-foreground" : "bg-accent text-primary",
+    mode === "NORMAL"
+      ? "bg-muted text-foreground/80"
+      : mode === "INSERT"
+        ? "bg-primary text-primary-foreground"
+        : "bg-accent text-primary",
   );
   const sync = $derived(store.sync);
 </script>
@@ -47,11 +51,15 @@
     {#if ui.windowFocused}
       <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
     {:else}
-      <span class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-0.5 font-medium whitespace-nowrap text-muted-foreground"
+      <span
+        class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-0.5 font-medium whitespace-nowrap text-muted-foreground"
         ><Keys keys="⌥Space" class="h-3.5 bg-background/60" />{view.current ? "to write" : "to focus"}</span
       >
     {/if}
-    <span class="min-w-0 flex-1 truncate {ui.message?.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-foreground/80'}"
+    <span
+      class="min-w-0 flex-1 truncate {ui.message?.tone === 'warn'
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-foreground/80'}"
       >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
@@ -61,19 +69,26 @@
       >
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}
-      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear">AX off</span>
+      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear"
+        >AX off</span
+      >
     {/if}
     {#if sync.state !== "off"}
       <span
-        class="flex items-center gap-0.5 {sync.state === 'offline' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground/60'}"
+        class="flex items-center gap-0.5 {sync.state === 'offline'
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-muted-foreground/60'}"
         title={syncTitle(sync, ui.now)}
-        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else if sync.pending}<CloudUpload class="size-3" />{:else}<Cloud
+        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else if sync.pending}<CloudUpload
             class="size-3"
-          />{/if}{#if sync.pending}<span class="tabular-nums">{sync.pending}</span>{/if}</span
+          />{:else}<Cloud class="size-3" />{/if}{#if sync.pending}<span class="tabular-nums">{sync.pending}</span
+          >{/if}</span
       >
     {/if}
-    <button class="hover:text-foreground" title="Option-P" onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-      >{ui.status?.pinned ? "pinned" : "floating"}</button
+    <button
+      class="hover:text-foreground"
+      title="Option-P"
+      onclick={() => void setLayout({ pinned: !ui.status?.pinned })}>{ui.status?.pinned ? "pinned" : "floating"}</button
     >
     <button title="Keys (?)" onclick={toggleHelp}><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button>
   {/if}

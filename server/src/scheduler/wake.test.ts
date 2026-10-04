@@ -42,8 +42,6 @@ describe("the corruption cycle that killed every recurring spec", () => {
     expect(setWake(corrupted, "2026-08-08T02:00:00Z").startsWith("---\n")).toBe(true);
   });
   it("arming a bare body with leading blank lines lands at byte zero", () => {
-    expect(setWake("\n# Spec\n", "2026-08-08T02:00:00Z")).toBe(
-      "---\nwake: 2026-08-08T02:00:00Z\n---\n# Spec\n",
-    );
+    expect(setWake("\n# Spec\n", "2026-08-08T02:00:00Z")).toBe("---\nwake: 2026-08-08T02:00:00Z\n---\n# Spec\n");
   });
 });

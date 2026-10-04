@@ -123,7 +123,14 @@ function wallClockToUtc(y: number, mo: number, d: number, h: number, mi: number,
     second: "2-digit",
   });
   const p = Object.fromEntries(dtf.formatToParts(new Date(asIfUtc)).map((x) => [x.type, x.value]));
-  const shown = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  const shown = Date.UTC(
+    Number(p.year),
+    Number(p.month) - 1,
+    Number(p.day),
+    Number(p.hour),
+    Number(p.minute),
+    Number(p.second),
+  );
   return asIfUtc - (shown - asIfUtc);
 }
 

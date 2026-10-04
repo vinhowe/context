@@ -49,7 +49,8 @@ function allowed(from: string, allowlist: string): boolean {
   return !allow.length || allow.includes(from.toLowerCase());
 }
 
-const isForward = (a: Attachment) => a.mimeType === "message/rfc822" || (a.filename ?? "").toLowerCase().endsWith(".eml");
+const isForward = (a: Attachment) =>
+  a.mimeType === "message/rfc822" || (a.filename ?? "").toLowerCase().endsWith(".eml");
 
 /** The records one received message turns into. */
 async function recordsFor(outer: Email, forwardedBy: string): Promise<InboxRecord[]> {

@@ -32,10 +32,7 @@
   <p class="mt-1 text-xs text-zinc-500">1 rough — 5 good</p>
   <div class="mt-4 flex gap-2">
     {#each [1, 2, 3, 4, 5] as n (n)}
-      <button
-        class="flex-1 rounded-lg bg-zinc-800 py-3 text-lg hover:bg-zinc-700"
-        onclick={() => tap(n)}
-      >
+      <button class="flex-1 rounded-lg bg-zinc-800 py-3 text-lg hover:bg-zinc-700" onclick={() => tap(n)}>
         {n}
       </button>
     {/each}

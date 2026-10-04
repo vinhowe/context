@@ -86,7 +86,8 @@ ws.on("message", (raw) => {
     case "run.event": {
       const e = msg.event;
       if (e.kind === "user_message") console.log(`\n  🧑 ${e.text}`);
-      else if (e.kind === "command") console.log(`  $ ${(e.command ?? []).join(" ")}${e.phase === "completed" ? ` (exit ${e.exitCode})` : " …"}`);
+      else if (e.kind === "command")
+        console.log(`  $ ${(e.command ?? []).join(" ")}${e.phase === "completed" ? ` (exit ${e.exitCode})` : " …"}`);
       else if (e.kind === "file_change") console.log(`  ✎ ${(e.paths ?? []).join(", ")}`);
       else if (e.kind === "agent_message") console.log(`  🤖 ${e.text}`);
       else if (e.kind === "diff") console.log(`  ⌇ diff:\n${e.text}`);

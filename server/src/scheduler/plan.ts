@@ -42,20 +42,15 @@ export const DEFAULT_CONFIG: SchedulerConfig = {
   floorTime: new Date("2020-01-01T00:00:00Z"),
 };
 
-export type SkipReason =
-  | "not-due"
-  | "conflict-copy"
-  | "double-fire"
-  | "rate-limited-note"
-  | "rate-limited-global";
-export type FlagReason = "invalid-wake" | "suspicious-wake" | "dead-man";
+type SkipReason = "not-due" | "conflict-copy" | "double-fire" | "rate-limited-note" | "rate-limited-global";
+type FlagReason = "invalid-wake" | "suspicious-wake" | "dead-man";
 
-export interface FireDecision {
+interface FireDecision {
   path: string;
   wakeRaw: string;
   at: string; // ISO of the (parsed) wake time; fire order is by this ascending
 }
-export interface SkipDecision {
+interface SkipDecision {
   path: string;
   reason: SkipReason;
   wakeRaw?: string;

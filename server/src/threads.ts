@@ -19,7 +19,7 @@
 //
 // Every op here is deterministic (no LLM) — this sits on the hot path.
 
-import { readFile, writeFile, mkdir, unlink, access } from "node:fs/promises";
+import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { config, todayStr } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
@@ -28,7 +28,7 @@ import { fuzzyScore } from "@note-agent/shared";
 import type { Thread, ThreadsState, ThreadOp } from "@note-agent/shared";
 import { capture, missingAsNull } from "./narrow.js";
 
-export const RULE = "------";
+const RULE = "------";
 const HEADER = "# threads";
 /** The region: a long-dash rule, the header, sections, a closing rule. Anchored at the end
  *  of the note (trailing whitespace tolerated) so hand-written `------` above can't match. */
@@ -40,7 +40,7 @@ const DUR_RE = /^(\d+)\s*(m|min|h|hr|hours?|minutes?)$/i;
 /** How many days back the lens looks for live threads. Anything older is history. */
 const LOOKBACK_DAYS = 7;
 
-export interface ThreadLine {
+interface ThreadLine {
   time: string; // "HH:MM"
   text: string; // everything after the stamp, verbatim
 }
@@ -104,7 +104,7 @@ export function writeRegion(text: string, sections: Section[]): string {
 
 // ---- derived state -----------------------------------------------------------------------
 
-export function slugify(name: string): string {
+function slugify(name: string): string {
   return (
     name
       .toLowerCase()
@@ -191,7 +191,7 @@ export function deriveThreads(sections: Section[]): Thread[] {
 /** Current = the most recently stamped thread that is active or waiting. Stamps are
  *  minute-granular, so ties are real (new then cue in the same minute): `prefer` — the thread
  *  the last op targeted — wins a tie; failing that, the later section in the file. */
-export function currentOf(threads: Thread[], prefer: string | null = null): Thread | null {
+function currentOf(threads: Thread[], prefer: string | null = null): Thread | null {
   let best: Thread | null = null;
   for (const t of threads) {
     if (t.status !== "active" && t.status !== "waiting") continue;
@@ -202,7 +202,7 @@ export function currentOf(threads: Thread[], prefer: string | null = null): Thre
   return best;
 }
 
-export function parseDuration(tok: string): number | null {
+function parseDuration(tok: string): number | null {
   const m = DUR_RE.exec(tok);
   if (!m) return null;
   const n = Number(m[1]);
@@ -246,7 +246,12 @@ export class ThreadsLens {
     return todayStr(this.now());
   }
   private hhmm(d = this.now()): string {
-    return new Intl.DateTimeFormat("en-GB", { timeZone: this.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: this.tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(d);
   }
 
   // -- IO
@@ -296,7 +301,10 @@ export class ThreadsLens {
 
   /** Serialize ops: two hot-path writes must never interleave on the same note. */
   op(op: ThreadOp, text = ""): Promise<ThreadsState> {
-    const run = this.chain.then(() => this.apply(op, text), () => this.apply(op, text));
+    const run = this.chain.then(
+      () => this.apply(op, text),
+      () => this.apply(op, text),
+    );
     this.chain = run.catch(() => undefined);
     return run;
   }
@@ -460,7 +468,9 @@ export class ThreadsLens {
         next = `${t.parent ? `from: ${t.parent} · ` : ""}started ${t.startedDay}\n\n${region}`;
       } else {
         const m = /(?:^|\n)------\n([\s\S]*?)\n------[ \t]*\n?[ \t]*$/.exec(existing);
-        next = m ? existing.slice(0, m.index + (m[0].startsWith("\n") ? 1 : 0)) + region : existing.replace(/\s+$/, "") + "\n\n" + region;
+        next = m
+          ? existing.slice(0, m.index + (m[0].startsWith("\n") ? 1 : 0)) + region
+          : existing.replace(/\s+$/, "") + "\n\n" + region;
       }
       if (next !== existing) await this.write(rel, next);
     }
@@ -474,8 +484,4 @@ export function isDailyRel(rel: string): boolean {
 /** True if a change to a daily note touched anything OUTSIDE the threads region. */
 export function changedOutsideRegion(before: string, after: string): boolean {
   return stripThreadsRegion(before) !== stripThreadsRegion(after);
-}
-
-export async function fileExists(p: string): Promise<boolean> {
-  return access(p).then(() => true, () => false);
 }

@@ -149,10 +149,7 @@ function positionOverlay(win: BrowserWindow): void {
   const display = screen.getDisplayNearestPoint(cursor);
   const { x, y, width } = display.workArea;
   const bounds = win.getBounds();
-  win.setPosition(
-    Math.round(x + (width - bounds.width) / 2),
-    Math.round(y + display.workArea.height * 0.22),
-  );
+  win.setPosition(Math.round(x + (width - bounds.width) / 2), Math.round(y + display.workArea.height * 0.22));
 }
 
 function showOverlay(): BrowserWindow {
@@ -398,8 +395,12 @@ async function moveNoteAndOpen(msg: { from: string; to: string }): Promise<void>
       const fromAbs = join(vault, from);
       const toAbs = join(vault, to);
       await mkdir(dirname(toAbs), { recursive: true });
-      const srcExists = await access(fromAbs).then(() => true).catch(() => false);
-      const dstExists = await access(toAbs).then(() => true).catch(() => false);
+      const srcExists = await access(fromAbs)
+        .then(() => true)
+        .catch(() => false);
+      const dstExists = await access(toAbs)
+        .then(() => true)
+        .catch(() => false);
       if (srcExists && !dstExists) await rename(fromAbs, toAbs);
     } catch {
       /* ignore; sync will reconcile */
@@ -411,7 +412,16 @@ async function moveNoteAndOpen(msg: { from: string; to: string }): Promise<void>
 // ---- notifications ------------------------------------------------------
 
 /** The server messages main acts on itself; every message is also forwarded to the renderers. */
-const MAIN_TYPES = ["run.started", "run.event", "run.updated", "run.error", "open_note", "daily.ready", "move_note", "notify"] as const;
+const MAIN_TYPES = [
+  "run.started",
+  "run.event",
+  "run.updated",
+  "run.error",
+  "open_note",
+  "daily.ready",
+  "move_note",
+  "notify",
+] as const;
 type MainMessage = Extract<ServerMessage, { type: (typeof MAIN_TYPES)[number] }>;
 const isMainMessage = (msg: ServerMessage): msg is MainMessage => (MAIN_TYPES as readonly string[]).includes(msg.type);
 
@@ -713,7 +723,9 @@ if (!gotLock) {
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
     if (process.env.NOTE_AGENT_DEBUG) {
-      overlay.once("ready-to-show", () => (process.env.NOTE_AGENT_SHOW_WIDGET ? showWidget(process.env.NOTE_AGENT_SHOW_WIDGET) : showCompose()));
+      overlay.once("ready-to-show", () =>
+        process.env.NOTE_AGENT_SHOW_WIDGET ? showWidget(process.env.NOTE_AGENT_SHOW_WIDGET) : showCompose(),
+      );
     }
   });
 

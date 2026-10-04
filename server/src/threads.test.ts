@@ -14,7 +14,11 @@ import {
 } from "./threads.js";
 import { fuzzyScore } from "@note-agent/shared";
 
-const exists = (p: string) => access(p).then(() => true, () => false);
+const exists = (p: string) =>
+  access(p).then(
+    () => true,
+    () => false,
+  );
 /** The value, or a failed test when it's missing. */
 function must<T>(v: T | null | undefined): T {
   if (v == null) throw new Error("expected a value");
@@ -22,7 +26,8 @@ function must<T>(v: T | null | undefined): T {
 }
 
 describe("region parse/render", () => {
-  const note = "## plan\n\n- captured thing\n\n------\n# threads\n## eval sweep\n- 14:02 from: paper eval\n- 14:40 wait: sweep · 15:00\n------\n";
+  const note =
+    "## plan\n\n- captured thing\n\n------\n# threads\n## eval sweep\n- 14:02 from: paper eval\n- 14:40 wait: sweep · 15:00\n------\n";
   it("finds the region only at the end and preserves everything above byte-for-byte", () => {
     const r = must(findRegion(note));
     expect(r.body).toBe("## eval sweep\n- 14:02 from: paper eval\n- 14:40 wait: sweep · 15:00");
@@ -208,7 +213,10 @@ describe("ThreadsLens ops", () => {
     const idx = await readFile(join(vault, "threads", "long-thing.md"), "utf8");
     expect(idx).toBe("started 2026-09-12\n\n------\n![[2026-09-12#long thing]]\n![[2026-09-13#long thing]]\n------\n");
     // Human prose above the region survives re-promotion
-    await writeFile(join(vault, "threads", "long-thing.md"), "my notes\n\n------\n![[2026-09-12#long thing]]\n------\n");
+    await writeFile(
+      join(vault, "threads", "long-thing.md"),
+      "my notes\n\n------\n![[2026-09-12#long thing]]\n------\n",
+    );
     clock = new Date("2026-09-14T16:00:00Z");
     await lens.op("cue", "day three");
     expect(await readFile(join(vault, "threads", "long-thing.md"), "utf8")).toBe(

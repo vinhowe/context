@@ -9,11 +9,15 @@
 </script>
 
 {#if mention.at && (mention.items.length || !mention.at.query)}
-  <div class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg">
+  <div
+    class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
+  >
     {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === mention.sel ? 'bg-accent text-foreground' : 'text-foreground/80'}"
+        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === mention.sel
+          ? 'bg-accent text-foreground'
+          : 'text-foreground/80'}"
         onmousedown={(e) => {
           e.preventDefault();
           void acceptMention(item);
@@ -34,7 +38,9 @@
       </div>
     {/each}
     {#if !mention.at.query}
-      <div class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+      <div
+        class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+      >
         <Keys keys="#1" class="h-3.5" />to<Keys keys="#5" class="h-3.5" />set stance
       </div>
     {/if}

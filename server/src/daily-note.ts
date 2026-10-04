@@ -21,20 +21,36 @@ export function isDailyNoteRel(rel: string): boolean {
   return DAILY_RE.test(rel);
 }
 
-export function dailyNoteRel(date: string): string {
+function dailyNoteRel(date: string): string {
   return `${date}.md`;
 }
 
 // ---- date formatting (moment-style subset, the tokens Obsidian templates use) ----------
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 interface Parts {
-  y: number; m: number; d: number; wd: number; H: number; min: number; s: number;
+  y: number;
+  m: number;
+  d: number;
+  wd: number;
+  H: number;
+  min: number;
+  s: number;
 }
 
 /** Calendar parts of a `YYYY-MM-DD` string (no timezone involved — it's a calendar day). */
@@ -47,12 +63,19 @@ function partsOfDay(date: string, time?: { H: number; min: number; s: number }):
 /** Wall-clock parts of `now` in the configured timezone. */
 function partsOfNow(now: Date, timeZone: string): Parts {
   const f = new Intl.DateTimeFormat("en-CA", {
-    timeZone, hourCycle: "h23",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
   const get = (t: string) => Number(f.formatToParts(now).find((p) => p.type === t)?.value ?? 0);
-  const y = get("year"), m = get("month"), d = get("day");
+  const y = get("year"),
+    m = get("month"),
+    d = get("day");
   return { ...partsOfDay(`${y}-${pad(m)}-${pad(d)}`), H: get("hour"), min: get("minute"), s: get("second") };
 }
 
@@ -69,26 +92,43 @@ const TOKEN_RE = /\[[^\]]*\]|YYYY|YY|MMMM|MMM|MM|M|DD|D|dddd|ddd|HH|H|mm|m|ss|s/
 
 /** Format calendar/time parts with a moment-style subset: YYYY YY MMMM MMM MM M DD D dddd ddd
  *  HH H mm m ss s; `[literal]` escapes. Unknown characters pass through. */
-export function formatParts(p: Parts, fmt: string): string {
+function formatParts(p: Parts, fmt: string): string {
   return fmt.replace(TOKEN_RE, (tok) => {
     switch (tok) {
-      case "YYYY": return String(p.y);
-      case "YY": return pad(p.y % 100);
-      case "MMMM": return MONTHS[p.m - 1] ?? "";
-      case "MMM": return (MONTHS[p.m - 1] ?? "").slice(0, 3);
-      case "MM": return pad(p.m);
-      case "M": return String(p.m);
-      case "DD": return pad(p.d);
-      case "D": return String(p.d);
-      case "dddd": return WEEKDAYS[p.wd] ?? "";
-      case "ddd": return (WEEKDAYS[p.wd] ?? "").slice(0, 3);
-      case "HH": return pad(p.H);
-      case "H": return String(p.H);
-      case "mm": return pad(p.min);
-      case "m": return String(p.min);
-      case "ss": return pad(p.s);
-      case "s": return String(p.s);
-      default: return tok.slice(1, -1); // [literal]
+      case "YYYY":
+        return String(p.y);
+      case "YY":
+        return pad(p.y % 100);
+      case "MMMM":
+        return MONTHS[p.m - 1] ?? "";
+      case "MMM":
+        return (MONTHS[p.m - 1] ?? "").slice(0, 3);
+      case "MM":
+        return pad(p.m);
+      case "M":
+        return String(p.m);
+      case "DD":
+        return pad(p.d);
+      case "D":
+        return String(p.d);
+      case "dddd":
+        return WEEKDAYS[p.wd] ?? "";
+      case "ddd":
+        return (WEEKDAYS[p.wd] ?? "").slice(0, 3);
+      case "HH":
+        return pad(p.H);
+      case "H":
+        return String(p.H);
+      case "mm":
+        return pad(p.min);
+      case "m":
+        return String(p.min);
+      case "ss":
+        return pad(p.s);
+      case "s":
+        return String(p.s);
+      default:
+        return tok.slice(1, -1); // [literal]
     }
   });
 }
@@ -104,20 +144,23 @@ const VAR_RE = /\{\{\s*(date|time|title|yesterday|tomorrow)(?::([^}]*))?\s*\}\}/
  *   {{yesterday}} {{tomorrow}}  ±1 calendar day, same formats
  *   {{time}} {{time:FMT}}       wall-clock now in the vault timezone (default HH:mm)
  */
-export function renderDailyTemplate(
-  template: string,
-  opts: { date: string; now?: Date; timeZone?: string },
-): string {
+export function renderDailyTemplate(template: string, opts: { date: string; now?: Date; timeZone?: string }): string {
   const tz = opts.timeZone ?? config.timezone;
   const now = partsOfNow(opts.now ?? new Date(), tz);
   return template.replace(VAR_RE, (_m, name: string, fmt?: string) => {
     switch (name) {
-      case "date": return formatParts(partsOfDay(opts.date), fmt ?? "YYYY-MM-DD");
-      case "title": return opts.date;
-      case "yesterday": return formatParts(partsOfDay(shiftDay(opts.date, -1)), fmt ?? "YYYY-MM-DD");
-      case "tomorrow": return formatParts(partsOfDay(shiftDay(opts.date, 1)), fmt ?? "YYYY-MM-DD");
-      case "time": return formatParts(now, fmt ?? "HH:mm");
-      default: return _m;
+      case "date":
+        return formatParts(partsOfDay(opts.date), fmt ?? "YYYY-MM-DD");
+      case "title":
+        return opts.date;
+      case "yesterday":
+        return formatParts(partsOfDay(shiftDay(opts.date, -1)), fmt ?? "YYYY-MM-DD");
+      case "tomorrow":
+        return formatParts(partsOfDay(shiftDay(opts.date, 1)), fmt ?? "YYYY-MM-DD");
+      case "time":
+        return formatParts(now, fmt ?? "HH:mm");
+      default:
+        return _m;
     }
   });
 }
