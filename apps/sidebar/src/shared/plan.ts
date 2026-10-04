@@ -20,6 +20,8 @@ export interface DayItem {
   limit?: number;
   /** "HH:MM" */
   at?: string;
+  /** The entry saying what done means that day. */
+  aim?: Id;
   outcome?: DayOutcome;
   /** When it was first chosen that day: a plan keeps the order it was made in. */
   since: string;
@@ -48,12 +50,13 @@ export class Plans {
     item.choice = "in";
     item.limit = data.limit;
     item.at = data.at;
+    item.aim = data.aim;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = undefined;
+    item.limit = item.at = item.aim = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {
@@ -180,19 +183,4 @@ export function suggestions(m: Model, today: string): Suggestion[] {
 export function waitingUntil(m: Model, entry: Id, today: string): string | undefined {
   const opens = m.plans.waiting.get(entry);
   return opens && opens > today ? opens : undefined;
-}
-
-/** Minutes spent focused in a thread during a day (its visits, clipped to the day; one still
- *  open counts up to `now`). This is what fills a commitment's limit. */
-export function focusMinutes(m: Model, thread: Id, day: string, now: number): number {
-  const from = dayStart(day).getTime();
-  const to = dayStart(addDays(day, 1)).getTime();
-  let ms = 0;
-  for (const v of m.visits) {
-    if (v.thread !== thread) continue;
-    const start = Math.max(from, Date.parse(v.start));
-    const end = Math.min(to, v.end ? Date.parse(v.end) : now);
-    if (end > start) ms += end - start;
-  }
-  return Math.floor(ms / 60_000);
 }

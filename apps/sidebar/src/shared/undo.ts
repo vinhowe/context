@@ -90,11 +90,20 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
 function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
   const item = model.plans.item(day, entry);
   if (!item) return [{ type: "uncommit", data: { entry, day } }];
-  const { limit, at, outcome } = item;
+  const { limit, at, aim, outcome } = item;
   const back: Draft[] = [
     item.choice === "out"
       ? { type: "decline", data: { entry, day } }
-      : { type: "commit", data: { entry, day, ...(limit === undefined ? {} : { limit }), ...(at ? { at } : {}) } },
+      : {
+          type: "commit",
+          data: {
+            entry,
+            day,
+            ...(limit === undefined ? {} : { limit }),
+            ...(at ? { at } : {}),
+            ...(aim ? { aim } : {}),
+          },
+        },
   ];
   if (outcome) back.push({ type: "mark", data: { entry, day, outcome } });
   return back;

@@ -4,6 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { Model, stanceIn, type Draft, type Ev, type Stance } from "./model";
+import { aimDrafts } from "./aim";
 import { carryOver, planFor, suggestions } from "./plan";
 import { Timeline } from "./timeline";
 import { inverseOf } from "./undo";
@@ -22,7 +23,7 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({
     type: fc.constant("commit"),
     data: fc.record(
-      { entry: id, day, limit: fc.constantFrom(15, 60), at: fc.constantFrom("09:00", "15:30") },
+      { entry: id, day, limit: fc.constantFrom(15, 60), at: fc.constantFrom("09:00", "15:30"), aim: id },
       { requiredKeys: ["entry", "day"] },
     ),
   }),
@@ -106,7 +107,7 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, outcome }) => ({ entry, choice, limit, at, outcome })),
+      .map(({ entry, choice, limit, at, aim, outcome }) => ({ entry, choice, limit, at, aim, outcome })),
   ]);
   const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
   return { entries: entries(m), days, waiting };
@@ -294,6 +295,20 @@ describe("undo", () => {
         { type: "uncommit", data: { entry, day: d } },
         { type: "schedule", data: { entry, opens } },
       ]);
+    // c with an aim's words: a new aim entry, the day's aim edited, or one reused.
+    const withAim = (m: Model) =>
+      fc.tuple(id, day, fc.constantFrom("", "A", "outline", "draft")).map(([entry, d, words]): Draft[] => {
+        const { aim, drafts } = aimDrafts(m, { entry, day: d, words }, () => "aim");
+        return [...drafts, { type: "commit", data: { entry, day: d, ...(aim ? { aim } : {}) } }];
+      });
+    fc.assert(
+      fc.property(
+        history.chain((h) => withAim(modelFrom(h)).map((batch) => ({ h, batch }))),
+        ({ h, batch }) => {
+          roundTrip(h, batch);
+        },
+      ),
+    );
     fc.assert(
       fc.property(history, fc.oneof(newEntry, move, newThread, logDone, defer), (h, batch) => {
         roundTrip(h, batch);

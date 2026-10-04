@@ -14,19 +14,29 @@ describe("c's line", () => {
     expect(parseCommit("12:30pm")).toEqual({ at: "12:30" });
   });
 
-  it("says what it couldn't read", () => {
-    expect(parseCommit("soon")).toHaveProperty("error");
+  it("then takes the rest as the aim, as written", () => {
+    expect(parseCommit("45m 15:00 Outline the first 3 sections")).toEqual({
+      limit: 45,
+      at: "15:00",
+      aim: "Outline the first 3 sections",
+    });
+    expect(parseCommit("call about the lease at 3pm")).toEqual({ aim: "call about the lease at 3pm" });
+    expect(parseCommit("3 sections")).toEqual({ aim: "3 sections" });
+  });
+
+  it("says when a limit or time didn't read", () => {
     expect(parseCommit("25:00")).toHaveProperty("error");
     expect(parseCommit("0m")).toHaveProperty("error");
     expect(parseCommit("13pm")).toHaveProperty("error");
-    expect(parseCommit("15")).toHaveProperty("error"); // minutes or o'clock? say which
+    expect(parseCommit("45m 1h70 outline")).toHaveProperty("error");
   });
 
   it("starts from what's committed, so editing it edits them", () => {
     expect(commitLine({})).toBe("");
     expect(commitLine({ limit: 90, at: "15:00" })).toBe("1h30m 15:00");
     expect(commitLine({ limit: 60 })).toBe("1h");
-    for (const line of ["45m", "2h 09:00", "1h5m"]) {
+    expect(commitLine({ limit: 45, aim: "outline it" })).toBe("45m outline it");
+    for (const line of ["45m", "2h 09:00", "1h5m", "1h 09:30 Outline, then stop"]) {
       const args = parseCommit(line);
       expect("error" in args ? args : commitLine(args)).toBe(line);
     }

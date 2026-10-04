@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Model, type Draft, type Ev } from "./model";
-import { addDays, carryOver, dayOf, focusMinutes, planFor, suggestions, waitingUntil } from "./plan";
+import { addDays, carryOver, dayOf, planFor, suggestions, waitingUntil } from "./plan";
+import { focusMinutes } from "./record";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
 

@@ -5,7 +5,8 @@
 // the day's plan, then everything else (plan.ts says what goes where).
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
-import { carryOver, dayOf, focusMinutes, planFor, suggestions, waitingUntil, type DayItem } from "$shared/plan";
+import { carryOver, dayOf, planFor, suggestions, waitingUntil, type DayItem } from "$shared/plan";
+import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
 import type { TopSection } from "./outline";

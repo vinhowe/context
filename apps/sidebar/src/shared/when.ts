@@ -5,6 +5,8 @@ import { addDays, dayStart } from "./plan";
 export interface CommitArgs {
   limit?: number;
   at?: string;
+  /** What done means that day, in words (aim.ts makes it an entry). */
+  aim?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -29,25 +31,33 @@ function parseClock(tok: string): string | undefined {
   return clockOf((h % 12) + (h12[3] === "pm" ? 12 : 0), Number(h12[2] ?? 0));
 }
 
-/** c's line: an optional limit and an optional time of day, in either order. */
+/** A limit or a time that didn't read as one (25:00, 0m, 13pm): said so, not taken as words. */
+const looksLikeDetail = (tok: string) => /^\d+(?:[hm]|:|am|pm)/.test(tok);
+
+/** c's line: an optional limit and time of day, in either order, then the aim in words. */
 export function parseCommit(arg: string): CommitArgs | { error: string } {
   const out: CommitArgs = {};
-  for (const tok of arg.toLowerCase().split(/\s+/).filter(Boolean)) {
+  const words = arg.split(/\s+/).filter(Boolean);
+  let i = 0;
+  for (; i < words.length; i++) {
+    const tok = (words[i] ?? "").toLowerCase();
     const limit = parseLimit(tok);
     const at = limit === undefined ? parseClock(tok) : undefined;
     if (limit !== undefined) out.limit = limit;
     else if (at) out.at = at;
-    else return { error: `“${tok}” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)` };
+    else if (looksLikeDetail(tok)) return { error: `“${tok}” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)` };
+    else break;
   }
-  return out;
+  const aim = words.slice(i).join(" ");
+  return aim ? { ...out, aim } : out;
 }
 
 /** The line c starts from: what's committed now, so editing it edits them. */
-export function commitLine({ limit, at }: CommitArgs): string {
+export function commitLine({ limit, at, aim }: CommitArgs): string {
   const h = Math.floor((limit ?? 0) / 60);
   const m = (limit ?? 0) % 60;
   const l = limit ? `${h ? `${String(h)}h` : ""}${m ? `${String(m)}m` : ""}` : "";
-  return [l, at ?? ""].filter(Boolean).join(" ");
+  return [l, at ?? "", aim ?? ""].filter(Boolean).join(" ");
 }
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];

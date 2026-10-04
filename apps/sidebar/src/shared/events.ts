@@ -49,8 +49,9 @@ export interface EventData {
   // latest mark is the outcome.
 
   /** On that day's plan. `limit`: minutes, a bounded bet (filled by time focused in the thread);
-   *  `at`: "HH:MM". Committing again updates them. */
-  commit: { entry: Id; day: string; limit?: number; at?: string };
+   *  `at`: "HH:MM"; `aim`: an entry saying what done means that day (an ordinary entry, usually
+   *  filed in this one). Committing again updates them. */
+  commit: { entry: Id; day: string; limit?: number; at?: string; aim?: Id };
   /** "Not that day", for something that was suggested. */
   decline: { entry: Id; day: string };
   /** Neither on nor off that day's plan any more. */
