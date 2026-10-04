@@ -9,7 +9,8 @@ import { extname, join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { STEPS, type Action } from "./script.ts";
 import "./steps.ts";
-import "./days.ts"; // the rest of the script, after steps.ts
+import "./days.ts"; // more of the script, after steps.ts
+import "./pins.ts"; // and the rest, after days.ts
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */

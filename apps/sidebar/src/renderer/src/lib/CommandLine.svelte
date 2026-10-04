@@ -1,10 +1,10 @@
 <script lang="ts">
   // The : command line, or the / line that filters the thread on screen, in place of the mode
   // line: one line of vim, like every other place you type. It opens in insert mode at the end,
-  // empty or on a line to edit (c and > start one, for the entry they were pressed on; / starts
-  // on the thread's filter). ↵ runs the line (commands.ts, filters.svelte.ts) from either mode;
-  // Esc goes to normal mode, and Esc again (or ⌫ on an empty line) closes it. The / line walks
-  // through past filters as vim's / line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode.
+  // empty or on a line to edit (c, >, X and P start one, for the entry they were pressed on; /
+  // starts on the thread's filter). ↵ runs the line (commands.ts, filters.svelte.ts) from either
+  // mode; Esc goes to normal mode, and Esc again (or ⌫ on an empty line) closes it. The / line
+  // walks through past filters as vim's / line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { runCommand } from "./commands";
@@ -26,7 +26,7 @@
     ui.overlay = null;
     focusRoot();
     if (thread) applyFilter(thread, line);
-    else void runCommand(line, command?.entry);
+    else void runCommand(line, { entry: command?.entry, thread: command?.thread });
     return true;
   }
 

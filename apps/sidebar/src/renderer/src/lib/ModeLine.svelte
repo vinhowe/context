@@ -2,7 +2,8 @@
   // The mode line: the mode (or, without the keyboard, how to get it), the filter on the thread
   // on screen and how many of its entries it shows, messages (between them, a quiet note when the
   // thread you're in is past today's limit), a key sequence in progress, entries in no thread,
-  // Accessibility and sync status, pinning and help. The : and / lines take its place while open.
+  // Accessibility and sync status, docked or floating, and help. The : and / lines take its
+  // place while open.
   import type { SyncStatus } from "$shared/ipc";
   import { startFilter } from "./filters.svelte";
   import { outline } from "./selection.svelte";
@@ -100,8 +101,8 @@
     {/if}
     <button
       class="hover:text-foreground"
-      title="Option-P"
-      onclick={() => void setLayout({ pinned: !ui.status?.pinned })}>{ui.status?.pinned ? "pinned" : "floating"}</button
+      title="Dock to the side or float (Option-P)"
+      onclick={() => void setLayout({ pinned: !ui.status?.pinned })}>{ui.status?.pinned ? "docked" : "floating"}</button
     >
     <button title="Keys (?)" onclick={toggleHelp}><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button>
   {/if}

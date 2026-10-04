@@ -33,7 +33,7 @@ unicode symbols. Plain words over jargon.
 ## Commands
 
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel.
-- `pnpm test:behavior`: the sidebar's 248-step behavior record (~40s; `--against <ref>` for a
+- `pnpm test:behavior`: the sidebar's 323-step behavior record (~40s; `--against <ref>` for a
   live side-by-side).
 - `pnpm format`; `scripts/redeploy-sidebar.sh` and `scripts/redeploy.sh` deploy to photon.
 - On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.

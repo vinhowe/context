@@ -1,7 +1,7 @@
 # Threads sidebar: design and motivation
 
 Start here if you're new to this part of the repo. This document covers the threads system:
-- the pinned macOS sidebar in `apps/sidebar`;
+- the docked macOS sidebar in `apps/sidebar`;
 - the sync hub in `hub/`;
 - a phone app, which is designed but not yet built.
 
@@ -155,6 +155,23 @@ The original brief asked for:
   day actually held in `record.ts` (time per thread, what was written, where things moved), aims
   in `aim.ts`; the keys append small batches (`lib/planning.ts`), each one undo.
 
+### Pins: what a thread means to you now, kept up
+
+- **A pin holds up an entry, as filed in a thread,** as part of what that thread means to you
+  right now. It's still an ordinary entry; the thread points at it. A thread can have several.
+- **Pins ask for upkeep instead of lasting by default.** Each has a term (a week unless you say
+  otherwise; `always` is allowed, never the default). When it ends, the pin is *due*: still
+  pinned, asking in Today's *Pins due* to be renewed, rewritten and renewed (rewriting is how a
+  pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
+  a finished thread's pins stop asking.
+- **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
+  state of mind: what you're fired up about, torn on, dreading. Due ones come first.
+- **Pins come first** in the stance preview, so a strong moment beats recent noise.
+- **"This moves me"** (a mark for evidence that accumulates and feeds action at choice points)
+  is a different move, agreed on in principle and not built: pins are for understanding and
+  must stay few; marks are for action and may pile up.
+- Facts: `pin {entry, thread, until}`, `unpin {entry, thread}`, latest wins (`src/shared/pins.ts`).
+
 ### No hidden state
 
 The user's principle, applied repeatedly:
@@ -183,6 +200,7 @@ The user's principle, applied repeatedly:
   `track`) isn't undoable.
 
 **Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
+`pin unpin`,
 and for plans `commit decline uncommit mark schedule` (`commit` with an optional `aim` entry;
 `schedule` with `opens` only, so far).
 
@@ -218,11 +236,12 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 
 ### The sidebar is part of the screen, not a window you manage
 
-- **Pinned:** it owns a strip at one screen edge. A native Accessibility module (`native/wm.m`)
+- **Docked:** it owns a strip at one screen edge (`:dock`, `:float`, ⌥P; "pin" means something
+  else, see Pins). A native Accessibility module (`native/wm.m`)
   keeps every other app's windows out of the strip:
   - shrink a window if what's left is a sensible size, otherwise slide it out;
   - wait until the mouse is released, so it never fights a drag;
-  - put windows back on unpin.
+  - put windows back when it floats.
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
@@ -310,6 +329,8 @@ apps/sidebar/
     lib/planning.ts       the plan keys' writes: commit, done, off/not that day/skip, defer
     lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
     lib/filter.ts         the / filter (stance and words), the preview's other side, history
+    pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes
+    lib/pinkeys.ts, pinview.ts   P, :pin, :unpin, ↵ on a pin; the pins view's groups and words
     lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
@@ -362,7 +383,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 248 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 323 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
@@ -378,7 +399,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 
 **Built:** capture into threads (with stance, extra threads, screen capture), the outline with
 folds and in-place editing, thread switching, `in` association, focus tracking with visits in
-the log, undo, idle and away handling, the pinned strip, panel behavior, fullscreen handling,
+the log, undo, idle and away handling, the docked strip, panel behavior, fullscreen handling,
 sync with the hub, diagnostics, and Today (day plans with aims, limits filled by focus,
 deferral, carry-over, Also, and stepping through days).
 

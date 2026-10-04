@@ -24,7 +24,7 @@ const over = (item: DayItem, spent: number): boolean =>
   item.limit !== undefined && spent >= item.limit && item.outcome !== "done";
 
 /** One piece of a row's details: some text, amber when it's a warning, maybe a hover title. */
-interface Detail {
+export interface Detail {
   text: string;
   warn?: boolean;
   title?: string;

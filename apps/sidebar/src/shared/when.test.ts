@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitLine, dayName, parseCommit, parseDay, parseDefer } from "./when";
+import { commitLine, dayName, parseCommit, parseDay, parseDefer, parseTerm, termLine } from "./when";
 
 const SAT = "2026-10-03"; // a Saturday
 
@@ -68,6 +68,18 @@ describe("days", () => {
     expect(parseDefer("oct 20", SAT)).toEqual({ opens: "2026-10-20", reason: "" });
     expect(parseDefer("today", SAT)).toHaveProperty("error");
     expect(parseDefer("", SAT)).toHaveProperty("error");
+  });
+
+  it("a pin's term: a week by default, how long, until a day, or always; and back as typed", () => {
+    expect(parseTerm("", SAT)).toEqual({ until: "2026-10-10" });
+    expect(parseTerm("2w", SAT)).toEqual({ until: "2026-10-17" });
+    expect(parseTerm("oct 31", SAT)).toEqual({ until: "2026-10-31" });
+    expect(parseTerm("Always", SAT)).toEqual({ until: null });
+    expect(parseTerm("today", SAT)).toHaveProperty("error");
+    expect(parseTerm("2w please", SAT)).toHaveProperty("error");
+    expect(termLine("2026-10-31", SAT)).toBe("oct 31");
+    expect(parseTerm(termLine("2026-10-31", SAT), SAT)).toEqual({ until: "2026-10-31" });
+    expect([termLine(null, SAT), termLine(undefined, SAT), termLine(SAT, SAT)]).toEqual(["always", "1w", "1w"]);
   });
 
   it("read back in a few letters", () => {

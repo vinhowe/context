@@ -23,6 +23,7 @@ const commit = (entry: string, day: string, aim?: string): Draft => ({
   data: { entry, day, ...(aim ? { aim } : {}) },
 });
 const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
+const pin = (entry: string, thread: string, until: string): Draft => ({ type: "pin", data: { entry, thread, until } });
 const ids = (sections: { section: string; entries: { id: string }[] }[]) =>
   sections.filter((s) => s.entries.length).map((s) => [s.section, s.entries.map((e) => e.id)]);
 
@@ -87,5 +88,24 @@ describe("any day", () => {
       ["threads", ["A"]],
       ["unfiled", ["D"]],
     ]);
+  });
+});
+
+describe("pins due", () => {
+  it("today only, after Suggested and before Threads, in their thread; each entry once, earlier winning", () => {
+    const m = history();
+    // p1 pinned in C and in A, both due; c1, due, but on today's plan.
+    apply(m, ...create("p1", "C"), { type: "file", data: { entry: "p1", thread: "A" } });
+    apply(m, pin("c1", "C", "2026-10-01"), pin("p1", "C", FRI), pin("p1", "A", SAT), commit("c1", SAT));
+    const top = topSections(m, dayParts(m, when(SAT)), when(SAT), [m.get("C")!, m.get("A")!]);
+    expect(ids(top.sections)).toEqual([
+      ["carried", ["A"]],
+      ["plan", ["c1"]],
+      ["pins", ["p1"]],
+      ["threads", ["C"]],
+      ["unfiled", ["D"]],
+    ]);
+    expect(top.sections.find((s) => s.section === "pins")?.threads).toEqual(["C"]);
+    expect([dayParts(m, when(FRI)).pins, dayParts(m, when(SUN)).pins]).toEqual([[], []]);
   });
 });

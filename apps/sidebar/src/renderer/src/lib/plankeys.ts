@@ -8,7 +8,8 @@ import type { Id } from "$shared/model";
 import type { Carried } from "$shared/plan";
 import { commitLine, dayName, parseCommit, parseDefer } from "$shared/when";
 import { unfileSelected } from "./changes";
-import { isDaySection, type DaySection } from "./outline";
+import { isDaySection, isPinSection, type DaySection } from "./outline";
+import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { notOn, onPlan, planOf } from "./plantext";
 import { keepSelected, outline } from "./selection.svelte";
@@ -134,11 +135,12 @@ const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | voi
   },
 };
 
-/** dd: in the day's sections, by section (SETTLE); anywhere else, out of the thread it's shown
- *  under. */
+/** dd: in the day's sections, by section (SETTLE); on a pin's own row (Pins due, the pins view),
+ *  unpin; anywhere else, out of the thread it's shown under. */
 export async function removeSelected(): Promise<void> {
   const r = outline.selRow;
-  if (r?.depth !== 0 || !isDaySection(r.section)) await unfileSelected();
+  if (r?.depth === 0 && isPinSection(r.section)) await unpinCommand();
+  else if (r?.depth !== 0 || !isDaySection(r.section)) await unfileSelected();
   else await SETTLE[r.section](r.entry.id, view.date);
 }
 

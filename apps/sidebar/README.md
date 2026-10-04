@@ -1,6 +1,6 @@
 # sidebar (desktop prototype)
 
-A pinned, vim-first threads sidebar. Separate from `apps/overlay` (own name, data, launchd label,
+A docked, vim-first threads sidebar. Separate from `apps/overlay` (own name, data, launchd label,
 CDP port) so both run side by side. For why it's shaped this way, read [DESIGN.md](DESIGN.md) first.
 
 ## Model
@@ -10,7 +10,8 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 (`src/shared/model.ts`), which main and the renderer each replay.
 
 - **Events** are present tense: `create edit file unfile restance open resolve focus unfocus
-  delete restore track`, and for day plans `commit decline uncommit mark schedule`.
+  delete restore track`, for day plans `commit decline uncommit mark schedule`, and for pins
+  `pin unpin`.
   - Each carries `{id, type, v, at, actor, device, data}`.
   - Readers skip anything they don't recognize.
 - **Threads.** A thread is an entry that has entries filed into it, or that was opened or
@@ -28,6 +29,12 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   fills with time focused in the thread; past it, the mode line says so. A commitment's aim (what
   done means that day) is an ordinary entry in it, shown under the row with the latest thing
   written in it that day.
+- **Pins:** an entry, as filed in a thread, held up as part of what that thread means to you now
+  (`P`). A pin has a term, a week unless you say otherwise (`always` is allowed); when it ends
+  the pin is due, still pinned, and Today's *Pins due* asks for it to be renewed (rewritten
+  first, if you like) or unpinned. Nothing drops out by itself. A pinned entry shows a pin in
+  that thread (amber when due), `'` lists every pin by stance, and the stance preview shows pins
+  first.
 - **Any day:** `[` and `]` move to the day before or after. A day gone by is its record: the plan
   with outcomes (`moved to Sat`, `not done`) and Also. A later day shows its plan, what opens by
   then, and everything else.
@@ -50,13 +57,13 @@ unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
 
 ## Window management (`native/wm.m`)
 
-While pinned, the sidebar owns a strip at one edge of the work area. Every other app's standard
+While docked, the sidebar owns a strip at one edge of the work area. Every other app's standard
 windows are kept out of it using the Accessibility API:
 
 - **Shrink or slide.** A window overlapping the strip is shrunk. If shrinking would squash it, or
   the app refuses the size, it slides out whole instead.
 - **Drags.** Enforcement waits for mouse-up, so drags and resizes are never fought mid-gesture.
-- **Restore.** Unpinning (or quitting / SIGTERM) restores the windows it moved, unless you've
+- **Restore.** Floating it (or quitting / SIGTERM) restores the windows it moved, unless you've
   moved them since.
 - **Permission.** Requires Accessibility for Electron. Without it the sidebar still works; it just
   can't move other windows (the mode line shows `AX off`).
@@ -73,7 +80,7 @@ Press `?` in the sidebar for the full list.
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
 | ⌥Tab | switch thread: hold ⌥, release to go |
 | ⌥S | capture a screen region into the current thread |
-| ⌥P | pin / unpin |
+| ⌥P | dock to the screen's side / float (also `:dock`, `:float`) |
 | ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. ⌥Space also brings it back. (In the sidebar: `H` or `:hide`.) |
 
 ### In the sidebar
@@ -96,7 +103,9 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `x` | done that day / not done (on a row carried over: done on the day it was for). Not on the plan (Also, Threads): put on it, done; that logs what you did. |
 | `X` | done, saying what happened: opens `:done ` for the row; the words are written into the thread as an entry, so they're that day's "wrote" line |
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
-| `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays |
+| `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays; in Pins due: unpin |
+| `P` | pin the selected entry in the thread it's shown under, or renew its pin: opens `:pin ` with the term to keep (a week for a new or due pin); edit it to `2w`, `10d`, `oct 31`, `fri` or `always`. At Today, only on a Pins due row. `:unpin` unpins. |
+| `'` | the pins view: every pin from every thread, due ones first, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread and term. `↵` goes into the pin's thread with it selected, `P` renews, `dd` unpins, `'` or `q` goes back. |
 | `j` `k` `gg` `G` | move |
 | `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
@@ -112,7 +121,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance |
-| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:side`, `:width` |
+| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:unpin`, `:dock`, `:float`, `:side`, `:width` |
 | `/` | filter the thread on screen: stance as filed there, `#1`–`#5`, `#<3`, `#>=4`, `#1-2` (several: any of them), and words (all of them, case aside), e.g. `/#>=4 framing`. Each thread keeps its own until you change it; ↵ on an empty line clears it. While one is on, the mode line shows it with how many entries it shows (`/#>=4  5 of 23`; click it to change it), and time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n (and `k`/`j` in normal mode) walk through past filters, from what's typed, like vim's `/`. Kept on this device only. |
 
 ### Editing (CodeMirror + vim)
@@ -126,6 +135,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. While there's a stance, a panel above the entry box shows what the other self said in the thread: at 1–2, your latest 4–5 entries there; at 4–5, your 1–2; at 3, both. It goes with the stance. |
 | ⇥ (with a stance) | filter the thread to the other side, as `/` would (`/#>=4`) |
 | `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. |
+| `#pin` | pin it in the thread it's written into once it's sent (`#pin 2w`, `#pin oct 31`, `#pin always`; a week if no term), from the same picker: a `pin 1w` chip shows by the stance; one undo takes back the entry and its pin |
 | ⌘T | the full finder, to file into any thread |
 
 There's one relation, "in", and it's loose: a thread in another shows up there as a fold you can

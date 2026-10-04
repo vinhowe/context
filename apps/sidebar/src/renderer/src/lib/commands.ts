@@ -5,12 +5,19 @@ import { exactMatch } from "$shared/fuzzy";
 import * as act from "./actions";
 import { capture } from "./changes";
 import { openSwitcher } from "./pickers";
+import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { flash, setLayout, ui } from "./ui.svelte";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
-/** `entry`: what the line was opened for (c and > open it on a line about an entry). */
-type Run = (arg: string, name: string, entry?: Id) => void | Promise<void>;
+/** What the line was opened for: c, >, X and P open it on a line about an entry (P: as filed in
+ *  a thread). */
+interface Opened {
+  entry?: Id;
+  thread?: Id;
+}
+
+type Run = (arg: string, name: string, opened: Opened) => void | Promise<void>;
 
 interface Command {
   names: string[];
@@ -104,13 +111,16 @@ const COMMANDS: Command[] = [
   { names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
   { names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
   { names: ["hide"], run: () => setLayout({ hidden: true }) },
-  { names: ["pin", "unpin"], run: (_arg, name) => setLayout({ pinned: name === "pin" }) },
+  // The window: docked to the screen's side (keeping other windows out of its strip), or floating.
+  { names: ["dock", "float"], run: (_arg, name) => setLayout({ pinned: name === "dock" }) },
   { names: ["side"], run: side },
   { names: ["width"], run: width },
   { names: ["capture"], run: () => capture() },
-  { names: ["commit"], run: (arg, _name, entry) => commitCommand(arg, entry) },
-  { names: ["defer"], run: (arg, _name, entry) => deferCommand(arg, entry) },
-  { names: ["done"], run: (arg, _name, entry) => doneCommand(arg, entry) },
+  { names: ["commit"], run: (arg, _name, { entry }) => commitCommand(arg, entry) },
+  { names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
+  { names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
+  { names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
+  { names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
   {
     names: ["help", "h"],
     run: () => {
@@ -120,10 +130,10 @@ const COMMANDS: Command[] = [
   { names: ["q", "quit"], run: () => window.sidebar.yieldFocus() },
 ];
 
-export async function runCommand(line: string, entry?: Id): Promise<void> {
+export async function runCommand(line: string, opened: Opened = {}): Promise<void> {
   const [name = "", ...rest] = line.trim().replace(/^:/, "").split(/\s+/);
   if (!name) return;
   const command = COMMANDS.find((c) => c.names.includes(name));
-  if (command) await command.run(rest.join(" ").trim(), name, entry);
+  if (command) await command.run(rest.join(" ").trim(), name, opened);
   else flash(`Not a command: ${name}`, "warn");
 }

@@ -10,6 +10,7 @@ import {
   buildLayout,
   buildRootLayout,
   buildRows,
+  closedUnder,
   keepTop,
   nearestShown,
   rootDayBreak,
@@ -30,7 +31,8 @@ class Outline {
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
-    return buildRows(store.model, view.current, view.current ? [] : view.top.sections, this.expanded);
+    const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
+    return buildRows(store.model, view.current, top, this.expanded);
   });
   /** The thread on screen's filter (none at Today). */
   filter = $derived(filterOf(view.current?.id));
@@ -51,8 +53,11 @@ class Outline {
     const c = view.current;
     return c ? buildLayout(this.filter ? [] : store.model.spansIn(c.id), this.rows) : buildLayout([], []);
   });
-  /** At Today: section headings, and what's waiting for later days. */
-  rootLayout = $derived(buildRootLayout(view.current ? [] : this.rows, view.current ? {} : view.top.waiting));
+  /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
+   *  headings). */
+  rootLayout = $derived(
+    buildRootLayout(view.current ? [] : this.rows, view.current || view.pins ? {} : view.top.waiting),
+  );
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
@@ -175,6 +180,5 @@ export function openAllVisible(): void {
 }
 
 export function closeAll(): void {
-  const prefix = view.current?.id ?? "";
-  outline.expanded = outline.expanded.filter((k) => !k.startsWith(`${prefix}/`));
+  outline.expanded = closedUnder(outline.allRows, outline.expanded);
 }

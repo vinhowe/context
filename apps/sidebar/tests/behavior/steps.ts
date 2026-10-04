@@ -1,9 +1,9 @@
 // The script the renderer is driven through: each step is a label and some actions; a snapshot
 // of what's visible follows every step. It covers the README's keys, folds and in-place editing,
 // the composer and # picker, every finder purpose, ⌥Tab, summon/yield, captures, the header and
-// mode-line buttons, pushes from main, and every `:` command. Add steps at the end (of days.ts,
-// which runs after this file), so existing steps keep their numbers in the golden record. How
-// actions are written is in script.ts.
+// mode-line buttons, pushes from main, and every `:` command. Add steps at the end (of pins.ts,
+// which runs after this file and days.ts), so existing steps keep their numbers in the golden
+// record. How actions are written is in script.ts.
 import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t, written } from "./script.ts";
 
 S("start");
@@ -121,8 +121,8 @@ S(":e existing", cmd("e Job apps"));
 S(":t new", cmd("t Brand new"));
 S(":new", cmd("new Fresh"));
 S(":new no arg", cmd("new"));
-S(":pin/:unpin", cmd("unpin"));
-S(":pin", cmd("pin"));
+S(":float", cmd("float"));
+S(":dock", cmd("dock"));
 S(":side left", cmd("side left"));
 S(":side bogus", cmd("side up"));
 S(":side right", cmd("side right"));
@@ -177,7 +177,7 @@ S("Esc out", k("Escape"), k("Escape"));
 S("click row", js(`document.querySelector("main [data-entry]")?.click()`));
 S("help button", { click: "button[title='Keys (?)']" });
 S("help button again", { click: "button[title='Keys (?)']" });
-S("pin button", { click: "button[title='Option-P']" });
+S("dock button", { click: "button[title$='(Option-P)']" });
 S("tracking button", { click: "header button[title^='Focus tracking']" });
 S("tracking button again", { click: "header button[title^='Focus tracking']" });
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));

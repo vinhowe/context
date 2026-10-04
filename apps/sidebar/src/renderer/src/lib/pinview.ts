@@ -1,0 +1,83 @@
+// Pins on screen: Today's Pins due, the pins view's groups (') and how a pin reads in words. What's
+// pinned where, and what's due, is in $shared/pins; this is only where each one shows and what it
+// says.
+import { stanceIn, type Model, type Stance } from "$shared/model";
+import { isDue, pinsAll, pinsDue, type Pin } from "$shared/pins";
+import { dayName } from "$shared/when";
+import type { PinGroup, Section, TopSection } from "./outline";
+import type { Detail } from "./plantext";
+
+/** Pins as a section's rows: each entry, as filed in the thread it's pinned in. */
+export function pinSection(m: Model, section: Section, pins: Pin[]): TopSection {
+  const shown = pins.filter((p) => m.get(p.entry));
+  return {
+    section,
+    entries: shown.flatMap((p) => m.get(p.entry) ?? []),
+    threads: shown.map((p) => p.thread),
+  };
+}
+
+/** A finished or let-go thread's pins don't ask. */
+const finished = (m: Model, p: Pin): boolean => m.get(p.thread)?.state === "resolved";
+
+const BY_STANCE: Record<Stance, PinGroup> = { 5: "stance5", 4: "stance4", 3: "stance3", 2: "stance2", 1: "stance1" };
+const STANCE_GROUPS: PinGroup[] = ["stance5", "stance4", "stance3", "stance2", "stance1", "nostance"];
+
+/** The group for a pin that isn't due: its stance as filed in its thread, or none. */
+function stanceGroup(m: Model, p: Pin): PinGroup {
+  const e = m.get(p.entry);
+  const s = e && stanceIn(e, p.thread);
+  return s ? BY_STANCE[s] : "nostance";
+}
+
+/** The pins view: the due ones (longest due first), then the rest by stance in their thread, 5
+ *  to 1, then no stance, and last the pins of finished threads; newest first within each. Read
+ *  together, the stances say how you stand toward what you've held up. */
+export function pinGroups(m: Model, today: string): TopSection[] {
+  const all = pinsAll(m);
+  const held = all.filter((p) => !finished(m, p) && !isDue(p, today));
+  return [
+    pinSection(m, "due", pinsDue(m, today)),
+    ...STANCE_GROUPS.map((g) =>
+      pinSection(
+        m,
+        g,
+        held.filter((p) => stanceGroup(m, p) === g),
+      ),
+    ),
+    pinSection(
+      m,
+      "finished",
+      all.filter((p) => finished(m, p)),
+    ),
+  ];
+}
+
+/** The pins view's header: "7 pins, 2 due" (nothing pinned: nothing to say). */
+export function pinCount(groups: TopSection[]): string {
+  const n = groups.reduce((sum, g) => sum + g.entries.length, 0);
+  const due = groups.find((g) => g.section === "due")?.entries.length ?? 0;
+  if (!n) return "";
+  return `${String(n)} pin${n === 1 ? "" : "s"}${due ? `, ${String(due)} due` : ""}`;
+}
+
+/** A pin's term, at the right of its row: due (amber while it asks), until a day, or always. */
+export function termOf(m: Model, p: Pin, today: string): Detail {
+  if (p.until === null) return { text: "always" };
+  const day = dayName(p.until, today);
+  return isDue(p, today) ? { text: `due ${day}`, warn: !finished(m, p) } : { text: `until ${day}` };
+}
+
+/** :pin's flash: "Pinned until Oct 11", "Pin renewed until Oct 11", "Pinned, always", each with
+ *  ", u to undo" like every other change. */
+export function pinnedWords(until: string | null, renewing: boolean, today: string): string {
+  const day = until === null ? "" : dayName(until, today);
+  const what = until === null ? "Pinned, always" : renewing ? `Pin renewed until ${day}` : `Pinned until ${day}`;
+  return `${what}, u to undo`;
+}
+
+/** The # picker's offer: "Pin here for 1w", "Pin here until Fri", "Pin here, always". */
+export function pinOffer(term: string, until: string | null, today: string): string {
+  if (until === null) return "Pin here, always";
+  return /^\d+[dw]$/.test(term) ? `Pin here for ${term}` : `Pin here until ${dayName(until, today)}`;
+}

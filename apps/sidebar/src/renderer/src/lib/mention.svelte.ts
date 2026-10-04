@@ -1,12 +1,15 @@
 // # in the entry box: pick threads to file into, inline. "#" (not "# ", a heading) opens a
 // picker on the text after it. Picking adds the thread as a destination and removes the
-// "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance.
+// "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance, and
+// "#pin" (or "#pin 2w", "#pin always") pins it in the thread it's written into, once it's sent.
 import type { EditorView } from "@codemirror/view";
 import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
 import { exactMatch, fuzzyRank } from "$shared/fuzzy";
+import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
 import { listStep } from "./keys";
+import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
 import { track } from "./track";
 import { ui } from "./ui.svelte";
@@ -15,7 +18,9 @@ import { view } from "./view.svelte";
 export type MentionItem =
   | { kind: "thread"; entry: Entry; added: boolean }
   | { kind: "create"; name: string }
-  | { kind: "stance"; value: Stance; current: boolean };
+  | { kind: "stance"; value: Stance; current: boolean }
+  /** The term as typed (a week if none is). */
+  | { kind: "pin"; term: string; label: string };
 
 /** No query: threads you've already added come first, newest first, so "# ↵" takes the last one
  *  back; then recent threads, then by activity. */
@@ -27,7 +32,24 @@ function addedFirst(pool: Entry[], added: Id[]): Entry[] {
   return [...mine, ...pool.filter((t) => !added.includes(t.id))];
 }
 
+/** "#pin [term]": offered when there's a thread to write into and the term reads as one. */
+function pinItem(query: string): MentionItem | undefined {
+  const typed = /^pin(?:\s+(.*))?$/i.exec(query);
+  if (!typed || !compose.dests.length) return undefined;
+  const term = (typed[1] ?? "").trim().toLowerCase() || termLine(undefined, view.today);
+  const parsed = parseTerm(term, view.today);
+  return "error" in parsed ? undefined : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today) };
+}
+
+/** What # offers: "#pin" first (and "#pin 2w" only that), then threads and stances. */
 function itemsFor(query: string): MentionItem[] {
+  const pin = pinItem(query);
+  if (/^pin\s/i.test(query)) return pin ? [pin] : [];
+  const rest = threadsFor(query);
+  return pin ? [pin, ...rest] : rest;
+}
+
+function threadsFor(query: string): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
   const q = query.trim();
@@ -63,7 +85,8 @@ let dismissed = -1; // Esc closes the picker for that "#" until the text changes
 export function watchMention(editor: EditorView): void {
   const { head } = editor.state.selection.main;
   const line = editor.state.doc.lineAt(head);
-  const query = /(^|\s)#([^\s#]*)$/.exec(line.text.slice(0, head - line.from))?.[2];
+  // (A pin's term can take a word or two after it: "#pin oct 31".)
+  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|[^\s#]*)$/i.exec(line.text.slice(0, head - line.from))?.[2];
   if (query === undefined || !editor.hasFocus) {
     mention.at = null;
     if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
@@ -83,6 +106,7 @@ export async function acceptMention(item: MentionItem | undefined): Promise<void
   editor.dispatch({ changes: { from: at.from, to: at.to, insert: "" } });
   mention.at = null;
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;
+  else if (item.kind === "pin") compose.pin = item.term;
   else if (item.kind === "create") addDest(await act.newThread(item.name));
   else toggleDest(item.entry.id);
 }

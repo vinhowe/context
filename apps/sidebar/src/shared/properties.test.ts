@@ -5,6 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { Model, stanceIn, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
+import { pinsAll } from "./pins";
 import { carryOver, planFor, suggestions } from "./plan";
 import { Timeline } from "./timeline";
 import { inverseOf } from "./undo";
@@ -33,6 +34,11 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", null) }),
   }),
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
+  fc.record({
+    type: fc.constant("pin"),
+    data: fc.record({ entry: id, thread: id, until: fc.option(day, { nil: null }) }),
+  }),
+  fc.record({ type: fc.constant("unpin"), data: fc.record({ entry: id, thread: id }) }),
 );
 
 /** Any change to existing entries (all of IDS exist; any of them can act as a thread). */
@@ -93,6 +99,7 @@ function picture(m: Model) {
     visits: m.visits,
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),
+    pins: m.pins.list().sort((a, b) => (`${a.thread} ${a.entry}` < `${b.thread} ${b.entry}` ? -1 : 1)),
   });
 }
 
@@ -110,7 +117,10 @@ function content(m: Model) {
       .map(({ entry, choice, limit, at, aim, outcome }) => ({ entry, choice, limit, at, aim, outcome })),
   ]);
   const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
-  return { entries: entries(m), days, waiting };
+  const pins = pinsAll(m)
+    .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
+    .sort();
+  return { entries: entries(m), days, waiting, pins };
 }
 
 function entries(m: Model) {
@@ -256,11 +266,15 @@ describe("undo", () => {
   // Inverses are computed draft by draft against the state before the batch, so arbitrary
   // batches aren't promised to undo exactly; these are the batches the app actually makes.
   it("the batches the app makes (new entry, move, new thread, plans) undo and redo exactly", () => {
+    // (Pinned on send, in the first thread, with #pin.)
     const newEntry = fc
-      .tuple(fc.uniqueArray(id, { maxLength: 2 }), fc.option(stance, { nil: undefined }))
-      .map(([dests, s]): Draft[] => [
+      .tuple(fc.uniqueArray(id, { maxLength: 2 }), fc.option(stance, { nil: undefined }), fc.boolean())
+      .map(([dests, s, pinned]): Draft[] => [
         { type: "create", data: { entry: "n", text: "new" } },
         ...dests.map((thread): Draft => ({ type: "file", data: { entry: "n", thread, ...(s ? { stance: s } : {}) } })),
+        ...(pinned && dests[0]
+          ? [{ type: "pin", data: { entry: "n", thread: dests[0], until: "2026-10-11" } } as Draft]
+          : []),
       ]);
     const move = fc.tuple(id, id, id).map(([entry, from, to]): Draft[] => [
       { type: "file", data: { entry, thread: to } },

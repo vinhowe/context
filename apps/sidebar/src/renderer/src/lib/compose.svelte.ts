@@ -1,8 +1,9 @@
-// The entry box's draft, beyond its text: more threads to file into, and a stance. Where an
-// entry goes is exactly the threads you chose (the one on screen, plus these). A filing is a
+// The entry box's draft, beyond its text: more threads to file into, a stance, and a pin. Where
+// an entry goes is exactly the threads you chose (the one on screen, plus these). A filing is a
 // claim you make; nothing is added or dropped for you. Writing at a stance into a thread, the
 // stance preview shows what the other self said there.
 import { titleOf, type Id, type Stance } from "$shared/model";
+import { parseTerm } from "$shared/when";
 import * as act from "./actions";
 import { setDoc } from "./editor";
 import { otherSide } from "./filter";
@@ -16,6 +17,8 @@ class Compose {
   /** Threads added with # or ⌘T, in the order added. */
   extra = $state<Id[]>([]);
   stance = $state<Stance | null>(null);
+  /** #pin: pinned in the first thread once sent, for this term (as typed: 1w, oct 31, always). */
+  pin = $state<string | null>(null);
   dests = $derived.by(() => {
     const c = view.current;
     return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;
@@ -53,7 +56,13 @@ function addedTo(to: Id[]): string {
   return `Added to ${titleOf(store.model.get(to[0]))}${more}`;
 }
 
-/** ⌘↵ or :w in the entry box: a new entry, filed into each destination. */
+/** The #pin to make on sending, its term read as of now (none without a thread to pin it in). */
+function pinToMake(to: Id[]): { until: string | null } | undefined {
+  const term = compose.pin !== null && to.length ? parseTerm(compose.pin, view.today) : undefined;
+  return term && !("error" in term) ? term : undefined;
+}
+
+/** ⌘↵ or :w in the entry box: a new entry, filed into each destination (and pinned, with #pin). */
 export async function submitComposer(): Promise<void> {
   const editor = ui.composer;
   if (!editor) return;
@@ -61,9 +70,11 @@ export async function submitComposer(): Promise<void> {
   if (!text) return;
   const to = $state.snapshot(compose.dests);
   const hidden = hiddenHere(text, compose.stance);
-  await act.addEntry(text, to, compose.stance);
+  const pin = pinToMake(to);
+  await act.addEntry(text, to, compose.stance, pin);
   setDoc(editor, "");
   compose.stance = null;
+  compose.pin = null;
   compose.extra = [];
-  flash(hidden ? `${addedTo(to)}, hidden by the filter` : addedTo(to));
+  flash([addedTo(to), ...(pin ? ["pinned"] : []), ...(hidden ? ["hidden by the filter"] : [])].join(", "));
 }

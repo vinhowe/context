@@ -1,11 +1,13 @@
 <script lang="ts">
   // Where you are: the thread's title and how today sees it (or the day on screen, and how it's
-  // going), focus tracking, the thread you're still in while looking elsewhere, the threads this
-  // one is in, the ⌥Tab stack behind you, and the thread's notes. Names wrap rather than clip.
+  // going; or the pins view, and how many are due), focus tracking, the thread you're still in
+  // while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
+  // thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
   import { editBody, cancelEdit, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
+  import { pinCount } from "./pinview";
   import { dayTitle, progress } from "./plantext";
   import { outline } from "./selection.svelte";
   import { ui } from "./ui.svelte";
@@ -44,6 +46,9 @@
       <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries"
         >{outline.topCount}</span
       >
+    {:else if view.pins}
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Pins</h1>
+      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{pinCount(view.pinGroups)}</span>
     {:else}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"

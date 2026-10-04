@@ -1,7 +1,6 @@
-// More of the script, after steps.ts (drive.ts loads this second, so these steps come last): a
-// commitment's aim and what was written, Also, moving between days, :finish, and the / filter
-// with the stance preview. New steps go at the end of this file; how actions are written is in
-// script.ts.
+// More of the script, after steps.ts (drive.ts loads this second, then pins.ts): a commitment's
+// aim and what was written, Also, moving between days, :finish, and the / filter with the stance
+// preview. New steps go at the end of pins.ts; how actions are written is in script.ts.
 import { cmd, k, remote, row, S, t } from "./script.ts";
 
 // ---- Aims: what done means that day, and what was written

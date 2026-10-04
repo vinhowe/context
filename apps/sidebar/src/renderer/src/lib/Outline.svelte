@@ -1,12 +1,22 @@
 <script lang="ts">
   // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
-  // else; a day gone by, its record), with time spent in the thread among its entries, day and
-  // section headings, and the in-place editor.
+  // else; a day gone by, its record; or every pin), with time spent in the thread among its
+  // entries, day and section headings, and the in-place editor.
   import { tick, untrack } from "svelte";
+  import { pinOf } from "$shared/pins";
   import { compose } from "./compose.svelte";
   import { cancelEdit, handoff, hasNeighbor, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isDaySection, openAndEmpty, SECTION_NAMES, type RootMark } from "./outline";
+  import {
+    arrivalKey,
+    isDaySection,
+    isPinSection,
+    openAndEmpty,
+    SECTION_NAMES,
+    type RootMark,
+    type Row,
+  } from "./outline";
+  import { termOf } from "./pinview";
   import { keepShown, outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
@@ -20,18 +30,29 @@
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
 
   // Follow the tail: switching threads selects the newest row (arriving at Today, or at another
-  // day, the first row that asks for something, if any), and a new entry arriving while the
-  // newest was selected moves the selection along.
+  // day, the first row that asks for something, if any; in the pins view, the first row), and a
+  // new entry arriving while the newest was selected moves the selection along. Closing the pins
+  // view goes back to the row that was selected under it.
   let lastView: string | undefined;
   let prevLast: string | null = null;
+  /** The view the pins view is open over, and the row selected there. */
+  let under: { at: string | undefined; key: string | null } | null = null;
+
+  /** Arriving at `at` from another view: where the selection lands. */
+  function arriveAt(at: string, arrive: string | null): string | null {
+    const back = under?.at === at && outline.rows.some((r) => r.key === under?.key) ? under.key : null;
+    under = at === "pins" ? { at: lastView, key: outline.selectedKey } : null;
+    return back ?? arrive;
+  }
+
   $effect(() => {
-    const at = view.current?.id ?? `day:${view.looking ?? "today"}`;
+    const at = view.pins ? "pins" : (view.current?.id ?? `day:${view.looking ?? "today"}`);
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
       const arrive = view.current ? last : arrivalKey(outline.rows);
       if (at !== lastView) {
+        outline.selectedKey = arriveAt(at, arrive);
         lastView = at;
-        outline.selectedKey = arrive;
         compose.extra = [];
         ui.editing = null;
       } else if (outline.selectedKey === null) {
@@ -57,6 +78,13 @@
       else log?.querySelector(`[data-row="${CSS.escape(key ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
     });
   });
+
+  /** A pin's row (Today's Pins due, the pins view): its term, at the right. */
+  function termOfRow(row: Row) {
+    const pin =
+      row.depth === 0 && row.context && isPinSection(row.section) && pinOf(store.model, row.entry.id, row.context);
+    return pin ? termOf(store.model, pin, view.today) : undefined;
+  }
 
   const save = (text: string): void => void saveEdit(text);
   const setMode = (m: VimMode): void => {
@@ -100,6 +128,8 @@
         <p class="flex gap-3"><span>Nothing matches the filter</span><span><Keys keys="/" /> change it</span></p>
       {:else if view.current}
         <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>
+      {:else if view.pins}
+        <p class="flex items-center gap-1">Nothing pinned yet: <Keys keys="P" /> on an entry in a thread</p>
       {:else if view.kind === "past"}
         <p>Nothing planned or tracked that day</p>
       {:else}
@@ -131,6 +161,8 @@
         threadRow={row.thread}
         expanded={row.expanded}
         plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
+        term={termOfRow(row)}
+        today={view.today}
         selected={row.key === outline.selRow?.key}
         timed={outline.timeBreak(i)}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}

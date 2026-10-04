@@ -7,9 +7,24 @@ import { dayKey } from "./time";
 
 /** The sections about the day, whose rows show how it's going. */
 export type DaySection = "carried" | "plan" | "also" | "suggested";
-/** Today's sections, in the order they're shown (any day shows some of them). */
-export type Section = DaySection | "threads" | "unfiled";
-const SECTIONS: Section[] = ["carried", "plan", "also", "suggested", "threads", "unfiled"];
+/** The pins view's groups: due, then by stance as filed in the pin's thread, then the pins of
+ *  finished threads. */
+export type PinGroup = "due" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
+/** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
+ *  only today), then the pins view's groups. */
+export type Section = DaySection | "pins" | "threads" | "unfiled" | PinGroup;
+const PIN_GROUP_ORDER: PinGroup[] = [
+  "due",
+  "stance5",
+  "stance4",
+  "stance3",
+  "stance2",
+  "stance1",
+  "nostance",
+  "finished",
+];
+const SECTIONS: Section[] = ["carried", "plan", "also", "suggested", "pins", "threads", "unfiled", ...PIN_GROUP_ORDER];
+const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
 const DAY_SECTIONS = new Set<Section | null>(["carried", "plan", "also", "suggested"]);
 
 export const SECTION_NAMES: Record<Section, string> = {
@@ -17,18 +32,36 @@ export const SECTION_NAMES: Record<Section, string> = {
   plan: "Plan",
   also: "Also",
   suggested: "Suggested",
+  pins: "Pins due",
   threads: "Threads",
   unfiled: "No thread",
+  due: "Due",
+  stance5: "Stance 5",
+  stance4: "Stance 4",
+  stance3: "Stance 3",
+  stance2: "Stance 2",
+  stance1: "Stance 1",
+  nostance: "No stance",
+  finished: "Finished threads",
 };
 
 export const isDaySection = (s: Section | null): s is DaySection => DAY_SECTIONS.has(s);
-/** Rows that ask for something: settle, do, or decide on. (Also is a record of what you did.) */
-const asks = (s: Section | null): boolean => isDaySection(s) && s !== "also";
+/** Rows that are pins (Today's Pins due, the pins view): each is its entry as filed in the
+ *  thread it's pinned in, which is the row's context. */
+export const isPinSection = (s: Section | null): boolean => s === "pins" || PIN_GROUPS.has(s);
+/** Rows that ask for something: settle, do, decide on, or look at again (a pin that's due).
+ *  (Also is a record of what you did.) */
+const ASKING = new Set<Section | null>(["carried", "plan", "suggested", "pins", "due"]);
+/** Sections not in the order things were written, so arriving starts at the top: a day gone by
+ *  (it has only the day's sections), and the pins view. */
+const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s);
 
-/** At Today, one section's entries. */
+/** At Today (or in the pins view), one section's entries. Pins show as filed in their thread:
+ *  `threads[i]` is the one `entries[i]` is pinned in. */
 export interface TopSection {
   section: Section;
   entries: Entry[];
+  threads?: Id[];
 }
 
 export interface Row {
@@ -69,8 +102,8 @@ const SITTING_GAP = 30 * 60_000;
  *  still going). */
 const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
-/** The thread's entries (`current`), or at Today each of the `top` sections' entries, with the
- *  `expanded` folds opened. */
+/** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
+ *  sections' entries, with the `expanded` folds opened. */
 export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Row[] {
   const open = new Set(expanded);
   const out: Row[] = [];
@@ -89,7 +122,13 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
   else
     for (const s of top) {
       section = s.section;
-      add(s.entries, 0, null, "");
+      // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
+      // can be pinned in two threads, so its key says which; at Today, each entry shows once.
+      const keyed = PIN_GROUPS.has(s.section);
+      s.entries.forEach((e, i) => {
+        const context = s.threads?.[i] ?? null;
+        add([e], 0, context, keyed && context ? context : "");
+      });
     }
   return out;
 }
@@ -200,12 +239,13 @@ export function buildRootLayout(rows: Row[], waiting: Partial<Record<Section, nu
   return { before, after: pending };
 }
 
-/** Arriving at a day: the first row that asks for something (carried over, planned or
- *  suggested), else the newest row; on a day that's only a record, its first row. */
+/** Arriving at a day: the first row that asks for something (carried over, planned, suggested,
+ *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
+ *  view, the first row. */
 export function arrivalKey(rows: Row[]): string | null {
   const last = rows.at(-1);
-  const asking = rows.find((r) => r.depth === 0 && asks(r.section));
-  return (asking ?? (last && isDaySection(last.section) ? rows[0] : last))?.key ?? null;
+  const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section));
+  return (asking ?? (last && fromTop(last.section) ? rows[0] : last))?.key ?? null;
 }
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the
@@ -223,6 +263,14 @@ export function rootTimeBreak(rows: Row[], i: number): boolean {
   if (r?.depth !== 0 || r.section !== "unfiled") return false;
   const prev = topAbove(rows, i);
   return !prev || rootDayBreak(rows, i) || gapBefore(Date.parse(prev.entry.createdAt), r.entry.createdAt);
+}
+
+/** zM: the open folds left once everything open under `rows`' top-level rows is closed. (A
+ *  top-level row's key is its first two parts: `/entry` at Today, `thread/entry` in a thread or
+ *  the pins view.) */
+export function closedUnder(rows: Row[], expanded: string[]): string[] {
+  const tops = new Set(rows.filter((r) => r.depth === 0).map((r) => r.key));
+  return expanded.filter((k) => !tops.has(k.split("/").slice(0, 2).join("/")));
 }
 
 /** Open folds plus more keys, each once. */

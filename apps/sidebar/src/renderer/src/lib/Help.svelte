@@ -9,7 +9,7 @@
         [["⇧Esc"], "back to your app from anywhere"],
         [["⌥⇥"], "switch thread (hold, tap, release)"],
         [["⌥S"], "capture into current thread"],
-        [["⌥P"], "pin / unpin"],
+        [["⌥P"], "dock to the side / float"],
         [["⌥⇧P", "H"], "hide / bring back (⌥Space also brings it back)"],
       ],
     ],
@@ -40,6 +40,15 @@
         [["dd"], "in the day: off the plan, not that day, skip"],
         [[">"], "put off until a day (> fri waiting on Sam)"],
         [[":commit", ":defer"], "the same, typed"],
+      ],
+    ],
+    [
+      "Pins",
+      [
+        [["P", ":pin"], "pin in the thread it's shown under, or renew (2w, oct 31, always)"],
+        [[":unpin"], "unpin"],
+        [["'"], "every pin, due first, then by stance (↵ goes there)"],
+        [["dd"], "on a pin in Pins due (Today) or in ': unpin"],
       ],
     ],
     [
@@ -81,13 +90,14 @@
         [["#1", "#5"], "stance for the new entry (↵)"],
         [["⇥"], "with a stance: filter the thread to the other side"],
         [["#"], "file into another thread (pick, ↵)"],
+        [["#pin"], "pin it there once sent (#pin 2w, #pin always)"],
         [["⌘T"], "find any thread to file into"],
       ],
     ],
     [
       "Window",
       [
-        [[":pin", ":unpin"], ""],
+        [[":dock", ":float"], ""],
         [[":side left|right"], ""],
         [[":width 300"], ""],
       ],

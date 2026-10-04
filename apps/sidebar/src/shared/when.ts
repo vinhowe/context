@@ -129,6 +129,29 @@ export function parseDefer(arg: string, today: string): { opens: string; reason:
   return { opens: parsed.day, reason: words.slice(parsed.used).join(" ") };
 }
 
+/** A pin's term when none is given. */
+const DEFAULT_TERM = "1w";
+
+/** :pin's line: how long (a week if nothing's said), until a day, or always → the day the term
+ *  ends (null: always). */
+export function parseTerm(arg: string, today: string): { until: string | null } | { error: string } {
+  const words = (arg.trim() || DEFAULT_TERM).toLowerCase().split(/\s+/);
+  if (words.length === 1 && (words[0] === "always" || words[0] === "forever")) return { until: null };
+  const parsed = parseDay(words, today);
+  if (parsed?.used !== words.length) return { error: "How long? 1w, 10d, oct 31, or always" };
+  if (parsed.day <= today) return { error: "Pin it until a day after today (or always)" };
+  return { until: parsed.day };
+}
+
+/** The line P starts from: a pin's term as it can be typed back ("oct 11", "always"); for one
+ *  that's new or due, the default. */
+export function termLine(until: string | null | undefined, today: string): string {
+  if (until === null) return "always";
+  if (!until || until <= today) return DEFAULT_TERM;
+  const d = dayStart(until);
+  return `${MONTHS[d.getMonth()] ?? ""} ${String(d.getDate())}`;
+}
+
 /** A day in a few letters, relative to today: today, tomorrow, yesterday, Tue (within a week
  *  either way), Oct 20 (with the year if it isn't this one). */
 export function dayName(day: string, today: string): string {

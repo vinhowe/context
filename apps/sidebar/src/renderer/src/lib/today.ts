@@ -1,9 +1,11 @@
 // What Today shows for any day, worked out from the model: the day's lists (each entry once,
 // earlier sections winning), the sections the rows go in, and how each row about the day reads.
 // A day gone by is a record (its plan with outcomes, and what else got time); today and later
-// days are plans in the making, followed by everything else.
+// days are plans in the making, followed by everything else. Today also asks after the pins
+// that are due.
 import { aimText } from "$shared/aim";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
+import { pinsDue, type Pin } from "$shared/pins";
 import {
   carryOver,
   planFor,
@@ -15,6 +17,7 @@ import {
 } from "$shared/plan";
 import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
 import type { Section, TopSection } from "./outline";
+import { pinSection } from "./pinview";
 import { alsoRow, carriedRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
@@ -29,12 +32,25 @@ export const kindOf = (day: string, today: string): DayKind =>
   day < today ? "past" : day > today ? "future" : "today";
 
 /** The day's lists. Carried over only on today; Also not on later days; Suggested not on days
- *  gone by. */
+ *  gone by; pins that are due, only today. */
 export interface DayParts {
   carried: Carried[];
   plan: DayItem[];
   also: Also[];
   suggested: Suggestion[];
+  pins: Pin[];
+}
+
+/** Each entry once, earlier lists winning: the items not shown yet (`taken` then has them too).
+ *  So an entry pinned in two threads shows once. */
+function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
+  const out: T[] = [];
+  for (const i of items) {
+    if (taken.has(i.entry)) continue;
+    taken.add(i.entry);
+    out.push(i);
+  }
+  return out;
 }
 
 export function dayParts(m: Model, { day, today, now }: DayAt): DayParts {
@@ -42,10 +58,10 @@ export function dayParts(m: Model, { day, today, now }: DayAt): DayParts {
   const carried = kind === "today" ? carryOver(m, day) : [];
   const plan = planFor(m, day);
   const taken = new Set([...carried, ...plan].map((i) => i.entry));
-  const also = kind === "future" ? [] : alsoOn(m, day, now).filter((a) => !taken.has(a.entry));
-  for (const a of also) taken.add(a.entry);
-  const suggested = kind === "past" ? [] : suggestions(m, day).filter((s) => !taken.has(s.entry));
-  return { carried, plan, also, suggested };
+  const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
+  const suggested = kind === "past" ? [] : once(suggestions(m, day), taken);
+  const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
+  return { carried, plan, also, suggested, pins };
 }
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
@@ -57,10 +73,11 @@ interface Top {
   waiting: Partial<Record<Section, number>>;
 }
 
-/** The day's sections; on today and later days, then the unfinished `threads` and the entries in
- *  no thread, less what's shown above and what's waiting for a later day. */
+/** The day's sections; on today and later days, then (today) the pins that are due, the
+ *  unfinished `threads` and the entries in no thread, less what's shown above and what's waiting
+ *  for a later day. */
 export function topSections(m: Model, parts: DayParts, { day, today }: DayAt, threads: Entry[]): Top {
-  const { carried, plan, also, suggested } = parts;
+  const { carried, plan, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
     { section: "plan", entries: entriesOf(m, plan) },
@@ -68,11 +85,12 @@ export function topSections(m: Model, parts: DayParts, { day, today }: DayAt, th
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];
   if (kindOf(day, today) === "past") return { sections, waiting: {} };
-  const shown = new Set([...carried, ...plan, ...also, ...suggested].map((i) => i.entry));
+  const shown = new Set([...carried, ...plan, ...also, ...suggested, ...pins].map((i) => i.entry));
   const later = (e: Entry) => waitingUntil(m, e.id, day) !== undefined;
   const rest = threads.filter((e) => !shown.has(e.id));
   const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
   sections.push(
+    pinSection(m, "pins", pins),
     { section: "threads", entries: rest.filter((e) => !later(e)) },
     { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
   );

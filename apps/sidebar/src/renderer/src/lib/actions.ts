@@ -3,6 +3,7 @@ import { newId } from "$shared/ids";
 import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
 import { perform } from "./history";
+import { pinOnSend } from "./pinning";
 
 /** A new thread, opened as a pursuit. `parent`: filed inside that thread. `focus`: you're going
  *  there, so it records that you're in it (with tracking off, nothing is recorded). */
@@ -32,13 +33,20 @@ export function focusThread(thread: Id): Promise<string[]> {
   return store.append([{ type: "focus", data: { thread } }]);
 }
 
-/** A new entry filed into each destination; stance applies to the first (the thread you're in). */
-export async function addEntry(text: string, dests: Id[], stance: Stance | null): Promise<Id> {
+/** A new entry filed into each destination; stance applies to the first (the thread you're in),
+ *  and so does a pin (#pin), in the same batch. */
+export async function addEntry(
+  text: string,
+  dests: Id[],
+  stance: Stance | null,
+  pin?: { until: string | null },
+): Promise<Id> {
   const entry = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry, text } }];
   dests.forEach((thread, i) =>
     drafts.push({ type: "file", data: { entry, thread, ...(i === 0 && stance ? { stance } : {}) } }),
   );
+  if (pin && dests[0]) drafts.push(pinOnSend(entry, dests[0], pin.until));
   await perform("new entry", drafts);
   return entry;
 }

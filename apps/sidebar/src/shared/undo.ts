@@ -80,11 +80,21 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     const item = model.plans.item(data.day, data.entry);
     return item ? [{ type: "mark", data: { ...data, outcome: item.outcome ?? null } }] : [];
   },
+  pin: ({ data }, { model, isNew }) =>
+    isNew(data.entry) || isNew(data.thread) ? [] : pinAsWas(model, data.entry, data.thread),
+  unpin: ({ data }, { model }) =>
+    model.pins.get(data.thread, data.entry) ? pinAsWas(model, data.entry, data.thread) : [],
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []
       : [{ type: "schedule", data: { entry: data.entry, opens: model.plans.waiting.get(data.entry) ?? null } }],
 };
+
+/** What puts a pin back as it is now (not pinned: unpin). */
+function pinAsWas(model: Model, entry: Id, thread: Id): Draft[] {
+  const p = model.pins.get(thread, entry);
+  return [p ? { type: "pin", data: { entry, thread, until: p.until } } : { type: "unpin", data: { entry, thread } }];
+}
 
 /** What puts an entry's choice for a day back as it is now (no choice: uncommit). */
 function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {

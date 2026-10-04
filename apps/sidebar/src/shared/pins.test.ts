@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { Model, type Draft } from "./model";
+import { isDue, pinOf, pinsAll, pinsDue } from "./pins";
+import { inverseOf } from "./undo";
+import { newId } from "./ids";
+
+let clock = Date.parse("2026-10-04T15:00:00Z");
+function apply(m: Model, ...drafts: Draft[]): void {
+  for (const d of drafts) {
+    clock += 1000;
+    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+  }
+}
+const TODAY = "2026-10-04";
+const pin = (entry: string, until: string | null, thread = "T"): Draft => ({
+  type: "pin",
+  data: { entry, thread, until },
+});
+
+/** A thread T with entries a and b filed in it. */
+function thread(): Model {
+  const m = new Model();
+  apply(
+    m,
+    { type: "create", data: { entry: "T", text: "Research" } },
+    ...["a", "b"].flatMap((e): Draft[] => [
+      { type: "create", data: { entry: e, text: e } },
+      { type: "file", data: { entry: e, thread: "T" } },
+    ]),
+  );
+  return m;
+}
+
+describe("pins", () => {
+  it("hold an entry as filed in a thread, until a day or always; pinning again changes the term", () => {
+    const m = thread();
+    apply(m, pin("a", "2026-10-11"), pin("b", null));
+    expect(pinsAll(m).map((p) => [p.entry, p.until])).toEqual([
+      ["b", null],
+      ["a", "2026-10-11"],
+    ]);
+    apply(m, pin("a", "2026-10-18"));
+    expect(pinOf(m, "a", "T")?.until).toBe("2026-10-18");
+    apply(m, { type: "unpin", data: { entry: "a", thread: "T" } });
+    expect(pinOf(m, "a", "T")).toBeUndefined();
+  });
+
+  it("are due from the end of their term, and stay pinned until you say otherwise", () => {
+    const m = thread();
+    apply(m, pin("a", "2026-10-04"), pin("b", "2026-10-05"));
+    expect(pinsDue(m, TODAY).map((p) => p.entry)).toEqual(["a"]);
+    expect(pinsDue(m, "2026-10-30").map((p) => p.entry)).toEqual(["a", "b"]);
+    expect(pinsAll(m)).toHaveLength(2);
+    expect(isDue({ entry: "x", thread: "T", until: null, since: "" }, "2099-01-01")).toBe(false);
+  });
+
+  it("don't ask once the thread is finished", () => {
+    const m = thread();
+    apply(m, pin("a", "2026-10-01"), { type: "resolve", data: { entry: "T", outcome: "done" } });
+    expect(pinsDue(m, TODAY)).toEqual([]);
+    expect(pinsAll(m)).toHaveLength(1);
+  });
+
+  it("hold only while the entry is filed there: unfiling hides the pin, undoing brings it back", () => {
+    const m = thread();
+    apply(m, pin("a", null));
+    const unfile: Draft[] = [{ type: "unfile", data: { entry: "a", thread: "T" } }];
+    const back = inverseOf(unfile, m);
+    apply(m, ...unfile);
+    expect(pinsAll(m)).toEqual([]);
+    apply(m, ...(back ?? []));
+    expect(pinOf(m, "a", "T")?.until).toBeNull();
+  });
+
+  it("undo puts the term back, or the pin", () => {
+    const m = thread();
+    apply(m, pin("a", "2026-10-11"));
+    for (const change of [pin("a", null), { type: "unpin", data: { entry: "a", thread: "T" } } as Draft]) {
+      const back = inverseOf([change], m) ?? [];
+      apply(m, change, ...back);
+      expect(pinOf(m, "a", "T")?.until).toBe("2026-10-11");
+    }
+  });
+});

@@ -61,6 +61,15 @@ export interface EventData {
   mark: { entry: Id; day: string; outcome: DayOutcome | null };
   /** Out of the way until `opens` (a day), when it's suggested again; null: no longer waiting. */
   schedule: { entry: Id; opens: string | null };
+
+  // ---- pins. An entry, as filed in a thread, held up as part of what that thread means to you
+  // now. Pins ask to be looked at again rather than lasting by default: at the end of their term
+  // they're due (still pinned) until renewed, rewritten and renewed, or unpinned.
+
+  /** Pinned in that thread until `until` (a day), then due; null: always. Pinning again renews
+   *  it or changes the term. */
+  pin: { entry: Id; thread: Id; until: string | null };
+  unpin: { entry: Id; thread: Id };
 }
 
 export type DayOutcome = "done" | "skipped";

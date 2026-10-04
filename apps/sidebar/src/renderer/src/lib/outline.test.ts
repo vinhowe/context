@@ -5,11 +5,13 @@ import {
   buildLayout,
   buildRootLayout,
   buildRows,
+  closedUnder,
   keepTop,
   nearestShown,
   rootDayBreak,
   rootTimeBreak,
   type Section,
+  type TopSection,
 } from "./outline";
 
 /** Entries written at the given times. */
@@ -211,5 +213,46 @@ describe("A filtered thread", () => {
     expect(nearestShown(all, without("b"), "t/b")).toBe("t/s/x");
     expect(nearestShown(all, [], "t/b")).toBeNull();
     expect(nearestShown(all, without("s"), "t/gone")).toBeNull();
+  });
+});
+
+describe("Pins in the outline", () => {
+  const m = model("a", "b", "t", "u");
+  const get = (id: string): Entry => m.get(id)!;
+  /** A section of pins: [entry, the thread it's pinned in]. */
+  const pinned = (section: Section, ...pins: [string, string][]): TopSection => ({
+    section,
+    entries: pins.map(([e]) => get(e)),
+    threads: pins.map(([, t]) => t),
+  });
+  const loose: TopSection = { section: "unfiled", entries: [get("b")] };
+
+  it("shows a pin as filed in its thread; in the pins view, its key says which thread", () => {
+    const today = buildRows(m, undefined, [pinned("pins", ["a", "t"]), loose], []);
+    expect(today.map((r) => [r.key, r.context])).toEqual([
+      ["/a", "t"],
+      ["/b", null],
+    ]);
+    const all = buildRows(m, undefined, [pinned("due", ["a", "t"]), pinned("stance5", ["a", "u"])], []);
+    expect(all.map((r) => [r.key, r.context])).toEqual([
+      ["t/a", "t"],
+      ["u/a", "u"],
+    ]);
+    expect([...buildRootLayout(all, {}).before.values()].map((ms) => ms.map((x) => x.key))).toEqual([
+      ["heading:due"],
+      ["heading:stance5"],
+    ]);
+  });
+
+  it("arrives on a pin that's due, and in the pins view on its first row", () => {
+    expect(arrivalKey(buildRows(m, undefined, [pinned("pins", ["a", "t"]), loose], []))).toBe("/a");
+    expect(
+      arrivalKey(buildRows(m, undefined, [pinned("stance3", ["a", "t"]), pinned("nostance", ["b", "t"])], [])),
+    ).toBe("t/a");
+  });
+
+  it("zM closes what's open under the rows on screen, and nothing else", () => {
+    const rows = buildRows(m, undefined, [pinned("stance3", ["a", "t"])], []);
+    expect(closedUnder(rows, ["t/a", "t/a/x", "/a", "u/a"])).toEqual(["/a", "u/a"]);
   });
 });

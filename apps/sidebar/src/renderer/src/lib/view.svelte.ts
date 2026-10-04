@@ -3,13 +3,14 @@
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
 // Tracking itself is a fact in the log, so it's the same on every device. At the top is Today,
 // for any day ([ and ] move between them): the day's plan, then everything else (today.ts says
-// what goes where).
+// what goes where). ' shows every pin, over wherever you are, and ' again goes back there.
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/plan";
 import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
+import { pinGroups } from "./pinview";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
 import { dayParts, kindOf, rowPlansOf, topSections, type DayAt } from "./today";
@@ -24,6 +25,8 @@ const spentOn = (m: Model, item: DayItem, today: string): number =>
 class View {
   /** The thread on screen (null: Today). */
   id = $state<Id | null>(null);
+  /** The pins view is on screen, over the thread or day you were looking at. */
+  pins = $state(false);
   tracking = $derived.by(() => {
     track(store.rev);
     return store.model.tracking;
@@ -33,10 +36,10 @@ class View {
     track(store.rev);
     return store.model.current;
   });
-  /** The thread you're looking at. */
+  /** The thread you're looking at (none in the pins view: it's at the top, like Today). */
   current = $derived.by(() => {
     track(store.rev);
-    const e = store.model.get(this.id);
+    const e = this.pins ? undefined : store.model.get(this.id);
     return e && !e.deleted ? e : undefined;
   });
   unfiledCount = $derived.by(() => {
@@ -79,8 +82,9 @@ class View {
   today = $derived(dayOf(ui.now));
   /** The day [ and ] moved to (null: today, so it follows the clock). */
   looking = $state<string | null>(null);
-  /** The day on screen at Today, and what kind of day it is. */
-  date = $derived(this.looking ?? this.today);
+  /** The day on screen at Today, and what kind of day it is (in the pins view, the keys act on
+   *  today). */
+  date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
   /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
@@ -93,6 +97,11 @@ class View {
   top = $derived.by(() => {
     track(store.rev);
     return topSections(store.model, this.day, this.at, this.topThreads);
+  });
+  /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
+  pinGroups = $derived.by(() => {
+    track(store.rev);
+    return this.pins ? pinGroups(store.model, this.today) : [];
   });
   /** How each row in the day's sections shows the day (limits and Also fill with the clock). */
   rowPlans = $derived.by(() => {
@@ -178,21 +187,38 @@ async function goTo(id: Id | null): Promise<void> {
 }
 
 export function switchTo(id: Id): void {
+  void goInto(id);
+}
+
+/** switchTo, done once you're there (from the pins view too). */
+export async function goInto(id: Id): Promise<void> {
+  view.pins = false;
   if (id === view.current?.id) return;
   visited.push(view.current?.id ?? null);
-  void goTo(id);
+  await goTo(id);
 }
 
 /** A thread made from the finder or the command line (inside `parent`, if given): go to it, by
  *  the same rules. */
 export async function createAndGo(name: string, parent?: Id): Promise<void> {
+  view.pins = false;
   visited.push(view.current?.id ?? null);
   const id = await act.newThread(name, { parent, focus: view.tracking });
   if (!view.tracking) view.id = id;
 }
 
-/** q: to Today, the day it is (with tracking on, that also means you're in no thread). */
+/** ': every pin, from every thread; ' again (or q, -) goes back to where you were. */
+export function togglePins(): void {
+  view.pins = !view.pins;
+}
+
+/** q: to Today, the day it is (with tracking on, that also means you're in no thread). From the
+ *  pins view, back to where you were. */
 export async function leave(): Promise<void> {
+  if (view.pins) {
+    togglePins();
+    return;
+  }
   const c = view.current;
   const away = view.looking;
   view.looking = null;
@@ -210,7 +236,7 @@ export async function leave(): Promise<void> {
 /** [ and ]: at Today, the day before or after the one on screen. Back at today, nothing to say:
  *  it's where q goes. */
 export function shiftDay(n: number): void {
-  if (view.current) return;
+  if (view.current || view.pins) return;
   const day = addDays(view.date, n);
   view.looking = day === view.today ? null : day;
   if (view.looking) flash(`${dateOf(day, view.today)}, [[q]] back to today`);
@@ -243,8 +269,13 @@ function stale(id: Id): boolean {
   return id === view.current?.id || !e || !!e.deleted;
 }
 
-/** -: back to where you were before (repeat to keep going back). With nothing left: Today. */
+/** -: back to where you were before (repeat to keep going back). With nothing left: Today. From
+ *  the pins view, back to where you were. */
 export async function back(): Promise<void> {
+  if (view.pins) {
+    togglePins();
+    return;
+  }
   let prev: Id | null | undefined;
   do {
     prev = visited.pop();

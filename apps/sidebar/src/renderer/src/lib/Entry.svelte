@@ -2,13 +2,17 @@
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
   // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. At
   // Today, a row about the day also shows how it's going: a circle (not for Also: nothing was
-  // planned), details on the right, and under the title the day's aim and what was written.
+  // planned), details on the right, and under the title the day's aim and what was written. A
+  // pin in the thread it's shown under has a pin (amber when due); a pin's own row (Pins due,
+  // the pins view) names its thread and says its term on the right.
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
+  import { isDue, pinOf } from "$shared/pins";
+  import { dayName } from "$shared/when";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
-  import type { RowPlan } from "./plantext";
+  import type { Detail, RowPlan } from "./plantext";
   import { ago, stamp } from "./time";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
@@ -19,6 +23,7 @@
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
+  import Pin from "@lucide/svelte/icons/pin";
   import DayLines from "./DayLines.svelte";
   import Keys from "./Keys.svelte";
 
@@ -30,6 +35,8 @@
     threadRow = false,
     expanded = false,
     plan,
+    term,
+    today,
     selected,
     timed = false,
     focused,
@@ -48,6 +55,10 @@
     expanded?: boolean;
     /** At Today, in the day's sections: how it's going. */
     plan?: RowPlan;
+    /** A pin's own row: its term (the thread it's pinned in is `context`). */
+    term?: Detail;
+    /** The day it is (a pin is due from the end of its term). */
+    today: string;
     selected: boolean;
     /** Its time is shown just above it (it starts a sitting), so it needn't say it again. */
     timed?: boolean;
@@ -81,6 +92,20 @@
       .filter((t) => t !== context)
       .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
+  /** Pinned in the thread it's shown under: until when, in words, and whether it's due. */
+  const pinned = $derived.by(() => {
+    track(rev);
+    const p = context ? pinOf(store.model, entry.id, context) : undefined;
+    if (!p) return null;
+    const due = isDue(p, today);
+    const until = p.until === null ? "always" : `${due ? "due" : "until"} ${dayName(p.until, today)}`;
+    return { due, title: `Pinned here, ${until}` };
+  });
+  /** A pin's own row names its thread. */
+  const pinThread = $derived.by(() => {
+    track(rev);
+    return term && context ? { id: context, title: titleOf(store.model.get(context)) } : null;
+  });
   const meta = $derived.by(() => {
     track(rev);
     return {
@@ -96,7 +121,9 @@
   });
 
   const tint = $derived(selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
-  const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited);
+  const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread);
+  /** At the right: how the day's going, or a pin's term. */
+  const side = $derived(plan?.details ?? (term ? [term] : []));
   const done = $derived(plan?.outcome === "done");
   const PlanIcon = $derived(done ? CircleCheck : plan?.outcome === "skipped" ? CircleSlash : Circle);
   const titleTone = $derived(
@@ -136,8 +163,8 @@
   }
 </script>
 
-{#snippet planDetails(p: RowPlan)}
-  {#each p.details as d, i (i)}
+{#snippet details(list: Detail[])}
+  {#each list as d, i (i)}
     <span class="text-[0.625rem] {d.warn ? 'text-amber-600 dark:text-amber-400' : ''}" title={d.title}>{d.text}</span>
   {/each}
 {/snippet}
@@ -200,9 +227,9 @@
           }}>{meta.title}</button
         >
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          >{#if plan}{@render planDetails(plan)}{/if}<span class="rounded-sm bg-muted px-1" title="entries"
-            >{meta.count}</span
-          ><span title="last activity">{ago(meta.activeAt)}</span></span
+          >{@render details(side)}<span class="rounded-sm bg-muted px-1" title="entries">{meta.count}</span><span
+            title="last activity">{ago(meta.activeAt)}</span
+          ></span
         >
       </div>
     {:else if editor}
@@ -227,8 +254,24 @@
     {/each}
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+        {#if pinThread}
+          {@const t = pinThread}
+          <button
+            class="max-w-40 truncate rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
+            title="Pinned in {t.title}"
+            onclick={(e) => {
+              e.stopPropagation();
+              onjump(t.id);
+            }}>{t.title}</button
+          >
+        {/if}
         {#if stance}
           <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+        {/if}
+        {#if pinned}
+          <span title={pinned.title}
+            ><Pin class="size-3 {pinned.due ? 'text-amber-600 dark:text-amber-400' : ''}" /></span
+          >
         {/if}
         {#each alsoIn as t (t.id)}
           <Badge
@@ -245,10 +288,8 @@
       </div>
     {/if}
   </div>
-  {#if plan?.details.length && !threadRow}
-    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-      >{@render planDetails(plan)}</span
-    >
+  {#if side.length && !threadRow}
+    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">{@render details(side)}</span>
   {:else if !threadRow && !editor && !timed}
     <!-- When it was written, on the selected row (or under the mouse), over the end of its first
          line. Opaque, in the row's own color, so the text runs under it. -->

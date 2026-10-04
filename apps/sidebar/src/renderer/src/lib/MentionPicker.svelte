@@ -4,6 +4,7 @@
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
   import Gauge from "@lucide/svelte/icons/gauge";
+  import Pin from "@lucide/svelte/icons/pin";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
 </script>
@@ -26,6 +27,9 @@
         {#if item.kind === "stance"}
           <Gauge class="size-3 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{item.current ? "Clear stance" : `Stance ${item.value}`}</span>
+        {:else if item.kind === "pin"}
+          <Pin class="size-3 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{item.label}</span>
         {:else if item.kind === "create"}
           <Plus class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">New thread “{item.name}”</span>

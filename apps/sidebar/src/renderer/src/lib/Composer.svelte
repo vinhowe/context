@@ -1,7 +1,7 @@
 <script lang="ts">
   // The entry box: CodeMirror with vim, where new entries are written. Below it, where the entry
-  // will go and its stance; above it, the # picker while one is open, else with a stance, what
-  // the other self said in the thread (⇥ filters the thread to that).
+  // will go, its stance and its pin; above it, the # picker while one is open, else with a
+  // stance, what the other self said in the thread (⇥ filters the thread to that).
   import { onDestroy, onMount } from "svelte";
   import { titleOf, type Stance } from "$shared/model";
   import { compose, removeDest, submitComposer } from "./compose.svelte";
@@ -129,6 +129,13 @@
         ]}"
         title="Clear stance"
         onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
+      >
+    {/if}
+    {#if compose.pin !== null && compose.dests.length}
+      <button
+        class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
+        title="Don't pin it"
+        onclick={() => (compose.pin = null)}>pin {compose.pin}<X class="size-3 opacity-60" /></button
       >
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}

@@ -17,8 +17,9 @@ type Overlay =
   | ({ kind: "switcher"; back: "root" | "composer" } & Switch)
   | { kind: "cycle"; index: number }
   | { kind: "help" }
-  /** The : command line; c and > open it with a line to edit, for the entry they were pressed on. */
-  | { kind: "command"; text?: string; entry?: Id }
+  /** The : command line; c, >, X and P open it with a line to edit, for the entry they were
+   *  pressed on (P: as filed in the thread it's shown under). */
+  | { kind: "command"; text?: string; entry?: Id; thread?: Id }
   /** The / line, on a thread's filter. */
   | { kind: "filter"; thread: Id };
 
@@ -88,7 +89,7 @@ export function escape(): void {
   else flash("[[⇧Esc]] to go back to your app");
 }
 
-/** Pin, hide, side, width: main applies it and answers with where things stand. */
+/** Dock, hide, side, width: main applies it and answers with where things stand. */
 export async function setLayout(change: LayoutChange): Promise<void> {
   ui.status = await window.sidebar.setLayout(change);
 }

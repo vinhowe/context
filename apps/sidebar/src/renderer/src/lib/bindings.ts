@@ -17,9 +17,10 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
+import { startPin } from "./pinkeys";
 import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
-import { alternate, back, goUp, leave, recordFocus, shiftDay, toggleTracking } from "./view.svelte";
+import { alternate, back, goUp, leave, recordFocus, shiftDay, togglePins, toggleTracking } from "./view.svelte";
 
 const stanceKeys = Object.fromEntries(
   ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), () => setSelectedStance(n)]),
@@ -80,6 +81,8 @@ const BINDINGS: Bindings = {
   x: () => void toggleDoneSelected(),
   X: startDone,
   ">": startDefer,
+  P: startPin,
+  "'": togglePins,
   "[": () => shiftDay(-1),
   "]": () => shiftDay(1),
   ":": () => (ui.overlay = { kind: "command" }),
