@@ -1,10 +1,10 @@
 // More of the script, after mention.ts (drive.ts loads this last): Today's threads. Recent, by
 // attention, each row with a dot for each area it's in; By area, by structure: an area's fold
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
-// so each of its threads is one, and quiet areas sit behind one line. Then a dot's click, gd from
-// a mirror, zR and zM, and weeks later, Recent topped up to five. New steps go at the end of
-// this file; how actions are written is in script.ts.
-import { emit, k, remote, row, S } from "./script.ts";
+// so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
+// in both. Then a dot's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
+// five. New steps go at the end of this file; how actions are written is in script.ts.
+import { emit, k, remote, rowBelow, S, scrollFor } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
 const SUMMER = Date.parse("2026-06-01T16:00:00.000Z");
@@ -61,18 +61,30 @@ S(
 );
 
 // ---- An area's fold: the threads inside it; one in two places says where else
-S("l on Home: Garden, and Taxes, also in Work", row("Home"), k("l"));
-S("l on Work: Taxes again, also in Home", row("Work"), k("l"));
+S("l on Home: Garden, and Taxes, also in Work", rowBelow("Home"), k("l"));
+S("l on Work: Taxes again, also in Home", rowBelow("Work"), k("l"));
 S("j, l: Receipts inside Taxes", k("j", "l"));
 S("gd on Taxes (a mirror): into Work, the thread it's shown under", k("g", "d"));
 
+// ---- An area that's recent too: in Recent, and still in By area (the structure stays whole)
+S(
+  "q: Work, just been in, in Recent (folded); and in By area as it was, its fold still open",
+  k("q"),
+  ...scrollFor(`document.querySelector('[data-row="areas/work"]')`),
+);
+
 // ---- A loop: each of its threads is at the top, and never opens inside itself
-S("q: Chicken and Egg at the top, each also in the other", k("q"));
-S("l on Chicken: Egg; j l: Chicken in it, which stays folded", row("Chicken"), k("l", "j", "l", "j", "l"));
+S(
+  "Chicken and Egg both areas, each also in the other; l on Chicken: Egg; j l: Chicken, which stays folded",
+  rowBelow("Chicken"),
+  k("l", "j", "l", "j", "l"),
+);
 S("zM: every fold closed", k("z", "M"));
 
 // ---- Quiet areas: one line, opened like a fold
-S("clicking the quiet line: it opens", { click: "[data-entry='quiet'] button" });
+S("clicking the quiet line: it opens", ...scrollFor(`document.querySelector("[data-entry='quiet']")`), {
+  click: "[data-entry='quiet'] button",
+});
 S("l: steps in, onto the first", k("l"));
 S("h: back to the line; h again: folded", k("h"), k("h"));
 S("↵ on it: open again", k("Enter"));
@@ -80,12 +92,13 @@ S("zR: every fold at Today open; zM: all closed", k("z", "R"));
 S("zM", k("z", "M"));
 
 // ---- A dot's click: into its area
-S("clicking Receipts' Work dot: into Work", { click: "button[aria-label='Into Work']" });
+S("clicking Receipts' Work dot: into Work", ...scrollFor(`document.querySelector("button[aria-label='Into Work']")`), {
+  click: "button[aria-label='Into Work']",
+});
 
 /** The clock `n` weeks on, a week at a time (one jump much past three weeks falls short). */
 const weeks = (n: number) => Array.from({ length: n }, () => ({ clock: 7 * 24 * 60 * 60_000 }));
 
 // ---- Ten weeks on: nothing in the last week, so Recent keeps the five most recently active, and
-// every area is quiet. (Past the quiet line's 60 days, too: the dot of an area made during the run
-// has a color from an id made at random, so it mustn't be on screen.)
+// every area is quiet.
 S("q, and ten weeks later: Recent topped up to five, every area quiet", k("q"), ...weeks(10));

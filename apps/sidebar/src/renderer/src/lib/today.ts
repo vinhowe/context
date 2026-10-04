@@ -77,13 +77,12 @@ interface Top {
   waiting: Partial<Record<Section, number>>;
 }
 
-/** The unfinished threads not shown above nor waiting: Recent, by attention; then the areas not
- *  in it, by the latest activity within them, the quiet ones (none for QUIET_DAYS) behind one
- *  line. Threads inside an area show in its fold, wherever else they show. */
+/** Recent, by attention, of the unfinished `threads` not shown above nor waiting; then By area,
+ *  the structure, whole: every area, whatever shows above it too, by the latest activity within
+ *  it, the quiet ones (none for QUIET_DAYS) behind one line. */
 function threadSections(threads: readonly Entry[], areas: Areas, now: number): TopSection[] {
   const recent = recentOf(threads, areas.activity, now);
-  const left = new Set(threads.filter((t) => !recent.includes(t)).map((t) => t.id));
-  const tops = areas.tops.filter((t) => left.has(t.id));
+  const tops = areas.tops;
   const since = daysBefore(now, QUIET_DAYS);
   const quiet = (t: Entry): boolean => areas.within(t.id) < since;
   return [
@@ -94,7 +93,7 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
 
 /** The day's sections; on today and later days, then (today) the pins that are due, the
  *  unfinished threads (in Recent and By area, from `areas`) and the entries in no thread, less
- *  what's shown above and what's waiting for a later day. */
+ *  what's shown above and what's waiting for a later day (By area aside: it's every area). */
 export function topSections(m: Model, parts: DayParts, at: DayAt, areas: Areas): Top {
   const { day, today, now } = at;
   const { carried, plan, also, suggested, pins } = parts;

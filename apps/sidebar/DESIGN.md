@@ -85,10 +85,11 @@ The original brief asked for:
     edited in, planned, pinned), 5 to 15 of them, each with a colored dot per *area* it sits in
     (an area is a thread filed in no other; a loop nothing else holds counts as one). Two dots
     on a row is a bridge between areas, visible at a glance.
-  - **By area**, by structure: the areas as folds, opening onto their sub-threads; a thread in
-    several areas appears under each, as a *mirror* ("also in X"). Areas untouched for 60 days
-    fold into one "N quiet threads" line. All of it is derived from filings, visits, edits,
-    plans and pins (`recency.ts`, `areas.ts`); nothing new is recorded.
+  - **By area**, by structure: every area as a fold (whatever shows above it too), opening onto
+    their sub-threads; a thread in several areas appears under each, as a *mirror* ("also in
+    X"). Areas untouched for 60 days fold into one "N quiet threads" line. All of it is derived
+    from filings, visits, edits, plans and pins (`recency.ts`, `areas.ts`); nothing new is
+    recorded.
   Entries filed nowhere follow, as "No thread".
 
 ### Stance (1–5)
@@ -151,8 +152,9 @@ The original brief asked for:
   off until a day, with the reason written into it as an entry. Carry-over asks for each
   unsettled commitment of the last week to be settled once (done, moved or skipped); after a
   week it lapses quietly.
-- **Each entry shows in one place at most** in Today, and each suggestion says why it's there.
-  Things waiting for later days leave the Threads list, with a line saying how many.
+- **Each entry shows in one place at most** in Today (By area aside: it's the whole structure),
+  and each suggestion says why it's there. Things waiting for later days leave Recent,
+  with a line saying how many.
 - **What was meant, and what happened.** A commitment can have an *aim*: the words after `c`'s
   details ("45m outline the first three sections") become an ordinary entry in the thread, and
   the commit points at it. Nothing about the entry is special; editing it edits the aim. What

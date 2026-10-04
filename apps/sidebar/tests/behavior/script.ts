@@ -35,14 +35,23 @@ export const remote = (id: string, type: string, at: string, data: unknown): Act
 
 /** The top-level row titled `title` (a thread's name, or an entry's first line), as code that
  *  finds its element or throws. */
-const rowOf = (title: string): string =>
-  `([...document.querySelectorAll("main [data-row]")]
+const shownRow = (title: string): string =>
+  `[...document.querySelectorAll("main [data-row]")]
     .filter((r) => r.dataset.row.split("/").length === 2)
     .map((r) => r.querySelector("[data-entry]"))
-    .find((e) => e?.querySelector("button[title='Enter to go in'], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})
-    ?? (() => { throw new Error(${JSON.stringify(`no row “${title}”`)}); })())`;
+    .find((e) => e?.querySelector("button[title='Enter to go in'], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})`;
+const rowOf = (title: string): string =>
+  `((${shownRow(title)}) ?? (() => { throw new Error(${JSON.stringify(`no row “${title}”`)}); })())`;
 /** Select a row by its title, as a click does (the keyboard comes back to the outline). */
 export const row = (title: string): Action => js(`${rowOf(title)}.click()`);
+/** Scroll a long log from the top, a step at a time, until `found` (code) finds something: rows
+ *  far down aren't rendered until they're near view (each step is a frame, so they're drawn). */
+export const scrollFor = (found: string): Action[] => [
+  js(`document.querySelector("main").scrollTop = 0`),
+  ...Array.from({ length: 12 }, () => js(`(${found}) || (document.querySelector("main").scrollTop += 400)`)),
+];
+/** Select a row however far down the log it is, as row() does. */
+export const rowBelow = (title: string): Action[] => [...scrollFor(shownRow(title)), row(title)];
 /** A thread row's chevron: open or fold it in place. */
 export const chevron = (title: string): Action => js(`${rowOf(title)}.querySelector("button").click()`);
 /** Double-click a thread row's title: go into it. */

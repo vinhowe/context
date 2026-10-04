@@ -30,9 +30,10 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   names it, a click goes in). *By area* is by structure: an area is a thread in no other (or, where
   threads hold each other with nothing above them, each of that loop), and its fold holds the
   threads inside it, newest first; one filed in several shows under each, marked "also in …". Areas
-  with nothing in 60 days fold into one line, "N quiet threads". Each entry still shows once among
-  Today's rows, earlier sections winning. Anything put off until a later day is left out, and says
-  so (`2 waiting for later days`). A day starts at 4am. A limit on a commitment
+  with nothing in 60 days fold into one line, "N quiet threads". By area always lists every area, whatever
+  shows above it too (it's the whole structure); otherwise each entry shows once among Today's
+  rows, earlier sections winning. Anything put off until a later day is left out of Recent, and
+  says so (`2 waiting for later days`). A day starts at 4am. A limit on a commitment
   fills with time focused in the thread; past it, the mode line says so. A commitment's aim (what
   done means that day) is an ordinary entry in it, shown under the row with the latest thing
   written in it that day.

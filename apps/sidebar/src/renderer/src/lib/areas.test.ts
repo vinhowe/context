@@ -113,7 +113,7 @@ describe("Today's threads", () => {
   const said = (lines: Line[]) =>
     lines.map((l) => (isRow(l) ? `${l.key} ${l.section ?? ""}${l.mirror ? ` also ${l.mirror.join()}` : ""}` : l.key));
 
-  it("Recent first, with the areas each is in; then the areas not in it, each once", () => {
+  it("Recent first, with the areas each is in; then every area, in Recent or not, keyed apart", () => {
     const m = world();
     daysAgo(90);
     apply(m, ...threads("old1", "old2", "old3", "old4", "old5", "old6"));
@@ -122,8 +122,11 @@ describe("Today's threads", () => {
     expect(recent.length).toBe(RECENT_MIN);
     expect(recent[0]?.entry.id).toBe("Y");
     expect([...(recent[0]?.dots ?? [])].sort()).toEqual(["A", "B"]);
-    const areas = rows.filter((r) => r.section === "areas").map((r) => r.entry.id);
-    expect(areas.filter((id) => recent.some((r) => r.entry.id === id))).toEqual([]);
+    const areas = rows.filter((r) => r.section === "areas");
+    expect(areas.map((r) => r.entry.id).sort()).toEqual(["A", "B", "G", "L1", "L2"]);
+    expect(recent.map((r) => r.key)).toContain("/L2");
+    expect(areas.map((r) => r.key)).toContain("areas/L2");
+    expect(rows.some((r) => r.dots && r.section === "areas")).toBe(false);
   });
 
   it("an area's fold holds its threads, one in two places says where else; quiet areas sit behind a line", () => {
@@ -131,19 +134,18 @@ describe("Today's threads", () => {
     daysAgo(90);
     apply(m, ...threads("old1", "old2", "old3", "old4", "old5", "old6"));
     daysAgo(0);
-    // Into Today's Recent go five others, so A and B are left for By area.
     apply(m, ...["G", "L3", "L1", "L2", "Y"].map(focus));
-    const lines = said(rowsOf(m, ["/A", "/B", "/quiet"]));
-    expect(lines).toContain("/A/X areas also B");
-    expect(lines).toContain("/B/X areas also A");
-    expect(lines.slice(lines.indexOf("/quiet"))).toEqual([
-      "/quiet",
-      "/quiet/old6 areas",
-      "/quiet/old5 areas",
-      "/quiet/old4 areas",
-      "/quiet/old3 areas",
-      "/quiet/old2 areas",
-      "/quiet/old1 areas",
+    const lines = said(rowsOf(m, ["areas/A", "areas/B", "areas/quiet"]));
+    expect(lines).toContain("areas/A/X areas also B");
+    expect(lines).toContain("areas/B/X areas also A");
+    expect(lines.slice(lines.indexOf("areas/quiet"))).toEqual([
+      "areas/quiet",
+      "areas/quiet/old6 areas",
+      "areas/quiet/old5 areas",
+      "areas/quiet/old4 areas",
+      "areas/quiet/old3 areas",
+      "areas/quiet/old2 areas",
+      "areas/quiet/old1 areas",
     ]);
   });
 
@@ -151,12 +153,12 @@ describe("Today's threads", () => {
     const m = world();
     const a = areasIn(m, SAT);
     const top = [{ section: "areas" as const, entries: [m.get("L1")].filter((e) => !!e), areas: a }];
-    const lines = buildRows(m, undefined, top, ["/L1", "/L1/L2", "/L1/L2/L1"]).filter(isRow);
+    const lines = buildRows(m, undefined, top, ["areas/L1", "areas/L1/L2", "areas/L1/L2/L1"]).filter(isRow);
     expect(lines.map((r) => [r.key, r.expanded])).toEqual([
-      ["/L1", true],
-      ["/L1/L2", true],
-      ["/L1/L2/L1", false],
-      ["/L1/L3", false],
+      ["areas/L1", true],
+      ["areas/L1/L2", true],
+      ["areas/L1/L2/L1", false],
+      ["areas/L1/L3", false],
     ]);
   });
 });

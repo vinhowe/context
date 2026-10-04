@@ -10,15 +10,20 @@ function messageOf(err: unknown): string {
   return typeof message === "string" ? message : String(err);
 }
 
+/** Not a fault: the browser saying some size changes go to the next frame. A long log measures
+ *  its rows as they're drawn, and drawing the ones a measurement brings into view can do this. */
+const RESIZE_LOOP = "ResizeObserver loop completed with undelivered notifications.";
+
 // Uncaught problems go to the diagnostics log with their stacks (console errors are picked up too).
-window.addEventListener("error", (e) =>
+window.addEventListener("error", (e) => {
+  if (e.message === RESIZE_LOOP) return;
   window.sidebar.report({
     level: "error",
     message: e.message,
     stack: stackOf(e.error),
     where: `${e.filename.split("/").pop() ?? ""}:${e.lineno}`,
-  }),
-);
+  });
+});
 window.addEventListener("unhandledrejection", (e) => {
   window.sidebar.report({
     level: "error",

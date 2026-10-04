@@ -65,7 +65,7 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
   const parts = dayParts(m, at);
   const areas = areasIn(m, day);
   const top = topSections(m, parts, at, areas).sections;
-  const open = top.flatMap((s) => (s.section === "areas" ? s.entries.map((e) => `/${e.id}`) : []));
+  const open = top.flatMap((s) => (s.section === "areas" ? s.entries.map((e) => `areas/${e.id}`) : []));
   return [
     time("model.threads()", () => m.threads()),
     time("model.unfiled()", () => m.unfiled()),
@@ -81,7 +81,7 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
     time("pins: stripPins", () => stripPins(m, null, day)),
     time("pins: pinGroups", () => pinGroups(m, day)),
     time("outline: rows at Today", () => buildRows(m, undefined, top, [])),
-    time("outline: rows at Today, every area open", () => buildRows(m, undefined, top, [...open, "/quiet"])),
+    time("outline: rows at Today, every area open", () => buildRows(m, undefined, top, [...open, "areas/quiet"])),
   ];
 }
 

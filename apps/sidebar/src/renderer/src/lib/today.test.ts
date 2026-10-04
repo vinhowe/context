@@ -56,6 +56,7 @@ describe("any day", () => {
     expect(ids(top.sections)).toEqual([
       ["carried", ["A"]],
       ["recent", ["B", "C"]],
+      ["areas", ["A", "B", "C"]], // every area, whatever shows above
       ["unfiled", ["D"]],
     ]);
   });
@@ -88,6 +89,7 @@ describe("any day", () => {
       ["plan", ["B"]],
       ["suggested", ["C"]],
       ["recent", ["A"]],
+      ["areas", ["A", "B", "C"]], // C too, waiting: By area is every area
       ["unfiled", ["D"]],
     ]);
   });
@@ -105,6 +107,7 @@ describe("pins due", () => {
       ["plan", ["c1"]],
       ["pins", ["p1"]],
       ["recent", ["C", "B"]],
+      ["areas", ["A", "C", "B"]],
       ["unfiled", ["D"]],
     ]);
     expect(top.sections.find((s) => s.section === "pins")?.threads).toEqual(["C"]);

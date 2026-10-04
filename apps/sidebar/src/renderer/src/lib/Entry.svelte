@@ -70,7 +70,7 @@
     term?: Detail;
     /** It names its thread (a filter's row, from elsewhere than the thread on screen). */
     named?: boolean;
-    /** At Today, the areas it's in (an area's own row: itself), and where else it's filed. */
+    /** At Today, the areas it's in (Recent), and where else it's filed (By area). */
     dots?: readonly Id[];
     mirror?: readonly Id[];
     /** The day it is (a pin is due from the end of its term). */
@@ -245,7 +245,7 @@
           >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
         >
         {#if plan && !plan.unplanned}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
-        {#if dots.length}<AreaDots areas={dots} self={entry.id} {rev} {onjump} />{/if}
+        {#if dots.length}<AreaDots areas={dots} {rev} {onjump} />{/if}
         <button
           class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
           title="Enter to go in"

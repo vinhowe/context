@@ -1,9 +1,10 @@
 // The log as an outline, worked out from the model: rows, focus marks and where headings go.
 // Rows are the view's entries, with any opened folds' contents inlined beneath them. A row's
 // key is its path of ids, so the same thread can be open in two places independently (and a
-// row at Today keeps its key when it moves from one section to another). At Today, By area's
-// folds hold the threads inside an area instead (areas.ts), and its quiet areas sit behind one
-// line that opens like a fold.
+// row at Today keeps its key when it moves from one section to another). At Today, By area is
+// the structure, whole: every area, whatever shows above it too, keyed apart (`areas/…`); its
+// folds hold the threads inside an area (areas.ts), and its quiet areas sit behind one line that
+// opens like a fold.
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
@@ -96,7 +97,7 @@ export interface Row {
   section: Section | null;
   /** An open fold showing only its newest entries: how many earlier ones it leaves out. */
   earlier?: number;
-  /** Areas, by their dots: on a Recent row, the areas it's inside; on an area's own row, itself. */
+  /** On a Recent row, the areas it's inside, as dots. */
   dots?: readonly Id[];
   /** In By area, the other threads it's in (it shows under each of them too). */
   mirror?: readonly Id[];
@@ -145,8 +146,10 @@ const SITTING_GAP = 30 * 60_000;
  *  still going). */
 const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
-/** The quiet line's key (a top-level key that's no entry's). */
-const QUIET = "/quiet";
+/** By area's rows are keyed under this (an entry can show above as well), and the quiet line is
+ *  its key with this word after it (no entry's id). */
+const AREAS = "areas";
+const QUIET = `${AREAS}/quiet`;
 
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
@@ -188,13 +191,11 @@ class Rows {
     }
   }
 
-  /** Where it sits: Recent's dots, an area's own dot, and By area's mirrors. */
+  /** Where it sits: Recent's dots, and By area's mirrors. */
   private marks(e: Entry, context: Id | null): Pick<Row, "dots" | "mirror"> {
     if (this.section === "recent" && !context) return { dots: this.areas?.areasOf(e.id) ?? [] };
-    const by = this.byArea;
-    if (!by) return {};
-    const mirror = by.parents(e.id).filter((p) => p !== context);
-    return { ...(context ? {} : { dots: [e.id] }), ...(mirror.length ? { mirror } : {}) };
+    const mirror = this.byArea?.parents(e.id).filter((p) => p !== context) ?? [];
+    return mirror.length ? { mirror } : {};
   }
 
   /** An open fold: the newest of what's in it (By area: of the threads in it). */
@@ -224,11 +225,13 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
       rows.section = s.section;
       rows.areas = s.areas;
       // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
-      // can be pinned in two threads, so its key says which; at Today, each entry shows once.
+      // can be pinned in two threads, so its key says which; at Today, each entry shows once,
+      // except in By area (keyed apart), which is the structure whatever shows above.
       const keyed = PIN_GROUPS.has(s.section);
+      const path = s.section === "areas" ? AREAS : "";
       s.entries.forEach((e, i) => {
         const context = s.threads?.[i] ?? null;
-        rows.add([e], 0, context, keyed && context ? context : "");
+        rows.add([e], 0, context, keyed && context ? context : path);
       });
       rows.quiet(s.quiet ?? []);
     }
