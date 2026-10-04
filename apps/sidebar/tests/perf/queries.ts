@@ -6,6 +6,7 @@ import { pinsDue } from "../../src/shared/pins.ts";
 import { carryOver, dayOf, planFor, suggestions } from "../../src/shared/plan.ts";
 import { alsoOn } from "../../src/shared/record.ts";
 import { Timeline } from "../../src/shared/timeline.ts";
+import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
 import { dayParts, rowPlansOf, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
@@ -62,8 +63,9 @@ function biggestThread(m: Model): string {
 function todayQueries(m: Model, at: DayAt): Stat[] {
   const day = at.day;
   const parts = dayParts(m, at);
-  const threads = m.threads().filter((t) => t.state !== "resolved");
-  const top = topSections(m, parts, at, threads).sections;
+  const areas = areasIn(m, day);
+  const top = topSections(m, parts, at, areas).sections;
+  const open = top.flatMap((s) => (s.section === "areas" ? s.entries.map((e) => `/${e.id}`) : []));
   return [
     time("model.threads()", () => m.threads()),
     time("model.unfiled()", () => m.unfiled()),
@@ -73,11 +75,13 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
     time("plan: suggestions", () => suggestions(m, day)),
     time("pins: pinsDue", () => pinsDue(m, day)),
     time("today: dayParts", () => dayParts(m, at)),
-    time("today: topSections", () => topSections(m, parts, at, threads)),
+    time("today: areasIn", () => areasIn(m, day)),
+    time("today: topSections", () => topSections(m, parts, at, areas)),
     time("today: rowPlansOf", () => rowPlansOf(m, parts, at)),
     time("pins: stripPins", () => stripPins(m, null, day)),
     time("pins: pinGroups", () => pinGroups(m, day)),
     time("outline: rows at Today", () => buildRows(m, undefined, top, [])),
+    time("outline: rows at Today, every area open", () => buildRows(m, undefined, top, [...open, "/quiet"])),
   ];
 }
 
@@ -100,9 +104,8 @@ function perRevision(evs: Ev[], m: Model, at: DayAt): Stat {
   let n = 0;
   return time("Today: every query, per new fact", () => {
     m.apply({ ...fact, id: `ZZREV${String(n++)}` });
-    const threads = m.threads().filter((t) => t.state !== "resolved");
     const parts = dayParts(m, at);
-    const top = topSections(m, parts, at, threads).sections;
+    const top = topSections(m, parts, at, areasIn(m, at.today)).sections;
     return [m.unfiled().length, rowPlansOf(m, parts, at), stripPins(m, null, at.day), buildRows(m, undefined, top, [])];
   });
 }

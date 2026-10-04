@@ -14,6 +14,7 @@ import "./pins.ts"; // and the rest, after days.ts
 import "./nav.ts"; // and after that, getting around
 import "./filter.ts"; // then the / filter looking inside
 import "./mention.ts"; // then the # picker and names
+import "./areas.ts"; // then Today's threads: Recent and By area
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */
@@ -98,6 +99,7 @@ async function act(page: Page, a: Action): Promise<void> {
   else if ("type" in a) await page.keyboard.type(a.type);
   else if ("js" in a) await page.evaluate(a.js);
   else if ("click" in a) await page.click(a.click);
+  else if ("clock" in a) await page.clock.fastForward(a.clock);
   await settle(page, "wait" in a ? a.wait : 60);
 }
 

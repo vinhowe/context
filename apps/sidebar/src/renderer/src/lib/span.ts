@@ -1,7 +1,7 @@
 // Which rows of a long list to render: the ones in and near view, with the rest standing in as
 // space of their height. Pure arithmetic over the rows' heights (measured, or guessed here until
 // they've been seen); inview.svelte.ts keeps the heights and the scroll position.
-import type { Row } from "./outline";
+import { isRow, type Line } from "./outline";
 
 export interface Span {
   /** Rows [from, to) are rendered. */
@@ -43,9 +43,9 @@ const PER_LINE = 48;
 
 /** A row not seen yet: about how tall it will be, from its text (wrapped, and capped as long
  *  entries are), its notes line and its images. */
-export function guess(row: Row): number {
+export function guess(row: Line): number {
+  if (!isRow(row) || row.thread) return 25;
   const e = row.entry;
-  if (row.thread) return 25;
   const notes = e.filings.size > 1 || e.versions > 1 ? 18 : 0;
   return textHeight(e.text) + notes + e.attachments.length * 200;
 }

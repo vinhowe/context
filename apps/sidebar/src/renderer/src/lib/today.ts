@@ -1,8 +1,9 @@
 // What Today shows for any day, worked out from the model: the day's lists (each entry once,
 // earlier sections winning), the sections the rows go in, and how each row about the day reads.
 // A day gone by is a record (its plan with outcomes, and what else got time); today and later
-// days are plans in the making, followed by everything else. Today also asks after the pins
-// that are due.
+// days are plans in the making, followed by everything else: the threads by attention (Recent),
+// then by structure (By area, areas.ts), then the entries in no thread. Today also asks after the
+// pins that are due.
 import { aimText } from "$shared/aim";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
@@ -16,9 +17,11 @@ import {
   type Suggestion,
 } from "$shared/plan";
 import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
+import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { pinSection } from "./pinview";
 import { alsoRow, carriedRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
+import { daysBefore, QUIET_DAYS, recentOf } from "./recency";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -69,14 +72,31 @@ const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
 
 interface Top {
   sections: TopSection[];
-  /** How many in Threads and No thread are left out because they're waiting for a later day. */
+  /** How many threads (said under Recent) and entries in no thread are left out because they're
+   *  waiting for a later day. */
   waiting: Partial<Record<Section, number>>;
 }
 
+/** The unfinished threads not shown above nor waiting: Recent, by attention; then the areas not
+ *  in it, by the latest activity within them, the quiet ones (none for QUIET_DAYS) behind one
+ *  line. Threads inside an area show in its fold, wherever else they show. */
+function threadSections(threads: readonly Entry[], areas: Areas, now: number): TopSection[] {
+  const recent = recentOf(threads, areas.activity, now);
+  const left = new Set(threads.filter((t) => !recent.includes(t)).map((t) => t.id));
+  const tops = areas.tops.filter((t) => left.has(t.id));
+  const since = daysBefore(now, QUIET_DAYS);
+  const quiet = (t: Entry): boolean => areas.within(t.id) < since;
+  return [
+    { section: "recent", entries: recent, areas },
+    { section: "areas", entries: tops.filter((t) => !quiet(t)), quiet: tops.filter(quiet), areas },
+  ];
+}
+
 /** The day's sections; on today and later days, then (today) the pins that are due, the
- *  unfinished `threads` and the entries in no thread, less what's shown above and what's waiting
- *  for a later day. */
-export function topSections(m: Model, parts: DayParts, { day, today }: DayAt, threads: Entry[]): Top {
+ *  unfinished threads (in Recent and By area, from `areas`) and the entries in no thread, less
+ *  what's shown above and what's waiting for a later day. */
+export function topSections(m: Model, parts: DayParts, at: DayAt, areas: Areas): Top {
+  const { day, today, now } = at;
   const { carried, plan, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
@@ -87,14 +107,18 @@ export function topSections(m: Model, parts: DayParts, { day, today }: DayAt, th
   if (kindOf(day, today) === "past") return { sections, waiting: {} };
   const shown = new Set([...carried, ...plan, ...also, ...suggested, ...pins].map((i) => i.entry));
   const later = (e: Entry) => waitingUntil(m, e.id, day) !== undefined;
-  const rest = threads.filter((e) => !shown.has(e.id));
+  const rest = areas.threads.filter((e) => !shown.has(e.id));
   const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
   sections.push(
     pinSection(m, "pins", pins),
-    { section: "threads", entries: rest.filter((e) => !later(e)) },
+    ...threadSections(
+      rest.filter((e) => !later(e)),
+      areas,
+      now,
+    ),
     { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
   );
-  return { sections, waiting: { threads: rest.filter(later).length, unfiled: unfiled.filter(later).length } };
+  return { sections, waiting: { recent: rest.filter(later).length, unfiled: unfiled.filter(later).length } };
 }
 
 /** Under a row: that day's aim, and the latest thing written in it that day. */

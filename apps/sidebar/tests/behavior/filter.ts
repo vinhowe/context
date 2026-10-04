@@ -1,8 +1,8 @@
-// More of the script, after nav.ts (drive.ts loads this last): the / filter looking inside. / in a
-// thread filters it and its sub-threads as one log, each row in its filing's thread (a chip names
-// it), one row per filing; g/ only the thread's own; at Today, / is everything and g/ what's in no
-// thread. #pin, fuzzy words and =word; ' and " (and again: off); g' is the pins view; gd from a
-// row; the ? list matches fuzzily too. New steps go at the end of this file.
+// More of the script, after nav.ts (then mention.ts and areas.ts): the / filter looking inside. /
+// in a thread filters it and its sub-threads as one log, each row in its filing's thread (a chip
+// names it), one row per filing; g/ only the thread's own; at Today, / is everything and g/ what's
+// in no thread. #pin, fuzzy words and =word; ' and " (and again: off); g' is the pins view; gd from
+// a row; the ? list matches fuzzily too.
 import { js, k, row, S, t, type Action } from "./script.ts";
 
 /** The / (or g/) line on a fresh line: open it, clear what it opened on, type, ↵. */

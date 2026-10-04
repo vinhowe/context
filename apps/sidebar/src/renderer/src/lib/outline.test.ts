@@ -7,6 +7,7 @@ import {
   buildRows,
   closedUnder,
   filingRows,
+  isRow,
   nearestShown,
   rootDayBreak,
   rootTimeBreak,
@@ -53,23 +54,23 @@ describe("Today's outline", () => {
   it("heads each section where it starts, and says what's waiting at the end of its own", () => {
     const rows = rowsOf(m, [
       ["plan", ["a"]],
-      ["threads", ["b"]],
+      ["recent", ["b"]],
       ["unfiled", ["c", "d"]],
     ]);
     expect(rows.map((r) => [r.key, r.section])).toEqual([
       ["/a", "plan"],
-      ["/b", "threads"],
+      ["/b", "recent"],
       ["/c", "unfiled"],
       ["/d", "unfiled"],
     ]);
-    const { before, after } = buildRootLayout(rows, { threads: 2, unfiled: 1 });
+    const { before, after } = buildRootLayout(rows, { recent: 2, unfiled: 1 });
     expect([...before]).toEqual([
       [0, [{ key: "heading:plan", heading: "plan" }]],
-      [1, [{ key: "heading:threads", heading: "threads" }]],
+      [1, [{ key: "heading:recent", heading: "recent" }]],
       [
         2,
         [
-          { key: "waiting:threads", waiting: 2 },
+          { key: "waiting:recent", waiting: 2 },
           { key: "heading:unfiled", heading: "unfiled" },
         ],
       ],
@@ -78,8 +79,8 @@ describe("Today's outline", () => {
   });
 
   it("still shows a section whose entries are all waiting", () => {
-    const { before, after } = buildRootLayout(rowsOf(m, [["unfiled", ["c"]]]), { threads: 3 });
-    expect(before.get(0)?.map((x) => x.key)).toEqual(["heading:threads", "waiting:threads", "heading:unfiled"]);
+    const { before, after } = buildRootLayout(rowsOf(m, [["unfiled", ["c"]]]), { recent: 3 });
+    expect(before.get(0)?.map((x) => x.key)).toEqual(["heading:recent", "waiting:recent", "heading:unfiled"]);
     expect(after).toEqual([]);
     expect(buildRootLayout([], { unfiled: 1 }).after.map((x) => x.key)).toEqual(["heading:unfiled", "waiting:unfiled"]);
   });
@@ -90,7 +91,7 @@ describe("Today's outline", () => {
       ["unfiled", ["c"]],
     ];
     const unplanned: [Section, string[]][] = [
-      ["threads", ["a"]],
+      ["recent", ["a"]],
       ["unfiled", ["c"]],
     ];
     expect(arrivalKey(rowsOf(m, planned))).toBe("/a");
@@ -152,7 +153,7 @@ describe("Times in the log", () => {
     ]);
     m.apply({ id: "E9", v: 1, at: at(9, 0), actor: "you", device: "test", type: "open", data: { entry: "t" } });
     const rows = rowsOf(m, [["unfiled", ["t", "a"]]]);
-    expect(rows.map((r) => r.thread)).toEqual([true, false]);
+    expect(rows.filter(isRow).map((r) => r.thread)).toEqual([true, false]);
     const { rowDay, rowTime } = buildLayout([], rows);
     expect([[...rowDay], [...rowTime]]).toEqual([[0], [1]]);
   });
@@ -235,12 +236,12 @@ describe("Pins in the outline", () => {
 
   it("shows a pin as filed in its thread; in the pins view, its key says which thread", () => {
     const today = buildRows(m, undefined, [pinned("pins", ["a", "t"]), loose], []);
-    expect(today.map((r) => [r.key, r.context])).toEqual([
+    expect(today.filter(isRow).map((r) => [r.key, r.context])).toEqual([
       ["/a", "t"],
       ["/b", null],
     ]);
     const all = buildRows(m, undefined, [pinned("due", ["a", "t"]), pinned("stance5", ["a", "u"])], []);
-    expect(all.map((r) => [r.key, r.context])).toEqual([
+    expect(all.filter(isRow).map((r) => [r.key, r.context])).toEqual([
       ["t/a", "t"],
       ["u/a", "u"],
     ]);
@@ -280,8 +281,9 @@ describe("Folds", () => {
     );
     const T = m.get("T");
     if (!T) throw new Error("no T");
-    const rows = buildRows(m, undefined, [{ section: "threads", entries: [T] }], ["/T"]);
-    expect(rows[0]?.earlier).toBe(3);
-    expect(rows.slice(1).map((r) => r.entry.id)).toEqual(ids.slice(3));
+    const rows = buildRows(m, undefined, [{ section: "recent", entries: [T] }], ["/T"]);
+    const [top, ...inside] = rows.filter(isRow);
+    expect(top?.earlier).toBe(3);
+    expect(inside.map((r) => r.entry.id)).toEqual(ids.slice(3));
   });
 });

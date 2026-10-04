@@ -24,8 +24,15 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Today** is the top view: what's carried over from earlier days (unsettled commitments from
   the last week), today's plan (`2 of 4 done`), what else got time today (Also: threads with 10
   minutes or more of focus, not on the plan), what's suggested (things put off until today), then
-  every unfinished thread and the entries in no thread. Anything put off until a later day is left
-  out, and says so (`2 waiting for later days`). A day starts at 4am. A limit on a commitment
+  the unfinished threads twice over, and the entries in no thread. *Recent* is by attention: the
+  threads with something in the last 7 days (focus, writing or editing in it, a plan, a pin), most
+  recent first, at least 5 and at most 15, each with a colored dot for every area it's in (hover
+  names it, a click goes in). *By area* is by structure: an area is a thread in no other (or, where
+  threads hold each other with nothing above them, each of that loop), and its fold holds the
+  threads inside it, newest first; one filed in several shows under each, marked "also in …". Areas
+  with nothing in 60 days fold into one line, "N quiet threads". Each entry still shows once among
+  Today's rows, earlier sections winning. Anything put off until a later day is left out, and says
+  so (`2 waiting for later days`). A day starts at 4am. A limit on a commitment
   fills with time focused in the thread; past it, the mode line says so. A commitment's aim (what
   done means that day) is an ordinary entry in it, shown under the row with the latest thing
   written in it that day.
@@ -97,10 +104,10 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view; the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
-| `q` | leave the thread: the view becomes Today (the day's plan first, then every unfinished thread, most recent first, then entries in no thread); from another day, back to today |
+| `q` | leave the thread: the view becomes Today (the day's plan first, then the threads by attention, Recent, and by structure, By area, then entries in no thread); from another day, back to today |
 | `[` / `]` | at Today: the day before / after (a day gone by shows what it held; `q` comes back) |
 | `c` | commit the selected row to the day on screen (in a thread: today): opens `:commit` to edit, with what's committed now; a limit, a time, then what done means that day, all optional (`:commit 45m 15:00 outline the first three sections`; the words are written in it as an entry, the aim). Not on a day gone by. |
-| `x` | done that day / not done (on a row carried over: done on the day it was for). Not on the plan (Also, Threads): put on it, done; that logs what you did. |
+| `x` | done that day / not done (on a row carried over: done on the day it was for). Not on the plan (Also, Recent, By area): put on it, done; that logs what you did. |
 | `X` | done, saying what happened: opens `:done ` for the row; the words are written into the thread as an entry, so they're that day's "wrote" line |
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
 | `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays; in Pins due: unpin |
@@ -109,7 +116,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `gp` | to the next pin in the pinned strip under the header: a thread's pins (at Today, the overall ones), due first, always in view however far the log scrolls; clicking a line there does the same, and "+N more pinned" (past three) opens the pins view |
 | `g'` | the pins view: every pin from every thread, due ones first, then the overall ones, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread (or "overall") and term. `↵` goes into the pin's thread with it selected (an overall loose entry: Today, with it selected), `P` renews, `dd` unpins, `g'` or `q` goes back. |
 | `j` `k` `gg` `G` | move |
-| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold is a peek: its newest ten entries, with "N earlier, ↵ to go in" above them |
+| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold is a peek: its newest ten entries, with "N earlier, ↵ to go in" above them. In Today's By area, a fold holds the threads inside it instead, latest activity first. `l` or `↵` on "N quiet threads" opens that line like a fold |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
 | | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
 | `↵` | go into a thread row; on an entry, append to it |

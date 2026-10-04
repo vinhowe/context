@@ -7,7 +7,7 @@ import { tick } from "svelte";
 import type { Id } from "$shared/model";
 import { pinOf } from "$shared/pins";
 import { parseTerm, termLine } from "$shared/when";
-import type { Row } from "./outline";
+import { isRow, type Row } from "./outline";
 import * as pinning from "./pinning";
 import { pinnedWords } from "./pinview";
 import { keepSelected, outline, selectEntry } from "./selection.svelte";
@@ -60,7 +60,7 @@ export async function pinCommand(arg: string, opened?: Opened): Promise<void> {
  *  keeps editing. */
 export function pinEditing(term: string, text: string): boolean {
   const editing = ui.editing;
-  const row = editing?.kind === "entry" ? outline.rows.find((r) => r.key === editing.key) : undefined;
+  const row = editing?.kind === "entry" ? outline.rows.filter(isRow).find((r) => r.key === editing.key) : undefined;
   const parsed = parseTerm(term, view.today);
   if ("error" in parsed) flash(parsed.error, "warn");
   else if (row) {
@@ -96,7 +96,7 @@ export function jumpToPin(entry?: Id): void {
   const at = pins.indexOf(outline.selRow?.entry.id ?? "");
   const target = entry ?? pins[(at + 1) % pins.length];
   if (!target) flash("Nothing pinned here", "warn");
-  else if (!outline.rows.some((r) => r.depth === 0 && r.entry.id === target)) flash(notShown(), "warn");
+  else if (!outline.rows.some((r) => isRow(r) && r.depth === 0 && r.entry.id === target)) flash(notShown(), "warn");
   else {
     selectEntry(target);
     focusRoot();

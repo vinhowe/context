@@ -1,8 +1,8 @@
 <script lang="ts">
   // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
-  // else; a day gone by, its record; or every pin; or with a filter on, what it finds, as one
-  // log), with time spent in the thread among its entries, day and section headings, and the
-  // in-place editor.
+  // else: Recent, By area with its quiet line, No thread; a day gone by, its record; or every pin;
+  // or with a filter on, what it finds, as one log), with time spent in the thread among its
+  // entries, day and section headings, and the in-place editor.
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
   import { compose } from "./compose.svelte";
@@ -12,8 +12,10 @@
     arrivalKey,
     isDaySection,
     isPinSection,
+    isRow,
     openAndEmpty,
     SECTION_NAMES,
+    type Line,
     type RootMark,
     type Row,
   } from "./outline";
@@ -30,6 +32,7 @@
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
+  import QuietRow from "./QuietRow.svelte";
   import Keys from "./Keys.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
 
@@ -76,7 +79,7 @@
   // once, not a frame later.
   $effect(() => {
     const i = outline.selIndex;
-    const key = outline.selRow?.key;
+    const key = outline.selLine?.key;
     track(outline.rows.length, ui.editing);
     inview.reveal(i);
     void tick().then(() => {
@@ -140,13 +143,33 @@
   {/if}
 {/snippet}
 
-{#snippet block(row: Row, i: number)}
+{#snippet block(line: Line, i: number)}
   {#each outline.layout.before.get(i) ?? [] as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
   {/each}
   {#each outline.rootLayout.before.get(i) ?? [] as m, k (m.key)}
     {@render rootMark(m, i === 0 && k === 0)}
   {/each}
+  {#if isRow(line)}
+    {@render entryRow(line, i)}
+  {:else}
+    <div data-row={line.key}>
+      <QuietRow
+        count={line.quiet}
+        expanded={line.expanded}
+        selected={line.key === outline.selLine?.key}
+        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        onselect={() => {
+          outline.selectedKey = line.key;
+          focusRoot();
+        }}
+        ontoggle={() => setOpen(line.key, !line.expanded)}
+      />
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet entryRow(row: Row, i: number)}
   {#if outline.dayBreak(i) || outline.timeBreak(i)}
     <Divider
       day={outline.dayBreak(i) ? row.entry.createdAt : undefined}
@@ -164,8 +187,10 @@
       plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
+      dots={row.dots}
+      mirror={row.mirror}
       today={view.today}
-      selected={row.key === outline.selRow?.key}
+      selected={row.key === outline.selLine?.key}
       timed={outline.timeBreak(i)}
       focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
       onselect={() => {
@@ -190,7 +215,8 @@
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
         <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">
-          <span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write
+          {#if row.section === "areas"}<span class="mr-1.5 italic">No threads in it</span><Keys keys="↵" />go in
+          {:else}<span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write{/if}
         </div>
       </div>
     {/if}

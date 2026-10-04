@@ -5,7 +5,8 @@
   // planned), details on the right, and under the title the day's aim and what was written. A
   // pin in the thread it's shown under has a pin (amber when due); a pin's own row (Pins due,
   // the pins view) names its thread and says its term on the right, and so does a filter's row
-  // from another thread than the one on screen (its thread, or no thread, or overall).
+  // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
+  // a thread row shows the areas it's in as dots (Recent), or where else it's filed (By area).
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
@@ -28,7 +29,9 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import Pin from "@lucide/svelte/icons/pin";
+  import AreaDots from "./AreaDots.svelte";
   import DayLines from "./DayLines.svelte";
+  import Mirror from "./Mirror.svelte";
   import Keys from "./Keys.svelte";
 
   const OVERALL = "Pinned overall, above any one thread";
@@ -42,6 +45,8 @@
     plan,
     term,
     named = false,
+    dots = [],
+    mirror = [],
     today,
     selected,
     timed = false,
@@ -65,6 +70,9 @@
     term?: Detail;
     /** It names its thread (a filter's row, from elsewhere than the thread on screen). */
     named?: boolean;
+    /** At Today, the areas it's in (an area's own row: itself), and where else it's filed. */
+    dots?: readonly Id[];
+    mirror?: readonly Id[];
     /** The day it is (a pin is due from the end of its term). */
     today: string;
     selected: boolean;
@@ -237,6 +245,7 @@
           >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
         >
         {#if plan && !plan.unplanned}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
+        {#if dots.length}<AreaDots areas={dots} self={entry.id} {rev} {onjump} />{/if}
         <button
           class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
           title="Enter to go in"
@@ -246,6 +255,7 @@
             onjump(entry.id);
           }}>{meta.title}</button
         >
+        {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
           >{@render details(side)}<span class="rounded-sm bg-muted px-1" title="entries">{meta.count}</span><span
             title="last activity">{ago(meta.activeAt)}</span

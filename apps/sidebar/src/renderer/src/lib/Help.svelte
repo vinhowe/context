@@ -47,6 +47,7 @@
         [["dd"], "in the day: off the plan, not that day, skip"],
         [[">"], "put off until a day (> fri waiting on Sam)"],
         [[":commit", ":defer"], "the same, typed"],
+        [["l", "↵"], "on “N quiet threads” (By area): open it like a fold"],
       ],
     ],
     [

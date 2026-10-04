@@ -1,4 +1,4 @@
-// More of the script, after nav.ts: the # picker and names. '#"…"' offers threads alone, so no
+// More of the script, after filter.ts (then areas.ts): the # picker and names. '#"…"' offers threads alone, so no
 // word (pin, a stance) is ever taken from a thread.
 import { k, S, t } from "./script.ts";
 

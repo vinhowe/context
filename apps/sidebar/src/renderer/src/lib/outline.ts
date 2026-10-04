@@ -1,8 +1,11 @@
 // The log as an outline, worked out from the model: rows, focus marks and where headings go.
 // Rows are the view's entries, with any opened folds' contents inlined beneath them. A row's
 // key is its path of ids, so the same thread can be open in two places independently (and a
-// row at Today keeps its key when it moves from one section to another).
+// row at Today keeps its key when it moves from one section to another). At Today, By area's
+// folds hold the threads inside an area instead (areas.ts), and its quiet areas sit behind one
+// line that opens like a fold.
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
+import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 /** The sections about the day, whose rows show how it's going. */
@@ -13,7 +16,7 @@ export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
 /** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
  *  only today), then the pins view's groups. */
-export type Section = DaySection | "pins" | "threads" | "unfiled" | PinGroup;
+export type Section = DaySection | "pins" | "recent" | "areas" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
   "overall",
@@ -25,7 +28,17 @@ const PIN_GROUP_ORDER: PinGroup[] = [
   "nostance",
   "finished",
 ];
-const SECTIONS: Section[] = ["carried", "plan", "also", "suggested", "pins", "threads", "unfiled", ...PIN_GROUP_ORDER];
+const SECTIONS: Section[] = [
+  "carried",
+  "plan",
+  "also",
+  "suggested",
+  "pins",
+  "recent",
+  "areas",
+  "unfiled",
+  ...PIN_GROUP_ORDER,
+];
 const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
 const DAY_SECTIONS = new Set<Section | null>(["carried", "plan", "also", "suggested"]);
 
@@ -35,7 +48,8 @@ export const SECTION_NAMES: Record<Section, string> = {
   also: "Also",
   suggested: "Suggested",
   pins: "Pins due",
-  threads: "Threads",
+  recent: "Recent",
+  areas: "By area",
   unfiled: "No thread",
   due: "Due",
   overall: "Overall",
@@ -60,11 +74,15 @@ const ASKING = new Set<Section | null>(["carried", "plan", "suggested", "pins", 
 const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s);
 
 /** At Today (or in the pins view), one section's entries. Pins show as filed in their thread:
- *  `threads[i]` is the one `entries[i]` is pinned in. */
+ *  `threads[i]` is the one `entries[i]` is pinned in. Recent and By area know the structure
+ *  (`areas`): Recent's rows show the areas they're in, and By area's folds hold threads; its
+ *  `quiet` areas sit behind one line. */
 export interface TopSection {
   section: Section;
   entries: Entry[];
   threads?: (Id | null)[];
+  areas?: Areas;
+  quiet?: Entry[];
 }
 
 export interface Row {
@@ -78,7 +96,24 @@ export interface Row {
   section: Section | null;
   /** An open fold showing only its newest entries: how many earlier ones it leaves out. */
   earlier?: number;
+  /** Areas, by their dots: on a Recent row, the areas it's inside; on an area's own row, itself. */
+  dots?: readonly Id[];
+  /** In By area, the other threads it's in (it shows under each of them too). */
+  mirror?: readonly Id[];
 }
+
+/** Not an entry: one line standing for By area's quiet areas, opened like a fold. */
+interface QuietLine {
+  key: string;
+  depth: 0;
+  expanded: boolean;
+  section: Section;
+  quiet: number;
+}
+
+/** What j/k move through: rows, and the quiet line. */
+export type Line = Row | QuietLine;
+export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;
 
 /** An open fold is a peek: its newest entries, the rest a line saying so (going in shows all). */
 const FOLD_SHOWN = 10;
@@ -110,11 +145,16 @@ const SITTING_GAP = 30 * 60_000;
  *  still going). */
 const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
+/** The quiet line's key (a top-level key that's no entry's). */
+const QUIET = "/quiet";
+
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
 class Rows {
-  readonly out: Row[] = [];
+  readonly out: Line[] = [];
   section: Section | null = null;
+  /** Recent and By area: the structure (By area's folds hold the threads inside, newest first). */
+  areas: Areas | undefined;
   private readonly model: Model;
   private readonly open: Set<string>;
 
@@ -123,31 +163,66 @@ class Rows {
     this.open = new Set(expanded);
   }
 
+  private get byArea(): Areas | undefined {
+    return this.section === "areas" ? this.areas : undefined;
+  }
+
   add(entries: readonly Entry[], depth: number, context: Id | null, path: string): void {
     for (const e of entries) {
       const thread = isThread(e);
       const key = `${path}/${e.id}`;
       // Containment can loop; never open a thread inside itself.
-      const isOpen = thread && this.open.has(key) && !path.split("/").includes(e.id);
-      const expanded = thread ? isOpen : this.open.has(key);
-      const row: Row = { key, entry: e, depth, context, thread, expanded, section: this.section };
+      const expanded = this.open.has(key) && !(thread && path.split("/").includes(e.id));
+      const row: Row = {
+        key,
+        entry: e,
+        depth,
+        context,
+        thread,
+        expanded,
+        section: this.section,
+        ...this.marks(e, context),
+      };
       this.out.push(row);
-      if (!isOpen) continue;
-      const members = this.model.members(e.id);
-      if (members.length > FOLD_SHOWN) row.earlier = members.length - FOLD_SHOWN;
-      this.add(members.slice(-FOLD_SHOWN), depth + 1, e.id, key);
+      if (thread && expanded) this.inside(row);
     }
+  }
+
+  /** Where it sits: Recent's dots, an area's own dot, and By area's mirrors. */
+  private marks(e: Entry, context: Id | null): Pick<Row, "dots" | "mirror"> {
+    if (this.section === "recent" && !context) return { dots: this.areas?.areasOf(e.id) ?? [] };
+    const by = this.byArea;
+    if (!by) return {};
+    const mirror = by.parents(e.id).filter((p) => p !== context);
+    return { ...(context ? {} : { dots: [e.id] }), ...(mirror.length ? { mirror } : {}) };
+  }
+
+  /** An open fold: the newest of what's in it (By area: of the threads in it). */
+  private inside(row: Row): void {
+    const by = this.byArea;
+    const all = by ? by.inside(row.entry.id) : this.model.members(row.entry.id);
+    if (all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
+    this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
+  }
+
+  /** By area's quiet areas: one line, opened like a fold. */
+  quiet(areas: readonly Entry[]): void {
+    if (!areas.length || !this.section) return;
+    const expanded = this.open.has(QUIET);
+    this.out.push({ key: QUIET, depth: 0, expanded, section: this.section, quiet: areas.length });
+    if (expanded) this.add(areas, 1, null, QUIET);
   }
 }
 
 /** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
  *  sections' entries, with the `expanded` folds opened. */
-export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Row[] {
+export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
   if (current) rows.add(model.members(current.id), 0, current.id, current.id);
   else
     for (const s of top) {
       rows.section = s.section;
+      rows.areas = s.areas;
       // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
       // can be pinned in two threads, so its key says which; at Today, each entry shows once.
       const keyed = PIN_GROUPS.has(s.section);
@@ -155,6 +230,7 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
         const context = s.threads?.[i] ?? null;
         rows.add([e], 0, context, keyed && context ? context : "");
       });
+      rows.quiet(s.quiet ?? []);
     }
   return rows.out;
 }
@@ -166,7 +242,7 @@ export function filingRows(
   model: Model,
   filings: readonly { entry: Entry; thread: Id | null }[],
   expanded: string[],
-): Row[] {
+): Line[] {
   const rows = new Rows(model, expanded);
   for (const f of filings) rows.add([f.entry], 0, f.thread, f.thread ?? "");
   return rows.out;
@@ -174,9 +250,9 @@ export function filingRows(
 
 /** Row `key` of `all` isn't among the `shown` ones: the nearest shown row after it, else before
  *  it (null: none, or it isn't a row at all). */
-export function nearestShown(all: Row[], shown: Row[], key: string): string | null {
+export function nearestShown(all: Line[], shown: Line[], key: string): string | null {
   const keys = new Set(shown.map((r) => r.key));
-  const isShown = (r: Row): boolean => keys.has(r.key);
+  const isShown = (r: Line): boolean => keys.has(r.key);
   const i = all.findIndex((r) => r.key === key);
   if (i < 0) return null;
   return (all.slice(i + 1).find(isShown) ?? all.slice(0, i).findLast(isShown))?.key ?? null;
@@ -184,7 +260,7 @@ export function nearestShown(all: Row[], shown: Row[], key: string): string | nu
 
 /** Time spent in the thread shows in its log, placed among the entries by when it started, so
  *  focus isn't state you can't see. These marks aren't rows: j/k pass over them. */
-export function buildLayout(spans: Visit[], rows: Row[]): Layout {
+export function buildLayout(spans: Visit[], rows: readonly Line[]): Layout {
   const before = new Map<number, Mark[]>();
   const after: Mark[] = [];
   const rowDay = new Set<number>();
@@ -208,7 +284,7 @@ export function buildLayout(spans: Visit[], rows: Row[]): Layout {
     }
   };
   rows.forEach((r, i) => {
-    if (r.depth > 0) return;
+    if (r.depth > 0 || !isRow(r)) return;
     const marks: Mark[] = [];
     take(r.entry.createdAt, marks);
     if (marks.length) before.set(i, marks);
@@ -227,7 +303,7 @@ export function buildLayout(spans: Visit[], rows: Row[]): Layout {
 }
 
 /** The nearest top-level row above row i. */
-function topAbove(rows: Row[], i: number): Row | undefined {
+function topAbove(rows: Line[], i: number): Line | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const r = rows[j];
     if (r?.depth === 0) return r;
@@ -250,7 +326,7 @@ export interface RootLayout {
 /** `kept`: sections that keep their place when empty (the plan, on today and later days), with
  *  a line saying how to fill them. */
 export function buildRootLayout(
-  rows: Row[],
+  rows: Line[],
   waiting: Partial<Record<Section, number>>,
   kept: Section[] = [],
 ): RootLayout {
@@ -279,7 +355,7 @@ export function buildRootLayout(
 /** Arriving at a day: the first row that asks for something (carried over, planned, suggested,
  *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
  *  view, the first row. */
-export function arrivalKey(rows: Row[]): string | null {
+export function arrivalKey(rows: Line[]): string | null {
   const last = rows.at(-1);
   const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section));
   return (asking ?? (last && fromTop(last.section) ? rows[0] : last))?.key ?? null;
@@ -287,25 +363,25 @@ export function arrivalKey(rows: Row[]): string | null {
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the
  *  other sections aren't in the order things were written. */
-export function rootDayBreak(rows: Row[], i: number): boolean {
+export function rootDayBreak(rows: Line[], i: number): boolean {
   const r = rows[i];
-  if (r?.depth !== 0 || r.section !== "unfiled") return false;
+  if (!isRow(r) || r.depth !== 0 || r.section !== "unfiled") return false;
   const prev = topAbove(rows, i);
-  return prev?.section !== "unfiled" || dayKey(prev.entry.createdAt) !== dayKey(r.entry.createdAt);
+  return !isRow(prev) || prev.section !== "unfiled" || dayKey(prev.entry.createdAt) !== dayKey(r.entry.createdAt);
 }
 
 /** At Today, a time above an entry in no thread where a sitting starts: a new day, or a gap. */
-export function rootTimeBreak(rows: Row[], i: number): boolean {
+export function rootTimeBreak(rows: Line[], i: number): boolean {
   const r = rows[i];
-  if (r?.depth !== 0 || r.section !== "unfiled") return false;
+  if (!isRow(r) || r.depth !== 0 || r.section !== "unfiled") return false;
   const prev = topAbove(rows, i);
-  return !prev || rootDayBreak(rows, i) || gapBefore(Date.parse(prev.entry.createdAt), r.entry.createdAt);
+  return !isRow(prev) || rootDayBreak(rows, i) || gapBefore(Date.parse(prev.entry.createdAt), r.entry.createdAt);
 }
 
 /** zM: the open folds left once everything open under `rows`' top-level rows is closed. (A
  *  top-level row's key is its first two parts: `/entry` at Today, `thread/entry` in a thread or
  *  the pins view.) */
-export function closedUnder(rows: Row[], expanded: string[]): string[] {
+export function closedUnder(rows: Line[], expanded: string[]): string[] {
   const tops = new Set(rows.filter((r) => r.depth === 0).map((r) => r.key));
   return expanded.filter((k) => !tops.has(k.split("/").slice(0, 2).join("/")));
 }
@@ -314,7 +390,7 @@ export function closedUnder(rows: Row[], expanded: string[]): string[] {
 export const withKeys = (expanded: string[], keys: string[]): string[] => [...new Set([...expanded, ...keys])];
 
 /** An open fold with nothing in it (rows only exist for entries, so say so explicitly). */
-export function openAndEmpty(rows: Row[], i: number): boolean {
+export function openAndEmpty(rows: Line[], i: number): boolean {
   const r = rows[i];
-  return !!r?.thread && r.expanded && rows[i + 1]?.depth !== r.depth + 1;
+  return isRow(r) && r.thread && r.expanded && rows[i + 1]?.depth !== r.depth + 1;
 }

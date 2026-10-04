@@ -3,8 +3,9 @@
 // so a thread edits like one vim buffer.
 import type { Id } from "$shared/model";
 import * as act from "./actions";
+import { isRow } from "./outline";
 import { enterPin } from "./pinkeys";
-import { outline, selectEntry } from "./selection.svelte";
+import { outline, selectEntry, toggleFold } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { focusComposer, focusRoot, ui } from "./ui.svelte";
 import { switchTo, view } from "./view.svelte";
@@ -17,9 +18,14 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
   else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 
-/** ↵: into a thread row; on an entry, append to it. In the pins view, into the pin's thread. */
+/** ↵: into a thread row; on an entry, append to it. In the pins view, into the pin's thread. On
+ *  By area's quiet line, open or fold it. */
 export function enterSelected(): void {
   const r = outline.selRow;
+  if (outline.selLine && !r) {
+    toggleFold();
+    return;
+  }
   if (enterPin(r)) return;
   if (r?.thread) switchTo(r.entry.id);
   else editRow("end");
@@ -34,7 +40,7 @@ export function editBody(): void {
 export function editCaption(entry: Id): void {
   ui.overlay = null;
   selectEntry(entry);
-  const r = outline.rows.find((x) => x.entry.id === entry);
+  const r = outline.rows.filter(isRow).find((x) => x.entry.id === entry);
   if (r) ui.editing = { kind: "entry", key: r.key, id: entry, insert: "start" };
 }
 
@@ -53,7 +59,7 @@ export function cancelEdit(): void {
 /** Is there an entry (not a thread row) to carry on into that way? If not, j/k stay plain vim. */
 export function hasNeighbor(dir: 1 | -1): boolean {
   const next = outline.rows[outline.selIndex + dir];
-  return !!next && !next.thread;
+  return isRow(next) && !next.thread;
 }
 
 /** j/k past an entry's edge while editing: carry on editing the neighbor (in normal mode). */
@@ -61,6 +67,6 @@ export function handoff(dir: 1 | -1): void {
   const next = outline.rows[outline.selIndex + dir];
   if (!next) return;
   outline.selectedKey = next.key;
-  if (!next.thread)
+  if (isRow(next) && !next.thread)
     ui.editing = { kind: "entry", key: next.key, id: next.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
 }

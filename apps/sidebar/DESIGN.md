@@ -79,9 +79,17 @@ The original brief asked for:
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
 - **Root view:** the zoomed-out view, "Today", is organized by attention, not structure. It
-  starts with the day (what's carried over, the plan, what else got time, what's suggested),
-  then lists every unfinished thread, most recently focused first, plus entries filed nowhere
-  ("No thread").
+  starts with the day (what's carried over, the plan, what else got time, what's suggested, pins
+  due), then the threads in two ways that keep `in`'s many-to-many shape without a tree:
+  - **Recent**, by attention: threads with activity in the last 7 days (been in, written or
+    edited in, planned, pinned), 5 to 15 of them, each with a colored dot per *area* it sits in
+    (an area is a thread filed in no other; a loop nothing else holds counts as one). Two dots
+    on a row is a bridge between areas, visible at a glance.
+  - **By area**, by structure: the areas as folds, opening onto their sub-threads; a thread in
+    several areas appears under each, as a *mirror* ("also in X"). Areas untouched for 60 days
+    fold into one "N quiet threads" line. All of it is derived from filings, visits, edits,
+    plans and pins (`recency.ts`, `areas.ts`); nothing new is recorded.
+  Entries filed nowhere follow, as "No thread".
 
 ### Stance (1–5)
 
@@ -436,7 +444,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 402 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 419 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

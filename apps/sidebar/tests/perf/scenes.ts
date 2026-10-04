@@ -4,6 +4,7 @@
 import type { Page } from "playwright-core";
 import { titleOf, type Ev, type Id, type Model } from "../../src/shared/model.ts";
 import { dayOf, planFor } from "../../src/shared/plan.ts";
+import { byArea } from "./areas.ts";
 import { held, keys, run, sample, timed } from "./browser.ts";
 import { stat, type Stat } from "./stats.ts";
 
@@ -123,6 +124,7 @@ async function entering(page: Page, t: Targets): Promise<Stat[]> {
 export async function atToday(page: Page, t: Targets): Promise<Stat[]> {
   return [
     ...(await moving(page, "Today")),
+    ...(await byArea(page)),
     ...(await overlays(page)),
     ...(await planning(page, t)),
     ...(await entering(page, t)),

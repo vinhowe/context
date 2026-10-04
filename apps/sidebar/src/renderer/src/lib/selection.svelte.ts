@@ -12,11 +12,12 @@ import {
   buildRows,
   closedUnder,
   filingRows,
+  isRow,
   nearestShown,
   rootDayBreak,
   rootTimeBreak,
   withKeys,
-  type Row,
+  type Line,
 } from "./outline";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
@@ -78,7 +79,10 @@ class Outline {
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
     return i >= 0 ? i : this.rows.length - 1;
   });
-  selRow = $derived(this.rows[this.selIndex]);
+  /** The selected line: a row, or By area's quiet line. */
+  selLine = $derived(this.rows[this.selIndex]);
+  /** The selected row (none on the quiet line: it's no entry). */
+  selRow = $derived(isRow(this.selLine) ? this.selLine : undefined);
   selected = $derived(this.selRow?.entry);
 
   /** A day heading before row i: top-level entries only, when the day changes. */
@@ -110,7 +114,8 @@ export function halfPage(): number {
 
 export function selectEntry(id: Id): void {
   const { rows } = outline;
-  const r = rows.find((x) => x.entry.id === id && x.depth === 0) ?? rows.find((x) => x.entry.id === id);
+  const is = (x: Line): boolean => isRow(x) && x.entry.id === id;
+  const r = rows.find((x) => is(x) && x.depth === 0) ?? rows.find(is);
   if (r) outline.selectedKey = r.key;
 }
 
@@ -130,8 +135,10 @@ export function keepShown(): void {
 }
 
 /** Whether the filter hides an entry that's in the thread on screen (or at Today, in no thread). */
-export const hiddenByFilter = (entry: Id): boolean =>
-  !outline.rows.some((r) => r.entry.id === entry) && outline.allRows.some((r) => r.entry.id === entry);
+export function hiddenByFilter(entry: Id): boolean {
+  const is = (r: Line): boolean => isRow(r) && r.entry.id === entry;
+  return !outline.rows.some(is) && outline.allRows.some(is);
+}
 
 /** Before the selected row goes away: select its neighbor instead. */
 export function selectNeighbor(): void {
@@ -140,7 +147,7 @@ export function selectNeighbor(): void {
 }
 
 /** The row to land on if row i goes: the next one that isn't inside it, else the one above. */
-function besideOf(rows: Row[], i: number): string | null {
+function besideOf(rows: Line[], i: number): string | null {
   const depth = rows[i]?.depth ?? 0;
   return (rows.slice(i + 1).find((r) => r.depth <= depth) ?? rows[i - 1])?.key ?? null;
 }
@@ -168,27 +175,28 @@ export function setOpen(key: string, open: boolean): void {
   outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
 }
 
-/** l: open the selected thread's fold (or a long entry, in full); if it's already open, step
- *  into it. */
+/** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
+ *  already open, step into it. */
 export function openFold(): void {
-  const r = outline.selRow;
+  const r = outline.selLine;
   if (!r) return;
   if (!r.expanded) setOpen(r.key, true);
-  else if (!r.thread) return;
+  else if (isRow(r) && !r.thread) return;
   else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
+  else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
   else flash("Empty thread, [[↵]] to go in and write there");
 }
 
 /** h: fold an open thread; otherwise go to the thread this row sits under. */
 export function closeFold(): void {
-  const r = outline.selRow;
+  const r = outline.selLine;
   if (!r) return;
   if (r.expanded) setOpen(r.key, false);
   else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
 }
 
 export function toggleFold(): void {
-  const r = outline.selRow;
+  const r = outline.selLine;
   if (r) setOpen(r.key, !r.expanded);
 }
 
@@ -197,7 +205,7 @@ export function openAllVisible(): void {
   const { expanded, rows } = outline;
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => r.thread).map((r) => r.key),
+    rows.filter((r) => !isRow(r) || r.thread).map((r) => r.key),
   );
 }
 

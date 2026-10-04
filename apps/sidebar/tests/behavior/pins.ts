@@ -1,7 +1,8 @@
 // More of the script, after days.ts (then nav.ts and filter.ts): pins. P and :pin in a thread,
 // renewing, always, :unpin and undo; #pin in the entry box; pins from another device whose terms
 // are over, due in Today; P where there's no thread; the pins view (g'); and the stance preview,
-// pins first. New steps go at the end of filter.ts; how actions are written is in script.ts.
+// pins first. New steps go at the end of the last file drive.ts loads; how actions are written is
+// in script.ts.
 import { cmd, k, kd, remote, row, S, t } from "./script.ts";
 
 // ---- P in a thread (the script so far ends in Blog renamed)

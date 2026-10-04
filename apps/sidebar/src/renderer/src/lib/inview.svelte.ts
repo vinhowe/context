@@ -4,7 +4,7 @@
 // j/k work as if every row were there. Short logs render whole, exactly as they always have.
 // The selected row is always rendered: selecting one elsewhere moves the rendered rows to it.
 import { untrack } from "svelte";
-import { rootDayBreak, rootTimeBreak, type Layout, type RootLayout, type Row } from "./outline";
+import { rootDayBreak, rootTimeBreak, type Layout, type Line, type RootLayout } from "./outline";
 import { onResize } from "./resize";
 import { outline } from "./selection.svelte";
 import { guess, offsetOf, spanOf, type Span } from "./span";
@@ -18,7 +18,7 @@ const WHOLE = 40;
 const MARGIN = 300;
 /** What's shown above row i besides the row: time in the thread, headings, a day or a time. */
 interface Around {
-  rows: Row[];
+  rows: Line[];
   layout: Layout;
   root: RootLayout;
   /** A log of its own (a thread's, or a filter's), not Today's sections. */

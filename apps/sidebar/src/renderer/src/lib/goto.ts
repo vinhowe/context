@@ -4,7 +4,7 @@
 // No thread, at Today. A filter's row lives in its filing's thread.
 import { tick } from "svelte";
 import type { Entry, Id } from "$shared/model";
-import type { Row } from "./outline";
+import { isRow, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot } from "./ui.svelte";
@@ -41,7 +41,7 @@ async function toNoThread(entry: Id): Promise<void> {
   if (view.current || view.looking) await leave();
   await tick();
   const loose = (x: Row): boolean => x.context === null && (x.section === "unfiled" || x.section === null);
-  const row = outline.rows.find((x) => x.depth === 0 && x.entry.id === entry && loose(x));
+  const row = outline.rows.filter(isRow).find((x) => x.depth === 0 && x.entry.id === entry && loose(x));
   if (row) outline.selectedKey = row.key;
   if (!row || outline.found) flash(row ? "In no thread, at Today" : "In no thread: it shows above, in the day");
   focusRoot();

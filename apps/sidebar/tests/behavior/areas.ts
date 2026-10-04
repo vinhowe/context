@@ -1,0 +1,91 @@
+// More of the script, after mention.ts (drive.ts loads this last): Today's threads. Recent, by
+// attention, each row with a dot for each area it's in; By area, by structure: an area's fold
+// holds the threads inside it, one in two places says where else (a mirror), a loop has no top
+// so each of its threads is one, and quiet areas sit behind one line. Then a dot's click, gd from
+// a mirror, zR and zM, and weeks later, Recent topped up to five. New steps go at the end of
+// this file; how actions are written is in script.ts.
+import { emit, k, remote, row, S } from "./script.ts";
+
+const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
+const SUMMER = Date.parse("2026-06-01T16:00:00.000Z");
+const YESTERDAY = Date.parse("2026-10-02T16:00:00.000Z");
+let n = 0;
+/** A fact from another device, a minute after the one before it from the same start. */
+const ev = (from: number, type: string, data: unknown) => ({
+  id: `A${String(n).padStart(2, "0")}`,
+  type,
+  v: 1,
+  at: new Date(from + n++ * 60_000).toISOString(),
+  actor: "you",
+  device: "other",
+  data,
+});
+/** A thread made on another device, inside `parents`. */
+const thread = (from: number, entry: string, text: string, ...parents: string[]) => [
+  ev(from, "create", { entry, text }),
+  ev(from, "open", { entry }),
+  ...parents.map((p) => ev(from, "file", { entry, thread: p })),
+];
+
+/** A month ago: Home and Work; Garden in Home; Taxes in both; Receipts in Taxes; Chicken and Egg
+ *  holding each other, and nothing else holding them. Two threads untouched since the summer, and
+ *  three of yesterday's, in no other. */
+const world = [
+  ...thread(MONTH_AGO, "home", "Home"),
+  ...thread(MONTH_AGO, "work", "Work"),
+  ...thread(MONTH_AGO, "gard", "Garden", "home"),
+  ...thread(MONTH_AGO, "taxs", "Taxes", "home", "work"),
+  ...thread(MONTH_AGO, "rcpt", "Receipts", "taxs"),
+  ...thread(MONTH_AGO, "chik", "Chicken"),
+  ...thread(MONTH_AGO, "eggs", "Egg", "chik"),
+  ev(MONTH_AGO, "file", { entry: "chik", thread: "eggs" }),
+  ...thread(SUMMER, "hobb", "Old hobby"),
+  ...thread(SUMMER, "trip", "Old trip"),
+  ...thread(YESTERDAY, "read", "Reading"),
+  ...thread(YESTERDAY, "letr", "Letters"),
+  ...thread(YESTERDAY, "cook", "Cooking"),
+];
+
+// ---- By area: what's left once Recent has the last week's threads
+S(
+  "q; another device: threads from yesterday in Recent; from a month ago, By area; the summer's, quiet",
+  k("q"),
+  emit("store:events", world),
+);
+
+// ---- Recent: a thread in two areas shows two dots
+S(
+  "another device: a receipt written in Receipts; into Recent, a dot each for Home and Work",
+  remote("A90", "create", "2026-10-03T14:50:00.000Z", { entry: "plmb", text: "plumber's receipt" }),
+  remote("A91", "file", "2026-10-03T14:50:00.000Z", { entry: "plmb", thread: "rcpt" }),
+);
+
+// ---- An area's fold: the threads inside it; one in two places says where else
+S("l on Home: Garden, and Taxes, also in Work", row("Home"), k("l"));
+S("l on Work: Taxes again, also in Home", row("Work"), k("l"));
+S("j, l: Receipts inside Taxes", k("j", "l"));
+S("gd on Taxes (a mirror): into Work, the thread it's shown under", k("g", "d"));
+
+// ---- A loop: each of its threads is at the top, and never opens inside itself
+S("q: Chicken and Egg at the top, each also in the other", k("q"));
+S("l on Chicken: Egg; j l: Chicken in it, which stays folded", row("Chicken"), k("l", "j", "l", "j", "l"));
+S("zM: every fold closed", k("z", "M"));
+
+// ---- Quiet areas: one line, opened like a fold
+S("clicking the quiet line: it opens", { click: "[data-entry='quiet'] button" });
+S("l: steps in, onto the first", k("l"));
+S("h: back to the line; h again: folded", k("h"), k("h"));
+S("↵ on it: open again", k("Enter"));
+S("zR: every fold at Today open; zM: all closed", k("z", "R"));
+S("zM", k("z", "M"));
+
+// ---- A dot's click: into its area
+S("clicking Receipts' Work dot: into Work", { click: "button[aria-label='Into Work']" });
+
+/** The clock `n` weeks on, a week at a time (one jump much past three weeks falls short). */
+const weeks = (n: number) => Array.from({ length: n }, () => ({ clock: 7 * 24 * 60 * 60_000 }));
+
+// ---- Ten weeks on: nothing in the last week, so Recent keeps the five most recently active, and
+// every area is quiet. (Past the quiet line's 60 days, too: the dot of an area made during the run
+// has a color from an id made at random, so it mustn't be on screen.)
+S("q, and ten weeks later: Recent topped up to five, every area quiet", k("q"), ...weeks(10));

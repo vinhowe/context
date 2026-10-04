@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { Model, type Draft } from "$shared/model";
-import { dayParts, rowPlansOf, topSections, type DayAt } from "./today";
+import { areasIn } from "./areas";
+import { dayParts, rowPlansOf, topSections as sectionsOf, type DayAt, type DayParts } from "./today";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";
@@ -24,6 +25,7 @@ const commit = (entry: string, day: string, aim?: string): Draft => ({
 });
 const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
 const pin = (entry: string, thread: string, until: string): Draft => ({ type: "pin", data: { entry, thread, until } });
+const topSections = (m: Model, parts: DayParts, at: DayAt) => sectionsOf(m, parts, at, areasIn(m, at.today));
 const ids = (sections: { section: string; entries: { id: string }[] }[]) =>
   sections.filter((s) => s.entries.length).map((s) => [s.section, s.entries.map((e) => e.id)]);
 
@@ -50,10 +52,10 @@ describe("any day", () => {
     const parts = dayParts(m, when(SAT));
     expect(parts.carried.map((c) => c.entry)).toEqual(["A"]);
     expect(parts.also).toEqual([]); // A has an hour today, but it's carried over
-    const top = topSections(m, parts, when(SAT), [m.get("C")!, m.get("A")!]);
+    const top = topSections(m, parts, when(SAT));
     expect(ids(top.sections)).toEqual([
       ["carried", ["A"]],
-      ["threads", ["C"]],
+      ["recent", ["B", "C"]],
       ["unfiled", ["D"]],
     ]);
   });
@@ -62,7 +64,7 @@ describe("any day", () => {
     const m = history();
     apply(m, commit("A", SAT));
     const parts = dayParts(m, when(FRI));
-    const top = topSections(m, parts, when(FRI), [m.get("C")!]);
+    const top = topSections(m, parts, when(FRI));
     expect(ids(top.sections)).toEqual([
       ["plan", ["A"]],
       ["also", ["B"]],
@@ -81,28 +83,28 @@ describe("any day", () => {
     const m = history();
     apply(m, { type: "schedule", data: { entry: "C", opens: SUN } }, commit("B", SUN));
     const parts = dayParts(m, when(SUN));
-    const top = topSections(m, parts, when(SUN), [m.get("A")!, m.get("C")!]);
+    const top = topSections(m, parts, when(SUN));
     expect(ids(top.sections)).toEqual([
       ["plan", ["B"]],
       ["suggested", ["C"]],
-      ["threads", ["A"]],
+      ["recent", ["A"]],
       ["unfiled", ["D"]],
     ]);
   });
 });
 
 describe("pins due", () => {
-  it("today only, after Suggested and before Threads, in their thread; each entry once, earlier winning", () => {
+  it("today only, after Suggested and before Recent, in their thread; each entry once, earlier winning", () => {
     const m = history();
     // p1 pinned in C and in A, both due; c1, due, but on today's plan.
     apply(m, ...create("p1", "C"), { type: "file", data: { entry: "p1", thread: "A" } });
     apply(m, pin("c1", "C", "2026-10-01"), pin("p1", "C", FRI), pin("p1", "A", SAT), commit("c1", SAT));
-    const top = topSections(m, dayParts(m, when(SAT)), when(SAT), [m.get("C")!, m.get("A")!]);
+    const top = topSections(m, dayParts(m, when(SAT)), when(SAT));
     expect(ids(top.sections)).toEqual([
       ["carried", ["A"]],
       ["plan", ["c1"]],
       ["pins", ["p1"]],
-      ["threads", ["C"]],
+      ["recent", ["C", "B"]],
       ["unfiled", ["D"]],
     ]);
     expect(top.sections.find((s) => s.section === "pins")?.threads).toEqual(["C"]);

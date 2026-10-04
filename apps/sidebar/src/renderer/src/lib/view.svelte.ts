@@ -10,6 +10,7 @@ import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/pla
 import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
+import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
@@ -46,8 +47,8 @@ class View {
     track(store.rev);
     return store.model.unfiled().length;
   });
-  /** The zoomed-out view is organized by attention, not structure: every unfinished thread,
-   *  most recently in first, wherever else it's associated. */
+  /** Every unfinished thread, most recently in first (Today shows them by attention, then by
+   *  structure). */
   topThreads = $derived.by(() => {
     track(store.rev);
     return store.model.threads().filter((t) => !resolved(t));
@@ -92,11 +93,16 @@ class View {
     track(store.rev);
     return dayParts(store.model, this.at);
   });
-  /** That day's sections (an entry shows in one at most), and how many in the last two are left
-   *  out because they're waiting for a later day. */
+  /** The threads' structure and when each last had your attention (areas.ts), once per fact. */
+  areas = $derived.by(() => {
+    track(store.rev);
+    return areasIn(store.model, this.today);
+  });
+  /** That day's sections (an entry shows in one at most), and how many threads and entries are
+   *  left out because they're waiting for a later day. */
   top = $derived.by(() => {
     track(store.rev);
-    return topSections(store.model, this.day, this.at, this.topThreads);
+    return topSections(store.model, this.day, this.at, this.areas);
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
