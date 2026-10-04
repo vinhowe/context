@@ -12,7 +12,8 @@
     "allowJs": true,
     "checkJs": false,
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "electron.vite.config.ts", "vitest.config.ts", "svelte.config.js"]
+  "include": ["src", "tests", "electron.vite.config.ts", "vitest.config.ts", "svelte.config.js"]
 }

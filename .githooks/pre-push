@@ -1,0 +1,6 @@
+#!/bin/sh
+# Before each push: everything (`pnpm check`, about eight seconds warm). The renderer's behavior
+# test stays manual: `pnpm test:behavior`.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+export NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node-compile"
+exec pnpm -s check

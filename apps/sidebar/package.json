@@ -10,7 +10,8 @@
     "build": "electron-vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "build:native": "node-gyp rebuild --directory=native"
+    "build:native": "node-gyp rebuild --directory=native",
+    "test:behavior": "node tests/behavior/run.ts"
   },
   "dependencies": {
     "dompurify": "^3.2.3",
@@ -32,7 +33,9 @@
     "cn": "^0.4.0",
     "electron": "^33.2.1",
     "electron-vite": "^2.3.0",
+    "fast-check": "^4.10.2",
     "node-gyp": "^12",
+    "playwright-core": "1.63.0",
     "shadcn-svelte": "^1.7.0",
     "svelte": "^5.16.0",
     "svelte-check": "^4.1.1",

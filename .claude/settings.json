@@ -1,14 +1,68 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(pnpm check)",
+      "Bash(pnpm -s check)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm -s typecheck)",
+      "Bash(pnpm format)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm knip)",
+      "Bash(pnpm test)",
+      "Bash(pnpm test:behavior)",
+      "Bash(pnpm --filter * test)",
+      "Bash(pnpm --filter * typecheck)",
+      "Bash(npx vitest run *)",
+      "Bash(npx vitest run)",
+      "Bash(npx eslint *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc -p *)",
+      "Bash(npx svelte-check *)",
+      "Bash(npx knip *)",
+      "Bash(npx prettier --check *)",
+      "Bash(node scripts/check-size.ts *)",
+      "Bash(node scripts/check-size.ts)",
+      "Bash(node scripts/check.ts)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "Bash(git log)",
+      "Bash(git show *)",
+      "Bash(git branch)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files *)",
+      "Bash(git worktree list)",
+      "Bash(ls *)",
+      "Bash(ls)",
+      "Bash(wc *)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/check-size.ts --hook=edit", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "NODE_COMPILE_CACHE=\"$CLAUDE_PROJECT_DIR\"/node_modules/.cache/node-compile node \"$CLAUDE_PROJECT_DIR\"/scripts/check-size.ts --hook=edit",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/check-size.ts --hook=stop", "timeout": 20 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "NODE_COMPILE_CACHE=\"$CLAUDE_PROJECT_DIR\"/node_modules/.cache/node-compile node \"$CLAUDE_PROJECT_DIR\"/scripts/check-size.ts --hook=stop",
+            "timeout": 20
+          }
+        ]
       }
     ]
   }
