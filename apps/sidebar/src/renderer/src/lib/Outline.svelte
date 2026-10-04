@@ -23,6 +23,7 @@
   import { pinEditing } from "./pinkeys";
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
+  import { tally } from "./tally";
   import EntryView from "./Entry.svelte";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
@@ -181,6 +182,18 @@
         onjump={switchTo}
         editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
       />
+      {#if row.expanded && row.earlier}
+        <div class="flex px-1.5 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+          <button
+            class="flex items-center gap-1 hover:text-foreground"
+            style:padding-left="{(row.depth + 1) * 12}px"
+            title="Go in to see them all"
+            use:tally={"fold.earlier"}
+            onclick={() => switchTo(row.entry.id)}
+            >{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
+          >
+        </div>
+      {/if}
       {#if openAndEmpty(outline.rows, i)}
         <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
           <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">

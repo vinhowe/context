@@ -105,10 +105,11 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
 | `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays; in Pins due: unpin |
 | `P` | pin the selected entry in the thread it's shown under, or renew its pin: opens `:pin ` with the term to keep (a week for a new or due pin); edit it to `2w`, `10d`, `oct 31`, `fri` or `always`. At Today, where rows aren't in a thread, it pins overall: a loose entry, or a whole thread, above any one pursuit (`#pin` while writing at Today does the same). `:unpin` unpins. |
+| `gd` | to where the selected entry lives, selected and scrolled to there: inside an open fold, the thread it's shown under; at the top of Today (the plan, Also, Pins due), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
 | `gp` | to the next pin in the pinned strip under the header: a thread's pins (at Today, the overall ones), due first, always in view however far the log scrolls; clicking a line there does the same, and "+N more pinned" (past three) opens the pins view |
 | `'` | the pins view: every pin from every thread, due ones first, then the overall ones, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread (or "overall") and term. `↵` goes into the pin's thread with it selected (an overall loose entry: Today, with it selected), `P` renews, `dd` unpins, `'` or `q` goes back. |
 | `j` `k` `gg` `G` | move |
-| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row |
+| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold is a peek: its newest ten entries, with "N earlier, ↵ to go in" above them |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
 | | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
 | `↵` | go into a thread row; on an entry, append to it |

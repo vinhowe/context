@@ -411,7 +411,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 353 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 361 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

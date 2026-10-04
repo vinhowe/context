@@ -256,3 +256,26 @@ describe("Pins in the outline", () => {
     expect(closedUnder(rows, ["t/a", "t/a/x", "/a", "u/a"])).toEqual(["/a", "u/a"]);
   });
 });
+
+describe("Folds", () => {
+  it("open as a peek: the newest ten, with how many earlier ones are left out", () => {
+    const ids = Array.from({ length: 13 }, (_, i) => `e${String(i).padStart(2, "0")}`);
+    const m = modelAt([["T", at(8, 0)], ...ids.map((id, i): [string, string] => [id, at(9, i)])]);
+    ids.forEach((entry, i) =>
+      m.apply({
+        id: `F${String(i)}`,
+        v: 1,
+        at: at(10, i),
+        actor: "you",
+        device: "test",
+        type: "file",
+        data: { entry, thread: "T" },
+      }),
+    );
+    const T = m.get("T");
+    if (!T) throw new Error("no T");
+    const rows = buildRows(m, undefined, [{ section: "threads", entries: [T] }], ["/T"]);
+    expect(rows[0]?.earlier).toBe(3);
+    expect(rows.slice(1).map((r) => r.entry.id)).toEqual(ids.slice(3));
+  });
+});

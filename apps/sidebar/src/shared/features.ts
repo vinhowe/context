@@ -90,6 +90,8 @@ export const AREAS = {
     "pin.pin": "P, :pin",
     "pin.unpin": ":unpin",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
+    "goto.entry": "gd: to where the selected entry lives, selected there",
+    "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": '\', or "+N more pinned" in the strip',
   },
   Filter: {

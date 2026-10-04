@@ -76,7 +76,12 @@ export interface Row {
   expanded: boolean;
   /** At Today, the section it's in (rows in an open fold are in their top row's). */
   section: Section | null;
+  /** An open fold showing only its newest entries: how many earlier ones it leaves out. */
+  earlier?: number;
 }
+
+/** An open fold is a peek: its newest entries, the rest a line saying so (going in shows all). */
+const FOLD_SHOWN = 10;
 
 /** Time spent in the thread, shown among its entries (`day`: it starts a new day; `time`: it
  *  starts a sitting, so it says when). */
@@ -117,8 +122,12 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
       const key = `${path}/${e.id}`;
       // Containment can loop; never open a thread inside itself.
       const isOpen = thread && open.has(key) && !path.split("/").includes(e.id);
-      out.push({ key, entry: e, depth, context, thread, expanded: thread ? isOpen : open.has(key), section });
-      if (isOpen) add(model.members(e.id), depth + 1, e.id, key);
+      const row: Row = { key, entry: e, depth, context, thread, expanded: thread ? isOpen : open.has(key), section };
+      out.push(row);
+      if (!isOpen) continue;
+      const members = model.members(e.id);
+      if (members.length > FOLD_SHOWN) row.earlier = members.length - FOLD_SHOWN;
+      add(members.slice(-FOLD_SHOWN), depth + 1, e.id, key);
     }
   };
   if (current) add(model.members(current.id), 0, current.id, current.id);

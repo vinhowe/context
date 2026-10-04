@@ -18,6 +18,7 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
+import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
@@ -80,6 +81,7 @@ const BINDINGS: Bindings = {
   yy: on("yank", yank),
   gx: on("open.image", openAsset),
   gp: on("pin.jump", () => jumpToPin()),
+  gd: on("goto.entry", () => void goToSelected()),
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
