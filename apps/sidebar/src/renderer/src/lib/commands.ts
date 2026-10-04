@@ -1,25 +1,31 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
 import { titleOf, withTitle, type Entry, type Id } from "$shared/model";
+import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
+import { commandWord } from "$shared/usage";
 import * as act from "./actions";
 import { capture } from "./changes";
 import { openSwitcher } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { flash, setLayout, ui } from "./ui.svelte";
+import { used } from "./usage";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
 /** What the line was opened for: c, >, X and P open it on a line about an entry (P: as filed in
- *  a thread). */
+ *  a thread), `keyed` the command they opened it on (the key already counted as its use). */
 interface Opened {
   entry?: Id;
   thread?: Id;
+  keyed?: string;
 }
 
 type Run = (arg: string, name: string, opened: Opened) => void | Promise<void>;
 
 interface Command {
+  /** The feature it is (features.ts), counted when it runs. */
+  f: Feature;
   names: string[];
   run: Run;
 }
@@ -99,41 +105,47 @@ function width(arg: string): Promise<void> | undefined {
 }
 
 const COMMANDS: Command[] = [
-  { names: ["e", "edit", "t", "thread"], run: named(goOrCreate) },
-  { names: ["new"], run: named((arg) => createAndGo(arg)) },
+  { f: "thread.go", names: ["e", "edit", "t", "thread"], run: named(goOrCreate) },
+  { f: "thread.new", names: ["new"], run: named((arg) => createAndGo(arg)) },
   // The usage check comes first: :sub with no name says so even at Today.
-  { names: ["sub", "child"], run: named(subThread) },
-  { names: ["in"], run: putIn },
-  { names: ["leave", "close", "top", "root", "unfiled"], run: () => leave() },
-  { names: ["delete"], run: onCurrent(deleteThread) },
-  { names: ["rename"], run: onCurrent(rename) },
-  { names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },
-  { names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
-  { names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
-  { names: ["hide"], run: () => setLayout({ hidden: true }) },
+  { f: "thread.new-inside", names: ["sub", "child"], run: named(subThread) },
+  { f: "thread.in", names: ["in"], run: putIn },
+  { f: "nav.today", names: ["leave", "close", "top", "root", "unfiled"], run: () => leave() },
+  { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
+  { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
+  { f: "thread.open", names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },
+  { f: "thread.finish", names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
+  { f: "thread.let-go", names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
+  { f: "window.hide", names: ["hide"], run: () => setLayout({ hidden: true }) },
   // The window: docked to the screen's side (keeping other windows out of its strip), or floating.
-  { names: ["dock", "float"], run: (_arg, name) => setLayout({ pinned: name === "dock" }) },
-  { names: ["side"], run: side },
-  { names: ["width"], run: width },
-  { names: ["capture"], run: () => capture() },
-  { names: ["commit"], run: (arg, _name, { entry }) => commitCommand(arg, entry) },
-  { names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
-  { names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
-  { names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
-  { names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
+  { f: "window.dock", names: ["dock", "float"], run: (_arg, name) => setLayout({ pinned: name === "dock" }) },
+  { f: "window.side", names: ["side"], run: side },
+  { f: "window.width", names: ["width"], run: width },
+  { f: "capture", names: ["capture"], run: () => capture() },
+  { f: "plan.commit", names: ["commit"], run: (arg, _name, { entry }) => commitCommand(arg, entry) },
+  { f: "plan.defer", names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
+  { f: "plan.done-saying", names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
+  { f: "pin.pin", names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
+  { f: "pin.unpin", names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
   {
+    f: "help",
     names: ["help", "h"],
     run: () => {
       ui.overlay = { kind: "help" };
     },
   },
-  { names: ["q", "quit"], run: () => window.sidebar.yieldFocus() },
+  { f: "yield", names: ["q", "quit"], run: () => window.sidebar.yieldFocus() },
 ];
 
 export async function runCommand(line: string, opened: Opened = {}): Promise<void> {
   const [name = "", ...rest] = line.trim().replace(/^:/, "").split(/\s+/);
   if (!name) return;
   const command = COMMANDS.find((c) => c.names.includes(name));
-  if (command) await command.run(rest.join(" ").trim(), name, opened);
-  else flash(`Not a command: ${name}`, "warn");
+  if (!command) {
+    used("command.unknown", commandWord(name));
+    flash(`Not a command: ${name}`, "warn");
+    return;
+  }
+  if (opened.keyed !== name) used(command.f, `:${name}`);
+  await command.run(rest.join(" ").trim(), name, opened);
 }

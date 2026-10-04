@@ -3,6 +3,7 @@
 import { BrowserWindow, nativeTheme, systemPreferences } from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { watchRenderer } from "./diag.js";
+import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
 import { computeLayout, sidebarDisplay, type Layout, type NativeWM } from "./wm.js";
 
@@ -120,10 +121,12 @@ export class SidebarWindow {
   private globalKey(w: BrowserWindow, input: Electron.Input): boolean {
     // ⇧Esc: back to your app from anywhere (any editor, any vim mode, any popup).
     if (input.shift && input.code === "Escape" && !input.meta && !input.control && !input.alt) {
+      usedMain("yield", "⇧Esc");
       this.yieldFocus();
       return true;
     }
     if (input.meta && input.alt && input.code === "KeyI") {
+      usedMain("app.devtools", "⌘⌥I");
       if (w.webContents.isDevToolsOpened()) w.webContents.closeDevTools();
       else w.webContents.openDevTools({ mode: "detach" });
       return true;
@@ -242,6 +245,7 @@ export class SidebarWindow {
     const now = this.native.fullscreenSpace(this.layout.display.id).fullscreen;
     if (now === this.underFullscreen) return;
     this.underFullscreen = now;
+    if (now) usedMain("auto.fullscreen");
     console.log(
       `[wm] ${(Date.now() / 1000).toFixed(3)} ${now ? "fullscreen Space showing: out of the way" : "fullscreen Space gone: back"}`,
     );

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, globalShortcut, net, powerMonitor, protocol, screen } from "electron";
 import { ASSET_NAME } from "@note-agent/hub/protocol";
+import type { Feature } from "$shared/features";
 import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
@@ -12,12 +13,14 @@ import { registerIpc } from "./ipc.js";
 import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
 import { SyncClient } from "./sync.js";
+import { UsageLog, usedMain } from "./usage.js";
 import { SidebarWindow } from "./window.js";
 import { loadNative } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const DISPLAY_SETTLE_MS = 250;
 const NATIVE_LOG_MS = 1500;
+const USAGE_WRITE_MS = 60_000;
 
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 app.setName("note-sidebar");
@@ -60,31 +63,37 @@ function startSync(log: EventLog, sidebar: SidebarWindow): SyncClient | null {
 }
 
 function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
-  const bind = (accel: string, fn: () => void) => {
+  // Each counts as used (usage.ts), by its keys as macOS writes them ("Alt+Shift+Tab" is ⌥⇧Tab).
+  const bind = (accel: string, f: Feature, fn: () => void) => {
+    const via = accel.replace("Alt+", "⌥").replace("Shift+", "⇧");
+    const run = () => {
+      usedMain(f, via);
+      fn();
+    };
     try {
-      if (!globalShortcut.register(accel, fn)) console.warn(`[keys] ${accel} is taken`);
+      if (!globalShortcut.register(accel, run)) console.warn(`[keys] ${accel} is taken`);
     } catch (e) {
       console.warn(`[keys] could not register ${accel}:`, e instanceof Error ? e.message : e);
     }
   };
   // The one global trigger: write. From anywhere (including the entry box itself) it puts you in
   // the entry box in insert mode. ⇧Esc is the way back out.
-  bind("Alt+Space", () => {
+  bind("Alt+Space", "summon", () => {
     sidebar.summon({ kind: "composer" });
   });
-  bind("Alt+Tab", () => {
+  bind("Alt+Tab", "cycle.step", () => {
     cycle.step(1);
   });
-  bind("Alt+Shift+Tab", () => {
+  bind("Alt+Shift+Tab", "cycle.step", () => {
     cycle.step(-1);
   });
-  bind("Alt+S", () => {
+  bind("Alt+S", "capture", () => {
     void captureInto(log, undefined).then((r) => {
       if (r.entry) sidebar.push("capture:done", r.entry);
     });
   });
-  bind("Alt+P", () => sidebar.setLayout({ pinned: !sidebar.status().pinned }));
-  bind("Alt+Shift+P", () => sidebar.setLayout({ hidden: !sidebar.isHidden() }));
+  bind("Alt+P", "window.dock", () => sidebar.setLayout({ pinned: !sidebar.status().pinned }));
+  bind("Alt+Shift+P", "window.hide", () => sidebar.setLayout({ hidden: !sidebar.isHidden() }));
 }
 
 function watchDisplays(sidebar: SidebarWindow): void {
@@ -101,9 +110,22 @@ function watchDisplays(sidebar: SidebarWindow): void {
   screen.on("display-removed", relayout);
 }
 
+/** Which features get used, on this device (usage.ts); test data keeps its own. */
+let usage: UsageLog | null = null;
+
+function startUsage(device: string): UsageLog {
+  const u = new UsageLog(join(process.env.SIDEBAR_DATA ?? app.getPath("logs"), "usage"), device);
+  u.start();
+  setInterval(() => {
+    u.flush();
+  }, USAGE_WRITE_MS);
+  return u;
+}
+
 function start(): void {
   if (process.platform === "darwin") app.setActivationPolicy("accessory");
   const log = new EventLog(process.env.SIDEBAR_DATA ?? app.getPath("userData"));
+  usage = startUsage(log.device);
   protocol.handle("asset", (req) => {
     const name = new URL(req.url).hostname;
     if (!ASSET_NAME.test(name)) return new Response("bad asset", { status: 400 });
@@ -123,7 +145,7 @@ function start(): void {
   log.onChange((evs) => {
     sidebar.push("store:events", evs);
   });
-  registerIpc(log, startSync(log, sidebar), sidebar);
+  registerIpc(log, startSync(log, sidebar), sidebar, usage);
   registerShortcuts(log, sidebar, cycle);
   watchAway(log);
   sidebar.watchFullscreen();
@@ -140,12 +162,14 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   void app.whenReady().then(start);
   app.on("will-quit", () => {
+    usage?.flush();
     globalShortcut.unregisterAll();
     native?.unpin(true); // give windows back their space
   });
   // launchctl kickstart -k / kill: still give the space back before going.
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     process.on(sig, () => {
+      usage?.flush();
       native?.unpin(true);
       app.exit(0);
     });

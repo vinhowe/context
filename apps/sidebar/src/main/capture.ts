@@ -12,6 +12,7 @@ import type { CaptureResult } from "$shared/ipc";
 import type { Attachment, Draft, Id } from "$shared/model";
 import { writeAtomic } from "./files.js";
 import type { EventLog } from "./store.js";
+import { usedMain } from "./usage.js";
 
 function captureRegion(): Promise<Buffer | null> {
   const tmp = join(tmpdir(), `sidebar-capture-${String(process.pid)}-${String(Date.now())}.png`);
@@ -40,7 +41,10 @@ function storeAsset(assetsDir: string, buf: Buffer, ext = "png"): Attachment {
 /** Capture into a thread (default: the one you're in) as a new entry. */
 export async function captureInto(log: EventLog, thread: Id | undefined): Promise<CaptureResult> {
   const buf = await captureRegion();
-  if (!buf) return { cancelled: true };
+  if (!buf) {
+    usedMain("capture.cancel");
+    return { cancelled: true };
+  }
   const attachment = storeAsset(log.assetsDir, buf);
   const entry = newId();
   const target = thread ?? log.model.current?.id;

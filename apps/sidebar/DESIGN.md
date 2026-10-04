@@ -304,6 +304,7 @@ apps/sidebar/
     when.ts               reading what's typed after c and > (60m 15:00, fri, oct 20); day names
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
+    features.ts, usage.ts every feature by a name that keeps its meaning; usage counts, checked
     ids.ts, fuzzy.ts
   src/main/               Electron main
     index.ts              startup wiring only
@@ -314,6 +315,7 @@ apps/sidebar/
     store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
     sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
     capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
+    usage.ts              this device's usage counts: monthly files, a line per start
   src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
   src/renderer/src/       Svelte 5 (runes)
     App.svelte            layout, overlays, wiring to main
@@ -334,6 +336,7 @@ apps/sidebar/
     lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
+    lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
     lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
@@ -351,6 +354,18 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
   - A Claude Code hook (`.claude/settings.local.json` → `scripts/sidebar-diag.sh`) puts anything
     new into the agent's context on every prompt.
   - It also reports when the hub service is down, or when the hub has logged errors.
+- **Which features get used is counted, on each device, never synced.**
+  - Every feature has a name in `src/shared/features.ts`, and every key, command, finder ending,
+    shortcut and counted click names one (the type checker and a test keep them in step). Like an
+    event type, a name never takes a new meaning: when `:done` came to mean "done for the day",
+    finishing a thread kept its own name.
+  - Counts are per minute: the feature, how it was reached (a key, an alias, a click), the view
+    and the selected row's kind, and whether an agent was driving (`scripts/cdp.ts` marks it).
+    Never text, ids, titles, arguments or queries: every field is checked against a closed set,
+    or is one short word.
+  - They go in `usage/<month>.jsonl` beside `errors.jsonl` (in `SIDEBAR_DATA` when testing), kept
+    twelve months. Not in the event log: they're about the app on this device, not about you, and
+    they can simply be deleted.
 
 ## 5. Machines and dev loop
 

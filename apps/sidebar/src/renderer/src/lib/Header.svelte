@@ -10,6 +10,7 @@
   import { pinCount } from "./pinview";
   import { dayTitle, progress } from "./plantext";
   import { outline } from "./selection.svelte";
+  import { tally } from "./tally";
   import { ui } from "./ui.svelte";
   import { switchTo, toggleTracking, view } from "./view.svelte";
   import Editor from "./Editor.svelte";
@@ -65,6 +66,7 @@
       title={view.tracking
         ? "Focus tracking on (T to turn off)"
         : "Focus tracking off (T to turn on, t to record by hand)"}
+      use:tally={"focus.tracking"}
       onclick={() => void toggleTracking()}
       >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
     >
@@ -75,6 +77,7 @@
       <span class="shrink-0 text-muted-foreground/70">still in</span>
       <button
         class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+        use:tally={"click.still-in"}
         onclick={() => switchTo(focused.id)}>{titleOf(focused)}</button
       >
       <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"
@@ -88,6 +91,7 @@
       {#each view.parents as p (p.id)}
         <button
           class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+          use:tally={"click.parent"}
           onclick={() => switchTo(p.id)}>{p.title}</button
         >
       {/each}
@@ -105,6 +109,7 @@
           class="max-w-full truncate rounded-sm px-1 hover:bg-muted hover:text-foreground {i === 0
             ? 'bg-muted text-foreground/80'
             : 'bg-muted/50'}"
+          use:tally={"click.stack"}
           onclick={() => switchTo(t.id)}>{t.title}</button
         >
       {/each}
@@ -126,7 +131,11 @@
       />
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="prose-entry line-clamp-6 text-xs/relaxed text-foreground/80" ondblclick={editBody}>
+      <div
+        class="prose-entry line-clamp-6 text-xs/relaxed text-foreground/80"
+        use:tally={["edit.notes", "dblclick"]}
+        ondblclick={editBody}
+      >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
         {@html renderMarkdown(view.body)}
       </div>

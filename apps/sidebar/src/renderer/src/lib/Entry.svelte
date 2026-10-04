@@ -17,6 +17,8 @@
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
   import { STANCE_TONE } from "./stance";
+  import { tally } from "./tally";
+  import { used } from "./usage";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
@@ -156,9 +158,11 @@
     const a = (e.target as HTMLElement).closest("a");
     if (a?.href) {
       e.preventDefault();
+      used("open.link", "click");
       window.sidebar.openExternal(a.href);
       return;
     }
+    used("click.row", "click");
     onselect();
   }
 </script>
@@ -183,6 +187,7 @@
     {#if overflowing || (expanded && long)}
       <button
         class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
+        use:tally={"fold.toggle"}
         onclick={(e) => {
           e.stopPropagation();
           ontoggle();
@@ -211,6 +216,7 @@
         <button
           class="flex w-3 shrink-0 justify-center self-center text-muted-foreground hover:text-foreground"
           title="l / h to open and fold"
+          use:tally={"fold.toggle"}
           onclick={(e) => {
             e.stopPropagation();
             ontoggle();
@@ -221,6 +227,7 @@
         <button
           class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
           title="Enter to go in"
+          use:tally={["row.enter", "dblclick"]}
           ondblclick={(e) => {
             e.stopPropagation();
             onjump(entry.id);
@@ -249,6 +256,7 @@
         src="asset://{assetName(a)}"
         alt=""
         class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
+        use:tally={["open.image", "dblclick"]}
         ondblclick={() => window.sidebar.openAsset(assetName(a))}
       />
     {/each}
@@ -259,6 +267,7 @@
           <button
             class="max-w-40 truncate rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
             title="Pinned in {t.title}"
+            use:tally={"click.pin-thread"}
             onclick={(e) => {
               e.stopPropagation();
               onjump(t.id);
@@ -279,6 +288,7 @@
             class="h-4 max-w-40 cursor-default rounded-sm px-1 hover:bg-muted"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
+              used("click.also-in", "click");
               onjump(t.id);
             }}><span class="truncate">{t.title}</span></Badge
           >

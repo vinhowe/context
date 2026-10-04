@@ -1,4 +1,6 @@
 // Vim-style key sequences for the app's own normal mode (editors handle their own keys).
+import type { Feature } from "$shared/features";
+
 // Tokens: printable keys as themselves ("g", "G", "?", ":"), everything else in <…> form:
 // <CR> <Esc> <Space> <Tab> <Up> <Down> <C-d> <D-k> (D = ⌘) <A-1> (A = ⌥), <S-…> only for
 // non-printables.
@@ -49,9 +51,15 @@ export function listStep(e: KeyboardEvent): 1 | -1 | 0 {
   return LIST_KEYS[e.key] ?? (e.ctrlKey ? LIST_CTRL_KEYS[e.key] : undefined) ?? 0;
 }
 
-export type Bindings = Record<string, () => void>;
+/** What a key sequence does, and the feature that is (features.ts). */
+export interface Binding {
+  f: Feature;
+  run: () => void;
+}
+export type Bindings = Record<string, Binding>;
 
-/** Accumulates tokens until they name a binding (or can't). Ambiguous prefixes wait briefly. */
+/** Accumulates tokens until they name a binding (or can't). Ambiguous prefixes wait briefly.
+ *  onRun hears each binding as it runs, with the sequence that ran it. */
 export class KeySeq {
   private buf: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -59,7 +67,13 @@ export class KeySeq {
   constructor(
     private bindings: () => Bindings,
     private onPending: (pending: string) => void,
+    private onRun: (b: Binding, seq: string) => void = () => undefined,
   ) {}
+
+  private run(b: Binding, seq: string): void {
+    this.onRun(b, seq);
+    b.run();
+  }
 
   feed(tok: string): boolean {
     const b = this.bindings();
@@ -69,7 +83,7 @@ export class KeySeq {
     this.clearTimer();
     if (exact && !longer) {
       this.reset();
-      exact();
+      this.run(exact, seq);
       return true;
     }
     if (longer) {
@@ -77,7 +91,7 @@ export class KeySeq {
       this.onPending(seq);
       this.timer = setTimeout(() => {
         this.reset();
-        exact?.();
+        if (exact) this.run(exact, seq);
       }, 900);
       return true;
     }

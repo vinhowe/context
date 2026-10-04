@@ -21,7 +21,7 @@
           : 'text-foreground/80'}"
         onmousedown={(e) => {
           e.preventDefault();
-          void acceptMention(item);
+          void acceptMention(item, "click");
         }}
       >
         {#if item.kind === "stance"}

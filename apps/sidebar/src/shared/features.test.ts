@@ -1,11 +1,25 @@
-// The feature table stays honest: well-formed names, each once, every area used, and the finder's
-// purposes the same as the ones the app opens it for (ui.svelte.ts).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// The feature table stays honest: well-formed names, each once, every area used, the finder's
+// purposes the same as the ones the app opens it for (ui.svelte.ts), and every feature counted
+// somewhere in the app. (That every key, command, shortcut and click names a feature in the table
+// is the type checker's job: they're typed as Feature.)
+import { readdirSync, readFileSync } from "node:fs";
+import { extname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREA_ORDER, AREAS, FEATURES, FINDER_PURPOSES, infoOf, isFeature } from "./features";
 
 const SRC = join(import.meta.dirname, "..");
+
+/** The app's own source (main, preload, the window), apart from tests and the report. */
+function appSource(dir = SRC): string {
+  return readdirSync(dir, { withFileTypes: true })
+    .flatMap((d) => {
+      const path = join(dir, d.name);
+      if (d.isDirectory()) return dir === SRC && ["shared", "report"].includes(d.name) ? [] : [appSource(path)];
+      const counted = [".ts", ".svelte"].includes(extname(d.name)) && !d.name.endsWith(".test.ts");
+      return counted ? [readFileSync(path, "utf8")] : [];
+    })
+    .join("\n");
+}
 
 describe("the feature table", () => {
   it("names each feature once, in lower-case words", () => {
@@ -29,6 +43,16 @@ describe("the feature table", () => {
     expect(isFeature("move.line")).toBe(true);
     expect(isFeature("move.sideways")).toBe(false);
     expect(isFeature(42)).toBe(false);
+  });
+
+  it("has every feature counted somewhere in the app", () => {
+    const src = appSource();
+    const finder = (f: string): boolean => {
+      const end = /^finder\.[a-z]+\.([a-z]+)$/.exec(f)?.[1];
+      return f !== "finder.go.none" && !!end && src.includes("`finder.${") && src.includes(`.${end}\``);
+    };
+    const missing = FEATURES.filter((f) => !src.includes(`"${f}"`) && !finder(f));
+    expect(missing).toEqual([]);
   });
 
   it("has the finder's purposes the app opens it for", () => {

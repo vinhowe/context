@@ -13,6 +13,7 @@ import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
 import { track } from "./track";
 import { ui } from "./ui.svelte";
+import { used } from "./usage";
 import { view } from "./view.svelte";
 
 export type MentionItem =
@@ -99,10 +100,20 @@ export function watchMention(editor: EditorView): void {
   mention.at = { from, to: head, query };
 }
 
-export async function acceptMention(item: MentionItem | undefined): Promise<void> {
+/** Each kind of # pick, as the feature it is (usage.ts). */
+const PICKED = {
+  thread: "mention.thread",
+  create: "mention.new-thread",
+  stance: "mention.stance",
+  pin: "mention.pin",
+} as const;
+
+/** Pick an item (by ↵, ⇥ or a click: `via`). */
+export async function acceptMention(item: MentionItem | undefined, via: string): Promise<void> {
   const at = mention.at;
   const editor = ui.composer;
   if (!at || !item || !editor) return;
+  used(PICKED[item.kind], via);
   editor.dispatch({ changes: { from: at.from, to: at.to, insert: "" } });
   mention.at = null;
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;
@@ -112,6 +123,7 @@ export async function acceptMention(item: MentionItem | undefined): Promise<void
 }
 
 const isPick = (e: KeyboardEvent): boolean => (e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey;
+const pickedBy = (e: KeyboardEvent): string => (e.key === "Tab" ? "⇥" : "↵");
 
 /** The picker's keys, ahead of vim and CodeMirror while it's open. True if it took the key. */
 export function mentionKey(e: KeyboardEvent): boolean {
@@ -123,8 +135,9 @@ export function mentionKey(e: KeyboardEvent): boolean {
     if (n) mention.sel = (mention.sel + step + n) % n;
   } else if (isPick(e)) {
     if (!n) return false;
-    void acceptMention(mention.items[mention.sel]);
+    void acceptMention(mention.items[mention.sel], pickedBy(e));
   } else if (e.key === "Escape" && !e.shiftKey) {
+    used("mention.dismiss", "Esc");
     dismissed = at.from;
     mention.at = null;
   } else return false;

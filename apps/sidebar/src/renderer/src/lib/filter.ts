@@ -47,6 +47,10 @@ export function parseFilter(line: string): Filter | { error: string } {
   return stanced ? { words, stances: ALL.filter((s) => stances.has(s)) } : { words };
 }
 
+/** What a filter is made of, in a word (for usage counts: never its words). */
+export const shapeOf = (f: Filter): "stance" | "words" | "both" =>
+  f.stances ? (f.words.length ? "both" : "stance") : "words";
+
 export function matches(f: Filter, text: string, stance: Stance | undefined): boolean {
   if (f.stances && (stance === undefined || !f.stances.includes(stance))) return false;
   const t = text.toLowerCase();

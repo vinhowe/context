@@ -31,6 +31,8 @@ export interface Snapshot {
 export interface Trace {
   steps: Snapshot[];
   errors: string[];
+  /** The features usage counted during the run. */
+  used: string[];
 }
 
 export interface DriveOptions {
@@ -172,6 +174,10 @@ export async function drive(o: DriveOptions): Promise<Trace> {
       ...(shot ? { shot } : {}),
     });
   }
+  // What's still counted goes out as it does when the keyboard leaves (after the last step).
+  await page.evaluate(() => window.__test.emit("win:yielding", null));
+  await settle(page, 60);
+  const used = await page.evaluate(() => [...new Set(window.__test.usage)]);
   await close();
-  return { steps, errors };
+  return { steps, errors, used };
 }

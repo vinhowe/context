@@ -139,7 +139,7 @@ export const FINDER_PURPOSES = {
   up: "_",
 } as const;
 const FINDER_ENDS = { pick: "picked", create: "made a new thread", cancel: "closed without picking" } as const;
-type FinderPurpose = keyof typeof FINDER_PURPOSES;
+export type FinderPurpose = keyof typeof FINDER_PURPOSES;
 type FinderFeature = `finder.${FinderPurpose}.${keyof typeof FINDER_ENDS}` | "finder.go.none";
 
 type Areas = typeof AREAS;

@@ -6,6 +6,7 @@
   import type { Mark } from "./outline";
   import { store } from "./store.svelte";
   import { duration } from "./time";
+  import { used } from "./usage";
   import { switchTo } from "./view.svelte";
   import Divider from "./Divider.svelte";
   import Timer from "@lucide/svelte/icons/timer";
@@ -25,7 +26,10 @@
         <Badge
           variant="outline"
           class="h-4 max-w-40 min-w-0 shrink cursor-default rounded-sm px-1 font-normal hover:bg-muted"
-          onclick={() => switchTo(to)}><span class="truncate">{titleOf(store.model.get(to))}</span></Badge
+          onclick={() => {
+            used("click.visit", "click");
+            switchTo(to);
+          }}><span class="truncate">{titleOf(store.model.get(to))}</span></Badge
         >
       {:else}
         <span class="shrink-0">{span.how === "idle" ? "away" : "no thread"}</span>

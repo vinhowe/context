@@ -3,6 +3,7 @@
   // will go, its stance and its pin; above it, the # picker while one is open, else with a
   // stance, what the other self said in the thread (⇥ filters the thread to that).
   import { onDestroy, onMount } from "svelte";
+  import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
   import { compose, removeDest, submitComposer } from "./compose.svelte";
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
@@ -13,7 +14,9 @@
   import { openSwitcher } from "./pickers";
   import { STANCE_TONE } from "./stance";
   import { store } from "./store.svelte";
+  import { tally } from "./tally";
   import { flash, focusRoot, ui } from "./ui.svelte";
+  import { used } from "./usage";
   import { view } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import MentionPicker from "./MentionPicker.svelte";
@@ -23,15 +26,24 @@
 
   let el: HTMLDivElement;
 
+  /** A key of the entry box's own, counted as its feature (usage.ts) when it runs. */
+  const key = (k: string, f: Feature, via: string, run: () => void) => ({
+    key: k,
+    run: () => {
+      used(f, via);
+      run();
+      return true;
+    },
+  });
+
   /** ⌘1–⌘5 toggle the stance, ⌘0 clears it; ⌘T finds a thread to also file into, ⌘⇧T clears them. */
   const keys: EditorHooks["keys"] = [
-    ...([1, 2, 3, 4, 5] as const).map((n: Stance) => ({
-      key: `Mod-${n}`,
-      run: () => ((compose.stance = compose.stance === n ? null : n), true),
-    })),
-    { key: "Mod-0", run: () => ((compose.stance = null), true) },
-    { key: "Mod-t", run: () => (openSwitcher({ purpose: "dest" }), true) },
-    { key: "Mod-Shift-t", run: () => ((compose.extra = []), true) },
+    ...([1, 2, 3, 4, 5] as const).map((n: Stance) =>
+      key(`Mod-${n}`, "write.stance", `⌘${n}`, () => (compose.stance = compose.stance === n ? null : n)),
+    ),
+    key("Mod-0", "write.stance-clear", "⌘0", () => (compose.stance = null)),
+    key("Mod-t", "write.find-thread", "⌘T", () => openSwitcher({ purpose: "dest" })),
+    key("Mod-Shift-t", "write.clear-threads", "⌘⇧T", () => (compose.extra = [])),
   ];
 
   const hooks: EditorHooks = {
@@ -57,6 +69,7 @@
     if (e.key !== "Escape" || !plain(e)) return false;
     const composer = ui.composer;
     if (!composer || composer.state.doc.length > 0) return false;
+    used("write.leave-empty", "Esc");
     exitInsert(composer);
     toOutline();
     return true;
@@ -68,6 +81,7 @@
     const o = compose.other;
     if (e.key !== "Tab" || !plain(e) || !o || mention.shown) return false;
     const line = stanceLine(o.stances);
+    used("preview.filter", "⇥");
     setFilter(o.thread, line);
     const where = o.thread === view.current?.id ? "" : ` on ${titleOf(store.model.get(o.thread))}`;
     flash(`Filter${where}: ${line}`);
@@ -103,6 +117,7 @@
         <button
           class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
           title="Remove"
+          use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
           ><span class="truncate">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
@@ -128,6 +143,7 @@
           compose.stance
         ]}"
         title="Clear stance"
+        use:tally={"write.stance-clear"}
         onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
       >
     {/if}
@@ -135,6 +151,7 @@
       <button
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title="Don't pin it"
+        use:tally={"write.unpin"}
         onclick={() => (compose.pin = null)}>pin {compose.pin}<X class="size-3 opacity-60" /></button
       >
     {/if}

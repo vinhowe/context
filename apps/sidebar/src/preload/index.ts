@@ -40,6 +40,7 @@ const api = {
   openExternal: (url: string) => tell("open:external", url),
   openAsset: (name: string) => tell("open:asset", name),
   copy: (text: string) => tell("clipboard:write", text),
+  recordUsage: (counts: Commands["usage:record"][0]) => tell("usage:record", counts),
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

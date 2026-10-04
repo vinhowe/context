@@ -9,6 +9,8 @@
 //     type '<text>'                  insert text at the focus
 //   --target picks a page by URL hash ("hud" → #hud) or substring; default: the first page
 //   that isn't the HUD or DevTools. (Node 22.18+ strips types by default; drop the flag there.)
+//   keys and type mark the page as driven, so the sidebar's usage counts for the next two
+//   minutes say an agent made them (and the usage report leaves them out).
 
 interface Target {
   type: string;
@@ -140,13 +142,20 @@ async function evaluate(expression = ""): Promise<void> {
   console.log(JSON.stringify(r.result?.value ?? r, null, 1));
 }
 
+/** Input from here isn't the person's: the sidebar's usage counts say so (window.__usageDriven). */
+async function driving(): Promise<void> {
+  await call("Runtime.evaluate", { expression: "window.__usageDriven = Date.now()" });
+}
+
 const commands: Partial<Record<string, () => Promise<void>>> = {
   shot: () => shot(args[0], args[1]),
   eval: () => evaluate(args[0]),
   keys: async () => {
+    await driving();
     for (const k of args) await press(k);
   },
   type: async () => {
+    await driving();
     await call("Input.insertText", { text: args[0] ?? "" });
   },
 };

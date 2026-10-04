@@ -7,6 +7,7 @@ import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import type { EventLog } from "./store.js";
 import type { SyncClient } from "./sync.js";
+import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
 type Handler<K extends keyof Requests> = (
@@ -23,7 +24,7 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
   });
 }
 
-export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow): void {
+export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {
   answer("store:load", () => log.events);
   answer("store:append", (drafts) => log.append(drafts).map((e) => e.id));
   answer("sync:status", () => sync?.status ?? { state: "off" as const, pending: 0 });
@@ -54,5 +55,8 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
   });
   obey("clipboard:write", (text) => {
     clipboard.writeText(text);
+  });
+  obey("usage:record", (counts: unknown) => {
+    usage.take(counts);
   });
 }

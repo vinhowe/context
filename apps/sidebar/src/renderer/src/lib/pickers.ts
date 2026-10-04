@@ -1,5 +1,6 @@
 // The thread finder, per purpose: what it lists, what its prompt and create row say, and what
 // picking or creating does. Switcher.svelte shows a picker without knowing what it's for.
+import type { FinderPurpose } from "$shared/features";
 import { titleOf, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { moveEntryTo } from "./changes";
@@ -7,6 +8,7 @@ import { addDest, compose } from "./compose.svelte";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
+import { used } from "./usage";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
 export interface Picker {
@@ -50,28 +52,43 @@ export function moveSelected(): void {
   else openSwitcher({ purpose: "file", entry: r.entry.id });
 }
 
-/** The finder for what it was opened for; picking or creating closes it. */
+/** The finder's purposes are the ones features.ts counts (each way an opening ends, per purpose). */
+const _samePurposes: [FinderPurpose, Switch["purpose"]] extends [Switch["purpose"], FinderPurpose] ? true : never =
+  true;
+
+/** The finder for what it was opened for; picking or creating closes it. How it ended counts as
+ *  used (usage.ts), by purpose; closing it without either is cancelFinder. */
 export function pickerFor(sw: Switch): Picker {
   const p = basePicker(sw);
   const none = p.noThread;
   return {
     ...p,
     choose: async (id) => {
+      used(`finder.${sw.purpose}.pick`);
       await p.choose(id);
       closeOverlay();
     },
     create: async (name) => {
+      used(`finder.${sw.purpose}.create`);
       await p.create(name);
       closeOverlay();
     },
     noThread: none && {
       count: none.count,
       choose: () => {
+        used("finder.go.none");
         none.choose();
         closeOverlay();
       },
     },
   };
+}
+
+/** Esc (or ⌃c) in the finder: closed without picking. */
+export function cancelFinder(): void {
+  const o = ui.overlay;
+  if (o?.kind === "switcher") used(`finder.${o.purpose}.cancel`);
+  closeOverlay();
 }
 
 /** ⌥Tab: the focus stack, walked from main. Releasing ⌥ switches; clicks and typing don't. */

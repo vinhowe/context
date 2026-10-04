@@ -3,8 +3,9 @@
 // here, not a fact about the threads, so it stays out of the log: one localStorage key, and the
 // app works as if nothing had been saved when storage is empty, unreadable or throws.
 import type { Id, Stance } from "$shared/model";
-import { matches, parseFilter, remember, type Filter } from "./filter";
+import { matches, parseFilter, remember, shapeOf, type Filter } from "./filter";
 import { flash, ui } from "./ui.svelte";
+import { used } from "./usage";
 import { view } from "./view.svelte";
 
 const KEY = "sidebar.filters";
@@ -87,8 +88,13 @@ export function startFilter(): void {
 export function applyFilter(thread: Id, typed: string): void {
   const line = typed.trim();
   const f = line ? parseFilter(line) : undefined;
-  if (f && "error" in f) flash(f.error, "warn");
-  else if (line || filterLine(thread)) setFilter(thread, line);
+  if (f && "error" in f) {
+    used("filter.invalid");
+    flash(f.error, "warn");
+    return;
+  }
+  used(f ? "filter.set" : "filter.clear", f && shapeOf(f));
+  if (line || filterLine(thread)) setFilter(thread, line);
 }
 
 /** Whether the thread on screen's filter hides something written there (the flash says so). */

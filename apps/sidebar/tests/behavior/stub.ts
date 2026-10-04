@@ -12,6 +12,8 @@ interface TestHooks {
   log: Ev[];
   /** Every call into main, as "name <args as JSON>". */
   calls: string[];
+  /** The features usage counts said were used (not calls: nothing the user sees). */
+  usage: string[];
   /** Push from "main". */
   emit: (channel: keyof Pushes, payload: unknown) => void;
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
@@ -34,6 +36,7 @@ function installHooks(): void {
   window.__test = {
     log: [],
     calls,
+    usage: [],
     emit: (name, payload) => {
       for (const cb of listeners[name] ?? []) cb(payload);
     },
@@ -169,6 +172,11 @@ function installWindowApi(): void {
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
     copy: tell("copy"),
+    // Usage counts aren't anything the user sees: kept apart from the calls, for the list of
+    // features the run never uses.
+    recordUsage: (counts) => {
+      for (const c of structuredClone(counts)) test.usage.push(c.f);
+    },
   };
   window.sidebar = api;
 }

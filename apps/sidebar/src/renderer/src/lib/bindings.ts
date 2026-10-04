@@ -1,10 +1,11 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
+import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
 import { startFilter } from "./filters.svelte";
-import { KeySeq, keyToken, type Bindings } from "./keys";
+import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
 import {
   closeAll,
   closeFold,
@@ -20,80 +21,87 @@ import { fileSelected, moveSelected, openSwitcher } from "./pickers";
 import { startPin } from "./pinkeys";
 import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
+import { used } from "./usage";
 import { alternate, back, goUp, leave, recordFocus, shiftDay, togglePins, toggleTracking } from "./view.svelte";
 
+const on = (f: Feature, run: () => void): Binding => ({ f, run });
+
 const stanceKeys = Object.fromEntries(
-  ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), () => setSelectedStance(n)]),
+  ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), on("stance.set", () => setSelectedStance(n))]),
 );
 
 const BINDINGS: Bindings = {
-  j: () => move(1),
-  "<Down>": () => move(1),
-  k: () => move(-1),
-  "<Up>": () => move(-1),
-  gg: () => moveTo(0),
-  G: () => moveTo(outline.rows.length - 1),
-  "<C-d>": () => move(halfPage()),
-  "<C-u>": () => move(-halfPage()),
-  "<CR>": enterSelected,
-  i: () => editRow("start"),
-  I: () => editRow("start"),
-  a: () => editRow("end"),
-  A: () => editRow("end"),
-  e: () => editRow(false, "start"),
-  o: focusComposer,
-  O: focusComposer,
-  b: editBody,
-  l: openFold,
-  "<Right>": openFold,
-  zo: openFold,
-  h: closeFold,
-  "<Left>": closeFold,
-  zc: closeFold,
-  za: toggleFold,
-  zR: openAllVisible,
-  zM: closeAll,
-  s: () => void capture(),
-  "<Space>": () => openSwitcher({ purpose: "go" }),
-  ";": () => openSwitcher({ purpose: "go" }),
-  "<C-6>": alternate,
-  N: () => openSwitcher({ purpose: "child" }),
-  "-": () => void back(),
-  _: goUp,
-  F: () => openSwitcher({ purpose: "in" }),
-  t: () => void recordFocus(),
-  T: () => void toggleTracking(),
-  H: () => void setLayout({ hidden: true }),
-  q: () => void leave(),
-  f: fileSelected,
-  m: moveSelected,
-  dd: () => void removeSelected(),
-  D: () => void deleteSelected(),
-  u: () => void undoRedo("undo"),
-  "<C-r>": () => void undoRedo("redo"),
-  "<D-z>": () => void undoRedo("undo"),
-  "<D-Z>": () => void undoRedo("redo"),
-  yy: yank,
-  gx: openAsset,
+  j: on("move.line", () => move(1)),
+  "<Down>": on("move.line", () => move(1)),
+  k: on("move.line", () => move(-1)),
+  "<Up>": on("move.line", () => move(-1)),
+  gg: on("move.ends", () => moveTo(0)),
+  G: on("move.ends", () => moveTo(outline.rows.length - 1)),
+  "<C-d>": on("move.half-page", () => move(halfPage())),
+  "<C-u>": on("move.half-page", () => move(-halfPage())),
+  "<CR>": on("row.enter", enterSelected),
+  i: on("edit.in-place", () => editRow("start")),
+  I: on("edit.in-place", () => editRow("start")),
+  a: on("edit.in-place", () => editRow("end")),
+  A: on("edit.in-place", () => editRow("end")),
+  e: on("edit.normal-mode", () => editRow(false, "start")),
+  o: on("write.new", focusComposer),
+  O: on("write.new", focusComposer),
+  b: on("edit.notes", editBody),
+  l: on("fold.open", openFold),
+  "<Right>": on("fold.open", openFold),
+  zo: on("fold.open", openFold),
+  h: on("fold.close", closeFold),
+  "<Left>": on("fold.close", closeFold),
+  zc: on("fold.close", closeFold),
+  za: on("fold.toggle", toggleFold),
+  zR: on("fold.open-all", openAllVisible),
+  zM: on("fold.close-all", closeAll),
+  s: on("capture", () => void capture()),
+  "<Space>": on("finder.go", () => openSwitcher({ purpose: "go" })),
+  ";": on("finder.go", () => openSwitcher({ purpose: "go" })),
+  "<C-6>": on("nav.previous", alternate),
+  N: on("thread.new-inside", () => openSwitcher({ purpose: "child" })),
+  "-": on("nav.back", () => void back()),
+  _: on("nav.up", goUp),
+  F: on("thread.in", () => openSwitcher({ purpose: "in" })),
+  t: on("focus.record", () => void recordFocus()),
+  T: on("focus.tracking", () => void toggleTracking()),
+  H: on("window.hide", () => void setLayout({ hidden: true })),
+  q: on("nav.today", () => void leave()),
+  f: on("file.also", fileSelected),
+  m: on("file.move", moveSelected),
+  dd: on("row.remove", () => void removeSelected()),
+  D: on("row.delete", () => void deleteSelected()),
+  u: on("undo", () => void undoRedo("undo")),
+  "<C-r>": on("redo", () => void undoRedo("redo")),
+  "<D-z>": on("undo", () => void undoRedo("undo")),
+  "<D-Z>": on("redo", () => void undoRedo("redo")),
+  yy: on("yank", yank),
+  gx: on("open.image", openAsset),
   ...stanceKeys,
-  "0": () => setSelectedStance(null),
-  c: startCommit,
-  x: () => void toggleDoneSelected(),
-  X: startDone,
-  ">": startDefer,
-  P: startPin,
-  "'": togglePins,
-  "[": () => shiftDay(-1),
-  "]": () => shiftDay(1),
-  ":": () => (ui.overlay = { kind: "command" }),
-  "/": startFilter,
-  "?": toggleHelp,
-  "<Esc>": escape,
+  "0": on("stance.clear", () => setSelectedStance(null)),
+  c: on("plan.commit", startCommit),
+  x: on("plan.done", () => void toggleDoneSelected()),
+  X: on("plan.done-saying", startDone),
+  ">": on("plan.defer", startDefer),
+  P: on("pin.pin", startPin),
+  "'": on("pins.view", togglePins),
+  "[": on("day.step", () => shiftDay(-1)),
+  "]": on("day.step", () => shiftDay(1)),
+  ":": on("line.command", () => (ui.overlay = { kind: "command" })),
+  "/": on("filter.open", startFilter),
+  "?": on("help", toggleHelp),
+  "<Esc>": on("escape", escape),
 };
 
+// Each binding counts as its feature being used, by the keys that ran it (usage.ts).
 const seq = new KeySeq(
   () => BINDINGS,
   (p) => (ui.pending = p),
+  (b, keys) => {
+    used(b.f, keys);
+  },
 );
 
 /** Keys typed into an editor or an input are theirs. */
@@ -113,6 +121,8 @@ export function onKeydown(e: KeyboardEvent): void {
   } else if (kind !== "cycle") {
     // (While ⌥Tab cycles, main drives the overlay.)
     const tok = keyToken(e);
-    if (tok && seq.feed(tok)) e.preventDefault();
+    if (!tok) return;
+    if (seq.feed(tok)) e.preventDefault();
+    else used("key.unbound", tok); // what's reached for that isn't there
   }
 }

@@ -9,6 +9,8 @@ import { hiddenByFilter, outline, selectEntry } from "./selection.svelte";
 import { openSwitcher } from "./pickers";
 import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
+import { startUsage } from "./tally";
+import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 
 /** ⌥Space. In a thread it means "write": the entry box. At the top (Today) it means
@@ -54,6 +56,7 @@ function cycleCommit(): void {
   if (o?.kind !== "cycle") return;
   const target = view.stack[o.index];
   ui.overlay = null;
+  used("cycle.switch");
   if (target) switchTo(target.id);
 }
 
@@ -61,7 +64,10 @@ function onCycle(c: CyclePhase): void {
   if (c.phase === "start") cycleStart(c.delta);
   else if (c.phase === "step") cycleStep(c.delta);
   else if (c.phase === "commit") cycleCommit();
-  else if (ui.overlay?.kind === "cycle") ui.overlay = null;
+  else if (ui.overlay?.kind === "cycle") {
+    used("cycle.cancel");
+    ui.overlay = null;
+  }
 }
 
 /** Leaving (⇧Esc, ⌥Space, :q): coming back should land in normal mode. Popups close, an open
@@ -70,6 +76,7 @@ function onYielding(): void {
   if (ui.overlay && ui.overlay.kind !== "cycle") ui.overlay = null;
   if (ui.editing) ui.editor?.commit();
   focusRoot();
+  flushUsage();
 }
 
 /** The DOM knows when we really have the keyboard (including a click on the panel, which
@@ -96,8 +103,9 @@ function onLoaded(): void {
   else focusRoot();
 }
 
-/** Wire the window to main; the returned function stops the clock. */
+/** Wire the window to main; the returned function stops the clock and usage's sending. */
 export function connect(): () => void {
+  const stopUsage = startUsage();
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onCycle(onCycle);
   window.sidebar.onYielding(onYielding);
@@ -107,5 +115,8 @@ export function connect(): () => void {
   void window.sidebar.status().then((s) => (ui.status = s));
   void store.init().then(onLoaded);
   const clock = setInterval(() => (ui.now = Date.now()), 30_000);
-  return () => clearInterval(clock);
+  return () => {
+    clearInterval(clock);
+    stopUsage();
+  };
 }

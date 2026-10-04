@@ -8,6 +8,7 @@
   import { startFilter } from "./filters.svelte";
   import { outline } from "./selection.svelte";
   import { store } from "./store.svelte";
+  import { tally } from "./tally";
   import { ago } from "./time";
   import { setLayout, toggleHelp, ui } from "./ui.svelte";
   import { leave, view } from "./view.svelte";
@@ -64,6 +65,7 @@
       <button
         class="flex max-w-36 min-w-0 shrink-0 items-center gap-1.5 hover:text-foreground"
         title="Filtered (/ to change it)"
+        use:tally={"filter.open"}
         onclick={startFilter}
         ><span class="truncate text-foreground/80">/{outline.filterLine}</span><span
           class="shrink-0 whitespace-nowrap tabular-nums">{outline.shownCount} of {outline.topCount}</span
@@ -78,8 +80,11 @@
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && view.current}
-      <button class="text-muted-foreground hover:text-foreground" title="- / q to the top" onclick={() => void leave()}
-        >{view.unfiledCount} in no thread</button
+      <button
+        class="text-muted-foreground hover:text-foreground"
+        title="- / q to the top"
+        use:tally={"nav.today"}
+        onclick={() => void leave()}>{view.unfiledCount} in no thread</button
       >
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}
@@ -102,8 +107,11 @@
     <button
       class="hover:text-foreground"
       title="Dock to the side or float (Option-P)"
+      use:tally={"window.dock"}
       onclick={() => void setLayout({ pinned: !ui.status?.pinned })}>{ui.status?.pinned ? "docked" : "floating"}</button
     >
-    <button title="Keys (?)" onclick={toggleHelp}><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button>
+    <button title="Keys (?)" use:tally={"help"} onclick={toggleHelp}
+      ><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button
+    >
   {/if}
 </div>

@@ -11,6 +11,7 @@ import { hiddenHere } from "./filters.svelte";
 import { store } from "./store.svelte";
 import { track } from "./track";
 import { flash, ui } from "./ui.svelte";
+import { used } from "./usage";
 import { view } from "./view.svelte";
 
 class Compose {
@@ -68,6 +69,7 @@ export async function submitComposer(): Promise<void> {
   if (!editor) return;
   const text = editor.state.doc.toString().trim();
   if (!text) return;
+  used("write.send");
   const to = $state.snapshot(compose.dests);
   const hidden = hiddenHere(text, compose.stance);
   const pin = pinToMake(to);

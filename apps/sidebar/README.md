@@ -159,3 +159,5 @@ On photon:
 - The app runs under launchd (`com.vinhowe.note-sidebar`), so macOS attributes permissions to the
   app rather than to ssh.
 - It logs to `/tmp/sidebar.log`.
+- Which features get used is counted per minute in `~/Library/Logs/note-sidebar/usage/` (never
+  text; see DESIGN.md).

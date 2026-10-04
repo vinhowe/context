@@ -4,11 +4,11 @@
   // out and connects the window to main.
   import { onMount } from "svelte";
   import { onKeydown } from "$lib/bindings";
-  import { cyclePicker, pickerFor } from "$lib/pickers";
+  import { cancelFinder, cyclePicker, pickerFor } from "$lib/pickers";
   import { connect } from "$lib/signals";
   import { store } from "$lib/store.svelte";
   import { track } from "$lib/track";
-  import { closeOverlay, ui } from "$lib/ui.svelte";
+  import { ui } from "$lib/ui.svelte";
   import { followFocus, view } from "$lib/view.svelte";
   import Composer from "$lib/Composer.svelte";
   import Header from "$lib/Header.svelte";
@@ -51,7 +51,7 @@
         currentId={view.current?.id}
         now={ui.now}
         tags={view.dayTags}
-        onclose={closeOverlay}
+        onclose={cancelFinder}
       />
     </div>
   {:else if ui.overlay?.kind === "help"}

@@ -3,6 +3,7 @@
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
 import type { Draft, Ev, Id } from "./model";
+import type { Count } from "./usage";
 
 export type Side = "left" | "right";
 
@@ -73,6 +74,8 @@ export interface Commands {
   "open:external": [url: string];
   "open:asset": [name: string];
   "clipboard:write": [text: string];
+  /** Usage counts since the last send (main checks them again). */
+  "usage:record": [counts: Count[]];
 }
 
 /** Main tells the renderer. */

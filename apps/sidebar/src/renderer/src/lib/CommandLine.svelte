@@ -13,11 +13,14 @@
   import { applyFilter, filterLine, filters } from "./filters.svelte";
   import { listStep } from "./keys";
   import { closeOverlay, focusRoot, ui } from "./ui.svelte";
+  import { used } from "./usage";
 
   const opened = ui.overlay;
   const command = opened?.kind === "command" ? opened : undefined;
   const thread = opened?.kind === "filter" ? opened.thread : undefined;
   const start = thread ? filterLine(thread) : (command?.text ?? "");
+  /** The command c, >, X or P opened the line on (they count as its use already). */
+  const keyed = command?.text?.trim().split(/\s+/)[0];
   let el: HTMLDivElement;
   let view: EditorView | undefined;
 
@@ -26,13 +29,19 @@
     ui.overlay = null;
     focusRoot();
     if (thread) applyFilter(thread, line);
-    else void runCommand(line, { entry: command?.entry, thread: command?.thread });
+    else void runCommand(line, { entry: command?.entry, thread: command?.thread, keyed });
     return true;
+  }
+
+  /** Closed without running: counted by the line it was ("/", ":", or the command a key opened). */
+  function cancel(): void {
+    used("line.cancel", thread ? "/" : keyed ? `:${keyed}` : ":");
+    closeOverlay();
   }
 
   const closeIfEmpty = (): boolean => {
     if (view?.state.doc.length) return false;
-    closeOverlay();
+    cancel();
     return true;
   };
 
@@ -47,6 +56,7 @@
     walk ??= new HistoryWalk($state.snapshot(filters.past), doc === start ? "" : doc, doc);
     const line = dir > 0 ? walk.newer() : walk.older();
     if (line === undefined) return;
+    used("filter.history", dir > 0 ? "↓" : "↑");
     walked = line;
     setDoc(view, line);
   }
@@ -72,8 +82,8 @@
       oneLine: true,
       hooks: {
         submit: run,
-        leave: closeOverlay,
-        discard: closeOverlay,
+        leave: cancel,
+        discard: cancel,
         cursor: forget,
         keys: [{ key: "Backspace", run: closeIfEmpty }],
       },

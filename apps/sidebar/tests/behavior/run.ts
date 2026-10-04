@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { FEATURES } from "../../src/shared/features.ts";
 import { drive, type Snapshot, type Trace } from "./drive.ts";
 
 const HERE = import.meta.dirname;
@@ -72,6 +73,12 @@ function report(diffs: string[], errors: string[], steps: number): number {
   return diffs.length || errors.length ? 1 : 0;
 }
 
+/** Features the run never uses: worth a step, or only main counts them (shortcuts, the away rule). */
+function unused(t: Trace): void {
+  const left = FEATURES.filter((f) => !t.used.includes(f));
+  console.log(`${String(left.length)} of ${String(FEATURES.length)} features the run never uses: ${left.join(", ")}`);
+}
+
 async function against(ref: string, height: number): Promise<number> {
   const other = checkout(ref);
   try {
@@ -95,6 +102,7 @@ async function main(argv: string[]): Promise<number> {
   const ref = flag("--against") >= 0 ? argv[flag("--against") + 1] : undefined;
   if (ref) return against(ref, height);
   const now = await drive({ root: build(APP), height });
+  unused(now);
   if (argv.includes("--update")) {
     writeFileSync(GOLDEN, JSON.stringify(now.steps, null, 1) + "\n");
     console.log(`recorded ${String(now.steps.length)} steps in golden.json`);

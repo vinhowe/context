@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { powerMonitor } from "electron";
 import { writeAtomic } from "./files.js";
 import type { EventLog } from "./store.js";
+import { usedMain } from "./usage.js";
 
 /** 30 minutes; SIDEBAR_AWAY_MS shortens it for testing (with SIDEBAR_DATA, never on real data). */
 const AWAY_MS = Number(process.env.SIDEBAR_AWAY_MS) || 30 * 60 * 1000;
@@ -14,7 +15,10 @@ const BEAT_MS = 60_000;
 
 /** End the visit you're in, as of when you went away; says what it decided (in the app's log:
  *  ids and times only), so an absence that didn't end a visit can be told from one never seen. */
-function leaveForAway(log: EventLog, since: number, why: string): void {
+/** Why, in one word, for the usage count. */
+const WHY_WORD = { idle: "idle", "asleep or locked": "asleep", "not running": "stopped" } as const;
+
+function leaveForAway(log: EventLog, since: number, why: keyof typeof WHY_WORD): void {
   const current = log.model.current;
   const visit = log.model.openVisit();
   const away = `${why} since ${new Date(since).toISOString()}`;
@@ -27,6 +31,7 @@ function leaveForAway(log: EventLog, since: number, why: string): void {
       { type: "unfocus", data: { thread: current.id, reason: "idle", since: new Date(since).toISOString() } },
     ]);
     console.log(`[away] ${away}: left ${current.id}`);
+    usedMain("auto.away", WHY_WORD[why]);
   }
 }
 
