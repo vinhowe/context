@@ -1,0 +1,180 @@
+// Every feature of the sidebar a person can use, by a name that keeps its meaning: what usage
+// records count (usage.ts) and what the usage report reads them against. Like an event type, a
+// name is never reused for a new meaning: when a key or a command comes to mean something else,
+// the new meaning gets a new name, so what was counted before still means what it meant (`:done`
+// once finished a thread; `:pin` once docked the window). Grouped by area; each says in plain
+// words how it's reached. No imports: the report, run by Node on neutron, reads this file as is.
+
+export const AREAS = {
+  Moving: {
+    "move.line": "j k, ↓ ↑",
+    "move.ends": "gg G",
+    "move.half-page": "⌃d ⌃u",
+    "fold.open": "l, →, zo: open a fold (again: step in), or a long entry in full",
+    "fold.close": "h, ←, zc: fold, or up to the thread row",
+    "fold.toggle": "za, or clicking a fold's arrow or “N more lines”",
+    "fold.open-all": "zR",
+    "fold.close-all": "zM",
+  },
+  "Going places": {
+    "finder.go": "Space ;",
+    "nav.previous": "⌃6",
+    "nav.back": "-",
+    "nav.up": "_",
+    "row.enter": "↵: into a thread, append to an entry, or a pin's thread; double-click a thread",
+    "nav.today": "q, :leave and the like, or clicking “N in no thread”",
+    "cycle.step": "⌥Tab ⌥⇧Tab",
+    "cycle.switch": "⌥Tab: releasing ⌥ switches",
+    "cycle.cancel": "⌥Tab: Esc stays put",
+    summon: "⌥Space",
+    yield: "⇧Esc, :q",
+  },
+  Threads: {
+    "thread.go": ":e :edit :t :thread",
+    "thread.new": ":new",
+    "thread.new-inside": "N, :sub :child",
+    "thread.in": "F, :in",
+    "thread.rename": ":rename",
+    "thread.open": ":open",
+    "thread.finish": ":finish",
+    "thread.let-go": ":letgo :drop",
+    "thread.delete": ":delete",
+    "focus.record": "t",
+    "focus.tracking": "T, or clicking the timer",
+  },
+  Writing: {
+    "write.new": "o O",
+    "write.send": "⌘↵ or :w in the entry box",
+    "write.stance": "⌘1–5",
+    "write.stance-clear": "⌘0, or the stance chip's ×",
+    "write.find-thread": "⌘T",
+    "write.clear-threads": "⌘⇧T",
+    "write.remove-thread": "a thread chip's ×",
+    "write.unpin": "the pin chip's ×",
+    "write.leave-empty": "Esc in an empty entry box",
+    "mention.thread": "# and a thread (again: takes it out)",
+    "mention.new-thread": "# and a new thread",
+    "mention.stance": "#1–5",
+    "mention.pin": "#pin",
+    "mention.dismiss": "Esc in the # picker",
+    "preview.filter": "⇥ with a stance: filter to the other side",
+    capture: "s, :capture, ⌥S",
+    "capture.cancel": "Esc while capturing",
+  },
+  Editing: {
+    "edit.in-place": "i I a A",
+    "edit.normal-mode": "e",
+    "edit.notes": "b, or double-clicking the notes",
+  },
+  Filing: {
+    "file.also": "f",
+    "file.move": "m",
+    "row.remove": "dd: out of the thread; at Today off the plan, not that day, skipped or unpinned",
+    "row.delete": "D",
+    "stance.set": "1–5",
+    "stance.clear": "0",
+    undo: "u ⌘Z",
+    redo: "⌃r ⌘⇧Z",
+    yank: "yy",
+    "open.image": "gx, or double-clicking an image",
+    "open.link": "clicking a link",
+  },
+  "The day": {
+    "plan.commit": "c, :commit",
+    "plan.done": "x",
+    "plan.done-saying": "X, :done",
+    "plan.defer": ">, :defer",
+    "day.step": "[ ]",
+  },
+  Pins: {
+    "pin.pin": "P, :pin",
+    "pin.unpin": ":unpin",
+    "pins.view": "'",
+  },
+  Filter: {
+    "filter.open": "/, or clicking the filter in the mode line",
+    "filter.set": "↵ on the / line",
+    "filter.clear": "↵ on an empty / line",
+    "filter.invalid": "a / line that isn't a filter",
+    "filter.history": "↑ ↓ on the / line",
+  },
+  Window: {
+    "window.dock": "⌥P, :dock :float, or clicking docked/floating",
+    "window.hide": "⌥⇧P, H, :hide",
+    "window.side": ":side",
+    "window.width": ":width",
+  },
+  App: {
+    help: "?, :help, or clicking ?",
+    "line.command": ":",
+    "line.cancel": "Esc or ⌫ leaving the : or / line without running it",
+    "command.unknown": "a : command that doesn't exist",
+    escape: "Esc in normal mode",
+    "key.unbound": "a key that does nothing in normal mode",
+    "app.devtools": "⌘⌥I",
+  },
+  Mouse: {
+    "click.row": "selecting a row",
+    "click.still-in": "the thread you're still in, in the header",
+    "click.parent": "a thread this one is in, in the header",
+    "click.stack": "the ⌥Tab stack in the header",
+    "click.also-in": "an entry's other threads",
+    "click.pin-thread": "a pin's thread",
+    "click.visit": "where a visit went next",
+  },
+  Automatic: {
+    "auto.away": "away for 30 minutes: out of the thread",
+    "auto.fullscreen": "out of a fullscreen app's way",
+  },
+} as const;
+
+/** The finder (Switcher), by what it was opened for, and how each opening ended. */
+export const FINDER_PURPOSES = {
+  go: "Space",
+  dest: "⌘T",
+  file: "f",
+  move: "m",
+  child: "N",
+  in: "F",
+  up: "_",
+} as const;
+const FINDER_ENDS = { pick: "picked", create: "made a new thread", cancel: "closed without picking" } as const;
+type FinderPurpose = keyof typeof FINDER_PURPOSES;
+type FinderFeature = `finder.${FinderPurpose}.${keyof typeof FINDER_ENDS}` | "finder.go.none";
+
+type Areas = typeof AREAS;
+export type Feature = { [A in keyof Areas]: keyof Areas[A] }[keyof Areas] | FinderFeature;
+
+export interface Info {
+  /** An area of AREAS, or "Finder". */
+  area: string;
+  /** How it's reached, in plain words. */
+  how: string;
+}
+
+const finderInfo = (): [string, Info][] => [
+  ...Object.entries(FINDER_PURPOSES).flatMap(([purpose, key]) =>
+    Object.entries(FINDER_ENDS).map(([end, said]): [string, Info] => [
+      `finder.${purpose}.${end}`,
+      { area: "Finder", how: `${key} finder: ${said}` },
+    ]),
+  ),
+  ["finder.go.none", { area: "Finder", how: "Space finder: the No thread row" }],
+];
+
+/** The areas in the order they're listed. */
+export const AREA_ORDER: readonly string[] = [...Object.keys(AREAS), "Finder"];
+
+const INFO = new Map<string, Info>([
+  ...Object.entries(AREAS).flatMap(([area, features]) =>
+    Object.entries(features).map(([id, how]): [string, Info] => [id, { area, how }]),
+  ),
+  ...finderInfo(),
+]);
+
+export const isFeature = (x: unknown): x is Feature => typeof x === "string" && INFO.has(x);
+
+/** Every feature, in the table's order. */
+export const FEATURES: readonly Feature[] = [...INFO.keys()].filter(isFeature);
+
+export const infoOf = (f: string): Info | undefined => INFO.get(f);
