@@ -1,7 +1,7 @@
 // An area's color, for its dot: one of a few hues kept apart from the stance scale (red through
-// green), picked by the area's id, so it never changes when anything else does. Written out in
-// full, so the stylesheet has every class.
-import type { Id } from "$shared/model";
+// green), given in the order the areas were made, so two areas never look alike while there are
+// seven or fewer. Written out in full, so the stylesheet has every class.
+import type { Entry, Id } from "$shared/model";
 
 const TONES = [
   "bg-blue-500",
@@ -13,11 +13,15 @@ const TONES = [
   "bg-slate-400",
 ] as const;
 
-/** FNV-1a: a small, steady hash of the id. */
-function hash(id: Id): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
-  return h >>> 0;
+/** Each area's color, by the order the areas were made (then id): no two share one until there
+ *  are more than there are colors, and an area keeps its color while the areas made before it
+ *  stay. */
+export function areaTones(areas: readonly Entry[]): Map<Id, string> {
+  const made = [...areas].sort((a, b) =>
+    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1,
+  );
+  return new Map(made.map((a, i) => [a.id, TONES[i % TONES.length] ?? TONES[0]]));
 }
 
-export const dotTone = (area: Id): string => TONES[hash(area) % TONES.length] ?? TONES[0];
+/** An area that isn't in the list (gone since): the first color. */
+export const toneOf = (tones: Map<Id, string>, area: Id): string => tones.get(area) ?? TONES[0];
