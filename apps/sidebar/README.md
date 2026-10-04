@@ -160,4 +160,6 @@ On photon:
   app rather than to ssh.
 - It logs to `/tmp/sidebar.log`.
 - Which features get used is counted per minute in `~/Library/Logs/note-sidebar/usage/` (never
-  text; see DESIGN.md).
+  text; see DESIGN.md). `pnpm usage` on neutron reads it (over ssh, read only) with the hub's
+  event log: never used since it existed, rarely, most, by area. `--from <folder>` reads a copy
+  instead, `--all` keeps what an agent did over CDP.

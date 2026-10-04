@@ -11,7 +11,8 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "build:native": "node-gyp rebuild --directory=native",
-    "test:behavior": "node tests/behavior/run.ts"
+    "test:behavior": "node tests/behavior/run.ts",
+    "usage": "node --import ./src/report/resolve.ts src/report/cli.ts"
   },
   "dependencies": {
     "dompurify": "^3.2.3",

@@ -338,6 +338,7 @@ apps/sidebar/
     lib/ui.svelte.ts      overlay, flash, focus helpers
     lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
     lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+  src/report/             `pnpm usage` on neutron: the usage report (Node runs it from the source)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user unit on neutron
@@ -366,6 +367,10 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
   - They go in `usage/<month>.jsonl` beside `errors.jsonl` (in `SIDEBAR_DATA` when testing), kept
     twelve months. Not in the event log: they're about the app on this device, not about you, and
     they can simply be deleted.
+  - `pnpm usage` on neutron (`src/report/`) reads photon's counts with the hub's event log. A
+    feature counts as never used only after a week of use since its build first started there,
+    and features that need something to act on (dd on a carried row) say whether Today ever had
+    it. `pnpm test:behavior` also lists the features its run never uses.
 
 ## 5. Machines and dev loop
 

@@ -19,7 +19,8 @@
     "format:check": "prettier --check . --log-level warn",
     "knip": "knip --no-progress",
     "test": "pnpm -r test",
-    "test:behavior": "pnpm --filter @note-agent/sidebar test:behavior"
+    "test:behavior": "pnpm --filter @note-agent/sidebar test:behavior",
+    "usage": "pnpm -s --filter @note-agent/sidebar usage"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
