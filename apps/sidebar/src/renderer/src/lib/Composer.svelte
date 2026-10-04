@@ -9,7 +9,7 @@
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
   import { stanceLine } from "./filter";
   import { setFilter } from "./filters.svelte";
-  import { mention, mentionKey, watchMention } from "./mention.svelte";
+  import { mention, mentionKey, pinFromEx, settleMention, watchMention } from "./mention.svelte";
   import { toOutline } from "./selection.svelte";
   import { openSwitcher } from "./pickers";
   import { STANCE_TONE } from "./stance";
@@ -47,7 +47,8 @@
   ];
 
   const hooks: EditorHooks = {
-    submit: () => void submitComposer(),
+    submit: () => void settleMention().then(submitComposer),
+    pin: pinFromEx,
     leave: toOutline,
     discard: () => {
       if (ui.composer) setDoc(ui.composer, "");

@@ -12,7 +12,7 @@ import { listStep } from "./keys";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
 import { track } from "./track";
-import { ui } from "./ui.svelte";
+import { flash, ui } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
 
@@ -120,6 +120,24 @@ export async function acceptMention(item: MentionItem | undefined, via: string):
   else if (item.kind === "pin") compose.pin = item.term;
   else if (item.kind === "create") addDest(await act.newThread(item.name));
   else toggleDest(item.entry.id);
+}
+
+/** Sending with the picker still open on a stance or a pin ("#3", "#pin 2w"): that's what was
+ *  meant, so it's applied first. A thread still needs ↵: filing somewhere is a choice to see. */
+export async function settleMention(): Promise<void> {
+  const item = mention.at ? mention.items[mention.sel] : undefined;
+  if (item?.kind === "stance" || item?.kind === "pin") await acceptMention(item, "⌘↵");
+}
+
+/** :pin [term] in the entry box: the same as picking "#pin [term]". */
+export function pinFromEx(term: string): void {
+  const item = pinItem(term ? `pin ${term}` : "pin");
+  if (item?.kind !== "pin") {
+    flash(view.current ? "How long? 1w, 10d, oct 31, or always" : "Pin it inside a thread", "warn");
+    return;
+  }
+  used("mention.pin", ":pin");
+  compose.pin = item.term;
 }
 
 const isPick = (e: KeyboardEvent): boolean => (e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey;

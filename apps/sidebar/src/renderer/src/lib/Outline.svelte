@@ -20,6 +20,7 @@
   import { keepShown, outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
+  import { pinEditing } from "./pinkeys";
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
   import EntryView from "./Entry.svelte";
@@ -114,6 +115,7 @@
       placeholder="Caption…"
       onsave={save}
       oncancel={cancelEdit}
+      onpin={pinEditing}
       onmode={setMode}
       onboundary={handoff}
       hasneighbor={hasNeighbor}

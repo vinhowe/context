@@ -70,3 +70,24 @@ S("every word must match: pin due", t(" due"));
 S("nothing matches", t(" zzz"));
 S("Esc closes", k("Escape"));
 S("? ? still toggles", k("?"), k("?"));
+
+// ---- Pinning without the picker's ↵, and while editing in place
+S("into Blog renamed", k("Space"), t("blog"), k("Enter"));
+S(
+  "#pin 2w then ⌘↵ without picking: sent and pinned",
+  k("o", "Meta+a"),
+  t("proud of how this reads #pin 2w"),
+  k("Meta+Enter"),
+);
+S("#3 then ⌘↵: the stance applies", k("Meta+a"), t("steady now #3"), k("Meta+Enter"), k("Escape", "Escape"));
+S(
+  "editing in place: :pin 2w saves and pins",
+  row("steady now"),
+  k("a"),
+  t(", still true"),
+  k("Escape"),
+  k(":"),
+  t("pin 2w"),
+  k("Enter"),
+);
+S("u: the pin and the edit go together", k("u"));

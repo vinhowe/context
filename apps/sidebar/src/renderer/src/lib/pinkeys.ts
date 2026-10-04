@@ -11,7 +11,8 @@ import * as pinning from "./pinning";
 import { pinnedWords } from "./pinview";
 import { keepSelected, outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { flash, ui } from "./ui.svelte";
+import { flash, focusRoot, ui } from "./ui.svelte";
+import { used } from "./usage";
 import { goInto, view } from "./view.svelte";
 
 /** An entry as filed in a thread. */
@@ -55,6 +56,29 @@ export async function pinCommand(arg: string, opened?: { entry?: Id; thread?: Id
     await keepSelected(() => pinning.pin(t.entry, t.thread, term.until));
     flash(pinnedWords(term.until, renewing, view.today));
   }
+}
+
+/** :pin [term] typed while editing an entry in place: the text saved and the entry pinned in the
+ *  thread its row is shown under, one step (one undo). False (with a word why) keeps editing. */
+export function pinEditing(term: string, text: string): boolean {
+  const editing = ui.editing;
+  const row = editing?.kind === "entry" ? outline.rows.find((r) => r.key === editing.key) : undefined;
+  const parsed = parseTerm(term, view.today);
+  if ("error" in parsed) flash(parsed.error, "warn");
+  else if (!row?.context) flash(OUTSIDE, "warn");
+  else {
+    const { entry, context: thread } = { entry: row.entry, context: row.context };
+    const renewing = !!pinOf(store.model, entry.id, thread);
+    ui.editing = null;
+    focusRoot();
+    used("pin.pin", ":pin");
+    const saved = text === entry.text ? null : text;
+    void keepSelected(() => pinning.editAndPin(entry.id, thread, saved, parsed.until)).then(() => {
+      flash(pinnedWords(parsed.until, renewing, view.today));
+    });
+    return true;
+  }
+  return false;
 }
 
 /** :unpin, and dd on a pin's row. */

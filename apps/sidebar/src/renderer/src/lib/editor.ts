@@ -3,6 +3,7 @@
 //   submit  — ⌘↵ or :w (or :wq, which also leaves)
 //   leave   — Esc from vim normal mode with nothing pending, or :q
 //   discard — :q!
+//   pin     — :pin [term] (in an entry being written or edited)
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -14,6 +15,8 @@ export interface EditorHooks {
   submit?: () => void;
   leave?: () => void;
   discard?: () => void;
+  /** :pin [term]: what's in this editor, pinned (the words after :pin are the term). */
+  pin?: (term: string) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
   mode?: (mode: VimMode) => void;
@@ -38,6 +41,9 @@ function defineEx(): void {
     hooksOf(cm)?.leave?.();
   });
   // argString is missing when nothing follows the command (whatever the types say).
+  Vim.defineEx("pin", "pin", (cm: object, params: { argString?: string }) => {
+    hooksOf(cm)?.pin?.(params.argString?.trim() ?? "");
+  });
   Vim.defineEx("quit", "q", (cm: object, params: { argString?: string }) => {
     const h = hooksOf(cm);
     if (params.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();

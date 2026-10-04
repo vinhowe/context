@@ -13,6 +13,7 @@
     cursor,
     onsave,
     oncancel,
+    onpin,
     onmode,
     onboundary,
     hasneighbor,
@@ -23,6 +24,9 @@
     cursor?: "start" | "end";
     onsave: (text: string) => void;
     oncancel: () => void;
+    /** :pin [term] while editing, with the text as it is: true if it took it (it saves the text
+     *  and pins in one step, and closes the editor); false leaves the editor open. */
+    onpin?: (term: string, text: string) => boolean;
     onmode?: (mode: VimMode) => void;
     onboundary?: (dir: 1 | -1) => void;
     /** Is there an entry to hand off to in that direction? (If not, j/k stay plain vim.) */
@@ -59,6 +63,9 @@
         submit: () => finish(true),
         leave: () => finish(true),
         discard: () => finish(false),
+        pin: (term) => {
+          if (!done && view && onpin?.(term, view.state.doc.toString())) done = true;
+        },
         mode: (m) => onmode?.(m),
         boundary: onboundary
           ? (dir) => {
