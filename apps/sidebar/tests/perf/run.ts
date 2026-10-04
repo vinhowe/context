@@ -21,6 +21,7 @@ import { Timeline } from "../../src/shared/timeline.ts";
 import { openPage, start } from "./browser.ts";
 import { generate, SHAPES } from "./generate.ts";
 import { queries } from "./queries.ts";
+import { filterAtToday, filterInThread } from "./filters.ts";
 import { atToday, inThread, remote, targets } from "./scenes.ts";
 import { stat, table, type Stat } from "./stats.ts";
 
@@ -62,7 +63,9 @@ async function browser(size: Size, root: string): Promise<Stat[]> {
       ),
       ...(await remote(page, base, "Today")),
       ...(await atToday(page, at)),
+      ...(await filterAtToday(page, base)),
       ...(await inThread(page, at)),
+      ...(await filterInThread(page, base)),
       ...(await remote(page, base, "thread")),
     ];
   } finally {

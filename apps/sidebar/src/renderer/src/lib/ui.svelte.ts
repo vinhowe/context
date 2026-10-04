@@ -20,8 +20,8 @@ type Overlay =
   /** The : command line; c, >, X and P open it with a line to edit, for the entry they were
    *  pressed on (P: as filed in the thread it's shown under). */
   | { kind: "command"; text?: string; entry?: Id; thread?: Id | null }
-  /** The / line, on a thread's filter. */
-  | { kind: "filter"; thread: Id };
+  /** The / line (`deep`) or g/, on a thread's filter (`place` null: Today's). */
+  | { kind: "filter"; place: Id | null; deep: boolean };
 
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }

@@ -1,6 +1,6 @@
 // More of the script, after steps.ts (drive.ts loads this second, then pins.ts): a commitment's
 // aim and what was written, Also, moving between days, :finish, and the / filter with the stance
-// preview. New steps go at the end of pins.ts; how actions are written is in script.ts.
+// preview. New steps go at the end of filter.ts; how actions are written is in script.ts.
 import { cmd, k, remote, row, S, t } from "./script.ts";
 
 // ---- Aims: what done means that day, and what was written
@@ -60,8 +60,8 @@ S(":done in a thread, with words", k("Space"), t("kid"), k("Enter"), cmd("done a
 S("q: on the plan, done, with what happened", k("q"));
 
 // ---- The / filter, and the stance preview
-S("/ at Today: nothing to filter", k("/"));
-S("into Blog renamed", k("Space"), t("blog renamed"), k("Enter"));
+S("/ at Today: the line, on everything", k("/"));
+S("Esc Esc: not now; into Blog renamed", k("Escape", "Escape"), k("Space"), t("blog renamed"), k("Enter"));
 S("/: the line", k("/"));
 S("#>=4 ↵: only 4–5, and the mode line says how many", t("#>=4"), k("Enter"));
 S("q and back: still filtered", k("q"), k("Space"), t("blog renamed"), k("Enter"));

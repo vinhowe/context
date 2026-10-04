@@ -1,15 +1,26 @@
-// The / filter: which of a thread's entries to show. A filter is words and stance qualifiers, in
-// the same #1–#5 the entry box uses: "#2", "#<3", "#>=4", "#1-2", "framing #>=4". Words match
-// the text (all of them, case aside); stance qualifiers match the entry's stance as filed in the
-// thread, and several of them mean any of those ("#<=2 #>=4": either end). An entry with no
-// stance there matches no stance qualifier. Also: the stance preview's other side, and moving
-// through past filters the way vim's / line does.
+// The / filter: which entries to show. A filter is words and # terms, in the same #1–#5 the entry
+// box uses: "#2", "#<3", "#>=4", "#1-2", "#pin", "framing #>=4". # terms mean any of them: a
+// stance qualifier matches the entry's stance as filed in the row's thread ("#<=2 #>=4": either
+// end; an entry with no stance there matches none), #pin an entry pinned there (with no thread:
+// pinned overall). Words must all match, fuzzily as fzf does, or "=word" exactly ($shared/fuzzy).
+// Also: the stance preview's other side, and moving through past filters the way vim's / line
+// does.
+import { hasWords, readWords, type Words } from "$shared/fuzzy";
 import type { Stance } from "$shared/model";
 
 export interface Filter {
-  words: string[];
-  /** The stances it shows; none given: any, including none. */
+  words: Words;
+  /** The stances it shows (with `pin`: or pinned); neither given, any. */
   stances?: Stance[];
+  pin?: boolean;
+}
+
+/** A row as the filter sees it: its entry's text, lower-cased, and its stance and pin as filed in
+ *  its thread (no thread: pinned overall). */
+export interface Seen {
+  text: string;
+  stance: Stance | undefined;
+  pinned: boolean;
 }
 
 const ALL: Stance[] = [1, 2, 3, 4, 5];
@@ -35,27 +46,43 @@ export function parseFilter(line: string): Filter | { error: string } {
   const words: string[] = [];
   const stances = new Set<Stance>();
   let stanced = false;
+  let pin = false;
   for (const tok of line.split(/\s+/).filter(Boolean)) {
     const s = tok.startsWith("#") ? stancesOf(tok) : undefined;
     if (s?.length) {
       stanced = true;
       s.forEach((x) => stances.add(x));
-    } else if (tok.startsWith("#") && /^#[<>=\d-]/.test(tok)) {
+    } else if (tok.toLowerCase() === "#pin") pin = true;
+    else if (tok.startsWith("#") && /^#[<>=\d-]/.test(tok)) {
       return { error: `“${tok}” isn't a stance: #1–#5, #<3, #>=4, #1-2` };
-    } else words.push(tok.toLowerCase());
+    } else words.push(tok);
   }
-  return stanced ? { words, stances: ALL.filter((s) => stances.has(s)) } : { words };
+  return {
+    words: readWords(words),
+    ...(stanced ? { stances: ALL.filter((s) => stances.has(s)) } : {}),
+    ...(pin ? { pin } : {}),
+  };
 }
+
+/** It has words to match (not only # terms). */
+export const hasAnyWords = (f: Filter): boolean => f.words.fuzzy.length + f.words.exact.length > 0;
 
 /** What a filter is made of, in a word (for usage counts: never its words). */
-export const shapeOf = (f: Filter): "stance" | "words" | "both" =>
-  f.stances ? (f.words.length ? "both" : "stance") : "words";
-
-export function matches(f: Filter, text: string, stance: Stance | undefined): boolean {
-  if (f.stances && (stance === undefined || !f.stances.includes(stance))) return false;
-  const t = text.toLowerCase();
-  return f.words.every((w) => t.includes(w));
+export function shapeOf(f: Filter): "stance" | "pin" | "relevant" | "words" | "both" {
+  const tag = f.stances ? (f.pin ? "relevant" : "stance") : f.pin ? "pin" : undefined;
+  if (!tag) return "words";
+  return hasAnyWords(f) ? "both" : tag;
 }
+
+/** The # terms: any of them (none: any row). */
+export function tagsMatch(f: Filter, stance: Stance | undefined, pinned: boolean): boolean {
+  if (!f.stances && !f.pin) return true;
+  return (stance !== undefined && !!f.stances?.includes(stance)) || (!!f.pin && pinned);
+}
+
+/** The # terms (any of them), then the words (all of them). */
+export const matches = (f: Filter, row: Seen): boolean =>
+  tagsMatch(f, row.stance, row.pinned) && (!hasAnyWords(f) || hasWords(f.words, row.text));
 
 /** Writing at a stance, what the other self said: 1–2 see 4–5, 4–5 see 1–2, 3 sees both ends. */
 export function otherSide(s: Stance): Stance[] {
@@ -78,12 +105,10 @@ export const stanceLine = (stances: Stance[]): string =>
 export class HistoryWalk {
   private at: number;
   private readonly hits: string[];
+  private readonly line: string;
 
-  constructor(
-    past: string[],
-    typed: string,
-    private readonly line = typed,
-  ) {
+  constructor(past: string[], typed: string, line = typed) {
+    this.line = line;
     this.hits = past.filter((p) => p.startsWith(typed) && p !== line);
     this.at = this.hits.length;
   }

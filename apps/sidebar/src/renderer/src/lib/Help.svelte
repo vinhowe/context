@@ -1,7 +1,8 @@
 <script lang="ts">
   // ? : every key, by group, with a search box that has the keyboard: type to keep only the rows
-  // whose keys, words or group match (every word typed, case aside). Esc closes; so does ? while
-  // the box is empty, so ? ? still toggles.
+  // whose keys, words or group match (every word typed, fuzzily as the / filter does, or =word
+  // exactly; case aside). Esc closes; so does ? while the box is empty, so ? ? still toggles.
+  import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
   import { closeOverlay } from "./ui.svelte";
   import { used } from "./usage";
@@ -55,8 +56,8 @@
         [[":unpin"], "unpin"],
         [["gp"], "to a pin in the strip at the top (again: the next)"],
         [["gd"], "to where the selected entry lives (its thread, selected there)"],
-        [["'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
-        [["dd"], "on a pin in Pins due (Today) or in ': unpin"],
+        [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
+        [["dd"], "on a pin in Pins due (Today) or in g': unpin"],
       ],
     ],
     [
@@ -67,7 +68,17 @@
         [["l", "h"], "open / fold a thread or a long entry"],
         [["za", "zR", "zM"], "toggle, open all, close all"],
         [["↵"], "go into thread / append to entry"],
-        [["/"], "filter this thread (#2, #<3, #>=4, #1-2, words)"],
+      ],
+    ],
+    [
+      "Filter",
+      [
+        [["/"], "this thread and everything inside it (at Today: everything), as one log"],
+        [["g/"], "only this thread's own entries (at Today: those in no thread)"],
+        [["'"], "everything emotionally relevant, #1-5 #pin (again: off)"],
+        [['"'], "pins only, #pin (again: off)"],
+        [["#2", "#<3", "#>=4", "#1-2"], "stance as filed; #pin: pinned there; any of them"],
+        [["=word"], "words must all match, fuzzily; =word exactly"],
         [["↑", "↓"], "in /: past filters; empty ↵ clears"],
       ],
     ],
@@ -117,15 +128,12 @@
   let input = $state<HTMLInputElement>();
   let searched = false;
 
-  const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean));
+  const words = $derived(readWords(query.split(/\s+/)));
   const shown = $derived(
     groups
       .map(([name, rows]): (typeof groups)[number] => [
         name,
-        rows.filter(([keys, what]) => {
-          const text = `${name} ${keys.join(" ")} ${what}`.toLowerCase();
-          return words.every((w) => text.includes(w));
-        }),
+        rows.filter(([keys, what]) => hasWords(words, `${name} ${keys.join(" ")} ${what}`.toLowerCase())),
       ])
       .filter(([, rows]) => rows.length > 0),
   );

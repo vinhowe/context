@@ -1,4 +1,4 @@
-// Pins on screen: Today's Pins due, the pins view's groups (') and how a pin reads in words. What's
+// Pins on screen: Today's Pins due, the pins view's groups (g') and how a pin reads in words. What's
 // pinned where, and what's due, is in $shared/pins; this is only where each one shows and what it
 // says.
 import { stanceIn, type Id, type Model, type Stance } from "$shared/model";

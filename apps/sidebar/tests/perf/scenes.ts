@@ -42,7 +42,7 @@ export async function targets(page: Page, m: Model, now: number): Promise<Target
   return { planned, thread, title: titleOf(m.get(thread)) };
 }
 
-async function moving(page: Page, at: string): Promise<Stat[]> {
+export async function moving(page: Page, at: string): Promise<Stat[]> {
   return [
     await sample(`${at}: j / k`, N * 2, (i) => timed(page, i < N ? "j" : "k")),
     await sample(`${at}: hold j (per key)`, 3, (i) => held(page, i % 2 ? "k" : "j", 30)),
@@ -58,7 +58,10 @@ async function moving(page: Page, at: string): Promise<Stat[]> {
 async function overlays(page: Page): Promise<Stat[]> {
   return [
     await sample("Today: ] / [", N, (i) => timed(page, i % 2 ? "[" : "]")),
-    await sample("Today: ' (pins view, and back)", N, () => timed(page, "'")),
+    await sample("Today: g' (pins view, and back)", N, async () => {
+      await page.keyboard.press("g");
+      return timed(page, "'");
+    }),
     await sample("Today: ? (help, and back)", N, () => timed(page, "?")),
     await sample("Today: gp", N, async () => {
       await page.keyboard.press("g");

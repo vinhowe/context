@@ -33,8 +33,8 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   (`P`). A pin has a term, a week unless you say otherwise (`always` is allowed); when it ends
   the pin is due, still pinned, and Today's *Pins due* asks for it to be renewed (rewritten
   first, if you like) or unpinned. Nothing drops out by itself. A pinned entry shows a pin in
-  that thread (amber when due), `'` lists every pin by stance, and the stance preview shows pins
-  first.
+  that thread (amber when due), `g'` lists every pin by stance, `"` filters to the pins here and
+  inside, and the stance preview shows pins first.
 - **Any day:** `[` and `]` move to the day before or after. A day gone by is its record: the plan
   with outcomes (`moved to Sat`, `not done`) and Also. A later day shows its plan, what opens by
   then, and everything else.
@@ -70,7 +70,7 @@ windows are kept out of it using the Accessibility API:
 
 ## Keys
 
-Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`, `dd`; every word must match). Esc closes it.
+Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`, `dd`; every word must match, fuzzily as the `/` filter's words do, or `=word` exactly). Esc closes it.
 
 ### Global
 
@@ -105,9 +105,9 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
 | `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays; in Pins due: unpin |
 | `P` | pin the selected entry in the thread it's shown under, or renew its pin: opens `:pin ` with the term to keep (a week for a new or due pin); edit it to `2w`, `10d`, `oct 31`, `fri` or `always`. At Today, where rows aren't in a thread, it pins overall: a loose entry, or a whole thread, above any one pursuit (`#pin` while writing at Today does the same). `:unpin` unpins. |
-| `gd` | to where the selected entry lives, selected and scrolled to there: inside an open fold, the thread it's shown under; at the top of Today (the plan, Also, Pins due), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
+| `gd` | to where the selected entry lives, selected and scrolled to there: inside an open fold, or in a filter's results, the thread it's shown under; at the top of Today (the plan, Also, Pins due), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
 | `gp` | to the next pin in the pinned strip under the header: a thread's pins (at Today, the overall ones), due first, always in view however far the log scrolls; clicking a line there does the same, and "+N more pinned" (past three) opens the pins view |
-| `'` | the pins view: every pin from every thread, due ones first, then the overall ones, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread (or "overall") and term. `↵` goes into the pin's thread with it selected (an overall loose entry: Today, with it selected), `P` renews, `dd` unpins, `'` or `q` goes back. |
+| `g'` | the pins view: every pin from every thread, due ones first, then the overall ones, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread (or "overall") and term. `↵` goes into the pin's thread with it selected (an overall loose entry: Today, with it selected), `P` renews, `dd` unpins, `g'` or `q` goes back. |
 | `j` `k` `gg` `G` | move |
 | `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold is a peek: its newest ten entries, with "N earlier, ↵ to go in" above them |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
@@ -124,7 +124,11 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance |
 | `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:unpin`, `:dock`, `:float`, `:side`, `:width` |
-| `/` | filter the thread on screen: stance as filed there, `#1`–`#5`, `#<3`, `#>=4`, `#1-2` (several: any of them), and words (all of them, case aside), e.g. `/#>=4 framing`. Each thread keeps its own until you change it; ↵ on an empty line clears it. While one is on, the mode line shows it with how many entries it shows (`/#>=4  5 of 23`; click it to change it), and time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n (and `k`/`j` in normal mode) walk through past filters, from what's typed, like vim's `/`. Kept on this device only. |
+| `/` | filter the thread on screen and everything inside it: its entries, its sub-threads' entries, and theirs. At Today, everything: every entry as filed in every thread, and every entry in no thread (and one pinned overall, as pinned overall). What it finds reads as one log, oldest first, with day and sitting dividers: one row per filing, so an entry filed in two threads it looks through shows twice, each row in its own thread (a chip names it when it isn't the thread on screen; at Today, always), tinted by its stance there. `P`, `1`–`5`, `dd` and `gd` act on a row as filed in its thread, and `x`, `c` and the rest as on any row. ↵ on an empty line clears it. Each thread keeps its own filter, and Today its own, until you change it. While one is on, the mode line says it, where it looks and how much it shows (`/#>=4  in Research and inside  12 of 340`, `/#pin  everywhere  9 of 11204`; click it to change it), and time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n (and `k`/`j` in normal mode) walk through past filters (one history for every place), from what's typed, like vim's `/`. Kept on this device only. |
+| `g/` | the same, on the thread's own entries only (`g/#>=4  in Research only  3 of 41`); at Today, the entries in no thread |
+| | **A filter line** is `#` terms and words. `#1`–`#5`, `#<3`, `#>=4`, `#1-2`: stance as filed in the row's thread; `#pin`: pinned there (with no thread: pinned overall). Several `#` terms mean any of them. Words must all match, case aside, fuzzily the way fzf matches (the letters in order, close together: `framng` finds framing, `jbap` job apps); `=word` matches exactly that. Fuzziness decides in or out, never the order: the log stays in time order. E.g. `/#>=4 framing`, `/#<=2 #pin =tax`. |
+| `'` | everything emotionally relevant, here and inside (at Today, everywhere): the filter `#1-5 #pin`. `'` again, while that's the filter, clears it. |
+| `"` | pins only, here and inside (at Today, everywhere): the filter `#pin`. `"` again clears it. |
 
 ### Editing (CodeMirror + vim)
 
@@ -135,7 +139,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `j` / `k` past the first or last line | save and carry on in the next / previous entry |
 | `:q!` | discard |
 | `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. While there's a stance, a panel above the entry box shows what the other self said in the thread: at 1–2, your latest 4–5 entries there; at 4–5, your 1–2; at 3, both. It goes with the stance. |
-| ⇥ (with a stance) | filter the thread to the other side, as `/` would (`/#>=4`) |
+| ⇥ (with a stance) | filter the thread to the other side, its own entries as the panel shows them, as `g/` would (`g/#>=4`) |
 | `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. |
 | `#pin` | pin it in the thread it's written into once it's sent (`#pin 2w`, `#pin oct 31`, `#pin always`; a week if no term), from the same picker: a `pin 1w` chip shows by the stance; one undo takes back the entry and its pin. Sending with ⌘↵ while the picker still shows `#pin …` or `#1`–`#5` takes it as picked. `:pin 2w` in the entry box sets the chip, and `:pin 2w` while editing an entry in place saves it and pins it where it's shown, one undo for both |
 | ⌘T | the full finder, to file into any thread |

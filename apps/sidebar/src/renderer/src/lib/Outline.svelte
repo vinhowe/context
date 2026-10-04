@@ -1,7 +1,8 @@
 <script lang="ts">
   // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
-  // else; a day gone by, its record; or every pin), with time spent in the thread among its
-  // entries, day and section headings, and the in-place editor.
+  // else; a day gone by, its record; or every pin; or with a filter on, what it finds, as one
+  // log), with time spent in the thread among its entries, day and section headings, and the
+  // in-place editor.
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
   import { compose } from "./compose.svelte";
@@ -162,6 +163,7 @@
       expanded={row.expanded}
       plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
       term={termOfRow(row)}
+      named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
       today={view.today}
       selected={row.key === outline.selRow?.key}
       timed={outline.timeBreak(i)}
@@ -203,7 +205,7 @@
 >
   {#if !outline.rows.length && !outline.rootLayout.after.length}
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
-      {#if view.current && outline.allRows.length}
+      {#if outline.found}
         <p class="flex gap-3"><span>Nothing matches the filter</span><span><Keys keys="/" /> change it</span></p>
       {:else if view.current}
         <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>

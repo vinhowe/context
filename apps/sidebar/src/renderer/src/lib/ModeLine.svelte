@@ -1,11 +1,12 @@
 <script lang="ts">
   // The mode line: the mode (or, without the keyboard, how to get it), the filter on the thread
-  // on screen and how many of its entries it shows, messages (between them, a quiet note when the
-  // thread you're in is past today's limit), a key sequence in progress, entries in no thread,
-  // Accessibility and sync status, docked or floating, and help. The : and / lines take its
-  // place while open.
+  // on screen (or Today), where it looks and how much of that it shows, messages (between them, a
+  // quiet note when the thread you're in is past today's limit), a key sequence in progress,
+  // entries in no thread, Accessibility and sync status, docked or floating, and help. The : and
+  // / lines take its place while open.
   import type { SyncStatus } from "$shared/ipc";
   import { startFilter } from "./filters.svelte";
+  import { scopeWords } from "./scope";
   import { outline } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
@@ -61,14 +62,17 @@
         ><Keys keys="⌥Space" class="h-3.5 bg-background/60" />{view.current ? "to write" : "to focus"}</span
       >
     {/if}
-    {#if outline.filterLine}
+    {#if outline.applied}
+      {@const a = outline.applied}
       <button
-        class="flex max-w-36 min-w-0 shrink-0 items-center gap-1.5 hover:text-foreground"
+        class="flex max-w-[65%] min-w-0 shrink-0 items-center gap-1.5 hover:text-foreground"
         title="Filtered (/ to change it)"
-        use:tally={"filter.open"}
-        onclick={startFilter}
-        ><span class="truncate text-foreground/80">/{outline.filterLine}</span><span
-          class="shrink-0 whitespace-nowrap tabular-nums">{outline.shownCount} of {outline.topCount}</span
+        use:tally={"filter.edit"}
+        onclick={() => startFilter(a.deep)}
+        ><span class="max-w-28 shrink-0 truncate text-foreground/80">{a.deep ? "/" : "g/"}{a.line}</span><span
+          class="min-w-0 truncate">{scopeWords(view.head?.title, a.deep)}</span
+        ><span class="shrink-0 whitespace-nowrap tabular-nums"
+          >{outline.shownCount} of {outline.scope?.length ?? outline.topCount}</span
         ></button
       >
     {/if}

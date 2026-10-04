@@ -1,24 +1,25 @@
 <script lang="ts">
-  // The : command line, or the / line that filters the thread on screen, in place of the mode
-  // line: one line of vim, like every other place you type. It opens in insert mode at the end,
-  // empty or on a line to edit (c, >, X and P start one, for the entry they were pressed on; /
-  // starts on the thread's filter). ↵ runs the line (commands.ts, filters.svelte.ts) from either
-  // mode; Esc goes to normal mode, and Esc again (or ⌫ on an empty line) closes it. The / line
-  // walks through past filters as vim's / line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode.
+  // The : command line, or the / (or g/) line that filters the thread on screen or Today, in place
+  // of the mode line: one line of vim, like every other place you type. It opens in insert mode at
+  // the end, empty or on a line to edit (c, >, X and P start one, for the entry they were pressed
+  // on; / and g/ start on the place's filter, and ↵ makes it look where the line says). ↵ runs
+  // the line (commands.ts, filters.svelte.ts) from either mode; Esc goes to normal mode, and Esc
+  // again (or ⌫ on an empty line) closes it. The / line walks through past filters as vim's /
+  // line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { runCommand } from "./commands";
   import { createEditor, setDoc, vimIdle } from "./editor";
   import { HistoryWalk } from "./filter";
-  import { applyFilter, filterLine, filters } from "./filters.svelte";
+  import { applyFilter, filters, keptAt } from "./filters.svelte";
   import { listStep } from "./keys";
   import { closeOverlay, focusRoot, ui } from "./ui.svelte";
   import { used } from "./usage";
 
   const opened = ui.overlay;
   const command = opened?.kind === "command" ? opened : undefined;
-  const thread = opened?.kind === "filter" ? opened.thread : undefined;
-  const start = thread ? filterLine(thread) : (command?.text ?? "");
+  const filtering = opened?.kind === "filter" ? opened : undefined;
+  const start = filtering ? (keptAt(filtering.place)?.line ?? "") : (command?.text ?? "");
   /** The command c, >, X or P opened the line on (they count as its use already). */
   const keyed = command?.text?.trim().split(/\s+/)[0];
   let el: HTMLDivElement;
@@ -28,14 +29,14 @@
     const line = view?.state.doc.toString() ?? "";
     ui.overlay = null;
     focusRoot();
-    if (thread) applyFilter(thread, line);
+    if (filtering) applyFilter(filtering.place, filtering.deep, line);
     else void runCommand(line, { entry: command?.entry, thread: command?.thread, keyed });
     return true;
   }
 
   /** Closed without running: counted by the line it was ("/", ":", or the command a key opened). */
   function cancel(): void {
-    used("line.cancel", thread ? "/" : keyed ? `:${keyed}` : ":");
+    used("line.cancel", filtering ? "/" : keyed ? `:${keyed}` : ":");
     closeOverlay();
   }
 
@@ -70,7 +71,7 @@
 
   /** Which way a key walks the / line's history (0: it doesn't). */
   function walkDir(e: KeyboardEvent, v: EditorView): 1 | -1 | 0 {
-    if (!thread || e.metaKey || e.altKey) return 0;
+    if (!filtering || e.metaKey || e.altKey) return 0;
     const normal = plain(e) && vimIdle(v) ? NORMAL_WALK[e.key] : undefined;
     return normal ?? listStep(e);
   }
@@ -108,5 +109,5 @@
   onDestroy(() => view?.destroy());
 </script>
 
-<span class="text-foreground">{thread ? "/" : ":"}</span>
+<span class="text-foreground">{filtering ? (filtering.deep ? "/" : "g/") : ":"}</span>
 <div bind:this={el} data-command-line class="min-w-0 flex-1"></div>

@@ -4,7 +4,7 @@ import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
-import { startFilter } from "./filters.svelte";
+import { startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
 import {
   closeAll,
@@ -26,6 +26,9 @@ import { used } from "./usage";
 import { alternate, back, goUp, leave, recordFocus, shiftDay, togglePins, toggleTracking } from "./view.svelte";
 
 const on = (f: Feature, run: () => void): Binding => ({ f, run });
+
+/** ': everything emotionally relevant, here and inside: any stance, or pinned. */
+const RELEVANT = "#1-5 #pin";
 
 const stanceKeys = Object.fromEntries(
   ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), on("stance.set", () => setSelectedStance(n))]),
@@ -89,11 +92,14 @@ const BINDINGS: Bindings = {
   X: on("plan.done-saying", startDone),
   ">": on("plan.defer", startDefer),
   P: on("pin.pin", startPin),
-  "'": on("pins.view", togglePins),
+  "g'": on("pins.view", togglePins),
+  "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
+  '"': on("filter.pins", () => toggleFilter("#pin")),
   "[": on("day.step", () => shiftDay(-1)),
   "]": on("day.step", () => shiftDay(1)),
   ":": on("line.command", () => (ui.overlay = { kind: "command" })),
-  "/": on("filter.open", startFilter),
+  "/": on("filter.deep", () => startFilter(true)),
+  "g/": on("filter.open", () => startFilter(false)),
   "?": on("help", toggleHelp),
   "<Esc>": on("escape", escape),
 };

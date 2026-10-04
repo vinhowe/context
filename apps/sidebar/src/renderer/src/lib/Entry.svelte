@@ -4,7 +4,8 @@
   // Today, a row about the day also shows how it's going: a circle (not for Also: nothing was
   // planned), details on the right, and under the title the day's aim and what was written. A
   // pin in the thread it's shown under has a pin (amber when due); a pin's own row (Pins due,
-  // the pins view) names its thread and says its term on the right.
+  // the pins view) names its thread and says its term on the right, and so does a filter's row
+  // from another thread than the one on screen (its thread, or no thread, or overall).
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
@@ -30,6 +31,7 @@
   import DayLines from "./DayLines.svelte";
   import Keys from "./Keys.svelte";
 
+  const OVERALL = "Pinned overall, above any one thread";
   const {
     entry,
     rev,
@@ -39,6 +41,7 @@
     expanded = false,
     plan,
     term,
+    named = false,
     today,
     selected,
     timed = false,
@@ -60,6 +63,8 @@
     plan?: RowPlan;
     /** A pin's own row: its term (the thread it's pinned in is `context`). */
     term?: Detail;
+    /** It names its thread (a filter's row, from elsewhere than the thread on screen). */
+    named?: boolean;
     /** The day it is (a pin is due from the end of its term). */
     today: string;
     selected: boolean;
@@ -105,11 +110,13 @@
     const until = p.until === null ? "always" : `${due ? "due" : "until"} ${dayName(p.until, today)}`;
     return { due, title: `Pinned ${context ? "here" : "overall"}, ${until}` };
   });
-  /** A pin's own row names its thread (an overall pin says so). */
+  /** A pin's own row names its thread (an overall pin says so), and so does a filter's row from
+   *  elsewhere (with no thread: pinned overall, or in none). */
   const pinThread = $derived.by(() => {
     track(rev);
-    if (!term) return null;
-    return context ? { id: context, title: titleOf(store.model.get(context)) } : { overall: true as const };
+    if (!term && !named) return null;
+    if (context) return { id: context, title: titleOf(store.model.get(context)) };
+    return term || pinned ? { none: "overall", title: OVERALL } : { none: "no thread", title: "In no thread" };
   });
   const meta = $derived.by(() => {
     track(rev);
@@ -268,14 +275,14 @@
     {/each}
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        {#if pinThread && "overall" in pinThread}
-          <span class="rounded-sm bg-muted px-1" title="Pinned overall, above any one thread">overall</span>
+        {#if pinThread && "none" in pinThread}
+          <span class="rounded-sm bg-muted px-1" title={pinThread.title}>{pinThread.none}</span>
         {:else if pinThread}
           {@const t = pinThread}
           <button
             class="max-w-40 truncate rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
-            title="Pinned in {t.title}"
-            use:tally={"click.pin-thread"}
+            title="{term ? 'Pinned' : 'Filed'} in {t.title}"
+            use:tally={term ? "click.pin-thread" : "click.row-thread"}
             onclick={(e) => {
               e.stopPropagation();
               onjump(t.id);

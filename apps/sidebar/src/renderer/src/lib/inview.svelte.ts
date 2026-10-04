@@ -21,21 +21,27 @@ interface Around {
   rows: Row[];
   layout: Layout;
   root: RootLayout;
-  inThread: boolean;
+  /** A log of its own (a thread's, or a filter's), not Today's sections. */
+  logged: boolean;
 }
 
-function marksBefore(i: number, { rows, layout, root, inThread }: Around): number {
+function marksBefore(i: number, { rows, layout, root, logged }: Around): number {
   const focus = (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0);
   const headings = (root.before.get(i)?.length ?? 0) * 24;
-  const divider = inThread
+  const divider = logged
     ? layout.rowDay.has(i) || layout.rowTime.has(i)
     : rootDayBreak(rows, i) || rootTimeBreak(rows, i);
   return focus + headings + (divider ? 22 : 0);
 }
 
-/** Where you are, so arriving somewhere starts where the selection will land: a thread at its
- *  newest rows (the end), Today and the pins view at the top. */
-const placeOf = (): string => (view.pins ? "pins" : (view.current?.id ?? `day:${view.looking ?? ""}`));
+/** Where you are, and what's filtered there, so arriving somewhere (or a filter coming or going)
+ *  starts where the selection will land: a thread or a filter's log at its newest rows (the end),
+ *  Today and the pins view at the top. */
+function placeOf(): string {
+  const at = view.pins ? "pins" : (view.current?.id ?? `day:${view.looking ?? ""}`);
+  const a = outline.applied;
+  return a ? `${at} ${a.deep ? "/" : "g/"}${a.line}` : at;
+}
 
 class InView {
   /** The log's scroll position and height, as last seen (px). */
@@ -55,7 +61,7 @@ class InView {
       rows: outline.rows,
       layout: outline.layout,
       root: outline.rootLayout,
-      inThread: !!view.current,
+      logged: outline.logged,
     };
     return around.rows.map((r, i) => guess(r) + marksBefore(i, around));
   });
@@ -72,7 +78,7 @@ class InView {
   readonly span = $derived.by((): Span => {
     const n = outline.rows.length;
     const here = this.place === placeOf();
-    const top = here ? this.top : view.current ? Infinity : 0;
+    const top = here ? this.top : outline.logged ? Infinity : 0;
     const margin = here && !this.settling ? MARGIN : 0;
     const s = this.on ? spanOf(this.heights, top, this.height, margin) : { from: 0, to: n, above: 0, below: 0 };
     const l = this.last;

@@ -1,7 +1,7 @@
-// More of the script, after days.ts (drive.ts loads this last): pins. P and :pin in a thread,
+// More of the script, after days.ts (then nav.ts and filter.ts): pins. P and :pin in a thread,
 // renewing, always, :unpin and undo; #pin in the entry box; pins from another device whose terms
-// are over, due in Today; P where there's no thread; the pins view; and the stance preview, pins
-// first. New steps go at the end of this file; how actions are written is in script.ts.
+// are over, due in Today; P where there's no thread; the pins view (g'); and the stance preview,
+// pins first. New steps go at the end of filter.ts; how actions are written is in script.ts.
 import { cmd, k, kd, remote, row, S, t } from "./script.ts";
 
 // ---- P in a thread (the script so far ends in Blog renamed)
@@ -49,12 +49,12 @@ S("u: due again", k("u"));
 S("P at Today opens the line for an overall pin (Esc Esc: not now)", row("Recipes"), k("P"), k("Escape", "Escape"));
 
 // ---- The pins view
-S("': every pin, due first, then by stance, then finished threads", k("'"));
+S("g': every pin, due first, then by stance, then finished threads", k("g", "'"));
 S("j: the next pin", k("j"));
 S("↵: into its thread, the pinned entry selected", row("X First thought about the blog more"), k("Enter"));
-S("': the pins view over the thread", k("'"));
-S("' again: back in the thread", k("'"));
-S("' and dd: unpinned (dd unpins here)", k("'"), row("bridge entry"), k("d", "d"));
+S("g': the pins view over the thread", k("g", "'"));
+S("g' again: back in the thread", k("g", "'"));
+S("g' and dd: unpinned (dd unpins here)", k("g", "'"), row("bridge entry"), k("d", "d"));
 S("u", k("u"));
 S("P in the pins view: the line on its term", row("keep the reader in mind"), k("P"));
 S("Esc Esc, q: back in the thread", k("Escape", "Escape"), k("q"));
@@ -97,9 +97,9 @@ S("q to Today; P on a thread row: pin 1w", k("q"), row("Recipes"), k("P"));
 S("↵: Recipes pinned overall", k("Enter"));
 S("#pin at Today offers pinning overall", k("o", "Meta+a"), t("the whole point of all this #pin"));
 S("↵ then ⌘↵: a loose entry, pinned overall", k("Enter"), k("Meta+Enter"), k("Escape", "Escape"));
-S("': the Overall group, after Due", k("'"));
+S("g': the Overall group, after Due", k("g", "'"));
 S("↵ on the loose one: Today, with it selected", row("the whole point of all this"), k("Enter"));
-S("' and dd on Recipes: unpinned overall, then u", k("'"), row("Recipes"), k("d", "d"), k("u"));
+S("g' and dd on Recipes: unpinned overall, then u", k("g", "'"), row("Recipes"), k("d", "d"), k("u"));
 S("q back", k("q"));
 
 // ---- The pin chip, at Today too
@@ -114,5 +114,5 @@ S("into Blog renamed: its three pins", k("Space"), t("blog"), k("Enter"));
 S("gp: the first, scrolled to", k("g", "p"));
 S("clicking the third pin in the strip", { click: "button[title='Pinned: go to it (gp)']:nth-of-type(3)" });
 S("a fourth pin: +1 more pinned", row("steady now"), k("P"), k("Enter"));
-S("+1 more pinned opens every pin", { click: 'button[title="Every pin (\')"]' });
+S("+1 more pinned opens every pin", { click: 'button[title="Every pin (g\')"]' });
 S("q back", k("q"));

@@ -6,7 +6,7 @@ import {
   buildRootLayout,
   buildRows,
   closedUnder,
-  keepTop,
+  filingRows,
   nearestShown,
   rootDayBreak,
   rootTimeBreak,
@@ -200,10 +200,16 @@ describe("A filtered thread", () => {
   );
   const all = buildRows(m, m.get("t"), [], ["t/s"]);
   const keys = (rows: { key: string }[]): string[] => rows.map((r) => r.key);
-  const without = (id: string) => keepTop(all, (r) => r.entry.id !== id);
+  const own = (except?: string) =>
+    m
+      .members("t")
+      .filter((e) => e.id !== except)
+      .map((entry) => ({ entry, thread: "t" }));
+  const without = (id: string) => filingRows(m, own(id), ["t/s"]);
 
-  it("shows the top-level rows it keeps, with what's open beneath them", () => {
+  it("shows the filings it keeps, keyed as the thread's rows, with what's open beneath them", () => {
     expect(keys(all)).toEqual(["t/a", "t/s", "t/s/x", "t/b"]);
+    expect(keys(filingRows(m, own(), ["t/s"]))).toEqual(keys(all));
     expect(keys(without("a"))).toEqual(["t/s", "t/s/x", "t/b"]);
     expect(keys(without("s"))).toEqual(["t/a", "t/b"]);
   });

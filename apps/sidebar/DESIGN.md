@@ -95,10 +95,15 @@ The original brief asked for:
   - **The preview:** writing with a stance shows, above the entry box, what the other side
     said in that thread (1–2 see 4–5, 4–5 see 1–2, 3 sees both ends). It lives exactly as long
     as the stance chip, and never changes the view by itself; ⇥ makes it the thread's filter.
-  - **The filter:** `/` narrows a thread by stance and words (`#2`, `#<3`, `#>=4`, `#1-2`,
-    `framing`). Each thread keeps its own until you change it, the mode line always says
-    what's filtered and how much, and past filters are one history, walked like vim's.
-    Filters are this device's view, not facts, so they stay out of the log.
+  - **The filter:** `/` narrows by stance, pins and words (`#2`, `#<3`, `#>=4`, `#1-2`, `#pin`,
+    `framing`; words match fuzzily, `=word` exactly) over a thread and everything inside it
+    (containment visited once, loops and all), or at Today over everything; `g/` covers only
+    the thread's own entries. Results are one log in time order, one row per filing, so an
+    entry a 5 toward one thread and a 2 toward another shows both. `'` is everything
+    emotionally relevant (`#1-5 #pin`), `"` pins only; `g'` is the grouped pins overview.
+    Each thread (and Today) keeps its own filter until you change it, the mode line always
+    says what's filtered, where and how much, and past filters are one history, walked like
+    vim's. Filters are this device's view, not facts, so they stay out of the log.
 - **Only you write stance.** Agents and extensions never do.
 
 ### Open and resolved
@@ -421,7 +426,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
 - **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 361 steps in headless
+- **Behavior:** `pnpm test:behavior` drives the built renderer through 394 steps in headless
   Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter

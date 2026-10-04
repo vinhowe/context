@@ -76,14 +76,14 @@
     return true;
   }
 
-  /** ⇥ while the stance preview shows: filter the thread to what it shows (naming the thread
-   *  when it isn't the one on screen). */
+  /** ⇥ while the stance preview shows: filter the thread to what it shows, its own entries (g/;
+   *  naming the thread when it isn't the one on screen). */
   function filterToPreview(e: KeyboardEvent): boolean {
     const o = compose.other;
     if (e.key !== "Tab" || !plain(e) || !o || mention.shown) return false;
     const line = stanceLine(o.stances);
     used("preview.filter", "⇥");
-    setFilter(o.thread, line);
+    setFilter(o.thread, line, false);
     const where = o.thread === view.current?.id ? "" : ` on ${titleOf(store.model.get(o.thread))}`;
     flash(`Filter${where}: ${line}`);
     return true;

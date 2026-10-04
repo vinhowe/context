@@ -12,6 +12,7 @@ import "./steps.ts";
 import "./days.ts"; // more of the script, after steps.ts
 import "./pins.ts"; // and the rest, after days.ts
 import "./nav.ts"; // and after that, getting around
+import "./filter.ts"; // then the / filter looking inside
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */

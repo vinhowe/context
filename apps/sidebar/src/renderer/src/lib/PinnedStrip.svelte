@@ -2,7 +2,7 @@
   // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
   // scrolls. A line jumps to its entry in the log (so does gp, then the next); with more than
-  // three, the rest are a click (or ') away.
+  // three, the rest are a click (or g') away.
   import { stanceIn, titleOf } from "$shared/model";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
@@ -54,7 +54,7 @@
     {#if more > 0}
       <button
         class="self-start rounded-sm px-1 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
-        title="Every pin (')"
+        title="Every pin (g')"
         use:tally={"pins.view"}
         onclick={togglePins}>+{more} more pinned</button
       >

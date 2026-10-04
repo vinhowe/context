@@ -110,50 +110,66 @@ const SITTING_GAP = 30 * 60_000;
  *  still going). */
 const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
-/** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
- *  sections' entries, with the `expanded` folds opened. */
-export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Row[] {
-  const open = new Set(expanded);
-  const out: Row[] = [];
-  let section: Section | null = null;
-  const add = (entries: readonly Entry[], depth: number, context: Id | null, path: string): void => {
+/** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
+ *  in `section`, with the `open` folds opened beneath them. */
+class Rows {
+  readonly out: Row[] = [];
+  section: Section | null = null;
+  private readonly model: Model;
+  private readonly open: Set<string>;
+
+  constructor(model: Model, expanded: string[]) {
+    this.model = model;
+    this.open = new Set(expanded);
+  }
+
+  add(entries: readonly Entry[], depth: number, context: Id | null, path: string): void {
     for (const e of entries) {
       const thread = isThread(e);
       const key = `${path}/${e.id}`;
       // Containment can loop; never open a thread inside itself.
-      const isOpen = thread && open.has(key) && !path.split("/").includes(e.id);
-      const row: Row = { key, entry: e, depth, context, thread, expanded: thread ? isOpen : open.has(key), section };
-      out.push(row);
+      const isOpen = thread && this.open.has(key) && !path.split("/").includes(e.id);
+      const expanded = thread ? isOpen : this.open.has(key);
+      const row: Row = { key, entry: e, depth, context, thread, expanded, section: this.section };
+      this.out.push(row);
       if (!isOpen) continue;
-      const members = model.members(e.id);
+      const members = this.model.members(e.id);
       if (members.length > FOLD_SHOWN) row.earlier = members.length - FOLD_SHOWN;
-      add(members.slice(-FOLD_SHOWN), depth + 1, e.id, key);
+      this.add(members.slice(-FOLD_SHOWN), depth + 1, e.id, key);
     }
-  };
-  if (current) add(model.members(current.id), 0, current.id, current.id);
+  }
+}
+
+/** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
+ *  sections' entries, with the `expanded` folds opened. */
+export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Row[] {
+  const rows = new Rows(model, expanded);
+  if (current) rows.add(model.members(current.id), 0, current.id, current.id);
   else
     for (const s of top) {
-      section = s.section;
+      rows.section = s.section;
       // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
       // can be pinned in two threads, so its key says which; at Today, each entry shows once.
       const keyed = PIN_GROUPS.has(s.section);
       s.entries.forEach((e, i) => {
         const context = s.threads?.[i] ?? null;
-        add([e], 0, context, keyed && context ? context : "");
+        rows.add([e], 0, context, keyed && context ? context : "");
       });
     }
-  return out;
+  return rows.out;
 }
 
-/** The rows under top-level rows that `keep` keeps: what's open beneath a row goes with it. */
-export function keepTop(rows: Row[], keep: (r: Row) => boolean): Row[] {
-  const out: Row[] = [];
-  let shown = true;
-  for (const r of rows) {
-    if (r.depth === 0) shown = keep(r);
-    if (shown) out.push(r);
-  }
-  return out;
+/** A filter's rows: each entry as filed in its thread, keyed by it (`thread/entry`, or with no
+ *  thread `/entry`: so a row keeps its key when a filter comes or goes), with the `expanded` folds
+ *  opened. */
+export function filingRows(
+  model: Model,
+  filings: readonly { entry: Entry; thread: Id | null }[],
+  expanded: string[],
+): Row[] {
+  const rows = new Rows(model, expanded);
+  for (const f of filings) rows.add([f.entry], 0, f.thread, f.thread ?? "");
+  return rows.out;
 }
 
 /** Row `key` of `all` isn't among the `shown` ones: the nearest shown row after it, else before
@@ -202,8 +218,9 @@ export function buildLayout(spans: Visit[], rows: Row[]): Layout {
     lastDay = d;
     // A thread row sits where the thread was made, which isn't something done here.
     if (r.thread) return;
-    if (day || gapBefore(last, r.entry.createdAt)) rowTime.add(i);
-    last = Math.max(last, Date.parse(r.entry.createdAt));
+    const at = Date.parse(r.entry.createdAt);
+    if (day || at - last >= SITTING_GAP) rowTime.add(i);
+    last = Math.max(last, at);
   });
   take(null, after);
   return { before, after, rowDay, rowTime };

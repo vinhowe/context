@@ -7,9 +7,16 @@ export function clock(iso: string): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** The local day a time falls on, kept by time (a long log asks for thousands on every change). */
+const days = new Map<string, string>();
 export function dayKey(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  let day = days.get(iso);
+  if (day === undefined) {
+    const d = new Date(iso);
+    if (days.size > 50_000) days.clear();
+    days.set(iso, (day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`));
+  }
+  return day;
 }
 
 export function dayLabel(iso: string, now = new Date()): string {

@@ -72,8 +72,9 @@ export async function submitComposer(): Promise<void> {
   if (!text) return;
   used("write.send");
   const to = $state.snapshot(compose.dests);
-  const hidden = hiddenHere(text, compose.stance);
   const pin = pinToMake();
+  const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: !!pin };
+  const hidden = hiddenHere(seen, to.length > 0);
   await act.addEntry(text, to, compose.stance, pin);
   setDoc(editor, "");
   compose.stance = null;

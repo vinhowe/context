@@ -92,10 +92,16 @@ export const AREAS = {
     "pin.jump": "gp, or clicking a pin in the strip at the top",
     "goto.entry": "gd: to where the selected entry lives, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
-    "pins.view": '\', or "+N more pinned" in the strip',
+    "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
   },
   Filter: {
-    "filter.open": "/, or clicking the filter in the mode line",
+    // (filter.open meant / while / covered only the thread's own entries; that's g/ now, so the
+    // name stays with that meaning, and / inside threads is a new name.)
+    "filter.open": "g/: the line on this thread's own entries only (at Today, those in no thread)",
+    "filter.deep": "/: the line on this thread and everything inside it (at Today, everything)",
+    "filter.edit": "clicking the filter in the mode line to change it",
+    "filter.relevant": "': everything emotionally relevant here and inside, #1-5 #pin (again: none)",
+    "filter.pins": '": pins only, here and inside, #pin (again: none)',
     "filter.set": "↵ on the / line",
     "filter.clear": "↵ on an empty / line",
     "filter.invalid": "a / line that isn't a filter",
@@ -124,6 +130,7 @@ export const AREAS = {
     "click.stack": "the ⌥Tab stack in the header",
     "click.also-in": "an entry's other threads",
     "click.pin-thread": "a pin's thread",
+    "click.row-thread": "a filtered row's thread",
     "click.visit": "where a visit went next",
   },
   Automatic: {

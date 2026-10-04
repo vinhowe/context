@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HistoryWalk, matches, otherSide, parseFilter, remember, stanceLine, type Filter } from "./filter";
+import { HistoryWalk, matches, otherSide, parseFilter, remember, shapeOf, stanceLine, type Filter } from "./filter";
 
 const f = (line: string): Filter => {
   const r = parseFilter(line);
@@ -20,16 +20,50 @@ describe("the / filter", () => {
   it("says when a # isn't a stance, and leaves other #words as words", () => {
     expect(parseFilter("#6")).toHaveProperty("error");
     expect(parseFilter("#<1")).toHaveProperty("error");
-    expect(f("#zzzq").words).toEqual(["#zzzq"]);
+    expect(f("#zzzq").words.fuzzy).toEqual(["#zzzq"]);
+  });
+
+  const row = (text: string, stance?: 1 | 2 | 3 | 4 | 5, pinned = false) => ({
+    text: text.toLowerCase(),
+    stance,
+    pinned,
   });
 
   it("matches words (all, case aside) and stance (entries without one never match a stance)", () => {
-    expect(matches(f("Framing"), "framing: tools first", 4)).toBe(true);
-    expect(matches(f("framing tools"), "framing: fit first", 4)).toBe(false);
-    expect(matches(f("#>=4 framing"), "framing: tools first", 4)).toBe(true);
-    expect(matches(f("#>=4"), "framing: tools first", 2)).toBe(false);
-    expect(matches(f("#>=4"), "no stance", undefined)).toBe(false);
-    expect(matches(f("tools"), "no stance, tools", undefined)).toBe(true);
+    expect(matches(f("Framing"), row("framing: tools first", 4))).toBe(true);
+    expect(matches(f("framing tools"), row("framing: fit first", 4))).toBe(false);
+    expect(matches(f("#>=4 framing"), row("framing: tools first", 4))).toBe(true);
+    expect(matches(f("#>=4"), row("framing: tools first", 2))).toBe(false);
+    expect(matches(f("#>=4"), row("no stance"))).toBe(false);
+    expect(matches(f("tools"), row("no stance, tools"))).toBe(true);
+  });
+
+  it("reads #pin, and # terms mean any of them", () => {
+    expect(f("#pin")).toMatchObject({ pin: true });
+    expect(f("#1-5 #pin")).toMatchObject({ pin: true, stances: [1, 2, 3, 4, 5] });
+    expect(matches(f("#pin"), row("held up", undefined, true))).toBe(true);
+    expect(matches(f("#pin"), row("not held up", 5))).toBe(false);
+    expect(matches(f("#1-5 #pin"), row("pinned, no stance", undefined, true))).toBe(true);
+    expect(matches(f("#1-5 #pin"), row("a stance, not pinned", 3))).toBe(true);
+    expect(matches(f("#1-5 #pin"), row("neither"))).toBe(false);
+    expect(matches(f("#>=4 #pin framing"), row("framing", 2, true))).toBe(true);
+    expect(matches(f("#>=4 #pin framing"), row("tools", 5, true))).toBe(false);
+  });
+
+  it("matches words fuzzily, and =word exactly", () => {
+    expect(matches(f("framng"), row("framing: tools first"))).toBe(true);
+    expect(matches(f("=framng"), row("framing: tools first"))).toBe(false);
+    expect(matches(f("=Tools"), row("framing: tools first"))).toBe(true);
+  });
+
+  it("says what it's made of, never its words", () => {
+    expect([f("a"), f("#2"), f("#pin"), f("#1-5 #pin"), f("#pin a")].map(shapeOf)).toEqual([
+      "words",
+      "stance",
+      "pin",
+      "relevant",
+      "both",
+    ]);
   });
 });
 

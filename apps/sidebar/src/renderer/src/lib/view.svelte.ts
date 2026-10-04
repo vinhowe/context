@@ -3,7 +3,7 @@
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
 // Tracking itself is a fact in the log, so it's the same on every device. At the top is Today,
 // for any day ([ and ] move between them): the day's plan, then everything else (today.ts says
-// what goes where). ' shows every pin, over wherever you are, and ' again goes back there.
+// what goes where). g' shows every pin, over wherever you are, and g' again goes back there.
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/plan";
@@ -214,7 +214,7 @@ export async function createAndGo(name: string, parent?: Id): Promise<void> {
   if (!view.tracking) view.id = id;
 }
 
-/** ': every pin, from every thread; ' again (or q, -) goes back to where you were. */
+/** g': every pin, from every thread; g' again (or q, -) goes back to where you were. */
 export function togglePins(): void {
   view.pins = !view.pins;
 }

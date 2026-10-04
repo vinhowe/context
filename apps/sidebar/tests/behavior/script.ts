@@ -1,6 +1,6 @@
 // How the script is written: a step is a label and some actions, and these build the actions.
-// The steps themselves are in steps.ts, days.ts, then pins.ts (drive.ts loads them in that
-// order). Rows are found by what they say, not counted with j/k, so a step still acts on the row
+// The steps themselves are in steps.ts, days.ts, pins.ts, nav.ts, then filter.ts (drive.ts loads
+// them in that order). Rows are found by what they say, not counted with j/k, so a step still acts on the row
 // its label names whatever sections sit above it; a row that isn't there fails the run rather
 // than letting the step act on another.
 
