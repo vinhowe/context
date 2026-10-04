@@ -5,6 +5,8 @@ import {
   buildLayout,
   buildRootLayout,
   buildRows,
+  keepTop,
+  nearestShown,
   rootDayBreak,
   rootTimeBreak,
   type Section,
@@ -165,5 +167,49 @@ describe("Times in the log", () => {
       ["unfiled", ["b", "c", "d"]],
     ]);
     expect(rows.map((_, i) => rootTimeBreak(rows, i))).toEqual([false, true, false, true]);
+  });
+});
+
+describe("A filtered thread", () => {
+  // t holds a, s (a thread holding x, open in place) and b.
+  const m = modelAt([
+    ["t", at(9, 0)],
+    ["a", at(9, 1)],
+    ["s", at(9, 2)],
+    ["x", at(9, 3)],
+    ["b", at(9, 4)],
+  ]);
+  const filings: [string, string][] = [
+    ["a", "t"],
+    ["s", "t"],
+    ["x", "s"],
+    ["b", "t"],
+  ];
+  filings.forEach(([entry, thread], i) =>
+    m.apply({
+      id: `F${String(i)}`,
+      v: 1,
+      at: at(9, 5),
+      actor: "you",
+      device: "test",
+      type: "file",
+      data: { entry, thread },
+    }),
+  );
+  const all = buildRows(m, m.get("t"), [], ["t/s"]);
+  const keys = (rows: { key: string }[]): string[] => rows.map((r) => r.key);
+  const without = (id: string) => keepTop(all, (r) => r.entry.id !== id);
+
+  it("shows the top-level rows it keeps, with what's open beneath them", () => {
+    expect(keys(all)).toEqual(["t/a", "t/s", "t/s/x", "t/b"]);
+    expect(keys(without("a"))).toEqual(["t/s", "t/s/x", "t/b"]);
+    expect(keys(without("s"))).toEqual(["t/a", "t/b"]);
+  });
+
+  it("moves the selection off a hidden row to the nearest one shown: after it, else before", () => {
+    expect(nearestShown(all, without("s"), "t/s/x")).toBe("t/b");
+    expect(nearestShown(all, without("b"), "t/b")).toBe("t/s/x");
+    expect(nearestShown(all, [], "t/b")).toBeNull();
+    expect(nearestShown(all, without("s"), "t/gone")).toBeNull();
   });
 });

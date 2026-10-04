@@ -91,7 +91,14 @@ The original brief asked for:
 - **The first stance is kept as felt.** Later changes are recorded as readings
   (`restance`). Nothing is overwritten.
 - **It decides what to show you; it isn't a mood log.** At 1–2 you should see your 5-self's
-  reasons; at 4–5, your 1-self's costs. This routing is designed but not built yet.
+  reasons; at 4–5, your 1-self's costs.
+  - **The preview:** writing with a stance shows, above the entry box, what the other side
+    said in that thread (1–2 see 4–5, 4–5 see 1–2, 3 sees both ends). It lives exactly as long
+    as the stance chip, and never changes the view by itself; ⇥ makes it the thread's filter.
+  - **The filter:** `/` narrows a thread by stance and words (`#2`, `#<3`, `#>=4`, `#1-2`,
+    `framing`). Each thread keeps its own until you change it, the mode line always says
+    what's filtered and how much, and past filters are one history, walked like vim's.
+    Filters are this device's view, not facts, so they stay out of the log.
 - **Only you write stance.** Agents and extensions never do.
 
 ### Open and resolved
@@ -302,6 +309,7 @@ apps/sidebar/
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
     lib/planning.ts       the plan keys' writes: commit, done, off/not that day/skip, defer
     lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
+    lib/filter.ts         the / filter (stance and words), the preview's other side, history
     lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
@@ -380,7 +388,7 @@ deferral, carry-over, Also, and stepping through days).
 - a count of deferrals, to ask "let it go?" after the third: left out of v1 because a count that
   undo can't put back exactly would be state you can't trust;
 - the raw queue with fading and settle;
-- stance-routed re-entry;
+- re-entry that leads with why (the stance preview and filter are the first part);
 - the phone app (capture first; focus and tracking are already shared).
 
 **Deliberately punted:**

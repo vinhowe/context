@@ -18,7 +18,9 @@ type Overlay =
   | { kind: "cycle"; index: number }
   | { kind: "help" }
   /** The : command line; c and > open it with a line to edit, for the entry they were pressed on. */
-  | { kind: "command"; text?: string; entry?: Id };
+  | { kind: "command"; text?: string; entry?: Id }
+  /** The / line, on a thread's filter. */
+  | { kind: "filter"; thread: Id };
 
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }

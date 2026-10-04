@@ -1,6 +1,7 @@
 // More of the script, after steps.ts (drive.ts loads this second, so these steps come last): a
-// commitment's aim and what was written, Also, moving between days, and :finish. New steps go at
-// the end of this file; how actions are written is in script.ts.
+// commitment's aim and what was written, Also, moving between days, :finish, and the / filter
+// with the stance preview. New steps go at the end of this file; how actions are written is in
+// script.ts.
 import { cmd, k, remote, row, S, t } from "./script.ts";
 
 // ---- Aims: what done means that day, and what was written
@@ -58,3 +59,31 @@ S("what happened: done, and it's what was written", t("got two sections, intro s
 S("u: neither", k("u"));
 S(":done in a thread, with words", k("Space"), t("kid"), k("Enter"), cmd("done asked about the lease"));
 S("q: on the plan, done, with what happened", k("q"));
+
+// ---- The / filter, and the stance preview
+S("/ at Today: nothing to filter", k("/"));
+S("into Blog renamed", k("Space"), t("blog renamed"), k("Enter"));
+S("/: the line", k("/"));
+S("#>=4 ↵: only 4–5, and the mode line says how many", t("#>=4"), k("Enter"));
+S("q and back: still filtered", k("q"), k("Space"), t("blog renamed"), k("Enter"));
+S("/: the line on the filter", k("/"));
+S("a second filter, words", k("Escape", "c", "c"), t("entry"), k("Enter"));
+S("/ ↑: the filter before (not the one it opened on)", k("/"), k("ArrowUp"));
+S("↓: back to the line as it opened", k("ArrowDown"));
+S("Esc, cc, ↵ on the empty line: no filter", k("Escape", "c", "c"), k("Enter"));
+S("/ ↑ ↑: back through both", k("/"), k("ArrowUp", "ArrowUp"));
+S("Esc j: normal mode walks forward", k("Escape", "j"));
+S("k: and back", k("k"));
+S("cc # ⌃p: only filters starting with what's typed", k("c", "c"), t("#"), k("Control+p"));
+S("Esc Esc: closed, nothing changed", k("Escape", "Escape"));
+S("/#6: not a stance, and nothing changes", k("/"), t("#6"), k("Enter"));
+S("#2 in the entry box: the preview, what the 4–5 self said here", k("o", "Meta+a"), t("#2"), k("Enter"));
+S("⌘3: both ends", k("Meta+3"));
+S("⌘2: the other side again", k("Meta+2"));
+S("#: the picker, and the preview gives way", t("#"));
+S("⌫: the preview again", k("Backspace"));
+S("⇥: the thread filtered to them", k("Tab"));
+S("a #2 entry: the preview goes, hidden by the filter, still filtered", t("framing first"), k("Meta+Enter"));
+S("Esc: the outline, filtered", k("Escape"));
+S("clicking the filter in the mode line: the / line", { click: "button[title^='Filtered']" });
+S("cc ↵: everything again", k("Escape", "c", "c"), k("Enter"));

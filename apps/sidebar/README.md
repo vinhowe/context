@@ -113,6 +113,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance |
 | `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:side`, `:width` |
+| `/` | filter the thread on screen: stance as filed there, `#1`–`#5`, `#<3`, `#>=4`, `#1-2` (several: any of them), and words (all of them, case aside), e.g. `/#>=4 framing`. Each thread keeps its own until you change it; ↵ on an empty line clears it. While one is on, the mode line shows it with how many entries it shows (`/#>=4  5 of 23`; click it to change it), and time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n (and `k`/`j` in normal mode) walk through past filters, from what's typed, like vim's `/`. Kept on this device only. |
 
 ### Editing (CodeMirror + vim)
 
@@ -122,7 +123,8 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `Esc` | insert → normal → back to the outline |
 | `j` / `k` past the first or last line | save and carry on in the next / previous entry |
 | `:q!` | discard |
-| `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. |
+| `#1`–`#5` | stance for the new entry, from the same picker (↵; again clears). ⌘1–5 also works. While there's a stance, a panel above the entry box shows what the other self said in the thread: at 1–2, your latest 4–5 entries there; at 4–5, your 1–2; at 3, both. It goes with the stance. |
+| ⇥ (with a stance) | filter the thread to the other side, as `/` would (`/#>=4`) |
 | `#` | pick a thread to also file into, inline: `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. |
 | ⌘T | the full finder, to file into any thread |
 

@@ -7,7 +7,7 @@
   import { cancelEdit, handoff, hasNeighbor, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isDaySection, openAndEmpty, SECTION_NAMES, type RootMark } from "./outline";
-  import { outline, setOpen } from "./selection.svelte";
+  import { keepShown, outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { focusRoot, ui } from "./ui.svelte";
@@ -42,6 +42,9 @@
       prevLast = last;
     });
   });
+
+  // A row the filter hides can't stay selected.
+  $effect(keepShown);
 
   // Keep the selection in sight (the newest row: scrolled to the very bottom).
   $effect(() => {
@@ -93,7 +96,9 @@
 <main bind:this={outline.log} class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1">
   {#if !outline.rows.length && !outline.rootLayout.after.length}
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
-      {#if view.current}
+      {#if view.current && outline.allRows.length}
+        <p class="flex gap-3"><span>Nothing matches the filter</span><span><Keys keys="/" /> change it</span></p>
+      {:else if view.current}
         <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>
       {:else if view.kind === "past"}
         <p>Nothing planned or tracked that day</p>

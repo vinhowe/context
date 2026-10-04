@@ -8,7 +8,7 @@
   import X from "@lucide/svelte/icons/x";
 </script>
 
-{#if mention.at && (mention.items.length || !mention.at.query)}
+{#if mention.at && mention.shown}
   <div
     class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >

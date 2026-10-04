@@ -75,7 +75,7 @@ function vimState(view: EditorView): VimState | null | undefined {
 }
 
 /** Vim in normal mode with nothing pending: no operator, count or half-typed command. */
-function vimIdle(view: EditorView): boolean {
+export function vimIdle(view: EditorView): boolean {
   const v = vimState(view);
   if (!v || v.insertMode || v.visualMode) return false;
   const input = v.inputState;
@@ -212,6 +212,9 @@ export function exitInsert(view: EditorView): void {
   if (cm && vimState(view)?.insertMode) Vim.handleKey(cm, "<Esc>", "user");
 }
 
+/** Replace the text, with the cursor at its end (in normal mode, on its last character, where
+ *  vim keeps it). */
 export function setDoc(view: EditorView, text: string): void {
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } });
+  const end = vimState(view)?.insertMode ? text.length : Math.max(0, text.length - 1);
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: end } });
 }

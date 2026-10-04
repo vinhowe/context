@@ -50,6 +50,8 @@
         [["l", "h"], "open / fold a thread or a long entry"],
         [["za", "zR", "zM"], "toggle, open all, close all"],
         [["↵"], "go into thread / append to entry"],
+        [["/"], "filter this thread (#2, #<3, #>=4, #1-2, words)"],
+        [["↑", "↓"], "in /: past filters; empty ↵ clears"],
       ],
     ],
     [
@@ -77,6 +79,7 @@
         [["j", "k"], "past the edge: next / previous entry"],
         [[":q!"], "discard"],
         [["#1", "#5"], "stance for the new entry (↵)"],
+        [["⇥"], "with a stance: filter the thread to the other side"],
         [["#"], "file into another thread (pick, ↵)"],
         [["⌘T"], "find any thread to file into"],
       ],

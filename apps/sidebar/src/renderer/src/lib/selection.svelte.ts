@@ -1,12 +1,25 @@
-// The outline's state: its rows (outline.ts), which folds are open, and the selection. j/k and
-// the fold keys move through it; the selection follows the tail as entries arrive. (Named apart
-// from Outline.svelte: macOS file names ignore case, so ./outline.svelte would find the component.)
+// The outline's state: its rows (outline.ts), the ones the thread's filter shows, which folds
+// are open, and the selection. j/k and the fold keys move through it; the selection follows the
+// tail as entries arrive. (Named apart from Outline.svelte: macOS file names ignore case, so
+// ./outline.svelte would find the component.)
+import { stanceIn, type Id } from "$shared/model";
+import { matches } from "./filter";
+import { filterLine, filterOf } from "./filters.svelte";
 import { store } from "./store.svelte";
-import { buildLayout, buildRootLayout, buildRows, rootDayBreak, rootTimeBreak, withKeys, type Row } from "./outline";
+import {
+  buildLayout,
+  buildRootLayout,
+  buildRows,
+  keepTop,
+  nearestShown,
+  rootDayBreak,
+  rootTimeBreak,
+  withKeys,
+  type Row,
+} from "./outline";
 import { track } from "./track";
 import { flash, focusRoot } from "./ui.svelte";
 import { view } from "./view.svelte";
-import type { Id } from "$shared/model";
 
 class Outline {
   /** Open folds (and long entries shown in full), by row key. */
@@ -14,15 +27,29 @@ class Outline {
   selectedKey = $state<string | null>(null);
   /** The log's scroll box (half-page moves are measured against it). */
   log = $state<HTMLElement>();
-  rows = $derived.by(() => {
+  /** Every row, filter or not. */
+  allRows = $derived.by(() => {
     track(store.rev);
     return buildRows(store.model, view.current, view.current ? [] : view.top.sections, this.expanded);
   });
-  topCount = $derived(this.rows.filter((r) => r.depth === 0).length);
+  /** The thread on screen's filter (none at Today). */
+  filter = $derived(filterOf(view.current?.id));
+  filterLine = $derived(this.filter ? filterLine(view.current?.id) : "");
+  /** The rows shown: with a filter, the top-level rows it matches (by text, and stance as filed
+   *  in this thread), with what's open beneath them. */
+  rows = $derived.by(() => {
+    const f = this.filter;
+    const c = view.current;
+    return f && c ? keepTop(this.allRows, (r) => matches(f, r.entry.text, stanceIn(r.entry, c.id))) : this.allRows;
+  });
+  topCount = $derived(this.allRows.filter((r) => r.depth === 0).length);
+  shownCount = $derived(this.rows.filter((r) => r.depth === 0).length);
+  /** Time spent shows among the entries, except while filtered: then it would sit among entries
+   *  picked from all over the thread. Days and sittings are the shown rows'. */
   layout = $derived.by(() => {
     track(store.rev);
     const c = view.current;
-    return c ? buildLayout(store.model.spansIn(c.id), this.rows) : buildLayout([], []);
+    return c ? buildLayout(this.filter ? [] : store.model.spansIn(c.id), this.rows) : buildLayout([], []);
   });
   /** At Today: section headings, and what's waiting for later days. */
   rootLayout = $derived(buildRootLayout(view.current ? [] : this.rows, view.current ? {} : view.top.waiting));
@@ -66,6 +93,18 @@ export function selectEntry(id: Id): void {
   const r = rows.find((x) => x.entry.id === id && x.depth === 0) ?? rows.find((x) => x.entry.id === id);
   if (r) outline.selectedKey = r.key;
 }
+
+/** The selected row hidden by the filter: select the nearest one still shown. */
+export function keepShown(): void {
+  const { selectedKey: key, rows, allRows } = outline;
+  if (key === null || rows === allRows || rows.some((r) => r.key === key)) return;
+  const near = nearestShown(allRows, rows, key);
+  if (near !== null) outline.selectedKey = near;
+}
+
+/** Whether the filter hides an entry that's in the thread on screen. */
+export const hiddenByFilter = (entry: Id): boolean =>
+  !outline.rows.some((r) => r.entry.id === entry) && outline.allRows.some((r) => r.entry.id === entry);
 
 /** Before the selected row goes away: select its neighbor instead. */
 export function selectNeighbor(): void {

@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The mode line: the mode (or, without the keyboard, how to get it), messages (between them, a
-  // quiet note when the thread you're in is past today's limit), a key sequence in progress,
-  // entries in no thread, Accessibility and sync status, pinning and help. The : command line
-  // takes its place while open.
+  // The mode line: the mode (or, without the keyboard, how to get it), the filter on the thread
+  // on screen and how many of its entries it shows, messages (between them, a quiet note when the
+  // thread you're in is past today's limit), a key sequence in progress, entries in no thread,
+  // Accessibility and sync status, pinning and help. The : and / lines take its place while open.
   import type { SyncStatus } from "$shared/ipc";
+  import { startFilter } from "./filters.svelte";
+  import { outline } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { ago } from "./time";
   import { setLayout, toggleHelp, ui } from "./ui.svelte";
@@ -15,7 +17,7 @@
   import CloudOff from "@lucide/svelte/icons/cloud-off";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 
-  const OVERLAY_MODE = { command: "CMD", switcher: "FIND", cycle: "SWITCH", help: "HELP" } as const;
+  const OVERLAY_MODE = { command: "CMD", filter: "FILTER", switcher: "FIND", cycle: "SWITCH", help: "HELP" } as const;
 
   function modeOf(): string {
     if (ui.overlay) return OVERLAY_MODE[ui.overlay.kind];
@@ -46,7 +48,7 @@
 </script>
 
 <div class="flex h-5 shrink-0 items-center gap-1.5 border-t border-border px-1.5 text-[0.625rem] text-muted-foreground">
-  {#if ui.overlay?.kind === "command"}
+  {#if ui.overlay?.kind === "command" || ui.overlay?.kind === "filter"}
     <CommandLine />
   {:else}
     {#if ui.windowFocused}
@@ -55,6 +57,16 @@
       <span
         class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-0.5 font-medium whitespace-nowrap text-muted-foreground"
         ><Keys keys="⌥Space" class="h-3.5 bg-background/60" />{view.current ? "to write" : "to focus"}</span
+      >
+    {/if}
+    {#if outline.filterLine}
+      <button
+        class="flex max-w-36 min-w-0 shrink-0 items-center gap-1.5 hover:text-foreground"
+        title="Filtered (/ to change it)"
+        onclick={startFilter}
+        ><span class="truncate text-foreground/80">/{outline.filterLine}</span><span
+          class="shrink-0 whitespace-nowrap tabular-nums">{outline.shownCount} of {outline.topCount}</span
+        ></button
       >
     {/if}
     <span

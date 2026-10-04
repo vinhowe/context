@@ -51,6 +51,8 @@ class Mention {
     track(store.rev);
     return this.at ? itemsFor(this.at.query) : [];
   });
+  /** On screen: something to pick, or the bare # (which says how to set a stance). */
+  shown = $derived(!!this.at && (this.items.length > 0 || !this.at.query));
 }
 
 export const mention = new Mention();

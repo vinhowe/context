@@ -94,6 +94,27 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
   return out;
 }
 
+/** The rows under top-level rows that `keep` keeps: what's open beneath a row goes with it. */
+export function keepTop(rows: Row[], keep: (r: Row) => boolean): Row[] {
+  const out: Row[] = [];
+  let shown = true;
+  for (const r of rows) {
+    if (r.depth === 0) shown = keep(r);
+    if (shown) out.push(r);
+  }
+  return out;
+}
+
+/** Row `key` of `all` isn't among the `shown` ones: the nearest shown row after it, else before
+ *  it (null: none, or it isn't a row at all). */
+export function nearestShown(all: Row[], shown: Row[], key: string): string | null {
+  const keys = new Set(shown.map((r) => r.key));
+  const isShown = (r: Row): boolean => keys.has(r.key);
+  const i = all.findIndex((r) => r.key === key);
+  if (i < 0) return null;
+  return (all.slice(i + 1).find(isShown) ?? all.slice(0, i).findLast(isShown))?.key ?? null;
+}
+
 /** Time spent in the thread shows in its log, placed among the entries by when it started, so
  *  focus isn't state you can't see. These marks aren't rows: j/k pass over them. */
 export function buildLayout(spans: Visit[], rows: Row[]): Layout {

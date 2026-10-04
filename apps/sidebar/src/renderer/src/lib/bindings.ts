@@ -3,6 +3,7 @@
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
+import { startFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Bindings } from "./keys";
 import {
   closeAll,
@@ -82,6 +83,7 @@ const BINDINGS: Bindings = {
   "[": () => shiftDay(-1),
   "]": () => shiftDay(1),
   ":": () => (ui.overlay = { kind: "command" }),
+  "/": startFilter,
   "?": toggleHelp,
   "<Esc>": escape,
 };

@@ -5,7 +5,7 @@ import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { recordCapture } from "./changes";
 import { editCaption } from "./edit";
-import { outline, selectEntry } from "./selection.svelte";
+import { hiddenByFilter, outline, selectEntry } from "./selection.svelte";
 import { openSwitcher } from "./pickers";
 import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
@@ -87,7 +87,7 @@ function watchFocus(): void {
 function onCaptured(entry: Id): void {
   recordCapture(entry);
   selectEntry(entry);
-  flash("Captured");
+  flash(hiddenByFilter(entry) ? "Captured, hidden by the filter" : "Captured");
 }
 
 function onLoaded(): void {

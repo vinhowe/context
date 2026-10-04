@@ -1,17 +1,23 @@
 <script lang="ts">
   // The entry box: CodeMirror with vim, where new entries are written. Below it, where the entry
-  // will go and its stance; above it, the # picker while one is open.
+  // will go and its stance; above it, the # picker while one is open, else with a stance, what
+  // the other self said in the thread (⇥ filters the thread to that).
   import { onDestroy, onMount } from "svelte";
-  import type { Stance } from "$shared/model";
+  import { titleOf, type Stance } from "$shared/model";
   import { compose, removeDest, submitComposer } from "./compose.svelte";
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
+  import { stanceLine } from "./filter";
+  import { setFilter } from "./filters.svelte";
   import { mention, mentionKey, watchMention } from "./mention.svelte";
   import { toOutline } from "./selection.svelte";
   import { openSwitcher } from "./pickers";
   import { STANCE_TONE } from "./stance";
-  import { focusRoot, ui } from "./ui.svelte";
+  import { store } from "./store.svelte";
+  import { flash, focusRoot, ui } from "./ui.svelte";
+  import { view } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import MentionPicker from "./MentionPicker.svelte";
+  import StancePreview from "./StancePreview.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import X from "@lucide/svelte/icons/x";
 
@@ -44,9 +50,11 @@
     keys,
   };
 
+  const plain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
   /** Esc in an empty entry box goes straight to the outline (nothing to edit in normal mode). */
   function leaveIfEmpty(e: KeyboardEvent): boolean {
-    if (e.key !== "Escape" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
+    if (e.key !== "Escape" || !plain(e)) return false;
     const composer = ui.composer;
     if (!composer || composer.state.doc.length > 0) return false;
     exitInsert(composer);
@@ -54,13 +62,26 @@
     return true;
   }
 
+  /** ⇥ while the stance preview shows: filter the thread to what it shows (naming the thread
+   *  when it isn't the one on screen). */
+  function filterToPreview(e: KeyboardEvent): boolean {
+    const o = compose.other;
+    if (e.key !== "Tab" || !plain(e) || !o || mention.shown) return false;
+    const line = stanceLine(o.stances);
+    setFilter(o.thread, line);
+    const where = o.thread === view.current?.id ? "" : ` on ${titleOf(store.model.get(o.thread))}`;
+    flash(`Filter${where}: ${line}`);
+    return true;
+  }
+
   onMount(() => {
     ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks });
-    // Ahead of vim and CodeMirror: the # picker's keys while it's open, and Esc when empty.
+    // Ahead of vim and CodeMirror: the # picker's keys while it's open, Esc when empty, and ⇥
+    // while the stance preview shows.
     el.addEventListener(
       "keydown",
       (e) => {
-        if (!mentionKey(e) && !leaveIfEmpty(e)) return;
+        if (!mentionKey(e) && !leaveIfEmpty(e) && !filterToPreview(e)) return;
         e.preventDefault();
         e.stopPropagation();
       },
@@ -72,6 +93,7 @@
 
 <footer class="relative shrink-0 border-t border-border px-2 pt-1.5 pb-1 {ui.composerFocused ? 'bg-muted/50' : ''}">
   <MentionPicker />
+  <StancePreview />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
