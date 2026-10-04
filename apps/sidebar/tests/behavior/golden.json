@@ -4300,5 +4300,41 @@
   ],
   "calls": [],
   "dom": "b3b74196589c"
+ },
+ {
+  "i": 342,
+  "label": "#pin picked at Today: the chip says pin overall 1w",
+  "scroll": "32",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n10\nnow\nsteady now\n+6\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nNo thread\nTODAY\n09:15\n\nthe whole point of all this\n\na thought \nno thread\n#\nthread or stance\npin overall 1w\nINSERT\nUndid unpin\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id17>"
+  ],
+  "calls": [],
+  "dom": "8e9f2ccc7efd"
+ },
+ {
+  "i": 343,
+  "label": "its ×: not pinned after all",
+  "scroll": "32",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n10\nnow\nsteady now\n+6\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nNo thread\nTODAY\n09:15\n\nthe whole point of all this\n\na thought \nno thread\nNORMAL\nUndid unpin\nAX off\n2\ndocked\n?",
+  "focus": "body",
+  "selected": [
+   "<id17>"
+  ],
+  "calls": [],
+  "dom": "203bf77bed05"
+ },
+ {
+  "i": 344,
+  "label": "clear and leave",
+  "scroll": "32",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n10\nnow\nsteady now\n+6\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nNo thread\nTODAY\n09:15\n\nthe whole point of all this\n\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\nAX off\n2\ndocked\n?",
+  "focus": "body",
+  "selected": [
+   "<id17>"
+  ],
+  "calls": [],
+  "dom": "175b84a51f22"
  }
 ]

@@ -101,3 +101,8 @@ S("': the Overall group, after Due", k("'"));
 S("↵ on the loose one: Today, with it selected", row("the whole point of all this"), k("Enter"));
 S("' and dd on Recipes: unpinned overall, then u", k("'"), row("Recipes"), k("d", "d"), k("u"));
 S("q back", k("q"));
+
+// ---- The pin chip, at Today too
+S("#pin picked at Today: the chip says pin overall 1w", k("o", "Meta+a"), t("a thought #pin"), k("Enter"));
+S("its ×: not pinned after all", { click: 'button[title="Don\'t pin it"]' });
+S("clear and leave", k("Meta+a", "Backspace", "Escape", "Escape"));

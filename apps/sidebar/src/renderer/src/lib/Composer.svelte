@@ -148,12 +148,14 @@
         onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
       >
     {/if}
-    {#if compose.pin !== null && compose.dests.length}
+    {#if compose.pin !== null}
+      <!-- With no thread to write into, it's pinned overall, and says so. -->
       <button
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title="Don't pin it"
         use:tally={"write.unpin"}
-        onclick={() => (compose.pin = null)}>pin {compose.pin}<X class="size-3 opacity-60" /></button
+        onclick={() => (compose.pin = null)}
+        >pin {compose.dests.length ? "" : "overall "}{compose.pin}<X class="size-3 opacity-60" /></button
       >
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}
