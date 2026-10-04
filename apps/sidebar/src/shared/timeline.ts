@@ -26,6 +26,27 @@ export class Timeline {
     return this.byId.get(id);
   }
 
+  /** Put sorted events into their places among the sorted ones (each after any it ties with,
+   *  as a stable sort would): a few late events are a splice each, not a sort of the whole log. */
+  private merge(added: Ev[]): void {
+    if (added.length > 64) {
+      this.events.push(...added);
+      this.events.sort(compareEvents);
+      return;
+    }
+    let hi = this.events.length;
+    for (const e of [...added].reverse()) {
+      let lo = 0;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        const at = this.events[mid];
+        if (at && compareEvents(at, e) <= 0) lo = mid + 1;
+        else hi = mid;
+      }
+      this.events.splice(lo, 0, e);
+    }
+  }
+
   /** Take in events (any order, duplicates ignored). Returns what was new, and whether the
    *  projection had to be rebuilt to put something earlier than what it had. */
   add(evs: Ev[]): { added: Ev[]; rebuilt: boolean } {
@@ -46,8 +67,7 @@ export class Timeline {
       }
       return { added, rebuilt: false };
     }
-    this.events.push(...added);
-    this.events.sort(compareEvents);
+    this.merge(added);
     this.model = new Model();
     for (const e of this.events) this.model.apply(e);
     return { added, rebuilt: true };

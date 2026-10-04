@@ -45,6 +45,21 @@ export interface Entry {
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 
+/** Facts that change no list the model keeps (which entries are threads, in what order, what's
+ *  in each, what's in no thread): the lists are kept across them. */
+const LISTLESS = new Set<string>([
+  "restance",
+  "unfocus",
+  "track",
+  "commit",
+  "decline",
+  "uncommit",
+  "mark",
+  "schedule",
+  "pin",
+  "unpin",
+]);
+
 /** How each fact changes the picture. */
 const APPLY: { [K in EventType]: Applier<K> } = {
   create: (m, { at, actor, data }) => {
@@ -142,10 +157,23 @@ export class Model {
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
 
+  /** Lists worked out from the model, kept until the next fact (every view asks again on every
+   *  revision, several times over). */
+  private readonly kept = new Map<string, readonly Entry[]>();
+
   apply(ev: Ev): void {
+    const stale = staleAfter(this, ev);
+    if (stale === "all") this.kept.clear();
+    else for (const key of stale) this.kept.delete(key);
     // Unknown types (from a newer client) have no applier and are skipped.
     const fn = (APPLY as Partial<Record<string, (m: Model, ev: Ev) => void>>)[ev.type];
     fn?.(this, ev);
+  }
+
+  private keep(key: string, make: () => readonly Entry[]): readonly Entry[] {
+    let list = this.kept.get(key);
+    if (!list) this.kept.set(key, (list = make()));
+    return list;
   }
 
   /** The visit you're in now, if any. */
@@ -176,15 +204,16 @@ export class Model {
   /** Filed into at least one thread that's still in view. (If its only thread was deleted, an
    *  entry surfaces at the top rather than vanishing.) */
   private hasLiveParent(e: Entry): boolean {
-    return [...e.filings.keys()].some((t) => {
+    for (const t of e.filings.keys()) {
       const parent = this.entries.get(t);
-      return !!parent && !parent.deleted;
-    });
+      if (parent && !parent.deleted) return true;
+    }
+    return false;
   }
 
   /** Entries still in view. */
-  private live(): Entry[] {
-    return [...this.entries.values()].filter((e) => !e.deleted);
+  private live(): readonly Entry[] {
+    return this.keep("live", () => [...this.entries.values()].filter((e) => !e.deleted));
   }
 
   get current(): Entry | undefined {
@@ -192,35 +221,54 @@ export class Model {
   }
 
   /** Threads you've been in, most recent first (the app-switcher stack). */
-  stack(): Entry[] {
-    return this.mru.map((id) => this.entries.get(id)).filter((e): e is Entry => e !== undefined && !e.deleted);
+  stack(): readonly Entry[] {
+    return this.keep("stack", () =>
+      this.mru.map((id) => this.entries.get(id)).filter((e): e is Entry => e !== undefined && !e.deleted),
+    );
   }
 
   /** Every thread: the focus stack first, then the rest by recent activity. */
-  threads(): Entry[] {
-    const seen = new Set(this.mru);
-    const rest = this.live()
-      .filter((e) => isThread(e) && !seen.has(e.id))
-      .sort((a, b) => cmpDesc(a.activeAt, b.activeAt));
-    return [...this.stack(), ...rest];
+  threads(): readonly Entry[] {
+    return this.keep("threads", () => {
+      const seen = new Set(this.mru);
+      const rest = this.live()
+        .filter((e) => isThread(e) && !seen.has(e.id))
+        .sort((a, b) => cmpDesc(a.activeAt, b.activeAt));
+      return [...this.stack(), ...rest];
+    });
   }
 
   /** Entries filed into a thread, in the order they were written. */
-  members(thread: Id): Entry[] {
-    const t = this.entries.get(thread);
-    if (!t) return [];
-    return [...t.members]
-      .map((id) => this.entries.get(id))
-      .filter((e): e is Entry => e !== undefined && !e.deleted)
-      .sort((a, b) => cmpAsc(a.createdAt, b.createdAt) || cmpAsc(a.id, b.id));
+  members(thread: Id): readonly Entry[] {
+    return this.keep(`members ${thread}`, () => {
+      const t = this.entries.get(thread);
+      if (!t) return [];
+      return [...t.members]
+        .map((id) => this.entries.get(id))
+        .filter((e): e is Entry => e !== undefined && !e.deleted)
+        .sort((a, b) => cmpAsc(a.createdAt, b.createdAt) || cmpAsc(a.id, b.id));
+    });
   }
 
   /** Entries filed nowhere: the raw queue. */
-  unfiled(): Entry[] {
-    return this.live()
-      .filter((e) => !isThread(e) && !this.hasLiveParent(e))
-      .sort((a, b) => cmpAsc(a.createdAt, b.createdAt));
+  unfiled(): readonly Entry[] {
+    return this.keep("unfiled", () =>
+      this.live()
+        .filter((e) => !isThread(e) && !this.hasLiveParent(e))
+        .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
+    );
   }
+}
+
+/** The kept lists a fact can change (the rest are kept across it): an edit only moves its entry
+ *  among the threads; focusing a thread reorders the threads and the stack (focusing what isn't
+ *  a thread yet makes it one, which can change any list). */
+function staleAfter(m: Model, ev: Ev): readonly string[] | "all" {
+  if (LISTLESS.has(ev.type)) return [];
+  if (ev.type === "edit") return ["threads"];
+  if (ev.type !== "focus") return "all";
+  const t = m.entries.get(ev.data.thread);
+  return t && isThread(t) ? ["threads", "stack"] : "all";
 }
 
 export function isThread(e: Entry): boolean {

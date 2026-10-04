@@ -35,7 +35,12 @@ export function focus(m: Model, { at, device, data }: Envelope<"focus">): void {
   }
   t.focusedAt = at;
   t.activeAt = at;
-  m.mru = [t.id, ...m.mru.filter((id) => id !== t.id)];
+  // To the front, in place (replaying a long log does this thousands of times).
+  const i = m.mru.indexOf(t.id);
+  if (i !== 0) {
+    if (i > 0) m.mru.splice(i, 1);
+    m.mru.unshift(t.id);
+  }
   m.inThread = true;
 }
 

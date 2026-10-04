@@ -1,3 +1,5 @@
+import { dateWords } from "$shared/format";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function clock(iso: string): string {
@@ -19,7 +21,7 @@ export function dayLabel(iso: string, now = new Date()): string {
   const opts: Intl.DateTimeFormatOptions =
     days < 7 ? { weekday: "long" } : { weekday: "short", month: "short", day: "numeric" };
   if (d.getFullYear() !== now.getFullYear()) opts.year = "numeric";
-  return d.toLocaleDateString(undefined, opts);
+  return dateWords(d, undefined, opts);
 }
 
 /** When something happened, with the day unless it's today: 14:05, Yesterday 14:05,

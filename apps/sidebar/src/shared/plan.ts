@@ -32,16 +32,28 @@ export class Plans {
   readonly days = new Map<string, Map<Id, DayItem>>();
   /** Entries put off until a day (`opens`). */
   readonly waiting = new Map<Id, string>();
+  /** entry → the days it has a choice on: `days` the other way round, kept in step with it. */
+  private readonly byEntry = new Map<Id, Map<string, DayItem>>();
 
   item(day: string, entry: Id): DayItem | undefined {
     return this.days.get(day)?.get(entry);
+  }
+
+  /** Every day an entry has a choice on (in or out), and the choice, in no particular order. */
+  daysOf(entry: Id): ReadonlyMap<string, DayItem> {
+    return this.byEntry.get(entry) ?? new Map<string, DayItem>();
   }
 
   private choose(day: string, entry: Id, at: string): DayItem {
     let items = this.days.get(day);
     if (!items) this.days.set(day, (items = new Map<Id, DayItem>()));
     let item = items.get(entry);
-    if (!item) items.set(entry, (item = { entry, choice: "in", since: at }));
+    if (!item) {
+      items.set(entry, (item = { entry, choice: "in", since: at }));
+      let days = this.byEntry.get(entry);
+      if (!days) this.byEntry.set(entry, (days = new Map<string, DayItem>()));
+      days.set(day, item);
+    }
     return item;
   }
 
@@ -63,6 +75,9 @@ export class Plans {
     const items = this.days.get(data.day);
     items?.delete(data.entry);
     if (items?.size === 0) this.days.delete(data.day);
+    const days = this.byEntry.get(data.entry);
+    days?.delete(data.day);
+    if (days?.size === 0) this.byEntry.delete(data.entry);
   }
 
   mark({ data }: Envelope<"mark">): void {
@@ -171,7 +186,7 @@ export interface Suggestion {
 /** Things put off until today or earlier, not chosen for any day since, nor for today. */
 export function suggestions(m: Model, today: string): Suggestion[] {
   const committedSince = (entry: Id, opens: string) =>
-    [...m.plans.days].some(([day, items]) => day >= opens && day < today && items.get(entry)?.choice === "in");
+    [...m.plans.daysOf(entry)].some(([day, item]) => day >= opens && day < today && item.choice === "in");
   return [...m.plans.waiting]
     .filter(([entry, opens]) => opens <= today && !m.plans.item(today, entry) && pending(m.get(entry)))
     .filter(([entry, opens]) => !committedSince(entry, opens))

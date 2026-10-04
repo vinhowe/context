@@ -19,12 +19,32 @@ function within(v: Visit, from: number, to: number, now: number): number {
   return Math.max(0, end - start);
 }
 
+/** The visits that may fall between two times. Visits are in the order they started, and each
+ *  ends by the time the next starts, so their ends are in order too: the first that ends after
+ *  `from` is found by halving, and the last is the one before the first to start at `to`. */
+function overlapping(visits: readonly Visit[], from: number, to: number): Visit[] {
+  let lo = 0;
+  let hi = visits.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const end = visits[mid]?.end;
+    if (end !== undefined && Date.parse(end) <= from) lo = mid + 1;
+    else hi = mid;
+  }
+  const out: Visit[] = [];
+  for (const v of visits.slice(lo)) {
+    if (Date.parse(v.start) >= to) break;
+    out.push(v);
+  }
+  return out;
+}
+
 /** Minutes focused in each thread during a day. */
 function minutesOn(m: Model, day: string, now: number): Map<Id, number> {
   const from = dayStart(day).getTime();
   const to = dayStart(addDays(day, 1)).getTime();
   const ms = new Map<Id, number>();
-  for (const v of m.visits) ms.set(v.thread, (ms.get(v.thread) ?? 0) + within(v, from, to, now));
+  for (const v of overlapping(m.visits, from, to)) ms.set(v.thread, (ms.get(v.thread) ?? 0) + within(v, from, to, now));
   return new Map([...ms].map(([id, t]) => [id, Math.floor(t / 60_000)]));
 }
 
@@ -38,13 +58,15 @@ export interface Also {
   minutes: number;
 }
 
-/** Threads that got real time that day without being on its plan, most time first. */
+/** Threads that got real time that day without being on its plan, most time first (as much
+ *  time: the one first ever visited first). */
 export function alsoOn(m: Model, day: string, now: number): Also[] {
+  const first = (id: Id): number => m.visits.findIndex((v) => v.thread === id);
   return [...minutesOn(m, day, now)]
     .filter(([id, minutes]) => minutes >= ALSO_MINUTES && m.plans.item(day, id)?.choice !== "in")
     .filter(([id]) => visible(m, id))
     .map(([entry, minutes]) => ({ entry, minutes }))
-    .sort((a, b) => b.minutes - a.minutes);
+    .sort((a, b) => b.minutes - a.minutes || first(a.entry) - first(b.entry));
 }
 
 /** What was written in an entry (a thread) that day, oldest first, apart from the day's aim. */
@@ -56,8 +78,8 @@ export function wroteOn(m: Model, entry: Id, day: string): Entry[] {
 /** The next day after `day` that an entry was committed to, if any (where an unsettled
  *  commitment went). */
 export function movedTo(m: Model, entry: Id, day: string): string | undefined {
-  return [...m.plans.days]
-    .filter(([d, items]) => d > day && items.get(entry)?.choice === "in")
+  return [...m.plans.daysOf(entry)]
+    .filter(([d, item]) => d > day && item.choice === "in")
     .map(([d]) => d)
     .sort()[0];
 }

@@ -3,6 +3,7 @@
 // words from plan.ts's items; days read relative to today (when.ts), lengths of time as
 // everywhere else (time.ts).
 import type { DayOutcome } from "$shared/events";
+import { dateWords } from "$shared/format";
 import { addDays, dayStart, type Carried, type DayItem, type Suggestion } from "$shared/plan";
 import { dayName, type CommitArgs } from "$shared/when";
 import { duration } from "./time";
@@ -129,7 +130,7 @@ export function notOn(day: string, today: string): string {
 /** "Sat Oct 3", with the year when it isn't this one ("Thu Oct 1, 2025"). */
 export function dateOf(day: string, today: string): string {
   const d = dayStart(day);
-  const date = `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  const date = `${dateWords(d, "en-US", { weekday: "short" })} ${dateWords(d, "en-US", { month: "short", day: "numeric" })}`;
   return day.slice(0, 4) === today.slice(0, 4) ? date : `${date}, ${day.slice(0, 4)}`;
 }
 

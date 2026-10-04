@@ -1,5 +1,6 @@
 // What you type after c and > (or :commit and :defer), and how days read back. Days are local
 // dates ("2026-10-03", plan.ts); limits are minutes; times of day are "HH:MM".
+import { dateWords } from "./format";
 import { addDays, dayStart } from "./plan";
 
 export interface CommitArgs {
@@ -159,7 +160,7 @@ export function dayName(day: string, today: string): string {
   if (day === addDays(today, 1)) return "tomorrow";
   if (day === addDays(today, -1)) return "yesterday";
   const d = dayStart(day);
-  if (day > addDays(today, -7) && day < addDays(today, 7)) return d.toLocaleDateString("en-US", { weekday: "short" });
+  if (day > addDays(today, -7) && day < addDays(today, 7)) return dateWords(d, "en-US", { weekday: "short" });
   const sameYear = day.slice(0, 4) === today.slice(0, 4);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+  return dateWords(d, "en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }

@@ -12,7 +12,7 @@ import { used } from "./usage";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
 export interface Picker {
-  items: Entry[];
+  items: readonly Entry[];
   prompt: string;
   /** The create row's text; without one, there's no create row. */
   createLabel?: (name: string) => string;

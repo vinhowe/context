@@ -116,7 +116,7 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
   const open = new Set(expanded);
   const out: Row[] = [];
   let section: Section | null = null;
-  const add = (entries: Entry[], depth: number, context: Id | null, path: string): void => {
+  const add = (entries: readonly Entry[], depth: number, context: Id | null, path: string): void => {
     for (const e of entries) {
       const thread = isThread(e);
       const key = `${path}/${e.id}`;
