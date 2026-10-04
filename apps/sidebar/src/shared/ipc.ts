@@ -1,0 +1,89 @@
+// The contract between main, preload and the renderer: every channel and what crosses it.
+// Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
+// main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
+// Main and preload both go through the typed helpers built on these maps, so they can't drift.
+import type { Draft, Ev, Id } from "./model";
+
+export type Side = "left" | "right";
+
+export type SummonTarget = { kind: "composer" } | { kind: "caption"; entry: Id };
+
+export type CyclePhase = { phase: "start" | "step"; delta: number } | { phase: "commit" | "cancel" };
+
+export interface SidebarStatus {
+  pinned: boolean;
+  side: Side;
+  /** The native window manager loaded, and has Accessibility permission. */
+  native: boolean;
+  trusted: boolean;
+}
+
+export interface LayoutChange {
+  pinned?: boolean;
+  hidden?: boolean;
+  side?: Side;
+  width?: number;
+}
+
+export interface SyncStatus {
+  state: "off" | "connecting" | "online" | "offline";
+  /** This device's events the hub hasn't confirmed yet. */
+  pending: number;
+  /** When the hub was last heard from. */
+  lastSync?: string;
+}
+
+export interface CaptureRequest {
+  thread?: Id;
+  caption?: boolean;
+}
+export interface CaptureResult {
+  entry?: Id;
+  cancelled?: boolean;
+}
+
+export interface ProblemReport {
+  level: "error" | "warn";
+  message: string;
+  stack?: string;
+  where?: string;
+}
+
+/** Renderer asks, main answers. */
+export interface Requests {
+  "store:load": { args: []; result: Ev[] };
+  /** Resolves with the new events' ids; the events themselves arrive as store:events. */
+  "store:append": { args: [drafts: Draft[]]; result: string[] };
+  "sync:status": { args: []; result: SyncStatus };
+  "capture:region": { args: [request: CaptureRequest]; result: CaptureResult };
+  "wm:set": { args: [change: LayoutChange]; result: SidebarStatus };
+  "wm:status": { args: []; result: SidebarStatus };
+  /** For poking at from CDP: window manager state, key window, fullscreen. */
+  "wm:debug": { args: []; result: unknown };
+}
+
+/** Renderer tells main. */
+export interface Commands {
+  /** Give the keyboard back to the app you came from. */
+  "win:yield": [];
+  /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
+  "win:dom-focus": [focused: boolean];
+  /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
+  "diag:report": [problem: ProblemReport];
+  "open:external": [url: string];
+  "open:asset": [name: string];
+  "clipboard:write": [text: string];
+}
+
+/** Main tells the renderer. */
+export interface Pushes {
+  "store:events": Ev[];
+  "sync:changed": SyncStatus;
+  "wm:changed": SidebarStatus;
+  /** A capture taken from the global shortcut landed as this entry. */
+  "capture:done": Id;
+  /** ⇧Esc: the keyboard is about to go back to the previous app. */
+  "win:yielding": null;
+  "win:summon": SummonTarget;
+  "win:cycle": CyclePhase;
+}

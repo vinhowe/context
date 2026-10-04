@@ -6,7 +6,7 @@
   import type { EditorView } from "@codemirror/view";
   import { createEditor, type VimMode } from "./editor";
 
-  let {
+  const {
     doc,
     placeholder = "",
     insert = "end",

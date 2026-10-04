@@ -1,0 +1,60 @@
+// Away: stop being "in" a thread after a long absence. 30+ minutes with no input, asleep or
+// locked that long, or the app not running that long, and you're no longer in the thread you
+// left: it gets an unfocus stamped with when you actually went away, so the time shown in the
+// thread's log is time you were there.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { powerMonitor } from "electron";
+import { writeAtomic } from "./files.js";
+import type { EventLog } from "./store.js";
+
+const AWAY_MS = 30 * 60 * 1000;
+const BEAT_MS = 60_000;
+
+function leaveForAway(log: EventLog, since: number): void {
+  const current = log.model.current;
+  // Focus is the person's: this machine sitting idle only ends a focus made on this machine.
+  // (In a thread from the phone, the laptop being shut doesn't take you out of it.)
+  if (!current || log.model.openVisit()?.device !== log.device) return;
+  log.append([{ type: "unfocus", data: { thread: current.id, reason: "idle", since: new Date(since).toISOString() } }]);
+}
+
+/** When the app last ran (the heartbeat file), or 0. */
+function lastAlive(file: string): number {
+  try {
+    return Number(readFileSync(file, "utf8")) || 0;
+  } catch {
+    return 0; // first run
+  }
+}
+
+export function watchAway(log: EventLog): void {
+  // A heartbeat says when the app was last running; a long gap since then counts as away.
+  const alive = join(log.dir, "alive");
+  const last = lastAlive(alive);
+  if (last && Date.now() - last >= AWAY_MS) leaveForAway(log, last);
+  const beat = () => {
+    try {
+      writeAtomic(alive, String(Date.now()));
+    } catch {
+      /* not worth failing over */
+    }
+  };
+  beat();
+  setInterval(() => {
+    beat();
+    const idleMs = powerMonitor.getSystemIdleTime() * 1000;
+    if (idleMs >= AWAY_MS) leaveForAway(log, Date.now() - idleMs);
+  }, BEAT_MS);
+
+  let awaySince: number | null = null;
+  const gone = () => (awaySince ??= Date.now());
+  const back = () => {
+    if (awaySince !== null && Date.now() - awaySince >= AWAY_MS) leaveForAway(log, awaySince);
+    awaySince = null;
+  };
+  powerMonitor.on("suspend", gone);
+  powerMonitor.on("lock-screen", gone);
+  powerMonitor.on("resume", back);
+  powerMonitor.on("unlock-screen", back);
+}

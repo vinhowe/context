@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { screen, type Display, type Rectangle } from "electron";
+import type { Side } from "$shared/ipc";
 import { report } from "./diag.js";
 
 export interface NativeWM {
@@ -10,15 +11,13 @@ export interface NativeWM {
   modifierFlags(): number;
   pin(layout: { strip: Rectangle; usable: Rectangle }): void;
   unpin(restore?: boolean): number;
-  sweep(pid?: number): number;
   yieldKey(): string;
-  hasKey(): boolean;
   keyState(): unknown;
   panelBehavior(handle: Buffer): number;
   /** Is that display showing an app's fullscreen Space? (`how`: which check answered.) */
   fullscreenSpace(displayId: number): { fullscreen: boolean; how: "spaces" | "ax" };
   status(): { pinned: boolean; apps: number; tracked: number; pending: number; adjustments: number; trusted: boolean };
-  windows(): Array<Record<string, unknown>>;
+  windows(): Record<string, unknown>[];
   drainLog(): string[];
 }
 
@@ -31,12 +30,10 @@ export function loadNative(dir: string): NativeWM | null {
     const require = createRequire(import.meta.url);
     return require(join(dir, "native/build/Release/wm.node")) as NativeWM;
   } catch (err) {
-    report({ source: "native", level: "warn", message: `native addon unavailable: ${(err as Error).message}` });
+    report({ source: "native", level: "warn", message: `native addon unavailable: ${err instanceof Error ? err.message : String(err)}` });
     return null;
   }
 }
-
-export type Side = "left" | "right";
 
 export interface Layout {
   display: Display;
@@ -59,6 +56,7 @@ export function computeLayout(display: Display, side: Side, width: number): Layo
   return { display, strip, usable };
 }
 
-export function findDisplay(id: number | undefined): Display {
-  return screen.getAllDisplays().find((d) => d.id === id) ?? screen.getPrimaryDisplay();
+/** The sidebar lives on the primary display (the one with the menu bar). */
+export function sidebarDisplay(): Display {
+  return screen.getPrimaryDisplay();
 }

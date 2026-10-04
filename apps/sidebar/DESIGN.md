@@ -222,26 +222,48 @@ The user's principle, applied repeatedly:
 
 ```
 apps/sidebar/
-  native/wm.m             Accessibility window manager, panel behavior, fullscreen-Space check (N-API)
+  native/                 the Accessibility window manager (N-API, Objective-C)
+    wm.m / wm.h           its life cycle (pin, unpin and give windows back)
+    wm_observe.m          which apps and windows to watch, and reacting to them
+    wm_enforce.m          keeping windows out of the strip (shrink, or slide out)
+    ax.m, spaces.m        Accessibility helpers; "is a fullscreen Space showing?"
+    addon.m               the Node API (typed as NativeWM in src/main/wm.ts)
   src/shared/             runs in main and the renderer (and the tests)
-    model.ts              event types, Model projection (entries, filings, mru/current, visits, tracking)
+    events.ts             the event vocabulary (the facts the log records)
+    model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
-    undo.ts               inverseOf / isUndoable
+    undo.ts               inverseOf (one inverter per event type) / isUndoable
+    ipc.ts                the IPC contract: every channel and what crosses it
     ids.ts, fuzzy.ts
   src/main/               Electron main
-    index.ts              window, layout/pinning, shortcuts, summon/yield, away rule, fullscreen, IPC
+    index.ts              startup wiring only
+    window.ts             the window: placement, pinning, hiding, fullscreen, summon/yield
+    prefs.ts, cycle.ts    per-machine prefs; ⌥Tab
+    away.ts               the away rule (idle, sleep, app not running)
+    ipc.ts                main's side of the contract
     store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
-    sync.ts               SyncClient: push/ack, pull by seq, assets, backoff, status
-    wm.ts, capture.ts, diag.ts
-  src/preload/index.ts    the window.sidebar API
+    sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
+    capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
+  src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
   src/renderer/src/       Svelte 5 (runes)
-    App.svelte            the whole UI state machine: outline rows, keys, pickers, overlays, mode line
+    App.svelte            layout, overlays, wiring to main
     lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
+    lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
+    lib/outline.ts, selection.svelte.ts   rows, focus marks, day/section headings; folds, selection
+    lib/Outline, FocusMark, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
+    lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
+    lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
+    lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
-    lib/Entry, Editor, Switcher, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
-hub/src/hub.ts            the sync hub (WS /sync + HTTP /events, /assets, /health)
+    lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
+    lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
+    lib/ui.svelte.ts      overlay, flash, focus helpers
+    lib/Entry, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
+                          @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user unit on neutron
-scripts/redeploy-sidebar.sh, scripts/sidebar-diag.sh
+scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a renderer over CDP),
+                          check-size.ts (complexity and size limits)
 ```
 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
@@ -265,13 +287,23 @@ scripts/redeploy-sidebar.sh, scripts/sidebar-diag.sh
 - **Network:** both machines are on Tailscale, as `neutron` and `photon`.
 - **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
   build if needed, the bundle build, a launchd restart, then takes a screenshot.
-- **Drive the UI:** `node tools/cdp.mjs 9334 eval|keys|type|shot …`, run on photon.
+- **Drive the UI:** `node --experimental-strip-types scripts/cdp.ts 9334 eval|keys|type|shot …`,
+  run on photon from `~/dev/note-agent` (9333 is the overlay; `--target hud` picks its HUD).
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
   in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
 - **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
   real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
-  `npx tsc -p .` in `hub/`.
+  `npx tsc -p .` in `hub/` (or `pnpm typecheck` at the root for everything).
+- **Lint:** `pnpm lint` at the root: one strict ESLint config for the whole repo
+  (`eslint.config.ts`: typescript-eslint's strict and stylistic type-checked sets, Svelte's
+  recommended set). Everything is TypeScript; only tool config files are JS.
+- **Size limits, as hooks:** `scripts/check-size.ts` (oxlint plus a line counter, under a second):
+  complexity 10, 60 code lines per function, depth 4, 4 parameters, 300 code lines per file
+  (400 for tests). It runs after every edit and at the end of each turn (`.claude/settings.json`)
+  and before every commit (`.githooks/pre-commit`; `pnpm install` sets `core.hooksPath`). Only
+  violations new or worse than HEAD fail, so old files never block unrelated fixes: split things
+  up rather than raising a limit.
 - **Working conventions with this user:**
   - Commit only when asked.
   - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user

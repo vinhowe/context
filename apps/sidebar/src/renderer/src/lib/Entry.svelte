@@ -2,10 +2,12 @@
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
   // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open.
   import type { Snippet } from "svelte";
+  import { assetName } from "@note-agent/hub/protocol";
   import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
   import { ago, clock } from "./time";
+  import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
   import { STANCE_TONE } from "./stance";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -13,7 +15,7 @@
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Keys from "./Keys.svelte";
 
-  let {
+  const {
     entry,
     rev,
     context,
@@ -44,29 +46,28 @@
   } = $props();
 
   // Rendered markdown, keyed by version so edits re-render and nothing else does.
-  const cache = new Map<string, string>();
+  let renderedKey = "";
+  let rendered = "";
   const html = $derived.by(() => {
-    void rev;
+    track(rev);
     const key = `${entry.id}:${entry.versions}`;
-    let out = cache.get(key);
-    if (out === undefined) {
-      out = renderMarkdown(entry.text);
-      cache.clear();
-      cache.set(key, out);
+    if (key !== renderedKey) {
+      rendered = renderMarkdown(entry.text);
+      renderedKey = key;
     }
-    return out;
+    return rendered;
   });
   const stance = $derived.by(() => {
-    void rev;
+    track(rev);
     return context ? stanceIn(entry, context) : undefined;
   });
   const alsoIn = $derived.by(() => {
-    void rev;
+    track(rev);
     if (threadRow) return [];
     return [...entry.filings.keys()].filter((t) => t !== context).map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
   const meta = $derived.by(() => {
-    void rev;
+    track(rev);
     return {
       title: titleOf(entry),
       count: entry.members.size,
@@ -79,14 +80,15 @@
     };
   });
 
+  const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited);
+
   // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off.
   let proseEl = $state<HTMLDivElement>();
   let overflowing = $state(false);
   let long = $state(false);
   let hiddenLines = $state(0);
   $effect(() => {
-    void html;
-    void expanded;
+    track(html, expanded);
     const el = proseEl;
     if (!el) return;
     const measure = () => {
@@ -159,6 +161,7 @@
           ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
           : ''}"
       >
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
         {@html html}
       </div>
       {#if overflowing || (expanded && long)}
@@ -177,15 +180,14 @@
       {/if}
     {/if}
     {#each meta.attachments as a (a.sha)}
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <img
-        src="asset://{a.sha}.{a.ext}"
+        src="asset://{assetName(a)}"
         alt=""
         class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
-        ondblclick={() => window.sidebar.openAsset(`${a.sha}.${a.ext}`)}
+        ondblclick={() => window.sidebar.openAsset(assetName(a))}
       />
     {/each}
-    {#if stance || alsoIn.length || meta.via || meta.edited}
+    {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
         {#if stance}
           <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>

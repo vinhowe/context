@@ -1,0 +1,42 @@
+<script lang="ts">
+  // The # picker, anchored above the entry box (its state and keys: mention.svelte.ts).
+  import { titleOf } from "$shared/model";
+  import { acceptMention, mention } from "./mention.svelte";
+  import Keys from "./Keys.svelte";
+  import Gauge from "@lucide/svelte/icons/gauge";
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
+</script>
+
+{#if mention.at && (mention.items.length || !mention.at.query)}
+  <div class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg">
+    {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === mention.sel ? 'bg-accent text-foreground' : 'text-foreground/80'}"
+        onmousedown={(e) => {
+          e.preventDefault();
+          void acceptMention(item);
+        }}
+      >
+        {#if item.kind === "stance"}
+          <Gauge class="size-3 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{item.current ? "Clear stance" : `Stance ${item.value}`}</span>
+        {:else if item.kind === "create"}
+          <Plus class="size-3 shrink-0 text-primary" />
+          <span class="min-w-0 flex-1 truncate">New thread “{item.name}”</span>
+        {:else if item.kind === "thread"}
+          <span class="min-w-0 flex-1 truncate">{titleOf(item.entry)}</span>
+          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
+              ><X class="size-3" />remove</span
+            >{/if}
+        {/if}
+      </div>
+    {/each}
+    {#if !mention.at.query}
+      <div class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+        <Keys keys="#1" class="h-3.5" />to<Keys keys="#5" class="h-3.5" />set stance
+      </div>
+    {/if}
+  </div>
+{/if}

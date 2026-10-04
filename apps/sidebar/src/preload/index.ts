@@ -1,65 +1,45 @@
+// The renderer's window onto main: `window.sidebar`, typed by the contract in $shared/ipc.
 import { contextBridge, ipcRenderer } from "electron";
-import type { Draft, Ev, Id } from "../shared/model";
-import type { SyncStatus } from "../main/sync";
+import type { Commands, Pushes, Requests } from "../shared/ipc";
 
-export type SummonTarget =
-  | { kind: "normal" }
-  | { kind: "composer"; quick?: boolean }
-  | { kind: "caption"; entry: Id }
-  | { kind: "switcher" };
-
-export interface SidebarStatus {
-  pinned: boolean;
-  hidden: boolean;
-  side: "left" | "right";
-  width: number;
-  native: boolean;
-  trusted: boolean;
-  managedApps: number;
-  adjustments: number;
-  /** Another app's fullscreen Space is showing on the sidebar's display, so it's out of the way. */
-  underFullscreen: boolean;
-}
-
-export type CyclePhase = { phase: "start" | "step"; delta: number } | { phase: "commit" | "cancel" };
-
-const on = <T>(channel: string, cb: (v: T) => void) => ipcRenderer.on(channel, (_e, v: T) => cb(v));
+const invoke = <K extends keyof Requests>(channel: K, ...args: Requests[K]["args"]) =>
+  ipcRenderer.invoke(channel, ...args) as Promise<Requests[K]["result"]>;
+const tell = <K extends keyof Commands>(channel: K, ...args: Commands[K]) => {
+  ipcRenderer.send(channel, ...args);
+};
+const on =
+  <K extends keyof Pushes>(channel: K) =>
+  (cb: (payload: Pushes[K]) => void) => {
+    ipcRenderer.on(channel, (_e, payload: Pushes[K]) => {
+      cb(payload);
+    });
+  };
 
 const api = {
-  load: (): Promise<{ events: Ev[]; dataDir: string }> => ipcRenderer.invoke("store:load"),
-  /** Append facts; resolves with their event ids. The stamped events arrive via onEvents. */
-  append: (drafts: Draft[]): Promise<string[]> => ipcRenderer.invoke("store:append", drafts),
-  onEvents: (cb: (evs: Ev[]) => void) => on("store:events", cb),
-  /** The connection to the hub on neutron. */
-  syncStatus: (): Promise<SyncStatus> => ipcRenderer.invoke("sync:status"),
-  onSync: (cb: (s: SyncStatus) => void) => on("sync:status", cb),
+  load: () => invoke("store:load"),
+  append: (drafts: Requests["store:append"]["args"][0]) => invoke("store:append", drafts),
+  onEvents: on("store:events"),
+  syncStatus: () => invoke("sync:status"),
+  onSync: on("sync:changed"),
 
-  /** Interactive region capture into a thread (default: current). */
-  capture: (opts: { thread?: Id; caption?: boolean }): Promise<{ entry?: Id; cancelled?: boolean }> =>
-    ipcRenderer.invoke("capture", opts),
-  onCaptured: (cb: (entry: Id) => void) => on("captured", cb),
+  capture: (request: Requests["capture:region"]["args"][0]) => invoke("capture:region", request),
+  onCaptured: on("capture:done"),
 
-  /** Give the keyboard back to the app you came from. */
-  yieldFocus: () => ipcRenderer.send("win:yield"),
-  /** ⇧Esc was pressed: we're about to hand the keyboard back. */
-  onYielding: (cb: () => void) => on("yielding", cb),
-  onSummon: (cb: (t: SummonTarget) => void) => on("summon", cb),
-  onWindowFocus: (cb: (focused: boolean) => void) => on("win:focus", cb),
-  /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
-  reportFocus: (focused: boolean) => ipcRenderer.send("win:dom-focus", focused),
-  onCycle: (cb: (c: CyclePhase) => void) => on("cycle", cb),
+  yieldFocus: () => tell("win:yield"),
+  onYielding: on("win:yielding"),
+  onSummon: on("win:summon"),
+  reportFocus: (focused: boolean) => tell("win:dom-focus", focused),
+  onCycle: on("win:cycle"),
 
-  setLayout: (next: { pinned?: boolean; hidden?: boolean; side?: "left" | "right"; width?: number }): Promise<SidebarStatus> =>
-    ipcRenderer.invoke("wm:set", next),
-  status: (): Promise<SidebarStatus> => ipcRenderer.invoke("wm:status"),
-  onStatus: (cb: (s: SidebarStatus) => void) => on("status", cb),
-  debug: (): Promise<unknown> => ipcRenderer.invoke("wm:debug"),
+  setLayout: (change: Requests["wm:set"]["args"][0]) => invoke("wm:set", change),
+  status: () => invoke("wm:status"),
+  onStatus: on("wm:changed"),
+  debug: () => invoke("wm:debug"),
 
-  /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
-  report: (p: { level: "error" | "warn"; message: string; stack?: string; where?: string }) => ipcRenderer.send("diag:report", p),
-  openExternal: (url: string) => ipcRenderer.send("open:external", url),
-  openAsset: (name: string) => ipcRenderer.send("open:asset", name),
-  copy: (text: string) => ipcRenderer.send("clipboard:write", text),
+  report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
+  openExternal: (url: string) => tell("open:external", url),
+  openAsset: (name: string) => tell("open:asset", name),
+  copy: (text: string) => tell("clipboard:write", text),
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

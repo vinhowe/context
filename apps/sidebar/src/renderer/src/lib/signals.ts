@@ -1,0 +1,108 @@
+// What main tells the window (⌥Space, the ⌥Tab cycle, giving the keyboard back, window status,
+// captures), and the DOM focus main relies on. Connected once, when the app mounts.
+import { tick } from "svelte";
+import type { CyclePhase, SummonTarget } from "$shared/ipc";
+import type { Id } from "$shared/model";
+import { recordCapture } from "./changes";
+import { editCaption } from "./edit";
+import { outline, selectEntry } from "./selection.svelte";
+import { openSwitcher } from "./pickers";
+import { store } from "./store.svelte";
+import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
+import { switchTo, view } from "./view.svelte";
+
+/** ⌥Space. In a thread it means "write": the entry box. At the top (All threads) it means
+ *  "navigate": normal mode on the outline, j/k across threads; o still writes if you want a
+ *  threadless entry. */
+function summonComposer(): void {
+  if (ui.editing) ui.editor?.commit(); // an in-place edit saves before you move to the box
+  if (view.current) {
+    focusComposer();
+    return;
+  }
+  ui.overlay = null;
+  if (!outline.selRow) outline.selectedKey = outline.rows[0]?.key ?? null;
+  focusRoot();
+}
+
+async function onSummon(t: SummonTarget): Promise<void> {
+  await tick();
+  if (t.kind === "composer") summonComposer();
+  else editCaption(t.entry);
+}
+
+// ⌥Tab: main walks the stack while ⌥ is held, and releasing it commits.
+function cycleStart(delta: number): void {
+  const { stack } = view;
+  if (!stack.length) return;
+  // Start on the first thread in the stack that isn't the one on screen.
+  const first = Math.max(0, stack.findIndex((t) => t.id !== view.current?.id));
+  ui.overlay = { kind: "cycle", index: delta > 0 ? first : stack.length - 1 };
+}
+
+function cycleStep(delta: number): void {
+  const o = ui.overlay;
+  const n = view.stack.length;
+  if (o?.kind === "cycle" && n) ui.overlay = { kind: "cycle", index: (o.index + delta + n) % n };
+}
+
+function cycleCommit(): void {
+  const o = ui.overlay;
+  if (o?.kind !== "cycle") return;
+  const target = view.stack[o.index];
+  ui.overlay = null;
+  if (target) switchTo(target.id);
+}
+
+function onCycle(c: CyclePhase): void {
+  if (c.phase === "start") cycleStart(c.delta);
+  else if (c.phase === "step") cycleStep(c.delta);
+  else if (c.phase === "commit") cycleCommit();
+  else if (ui.overlay?.kind === "cycle") ui.overlay = null;
+}
+
+/** Leaving (⇧Esc, ⌥Space, :q): coming back should land in normal mode. Popups close, an open
+ *  inline editor saves and closes, and the composer keeps its draft but gives up focus. */
+function onYielding(): void {
+  if (ui.overlay && ui.overlay.kind !== "cycle") ui.overlay = null;
+  if (ui.editing) ui.editor?.commit();
+  focusRoot();
+}
+
+/** The DOM knows when we really have the keyboard (including a click on the panel, which
+ *  Electron's focus events miss), so it's the one source of truth, here and in main. */
+function watchFocus(): void {
+  const setFocus = (f: boolean) => {
+    ui.windowFocused = f;
+    window.sidebar.reportFocus(f);
+  };
+  window.addEventListener("focus", () => setFocus(true));
+  window.addEventListener("blur", () => setFocus(false));
+  window.sidebar.reportFocus(document.hasFocus());
+}
+
+function onCaptured(entry: Id): void {
+  recordCapture(entry);
+  selectEntry(entry);
+  flash("Captured");
+}
+
+function onLoaded(): void {
+  if (!view.tracking) view.id = store.model.current?.id ?? null; // start where you last were
+  if (!store.model.entries.size) openSwitcher({ purpose: "go" });
+  else focusRoot();
+}
+
+/** Wire the window to main; the returned function stops the clock. */
+export function connect(): () => void {
+  window.sidebar.onSummon((t) => void onSummon(t));
+  window.sidebar.onCycle(onCycle);
+  window.sidebar.onYielding(onYielding);
+  watchFocus();
+  window.sidebar.onStatus((s) => (ui.status = s));
+  window.sidebar.onCaptured(onCaptured);
+  void window.sidebar.status().then((s) => (ui.status = s));
+  void store.init().then(onLoaded);
+  const clock = setInterval(() => (ui.now = Date.now()), 30_000);
+  return () => clearInterval(clock);
+}

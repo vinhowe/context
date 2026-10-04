@@ -3,7 +3,7 @@
   // centered row so chips and words share a vertical center.
   import Keys from "./Keys.svelte";
 
-  let { text }: { text: string } = $props();
+  const { text }: { text: string } = $props();
   const parts = $derived(text.split(/\[\[(.+?)\]\]/));
 </script>
 

@@ -6,7 +6,7 @@
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { vim, getCM, Vim } from "@replit/codemirror-vim";
+import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
 
 export type VimMode = "normal" | "insert" | "visual" | "replace";
 
@@ -14,7 +14,6 @@ export interface EditorHooks {
   submit?: () => void;
   leave?: () => void;
   discard?: () => void;
-  change?: (text: string) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
   mode?: (mode: VimMode) => void;
@@ -38,9 +37,10 @@ function defineEx(): void {
     hooksOf(cm)?.submit?.();
     hooksOf(cm)?.leave?.();
   });
+  // argString is missing when nothing follows the command (whatever the types say).
   Vim.defineEx("quit", "q", (cm: object, params: { argString?: string }) => {
     const h = hooksOf(cm);
-    if (params?.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();
+    if (params.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();
     else h?.leave?.();
   });
 }
@@ -65,6 +65,19 @@ const theme = EditorView.theme({
   ".cm-vim-panel input": { color: "var(--foreground)", fontFamily: "inherit" },
 });
 
+/** The vim state behind an editor (none until vim has set it up). */
+function vimState(view: EditorView): VimState | null | undefined {
+  return getCM(view)?.state.vim;
+}
+
+/** Vim in normal mode with nothing pending: no operator, count or half-typed command. */
+function vimIdle(view: EditorView): boolean {
+  const v = vimState(view);
+  if (!v || v.insertMode || v.visualMode) return false;
+  const input = v.inputState;
+  return !input.operator && !input.keyBuffer.length && !input.prefixRepeat.length;
+}
+
 /** Escape that leaves the editor once vim has nothing left to do with it. */
 function leaveOnEscape(hooks: EditorHooks): Extension {
   return Prec.highest(
@@ -72,15 +85,7 @@ function leaveOnEscape(hooks: EditorHooks): Extension {
       {
         key: "Escape",
         run: (view) => {
-          const vimState = (getCM(view)?.state as { vim?: any } | undefined)?.vim;
-          if (!vimState) return false;
-          const idle =
-            !vimState.insertMode &&
-            !vimState.visualMode &&
-            !vimState.inputState?.operator &&
-            !(vimState.inputState?.keyBuffer?.length > 0) &&
-            !(vimState.inputState?.prefixRepeat?.length > 0);
-          if (!idle) return false;
+          if (!vimIdle(view)) return false;
           hooks.leave?.();
           return true;
         },
@@ -89,24 +94,28 @@ function leaveOnEscape(hooks: EditorHooks): Extension {
   );
 }
 
-/** j/k (↓/↑) at the edge of the text hand off to the neighboring entry, in vim normal mode with
- *  nothing pending. Listens in the capture phase on the editor's DOM: vim consumes j/k before any
- *  CodeMirror keymap, whatever its precedence. */
-function installBoundary(view: EditorView, hooks: EditorHooks): void {
-  if (!hooks.boundary) return;
+const BOUNDARY_KEYS: Record<string, 1 | -1> = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
+
+/** Which way a key would leave the text: j/k (↓/↑) on the last/first line, in vim normal mode
+ *  with nothing pending. 0 when it stays inside. */
+function boundaryDir(view: EditorView, e: KeyboardEvent): 1 | -1 | 0 {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;
+  const dir = BOUNDARY_KEYS[e.key] ?? 0;
+  if (!dir || !vimIdle(view)) return 0;
+  const { doc, selection } = view.state;
+  const line = doc.lineAt(selection.main.head).number;
+  return (dir > 0 ? line >= doc.lines : line <= 1) ? dir : 0;
+}
+
+/** j/k (↓/↑) at the edge of the text hand off to the neighboring entry. Listens in the capture
+ *  phase on the editor's DOM: vim consumes j/k before any CodeMirror keymap, whatever its
+ *  precedence. */
+function installBoundary(view: EditorView, boundary: (dir: 1 | -1) => boolean): void {
   view.dom.addEventListener(
     "keydown",
     (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const dir = e.key === "j" || e.key === "ArrowDown" ? 1 : e.key === "k" || e.key === "ArrowUp" ? -1 : 0;
-      if (!dir) return;
-      const vimState = (getCM(view)?.state as { vim?: any } | undefined)?.vim;
-      if (!vimState || vimState.insertMode || vimState.visualMode) return;
-      const input = vimState.inputState;
-      if (input?.operator || input?.keyBuffer?.length || input?.prefixRepeat?.length) return;
-      const line = view.state.doc.lineAt(view.state.selection.main.head).number;
-      if (dir > 0 ? line < view.state.doc.lines : line > 1) return;
-      if (!hooks.boundary!(dir)) return;
+      const dir = boundaryDir(view, e);
+      if (!dir || !boundary(dir)) return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -114,21 +123,9 @@ function installBoundary(view: EditorView, hooks: EditorHooks): void {
   );
 }
 
-export function createEditor(
-  parent: HTMLElement,
-  opts: {
-    doc?: string;
-    placeholder?: string;
-    hooks: EditorHooks;
-    /** Enter insert mode at the start or end. */
-    insert?: boolean | "start" | "end";
-    /** Without insert: where to put the (normal-mode) cursor. */
-    cursor?: "start" | "end";
-  },
-): EditorView {
-  defineEx();
-  const { hooks } = opts;
-  const extra = Prec.highest(
+/** ⌘↵ submits; the app's extra keys (e.g. "Mod-1") come before vim. */
+function appKeys(hooks: EditorHooks): Extension {
+  return Prec.highest(
     keymap.of([
       {
         key: "Mod-Enter",
@@ -140,6 +137,28 @@ export function createEditor(
       ...(hooks.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })),
     ]),
   );
+}
+
+function listen(hooks: EditorHooks): Extension {
+  return EditorView.updateListener.of((u) => {
+    if (u.docChanged || u.selectionSet) hooks.cursor?.(u.view);
+    if (u.focusChanged) hooks.focus?.(u.view.hasFocus);
+  });
+}
+
+export interface EditorOptions {
+  doc?: string;
+  placeholder?: string;
+  hooks: EditorHooks;
+  /** Enter insert mode at the start or end. */
+  insert?: "start" | "end" | false;
+  /** Without insert: where to put the (normal-mode) cursor. */
+  cursor?: "start" | "end";
+}
+
+export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
+  defineEx();
+  const { hooks } = opts;
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -147,48 +166,44 @@ export function createEditor(
       extensions: [
         vim({ status: false }),
         leaveOnEscape(hooks),
-        extra,
+        appKeys(hooks),
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         theme,
         EditorView.lineWrapping,
         placeholderExt(opts.placeholder ?? ""),
-        EditorView.updateListener.of((u) => {
-          if (u.docChanged) hooks.change?.(u.state.doc.toString());
-          if (u.docChanged || u.selectionSet) hooks.cursor?.(u.view);
-          if (u.focusChanged) hooks.focus?.(u.view.hasFocus);
-        }),
+        listen(hooks),
       ],
     }),
   });
-  installBoundary(view, hooks);
+  if (hooks.boundary) installBoundary(view, hooks.boundary);
   const cm = getCM(view);
   if (cm) {
     hooksByCm.set(cm, hooks);
     cm.on("vim-mode-change", (e: { mode: VimMode }) => hooks.mode?.(e.mode));
   }
-  if (opts.insert) {
-    const at = opts.insert === "start" ? 0 : view.state.doc.length;
-    view.dispatch({ selection: { anchor: at } });
-    enterInsert(view);
-  } else if (opts.cursor) {
-    const doc = view.state.doc;
-    const at = opts.cursor === "start" ? 0 : doc.line(doc.lines).from;
-    view.dispatch({ selection: { anchor: at } });
-  }
+  placeCursor(view, opts);
   return view;
+}
+
+function placeCursor(view: EditorView, { insert, cursor }: EditorOptions): void {
+  const { doc } = view.state;
+  if (insert) {
+    view.dispatch({ selection: { anchor: insert === "start" ? 0 : doc.length } });
+    enterInsert(view);
+  } else if (cursor) {
+    view.dispatch({ selection: { anchor: cursor === "start" ? 0 : doc.line(doc.lines).from } });
+  }
 }
 
 export function enterInsert(view: EditorView): void {
   const cm = getCM(view);
-  const vimState = (cm?.state as { vim?: any } | undefined)?.vim;
-  if (cm && !vimState?.insertMode) Vim.handleKey(cm, "i", "user");
+  if (cm && !vimState(view)?.insertMode) Vim.handleKey(cm, "i", "user");
 }
 
 export function exitInsert(view: EditorView): void {
   const cm = getCM(view);
-  const vimState = (cm?.state as { vim?: any } | undefined)?.vim;
-  if (cm && vimState?.insertMode) Vim.handleKey(cm, "<Esc>", "user");
+  if (cm && vimState(view)?.insertMode) Vim.handleKey(cm, "<Esc>", "user");
 }
 
 export function setDoc(view: EditorView, text: string): void {

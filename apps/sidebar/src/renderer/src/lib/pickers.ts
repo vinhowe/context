@@ -1,0 +1,216 @@
+// The thread finder, per purpose: what it lists, what its prompt and create row say, and what
+// picking or creating does. Switcher.svelte shows a picker without knowing what it's for.
+import { titleOf, type Entry, type Id } from "$shared/model";
+import * as act from "./actions";
+import { moveEntryTo } from "./changes";
+import { addDest, compose } from "./compose.svelte";
+import { outline } from "./selection.svelte";
+import { store } from "./store.svelte";
+import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
+import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
+
+export interface Picker {
+  items: Entry[];
+  prompt: string;
+  /** The create row's text; without one, there's no create row. */
+  createLabel?: (name: string) => string;
+  /** Offer creating first, on plain ↵ (a sub-thread is usually new). */
+  createFirst?: boolean;
+  /** Threads that picking would remove rather than add (shown with "remove"). */
+  marked?: Set<Id>;
+  /** A first row for entries in no thread: picking it goes to All threads. */
+  noThread?: { count: number; choose: () => void };
+  /** Empty query: like ⌘Tab, start on the thread behind the current one. */
+  startBehind?: boolean;
+  choose: (id: Id) => Promise<void> | void;
+  create: (name: string) => Promise<void>;
+}
+
+/** Open the finder (⌘T from the entry box returns there when it closes). */
+export function openSwitcher(sw: Switch): void {
+  if ((sw.purpose === "child" || sw.purpose === "in") && !view.current) {
+    flash("Open a thread first", "warn");
+    return;
+  }
+  ui.overlay = { kind: "switcher", ...sw, back: sw.purpose === "dest" ? "composer" : "root" };
+}
+
+/** f: also file the selected entry into another thread. */
+export function fileSelected(): void {
+  const e = outline.selected;
+  if (e) openSwitcher({ purpose: "file", entry: e.id });
+}
+
+/** m: move the selected entry out of the thread it's shown under and into another. An entry in
+ *  no thread has nothing to move out of, so there it's the same as f. */
+export function moveSelected(): void {
+  const r = outline.selRow;
+  if (!r) return;
+  if (r.context) openSwitcher({ purpose: "move", entry: r.entry.id, from: r.context });
+  else openSwitcher({ purpose: "file", entry: r.entry.id });
+}
+
+/** The finder for what it was opened for; picking or creating closes it. */
+export function pickerFor(sw: Switch): Picker {
+  const p = basePicker(sw);
+  const none = p.noThread;
+  return {
+    ...p,
+    choose: async (id) => {
+      await p.choose(id);
+      closeOverlay();
+    },
+    create: async (name) => {
+      await p.create(name);
+      closeOverlay();
+    },
+    noThread: none && {
+      count: none.count,
+      choose: () => {
+        none.choose();
+        closeOverlay();
+      },
+    },
+  };
+}
+
+/** ⌥Tab: the focus stack, walked from main. Releasing ⌥ switches; clicks and typing don't. */
+export function cyclePicker(): Picker {
+  return { items: view.stack, prompt: "", choose: () => undefined, create: () => Promise.resolve() };
+}
+
+function basePicker(sw: Switch): Picker {
+  switch (sw.purpose) {
+    case "go":
+      return goPicker();
+    case "dest":
+      return destPicker();
+    case "file":
+      return filePicker(sw.entry);
+    case "move":
+      return movePicker(sw.entry, sw.from);
+    case "child":
+      return childPicker();
+    case "in":
+      return inPicker();
+    case "up":
+      return upPicker();
+  }
+}
+
+const created = (name: string): void => flash(`Created “${name}”`);
+const newThreadLabel = (name: string): string => `New thread “${name}”`;
+
+function goPicker(): Picker {
+  const count = view.unfiledCount;
+  return {
+    items: view.threads,
+    prompt: "Switch to thread…",
+    createLabel: newThreadLabel,
+    noThread: view.current && count ? { count, choose: () => void leave() } : undefined,
+    startBehind: true,
+    choose: switchTo,
+    create: async (name) => {
+      await createAndGo(name);
+      created(name);
+    },
+  };
+}
+
+/** ⌘T in the entry box: another thread to file the new entry into. */
+function destPicker(): Picker {
+  return {
+    items: view.threads.filter((t) => !compose.dests.includes(t.id)),
+    prompt: "Also file into…",
+    createLabel: newThreadLabel,
+    choose: addDest,
+    create: async (name) => {
+      addDest(await act.newThread(name));
+      created(name);
+    },
+  };
+}
+
+/** Where f / m can put an entry: any thread it isn't already in (and not itself). */
+function placesFor(entry: Id): Entry[] {
+  const e = store.model.get(entry);
+  return e ? view.threads.filter((t) => t.id !== e.id && !e.filings.has(t.id)) : view.threads;
+}
+
+function filePicker(entry: Id): Picker {
+  return {
+    items: placesFor(entry),
+    prompt: "File entry into…",
+    createLabel: newThreadLabel,
+    choose: async (id) => {
+      await act.fileInto(entry, id);
+      flash(`Also in ${titleOf(store.model.get(id))}`);
+    },
+    create: async (name) => {
+      await act.fileInto(entry, await act.newThread(name));
+      created(name);
+    },
+  };
+}
+
+function movePicker(entry: Id, from: Id): Picker {
+  return {
+    items: placesFor(entry),
+    prompt: "Move entry to…",
+    createLabel: (name) => `New thread “${name}”, and move this there`,
+    choose: (id) => moveEntryTo(entry, from, id),
+    // "Moved to …" says it was created.
+    create: async (name) => moveEntryTo(entry, from, await act.newThread(name)),
+  };
+}
+
+/** N: a new thread inside the one on screen (or an existing one put there, and gone to). */
+function childPicker(): Picker {
+  const parent = view.current;
+  const title = parent ? titleOf(parent) : undefined;
+  return {
+    items: view.threads,
+    prompt: title ? `New thread inside ${title}…` : "New thread inside…",
+    createLabel: (name) => `“${name}” inside ${title ?? "this thread"}`,
+    createFirst: true,
+    choose: async (id) => {
+      if (!parent || id === parent.id) return;
+      await act.fileInto(id, parent.id);
+      switchTo(id);
+    },
+    create: async (name) => {
+      await (parent ? createAndGo(name, parent.id) : act.newThread(name));
+      created(name);
+    },
+  };
+}
+
+/** F: put the thread on screen into another (picking one it's already in takes it out). */
+function inPicker(): Picker {
+  const c = view.current;
+  return {
+    items: view.inItems,
+    prompt: "Put this thread in…",
+    createLabel: (name) => `New thread “${name}”, and put this in it`,
+    marked: c ? new Set(c.filings.keys()) : undefined,
+    choose: toggleIn,
+    create: async (name) => {
+      const id = await act.newThread(name);
+      if (c) await act.fileInto(c.id, id);
+      created(name);
+    },
+  };
+}
+
+function upPicker(): Picker {
+  return {
+    items: view.upItems,
+    prompt: "Up to…",
+    choose: switchTo,
+    // No create row, but ⇧↵ (or ↵ with nothing listed) still makes a thread, filed nowhere.
+    create: async (name) => {
+      await act.newThread(name);
+      created(name);
+    },
+  };
+}

@@ -1,0 +1,97 @@
+<script lang="ts">
+  // Where you are: the thread's title (or All threads), focus tracking, the thread you're still
+  // in while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
+  // thread's notes. Names wrap rather than clip.
+  import { titleOf } from "$shared/model";
+  import { editBody, cancelEdit, saveEdit } from "./edit";
+  import type { VimMode } from "./editor";
+  import { renderMarkdown } from "./md";
+  import { outline } from "./selection.svelte";
+  import { ui } from "./ui.svelte";
+  import { switchTo, toggleTracking, view } from "./view.svelte";
+  import Editor from "./Editor.svelte";
+  import Keys from "./Keys.svelte";
+  import Timer from "@lucide/svelte/icons/timer";
+  import TimerOff from "@lucide/svelte/icons/timer-off";
+
+  const threadCount = $derived(view.topThreads.length);
+  const save = (text: string): void => void saveEdit(text);
+  const setMode = (m: VimMode): void => {
+    ui.vimMode = m;
+  };
+</script>
+
+<header class="shrink-0 px-2 pt-1.5 pb-1">
+  <div class="flex items-start gap-1.5">
+    {#if view.head}
+      <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">{view.head.title}</h1>
+      {#if view.head.state === "resolved"}
+        <span class="mt-0.5 text-[0.625rem] text-muted-foreground">{view.head.outcome === "done" ? "done" : "let go"}</span>
+      {/if}
+      <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries">{outline.topCount}</span>
+    {:else}
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">All threads</h1>
+      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
+        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}</span
+      >
+    {/if}
+    <button
+      class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
+        ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
+        : 'text-muted-foreground hover:bg-muted'}"
+      title={view.tracking ? "Focus tracking on (T to turn off)" : "Focus tracking off (T to turn on, t to record by hand)"}
+      onclick={() => void toggleTracking()}
+      >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
+    >
+  </div>
+  {#if !view.tracking && view.focused && view.focused.id !== view.current?.id}
+    {@const focused = view.focused}
+    <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
+      <span class="shrink-0 text-muted-foreground/70">still in</span>
+      <button class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground" onclick={() => switchTo(focused.id)}
+        >{titleOf(focused)}</button
+      >
+      <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"><Keys keys="t" class="h-3.5" />here instead</span>
+    </div>
+  {/if}
+  {#if view.parents.length}
+    <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
+      <span class="shrink-0 text-muted-foreground/70">in</span>
+      {#each view.parents as p (p.id)}
+        <button class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground" onclick={() => switchTo(p.id)}
+          >{p.title}</button
+        >
+      {/each}
+      <Keys keys="_" class="h-3.5 shrink-0" />
+    </div>
+  {/if}
+  {#if view.behind.length}
+    <div
+      class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground"
+      title="Option-Tab: hold Option and tap Tab to walk this stack. Control-6: back to the previous thread. Space: find."
+    >
+      <Keys keys="⌥⇥" />
+      {#each view.behind as t, i (t.id)}
+        <button
+          class="max-w-full truncate rounded-sm px-1 hover:bg-muted hover:text-foreground {i === 0 ? 'bg-muted text-foreground/80' : 'bg-muted/50'}"
+          onclick={() => switchTo(t.id)}>{t.title}</button
+        >
+      {/each}
+    </div>
+  {/if}
+</header>
+
+<!-- thread notes (the thread entry's own body) -->
+{#if view.current && (view.body || ui.editing?.kind === "body")}
+  <section class="shrink-0 px-2 pb-1.5">
+    {#if ui.editing?.kind === "body" && ui.editing.id === view.current.id}
+      <Editor bind:this={ui.editor} doc={view.head?.text ?? ""} insert="end" onsave={save} oncancel={cancelEdit} onmode={setMode} />
+    {:else}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="prose-entry line-clamp-6 text-xs/relaxed text-foreground/80" ondblclick={editBody}>
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
+        {@html renderMarkdown(view.body)}
+      </div>
+    {/if}
+  </section>
+{/if}

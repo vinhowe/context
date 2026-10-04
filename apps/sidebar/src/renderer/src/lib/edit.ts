@@ -1,0 +1,63 @@
+// Editing in place: the selected entry where it sits in the outline, or the thread's notes. One
+// editor is open at a time (ui.editing). j/k past its edge save and carry on in the neighbor,
+// so a thread edits like one vim buffer.
+import type { Id } from "$shared/model";
+import * as act from "./actions";
+import { outline, selectEntry } from "./selection.svelte";
+import { store } from "./store.svelte";
+import { focusComposer, focusRoot, ui } from "./ui.svelte";
+import { switchTo, view } from "./view.svelte";
+
+/** i / a: edit the selected row where it is (a thread row edits that thread's title and notes).
+ *  With nothing to edit, write a new entry instead. */
+export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end"): void {
+  const r = outline.selRow;
+  if (!r) focusComposer();
+  else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
+}
+
+/** ↵: into a thread row; on an entry, append to it. */
+export function enterSelected(): void {
+  const r = outline.selRow;
+  if (r?.thread) switchTo(r.entry.id);
+  else editRow("end");
+}
+
+/** b: the notes of the thread on screen. */
+export function editBody(): void {
+  if (view.current) ui.editing = { kind: "body", id: view.current.id };
+}
+
+/** A capture's caption: its entry, selected and open for writing. */
+export function editCaption(entry: Id): void {
+  ui.overlay = null;
+  selectEntry(entry);
+  const r = outline.rows.find((x) => x.entry.id === entry);
+  if (r) ui.editing = { kind: "entry", key: r.key, id: entry, insert: "start" };
+}
+
+export async function saveEdit(text: string): Promise<void> {
+  const target = ui.editing && store.model.get(ui.editing.id);
+  ui.editing = null;
+  focusRoot();
+  if (target && text !== target.text) await act.editText(target.id, text);
+}
+
+export function cancelEdit(): void {
+  ui.editing = null;
+  focusRoot();
+}
+
+/** Is there an entry (not a thread row) to carry on into that way? If not, j/k stay plain vim. */
+export function hasNeighbor(dir: 1 | -1): boolean {
+  const next = outline.rows[outline.selIndex + dir];
+  return !!next && !next.thread;
+}
+
+/** j/k past an entry's edge while editing: carry on editing the neighbor (in normal mode). */
+export function handoff(dir: 1 | -1): void {
+  const next = outline.rows[outline.selIndex + dir];
+  if (!next) return;
+  outline.selectedKey = next.key;
+  if (!next.thread) ui.editing = { kind: "entry", key: next.key, id: next.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
+}

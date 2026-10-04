@@ -58,7 +58,7 @@ export class EventLog {
   append(drafts: Draft[], actor = "you"): Ev[] {
     if (drafts.length === 0) return [];
     const at = new Date().toISOString();
-    const evs = drafts.map((d) => ({ id: newId(), v: 1, at, actor, device: this.device, ...d }) as Ev);
+    const evs = drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor, device: this.device, ...d }));
     this.write(evs);
     this.timeline.add(evs);
     for (const l of this.listeners) l(evs, "local");

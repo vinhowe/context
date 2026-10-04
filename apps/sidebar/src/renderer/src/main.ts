@@ -1,12 +1,21 @@
 import "./app.css";
 
+// What a thrown value says about itself, as plain strings (only those cross to main).
+function stackOf(err: unknown): string | undefined {
+  const stack: unknown = (err as { stack?: unknown } | null | undefined)?.stack;
+  return typeof stack === "string" ? stack : undefined;
+}
+function messageOf(err: unknown): string {
+  const message: unknown = (err as { message?: unknown } | null | undefined)?.message;
+  return typeof message === "string" ? message : String(err);
+}
+
 // Uncaught problems go to the diagnostics log with their stacks (console errors are picked up too).
 window.addEventListener("error", (e) =>
-  window.sidebar.report({ level: "error", message: e.message, stack: e.error?.stack, where: `${e.filename?.split("/").pop()}:${e.lineno}` }),
+  window.sidebar.report({ level: "error", message: e.message, stack: stackOf(e.error), where: `${e.filename.split("/").pop() ?? ""}:${e.lineno}` }),
 );
 window.addEventListener("unhandledrejection", (e) => {
-  const r = e.reason;
-  window.sidebar.report({ level: "error", message: `unhandled rejection: ${r?.message ?? String(r)}`, stack: r?.stack });
+  window.sidebar.report({ level: "error", message: `unhandled rejection: ${messageOf(e.reason)}`, stack: stackOf(e.reason) });
 });
 import { mount } from "svelte";
 import App from "./App.svelte";
@@ -17,4 +26,6 @@ const syncTheme = () => document.documentElement.classList.toggle("dark", dark.m
 syncTheme();
 dark.addEventListener("change", syncTheme);
 
-export default mount(App, { target: document.getElementById("app")! });
+const target = document.getElementById("app");
+if (!target) throw new Error("index.html has no #app");
+export default mount(App, { target });

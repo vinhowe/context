@@ -1,0 +1,91 @@
+// What the whole window shares besides the model: the overlay that's up, the in-place editor,
+// the mode line's message, and the window's own status. Components, key bindings and main's
+// signals all read and write it here.
+import { tick } from "svelte";
+import type { EditorView } from "@codemirror/view";
+import type { Id } from "$shared/model";
+import type { LayoutChange, SidebarStatus } from "$shared/ipc";
+import { enterInsert, type VimMode } from "./editor";
+
+/** What the thread finder is open for (pickers.ts says what each one lists and does). */
+export type Switch =
+  | { purpose: "go" | "dest" | "child" | "in" | "up" }
+  | { purpose: "file"; entry: Id }
+  | { purpose: "move"; entry: Id; from: Id };
+
+export type Overlay =
+  | ({ kind: "switcher"; back: "root" | "composer" } & Switch)
+  | { kind: "cycle"; index: number }
+  | { kind: "help" }
+  | { kind: "command" };
+
+export type Editing =
+  | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }
+  | { kind: "body"; id: Id };
+
+type Tone = "info" | "warn";
+
+class Ui {
+  overlay = $state<Overlay | null>(null);
+  editing = $state<Editing | null>(null);
+  /** The open in-place editor (an entry, or the thread's notes), so it can be saved from outside. */
+  editor = $state<{ focus: () => void; commit: () => void } | null>();
+  message = $state<{ text: string; tone: Tone } | null>(null);
+  status = $state<SidebarStatus | null>(null);
+  windowFocused = $state(document.hasFocus());
+  composerFocused = $state(false);
+  vimMode = $state<VimMode>("normal");
+  /** A key sequence in progress (gg, dd, z…), shown in the mode line. */
+  pending = $state("");
+  now = $state(Date.now());
+  /** The outline's keyboard home: normal mode has focus when this does. */
+  root = $state<HTMLElement>();
+  /** The entry box. */
+  composer = $state.raw<EditorView>();
+}
+
+export const ui = new Ui();
+
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
+export function flash(text: string, tone: Tone = "info"): void {
+  ui.message = { text, tone };
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => (ui.message = null), 2600);
+}
+
+export function focusRoot(): void {
+  ui.root?.focus();
+}
+
+export function focusComposer(): void {
+  const composer = ui.composer;
+  if (!composer) return;
+  ui.overlay = null;
+  composer.focus();
+  enterInsert(composer);
+}
+
+/** Close the overlay and go back to where it was opened from. */
+export function closeOverlay(): void {
+  const back = ui.overlay?.kind === "switcher" ? ui.overlay.back : "root";
+  ui.overlay = null;
+  void tick().then(() => {
+    if (back === "composer") focusComposer();
+    else focusRoot();
+  });
+}
+
+export function toggleHelp(): void {
+  ui.overlay = ui.overlay?.kind === "help" ? null : { kind: "help" };
+}
+
+/** Esc in normal mode only closes things; ⇧Esc (handled in main) leaves the app. */
+export function escape(): void {
+  if (ui.overlay) closeOverlay();
+  else flash("[[⇧Esc]] to go back to your app");
+}
+
+/** Pin, hide, side, width: main applies it and answers with where things stand. */
+export async function setLayout(change: LayoutChange): Promise<void> {
+  ui.status = await window.sidebar.setLayout(change);
+}

@@ -1,0 +1,80 @@
+<script lang="ts">
+  // The mode line: the mode (or, without the keyboard, how to get it), messages, a key sequence
+  // in progress, entries in no thread, Accessibility and sync status, pinning and help. The :
+  // command line takes its place while open.
+  import type { SyncStatus } from "$shared/ipc";
+  import { store } from "./store.svelte";
+  import { ago } from "./time";
+  import { setLayout, toggleHelp, ui } from "./ui.svelte";
+  import { leave, view } from "./view.svelte";
+  import CommandLine from "./CommandLine.svelte";
+  import Keys from "./Keys.svelte";
+  import Rich from "./Rich.svelte";
+  import Cloud from "@lucide/svelte/icons/cloud";
+  import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import CloudUpload from "@lucide/svelte/icons/cloud-upload";
+
+  const OVERLAY_MODE = { command: "CMD", switcher: "FIND", cycle: "SWITCH", help: "HELP" } as const;
+
+  function modeOf(): string {
+    if (ui.overlay) return OVERLAY_MODE[ui.overlay.kind];
+    if (ui.editing) return ui.vimMode === "insert" ? "INSERT" : "EDIT";
+    if (ui.composerFocused) return ui.vimMode === "insert" ? "INSERT" : "WRITE";
+    return "NORMAL";
+  }
+
+  /** Sync, in a word: quiet when all is well, amber when this device is cut off. */
+  function syncTitle(s: SyncStatus, now: number): string {
+    const waiting = s.pending ? `${s.pending} waiting to send` : "nothing waiting";
+    if (s.state === "online") return s.pending ? `Sending ${s.pending} to neutron` : "Synced with neutron";
+    if (s.state === "connecting") return `Connecting to neutron, ${waiting}`;
+    const heard = s.lastSync ? ago(s.lastSync, now) : null;
+    if (!heard) return `Offline, ${waiting}`;
+    return `Offline, ${waiting}, last heard from ${heard === "now" ? "just now" : `${heard} ago`}`;
+  }
+
+  const mode = $derived(modeOf());
+  const modeTone = $derived(
+    mode === "NORMAL" ? "bg-muted text-foreground/80" : mode === "INSERT" ? "bg-primary text-primary-foreground" : "bg-accent text-primary",
+  );
+  const sync = $derived(store.sync);
+</script>
+
+<div class="flex h-5 shrink-0 items-center gap-1.5 border-t border-border px-1.5 text-[0.625rem] text-muted-foreground">
+  {#if ui.overlay?.kind === "command"}
+    <CommandLine />
+  {:else}
+    {#if ui.windowFocused}
+      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
+    {:else}
+      <span class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-0.5 font-medium whitespace-nowrap text-muted-foreground"
+        ><Keys keys="⌥Space" class="h-3.5 bg-background/60" />{view.current ? "to write" : "to focus"}</span
+      >
+    {/if}
+    <span class="min-w-0 flex-1 truncate {ui.message?.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-foreground/80'}"
+      >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
+    >
+    {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
+    {#if view.unfiledCount && view.current}
+      <button class="text-muted-foreground hover:text-foreground" title="- / q to the top" onclick={() => void leave()}
+        >{view.unfiledCount} in no thread</button
+      >
+    {/if}
+    {#if ui.status && ui.status.native && !ui.status.trusted}
+      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear">AX off</span>
+    {/if}
+    {#if sync.state !== "off"}
+      <span
+        class="flex items-center gap-0.5 {sync.state === 'offline' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground/60'}"
+        title={syncTitle(sync, ui.now)}
+        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else if sync.pending}<CloudUpload class="size-3" />{:else}<Cloud
+            class="size-3"
+          />{/if}{#if sync.pending}<span class="tabular-nums">{sync.pending}</span>{/if}</span
+      >
+    {/if}
+    <button class="hover:text-foreground" title="Option-P" onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+      >{ui.status?.pinned ? "pinned" : "floating"}</button
+    >
+    <button title="Keys (?)" onclick={toggleHelp}><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button>
+  {/if}
+</div>

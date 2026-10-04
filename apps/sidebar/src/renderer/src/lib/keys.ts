@@ -15,19 +15,38 @@ const SPECIAL: Record<string, string> = {
   ArrowRight: "Right",
 };
 
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Dead"]);
+
 export function keyToken(e: KeyboardEvent): string | null {
-  if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Dead"].includes(e.key)) return null;
+  if (MODIFIER_KEYS.has(e.key)) return null;
   const special = SPECIAL[e.key];
   const chorded = e.ctrlKey || e.metaKey || e.altKey;
   if (!special && !chorded) return e.key;
-  let name = special ?? e.key;
-  // ⌥ and ⌃ rewrite e.key on macOS (⌥j → ∆); use the physical key instead.
-  if (!special && chorded) {
-    if (e.code.startsWith("Key")) name = e.shiftKey ? e.code.slice(3) : e.code.slice(3).toLowerCase();
-    else if (e.code.startsWith("Digit")) name = e.code.slice(5);
-  }
-  const mods = [e.ctrlKey && "C", e.metaKey && "D", e.altKey && "A", e.shiftKey && special && "S"].filter(Boolean);
-  return `<${[...mods, name].join("-")}>`;
+  return `<${[...modifiers(e, !!special), special ?? physicalKey(e)].join("-")}>`;
+}
+
+function modifiers(e: KeyboardEvent, special: boolean): string[] {
+  const mods: string[] = [];
+  if (e.ctrlKey) mods.push("C");
+  if (e.metaKey) mods.push("D");
+  if (e.altKey) mods.push("A");
+  if (e.shiftKey && special) mods.push("S");
+  return mods;
+}
+
+/** ⌥ and ⌃ rewrite e.key on macOS (⌥j → ∆); use the physical key instead. */
+function physicalKey(e: KeyboardEvent): string {
+  if (e.code.startsWith("Key")) return e.shiftKey ? e.code.slice(3) : e.code.slice(3).toLowerCase();
+  if (e.code.startsWith("Digit")) return e.code.slice(5);
+  return e.key;
+}
+
+const LIST_KEYS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 };
+const LIST_CTRL_KEYS: Record<string, 1 | -1> = { n: 1, j: 1, p: -1, k: -1 };
+
+/** Moving through a list (the finder, the # picker): ↓ ↑, or ⌃n ⌃p (⌃j ⌃k). 0 for other keys. */
+export function listStep(e: KeyboardEvent): 1 | -1 | 0 {
+  return LIST_KEYS[e.key] ?? (e.ctrlKey ? LIST_CTRL_KEYS[e.key] : undefined) ?? 0;
 }
 
 export type Bindings = Record<string, () => void>;

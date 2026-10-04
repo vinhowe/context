@@ -125,7 +125,8 @@ pnpm --filter @note-agent/sidebar test   # model tests (vitest)
 
 On photon:
 
-- `node tools/cdp.mjs 9334 shot|eval|keys|type …` drives the renderer.
+- `node --experimental-strip-types scripts/cdp.ts 9334 shot|eval|keys|type …`, from
+  `~/dev/note-agent`, drives the renderer.
 - The app runs under launchd (`com.vinhowe.note-sidebar`), so macOS attributes permissions to the
   app rather than to ssh.
 - It logs to `/tmp/sidebar.log`.

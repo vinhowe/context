@@ -1,0 +1,56 @@
+// Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
+import { join } from "node:path";
+import { clipboard, ipcMain, shell } from "electron";
+import { ASSET_NAME } from "@note-agent/hub/protocol";
+import type { Commands, Requests } from "$shared/ipc";
+import { captureInto } from "./capture.js";
+import { report } from "./diag.js";
+import type { EventLog } from "./store.js";
+import type { SyncClient } from "./sync.js";
+import type { SidebarWindow } from "./window.js";
+
+type Handler<K extends keyof Requests> = (...args: Requests[K]["args"]) => Requests[K]["result"] | Promise<Requests[K]["result"]>;
+
+function answer<K extends keyof Requests>(channel: K, fn: Handler<K>): void {
+  ipcMain.handle(channel, (_e, ...args: unknown[]) => fn(...(args as Requests[K]["args"])));
+}
+
+function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) => void): void {
+  ipcMain.on(channel, (_e, ...args: unknown[]) => {
+    fn(...(args as Commands[K]));
+  });
+}
+
+export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow): void {
+  answer("store:load", () => log.events);
+  answer("store:append", (drafts) => log.append(drafts).map((e) => e.id));
+  answer("sync:status", () => sync?.status ?? { state: "off" as const, pending: 0 });
+  answer("capture:region", async ({ thread, caption }) => {
+    const res = await captureInto(log, thread);
+    // The capture UI takes the keyboard away; come back to caption it.
+    if (res.entry && caption) sidebar.summon({ kind: "caption", entry: res.entry });
+    return res;
+  });
+  answer("wm:set", (change) => sidebar.setLayout(change));
+  answer("wm:status", () => sidebar.status());
+  answer("wm:debug", () => sidebar.debug());
+
+  obey("win:yield", () => {
+    sidebar.yieldFocus();
+  });
+  obey("win:dom-focus", (focused) => {
+    sidebar.setDomFocus(focused);
+  });
+  obey("diag:report", (problem) => {
+    report({ ...problem, source: "renderer" });
+  });
+  obey("open:external", (url) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  });
+  obey("open:asset", (name) => {
+    if (ASSET_NAME.test(name)) void shell.openPath(join(log.assetsDir, name));
+  });
+  obey("clipboard:write", (text) => {
+    clipboard.writeText(text);
+  });
+}

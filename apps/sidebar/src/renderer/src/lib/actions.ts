@@ -4,25 +4,15 @@ import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
 import { perform } from "./history";
 
-/** A new thread you're going to; `focus: false` (tracking off) creates it without recording that
- *  you're in it. */
-export async function newThread(name: string, focus = true): Promise<Id> {
+/** A new thread, opened as a pursuit. `parent`: filed inside that thread. `focus`: you're going
+ *  there, so it records that you're in it (with tracking off, nothing is recorded). */
+export async function newThread(name: string, { parent, focus = false }: { parent?: Id; focus?: boolean } = {}): Promise<Id> {
   const id = newId();
-  await perform(`new thread “${name}”`, [
-    { type: "create", data: { entry: id, text: name } },
-    { type: "open", data: { entry: id } },
-    ...(focus ? [{ type: "focus", data: { thread: id } } as Draft] : []),
-  ]);
-  return id;
-}
-
-/** A thread you're not switching to (e.g. an extra destination): created and opened. */
-export async function createThread(name: string): Promise<Id> {
-  const id = newId();
-  await perform(`new thread “${name}”`, [
-    { type: "create", data: { entry: id, text: name } },
-    { type: "open", data: { entry: id } },
-  ]);
+  const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
+  if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
+  drafts.push({ type: "open", data: { entry: id } });
+  if (focus) drafts.push({ type: "focus", data: { thread: id } });
+  await perform(`new thread “${name}”`, drafts);
   return id;
 }
 
@@ -85,16 +75,4 @@ export function openPursuit(entry: Id): Promise<string[]> {
 
 export function resolve(entry: Id, outcome: Outcome): Promise<string[]> {
   return perform(outcome === "done" ? "done" : "let go", [{ type: "resolve", data: { entry, outcome } }]);
-}
-
-/** A thread inside another (filed into it), opened and switched to. */
-export async function newChild(name: string, parent: Id, focus = true): Promise<Id> {
-  const id = newId();
-  await perform(`new thread “${name}”`, [
-    { type: "create", data: { entry: id, text: name } },
-    { type: "file", data: { entry: id, thread: parent } },
-    { type: "open", data: { entry: id } },
-    ...(focus ? [{ type: "focus", data: { thread: id } } as Draft] : []),
-  ]);
-  return id;
 }

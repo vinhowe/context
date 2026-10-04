@@ -1,24 +1,19 @@
-// Keeps this device's log and the hub's in step (the hub: hub/src/hub.ts, on neutron).
+// Keeps this device's log and the hub's in step (the hub: hub/src/hub.ts, on neutron; the
+// protocol: @note-agent/hub/protocol).
 //
 // This device's events are pushed until the hub acknowledges them; the list still waiting
 // survives restarts. Everything the hub has that this device doesn't comes down, goes into the
 // local log, and reaches the window like any other event. Screenshots travel with the events
 // that use them. Being offline is normal: writes wait, and the connection retries with backoff.
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import WebSocket from "ws";
-import type { Attachment, Ev } from "$shared/model";
-import type { EventLog } from "./store";
-
-export interface SyncStatus {
-  state: "off" | "connecting" | "online" | "offline";
-  /** This device's events the hub hasn't confirmed yet. */
-  pending: number;
-  hub?: string;
-  /** When the hub was last heard from. */
-  lastSync?: string;
-}
+import type { ClientMessage, HubMessage } from "@note-agent/hub/protocol";
+import type { SyncStatus } from "$shared/ipc";
+import type { Ev } from "$shared/model";
+import { writeAtomic } from "./files.js";
+import type { EventLog } from "./store.js";
+import { attachmentsOf, downloadAsset, uploadAsset } from "./sync-assets.js";
 
 interface State {
   /** The hub's seq of the last event received. */
@@ -26,12 +21,12 @@ interface State {
   pending: string[];
 }
 
-type HubMessage = { t: "events"; events: Ev[]; seq: number } | { t: "ack"; ids: string[] } | { t: "error"; message: string };
-
 const PUSH_CHUNK = 500;
-const MAX_RETRY = 30_000;
+const FIRST_RETRY_MS = 1000;
+const MAX_RETRY_MS = 30_000;
+const HANDSHAKE_MS = 5000;
 /** The hub pings every 30s; silence for longer than this means the connection is dead. */
-const SILENCE = 75_000;
+const SILENCE_MS = 75_000;
 
 export interface SyncOptions {
   /** ws://host:port/sync */
@@ -42,12 +37,37 @@ export interface SyncOptions {
   onProblem?: (message: string) => void;
 }
 
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const text = (raw: WebSocket.RawData) =>
+  (Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw).toString("utf8");
+
+/** What each kind of hub message must carry, as far as this client relies on it. */
+const SHAPES: Partial<Record<string, (m: Partial<Record<string, unknown>>) => boolean>> = {
+  events: (m) => Array.isArray(m.events) && typeof m.seq === "number",
+  ack: (m) => Array.isArray(m.ids),
+  error: (m) => typeof m.message === "string",
+};
+
+/** The hub's message, checked; null if it isn't one. */
+function parseHubMessage(raw: string): HubMessage<Ev> | null {
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof m !== "object" || m === null) return null;
+  const fields = m as Partial<Record<string, unknown>>;
+  const shape = typeof fields.t === "string" ? SHAPES[fields.t] : undefined;
+  return shape?.(fields) ? (m as HubMessage<Ev>) : null;
+}
+
 export class SyncClient {
   private ws: WebSocket | null = null;
   private state: State;
   private readonly stateFile: string;
   private readonly http: string;
-  private retryMs = 1000;
+  private retryMs = FIRST_RETRY_MS;
   private retryTimer: NodeJS.Timeout | null = null;
   private silenceTimer: NodeJS.Timeout | null = null;
   private inflight = false;
@@ -60,7 +80,7 @@ export class SyncClient {
     this.stateFile = join(o.log.dir, "sync.json");
     this.http = o.url.replace(/^ws/, "http").replace(/\/sync$/, "");
     this.state = this.loadState();
-    this.status = { state: "connecting", pending: this.state.pending.length, hub: o.url };
+    this.status = { state: "connecting", pending: this.state.pending.length };
     o.log.onChange((evs, origin) => {
       if (origin !== "local") return;
       this.state.pending.push(...evs.map((e) => e.id));
@@ -86,21 +106,17 @@ export class SyncClient {
   kick(): void {
     if (this.stopped || this.ws?.readyState === WebSocket.OPEN) return;
     if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryMs = 1000;
+    this.retryTimer = null;
+    this.retryMs = FIRST_RETRY_MS;
     this.connect();
-  }
-
-  /** Resolves once everything received so far has been taken in (for tests). */
-  settled(): Promise<void> {
-    return this.incoming;
   }
 
   // ---- state ----
 
   private loadState(): State {
     try {
-      const s = JSON.parse(readFileSync(this.stateFile, "utf8")) as State;
-      if (typeof s.cursor === "number" && Array.isArray(s.pending)) return s;
+      const s = JSON.parse(readFileSync(this.stateFile, "utf8")) as Partial<State>;
+      if (typeof s.cursor === "number" && Array.isArray(s.pending)) return { cursor: s.cursor, pending: s.pending };
     } catch {
       /* first sync */
     }
@@ -109,9 +125,7 @@ export class SyncClient {
   }
 
   private saveState(): void {
-    const tmp = `${this.stateFile}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.state));
-    renameSync(tmp, this.stateFile);
+    writeAtomic(this.stateFile, JSON.stringify(this.state));
   }
 
   private setStatus(patch: Partial<SyncStatus>): void {
@@ -121,33 +135,39 @@ export class SyncClient {
 
   // ---- connection ----
 
+  private send(ws: WebSocket, msg: ClientMessage<Ev>): void {
+    ws.send(JSON.stringify(msg));
+  }
+
   private connect(): void {
     if (this.stopped) return;
     this.drop();
     this.setStatus({ state: this.status.state === "online" ? "offline" : this.status.state });
-    const ws = new WebSocket(this.o.url, { handshakeTimeout: 5000 });
+    const ws = new WebSocket(this.o.url, { handshakeTimeout: HANDSHAKE_MS });
     this.ws = ws;
     ws.on("open", () => {
-      this.retryMs = 1000;
+      this.retryMs = FIRST_RETRY_MS;
       this.inflight = false;
-      ws.send(JSON.stringify({ t: "hello", device: this.o.log.device, after: this.state.cursor }));
+      this.send(ws, { t: "hello", device: this.o.log.device, after: this.state.cursor });
       this.heard();
       this.setStatus({ state: "online" });
       this.flush();
     });
-    ws.on("ping", () => this.heard());
+    ws.on("ping", () => {
+      this.heard();
+    });
     ws.on("message", (raw) => {
       this.heard();
-      let msg: HubMessage;
-      try {
-        msg = JSON.parse(raw.toString()) as HubMessage;
-      } catch {
-        return this.o.onProblem?.("hub sent something that isn't JSON");
-      }
-      this.receive(msg);
+      const msg = parseHubMessage(text(raw));
+      if (msg) this.receive(msg);
+      else this.o.onProblem?.("hub sent something that isn't a message");
     });
-    ws.on("close", () => this.retry(ws));
-    ws.on("error", () => this.retry(ws)); // close follows; offline is normal, not a problem
+    ws.on("close", () => {
+      this.retry(ws);
+    });
+    ws.on("error", () => {
+      this.retry(ws); // close follows; offline is normal, not a problem
+    });
   }
 
   /** Close the current socket without it reporting back. */
@@ -156,7 +176,7 @@ export class SyncClient {
     this.ws = null;
     if (!ws) return;
     ws.removeAllListeners();
-    ws.on("error", () => {}); // terminating mid-handshake emits one
+    ws.on("error", () => undefined); // terminating mid-handshake emits one
     ws.terminate();
   }
 
@@ -171,37 +191,46 @@ export class SyncClient {
       this.retryTimer = null;
       this.connect();
     }, this.retryMs);
-    this.retryMs = Math.min(MAX_RETRY, this.retryMs * 2);
+    this.retryMs = Math.min(MAX_RETRY_MS, this.retryMs * 2);
   }
 
   private heard(): void {
     this.status.lastSync = new Date().toISOString();
     if (this.silenceTimer) clearTimeout(this.silenceTimer);
     const ws = this.ws;
-    this.silenceTimer = setTimeout(() => ws?.terminate(), SILENCE);
+    this.silenceTimer = setTimeout(() => ws?.terminate(), SILENCE_MS);
   }
 
   // ---- messages ----
 
-  private receive(msg: HubMessage): void {
-    if (msg.t === "events") {
-      this.incoming = this.incoming.then(() => this.take(msg.events, msg.seq)).catch((e: Error) => this.o.onProblem?.(e.message));
-    } else if (msg.t === "ack") {
-      const done = new Set(msg.ids);
-      this.state.pending = this.state.pending.filter((id) => !done.has(id));
-      this.saveState();
-      this.inflight = false;
-      this.setStatus({});
-      this.flush();
-    } else if (msg.t === "error") {
-      this.o.onProblem?.(`hub: ${msg.message}`);
+  private receive(msg: HubMessage<Ev>): void {
+    switch (msg.t) {
+      case "events":
+        this.incoming = this.incoming
+          .then(() => this.take(msg.events, msg.seq))
+          .catch((e: unknown) => this.o.onProblem?.(errorText(e)));
+        return;
+      case "ack": {
+        const done = new Set(msg.ids);
+        this.state.pending = this.state.pending.filter((id) => !done.has(id));
+        this.saveState();
+        this.inflight = false;
+        this.setStatus({});
+        this.flush();
+        return;
+      }
+      case "error":
+        this.o.onProblem?.(`hub: ${msg.message}`);
+        return;
     }
   }
 
   private async take(evs: Ev[], seq: number): Promise<void> {
     const fresh = evs.filter((e) => !this.o.log.timeline.has(e.id));
-    // Fetch screenshots first, so an entry never shows up with its image missing.
-    await Promise.all(fresh.flatMap(attachmentsOf).map((a) => this.download(a)));
+    // Fetch screenshots first, so an entry never shows up with its image missing. A failed
+    // download is reported, and the entry still comes through.
+    const downloads = fresh.flatMap(attachmentsOf).map((a) => downloadAsset(this.http, this.o.log.assetsDir, a));
+    for (const r of await Promise.allSettled(downloads)) if (r.status === "rejected") this.o.onProblem?.(`asset ${errorText(r.reason)}`);
     this.o.log.ingest(fresh);
     this.state.cursor = Math.max(this.state.cursor, seq);
     this.saveState();
@@ -211,54 +240,20 @@ export class SyncClient {
   /** Send the next batch of this device's unconfirmed events (one batch in flight at a time). */
   private flush(): void {
     const ws = this.ws;
-    if (!ws || ws.readyState !== WebSocket.OPEN || this.inflight || !this.state.pending.length) return;
-    const evs = this.state.pending
-      .slice(0, PUSH_CHUNK)
-      .map((id) => this.o.log.timeline.get(id))
-      .filter((e): e is Ev => !!e);
-    if (!evs.length) {
+    if (ws?.readyState !== WebSocket.OPEN || this.inflight || !this.state.pending.length) return;
+    const events = this.state.pending.slice(0, PUSH_CHUNK).flatMap((id) => this.o.log.timeline.get(id) ?? []);
+    if (!events.length) {
       this.state.pending = this.state.pending.slice(PUSH_CHUNK); // ids we no longer hold
       this.saveState();
-      return this.flush();
+      this.flush();
+      return;
     }
     this.inflight = true;
-    void Promise.all(evs.flatMap(attachmentsOf).map((a) => this.upload(a)))
-      .catch((e: Error) => this.o.onProblem?.(`asset upload: ${e.message}`))
+    void Promise.all(events.flatMap(attachmentsOf).map((a) => uploadAsset(this.http, this.o.log.assetsDir, a)))
+      .catch((e: unknown) => this.o.onProblem?.(`asset upload: ${errorText(e)}`))
       .then(() => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "push", events: evs }));
+        if (ws.readyState === WebSocket.OPEN) this.send(ws, { t: "push", events });
         else this.inflight = false;
       });
   }
-
-  // ---- assets ----
-
-  private async upload(a: Attachment): Promise<void> {
-    const name = `${a.sha}.${a.ext}`;
-    const path = join(this.o.log.assetsDir, name);
-    if (!existsSync(path)) return;
-    const head = await fetch(`${this.http}/assets/${name}`, { method: "HEAD" });
-    if (head.ok) return;
-    const res = await fetch(`${this.http}/assets/${name}`, { method: "PUT", body: readFileSync(path) });
-    if (!res.ok) throw new Error(`${name}: ${res.status}`);
-  }
-
-  private async download(a: Attachment): Promise<void> {
-    const name = `${a.sha}.${a.ext}`;
-    const path = join(this.o.log.assetsDir, name);
-    if (existsSync(path)) return;
-    try {
-      const res = await fetch(`${this.http}/assets/${name}`);
-      if (!res.ok) throw new Error(`${res.status}`);
-      const bytes = Buffer.from(await res.arrayBuffer());
-      if (createHash("sha256").update(bytes).digest("hex") !== a.sha) throw new Error("hash mismatch");
-      writeFileSync(`${path}.tmp`, bytes);
-      renameSync(`${path}.tmp`, path);
-    } catch (e) {
-      this.o.onProblem?.(`asset ${name}: ${(e as Error).message}`); // the entry still comes through
-    }
-  }
-}
-
-function attachmentsOf(e: Ev): Attachment[] {
-  return e.type === "create" ? (e.data.attachments ?? []) : [];
 }

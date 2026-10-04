@@ -26,7 +26,7 @@ async function until(pred: () => boolean, what: string): Promise<void> {
 
 async function setup() {
   const hubDir = tmp();
-  const hub: Hub = await createHub({ dir: hubDir, port: 0, host: "127.0.0.1", log: () => {} });
+  const hub: Hub = await createHub({ dir: hubDir, port: 0, host: "127.0.0.1", log: () => undefined });
   cleanup.push(() => hub.close());
   const url = `ws://127.0.0.1:${hub.port}/sync`;
   const device = (name: string, dir = tmp()) => {
@@ -74,7 +74,8 @@ describe("sync", () => {
     await new Promise((r) => setTimeout(r, 5));
     phone.log.append([{ type: "edit", data: { entry: "x", text: "phone, later" } }]);
     await until(() => phone.sync.status.pending === 0, "the phone's edit to reach the hub");
-    expect(JSON.parse(readFileSync(join(laptop.dir, "sync.json"), "utf8")).pending.length).toBe(1);
+    const waiting = JSON.parse(readFileSync(join(laptop.dir, "sync.json"), "utf8")) as { pending: string[] };
+    expect(waiting.pending.length).toBe(1);
 
     laptop.sync.start();
     await until(() => laptop.log.model.get("x")?.text === "phone, later" && phone.log.events.length === 3, "convergence");
@@ -93,7 +94,7 @@ describe("sync", () => {
     laptop.log.append([{ type: "create", data: { entry: "s", text: "", attachments: [{ kind: "image", sha, ext: "png" }] } }]);
     laptop.sync.start();
     phone.sync.start();
-    await until(() => !!phone.log.model.get("s"), "the capture to arrive");
+    await until(() => Boolean(phone.log.model.get("s")), "the capture to arrive");
     expect(existsSync(join(hubDir, "assets", `${sha}.png`))).toBe(true);
     expect(readFileSync(join(phone.log.assetsDir, `${sha}.png`)).equals(bytes)).toBe(true);
   });

@@ -15,7 +15,7 @@
   import { Kbd } from "$lib/components/ui/kbd";
   import { cn } from "$lib/utils";
 
-  let { keys, class: className = "" }: { keys: string; class?: string } = $props();
+  const { keys, class: className = "" }: { keys: string; class?: string } = $props();
 
   const ICONS: Record<string, Component> = {
     "⌘": Command,

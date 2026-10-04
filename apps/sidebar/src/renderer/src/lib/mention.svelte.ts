@@ -1,0 +1,104 @@
+// # in the entry box: pick threads to file into, inline. "#" (not "# ", a heading) opens a
+// picker on the text after it. Picking adds the thread as a destination and removes the
+// "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance.
+import type { EditorView } from "@codemirror/view";
+import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
+import { exactMatch, fuzzyRank } from "$shared/fuzzy";
+import * as act from "./actions";
+import { addDest, compose, toggleDest } from "./compose.svelte";
+import { listStep } from "./keys";
+import { store } from "./store.svelte";
+import { track } from "./track";
+import { ui } from "./ui.svelte";
+import { view } from "./view.svelte";
+
+export type MentionItem =
+  | { kind: "thread"; entry: Entry; added: boolean }
+  | { kind: "create"; name: string }
+  | { kind: "stance"; value: Stance; current: boolean };
+
+/** No query: threads you've already added come first, newest first, so "# ↵" takes the last one
+ *  back; then recent threads, then by activity. */
+function addedFirst(pool: Entry[], added: Id[]): Entry[] {
+  const mine = [...added]
+    .reverse()
+    .map((id) => pool.find((t) => t.id === id))
+    .filter((t): t is Entry => !!t);
+  return [...mine, ...pool.filter((t) => !added.includes(t.id))];
+}
+
+function itemsFor(query: string): MentionItem[] {
+  // Never offer the thread you're in: the entry goes there anyway.
+  const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
+  const q = query.trim();
+  const added = compose.extra;
+  const ranked = q ? fuzzyRank(q, pool, titleOf) : addedFirst(pool, added);
+  const out: MentionItem[] = ranked.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
+  const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
+  // "#3": stance for this entry, offered first.
+  if (stance) out.unshift({ kind: "stance", value: stance, current: compose.stance === stance });
+  else if (q && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
+  return out;
+}
+
+class Mention {
+  /** The "#query" before the cursor while the picker is open. */
+  at = $state<{ from: number; to: number; query: string } | null>(null);
+  sel = $state(0);
+  items = $derived.by((): MentionItem[] => {
+    track(store.rev);
+    return this.at ? itemsFor(this.at.query) : [];
+  });
+}
+
+export const mention = new Mention();
+
+let dismissed = -1; // Esc closes the picker for that "#" until the text changes
+
+/** The composer's text or cursor moved: open, follow or close the picker. */
+export function watchMention(editor: EditorView): void {
+  const { head } = editor.state.selection.main;
+  const line = editor.state.doc.lineAt(head);
+  const query = /(^|\s)#([^\s#]*)$/.exec(line.text.slice(0, head - line.from))?.[2];
+  if (query === undefined || !editor.hasFocus) {
+    mention.at = null;
+    if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
+    return;
+  }
+  const from = head - query.length - 1;
+  if (from === dismissed) return;
+  dismissed = -1;
+  if (mention.at?.from !== from) mention.sel = 0;
+  mention.at = { from, to: head, query };
+}
+
+export async function acceptMention(item: MentionItem | undefined): Promise<void> {
+  const at = mention.at;
+  const editor = ui.composer;
+  if (!at || !item || !editor) return;
+  editor.dispatch({ changes: { from: at.from, to: at.to, insert: "" } });
+  mention.at = null;
+  if (item.kind === "stance") compose.stance = item.current ? null : item.value;
+  else if (item.kind === "create") addDest(await act.newThread(item.name));
+  else toggleDest(item.entry.id);
+}
+
+const isPick = (e: KeyboardEvent): boolean => (e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey;
+
+/** The picker's keys, ahead of vim and CodeMirror while it's open. True if it took the key. */
+export function mentionKey(e: KeyboardEvent): boolean {
+  const at = mention.at;
+  if (!at || e.metaKey || e.altKey) return false;
+  const n = mention.items.length;
+  const step = listStep(e);
+  if (step) {
+    if (n) mention.sel = (mention.sel + step + n) % n;
+  } else if (isPick(e)) {
+    if (!n) return false;
+    void acceptMention(mention.items[mention.sel]);
+  } else if (e.key === "Escape" && !e.shiftKey) {
+    dismissed = at.from;
+    mention.at = null;
+  } else return false;
+  return true;
+}
