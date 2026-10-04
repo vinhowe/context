@@ -5,7 +5,7 @@
 set -e
 REMOTE=photon
 ROOT=/home/user/dev/note-agent
-rsync -az --exclude node_modules --exclude out --exclude native/build \
+rsync -az --delete --exclude node_modules --exclude out --exclude native/build \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/cdp.ts \
   server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
