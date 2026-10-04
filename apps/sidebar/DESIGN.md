@@ -138,6 +138,8 @@ The original brief asked for:
   the commit points at it. Nothing about the entry is special; editing it edits the aim. What
   actually happened is derived, never declared: *wrote* is what you wrote in the thread that day,
   and *Also* lists threads that got real time (10m+) without being planned, so `x` can log them.
+  `X` (`:done <words>`) marks done and writes what happened into the thread in one step, so it
+  becomes that day's *wrote*.
 - **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
   aims, what you wrote, Also, where unsettled things moved to); a future day is for planning
   ahead. The keys act on the day you're looking at.

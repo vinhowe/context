@@ -36,6 +36,7 @@
         [["[", "]"], "the day before / after"],
         [["c"], "commit to the day (45m 15:00 what done means)"],
         [["x"], "done that day / not done"],
+        [["X", ":done"], "done, saying what happened (written in the thread)"],
         [["dd"], "in the day: off the plan, not that day, skip"],
         [[">"], "put off until a day (> fri waiting on Sam)"],
         [[":commit", ":defer"], "the same, typed"],

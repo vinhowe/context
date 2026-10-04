@@ -107,7 +107,7 @@ S("Esc, go blog, Space No thread", k("Escape"), k("Space"), t("blog"), k("Enter"
 S("Enter on No thread", k("Control+a"), k("Backspace"), k("Enter"));
 S("- back to blog", k("-"));
 S(":rename", cmd("rename Blog renamed"));
-S(":done", cmd("done"));
+S(":finish", cmd("finish"));
 S(":open", cmd("open"));
 S(":letgo", cmd("letgo"));
 S(":open again", cmd("open"));

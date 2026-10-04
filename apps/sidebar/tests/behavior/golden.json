@@ -1291,15 +1291,17 @@
  },
  {
   "i": 101,
-  "label": ":done",
+  "label": ":finish",
   "scroll": "0",
-  "text": "Blog renamed\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n5\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nNot a command: done\n2 in no thread\npinned\n?",
+  "text": "Blog renamed\nfinished\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n5\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nFinished\n2 in no thread\npinned\n?",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
-  "calls": [],
-  "dom": "d4e5db6dc39d"
+  "calls": [
+   "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"blog\",\"outcome\":\"done\"}}]"
+  ],
+  "dom": "3d58cffd4483"
  },
  {
   "i": 102,
@@ -1547,11 +1549,11 @@
   "i": 122,
   "label": ":help",
   "scroll": "0,0",
-  "text": "Fresh\n0\nBrand new\nJob apps\nkid\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nFresh\nstance 3\nHELP\nusage: :width <px ≥ 240>\n2 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
+  "text": "Fresh\n0\nBrand new\nJob apps\nkid\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nFresh\nstance 3\nHELP\nusage: :width <px ≥ 240>\n2 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "d5a4e1e255e8"
+  "dom": "21c69441ece2"
  },
  {
   "i": 123,
@@ -1769,11 +1771,11 @@
   "i": 141,
   "label": "? help",
   "scroll": "0,0",
-  "text": "Brand new\n0\nJob apps\nkid\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nBrand new\nstance 3\nHELP\nAlready at Today\n2 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
+  "text": "Brand new\n0\nJob apps\nkid\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nBrand new\nstance 3\nHELP\nAlready at Today\n2 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "4c5800637cf6"
+  "dom": "7ab1b65e89b6"
  },
  {
   "i": 142,
@@ -2037,11 +2039,11 @@
   "i": 165,
   "label": "help button",
   "scroll": "0,0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nHELP\n1 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
+  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nHELP\n1 in no thread\npinned\n?\nANYWHERE\nSpace\nwrite (entry box, from anywhere)\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\npin / unpin\nP\nH\nhide / bring back (⌥Space also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n#1\n#5\nstance for the new entry (↵)\n#\nfile into another thread (pick, ↵)\nT\nfind any thread to file into\nWINDOW\n:pin\n:unpin\n:side left|right\n:width 300\n? or Esc to close",
   "focus": "button",
   "selected": [],
   "calls": [],
-  "dom": "e52e699b1c26"
+  "dom": "b1dd1213fb27"
  },
  {
   "i": 166,
@@ -3139,5 +3141,75 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
   "dom": "73063f94c9a5"
+ },
+ {
+  "i": 253,
+  "label": "X on a plan row: the line on done",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nThreads\nkid\n0\n14m\nEmpty\ngo in to write\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\n:\ndone ",
+  "focus": "div in cm",
+  "input": "done ",
+  "selected": [
+   "<id5>"
+  ],
+  "calls": [],
+  "dom": "dc7382ef55a0"
+ },
+ {
+  "i": 254,
+  "label": "what happened: done, and it's what was written",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n3 of 5 done\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ngot two sections, intro still weak\n+1\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nThreads\nkid\n0\n14m\nEmpty\ngo in to write\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\nAX off\n2\npinned\n?",
+  "focus": "div",
+  "selected": [
+   "<id5>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"got two sections, intro still weak\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id5>\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
+  ],
+  "dom": "39e321eebbe5"
+ },
+ {
+  "i": 255,
+  "label": "u: neither",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nThreads\nkid\n0\n14m\nEmpty\ngo in to write\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nNORMAL\nUndid done\nAX off\n2\npinned\n?",
+  "focus": "div",
+  "selected": [
+   "<id5>"
+  ],
+  "calls": [
+   "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":null}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id11>\"}}]"
+  ],
+  "dom": "1f8e1c896a34"
+ },
+ {
+  "i": 256,
+  "label": ":done in a thread, with words",
+  "scroll": "0",
+  "text": "kid\ndone today\n1\nin\nBlog renamed\n_\nFresh\nNewthing\nRecipes\nBrand new\nTODAY\n09:00\nFocused for 24s, then\nno thread\nFocused now\n\nasked about the lease\n\n09:14\nWrite an entry…\n\nkid\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\npinned\n?",
+  "focus": "div",
+  "selected": [
+   "<id12>"
+  ],
+  "calls": [
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id3>\"}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id12>\",\"text\":\"asked about the lease\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id12>\",\"thread\":\"<id3>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
+  ],
+  "dom": "c0a700f5cf67"
+ },
+ {
+  "i": 257,
+  "label": "q: on the plan, done, with what happened",
+  "scroll": "0",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nkid\nFresh\nNewthing\nRecipes\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nThreads\nBrand new\n1\n14m\n1 waiting for later days\nWrite an entry…\n\nno thread\nNORMAL\nLeft kid,\n-\nto go back\nAX off\n2\npinned\n?",
+  "focus": "div",
+  "selected": [
+   "groc"
+  ],
+  "calls": [
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
+  ],
+  "dom": "d48d5b6a341f"
  }
 ]

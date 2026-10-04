@@ -51,3 +51,10 @@ S("Esc: normal mode, still open", k("Escape"));
 S("b cw: change a word of the aim", k("b", "c", "w"), t("parts"));
 S("Enter from insert: run", k("Enter"));
 S("c, Esc, Enter from normal: run as is", k("c", "Escape", "Enter"));
+
+// ---- Saying what happened
+S("X on a plan row: the line on done", row("Fresh"), k("X"));
+S("what happened: done, and it's what was written", t("got two sections, intro still weak"), k("Enter"));
+S("u: neither", k("u"));
+S(":done in a thread, with words", k("Space"), t("kid"), k("Enter"), cmd("done asked about the lease"));
+S("q: on the plan, done, with what happened", k("q"));

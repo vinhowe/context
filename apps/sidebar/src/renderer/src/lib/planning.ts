@@ -29,20 +29,38 @@ export function commit(entry: Id, args: CommitArgs, day = today()): Promise<stri
   return perform("commit", [...drafts, commitDraft(entry, day, args, aim), ...stopWaiting(entry, day)]);
 }
 
-/** x: done that day, or not done any more. Something not on that day's plan is put on it and
- *  done in one step: that's logging what you did. */
+/** On the day's plan if it isn't yet, so it can be marked: marking something not planned is
+ *  logging what you did. */
+const onThePlan = (entry: Id, day: string): Draft[] =>
+  store.model.plans.item(day, entry)?.choice === "in" ? [] : [commitDraft(entry, day), ...stopWaiting(entry, day)];
+
+/** x: done that day, or not done any more. */
 export async function toggleDone(entry: Id, day = today()): Promise<"done" | "not done"> {
   const item = store.model.plans.item(day, entry);
-  const planned = item?.choice === "in";
-  if (planned && item.outcome === "done") {
+  if (item?.choice === "in" && item.outcome === "done") {
     await perform("not done", [{ type: "mark", data: { entry, day, outcome: null } }]);
     return "not done";
   }
-  await perform("done", [
-    ...(planned ? [] : [commitDraft(entry, day), ...stopWaiting(entry, day)]),
+  await perform("done", [...onThePlan(entry, day), { type: "mark", data: { entry, day, outcome: "done" } }]);
+  return "done";
+}
+
+/** X / :done: done that day (never a toggle), with what happened written into it as an entry,
+ *  so it's the day's "wrote" line and part of the thread like anything else written there. */
+export function doneWith(entry: Id, words: string, day = today()): Promise<string[]> {
+  const text = words.trim();
+  const note = newId();
+  const written: Draft[] = text
+    ? [
+        { type: "create", data: { entry: note, text } },
+        { type: "file", data: { entry: note, thread: entry } },
+      ]
+    : [];
+  return perform("done", [
+    ...written,
+    ...onThePlan(entry, day),
     { type: "mark", data: { entry, day, outcome: "done" } },
   ]);
-  return "done";
 }
 
 /** dd on a day's plan: off it. */

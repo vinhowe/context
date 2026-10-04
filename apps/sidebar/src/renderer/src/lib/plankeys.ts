@@ -88,16 +88,37 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
  *  a row that isn't planned (Also, Threads), that's logging what you did. */
 export async function toggleDoneSelected(): Promise<void> {
   const entry = selectedEntry();
-  if (!entry) return;
-  const day = carriedRow()?.day ?? keyDay();
-  if (day > view.today) {
-    flash("That day hasn't come yet: [[c]] plans it", "warn");
-    return;
-  }
+  const day = markDay();
+  if (!entry || !day) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));
-  const when = day === view.today ? "" : ` (${dayName(day, view.today)})`;
-  flash(`${res === "done" ? "Done" : "Not done"}${when}, u to undo`);
+  flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
 }
+
+/** X: the command line on `done `, to say what happened. */
+export function startDone(): void {
+  const entry = selectedEntry();
+  if (entry) ui.overlay = { kind: "command", text: "done ", entry };
+}
+
+/** :done [what happened]: done that day, with the words written into it (planning.doneWith). */
+export async function doneCommand(arg: string, opened?: Id): Promise<void> {
+  const entry = commandTarget(opened);
+  const day = markDay();
+  if (!entry || !day) return;
+  await keepSelected(() => plan.doneWith(entry, arg, day));
+  flash(`Done${dayWord(day)}, u to undo`);
+}
+
+/** The day x and :done mark: a carried row's own day, else the day on screen. None, with a word
+ *  why, for a day that hasn't come. */
+function markDay(): string | undefined {
+  const day = carriedRow()?.day ?? keyDay();
+  if (day <= view.today) return day;
+  flash("That day hasn't come yet: [[c]] plans it", "warn");
+  return undefined;
+}
+
+const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName(day, view.today)})`);
 
 /** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
  *  spent, so there's nothing to take back. */

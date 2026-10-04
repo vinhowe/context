@@ -275,9 +275,16 @@ describe("undo", () => {
         { type: "focus", data: { thread: "t" } },
       ]);
     // `x` on something not planned: on the plan and done, in one step.
+    // (X: with what happened written into it first.)
     const logDone = fc
-      .tuple(id, day, fc.boolean())
-      .map(([entry, d, early]): Draft[] => [
+      .tuple(id, day, fc.boolean(), fc.boolean())
+      .map(([entry, d, early, said]): Draft[] => [
+        ...(said
+          ? [
+              { type: "create", data: { entry: "w", text: "what happened" } } as Draft,
+              { type: "file", data: { entry: "w", thread: entry } } as Draft,
+            ]
+          : []),
         { type: "commit", data: { entry, day: d } },
         ...(early ? [{ type: "schedule", data: { entry, opens: null } } as Draft] : []),
         { type: "mark", data: { entry, day: d, outcome: "done" } },

@@ -16,7 +16,7 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
-import { removeSelected, startCommit, startDefer, toggleDoneSelected } from "./plankeys";
+import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { alternate, back, goUp, leave, recordFocus, shiftDay, toggleTracking } from "./view.svelte";
 
@@ -77,6 +77,7 @@ const BINDINGS: Bindings = {
   "0": () => setSelectedStance(null),
   c: startCommit,
   x: () => void toggleDoneSelected(),
+  X: startDone,
   ">": startDefer,
   "[": () => shiftDay(-1),
   "]": () => shiftDay(1),

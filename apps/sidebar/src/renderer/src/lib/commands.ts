@@ -5,7 +5,7 @@ import { exactMatch } from "$shared/fuzzy";
 import * as act from "./actions";
 import { capture } from "./changes";
 import { openSwitcher } from "./pickers";
-import { commitCommand, deferCommand } from "./plankeys";
+import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { flash, setLayout, ui } from "./ui.svelte";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
@@ -110,6 +110,7 @@ const COMMANDS: Command[] = [
   { names: ["capture"], run: () => capture() },
   { names: ["commit"], run: (arg, _name, entry) => commitCommand(arg, entry) },
   { names: ["defer"], run: (arg, _name, entry) => deferCommand(arg, entry) },
+  { names: ["done"], run: (arg, _name, entry) => doneCommand(arg, entry) },
   {
     names: ["help", "h"],
     run: () => {

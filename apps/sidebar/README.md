@@ -94,6 +94,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `[` / `]` | at Today: the day before / after (a day gone by shows what it held; `q` comes back) |
 | `c` | commit the selected row to the day on screen (in a thread: today): opens `:commit` to edit, with what's committed now; a limit, a time, then what done means that day, all optional (`:commit 45m 15:00 outline the first three sections`; the words are written in it as an entry, the aim). Not on a day gone by. |
 | `x` | done that day / not done (on a row carried over: done on the day it was for). Not on the plan (Also, Threads): put on it, done; that logs what you did. |
+| `X` | done, saying what happened: opens `:done ` for the row; the words are written into the thread as an entry, so they're that day's "wrote" line |
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
 | `dd` in Today | on the plan: off it; suggested: not that day; carried over: skipped; Also is time you spent, so it stays |
 | `j` `k` `gg` `G` | move |
@@ -111,7 +112,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance |
-| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:pin`, `:side`, `:width` |
+| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:side`, `:width` |
 
 ### Editing (CodeMirror + vim)
 
