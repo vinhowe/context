@@ -1,9 +1,9 @@
 // More of the script, after mention.ts (drive.ts loads this last): Today's threads. Recent, by
-// attention, each row with a dot for each area it's in; By area, by structure: an area's fold
+// attention, each row naming the areas it's in (two at most, the biggest first); By area, by structure: an area's fold
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
-// in both. Then a dot's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five. New steps go at the end of this file; how actions are written is in script.ts.
+// in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
+// five, and a thread in four areas. New steps go at the end of this file; how actions are written is in script.ts.
 import { emit, k, remote, rowBelow, S, scrollFor } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
@@ -53,9 +53,9 @@ S(
   emit("store:events", world),
 );
 
-// ---- Recent: a thread in two areas shows two dots
+// ---- Recent: a thread in two areas names both
 S(
-  "another device: a receipt written in Receipts; into Recent, a dot each for Home and Work",
+  "another device: a receipt written in Receipts; into Recent, naming Home and Work",
   remote("A90", "create", "2026-10-03T14:50:00.000Z", { entry: "plmb", text: "plumber's receipt" }),
   remote("A91", "file", "2026-10-03T14:50:00.000Z", { entry: "plmb", thread: "rcpt" }),
 );
@@ -91,10 +91,14 @@ S("↵ on it: open again", k("Enter"));
 S("zR: every fold at Today open; zM: all closed", k("z", "R"));
 S("zM", k("z", "M"));
 
-// ---- A dot's click: into its area
-S("clicking Receipts' Work dot: into Work", ...scrollFor(`document.querySelector("button[aria-label='Into Work']")`), {
-  click: "button[aria-label='Into Work']",
-});
+// ---- An area's name, clicked: into it
+S(
+  "clicking Work on Receipts' row: into Work",
+  ...scrollFor(`document.querySelector("button[aria-label='Into Work']")`),
+  {
+    click: "button[aria-label='Into Work']",
+  },
+);
 
 /** The clock `n` weeks on, a week at a time (one jump much past three weeks falls short). */
 const weeks = (n: number) => Array.from({ length: n }, () => ({ clock: 7 * 24 * 60 * 60_000 }));
@@ -102,3 +106,10 @@ const weeks = (n: number) => Array.from({ length: n }, () => ({ clock: 7 * 24 * 
 // ---- Ten weeks on: nothing in the last week, so Recent keeps the five most recently active, and
 // every area is quiet.
 S("q, and ten weeks later: Recent topped up to five, every area quiet", k("q"), ...weeks(10));
+
+// ---- A thread in four areas: the two biggest named, and how many more
+const busy = Date.parse("2026-12-11T16:00:00.000Z");
+S(
+  "another device: Errands, in Home, Work, Old hobby and Reading; in Recent: Home, Work +2",
+  emit("store:events", [...thread(busy, "errd", "Errands", "hobb", "read", "work", "home")]),
+);

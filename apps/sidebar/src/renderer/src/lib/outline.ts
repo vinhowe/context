@@ -97,8 +97,8 @@ export interface Row {
   section: Section | null;
   /** An open fold showing only its newest entries: how many earlier ones it leaves out. */
   earlier?: number;
-  /** On a Recent row, the areas it's inside, as dots. */
-  dots?: readonly Id[];
+  /** On a Recent row, the areas it's inside, named. */
+  inAreas?: readonly Id[];
   /** In By area, the other threads it's in (it shows under each of them too). */
   mirror?: readonly Id[];
 }
@@ -191,9 +191,9 @@ class Rows {
     }
   }
 
-  /** Where it sits: Recent's dots, and By area's mirrors. */
-  private marks(e: Entry, context: Id | null): Pick<Row, "dots" | "mirror"> {
-    if (this.section === "recent" && !context) return { dots: this.areas?.areasOf(e.id) ?? [] };
+  /** Where it sits: Recent's areas, and By area's mirrors. */
+  private marks(e: Entry, context: Id | null): Pick<Row, "inAreas" | "mirror"> {
+    if (this.section === "recent" && !context) return { inAreas: this.areas?.areasOf(e.id) ?? [] };
     const mirror = this.byArea?.parents(e.id).filter((p) => p !== context) ?? [];
     return mirror.length ? { mirror } : {};
   }

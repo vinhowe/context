@@ -187,7 +187,7 @@
       plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
-      dots={row.dots}
+      inAreas={row.inAreas}
       mirror={row.mirror}
       today={view.today}
       selected={row.key === outline.selLine?.key}

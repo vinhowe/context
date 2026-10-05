@@ -11,7 +11,6 @@ import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { areasIn } from "./areas";
-import { areaTones } from "./dot";
 import { pinGroups, stripPins } from "./pinview";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
@@ -100,7 +99,6 @@ class View {
     return areasIn(store.model, this.today);
   });
   /** Each area's dot color (dot.ts), by the order the areas were made. */
-  tones = $derived(areaTones(this.areas.tops));
   /** That day's sections (an entry shows in one at most), and how many threads and entries are
    *  left out because they're waiting for a later day. */
   top = $derived.by(() => {

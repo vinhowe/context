@@ -18,7 +18,8 @@ export interface Areas {
   parents(id: Id): readonly Id[];
   /** The live, unfinished threads filed in a thread, the most recent activity within them first. */
   inside(id: Id): readonly Entry[];
-  /** The areas a thread sits inside, directly or not (an area itself: only through a loop). */
+  /** The areas a thread sits inside, directly or not (an area itself: only through a loop), the
+   *  biggest first. */
   areasOf(id: Id): readonly Id[];
   /** The latest activity in a thread or anywhere inside it. */
   within(id: Id): string;
@@ -59,11 +60,13 @@ function topsOf(ids: readonly Id[], down: (id: Id) => readonly Id[], up: (id: Id
   return [...roots, ...loops];
 }
 
-/** The areas each thread sits inside. */
+/** The areas each thread sits inside, the biggest (the most threads inside it) first. */
 function areasBy(tops: readonly Id[], down: (id: Id) => readonly Id[]): Map<Id, Id[]> {
   const out = new Map<Id, Id[]>();
-  for (const top of tops)
-    for (const id of reach([top], down)) if (id !== top) out.set(id, [...(out.get(id) ?? NONE), top]);
+  const reached = tops.map((top) => ({ top, inside: reach([top], down) }));
+  reached.sort((a, b) => b.inside.size - a.inside.size);
+  for (const { top, inside } of reached)
+    for (const id of inside) if (id !== top) out.set(id, [...(out.get(id) ?? NONE), top]);
   return out;
 }
 

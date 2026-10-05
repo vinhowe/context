@@ -96,6 +96,14 @@ describe("areas", () => {
     expect([...a.areasOf("L3")].sort()).toEqual(["L1", "L2"]);
   });
 
+  it("a thread's areas are named biggest first: the one with the most threads inside it", () => {
+    const m = new Model();
+    daysAgo(10);
+    apply(m, ...threads("small", "big", "x", "y", "z"), file("x", "big"), file("y", "big"));
+    apply(m, file("z", "small"), file("z", "big"));
+    expect(areasIn(m, SAT).areasOf("z")).toEqual(["big", "small"]);
+  });
+
   it("go newest first by what's inside them; folds hold threads only", () => {
     const a = areasIn(world(), SAT);
     expect(idsOf(a.tops).slice(0, 2).sort()).toEqual(["A", "B"]); // Y, inside both, was just focused
@@ -121,12 +129,12 @@ describe("Today's threads", () => {
     const recent = rows.filter((r) => r.section === "recent");
     expect(recent.length).toBe(RECENT_MIN);
     expect(recent[0]?.entry.id).toBe("Y");
-    expect([...(recent[0]?.dots ?? [])].sort()).toEqual(["A", "B"]);
+    expect([...(recent[0]?.inAreas ?? [])].sort()).toEqual(["A", "B"]);
     const areas = rows.filter((r) => r.section === "areas");
     expect(areas.map((r) => r.entry.id).sort()).toEqual(["A", "B", "G", "L1", "L2"]);
     expect(recent.map((r) => r.key)).toContain("/L2");
     expect(areas.map((r) => r.key)).toContain("areas/L2");
-    expect(rows.some((r) => r.dots && r.section === "areas")).toBe(false);
+    expect(rows.some((r) => r.inAreas && r.section === "areas")).toBe(false);
   });
 
   it("an area's fold holds its threads, one in two places says where else; quiet areas sit behind a line", () => {

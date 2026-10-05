@@ -132,7 +132,7 @@ export const AREAS = {
     "click.pin-thread": "a pin's thread",
     "click.row-thread": "a filtered row's thread",
     "click.visit": "where a visit went next",
-    "click.area-dot": "an area's dot on a thread in Today's Recent: into that area",
+    "click.area-dot": "an area named on a thread in Today’s Recent: into that area",
     "click.quiet": "Today's “N quiet threads” line: open or fold it",
   },
   Automatic: {
