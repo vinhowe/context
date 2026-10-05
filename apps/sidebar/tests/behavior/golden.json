@@ -2143,21 +2143,21 @@
  },
  {
   "i": 175,
-  "label": "q to root, summon composer (navigate)",
+  "label": "q to root, summon: the entry box, to write with no thread",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 1 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\nloose note two, with a link\n\ndraftedit \nno thread\nNORMAL\nLeft kid,\n-\nto go back\nAX off\n2\ndocked\n?",
-  "focus": "div",
+  "text": "Today, Sat Oct 3\n9 threads, 1 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\nloose note two, with a link\n\ndraftedit \nno thread\n#\nthread or stance\nINSERT\nLeft kid,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
   "selected": [
    "e7"
   ],
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "e623c65e72d4"
+  "dom": "149298fef751"
  },
  {
   "i": 176,
-  "label": "o at root, submit with no thread",
+  "label": "write, submit with no thread",
   "scroll": "0",
   "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\nloose note two, with a link\n\n09:00\n\ndrafteditrootless entry\n\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nAdded (no thread)\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",

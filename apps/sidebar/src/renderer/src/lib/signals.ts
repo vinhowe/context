@@ -5,7 +5,7 @@ import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { recordCapture } from "./changes";
 import { editCaption } from "./edit";
-import { hiddenByFilter, outline, selectEntry } from "./selection.svelte";
+import { hiddenByFilter, selectEntry } from "./selection.svelte";
 import { openSwitcher } from "./pickers";
 import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
@@ -13,18 +13,11 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 
-/** Right ⌥ twice. In a thread it means "write": the entry box. At the top (Today) it means
- *  "navigate": normal mode on the outline, j/k across threads; o still writes if you want a
- *  threadless entry. */
+/** Right ⌥ twice: write. The entry box, in insert mode, wherever you are (at Today, an entry in
+ *  no thread): quick capture. */
 function summonComposer(): void {
   if (ui.editing) ui.editor?.commit(); // an in-place edit saves before you move to the box
-  if (view.current) {
-    focusComposer();
-    return;
-  }
-  ui.overlay = null;
-  if (!outline.selRow) outline.selectedKey = outline.rows[0]?.key ?? null;
-  focusRoot();
+  focusComposer();
 }
 
 async function onSummon(t: SummonTarget): Promise<void> {

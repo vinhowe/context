@@ -199,13 +199,13 @@ S(
 );
 S("wait for flash expiry", { wait: 3000 });
 S(
-  "q to root, summon composer (navigate)",
+  "q to root, summon: the entry box, to write with no thread",
   k("Escape"),
   js("document.getElementById('app').firstElementChild.focus()"),
   k("q"),
   emit("win:summon", { kind: "composer" }),
 );
-S("o at root, submit with no thread", k("o"), t("rootless entry"), k("Meta+Enter"));
+S("write, submit with no thread", t("rootless entry"), k("Meta+Enter"));
 S("chip at root while focused", t("x"));
 S("Esc Esc", k("Escape", "Escape"));
 S("summon caption at root", emit("win:summon", { kind: "caption", entry: "e7" }));
