@@ -58,8 +58,8 @@
       <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
     {:else}
       <span
-        class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-0.5 font-medium whitespace-nowrap text-muted-foreground"
-        ><Keys keys="right ⌥⌥" class="h-3.5 bg-background/60" />to write</span
+        class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-px font-medium whitespace-nowrap text-muted-foreground"
+        ><Keys keys="right ⌥⌥" class="h-3.5 rounded-[calc(var(--radius-sm)-1px)] bg-background/60" />to write</span
       >
     {/if}
     {#if outline.applied}
