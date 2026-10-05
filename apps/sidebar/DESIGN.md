@@ -267,11 +267,12 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
-  gets out of the way and comes back when that Space is gone. ⌥Space still brings it up over the
-  fullscreen app.
-- **`H` hides it entirely** and stops window management. ⌥Space brings it back.
-- **Keyboard:** ⌥Space is the one global trigger, and it lands in the entry box. ⇧Esc hands the
-  keyboard back to the app you came from, without the sidebar blinking.
+  gets out of the way and comes back when that Space is gone. Right ⌥ twice still brings it up
+  over the fullscreen app.
+- **`H` hides it entirely** and stops window management. Right ⌥ twice brings it back.
+- **Keyboard:** right ⌥ tapped twice, on its own, is the one global trigger, and it lands in the
+  entry box (shift with right ⌥ is left to Wispr Flow; without Accessibility, it's ⌥Space). ⇧Esc
+  hands the keyboard back to the app you came from, without the sidebar blinking.
 
 ### Vim-first, and text-first without being monospace
 

@@ -1,4 +1,4 @@
-// What main tells the window (⌥Space, the ⌥Tab cycle, giving the keyboard back, window status,
+// What main tells the window (right ⌥ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { tick } from "svelte";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
@@ -13,7 +13,7 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 
-/** ⌥Space. In a thread it means "write": the entry box. At the top (Today) it means
+/** Right ⌥ twice. In a thread it means "write": the entry box. At the top (Today) it means
  *  "navigate": normal mode on the outline, j/k across threads; o still writes if you want a
  *  threadless entry. */
 function summonComposer(): void {
@@ -70,7 +70,7 @@ function onCycle(c: CyclePhase): void {
   }
 }
 
-/** Leaving (⇧Esc, ⌥Space, :q): coming back should land in normal mode. Popups close, an open
+/** Leaving (⇧Esc, right ⌥ twice, :q): coming back should land in normal mode. Popups close, an open
  *  inline editor saves and closes, and the composer keeps its draft but gives up focus. */
 function onYielding(): void {
   if (ui.overlay && ui.overlay.kind !== "cycle") ui.overlay = null;

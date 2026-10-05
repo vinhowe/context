@@ -14,6 +14,7 @@ import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
+import { doubleTaps, TAP_KINDS } from "./taps.js";
 import { SidebarWindow } from "./window.js";
 import { loadNative } from "./wm.js";
 
@@ -62,25 +63,42 @@ function startSync(log: EventLog, sidebar: SidebarWindow): SyncClient | null {
   return sync;
 }
 
-function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
-  // Each counts as used (usage.ts), by its keys as macOS writes them ("Alt+Shift+Tab" is ⌥⇧Tab).
-  const bind = (accel: string, f: Feature, fn: () => void) => {
-    const via = accel.replace("Alt+", "⌥").replace("Shift+", "⇧");
-    const run = () => {
-      usedMain(f, via);
-      fn();
-    };
-    try {
-      if (!globalShortcut.register(accel, run)) console.warn(`[keys] ${accel} is taken`);
-    } catch (e) {
-      console.warn(`[keys] could not register ${accel}:`, e instanceof Error ? e.message : e);
-    }
+/** A global shortcut, counted as used (usage.ts) by its keys as macOS writes them
+ *  ("Alt+Shift+Tab" is ⌥⇧Tab). */
+function bind(accel: string, f: Feature, fn: () => void): void {
+  const via = accel.replace("Alt+", "⌥").replace("Shift+", "⇧");
+  const run = () => {
+    usedMain(f, via);
+    fn();
   };
-  // The one global trigger: write. From anywhere (including the entry box itself) it puts you in
-  // the entry box in insert mode. ⇧Esc is the way back out.
-  bind("Alt+Space", "summon", () => {
+  try {
+    if (!globalShortcut.register(accel, run)) console.warn(`[keys] ${accel} is taken`);
+  } catch (e) {
+    console.warn(`[keys] could not register ${accel}:`, e instanceof Error ? e.message : e);
+  }
+}
+
+/** The one global trigger, write: right ⌥ twice (taps.ts). From anywhere (including the entry box
+ *  itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out. Without the
+ *  native module or Accessibility trust (needed to see keys going to other apps), ⌥Space. */
+function bindSummon(sidebar: SidebarWindow): void {
+  const summon = () => {
     sidebar.summon({ kind: "composer" });
+  };
+  const feed = doubleTaps(() => {
+    usedMain("summon", "right ⌥⌥");
+    summon();
   });
+  const watching = native?.watchTaps((kind, at) => {
+    const tap = TAP_KINDS[kind];
+    if (tap) feed(tap, at);
+  });
+  console.log(`[keys] summon: ${watching ? "right ⌥ twice" : "⌥Space (no native module or no Accessibility)"}`);
+  if (!watching) bind("Alt+Space", "summon", summon);
+}
+
+function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
+  bindSummon(sidebar);
   bind("Alt+Tab", "cycle.step", () => {
     cycle.step(1);
   });

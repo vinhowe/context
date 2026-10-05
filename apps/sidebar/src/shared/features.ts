@@ -26,7 +26,7 @@ export const AREAS = {
     "cycle.step": "⌥Tab ⌥⇧Tab",
     "cycle.switch": "⌥Tab: releasing ⌥ switches",
     "cycle.cancel": "⌥Tab: Esc stays put",
-    summon: "⌥Space",
+    summon: "right ⌥ twice (⌥Space without Accessibility)",
     yield: "⇧Esc, :q",
   },
   Threads: {

@@ -7,8 +7,8 @@ import { writeAtomic } from "./files.js";
 
 export interface Prefs {
   pinned: boolean;
-  /** Put away entirely: not on screen, and other windows get their space back. ⌥Space or ⌥⇧P
-   *  bring it back as it was. */
+  /** Put away entirely: not on screen, and other windows get their space back. Right ⌥ twice or
+   *  ⌥⇧P bring it back as it was. */
   hidden: boolean;
   side: Side;
   width: number;

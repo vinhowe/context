@@ -84,12 +84,12 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 
 | Key | Action |
 |---|---|
-| ⌥Space | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
+| right ⌥ twice | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
 | ⌥Tab | switch thread: hold ⌥, release to go |
 | ⌥S | capture a screen region into the current thread |
 | ⌥P | dock to the screen's side / float (also `:dock`, `:float`) |
-| ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. ⌥Space also brings it back. (In the sidebar: `H` or `:hide`.) |
+| ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. Right ⌥ twice also brings it back. (In the sidebar: `H` or `:hide`.) |
 
 ### In the sidebar
 
