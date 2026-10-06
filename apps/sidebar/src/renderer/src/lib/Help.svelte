@@ -12,12 +12,12 @@
     [
       "Anywhere",
       [
-        [["right ⌥⌥"], "write (entry box, from anywhere): right ⌥ twice"],
+        [["right ⌥"], "write (entry box, from anywhere): right ⌥, tapped on its own"],
         [["⇧Esc"], "back to your app from anywhere"],
         [["⌥⇥"], "switch thread (hold, tap, release)"],
         [["⌥S"], "capture into current thread"],
         [["⌥P"], "dock to the side / float"],
-        [["⌥⇧P", "H"], "hide / bring back (right ⌥⌥ also brings it back)"],
+        [["⌥⇧P", "H"], "hide / bring back (right ⌥ also brings it back)"],
       ],
     ],
     [

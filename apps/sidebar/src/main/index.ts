@@ -14,7 +14,8 @@ import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
-import { doubleTaps, TAP_KINDS } from "./taps.js";
+import { summonStarted } from "./latency.js";
+import { TAP_KINDS, taps } from "./taps.js";
 import { SidebarWindow } from "./window.js";
 import { loadNative } from "./wm.js";
 
@@ -78,22 +79,26 @@ function bind(accel: string, f: Feature, fn: () => void): void {
   }
 }
 
-/** The one global trigger, write: right ⌥ twice (taps.ts). From anywhere (including the entry box
- *  itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out. Without the
- *  native module or Accessibility trust (needed to see keys going to other apps), ⌥Space. */
+/** The one global trigger, write: right ⌥ tapped on its own (taps.ts). From anywhere (including
+ *  the entry box itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out.
+ *  Without the native module or Accessibility trust (needed to see keys going to other apps),
+ *  ⌥Space. */
 function bindSummon(sidebar: SidebarWindow): void {
   const summon = () => {
     sidebar.summon({ kind: "composer" });
   };
-  const feed = doubleTaps(() => {
-    usedMain("summon", "right ⌥⌥");
+  let heard = 0;
+  const feed = taps(() => {
+    usedMain("summon", "right ⌥");
+    summonStarted(heard);
     summon();
   });
-  const watching = native?.watchTaps((kind, at) => {
+  const watching = native?.watchTaps((kind, at, now) => {
     const tap = TAP_KINDS[kind];
+    heard = now - at;
     if (tap) feed(tap, at);
   });
-  console.log(`[keys] summon: ${watching ? "right ⌥ twice" : "⌥Space (no native module or no Accessibility)"}`);
+  console.log(`[keys] summon: ${watching ? "right ⌥" : "⌥Space (no native module or no Accessibility)"}`);
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 

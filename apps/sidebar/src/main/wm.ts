@@ -19,9 +19,10 @@ export interface NativeWM {
   status(): { pinned: boolean; apps: number; tracked: number; pending: number; adjustments: number; trusted: boolean };
   windows(): Record<string, unknown>[];
   drainLog(): string[];
-  /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when (ms);
-   *  whether keys going to other apps can be seen (native/taps.m). */
-  watchTaps(cb: (kind: number, at: number) => void): boolean;
+  /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when it
+   *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
+   *  (native/taps.m). */
+  watchTaps(cb: (kind: number, at: number, now: number) => void): boolean;
 }
 
 /** NSEventModifierFlagOption */

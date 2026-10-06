@@ -1,4 +1,4 @@
-// What main tells the window (right ⌥ twice, the ⌥Tab cycle, giving the keyboard back, window status,
+// What main tells the window (right ⌥, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { tick } from "svelte";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
@@ -13,7 +13,7 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 
-/** Right ⌥ twice: write. The entry box, in insert mode, wherever you are (at Today, an entry in
+/** Right ⌥: write. The entry box, in insert mode, wherever you are (at Today, an entry in
  *  no thread): quick capture. */
 function summonComposer(): void {
   if (ui.editing) ui.editor?.commit(); // an in-place edit saves before you move to the box
@@ -63,7 +63,7 @@ function onCycle(c: CyclePhase): void {
   }
 }
 
-/** Leaving (⇧Esc, right ⌥ twice, :q): coming back should land in normal mode. Popups close, an open
+/** Leaving (⇧Esc, right ⌥, :q): coming back should land in normal mode. Popups close, an open
  *  inline editor saves and closes, and the composer keeps its draft but gives up focus. */
 function onYielding(): void {
   if (ui.overlay && ui.overlay.kind !== "cycle") ui.overlay = null;

@@ -3,6 +3,7 @@
 import { BrowserWindow, nativeTheme, systemPreferences } from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { watchRenderer } from "./diag.js";
+import { summonReached } from "./latency.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
 import { computeLayout, sidebarDisplay, type Layout, type NativeWM } from "./wm.js";
@@ -103,6 +104,9 @@ export class SidebarWindow {
       if (input.type === "keyDown" && this.globalKey(w, input)) event.preventDefault();
     });
     // Floating: it's a drawer, so losing focus puts it away (unless ⌥Tab is showing).
+    w.on("focus", () => {
+      summonReached("window");
+    });
     w.on("blur", () => {
       if (!this.o.prefs.get().pinned && !this.o.holdOpen()) w.hide();
     });
@@ -201,6 +205,7 @@ export class SidebarWindow {
 
   setDomFocus(focused: boolean): void {
     this.domFocused = focused;
+    if (focused) summonReached("page");
   }
 
   summon(target: SummonTarget): void {
@@ -238,7 +243,7 @@ export class SidebarWindow {
   // While the sidebar's display shows a fullscreen app, the sidebar is put away; it comes back when
   // that Space isn't showing any more (the app leaves fullscreen, or you swipe to a desktop). Only
   // the window goes: windows on the desktop keep their places, so nothing shuffles on the way in
-  // or out. Right ⌥ twice (or ⌥Tab) still brings it up over the fullscreen app; ⇧Esc puts it away again.
+  // or out. Right ⌥ (or ⌥Tab) still brings it up over the fullscreen app; ⇧Esc puts it away again.
 
   checkFullscreen(): void {
     if (!this.native) return;

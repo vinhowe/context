@@ -1,6 +1,6 @@
-// Right ⌥ on its own, for the summon shortcut: native/taps.m reports it going down and up, and
-// "something else" for any other key or modifier (never which one); src/main/taps.ts decides what
-// counts as a double tap. NSEvent monitors on the main run loop: the global one sees keys going to
+// Right ⌥ on its own, for the summon shortcut: this reports it going down and up, and "something
+// else" for any other key, modifier or click (never which one); src/main/taps.ts decides what
+// counts as a tap. NSEvent monitors on the main run loop: the global one sees keys going to
 // other apps (with Accessibility trust), the local one keys coming to our own windows.
 #include <node_api.h>
 #import <AppKit/AppKit.h>
@@ -29,12 +29,13 @@ static void callJs(napi_env env, napi_value cb, void *context, void *data) {
   (void)context;
   Tap *t = data;
   if (env && cb) {
-    napi_value argv[2];
+    napi_value argv[3];
     napi_value undefined;
     napi_create_int32(env, t->kind, &argv[0]);
     napi_create_double(env, t->ms, &argv[1]);
+    napi_create_double(env, NSProcessInfo.processInfo.systemUptime * 1000, &argv[2]);
     napi_get_undefined(env, &undefined);
-    napi_call_function(env, undefined, cb, 2, argv, NULL);
+    napi_call_function(env, undefined, cb, 3, argv, NULL);
   }
   free(t);
 }
@@ -47,9 +48,10 @@ static void report(int kind, NSTimeInterval at) {
   if (napi_call_threadsafe_function(gTaps, t, napi_tsfn_nonblocking) != napi_ok) free(t);
 }
 
-/** Right ⌥ alone going down or up; anything else (a key, another modifier, right ⌥ with one). */
+/** Right ⌥ alone going down or up; anything else (a key, a click, another modifier, right ⌥ with
+ *  one). */
 static void seen(NSEvent *e) {
-  if (e.type == NSEventTypeKeyDown) {
+  if (e.type != NSEventTypeFlagsChanged) {
     report(TapOther, e.timestamp);
     return;
   }
@@ -62,8 +64,9 @@ static void seen(NSEvent *e) {
   else report(TapOther, e.timestamp);
 }
 
-/** watchTaps(cb: (kind, ms) => void): boolean — start reporting (once); whether keys going to
- *  other apps can be seen (Accessibility trust). */
+/** watchTaps(cb: (kind, at, now) => void): boolean — start reporting (once), with when it
+ *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
+ *  (Accessibility trust). */
 napi_value WatchTaps(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
@@ -73,7 +76,8 @@ napi_value WatchTaps(napi_env env, napi_callback_info info) {
   if (argc > 0 && !gTaps &&
       napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, callJs, &gTaps) == napi_ok) {
     napi_unref_threadsafe_function(env, gTaps);
-    NSEventMask mask = NSEventMaskFlagsChanged | NSEventMaskKeyDown;
+    NSEventMask mask = NSEventMaskFlagsChanged | NSEventMaskKeyDown | NSEventMaskLeftMouseDown |
+                       NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
     gGlobal = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:^(NSEvent *e) { seen(e); }];
     gLocal = [NSEvent addLocalMonitorForEventsMatchingMask:mask
                                                     handler:^NSEvent *(NSEvent *e) {
