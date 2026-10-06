@@ -121,8 +121,21 @@ async function entering(page: Page, t: Targets): Promise<Stat[]> {
   return [stat("Today: ↵ into the biggest thread", into), stat("thread: q (back to Today)", back)];
 }
 
+/** # in the entry box at Today: the picker over every thread (then taken back). */
+async function mentioning(page: Page): Promise<Stat[]> {
+  await keys(page, "o");
+  const open = await sample("composer: # at Today (the thread picker)", 6, async () => {
+    const ms = await timed(page, "#");
+    await keys(page, "Backspace");
+    return ms;
+  });
+  await keys(page, "Escape", "Escape");
+  return [open];
+}
+
 export async function atToday(page: Page, t: Targets): Promise<Stat[]> {
   return [
+    ...(await mentioning(page)),
     ...(await moving(page, "Today")),
     ...(await byArea(page)),
     ...(await overlays(page)),
