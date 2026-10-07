@@ -24,6 +24,8 @@ async function onSummon(t: SummonTarget): Promise<void> {
   await tick();
   if (t.kind === "composer") summonComposer();
   else editCaption(t.entry);
+  // The frame after the next has been drawn: what you see (for main's timing log).
+  requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));
 }
 
 // ⌥Tab: main walks the stack while ⌥ is held, and releasing it commits.

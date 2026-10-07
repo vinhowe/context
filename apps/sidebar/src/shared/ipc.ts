@@ -69,6 +69,8 @@ export interface Commands {
   "win:yield": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
   "win:dom-focus": [focused: boolean];
+  /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */
+  "win:summon-drawn": [];
   /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
   "open:external": [url: string];

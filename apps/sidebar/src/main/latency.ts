@@ -1,10 +1,11 @@
 // How long a summon takes, one log line each, so a slow one can be pinned down: from the key going
 // up (as macOS saw it) to main hearing of it, then to the window being key, then to the page
-// having focus. A stage that never comes (the window was already key) shows as "-".
+// having focus, then to the entry box being drawn with the cursor in it (what you see). A stage
+// that never comes (the window was already key) shows as "-".
 
-const SETTLE_MS = 1500;
+const SETTLE_MS = 5000;
 
-type Stage = "window" | "page";
+type Stage = "window" | "page" | "drawn";
 
 let pending: { t0: number; heard: number; at: Partial<Record<Stage, number>>; timer: NodeJS.Timeout } | null = null;
 
@@ -15,7 +16,9 @@ function finish(): void {
   const { heard, at, timer } = pending;
   clearTimeout(timer);
   pending = null;
-  console.log(`[keys] summon: key→main ${ms(heard)}, →window key ${ms(at.window)}, →page focused ${ms(at.page)}`);
+  console.log(
+    `[keys] summon: key→main ${ms(heard)}, →window key ${ms(at.window)}, →page focused ${ms(at.page)}, →drawn ${ms(at.drawn)}`,
+  );
 }
 
 /** A summon starts, `heard` ms after its key. */
@@ -28,5 +31,5 @@ export function summonStarted(heard: number): void {
 export function summonReached(stage: Stage): void {
   if (!pending || pending.at[stage] !== undefined) return;
   pending.at[stage] = performance.now() - pending.t0;
-  if (pending.at.window !== undefined && pending.at.page !== undefined) finish();
+  if (stage === "drawn") finish();
 }

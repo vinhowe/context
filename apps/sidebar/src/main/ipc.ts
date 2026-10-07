@@ -5,6 +5,7 @@ import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Commands, Requests } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
+import { summonReached } from "./latency.js";
 import type { EventLog } from "./store.js";
 import type { SyncClient } from "./sync.js";
 import type { UsageLog } from "./usage.js";
@@ -43,6 +44,9 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
   });
   obey("win:dom-focus", (focused) => {
     sidebar.setDomFocus(focused);
+  });
+  obey("win:summon-drawn", () => {
+    summonReached("drawn");
   });
   obey("diag:report", (problem) => {
     report({ ...problem, source: "renderer" });

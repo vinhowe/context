@@ -29,6 +29,7 @@ const api = {
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),
+  summonDrawn: () => tell("win:summon-drawn"),
   onCycle: on("win:cycle"),
 
   setLayout: (change: Requests["wm:set"]["args"][0]) => invoke("wm:set", change),

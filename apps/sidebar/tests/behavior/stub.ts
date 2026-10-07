@@ -155,6 +155,7 @@ function installWindowApi(): void {
     reportFocus: (focused) => {
       structuredClone(focused);
     },
+    summonDrawn: () => undefined,
     onCycle: test.on("win:cycle"),
     setLayout: (change) => {
       test.record("setLayout", change);
