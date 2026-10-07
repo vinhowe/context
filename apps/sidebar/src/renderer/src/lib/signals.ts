@@ -12,6 +12,7 @@ import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
 import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
+import { warmUp } from "./warm";
 
 /** Right ⌥: write. The entry box, in insert mode, wherever you are (at Today, an entry in
  *  no thread): quick capture. */
@@ -102,6 +103,7 @@ function onLoaded(): void {
 export function connect(): () => void {
   const stopUsage = startUsage();
   window.sidebar.onSummon((t) => void onSummon(t));
+  window.sidebar.onWarm(warmUp);
   window.sidebar.onCycle(onCycle);
   window.sidebar.onYielding(onYielding);
   watchFocus();

@@ -23,6 +23,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const DISPLAY_SETTLE_MS = 250;
 const NATIVE_LOG_MS = 1500;
 const USAGE_WRITE_MS = 60_000;
+/** How often the page goes over what a key will need, so macOS keeps it in memory (warm.ts). */
+const WARM_MS = 5000;
 
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 app.setName("note-sidebar");
@@ -176,6 +178,9 @@ function start(): void {
   watchAway(log);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
+  setInterval(() => {
+    sidebar.push("win:warm", null);
+  }, WARM_MS);
   if (native) {
     setInterval(() => {
       for (const line of native.drainLog()) console.log("[wm]", line);

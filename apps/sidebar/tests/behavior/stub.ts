@@ -152,6 +152,7 @@ function installWindowApi(): void {
     },
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
+    onWarm: test.on("win:warm"),
     reportFocus: (focused) => {
       structuredClone(focused);
     },

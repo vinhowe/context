@@ -90,5 +90,7 @@ export interface Pushes {
   /** ⇧Esc: the keyboard is about to go back to the previous app. */
   "win:yielding": null;
   "win:summon": SummonTarget;
+  /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */
+  "win:warm": null;
   "win:cycle": CyclePhase;
 }
