@@ -201,6 +201,21 @@ static napi_value DrainLog(napi_env env, napi_callback_info info) {
   return toJs(env, lines);
 }
 
+/** noNap() — keep the app out of App Nap: it's never the active app, so macOS would throttle it
+ *  between uses and the first key after a while would wait. Idle system sleep is still allowed
+ *  (unlike Electron's "prevent-app-suspension", which holds the Mac awake). Once; held for life. */
+static id gNoNap = nil;
+
+static napi_value NoNap(napi_env env, napi_callback_info info) {
+  (void)env;
+  (void)info;
+  if (!gNoNap)
+    gNoNap = [[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep |
+                                                                   NSActivityLatencyCritical
+                                                            reason:@"answers a key at once"];
+  return NULL;
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"trusted", NULL, Trusted, NULL, NULL, NULL, napi_default, NULL},
@@ -214,6 +229,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"status", NULL, Status, NULL, NULL, NULL, napi_default, NULL},
       {"windows", NULL, Windows, NULL, NULL, NULL, napi_default, NULL},
       {"drainLog", NULL, DrainLog, NULL, NULL, NULL, napi_default, NULL},
+      {"noNap", NULL, NoNap, NULL, NULL, NULL, napi_default, NULL},
       {"watchTaps", NULL, WatchTaps, NULL, NULL, NULL, napi_default, NULL},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);

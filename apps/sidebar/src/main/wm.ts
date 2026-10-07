@@ -19,6 +19,8 @@ export interface NativeWM {
   status(): { pinned: boolean; apps: number; tracked: number; pending: number; adjustments: number; trusted: boolean };
   windows(): Record<string, unknown>[];
   drainLog(): string[];
+  /** Keep macOS from App Napping the app (idle system sleep still allowed). */
+  noNap(): void;
   /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when it
    *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
    *  (native/taps.m). */

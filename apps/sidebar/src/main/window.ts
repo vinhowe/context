@@ -89,7 +89,9 @@ export class SidebarWindow {
       hiddenInMissionControl: true,
       // Non-activating panel: typing here never activates the app or yanks you across Spaces.
       ...(process.platform === "darwin" ? { type: "panel" as const } : {}),
-      webPreferences: { preload: this.o.preload, sandbox: false },
+      // Never throttled as a background page: it's on screen while another app is active, which is
+      // most of the time, and a key from there must paint at once.
+      webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });
     // Follows the system appearance, matching shadcn's --sidebar in each theme (no flash on load).
     nativeTheme.on("updated", () => {

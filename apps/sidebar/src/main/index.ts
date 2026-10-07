@@ -147,6 +147,9 @@ function startUsage(device: string): UsageLog {
 
 function start(): void {
   if (process.platform === "darwin") app.setActivationPolicy("accessory");
+  // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
+  // the first key after a while would wait on it (a frame held back for seconds).
+  native?.noNap();
   const log = new EventLog(process.env.SIDEBAR_DATA ?? app.getPath("userData"));
   usage = startUsage(log.device);
   protocol.handle("asset", (req) => {
