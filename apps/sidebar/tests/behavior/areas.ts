@@ -3,8 +3,8 @@
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
 // in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five, and a thread in four areas. New steps go at the end of this file; how actions are written is in script.ts.
-import { emit, k, remote, rowBelow, S, scrollFor } from "./script.ts";
+// five, a thread in four areas, and j and k in a long entry. New steps go at the end of this file; how actions are written is in script.ts.
+import { emit, k, remote, rowBelow, S, scrollFor, t } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
 const SUMMER = Date.parse("2026-06-01T16:00:00.000Z");
@@ -112,4 +112,13 @@ const busy = Date.parse("2026-12-11T16:00:00.000Z");
 S(
   "another device: Errands, in Home, Work, Old hobby and Reading; in Recent: Home, Work +2",
   emit("store:events", [...thread(busy, "errd", "Errands", "hobb", "read", "work", "home")]),
+);
+
+// ---- j and k in an editor: by the line as shown, so a long entry's wrapped rows are steps
+S(
+  "o, a long entry that wraps; Esc, k, then i and a mark: the mark is one shown row up, mid-line",
+  k("o"),
+  t("a long entry that goes on and on, well past the width of the sidebar, so that it wraps onto rows"),
+  k("Escape", "k", "i"),
+  t("^"),
 );

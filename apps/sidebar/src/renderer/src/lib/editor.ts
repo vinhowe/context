@@ -35,6 +35,11 @@ function defineEx(): void {
   if (exReady) return;
   exReady = true;
   const hooksOf = (cm: object) => hooksByCm.get(cm);
+  // j and k move by the line as it's shown: a long entry wraps, and each wrapped row is a step.
+  for (const mode of ["normal", "visual"]) {
+    Vim.map("j", "gj", mode);
+    Vim.map("k", "gk", mode);
+  }
   Vim.defineEx("write", "w", (cm: object) => hooksOf(cm)?.submit?.());
   Vim.defineEx("wq", "wq", (cm: object) => {
     hooksOf(cm)?.submit?.();

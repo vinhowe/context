@@ -5284,5 +5284,17 @@
   ],
   "calls": [],
   "dom": "d611b340e196"
+ },
+ {
+  "i": 420,
+  "label": "o, a long entry that wraps; Esc, k, then i and a mark: the mark is one shown row up, mid-line",
+  "scroll": "208",
+  "text": "Today, Sat Dec 12\n22 threads, 3 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nRecent\nHome\n3\n22h\nWork\n2\n22h\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\nHome,\nWork\n+2\n0\n22h\nBy area\nHome\n3\n22h\nWork\n2\n22h\nReading\n1\n22h\nOld hobby\n1\n22h\n9 quiet threads\nNo thread\nSAT, OCT 3\n09:00\n\ndrafteditrootless entry\n\nSelection deleted\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nno thread\n#\nthread or stance\nINSERT\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id7>"
+  ],
+  "calls": [],
+  "dom": "89a4e2c1aa61"
  }
 ]
