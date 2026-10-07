@@ -5296,5 +5296,60 @@
   ],
   "calls": [],
   "dom": "89a4e2c1aa61"
+ },
+ {
+  "i": 421,
+  "label": "⌘↵ that entry; Esc Esc, into Home, and two notes written there",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note\n\nsecond note\n\n08:15\nSelection deleted\nWrite an entry…\n\nHome\nNORMAL\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id19>\",\"text\":\"a long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\"}}]",
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id20>\",\"thread\":\"home\"}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}}]"
+  ],
+  "dom": "b650a82323c5"
+ },
+ {
+  "i": 422,
+  "label": "↵ on the newest, a click in its text, typing: it goes in",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note\n\nsecond note and more\nSelection deleted\nWrite an entry…\n\nHome\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @outline",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [],
+  "dom": "f0dd0ee628d3"
+ },
+ {
+  "i": 423,
+  "label": "a click on the other note: the edit saved, that one selected",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note\n\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\nWrite an entry…\n\nHome\nNORMAL\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [
+   "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note and more\"}}]"
+  ],
+  "dom": "f56e65749a85"
+ },
+ {
+  "i": 424,
+  "label": "↵ to edit it; the keyboard taken off it some other way: the next key gives it back, then typing goes in",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\nfirst note again\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\nWrite an entry…\n\nHome\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @outline",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [],
+  "dom": "287c0e500a43"
  }
 ]

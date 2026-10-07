@@ -33,7 +33,7 @@ unicode symbols. Plain words over jargon.
 ## Commands
 
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel.
-- `pnpm test:behavior`: the sidebar's 421-step behavior record (~40s; `--against <ref>` for a
+- `pnpm test:behavior`: the sidebar's 425-step behavior record (~40s; `--against <ref>` for a
   live side-by-side).
 - `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown
   to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).

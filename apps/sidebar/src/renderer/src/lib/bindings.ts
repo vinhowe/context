@@ -119,8 +119,20 @@ function typing(target: EventTarget | null): boolean {
   return !!target.closest(".cm-editor") || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
 }
 
+/** An editor is open but lost the keyboard (taken some other way than leaving it): give it back,
+ *  rather than let keys act on the outline behind it. */
+function reclaimEditor(e: KeyboardEvent): boolean {
+  if (!ui.editing || !ui.editor) return false;
+  e.preventDefault();
+  ui.editor.focus();
+  return true;
+}
+
+/** Not the outline's key: typed into a field, or meant for an open editor. */
+const notOutlines = (e: KeyboardEvent): boolean => typing(e.target) || reclaimEditor(e);
+
 export function onKeydown(e: KeyboardEvent): void {
-  if (typing(e.target)) return;
+  if (notOutlines(e)) return;
   const kind = ui.overlay?.kind;
   if (kind === "help") {
     if (e.key === "Escape" || e.key === "?" || e.key === "q") {

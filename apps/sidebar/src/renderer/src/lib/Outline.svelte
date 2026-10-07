@@ -194,6 +194,7 @@
       timed={outline.timeBreak(i)}
       focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
       onselect={() => {
+        if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
         outline.selectedKey = row.key;
         focusRoot();
       }}

@@ -17,6 +17,7 @@
   import { onResize } from "./resize";
   import type { Detail, RowPlan } from "./plantext";
   import { ago, stamp } from "./time";
+  import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
   import { STANCE_TONE, stanceRow } from "./stance";
@@ -175,17 +176,7 @@
     return onResize(el, measure);
   });
 
-  function onclick(e: MouseEvent): void {
-    const a = (e.target as HTMLElement).closest("a");
-    if (a?.href) {
-      e.preventDefault();
-      used("open.link", "click");
-      window.sidebar.openExternal(a.href);
-      return;
-    }
-    used("click.row", "click");
-    onselect();
-  }
+  const onclick = (e: MouseEvent): void => rowClick(e, onselect);
 </script>
 
 {#snippet details(list: Detail[])}

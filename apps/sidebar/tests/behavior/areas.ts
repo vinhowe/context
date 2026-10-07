@@ -3,8 +3,8 @@
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
 // in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five, a thread in four areas, and j and k in a long entry. New steps go at the end of this file; how actions are written is in script.ts.
-import { emit, k, remote, rowBelow, S, scrollFor, t } from "./script.ts";
+// five, a thread in four areas, j and k in a long entry, and an open editor keeping the keyboard. New steps go at the end of this file; how actions are written is in script.ts.
+import { emit, js, k, remote, row, rowBelow, S, scrollFor, t } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
 const SUMMER = Date.parse("2026-06-01T16:00:00.000Z");
@@ -121,4 +121,30 @@ S(
   t("a long entry that goes on and on, well past the width of the sidebar, so that it wraps onto rows"),
   k("Escape", "k", "i"),
   t("^"),
+);
+
+// ---- An open editor keeps the keyboard: a click in it stays in it, a click elsewhere saves it
+S(
+  "⌘↵ that entry; Esc Esc, into Home, and two notes written there",
+  k("Meta+Enter", "Escape", "Escape"),
+  row("Home"),
+  k("Enter", "o"),
+  t("first note"),
+  k("Meta+Enter"),
+  t("second note"),
+  k("Meta+Enter", "Escape", "Escape"),
+);
+S(
+  "↵ on the newest, a click in its text, typing: it goes in",
+  k("Enter"),
+  { click: "main .cm-content" },
+  t(" and more"),
+);
+S("a click on the other note: the edit saved, that one selected", row("first note"));
+S(
+  "↵ to edit it; the keyboard taken off it some other way: the next key gives it back, then typing goes in",
+  k("Enter"),
+  js("document.getElementById('app').firstElementChild.focus()"),
+  k("x"),
+  t(" again"),
 );
