@@ -1,7 +1,8 @@
 // The sidebar window: where it sits, whether it's pinned, hidden, or out of the way of another
 // app's fullscreen Space, and handing the keyboard over and back.
-import { BrowserWindow, nativeTheme, systemPreferences } from "electron";
+import { BrowserWindow, nativeTheme, systemPreferences, type Rectangle } from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
+import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
 import { summonReached } from "./latency.js";
 import { usedMain } from "./usage.js";
@@ -34,6 +35,8 @@ export class SidebarWindow {
   /** The renderer's DOM focus: Electron's isFocused() misses a click-keyed non-activating
    *  panel, and AppKit's isKeyWindow can stay true after the keyboard has gone elsewhere. */
   private domFocused = false;
+  /** Notification banners on screen now (banners.ts). */
+  private banners: Rectangle[] = [];
   private trustPoll: NodeJS.Timeout | null = null;
 
   constructor(private readonly o: WindowOptions) {
@@ -146,11 +149,27 @@ export class SidebarWindow {
     if (!this.win.isDestroyed()) this.native?.panelBehavior(this.win.getNativeWindowHandle());
   }
 
+  /** Where the window goes: its strip, below any notification banner while you aren't using it
+   *  (banners.ts). */
+  private place(): void {
+    if (this.win.isDestroyed()) return;
+    this.win.setBounds(this.hasKeyboard() ? this.layout.strip : clearOfBanners(this.layout.strip, this.banners));
+  }
+
+  /** Where notification banners are now (native/banners.m). */
+  setBanners(banners: Rectangle[]): void {
+    const said = (bs: Rectangle[]) =>
+      bs.map((r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n)).join(",")).join("; ");
+    if (said(banners) !== said(this.banners)) console.log(`[wm] banners: ${said(banners) || "none"}`);
+    this.banners = banners;
+    this.place();
+  }
+
   /** On screen, where it belongs, without taking the keyboard. */
   reveal(): void {
     if (this.o.prefs.get().hidden) this.setLayout({ hidden: false });
     if (this.win.isVisible()) return;
-    this.win.setBounds(this.layout.strip);
+    this.place();
     this.win.showInactive();
     this.assertPanel();
   }
@@ -160,7 +179,7 @@ export class SidebarWindow {
   applyLayout(): void {
     const prefs = this.o.prefs.get();
     this.layout = computeLayout(sidebarDisplay(), prefs.side, prefs.width);
-    this.win.setBounds(this.layout.strip);
+    this.place();
     if (prefs.hidden) {
       this.win.hide(); // gone first; giving windows back their space happens after, in the background
       this.native?.unpin(true);
@@ -206,7 +225,9 @@ export class SidebarWindow {
   }
 
   setDomFocus(focused: boolean): void {
+    const was = this.domFocused;
     this.domFocused = focused;
+    if (focused !== was) this.place();
     if (focused) summonReached("page");
   }
 

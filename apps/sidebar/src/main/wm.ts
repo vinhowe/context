@@ -24,6 +24,9 @@ export interface NativeWM {
   /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when it
    *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
    *  (native/taps.m). */
+  /** Report where notification banners are, each time they change (native/banners.m); whether it
+   *  can (Accessibility trust, Notification Center running). */
+  watchBanners(cb: (banners: Rectangle[]) => void): boolean;
   watchTaps(cb: (kind: number, at: number, now: number) => void): boolean;
 }
 

@@ -1,0 +1,154 @@
+// Notification banners, for the sidebar to keep clear of (src/main/banners.ts). Notification
+// Center draws them in one full-screen window above everything, so only Accessibility knows each
+// banner's frame. It says when that window appears, when its layout changes and when banners go;
+// each time (a moment later, so a burst is one look) the banners' frames are read and reported.
+#include <node_api.h>
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+#import "banners.h"
+
+static NSString *const kCenter = @"com.apple.notificationcenterui";
+static const int64_t kSettleNs = 50 * NSEC_PER_MSEC;
+static const int64_t kLandedNs = 600 * NSEC_PER_MSEC;
+static const int kMaxDepth = 6;
+
+static napi_threadsafe_function gBanners = NULL;
+static AXObserverRef gObserver = NULL;
+static pid_t gPid = 0;
+static BOOL gPending = NO;
+
+/** A banner's frame, as [x, y, width, height] (top-left origin, points). */
+static NSArray *frameOf(AXUIElementRef el) {
+  CFTypeRef pv = NULL, sv = NULL;
+  CGPoint p = CGPointZero;
+  CGSize s = CGSizeZero;
+  BOOL ok = AXUIElementCopyAttributeValue(el, kAXPositionAttribute, &pv) == kAXErrorSuccess &&
+            AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sv) == kAXErrorSuccess &&
+            AXValueGetValue(pv, kAXValueCGPointType, &p) && AXValueGetValue(sv, kAXValueCGSizeType, &s);
+  if (pv) CFRelease(pv);
+  if (sv) CFRelease(sv);
+  return ok ? @[ @(p.x), @(p.y), @(s.width), @(s.height) ] : nil;
+}
+
+/** The banners (and alerts) under an element, each one's frame. */
+static void collect(AXUIElementRef el, int depth, NSMutableArray *out) {
+  if (depth > kMaxDepth) return;
+  CFTypeRef sub = NULL;
+  if (AXUIElementCopyAttributeValue(el, kAXSubroleAttribute, &sub) == kAXErrorSuccess && sub) {
+    NSString *s = CFGetTypeID(sub) == CFStringGetTypeID() ? (__bridge NSString *)sub : @"";
+    BOOL banner = [s hasPrefix:@"AXNotificationCenterBanner"] || [s hasPrefix:@"AXNotificationCenterAlert"];
+    CFRelease(sub);
+    if (banner) {
+      NSArray *f = frameOf(el);
+      if (f) [out addObject:f];
+      return;
+    }
+  }
+  CFTypeRef kids = NULL;
+  if (AXUIElementCopyAttributeValue(el, kAXChildrenAttribute, &kids) != kAXErrorSuccess || !kids) return;
+  NSArray *list = (__bridge_transfer NSArray *)kids;
+  for (id kid in list) collect((__bridge AXUIElementRef)kid, depth + 1, out);
+}
+
+static void callJs(napi_env env, napi_value cb, void *context, void *data) {
+  (void)context;
+  NSArray *rects = (__bridge_transfer NSArray *)data;
+  if (!env || !cb) return;
+  napi_value arr, undefined;
+  napi_create_array(env, &arr);
+  const char *keys[] = {"x", "y", "width", "height"};
+  uint32_t i = 0;
+  for (NSArray *r in rects) {
+    napi_value o;
+    napi_create_object(env, &o);
+    for (int k = 0; k < 4; k++) {
+      napi_value v;
+      napi_create_double(env, [r[k] doubleValue], &v);
+      napi_set_named_property(env, o, keys[k], v);
+    }
+    napi_set_element(env, arr, i++, o);
+  }
+  napi_get_undefined(env, &undefined);
+  napi_call_function(env, undefined, cb, 1, &arr, NULL);
+}
+
+static void look(void) {
+  gPending = NO;
+  NSMutableArray *out = [NSMutableArray new];
+  if (gPid) {
+    AXUIElementRef app = AXUIElementCreateApplication(gPid);
+    CFTypeRef wins = NULL;
+    if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &wins) == kAXErrorSuccess && wins) {
+      for (id w in (__bridge_transfer NSArray *)wins) collect((__bridge AXUIElementRef)w, 0, out);
+    }
+    CFRelease(app);
+  }
+  void *data = (__bridge_retained void *)out;
+  if (!gBanners || napi_call_threadsafe_function(gBanners, data, napi_tsfn_nonblocking) != napi_ok) CFRelease(data);
+}
+
+static void soon(void) {
+  if (gPending) return;
+  gPending = YES;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kSettleNs), dispatch_get_main_queue(), ^{
+    look();
+  });
+  // A banner slides in: look again once it has landed.
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kLandedNs), dispatch_get_main_queue(), ^{
+    look();
+  });
+}
+
+static void changed(AXObserverRef observer, AXUIElementRef el, CFStringRef note, void *refcon) {
+  (void)observer;
+  (void)el;
+  (void)note;
+  (void)refcon;
+  soon();
+}
+
+/** Watch Notification Center (again, if it was relaunched). */
+static void watchCenter(pid_t pid) {
+  if (gObserver) {
+    CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
+    CFRelease(gObserver);
+    gObserver = NULL;
+  }
+  gPid = pid;
+  if (!pid || AXObserverCreate(pid, changed, &gObserver) != kAXErrorSuccess) return;
+  AXUIElementRef app = AXUIElementCreateApplication(pid);
+  for (NSString *n in @[ @"AXWindowCreated", @"AXLayoutChanged", @"AXUIElementDestroyed" ])
+    AXObserverAddNotification(gObserver, app, (__bridge CFStringRef)n, NULL);
+  CFRelease(app);
+  CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
+  soon();
+}
+
+static pid_t centerPid(void) {
+  return [NSRunningApplication runningApplicationsWithBundleIdentifier:kCenter].firstObject.processIdentifier;
+}
+
+/** watchBanners(cb: (rects) => void): boolean — start reporting where notification banners are
+ *  (once), each time they change; whether it could (Accessibility trust, Notification Center). */
+napi_value WatchBanners(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  napi_value name;
+  napi_create_string_utf8(env, "banners", NAPI_AUTO_LENGTH, &name);
+  if (argc > 0 && !gBanners &&
+      napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, callJs, &gBanners) == napi_ok) {
+    napi_unref_threadsafe_function(env, gBanners);
+    [[NSWorkspace sharedWorkspace].notificationCenter addObserverForName:NSWorkspaceDidLaunchApplicationNotification
+                                                                  object:nil
+                                                                   queue:NSOperationQueue.mainQueue
+                                                              usingBlock:^(NSNotification *n) {
+                                                                NSRunningApplication *a = n.userInfo[NSWorkspaceApplicationKey];
+                                                                if ([a.bundleIdentifier isEqual:kCenter]) watchCenter(a.processIdentifier);
+                                                              }];
+    watchCenter(centerPid());
+  }
+  napi_value out;
+  napi_get_boolean(env, AXIsProcessTrusted() && gObserver != NULL, &out);
+  return out;
+}

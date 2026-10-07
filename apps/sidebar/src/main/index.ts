@@ -178,6 +178,9 @@ function start(): void {
   watchAway(log);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
+  native?.watchBanners((banners) => {
+    sidebar.setBanners(banners);
+  });
   setInterval(() => {
     sidebar.push("win:warm", null);
   }, WARM_MS);

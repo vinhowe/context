@@ -1,5 +1,6 @@
 // The Node API surface of the native module (loaded by src/main/wm.ts as NativeWM).
 #include <node_api.h>
+#import "banners.h"
 #import "spaces.h"
 #import "taps.h"
 #import "wm.h"
@@ -230,6 +231,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"windows", NULL, Windows, NULL, NULL, NULL, napi_default, NULL},
       {"drainLog", NULL, DrainLog, NULL, NULL, NULL, napi_default, NULL},
       {"noNap", NULL, NoNap, NULL, NULL, NULL, napi_default, NULL},
+      {"watchBanners", NULL, WatchBanners, NULL, NULL, NULL, napi_default, NULL},
       {"watchTaps", NULL, WatchTaps, NULL, NULL, NULL, napi_default, NULL},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
