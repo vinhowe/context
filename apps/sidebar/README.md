@@ -26,8 +26,9 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   minutes or more of focus, not on the plan), what's suggested (things put off until today), then
   the unfinished threads twice over, and the entries in no thread. *Recent* is by attention: the
   threads with something in the last 7 days (focus, writing or editing in it, a plan, a pin), most
-  recent first, at least 5 and at most 15, each with a colored dot for every area it's in (hover
-  names it, a click goes in). *By area* is by structure: an area is a thread in no other (or, where
+  recent first, at least 5 and at most 15, each naming the areas it's in (the biggest first, two
+  at most then "+N"; a click on one goes in). A thread with one parent, also in Recent, shows under
+  it instead, and so on up; the parent shows once, where the newest of them is. *By area* is by structure: an area is a thread in no other (or, where
   threads hold each other with nothing above them, each of that loop), and its fold holds the
   threads inside it, newest first; one filed in several shows under each, marked "also in …". Areas
   with nothing in 60 days fold into one line, "N quiet threads". By area always lists every area, whatever

@@ -33,11 +33,11 @@ export const cmd = (line: string): Action[] => [...k(":"), t(line), ...k("Enter"
 export const remote = (id: string, type: string, at: string, data: unknown): Action =>
   emit("store:events", [{ id, type, v: 1, at, actor: "you", device: "other", data }]);
 
-/** The top-level row titled `title` (a thread's name, or an entry's first line), as code that
- *  finds its element or throws. */
+/** The row titled `title` (a thread's name, or an entry's first line), as code that finds its
+ *  element or throws: a top-level one first, else one shown under another (as in Recent). */
 const shownRow = (title: string): string =>
   `[...document.querySelectorAll("main [data-row]")]
-    .filter((r) => r.dataset.row.split("/").length === 2)
+    .sort((a, b) => a.dataset.row.split("/").length - b.dataset.row.split("/").length)
     .map((r) => r.querySelector("[data-entry]"))
     .find((e) => e?.querySelector("button[title='Enter to go in'], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})`;
 const rowOf = (title: string): string =>

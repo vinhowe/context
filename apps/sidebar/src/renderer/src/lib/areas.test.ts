@@ -121,20 +121,36 @@ describe("Today's threads", () => {
   const said = (lines: Line[]) =>
     lines.map((l) => (isRow(l) ? `${l.key} ${l.section ?? ""}${l.mirror ? ` also ${l.mirror.join()}` : ""}` : l.key));
 
-  it("Recent first, with the areas each is in; then every area, in Recent or not, keyed apart", () => {
+  it("Recent first, with the areas each is in, a thread under its one parent there; then every area, keyed apart", () => {
     const m = world();
     daysAgo(90);
     apply(m, ...threads("old1", "old2", "old3", "old4", "old5", "old6"));
     const rows = rowsOf(m, []).filter(isRow);
     const recent = rows.filter((r) => r.section === "recent");
     expect(recent.length).toBe(RECENT_MIN);
-    expect(recent[0]?.entry.id).toBe("Y");
+    // Y, the newest, is in X alone: X shows where Y would, with Y under it, named by X's areas.
+    expect(recent[0]?.entry.id).toBe("X");
     expect([...(recent[0]?.inAreas ?? [])].sort()).toEqual(["A", "B"]);
+    expect(recent[1]).toMatchObject({ key: "/X/Y", depth: 1, context: "X" });
+    expect(recent[1]?.inAreas).toBeUndefined();
     const areas = rows.filter((r) => r.section === "areas");
     expect(areas.map((r) => r.entry.id).sort()).toEqual(["A", "B", "G", "L1", "L2"]);
     expect(recent.map((r) => r.key)).toContain("/L2");
     expect(areas.map((r) => r.key)).toContain("areas/L2");
     expect(rows.some((r) => r.inAreas && r.section === "areas")).toBe(false);
+  });
+
+  it("in Recent, opening a thread shows what's in it less the thread already shown under it", () => {
+    const m = world();
+    daysAgo(90);
+    apply(m, ...threads("old1", "old2", "old3", "old4", "old5", "old6"));
+    daysAgo(0);
+    apply(m, create("in X"), file("in X", "X"));
+    const recent = rowsOf(m, ["/X"])
+      .filter(isRow)
+      .filter((r) => r.section === "recent");
+    expect(recent.filter((r) => r.entry.id === "Y").map((r) => r.key)).toEqual(["/X/Y"]);
+    expect(recent.map((r) => r.key)).toContain("/X/in X");
   });
 
   it("an area's fold holds its threads, one in two places says where else; quiet areas sit behind a line", () => {

@@ -153,13 +153,17 @@ function besideOf(rows: Line[], i: number): string | null {
 }
 
 /** Make a change to the selected row's entry, then keep it selected wherever its row is now (at
- *  Today it can move to another section); if it has no row any more, select its neighbor. */
+ *  Today it can move to another section, and from under a thread in Recent to the top); if it has
+ *  no row any more, select its neighbor. */
 export async function keepSelected<T>(change: () => Promise<T>): Promise<T> {
   const { rows, selIndex } = outline;
-  const key = rows[selIndex]?.key;
+  const row = rows[selIndex];
   const beside = besideOf(rows, selIndex);
   const out = await change();
-  outline.selectedKey = outline.rows.some((r) => r.key === key) ? (key ?? null) : beside;
+  const now = outline.rows.filter(isRow);
+  const id = isRow(row) ? row.entry.id : null;
+  const same = now.find((r) => r.key === row?.key) ?? now.find((r) => r.depth === 0 && r.entry.id === id);
+  outline.selectedKey = same?.key ?? beside;
   return out;
 }
 

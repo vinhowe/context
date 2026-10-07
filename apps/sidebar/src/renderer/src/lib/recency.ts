@@ -99,3 +99,35 @@ export function recentOf(threads: readonly Entry[], activity: ReadonlyMap<Id, st
   const lately = sorted.filter((t) => latest(t.id) >= since).length;
   return sorted.slice(0, Math.max(RECENT_MIN, Math.min(RECENT_MAX, lately)));
 }
+
+/** Recent's shape: a thread with one parent, itself in Recent, shows under it (and that one under
+ *  its own, and so on), the parent once, where the newest of them shows; a thread with several
+ *  parents, or none in Recent, stays at the top. Where parents loop, none of the loop nests. The
+ *  top threads and, for each thread, those under it, by the newest of each one's own. */
+export function nestRecent(
+  recent: readonly Entry[],
+  parents: (id: Id) => readonly Id[],
+): { tops: Entry[]; under: Map<Id, Entry[]> } {
+  const index = new Map(recent.map((t, i) => [t.id, i]));
+  const up = (id: Id): Id | undefined => {
+    const ps = parents(id);
+    return ps.length === 1 && ps[0] !== undefined && index.has(ps[0]) ? ps[0] : undefined;
+  };
+  /** Its one parent in Recent, unless the parents above it lead back to it. */
+  const nestsIn = (id: Id): Id | undefined => {
+    const p = up(id);
+    for (let at = p, n = 0; at !== undefined && n <= recent.length; at = up(at), n++) if (at === id) return undefined;
+    return p;
+  };
+  const under = new Map<Id, Entry[]>();
+  const tops: Entry[] = [];
+  for (const t of recent) {
+    const p = nestsIn(t.id);
+    if (p) under.set(p, [...(under.get(p) ?? []), t]);
+    else tops.push(t);
+  }
+  const rank = (t: Entry): number => Math.min(index.get(t.id) ?? 0, ...(under.get(t.id) ?? []).map(rank));
+  const byNewest = (a: Entry, b: Entry): number => rank(a) - rank(b);
+  for (const kids of under.values()) kids.sort(byNewest);
+  return { tops: tops.sort(byNewest), under };
+}

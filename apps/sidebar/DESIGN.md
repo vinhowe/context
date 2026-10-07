@@ -85,7 +85,9 @@ The original brief asked for:
     edited in, planned, pinned), 5 to 15 of them, each naming the *areas* it sits in (an
     area is a thread filed in no other; a loop nothing else holds counts as one): the biggest
     first, two at most, then "+N". Two names on a row is a bridge between areas, visible at a
-    glance.
+    glance. Where a thread has one parent and that parent is in Recent too, it shows under it
+    (and so on up), the parent once, where the newest of them shows: hierarchy where it plainly
+    describes things, and none where it doesn't (several parents stay at the top).
   - **By area**, by structure: every area as a fold (whatever shows above it too), opening onto
     their sub-threads; a thread in several areas appears under each, as a *mirror* ("also in
     X"). Areas untouched for 60 days fold into one "N quiet threads" line. All of it is derived

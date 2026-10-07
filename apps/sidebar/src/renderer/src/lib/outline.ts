@@ -84,6 +84,8 @@ export interface TopSection {
   threads?: (Id | null)[];
   areas?: Areas;
   quiet?: Entry[];
+  /** Recent: the threads shown under each thread (recency.ts nestRecent). */
+  under?: ReadonlyMap<Id, readonly Entry[]>;
 }
 
 export interface Row {
@@ -158,6 +160,8 @@ class Rows {
   section: Section | null = null;
   /** Recent and By area: the structure (By area's folds hold the threads inside, newest first). */
   areas: Areas | undefined;
+  /** Recent: the threads shown under each thread, rather than at the top. */
+  under: ReadonlyMap<Id, readonly Entry[]> | undefined;
   private readonly model: Model;
   private readonly open: Set<string>;
 
@@ -187,7 +191,9 @@ class Rows {
         ...this.marks(e, context),
       };
       this.out.push(row);
-      if (thread && expanded) this.inside(row);
+      const nested = this.section === "recent" ? (this.under?.get(e.id) ?? []) : [];
+      this.add(nested, depth + 1, e.id, key);
+      if (thread && expanded) this.inside(row, nested);
     }
   }
 
@@ -198,10 +204,11 @@ class Rows {
     return mirror.length ? { mirror } : {};
   }
 
-  /** An open fold: the newest of what's in it (By area: of the threads in it). */
-  private inside(row: Row): void {
+  /** An open fold: the newest of what's in it (By area: of the threads in it), less the threads
+   *  already shown under it (Recent). */
+  private inside(row: Row, nested: readonly Entry[]): void {
     const by = this.byArea;
-    const all = by ? by.inside(row.entry.id) : this.model.members(row.entry.id);
+    const all = (by ? by.inside(row.entry.id) : this.model.members(row.entry.id)).filter((e) => !nested.includes(e));
     if (all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
     this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
   }
@@ -224,6 +231,7 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
     for (const s of top) {
       rows.section = s.section;
       rows.areas = s.areas;
+      rows.under = s.under;
       // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
       // can be pinned in two threads, so its key says which; at Today, each entry shows once,
       // except in By area (keyed apart), which is the structure whatever shows above.

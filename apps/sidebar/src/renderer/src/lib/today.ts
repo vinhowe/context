@@ -21,7 +21,7 @@ import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { pinSection } from "./pinview";
 import { alsoRow, carriedRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
-import { daysBefore, QUIET_DAYS, recentOf } from "./recency";
+import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -81,12 +81,12 @@ interface Top {
  *  the structure, whole: every area, whatever shows above it too, by the latest activity within
  *  it, the quiet ones (none for QUIET_DAYS) behind one line. */
 function threadSections(threads: readonly Entry[], areas: Areas, now: number): TopSection[] {
-  const recent = recentOf(threads, areas.activity, now);
+  const { tops: recent, under } = nestRecent(recentOf(threads, areas.activity, now), (id) => areas.parents(id));
   const tops = areas.tops;
   const since = daysBefore(now, QUIET_DAYS);
   const quiet = (t: Entry): boolean => areas.within(t.id) < since;
   return [
-    { section: "recent", entries: recent, areas },
+    { section: "recent", entries: recent, areas, under },
     { section: "areas", entries: tops.filter((t) => !quiet(t)), quiet: tops.filter(quiet), areas },
   ];
 }
