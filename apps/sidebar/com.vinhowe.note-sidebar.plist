@@ -18,6 +18,11 @@
     <key>SuccessfulExit</key>
     <false/>
   </dict>
+  <!-- Interactive, not a background job: launchd runs agents throttled by default (every thread
+       of every sidebar process was at priority 20, where apps you're using run at 31-47), so it
+       was the first thing starved whenever the Mac was busy. -->
+  <key>ProcessType</key>
+  <string>Interactive</string>
   <key>StandardOutPath</key>
   <string>/tmp/sidebar.log</string>
   <key>StandardErrorPath</key>
