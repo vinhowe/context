@@ -35,7 +35,7 @@ window.box.onShow((s)=>{show=s;sel=0;const name=s.kind==="name";
 document.documentElement.style.setProperty("--color",name?s.color:"#888");
 $("say").textContent=name?"Task name":"Back to";$("in").value="";
 $("in").placeholder=name?"":"type to narrow";
-$("hint").textContent=name?"↵ names it, Esc leaves it unnamed":"↑↓ to choose, ↵ to go back to it, Esc to stay";
+$("hint").textContent=name?"↵ names it, Esc or the pedal again leaves it unnamed":"↑↓ to choose, ↵ to go back to it, the pedal again goes straight back, Esc to stay";
 draw();$("in").focus()});
 $("in").addEventListener("input",()=>{sel=0;draw()});
 addEventListener("keydown",(e)=>{if(!show)return;const k=e.key;

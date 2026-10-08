@@ -137,10 +137,11 @@ export const AREAS = {
     "click.quiet": "Today's “N quiet threads” line: open or fold it",
   },
   Pedals: {
-    "pedal.new": "F13: starting something else",
-    "pedal.name": "F13 twice: naming it",
-    "pedal.back": "F16: back to the task before",
-    "pedal.pick": "F16 twice: picking a task to go back to",
+    "pedal.new": "F13: starting something else (its name box opens)",
+    "pedal.unnamed": "F13 twice: the name box closed, the task unnamed",
+    "pedal.name": "a task named in its box",
+    "pedal.pick": "F16: the box to pick a task to go back to",
+    "pedal.back": "F16 twice: straight back to the task before",
   },
   Automatic: {
     "auto.away": "away for 30 minutes: out of the thread",

@@ -5,7 +5,7 @@ import { pedalPresses } from "./pedals";
 let acts: PedalAct[] = [];
 let feed: (key: number, down: boolean) => void;
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   acts = [];
   feed = pedalPresses((a) => acts.push(a));
@@ -24,27 +24,24 @@ function press(key: number, after: number): void {
 }
 
 describe("the pedals", () => {
-  it("F13 once: a new task, at once", () => {
-    feed(13, true);
-    expect(acts).toEqual(["new"]);
-  });
-
-  it("F13 twice: the one new task, then its box", () => {
-    press(13, 200);
+  it("F13 once: a new task (its box opens), at once; twice: the box closes, unnamed", () => {
     press(13, 1000);
-    expect(acts).toEqual(["new", "name"]);
+    press(13, 300);
+    press(13, 1000);
+    expect(acts).toEqual(["new", "new", "unnamed"]);
   });
 
-  it("F16 once: back, once it's clear there's no second press; twice: the box instead", () => {
+  it("F16 once: the box to pick, at once; twice: it closes and goes back one", () => {
     press(16, 1000);
-    press(16, 200);
+    press(16, 450);
     press(16, 1000);
-    expect(acts).toEqual(["back", "pick"]);
+    expect(acts).toEqual(["pick", "pick", "back"]);
   });
 
-  it("presses far apart are each their own", () => {
+  it("a third press straight after starts over", () => {
+    press(13, 100);
+    press(13, 100);
     press(13, 1000);
-    press(13, 1000);
-    expect(acts).toEqual(["new", "new"]);
+    expect(acts).toEqual(["new", "unnamed", "new"]);
   });
 });

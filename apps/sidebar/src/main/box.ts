@@ -1,4 +1,4 @@
-// The pedal box: pressing a pedal twice opens it over the sidebar's display, the screen darkened behind
+// The pedal box: a pedal opens it over the sidebar's display (and a second press closes it), the screen darkened behind
 // it, and it takes the keyboard (a panel, so it can without pulling you across Spaces). What's
 // typed or picked goes to the page, which records it (pedals.ts there); then the keyboard goes
 // back to the app you were in.
@@ -7,9 +7,13 @@ import { BrowserWindow, ipcMain, type Display } from "electron";
 import type { BoxAnswer, BoxShow } from "$shared/ipc";
 import { BOX_PAGE } from "./boxpage.js";
 
+/** A box asked for this soon after one was closed by a second press was meant for that press. */
+const LATE_MS = 600;
+
 export class PedalBox {
   private win: BrowserWindow | null = null;
   private open: BoxShow | null = null;
+  private closedAt = -Infinity;
 
   constructor(
     private readonly o: {
@@ -25,7 +29,15 @@ export class PedalBox {
     });
   }
 
+  /** Closed by a second press: nothing chosen. (Its opening may still be on the way from the
+   *  page: that's not shown either.) */
+  dismiss(): void {
+    this.closedAt = performance.now();
+    if (this.open) this.close(null);
+  }
+
   show(what: BoxShow): void {
+    if (performance.now() - this.closedAt < LATE_MS) return;
     this.open = what;
     const win = this.window();
     win.setBounds(this.o.display().bounds);

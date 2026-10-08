@@ -115,9 +115,9 @@ function bindSummon(sidebar: SidebarWindow): void {
 
 const PEDAL_USE: Record<PedalAct, Feature> = {
   new: "pedal.new",
-  name: "pedal.name",
-  back: "pedal.back",
+  unnamed: "pedal.unnamed",
   pick: "pedal.pick",
+  back: "pedal.back",
 };
 
 /** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
@@ -138,8 +138,10 @@ function watchPedals(sidebar: SidebarWindow): void {
   });
   const on = native?.watchPedals(
     pedalPresses((act) => {
-      usedMain(PEDAL_USE[act], act === "new" || act === "name" ? "F13" : "F16");
-      sidebar.push("pedal", act);
+      usedMain(PEDAL_USE[act], act === "new" || act === "unnamed" ? "F13" : "F16");
+      // A second press closes the box the first one opened.
+      if (act === "unnamed" || act === "back") box.dismiss();
+      if (act !== "unnamed") sidebar.push("pedal", act);
     }),
   );
   console.log(

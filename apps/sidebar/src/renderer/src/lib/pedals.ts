@@ -1,8 +1,9 @@
 // The pedals, as facts (main tells one press from two: main/pedals.ts). F13: a new task on top of
 // the one you're in, its color apart from the last few, with focus tracking on (the pedals assume
-// it); pressed twice, the box to name it. F16: back to the task under it, the thread you were in when you
-// left it back on screen, and its cue said; pressed twice, the box to pick which task to go back to. The
-// current task is shown around the screen (main/border.ts).
+// it), and the box to name it (a second press closes it, in main). F16: the box to pick which task
+// to go back to, the one before first and chosen; twice, straight back to it: the thread you were
+// in when you left it back on screen, and its cue said. The current task is shown around the
+// screen (main/border.ts).
 import type { BoxAnswer, BoxItem, PedalAct, TaskShown } from "$shared/ipc";
 import { newId } from "$shared/ids";
 import { titleOf, type Draft, type Model } from "$shared/model";
@@ -11,6 +12,7 @@ import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
 import { stamp } from "./time";
 import { flash } from "./ui.svelte";
+import { used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 
 /** Chance from the moment of the press, well mixed: as good as random to the eye, and the same
@@ -56,12 +58,29 @@ async function backTask(): Promise<void> {
   flash(cueOf(m, to));
 }
 
-/** The tasks to pick from, newest first, the current one aside. */
+/** Picking this goes back one, as F16 twice does. */
+const BACK = "back";
+/** The color of "what you were doing" before any task. */
+const NO_TASK = "#a3a3a3";
+
+/** The step back, first: to the task under the current one, or what you were doing before. */
+function backItem(m: Model): BoxItem | null {
+  const { stack } = m.tasks;
+  const leaving = m.tasks.current;
+  if (!leaving) return null;
+  const under = stack.length > 1 ? m.tasks.get(stack.at(-2) ?? "") : undefined;
+  const thread = leaving.from ? m.get(leaving.from) : undefined;
+  const title = under ? (nameOf(m, under) ?? "Unnamed") : "What you were doing";
+  const detail = thread ? titleOf(thread) : "";
+  return { id: BACK, title, detail, color: under ? taskColor(under.color) : NO_TASK };
+}
+
+/** The tasks to pick from: the step back first, then the rest newest first. */
 function pickable(m: Model): BoxItem[] {
-  const current = m.tasks.current?.id;
-  return m.tasks
+  const skip = new Set(m.tasks.stack.slice(-2));
+  const rest = m.tasks
     .list()
-    .filter((t) => t.id !== current)
+    .filter((t) => !skip.has(t.id))
     .reverse()
     .slice(0, PICKABLE)
     .map((t) => {
@@ -69,30 +88,35 @@ function pickable(m: Model): BoxItem[] {
       const detail = [stamp(t.at), from ? titleOf(from) : null].filter(Boolean).join(", ");
       return { id: t.id, title: nameOf(m, t) ?? "Unnamed", detail, color: taskColor(t.color) };
     });
+  const back = backItem(m);
+  return back ? [back, ...rest] : rest;
 }
 
-function openBox(act: "name" | "pick"): void {
-  const m = store.model;
-  const t = m.tasks.current;
-  if (act === "pick") window.sidebar.openBox({ kind: "pick", items: pickable(m) });
-  else if (t) window.sidebar.openBox({ kind: "name", task: t.id, color: taskColor(t.color) });
+function nameBox(): void {
+  const t = store.model.tasks.current;
+  if (t) window.sidebar.openBox({ kind: "name", task: t.id, color: taskColor(t.color) });
 }
 
 export function onPedal(act: PedalAct): void {
-  if (act === "new") void newTask();
+  if (act === "new") void newTask().then(nameBox);
+  else if (act === "pick") window.sidebar.openBox({ kind: "pick", items: pickable(store.model) });
   else if (act === "back") void backTask();
-  else openBox(act);
 }
 
 /** What came of the box: a name, as an entry linked to its task; or back to the task picked. */
 export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
   const m = store.model;
   if (a.kind === "name") {
+    used("pedal.name", "box");
     const entry = newId();
     await store.append([
       { type: "create", data: { entry, text: a.text } },
       { type: "name", data: { task: a.task, entry } },
     ]);
+    return;
+  }
+  if (a.task === BACK) {
+    await backTask();
     return;
   }
   const t = m.tasks.get(a.task);
