@@ -108,8 +108,10 @@ The original brief asked for:
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
   out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
-- **Always in view** (`main/border.ts`): the current task's color borders the screen; along the
-  bottom, the last four tasks in bubbles, then the current one. A task is called by its name,
+- **Always in view** (`main/border.ts`): the current task's color borders the screen (gray with
+  none); along the bottom, the last four tasks in bubbles, then the current one ("No task" with
+  none). Hovering a bubble floats its preview above it (its flipbook, its top windows), and
+  clicking an earlier one goes back to it. A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
@@ -117,13 +119,14 @@ The original brief asked for:
   so only presses count.
 - **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
   and window title every 2s, written when they change, a file a day, 90 days
-  (`main/attention.ts`); and screenshots at each press (before anything changes), then every
-  second for a task's first five, then 7s, 10s, 15s, 30s, 1m, 2m, 4m and 8m in and every 10
-  minutes after, each kept shrunk whole and as a crop around the pointer (where you were
-  looking), 14 days (`main/shots.ts`). Tasks are tied to them by time: each task keeps its
-  stretches as the current one. The picker previews the chosen task beside the list: the crops
-  as a flipbook, the last shot whole, its top windows.
-- **Room for the bubbles:** while docked, other windows stop 28px short of the bottom of the
+  (`main/attention.ts`); and screenshots (`main/shots.ts`), 14 days, two kinds on their own
+  clocks from the moment a task is current, and both at each press (before anything changes):
+  just the part of the screen around the pointer (where you were looking), cheap enough for
+  every quarter second at first, easing off to a minute apart; and the whole screen, shrunk, at
+  5s, 15s, 30s, 1m, 2m, 4m and 8m in, then every 10 minutes. Tasks are tied to them by time:
+  each task keeps its stretches as the current one. The picker previews the chosen task beside
+  the list: the near shots as a flipbook, the last whole one, its top windows.
+- **Room for the bubbles:** while docked, other windows stop 40px short of the bottom of the
   work area (`native/wm_enforce.m` pulls their bottom edge up, or lifts them).
 - **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
   tasks at Today.

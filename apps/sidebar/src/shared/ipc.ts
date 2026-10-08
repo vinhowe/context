@@ -80,6 +80,8 @@ export interface Bubble {
   /** A CSS color. */
   color: string;
   label: string;
+  /** When it was current: what hovering it previews. */
+  spans: Span[];
 }
 
 /** The tasks at the bottom of the screen: the last few, then the current one, whose color also

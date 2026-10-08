@@ -120,7 +120,7 @@ function pointerNow(): Pointer {
   const d = screen.getPrimaryDisplay();
   const p = screen.getCursorScreenPoint();
   const { x, y, width, height } = d.bounds;
-  return { x: p.x - x, y: p.y - y, width, height, scale: d.scaleFactor };
+  return { x: p.x - x, y: p.y - y, width, height };
 }
 
 /** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
@@ -144,7 +144,13 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
 /** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
  *  the current task around the screen (border.ts). */
 function watchPedals(sidebar: SidebarWindow): void {
-  const border = new TaskBorder(sidebarDisplay);
+  const border = new TaskBorder({
+    preloadDir: join(here, "../preload"),
+    display: sidebarDisplay,
+    pick: (task) => {
+      sidebar.push("box:answer", { kind: "pick", task });
+    },
+  });
   const { shots, history } = startAttention();
   const box = new PedalBox({
     preloadDir: join(here, "../preload"),

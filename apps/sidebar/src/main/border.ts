@@ -1,31 +1,33 @@
-// The tasks, always in view: a thin border in the current task's color around the sidebar's
-// display (the part windows use: below the menu bar, above the Dock; square-cornered), and along
-// the bottom a row of bubbles, the last few tasks dimmer on the left, the current one last. Over
-// everything (every Space, fullscreen apps too) and clicked through. Nothing with no tasks. The
-// page says what they are and what they're called (taskwords.ts there).
-import { BrowserWindow, type Display } from "electron";
+// The tasks, always in view, over everything (every Space, fullscreen apps too): the current
+// task's color around the sidebar's display (the part windows use: below the menu bar, above the
+// Dock; square-cornered), and along the bottom, in the room the window manager keeps clear for it
+// (wm.ts), the last few tasks and the current one (borderpage.ts). The mouse passes through,
+// except over a bubble: hovering one previews it, clicking an earlier one goes back to it. Nothing
+// with no tasks at all. The page says what they are and what they're called (taskwords.ts there).
+import { join } from "node:path";
+import { BrowserWindow, ipcMain, type Display } from "electron";
 import type { TaskStrip } from "$shared/ipc";
-
-const PAGE = `<!doctype html><meta charset="utf-8"><style>
-html,body{margin:0;height:100%;background:transparent;overflow:hidden}
-#b{position:fixed;inset:0;border:3px solid transparent;box-sizing:border-box}
-#row{position:fixed;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:6px;padding:0 12px}
-.t{max-width:220px;padding:2px 10px;border-radius:999px;color:#fff;white-space:nowrap;overflow:hidden;
-text-overflow:ellipsis;font:500 11px/17px -apple-system,system-ui,sans-serif;box-shadow:0 1px 4px rgb(0 0 0/.25);opacity:.6}
-.t.now{opacity:1;font-weight:700;font-size:12px;line-height:18px;max-width:320px}
-</style><div id="b"></div><div id="row"></div><script>
-function show(s){document.getElementById("b").style.borderColor=s.current?s.current.color:"transparent";
-const row=document.getElementById("row");row.textContent="";
-for(const t of [...s.recent,...(s.current?[{...s.current,now:true}]:[])]){
-const el=document.createElement("div");el.className="t"+(t.now?" now":"");el.textContent=t.label;
-el.style.background=t.color;row.append(el)}}
-</script>`;
+import { BORDER_PAGE } from "./borderpage.js";
 
 export class TaskBorder {
   private win: BrowserWindow | null = null;
   private shown: TaskStrip | null = null;
 
-  constructor(private readonly display: () => Display) {}
+  constructor(
+    private readonly o: {
+      preloadDir: string;
+      display: () => Display;
+      /** Back to an earlier task, its bubble clicked. */
+      pick: (task: string) => void;
+    },
+  ) {
+    ipcMain.on("border:hover", (_e, over: unknown) => {
+      this.win?.setIgnoreMouseEvents(over !== true, { forward: true });
+    });
+    ipcMain.on("border:pick", (_e, task: unknown) => {
+      if (typeof task === "string") this.o.pick(task);
+    });
+  }
 
   show(strip: TaskStrip | null): void {
     this.shown = strip;
@@ -34,8 +36,10 @@ export class TaskBorder {
       return;
     }
     const win = this.window();
-    win.setBounds(this.display().workArea);
-    void win.webContents.executeJavaScript(`show(${JSON.stringify(strip)})`).catch(() => undefined);
+    win.setBounds(this.o.display().workArea);
+    const send = () => win.webContents.send("border:show", strip);
+    if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
+    else send();
     win.showInactive();
   }
 
@@ -47,7 +51,7 @@ export class TaskBorder {
   private window(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      ...this.display().workArea,
+      ...this.o.display().workArea,
       show: false,
       frame: false,
       transparent: true,
@@ -59,12 +63,12 @@ export class TaskBorder {
       skipTaskbar: true,
       hiddenInMissionControl: true,
       ...(process.platform === "darwin" ? { type: "panel" as const } : {}),
-      webPreferences: { sandbox: true, backgroundThrottling: false },
+      webPreferences: { preload: join(this.o.preloadDir, "border.mjs"), sandbox: false, backgroundThrottling: false },
     });
-    win.setIgnoreMouseEvents(true);
+    win.setIgnoreMouseEvents(true, { forward: true });
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`);
+    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BORDER_PAGE)}`);
     this.win = win;
     return win;
   }

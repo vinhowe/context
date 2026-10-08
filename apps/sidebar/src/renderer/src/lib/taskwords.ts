@@ -52,6 +52,11 @@ export async function taskStrip(m: Model): Promise<TaskStrip | null> {
     .reverse();
   if (!current && !recent.length) return null;
   const names = await called(m, current ? [...recent, current] : recent);
-  const bubble = (t: Task): Bubble => ({ id: t.id, color: taskColor(t.color), label: callOf(m, t, names) });
+  const bubble = (t: Task): Bubble => ({
+    id: t.id,
+    color: taskColor(t.color),
+    label: callOf(m, t, names),
+    spans: spansOf(m, t),
+  });
   return { current: current ? bubble(current) : null, recent: recent.map(bubble) };
 }

@@ -1,54 +1,63 @@
-// Screenshots around tasks, kept on this Mac only, for 14 days: one at each pedal press (before
-// anything changes, so it's how you left what you were doing), then while a task is under way
-// every second for its first five, then at 7s, 10s, 15s, 30s, 1m, 2m, 4m and 8m and every 10
-// minutes after: densest at the switch, where it matters, and sparse in a long task. Each is kept
-// shrunk whole and as a crop around the pointer (where you were looking, roughly: the picker
-// plays them as a flipbook). Taken, cropped and shrunk in other processes (screencapture, sips),
-// so main never waits on a 6K screen. A day's shots are in a folder of their own, named by time.
+// Screenshots around tasks, kept on this Mac only, for 14 days. Two kinds, each on its own clock
+// from the moment a task becomes current (and both at each pedal press, before anything
+// changes, so they show how you left what you were doing):
+//  - near: just the part of the screen around the pointer (where you were looking, roughly),
+//    cheap enough to take often: every quarter second for the first two, then easing off to a
+//    minute apart. The picker plays them as a flipbook.
+//  - whole: the whole main display, shrunk: at 5s, 15s, 30s, 1m, 2m, 4m and 8m in, then every
+//    10 minutes.
+// Taken and shrunk in other processes (screencapture, sips), so main never waits; a shot that
+// would start while the last of its kind is still being taken is skipped. A day's shots are in a
+// folder of their own, named by time.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Span } from "$shared/attention";
 import { report } from "./diag.js";
 
-/** Seconds into a task, for its shots; then every EVERY_S. */
-const BACKOFF_S = [1, 2, 3, 4, 5, 7, 10, 15, 30, 60, 120, 240, 480];
+/** How long until the next near shot, `ms` into a task. */
+export function nearGap(ms: number): number {
+  if (ms < 2000) return 250;
+  if (ms < 5000) return 500;
+  if (ms < 10_000) return 1000;
+  if (ms < 30_000) return 2500;
+  if (ms < 120_000) return 10_000;
+  if (ms < 600_000) return 30_000;
+  return 60_000;
+}
+/** Seconds into a task for its whole shots; then every EVERY_S. */
+const WHOLE_S = [5, 15, 30, 60, 120, 240, 480];
 const EVERY_S = 600;
 const KEEP_DAYS = 14;
 const DAY_MS = 24 * 60 * 60_000;
-/** Shrunk to this wide. */
-const WIDTH = 1600;
 const QUALITY = 60;
-/** Around the pointer: this much of the screen (points), shrunk to NEAR_WIDTH wide. */
-const NEAR = { width: 1100, height: 700 };
-const NEAR_WIDTH = 720;
+/** A whole shot is shrunk to this wide; a near one, of NEAR (points) around the pointer, to NEAR_WIDTH. */
+const WIDTH = 1600;
+const NEAR = { width: 1000, height: 640 };
+const NEAR_WIDTH = 640;
+/** A shot this near a stretch's edge is the stretch's (the press shot comes just after it ends). */
+const EDGE_MS = 3000;
 
-/** Where the pointer is on the main display, and the display's size and scale. */
+/** Where the pointer is on the main display, and the display's size (points). */
 export interface Pointer {
   x: number;
   y: number;
   width: number;
   height: number;
-  scale: number;
 }
 
-/** The crop around the pointer, in the screenshot's pixels, kept inside it: [y, x, height, width]. */
+/** The part of the screen around the pointer (points), kept on it: [x, y, width, height]. */
 export function nearPointer(p: Pointer): [number, number, number, number] {
-  const w = Math.min(NEAR.width, p.width) * p.scale;
-  const h = Math.min(NEAR.height, p.height) * p.scale;
+  const w = Math.min(NEAR.width, p.width);
+  const h = Math.min(NEAR.height, p.height);
   const clamp = (v: number, max: number) => Math.round(Math.max(0, Math.min(v, max)));
-  const x = clamp(p.x * p.scale - w / 2, p.width * p.scale - w);
-  const y = clamp(p.y * p.scale - h / 2, p.height * p.scale - h);
-  return [y, x, Math.round(h), Math.round(w)];
+  return [clamp(p.x - w / 2, p.width - w), clamp(p.y - h / 2, p.height - h), w, h];
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const dayOf = (d: Date): string => `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-/** A shot this near a stretch's edge is the stretch's (the press shot comes just after it ends). */
-const EDGE_MS = 3000;
-
 const dataUrl = (file: string): string => `data:image/jpeg;base64,${readFileSync(file).toString("base64")}`;
+const atOf = (file: string): number => Number(basename(file).split(/[-.]/)[0]);
 
 const run = (cmd: string, args: string[]): Promise<boolean> =>
   new Promise((resolve) => {
@@ -57,10 +66,12 @@ const run = (cmd: string, args: string[]): Promise<boolean> =>
     });
   });
 
+type Kind = "near" | "whole";
+
 export class Screenshots {
-  private timer: NodeJS.Timeout | null = null;
+  private timers: NodeJS.Timeout[] = [];
   private task: string | null = null;
-  private taking = false;
+  private readonly taking = new Set<Kind>();
 
   constructor(
     private readonly dir: string,
@@ -75,74 +86,74 @@ export class Screenshots {
 
   /** A pedal was pressed: how things are, now. */
   press(): void {
-    void this.take();
+    void this.take("near");
+    void this.take("whole");
   }
 
   /** The current task (null: none under way): a new one starts its own shots. */
   follow(task: string | null): void {
     if (task === this.task) return;
     this.task = task;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    if (task) this.after(0);
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    if (!task) return;
+    const start = Date.now();
+    this.near(start, nearGap(0));
+    this.whole(0);
   }
 
-  private after(step: number): void {
-    const at = BACKOFF_S[step];
-    const secs = at === undefined ? EVERY_S : at - (BACKOFF_S[step - 1] ?? 0);
-    this.timer = setTimeout(() => {
-      void this.take();
-      this.after(step + 1);
+  private near(start: number, wait: number): void {
+    this.timers[0] = setTimeout(() => {
+      void this.take("near");
+      this.near(start, nearGap(Date.now() - start));
+    }, wait);
+  }
+
+  private whole(step: number): void {
+    const at = WHOLE_S[step];
+    const secs = at === undefined ? EVERY_S : at - (WHOLE_S[step - 1] ?? 0);
+    this.timers[1] = setTimeout(() => {
+      void this.take("whole");
+      this.whole(step + 1);
     }, secs * 1000);
   }
 
-  private async take(): Promise<void> {
-    if (this.taking) return;
-    this.taking = true;
+  private async take(kind: Kind): Promise<void> {
+    if (this.taking.has(kind)) return;
+    this.taking.add(kind);
     const now = new Date();
     const folder = join(this.dir, dayOf(now));
     mkdirSync(folder, { recursive: true });
-    const at = String(now.getTime());
-    const full = join(folder, `${at}-full.jpg`);
-    const [y, x, h, w] = nearPointer(this.pointer());
-    const shrink = (to: number, file: string) => ["-Z", String(to), "-s", "formatOptions", String(QUALITY), file];
-    // -x no sound, -C with the pointer, -m the main display, -t jpg.
+    const file = join(folder, `${String(now.getTime())}${kind === "near" ? "-near" : ""}.jpg`);
+    // -x no sound, -C with the pointer, -R a part of the screen (points) or -m the main display.
+    const where = kind === "near" ? ["-R", nearPointer(this.pointer()).join(",")] : ["-m"];
+    const width = String(kind === "near" ? NEAR_WIDTH : WIDTH);
     const ok =
-      (await run("/usr/sbin/screencapture", ["-x", "-C", "-m", "-t", "jpg", full])) &&
-      (await run("/usr/bin/sips", [...shrink(WIDTH, full), "--out", join(folder, `${at}.jpg`)])) &&
-      (await run("/usr/bin/sips", [
-        "-c",
-        String(h),
-        String(w),
-        "--cropOffset",
-        String(y),
-        String(x),
-        full,
-        "--out",
-        join(folder, `${at}-near.jpg`),
-      ])) &&
-      (await run("/usr/bin/sips", [...shrink(NEAR_WIDTH, join(folder, `${at}-near.jpg`))]));
-    rmSync(full, { force: true });
-    if (!ok) report({ source: "main", level: "warn", message: "screenshot: couldn't take or shrink it" });
-    this.taking = false;
+      (await run("/usr/sbin/screencapture", ["-x", "-C", ...where, "-t", "jpg", file])) &&
+      (await run("/usr/bin/sips", ["-Z", width, "-s", "formatOptions", String(QUALITY), file]));
+    if (!ok) {
+      rmSync(file, { force: true });
+      report({ source: "main", level: "warn", message: `screenshot (${kind}): couldn't take or shrink it` });
+    }
+    this.taking.delete(kind);
   }
 
-  /** The shots over `spans` (and their edges: the shot at a press is taken as it ends), oldest
-   *  first: the crops around the pointer, at most `most` of them, and the last one whole. */
-  around(spans: readonly Span[], most = 24): { near: string[]; last: string | null } {
-    const at = (f: string) => Number(f.split(/[-.]/)[0]);
+  /** The shots over `spans` (and their edges), oldest first: the near ones, at most `most` of them
+   *  spread evenly, and the last whole one. */
+  around(spans: readonly Span[], most = 40): { near: string[]; last: string | null } {
     const inside = (t: number) => spans.some((s) => t >= s.from - EDGE_MS && t <= s.to + EDGE_MS);
     const days = new Set(spans.flatMap((s) => [dayOf(new Date(s.from)), dayOf(new Date(s.to))]));
-    const files = [...days].flatMap((d) => {
-      const folder = join(this.dir, d);
-      return existsSync(folder) ? readdirSync(folder).map((f) => join(folder, f)) : [];
-    });
-    const shots = files.filter((f) => inside(at(basename(f)))).sort((a, b) => at(basename(a)) - at(basename(b)));
+    const shots = [...days]
+      .flatMap((d) => {
+        const folder = join(this.dir, d);
+        return existsSync(folder) ? readdirSync(folder).map((f) => join(folder, f)) : [];
+      })
+      .filter((f) => inside(atOf(f)))
+      .sort((a, b) => atOf(a) - atOf(b));
     const near = shots.filter((f) => f.endsWith("-near.jpg"));
-    const whole = shots.filter((f) => !f.endsWith("-near.jpg"));
     const step = Math.max(1, near.length / most);
     const picked = near.filter((_, i) => Math.floor(i % step) === 0).slice(0, most);
-    const last = whole.at(-1);
+    const last = shots.filter((f) => !f.endsWith("-near.jpg")).at(-1);
     return { near: picked.map(dataUrl), last: last ? dataUrl(last) : null };
   }
 

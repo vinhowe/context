@@ -59,8 +59,8 @@ export interface Layout {
   usable: Rectangle;
 }
 
-/** Room kept clear along the bottom for the tasks' bubbles (border.ts). */
-const BUBBLE_ROOM = 28;
+/** Room kept clear along the bottom for the tasks' bubbles (borderpage.ts lays them out in it). */
+const BUBBLE_ROOM = 40;
 
 /** The strip hugs one edge of the display's work area (menu bar and Dock excluded); other windows
  *  get the rest, less the bubbles' room along the bottom. */
