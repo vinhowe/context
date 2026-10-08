@@ -44,9 +44,10 @@ export interface CaptureResult {
   cancelled?: boolean;
 }
 
-/** What a pedal did (main/pedals.ts): F13 once ("new", its box opening), twice ("unnamed", the box
- *  closed); F16 once ("pick", its box opening), twice ("back", the box closed). */
-export type PedalAct = "new" | "unnamed" | "pick" | "back";
+/** What a pedal press means (main/pedals.ts): F13 a new task ("new", its box opening), or with its
+ *  box open, closing it ("unnamed"); F16 the box to pick ("pick"), or with it open, out of tasks
+ *  ("untask"). */
+export type PedalAct = "new" | "unnamed" | "pick" | "untask";
 
 /** A task in the pedal box's list. */
 export interface BoxItem {
@@ -63,12 +64,19 @@ export type BoxShow = { kind: "name"; task: string; color: string } | { kind: "p
 /** What came of it: the name typed, or the task picked. */
 export type BoxAnswer = { kind: "name"; task: string; text: string } | { kind: "pick"; task: string };
 
-/** The current task, as the screen's border shows it (and the screenshots follow it). */
-export interface TaskShown {
+/** A task at the bottom of the screen. */
+export interface Bubble {
   id: string;
   /** A CSS color. */
   color: string;
-  name: string | null;
+  label: string;
+}
+
+/** The tasks at the bottom of the screen: the last few, then the current one, whose color also
+ *  borders the screen (and the screenshots follow it). */
+export interface TaskStrip {
+  current: Bubble | null;
+  recent: Bubble[];
 }
 
 interface ProblemReport {
@@ -104,7 +112,7 @@ export interface Commands {
   /** Open the pedal box (main/box.ts). */
   "box:open": [show: BoxShow];
   /** The current task, for the screen's border (null: none under way). */
-  "task:shown": [task: TaskShown | null];
+  "task:shown": [strip: TaskStrip | null];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */

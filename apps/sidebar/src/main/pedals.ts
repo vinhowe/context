@@ -14,7 +14,7 @@ export type BoxKind = "name" | "pick";
 /** What a press does, given which box is open (or on its way). */
 export function pedalAct(key: number, open: BoxKind | null): { close: boolean; act: PedalAct } {
   const own = key === 13 ? "name" : "pick";
-  if (open === own) return { close: true, act: key === 13 ? "unnamed" : "back" };
+  if (open === own) return { close: true, act: key === 13 ? "unnamed" : "untask" };
   return { close: open !== null, act: key === 13 ? "new" : "pick" };
 }
 

@@ -5464,14 +5464,14 @@
   ],
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":0,\"from\":\"home\"}}]",
-   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}",
+   "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"},\"recent\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000222\",\"color\":\"#ef4444\"}"
   ],
   "dom": "74136db5884e"
  },
  {
   "i": 434,
-  "label": "F13 again: another on top, a color apart from the first",
+  "label": "F13 again: another, a color apart; the first in the row before it",
   "scroll": "0",
   "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
@@ -5480,55 +5480,69 @@
   ],
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":9,\"from\":\"home\"}}]",
-   "showTask {\"id\":\"ID000223\",\"color\":\"#a855f7\",\"name\":null}",
+   "showTask {\"current\":{\"id\":\"ID000223\",\"color\":\"#a855f7\",\"label\":\"08:16\"},\"recent\":[{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"}]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000223\",\"color\":\"#a855f7\"}"
   ],
   "dom": "74136db5884e"
  },
  {
   "i": 435,
-  "label": "F16 twice: back to the first, and its color",
+  "label": "F16: the box lists the earlier tasks, the last one first",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to Home: second note and more\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
-   "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}"
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16\",\"detail\":\"Home\",\"color\":\"#ef4444\"}]}"
   ],
-  "dom": "75b734e374ea"
+  "dom": "74136db5884e"
  },
  {
   "i": 436,
-  "label": "F16 twice: back to where it began; no task, so nothing around the screen",
+  "label": "↵ on it: back to the first task, the second in the row before it now",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to Home: second note and more\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to 08:16\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000222\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#a855f7\",\"label\":\"08:16\"}]}"
+  ],
+  "dom": "d2cb81d66af0"
+ },
+ {
+  "i": 437,
+  "label": "F16 with its box open: out of tasks; the border goes, the row stays",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nOut of tasks\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
    "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask null"
+   "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000223\",\"color\":\"#a855f7\",\"label\":\"08:16\"},{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"}]}"
   ],
-  "dom": "75b734e374ea"
+  "dom": "490deb8489cd"
  },
  {
-  "i": 437,
-  "label": "F16 twice with no task: says so",
+  "i": 438,
+  "label": "again, out of tasks already: says so",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNo task to go back to\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNot in a task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [],
-  "dom": "348430739264"
+  "dom": "4b327ff065ac"
  },
  {
-  "i": 438,
+  "i": 439,
   "label": "F13: a new task, and its box to name it",
   "scroll": "0",
   "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
@@ -5537,15 +5551,15 @@
    "<id21>"
   ],
   "calls": [
-   "append [{\"type\":\"task\",\"data\":{\"color\":5,\"from\":\"home\"}}]",
-   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":null}",
-   "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#14b8a6\"}"
+   "append [{\"type\":\"task\",\"data\":{\"color\":2,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#eab308\",\"label\":\"08:16\"},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#a855f7\",\"label\":\"08:16\"},{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"}]}",
+   "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#eab308\"}"
   ],
   "dom": "74136db5884e"
  },
  {
-  "i": 439,
-  "label": "typed into it, ↵: the task is named, around the screen too",
+  "i": 440,
+  "label": "typed into it, ↵: the task is named, in its bubble too",
   "scroll": "0",
   "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
@@ -5554,53 +5568,8 @@
   ],
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id22>\",\"text\":\"check on l\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000226\",\"entry\":\"<id22>\"}}]",
-   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#eab308\",\"label\":\"check on l\"},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#a855f7\",\"label\":\"08:16\"},{\"id\":\"ID000222\",\"color\":\"#ef4444\",\"label\":\"08:16\"}]}"
   ],
   "dom": "74136db5884e"
- },
- {
-  "i": 440,
-  "label": "F16: the box lists the step back first (chosen), then the tasks newest first",
-  "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "<id21>"
-  ],
-  "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#a3a3a3\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"},{\"id\":\"ID000222\",\"title\":\"08:16, 1s\",\"detail\":\"Home\",\"color\":\"#ef4444\"}]}"
-  ],
-  "dom": "74136db5884e"
- },
- {
-  "i": 441,
-  "label": "the first task picked: back to it, its color around the screen",
-  "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to 08:16, 1s\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "<id21>"
-  ],
-  "calls": [
-   "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000222\"}}]",
-   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}"
-  ],
-  "dom": "defeac2f98db"
- },
- {
-  "i": 442,
-  "label": "F16, ↵ on the step back: back one, as F16 twice does",
-  "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to check on l, Home: second note and more\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "<id21>"
-  ],
-  "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"check on l\",\"detail\":\"08:16, Home\",\"color\":\"#14b8a6\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"}]}",
-   "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
-  ],
-  "dom": "646fd542d5b5"
  }
 ]

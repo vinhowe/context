@@ -97,23 +97,24 @@ The original brief asked for:
 
 ### Tasks: the pedals
 
-- **Two pedals, F13 and F16, as reflexes.** F13 is "starting something else", F16 is "back". A
-  press is all they need: a task is a stretch of attention, named or not, in a thread or not,
-  and the pedals keep a stack of them, so going back is one press. Nothing is asked at the
-  moment of switching; deciding what a stretch was can wait, or never happen.
-- **Facts:** `task` (its color, and the thread you were in), `back` (one down, or to a chosen
-  task), `name` (an entry that names it; such entries aren't in No thread). Navigation, so
-  undo leaves them alone (`tasks.ts`).
-- **Always in view:** the current task's color borders the screen, with its name at the
-  bottom; each task's color is apart from the last six tasks' (`main/border.ts`).
+- **Two pedals, F13 and F16, as reflexes.** A task is a stretch of attention, named or not, in a
+  thread or not; one is current, or none. F13 starts one. F16 opens a box to pick an earlier one
+  to go back to, the last one first and chosen (↵), or, pressed again while it's open, leaves
+  tasks altogether ("untasked"). Not a stack: a quick detour you never closed doesn't become
+  where "back" goes; going back is choosing, and the last task is a keypress away.
+- **F13 opens a box to name the task**, big, in the middle of the darkened screen
+  (`main/box.ts`); pressed again while it's open, it closes and the task stays unnamed. No
+  timing anywhere: whether a box is open (or on its way) is all a press needs.
+- **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
+  out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out
+  of every view). Navigation, so undo leaves them alone (`tasks.ts`).
+- **Always in view** (`main/border.ts`): the current task's color borders the screen; along the
+  bottom, the last four tasks in bubbles, then the current one. A task is called by its name,
+  else the window most in front while it was current ("Xcode, Context"), else when it was
+  ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
-  stalling never holds up the keyboard.
-- **A press opens a box; pressed again while it's open, it closes.** F13's box names the task
-  just started, F16's picks which to go back to (the one before first, chosen), big, in the
-  middle of the darkened screen (`main/box.ts`). Pressing the same pedal while its box is open
-  closes it: F13's task stays unnamed, F16 goes straight back one. The other pedal closes it too,
-  then does what it does. No timing: whether the box is open (or on its way) is all that counts.
-  An unnamed task is called by when it started and how long it was current ("10:40, 7m").
+  stalling never holds up the keyboard. The pedal taps its key (it can't say when it's let go),
+  so only presses count.
 - **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
   and window title every 2s, written when they change, a file a day, 90 days
   (`main/attention.ts`); and screenshots at each press (before anything changes), then 15s, 30s,

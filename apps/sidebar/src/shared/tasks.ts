@@ -1,9 +1,10 @@
-// Tasks: what the pedals mark. F13 is "starting something else", F16 "back". A task is a stretch
-// of your attention, named or not, in a thread or not; the pedals keep a stack of them, so going
-// back is always one press. A task is the fact that started it (its id); its color, chosen then
-// from a small palette apart from the last few tasks', marks it on screen. A name is an ordinary
-// entry, linked to it (`name`), so it can be edited and searched like any other, but it isn't
-// in No thread: it belongs to its task.
+// Tasks: what the pedals mark. A task is a stretch of your attention, named or not, in a thread
+// or not. F13 starts one (it's current from then); F16 picks an earlier one to go back to (the
+// last one first), or, pressed twice, leaves tasks altogether (none current: "untasked"). Not a
+// stack: going back is choosing, and the last task is a keypress away, not a default. A task is
+// the fact that started it (its id); its color, chosen then from a small palette apart from the
+// last few tasks', marks it on screen. A name is an ordinary entry, linked to it (`name`), so it
+// can be edited and searched like any other, but it isn't in No thread: it belongs to its task.
 import type { Span } from "./attention";
 import type { Envelope, Id } from "./events";
 import type { Model } from "./model";
@@ -32,18 +33,15 @@ export class Tasks {
   private readonly byId = new Map<Id, Task>();
   private readonly names = new Set<Id>();
   private readonly dropped = new Set<Id>();
-  /** Tasks under way, the current one last. */
-  stack: Id[] = [];
-  /** The current task, since when (ms). */
+  /** The current task, since when (ms); null: untasked. */
   private on: { id: Id; since: number } | null = null;
 
-  /** The stack changed at `at`: the task that was current has had its time; whichever is now, starts. */
-  private moved(at: string): void {
+  /** At `at`, `id` becomes the current task (null: none): the one that was has had its time. */
+  private become(id: Id | null, at: string): void {
     const t = Date.parse(at);
     const was = this.on && this.byId.get(this.on.id);
     if (was && this.on && t > this.on.since) was.spans.push({ from: this.on.since, to: t });
-    const top = this.stack.at(-1);
-    this.on = top ? { id: top, since: t } : null;
+    this.on = id ? { id, since: t } : null;
   }
 
   get(id: Id): Task | undefined {
@@ -51,8 +49,12 @@ export class Tasks {
   }
 
   get current(): Task | undefined {
-    const id = this.stack.at(-1);
-    return id ? this.byId.get(id) : undefined;
+    return this.on ? this.byId.get(this.on.id) : undefined;
+  }
+
+  /** Since when the current task has been current (ms). */
+  get currentSince(): number | undefined {
+    return this.on?.since;
   }
 
   /** Does this entry name a task? */
@@ -60,27 +62,36 @@ export class Tasks {
     return this.names.has(entry);
   }
 
-  /** Every task (not dropped), newest last. */
+  /** Every task (not dropped), oldest first. */
   list(): Task[] {
     return [...this.byId.values()].filter((t) => !this.dropped.has(t.id));
   }
 
+  /** When a task was last current (ms): now, if it is. */
+  private lastAt(t: Task): number {
+    if (this.on?.id === t.id) return Infinity;
+    return t.spans.at(-1)?.to ?? Date.parse(t.at);
+  }
+
+  /** Every task (not dropped), the most recently current first. */
+  recent(): Task[] {
+    return this.list().sort((a, b) => this.lastAt(b) - this.lastAt(a));
+  }
+
   start({ id, at, data }: Envelope<"task">): void {
     this.byId.set(id, { id, at, color: data.color, from: data.from, spans: [] });
-    this.stack = [...this.stack, id];
-    this.moved(at);
+    this.become(id, at);
   }
 
   back({ at, data }: Envelope<"back">): void {
     const to = data.task;
-    if (to === undefined) this.stack = this.stack.slice(0, -1);
-    else if (this.byId.has(to)) this.stack = [...this.stack.filter((t) => t !== to), to];
-    this.moved(at);
+    if (to === undefined) this.become(null, at);
+    else if (this.byId.has(to) && !this.dropped.has(to)) this.become(to, at);
   }
 
-  drop({ data }: Envelope<"drop">): void {
+  drop({ at, data }: Envelope<"drop">): void {
     this.dropped.add(data.task);
-    this.stack = this.stack.filter((t) => t !== data.task);
+    if (this.on?.id === data.task) this.become(null, at);
   }
 
   name({ data }: Envelope<"name">): void {

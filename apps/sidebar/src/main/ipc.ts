@@ -33,9 +33,9 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
 
 /** The current task, shown around the screen (border.ts). */
 export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screenshots): void {
-  obey("task:shown", (task) => {
-    border.show(task);
-    shots.follow(task?.id ?? null);
+  obey("task:shown", (strip) => {
+    border.show(strip);
+    shots.follow(strip?.current?.id ?? null);
   });
   obey("box:open", (show) => {
     box.show(show);

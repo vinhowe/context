@@ -141,7 +141,7 @@ export const AREAS = {
     "pedal.unnamed": "F13 twice: the name box closed, the task unnamed",
     "pedal.name": "a task named in its box",
     "pedal.pick": "F16: the box to pick a task to go back to",
-    "pedal.back": "F16 twice: straight back to the task before",
+    "pedal.untask": "F16 with its box open: out of tasks altogether",
   },
   Automatic: {
     "auto.away": "away for 30 minutes: out of the thread",

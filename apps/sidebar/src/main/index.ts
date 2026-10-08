@@ -119,7 +119,7 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
   new: "pedal.new",
   unnamed: "pedal.unnamed",
   pick: "pedal.pick",
-  back: "pedal.back",
+  untask: "pedal.untask",
 };
 
 /** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and

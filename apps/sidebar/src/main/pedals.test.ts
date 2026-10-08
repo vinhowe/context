@@ -7,9 +7,9 @@ describe("the pedals", () => {
     expect(pedalAct(16, null)).toEqual({ close: false, act: "pick" });
   });
 
-  it("with its own box open, a pedal closes it: F13's task unnamed, F16 straight back", () => {
+  it("with its own box open, a pedal closes it: F13's task unnamed, F16 out of tasks", () => {
     expect(pedalAct(13, "name")).toEqual({ close: true, act: "unnamed" });
-    expect(pedalAct(16, "pick")).toEqual({ close: true, act: "back" });
+    expect(pedalAct(16, "pick")).toEqual({ close: true, act: "untask" });
   });
 
   it("with the other's box open, that closes and the press does what it does", () => {

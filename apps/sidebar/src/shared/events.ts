@@ -72,12 +72,12 @@ export interface EventData {
   pin: { entry: Id; thread: Id | null; until: string | null };
   unpin: { entry: Id; thread: Id | null };
 
-  // ---- tasks (tasks.ts): what the pedals mark, a stack of stretches of attention.
+  // ---- tasks (tasks.ts): what the pedals mark, stretches of attention, one current or none.
 
-  /** Starting something else (F13): a task on top of the one you were in. `color`: its place in
-   *  the task palette; `from`: the thread you were in, if any. */
+  /** Starting something else (F13): a new task, current from now. `color`: its place in the task
+   *  palette; `from`: the thread you were in, if any. */
   task: { color: number; from: Id | null };
-  /** Back (F16): to the task under the current one, or (`task`) to a chosen one. */
+  /** Back to an earlier task (F16, picked), or with none, out of tasks altogether (F16 twice). */
   back: { task?: Id };
   /** A task's name: an entry written for it. */
   name: { task: Id; entry: Id };
