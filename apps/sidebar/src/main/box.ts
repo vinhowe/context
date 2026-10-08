@@ -67,8 +67,11 @@ export class PedalBox {
     this.open = what;
     this.o.held(true);
     const win = this.window();
-    win.setBounds(this.o.display().bounds);
-    const send = () => win.webContents.send("box:show", what);
+    win.setBounds(this.o.display().workArea);
+    const { bounds, workArea } = this.o.display();
+    // Shots are placed by the display; the window is its work area.
+    const origin = { x: bounds.x - workArea.x, y: bounds.y - workArea.y };
+    const send = () => win.webContents.send("box:show", what, origin);
     if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
     else send();
     win.show();
@@ -89,7 +92,7 @@ export class PedalBox {
   private window(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      ...this.o.display().bounds,
+      ...this.o.display().workArea,
       show: false,
       frame: false,
       transparent: true,

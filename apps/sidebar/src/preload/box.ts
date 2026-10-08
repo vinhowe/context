@@ -4,9 +4,11 @@ import type { Span } from "../shared/attention";
 import type { BoxPreview, BoxShow } from "../shared/ipc";
 
 contextBridge.exposeInMainWorld("box", {
-  onShow: (cb: (show: BoxShow) => void) => {
-    ipcRenderer.on("box:show", (_e, show: BoxShow) => {
-      cb(show);
+  /** What to show, and where the display's top left is from the window's (shots are placed by
+   *  the display). */
+  onShow: (cb: (show: BoxShow, origin: { x: number; y: number }) => void) => {
+    ipcRenderer.on("box:show", (_e, show: BoxShow, origin: { x: number; y: number }) => {
+      cb(show, origin);
     });
   },
   /** A task's preview: its shots and windows over its stretches. */

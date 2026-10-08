@@ -63,6 +63,8 @@ export interface BoxItem {
 /** A shot of the part of the screen around the pointer, and where on the screen it was (points). */
 export interface NearShot {
   src: string;
+  /** When it was taken (ms): the replay keeps its pace. */
+  at: number;
   x: number;
   y: number;
   w: number;

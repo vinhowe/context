@@ -162,7 +162,7 @@ export class Screenshots {
       .sort((a, b) => atOf(a) - atOf(b));
     const near = shots.flatMap((f) => {
       const r = /-near-(\d+)-(\d+)-(\d+)-(\d+)\.jpg$/.exec(f);
-      return r ? [{ file: f, x: Number(r[1]), y: Number(r[2]), w: Number(r[3]), h: Number(r[4]) }] : [];
+      return r ? [{ file: f, at: atOf(f), x: Number(r[1]), y: Number(r[2]), w: Number(r[3]), h: Number(r[4]) }] : [];
     });
     const step = Math.max(1, near.length / most);
     const picked = near.filter((_, i) => Math.floor(i % step) === 0).slice(0, most);
