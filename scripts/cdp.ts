@@ -32,7 +32,9 @@ const [port = "9334", cmd, ...args] = argv;
 function matches(t: Target): boolean {
   if (t.type !== "page" || t.url.startsWith("devtools")) return false;
   const hash = new URL(t.url).hash.slice(1);
-  return want ? hash === want || t.url.includes(want) : hash !== "hud";
+  // By default the sidebar itself: not the HUD, nor its overlays (the tasks' row, the pedal box),
+  // which are data: pages.
+  return want ? hash === want || t.url.includes(want) : hash !== "hud" && !t.url.startsWith("data:");
 }
 
 const targets = (await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json())) as Target[];
