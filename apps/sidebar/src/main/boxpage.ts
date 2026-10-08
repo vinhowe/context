@@ -33,7 +33,7 @@ row.append(sw,t,d);row.onmousedown=(e)=>{e.preventDefault();box.answer(it.id)};l
 if(!shown.length){const none=document.createElement("div");none.className="item";none.textContent="No task like that";list.append(none)}}
 window.box.onShow((s)=>{show=s;sel=0;const name=s.kind==="name";
 document.documentElement.style.setProperty("--color",name?s.color:"#888");
-$("say").textContent=name?"What is this?":"Back to";$("in").value="";
+$("say").textContent=name?"Task name":"Back to";$("in").value="";
 $("in").placeholder=name?"":"type to narrow";
 $("hint").textContent=name?"↵ names it, Esc leaves it unnamed":"↑↓ to choose, ↵ to go back to it, Esc to stay";
 draw();$("in").focus()});

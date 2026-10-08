@@ -20,18 +20,26 @@ function hold(key: number, ms: number): void {
   feed(key, true);
   vi.advanceTimersByTime(ms);
   feed(key, false);
-  vi.advanceTimersByTime(500);
+  vi.advanceTimersByTime(800);
 }
 
-/** Held for `ms`, as a pedal that repeats the key sends it (down and up every 30ms). */
-function repeat(key: number, ms: number): void {
-  for (let t = 0; t < ms; t += 30) {
+/** Pressed for `ms`, as the foot pedal sends it: a 30ms tap, then (held) a 460ms pause and a tap
+ *  every 45ms. */
+function pedal(key: number, ms: number): void {
+  const tap = (): void => {
     feed(key, true);
-    vi.advanceTimersByTime(10);
+    vi.advanceTimersByTime(5);
     feed(key, false);
-    vi.advanceTimersByTime(20);
+  };
+  tap();
+  if (ms > 500) {
+    vi.advanceTimersByTime(460);
+    for (let t = 460; t < ms; t += 45) {
+      tap();
+      vi.advanceTimersByTime(40);
+    }
   }
-  vi.advanceTimersByTime(500);
+  vi.advanceTimersByTime(800);
 }
 
 describe("the pedals", () => {
@@ -40,17 +48,22 @@ describe("the pedals", () => {
     expect(acts).toEqual(["new"]);
   });
 
-  it("F13 held, held down or repeating: one new task, then its box", () => {
+  it("F13 held, held down or repeating like the pedal: one new task, then its box", () => {
     hold(13, 900);
-    repeat(13, 900);
+    pedal(13, 2000);
     expect(acts).toEqual(["new", "name", "new", "name"]);
   });
 
-  it("F16 tapped: back, on letting go; held: the box instead", () => {
+  it("F13 tapped on the pedal: one new task, no box", () => {
+    pedal(13, 30);
+    expect(acts).toEqual(["new"]);
+  });
+
+  it("F16 tapped: back, once the press has ended; held: the box instead", () => {
     hold(16, 80);
-    repeat(16, 90);
+    pedal(16, 30);
     hold(16, 900);
-    repeat(16, 900);
+    pedal(16, 2000);
     expect(acts).toEqual(["back", "back", "pick", "pick"]);
   });
 });
