@@ -37,7 +37,7 @@ class Outline {
     return buildRows(store.model, view.current, top, this.expanded);
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
-  applied = $derived(view.pins ? undefined : appliedAt(view.current?.id ?? null));
+  applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
   /** Every filing it looks through, oldest first (scope.ts). */
   scope = $derived.by(() => {
     track(store.rev);
@@ -71,7 +71,7 @@ class Outline {
     buildRootLayout(
       this.logged ? [] : this.rows,
       this.logged || view.pins ? {} : view.top.waiting,
-      this.logged || view.pins || view.kind === "past" ? [] : ["plan"],
+      this.logged || view.over || view.kind === "past" ? [] : ["plan"],
     ),
   );
   selIndex = $derived.by(() => {

@@ -111,7 +111,9 @@ const COMMANDS: Command[] = [
   // The usage check comes first: :sub with no name says so even at Today.
   { f: "thread.new-inside", names: ["sub", "child"], run: named(subThread) },
   { f: "thread.in", names: ["in"], run: putIn },
-  { f: "nav.today", names: ["leave", "close", "top", "root", "unfiled"], run: () => leave() },
+  { f: "nav.today", names: ["leave", "close", "top", "root"], run: () => leave() },
+  // What's in no thread is in the threads view now, with Recent and By area.
+  { f: "threads.view", names: ["threads", "unfiled"], run: () => void (view.over = "threads") },
   { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
   { f: "thread.open", names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },

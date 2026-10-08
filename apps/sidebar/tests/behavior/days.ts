@@ -36,13 +36,13 @@ S("[ again: a day with nothing", k("["));
 S("] ]: back to today", k("]", "]"));
 S("]: tomorrow", k("]"));
 S("dd on Suggested: not tomorrow", row("cap loose note two, with a link"), k("d", "d"));
-S("c there: on tomorrow's plan", row("kid"), k("c"), k("Enter"));
-S("q: back to today", k("q"));
+S("c there (in the threads view, over tomorrow): on tomorrow's plan", row("kid"), k("c"), k("Enter"));
+S("q: out of the threads view, still tomorrow; q again: back to today", k("q", "q"));
 S("[ and c: that day's over", k("["), k("c"));
 S(":finish in a thread", k("Space"), t("fresh"), k("Enter"), cmd("finish"));
 // (Job apps, put off until Fri earlier, got time today, so Also shows it: this one has none.)
 S("> on a thread with no time today: waiting for later days", k("q"), row("Sub one"), k(">"), t("fri"), k("Enter"));
-S("] and x on tomorrow: that day hasn't come", k("]"), row("kid"), k("x"));
+S("q, ] and x on tomorrow: that day hasn't come", k("q", "]"), row("kid"), k("x"));
 S("q: back to today", k("q"));
 
 // ---- The command line is vim too

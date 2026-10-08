@@ -9,7 +9,7 @@ import { Timeline } from "../../src/shared/timeline.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
-import { dayParts, rowPlansOf, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
+import { dayParts, rowPlansOf, threadsTop, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
 import { stat, time, type Stat } from "./stats.ts";
 
 function replayed(evs: Ev[]): Timeline {
@@ -64,7 +64,7 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
   const day = at.day;
   const parts = dayParts(m, at);
   const areas = areasIn(m, day);
-  const top = topSections(m, parts, at, areas).sections;
+  const top = [...topSections(m, parts, at).sections, ...threadsTop(m, at, areas).sections];
   const open = top.flatMap((s) => (s.section === "areas" ? s.entries.map((e) => `areas/${e.id}`) : []));
   return [
     time("model.threads()", () => m.threads()),
@@ -76,7 +76,8 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
     time("pins: pinsDue", () => pinsDue(m, day)),
     time("today: dayParts", () => dayParts(m, at)),
     time("today: areasIn", () => areasIn(m, day)),
-    time("today: topSections", () => topSections(m, parts, at, areas)),
+    time("today: topSections", () => topSections(m, parts, at)),
+    time("threads: threadsTop", () => threadsTop(m, at, areas)),
     time("today: rowPlansOf", () => rowPlansOf(m, parts, at)),
     time("pins: stripPins", () => stripPins(m, null, day)),
     time("pins: pinGroups", () => pinGroups(m, day)),
@@ -105,7 +106,7 @@ function perRevision(evs: Ev[], m: Model, at: DayAt): Stat {
   return time("Today: every query, per new fact", () => {
     m.apply({ ...fact, id: `ZZREV${String(n++)}` });
     const parts = dayParts(m, at);
-    const top = topSections(m, parts, at, areasIn(m, at.today)).sections;
+    const top = topSections(m, parts, at).sections;
     return [m.unfiled().length, rowPlansOf(m, parts, at), stripPins(m, null, at.day), buildRows(m, undefined, top, [])];
   });
 }

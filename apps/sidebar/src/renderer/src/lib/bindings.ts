@@ -23,7 +23,17 @@ import { jumpToPin, startPin } from "./pinkeys";
 import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
-import { alternate, back, goUp, leave, recordFocus, shiftDay, togglePins, toggleTracking } from "./view.svelte";
+import {
+  alternate,
+  back,
+  goUp,
+  leave,
+  recordFocus,
+  shiftDay,
+  togglePins,
+  toggleThreads,
+  toggleTracking,
+} from "./view.svelte";
 
 const on = (f: Feature, run: () => void): Binding => ({ f, run });
 
@@ -93,6 +103,7 @@ const BINDINGS: Bindings = {
   ">": on("plan.defer", startDefer),
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
+  gt: on("threads.view", toggleThreads),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
   '"': on("filter.pins", () => toggleFilter("#pin")),
   "[": on("day.step", () => shiftDay(-1)),

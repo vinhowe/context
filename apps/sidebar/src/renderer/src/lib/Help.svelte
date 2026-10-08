@@ -58,6 +58,7 @@
         [["gp"], "to a pin in the strip at the top (again: the next)"],
         [["gd"], "to where the selected entry lives (its thread, selected there)"],
         [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
+        [["gt"], "the threads: Recent, By area, and what's in no thread"],
         [["dd"], "on a pin in Pins due (Today) or in g': unpin"],
       ],
     ],

@@ -51,6 +51,13 @@
     {:else if view.pins}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Pins</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{pinCount(view.pinGroups)}</span>
+    {:else if view.threadsView}
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Threads</h1>
+      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
+        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
+          ? `, ${view.unfiledCount} in no thread`
+          : ""}</span
+      >
     {:else}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"

@@ -48,12 +48,12 @@
   /** Arriving at `at` from another view: where the selection lands. */
   function arriveAt(at: string, arrive: string | null): string | null {
     const back = under?.at === at && outline.rows.some((r) => r.key === under?.key) ? under.key : null;
-    under = at === "pins" ? { at: lastView, key: outline.selectedKey } : null;
+    under = at === "pins" || at === "threads" ? { at: lastView, key: outline.selectedKey } : null;
     return back ?? arrive;
   }
 
   $effect(() => {
-    const at = view.pins ? "pins" : (view.current?.id ?? `day:${view.looking ?? "today"}`);
+    const at = view.over ?? view.current?.id ?? `day:${view.looking ?? "today"}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
       const arrive = view.current ? last : arrivalKey(outline.rows);

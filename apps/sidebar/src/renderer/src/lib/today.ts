@@ -1,14 +1,16 @@
 // What Today shows for any day, worked out from the model: the day's lists (each entry once,
 // earlier sections winning), the sections the rows go in, and how each row about the day reads.
 // A day gone by is a record (its plan with outcomes, and what else got time); today and later
-// days are plans in the making, followed by everything else: the threads by attention (Recent),
-// then by structure (By area, areas.ts), then the entries in no thread. Today also asks after the
-// pins that are due.
+// days are plans in the making, and today also asks after the pins that are due. Then the day's
+// log: everything written that day, from every thread. The threads view (gt) has the rest: the
+// threads by attention (Recent), then by structure (By area, areas.ts), then the entries in no
+// thread.
 import { aimText } from "$shared/aim";
-import { titleOf, type Entry, type Id, type Model } from "$shared/model";
+import { isThread, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
 import {
   carryOver,
+  dayOf,
   planFor,
   suggestions,
   waitingUntil,
@@ -91,11 +93,18 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
   ];
 }
 
-/** The day's sections; on today and later days, then (today) the pins that are due, the
- *  unfinished threads (in Recent and By area, from `areas`) and the entries in no thread, less
- *  what's shown above and what's waiting for a later day (By area aside: it's every area). */
-export function topSections(m: Model, parts: DayParts, at: DayAt, areas: Areas): Top {
-  const { day, today, now } = at;
+/** Everything written that day (not threads, nor the names of tasks), from every thread and none,
+ *  in the order it was written: the day's log. */
+function logOf(m: Model, day: string): Entry[] {
+  return [...m.entries.values()]
+    .filter((e) => !e.deleted && !isThread(e) && !m.tasks.isName(e.id) && dayOf(Date.parse(e.createdAt)) === day)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+}
+
+/** Today: the day (what's carried over, the plan, what else got time, what's suggested, and
+ *  today, the pins that are due), then its log, everything written that day. The threads are in
+ *  their own view (threadsTop). */
+export function topSections(m: Model, parts: DayParts, at: DayAt): Top {
   const { carried, plan, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
@@ -103,21 +112,27 @@ export function topSections(m: Model, parts: DayParts, at: DayAt, areas: Areas):
     { section: "also", entries: entriesOf(m, also) },
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];
-  if (kindOf(day, today) === "past") return { sections, waiting: {} };
-  const shown = new Set([...carried, ...plan, ...also, ...suggested, ...pins].map((i) => i.entry));
-  const later = (e: Entry) => waitingUntil(m, e.id, day) !== undefined;
-  const rest = areas.threads.filter((e) => !shown.has(e.id));
-  const unfiled = m.unfiled().filter((e) => !shown.has(e.id));
-  sections.push(
-    pinSection(m, "pins", pins),
-    ...threadSections(
-      rest.filter((e) => !later(e)),
-      areas,
-      now,
-    ),
-    { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
-  );
-  return { sections, waiting: { recent: rest.filter(later).length, unfiled: unfiled.filter(later).length } };
+  if (kindOf(at.day, at.today) !== "past") sections.push(pinSection(m, "pins", pins));
+  sections.push({ section: "log", entries: logOf(m, at.day) });
+  return { sections, waiting: {} };
+}
+
+/** The threads view: the unfinished threads in Recent and By area (from `areas`), and the entries
+ *  in no thread, less what's waiting for a later day (By area aside: it's every area). */
+export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
+  const later = (e: Entry) => waitingUntil(m, e.id, at.day) !== undefined;
+  const unfiled = m.unfiled();
+  return {
+    sections: [
+      ...threadSections(
+        areas.threads.filter((e) => !later(e)),
+        areas,
+        at.now,
+      ),
+      { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
+    ],
+    waiting: { recent: areas.threads.filter(later).length, unfiled: unfiled.filter(later).length },
+  };
 }
 
 /** Under a row: that day's aim, and the latest thing written in it that day. */

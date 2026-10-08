@@ -94,10 +94,17 @@ async function settle(page: Page, ms: number): Promise<void> {
   await page.waitForTimeout(10);
 }
 
+/** Keys pressed only if `when` (code, in the page) holds. */
+async function keysIf(page: Page, a: { keysIf: string[]; when: string }): Promise<void> {
+  if (await page.evaluate(a.when)) for (const key of a.keysIf) await page.keyboard.press(key);
+}
+
 async function act(page: Page, a: Action): Promise<void> {
+  if (process.env.BEHAVIOR_STEPS) console.error(`   ${JSON.stringify(a).slice(0, 120)}`);
   if ("key" in a) await page.keyboard.press(a.key);
   else if ("type" in a) await page.keyboard.type(a.type);
   else if ("js" in a) await page.evaluate(a.js);
+  else if ("keysIf" in a) await keysIf(page, a);
   else if ("click" in a) await page.click(a.click);
   else if ("clock" in a) await page.clock.fastForward(a.clock);
   await settle(page, "wait" in a ? a.wait : 60);
@@ -159,6 +166,8 @@ export async function drive(o: DriveOptions): Promise<Trace> {
   const steps: Snapshot[] = [];
   let callsSeen = 0;
   for (const [i, step] of STEPS.entries()) {
+    // BEHAVIOR_STEPS=1: say each step as it starts (to see which one a hang is in).
+    if (process.env.BEHAVIOR_STEPS) console.error(`#${String(i)} ${step.label}`);
     for (const a of step.do) await act(page, a);
     await settle(page, 200);
     await page.waitForTimeout(50);

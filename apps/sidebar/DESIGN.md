@@ -78,9 +78,14 @@ The original brief asked for:
   encouraged, and associating things should feel low-cost.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out view, "Today", is organized by attention, not structure. It
-  starts with the day (what's carried over, the plan, what else got time, what's suggested, pins
-  due), then the threads in two ways that keep `in`'s many-to-many shape without a tree:
+- **Root view:** the zoomed-out view, "Today", is the day: what's carried over, the plan, what
+  else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
+  everything written that day from every thread and none, in the order it was written, with
+  chips for its threads (`today.ts`). Any day reads the same way (`[` `]`). Merged, not
+  replaced: "what now" and "what happened" on one screen.
+- **The threads view** (`gt`, `:threads`, or "N in no thread"), over the day you were on (`c`
+  there plans for it; `q` or `gt` comes back), has the threads in two ways that keep `in`'s
+  many-to-many shape without a tree:
   - **Recent**, by attention: threads with activity in the last 7 days (been in, written or
     edited in, planned, pinned), 5 to 15 of them, each naming the *areas* it sits in (an
     area is a thread filed in no other; a loop nothing else holds counts as one): the biggest
@@ -93,7 +98,7 @@ The original brief asked for:
     X"). Areas untouched for 60 days fold into one "N quiet threads" line. All of it is derived
     from filings, visits, edits, plans and pins (`recency.ts`, `areas.ts`); nothing new is
     recorded.
-  Entries filed nowhere follow, as "No thread".
+  Entries filed nowhere follow, as "No thread": the inbox.
 
 ### Tasks: the pedals
 

@@ -38,7 +38,7 @@ function marksBefore(i: number, { rows, layout, root, logged }: Around): number 
  *  starts where the selection will land: a thread or a filter's log at its newest rows (the end),
  *  Today and the pins view at the top. */
 function placeOf(): string {
-  const at = view.pins ? "pins" : (view.current?.id ?? `day:${view.looking ?? ""}`);
+  const at = view.over ?? view.current?.id ?? `day:${view.looking ?? ""}`;
   const a = outline.applied;
   return a ? `${at} ${a.deep ? "/" : "g/"}${a.line}` : at;
 }

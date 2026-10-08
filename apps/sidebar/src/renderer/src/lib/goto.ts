@@ -1,7 +1,7 @@
 // gd: to where the selected entry lives, with it selected (and scrolled to) in that log. Inside an
 // open fold, that's the thread it's shown under; at the top of Today (the plan, Also, Pins due),
 // the thread it was first filed into (its "also in" chips name the rest); a loose entry lives in
-// No thread, at Today. A filter's row lives in its filing's thread.
+// No thread, in the threads view. A filter's row lives in its filing's thread.
 import { tick } from "svelte";
 import type { Entry, Id } from "$shared/model";
 import { isRow, type Row } from "./outline";
@@ -34,15 +34,16 @@ async function into(thread: Id, entry: Id): Promise<void> {
   focusRoot();
 }
 
-/** A loose entry: its row in No thread, at Today (it may be shown higher up in the day instead;
- *  with Today's filter on, it's the filter's row, with no thread). */
+/** A loose entry: its row in No thread, in the threads view (with Today's filter on, it's the
+ *  filter's row at Today, with no thread). */
 async function toNoThread(entry: Id): Promise<void> {
   view.pins = false;
   if (view.current || view.looking) await leave();
+  if (!outline.applied) view.over = "threads";
   await tick();
   const loose = (x: Row): boolean => x.context === null && (x.section === "unfiled" || x.section === null);
   const row = outline.rows.filter(isRow).find((x) => x.depth === 0 && x.entry.id === entry && loose(x));
   if (row) outline.selectedKey = row.key;
-  if (!row || outline.found) flash(row ? "In no thread, at Today" : "In no thread: it shows above, in the day");
+  if (!row || outline.found) flash(row ? "In no thread" : "In no thread: it shows above, in the day");
   focusRoot();
 }

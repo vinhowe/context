@@ -17,7 +17,7 @@ export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
 /** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
  *  only today), then the pins view's groups. */
-export type Section = DaySection | "pins" | "recent" | "areas" | "unfiled" | PinGroup;
+export type Section = DaySection | "pins" | "log" | "recent" | "areas" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
   "overall",
@@ -35,6 +35,7 @@ const SECTIONS: Section[] = [
   "also",
   "suggested",
   "pins",
+  "log",
   "recent",
   "areas",
   "unfiled",
@@ -49,6 +50,7 @@ export const SECTION_NAMES: Record<Section, string> = {
   also: "Also",
   suggested: "Suggested",
   pins: "Pins due",
+  log: "Log",
   recent: "Recent",
   areas: "By area",
   unfiled: "No thread",
@@ -152,6 +154,8 @@ const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >
  *  its key with this word after it (no entry's id). */
 const AREAS = "areas";
 const QUIET = `${AREAS}/quiet`;
+/** Today's log's rows are keyed under this (an entry written today can show above as well). */
+const LOG = "log";
 
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
@@ -236,7 +240,7 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
       // can be pinned in two threads, so its key says which; at Today, each entry shows once,
       // except in By area (keyed apart), which is the structure whatever shows above.
       const keyed = PIN_GROUPS.has(s.section);
-      const path = s.section === "areas" ? AREAS : "";
+      const path = s.section === "areas" ? AREAS : s.section === "log" ? LOG : "";
       s.entries.forEach((e, i) => {
         const context = s.threads?.[i] ?? null;
         rows.add([e], 0, context, keyed && context ? context : path);

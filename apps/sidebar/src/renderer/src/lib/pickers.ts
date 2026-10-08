@@ -9,7 +9,7 @@ import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
 import { used } from "./usage";
-import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
+import { createAndGo, switchTo, toggleIn, view } from "./view.svelte";
 
 export interface Picker {
   items: readonly Entry[];
@@ -124,7 +124,7 @@ function goPicker(): Picker {
     items: view.threads,
     prompt: "Switch to thread…",
     createLabel: newThreadLabel,
-    noThread: view.current && count ? { count, choose: () => void leave() } : undefined,
+    noThread: count && !view.threadsView ? { count, choose: () => (view.over = "threads") } : undefined,
     startBehind: true,
     choose: switchTo,
     create: async (name) => {

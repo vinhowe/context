@@ -4,7 +4,7 @@ import { Model, type Draft, type Entry } from "$shared/model";
 import { areasIn } from "./areas";
 import { buildRows, isRow, type Line } from "./outline";
 import { activityOf, RECENT_MAX, RECENT_MIN, recentOf } from "./recency";
-import { dayParts, topSections, type DayAt } from "./today";
+import { threadsTop, type DayAt } from "./today";
 
 const SAT = "2026-10-03";
 const NOW = new Date(2026, 9, 3, 12, 0).getTime();
@@ -115,7 +115,7 @@ describe("areas", () => {
 
 describe("Today's threads", () => {
   const rowsOf = (m: Model, open: string[]): Line[] => {
-    const top = topSections(m, dayParts(m, at), at, areasIn(m, SAT));
+    const top = threadsTop(m, at, areasIn(m, SAT));
     return buildRows(m, undefined, top.sections, open);
   };
   const said = (lines: Line[]) =>

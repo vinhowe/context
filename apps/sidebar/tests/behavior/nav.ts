@@ -27,5 +27,10 @@ S("clicking 3 earlier: into Groceries, all of it", { click: "button[title='Go in
 S("q; gd from inside the fold: into Groceries, it selected", k("q"), row("Groceries"), k("j"), k("g", "d"));
 S("gd on a row of the thread you're in: already there", k("g", "d"));
 S("q; gd on a plan row: the thread it was first filed into", k("q"), row("Recipes"), k("g", "d"));
-S("q; gd on a loose entry: its row in No thread", k("q"), row("the whole point of all this"), k("g", "d"));
-S("gd on a thread in no other: says so", row("Fresh"), k("g", "d"));
+S(
+  "q; gd on a loose entry: its row in No thread, in the threads view",
+  k("q"),
+  row("the whole point of all this"),
+  k("g", "d"),
+);
+S("q, gd on a thread in no other: says so", k("q"), row("Fresh"), k("g", "d"));

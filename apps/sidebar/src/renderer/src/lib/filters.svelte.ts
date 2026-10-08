@@ -157,6 +157,6 @@ export function toggleFilter(line: string): void {
 /** Whether the filter on screen hides something just written here (`filed`: into threads; at
  *  Today, g/ shows only what's in none). The flash says so. */
 export function hiddenHere(row: Seen, filed: boolean): boolean {
-  const a = view.pins ? undefined : appliedAt(view.current?.id ?? null);
+  const a = view.over ? undefined : appliedAt(view.current?.id ?? null);
   return !!a && ((!a.place && !a.deep && filed) || !matches(a.filter, row));
 }

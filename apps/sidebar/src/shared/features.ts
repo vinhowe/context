@@ -94,6 +94,7 @@ export const AREAS = {
     "goto.entry": "gd: to where the selected entry lives, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
+    "threads.view": 'gt, :threads, or "N in no thread": Recent, By area and No thread',
   },
   Filter: {
     // (filter.open meant / while / covered only the thread's own entries; that's g/ now, so the

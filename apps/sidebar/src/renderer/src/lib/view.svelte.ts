@@ -14,7 +14,7 @@ import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
-import { dayParts, kindOf, rowPlansOf, topSections, type DayAt } from "./today";
+import { dayParts, kindOf, rowPlansOf, threadsTop, topSections, type DayAt } from "./today";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -27,8 +27,19 @@ const spentOn = (m: Model, item: DayItem, today: string): number =>
 class View {
   /** The thread on screen (null: Today). */
   id = $state<Id | null>(null);
-  /** The pins view is on screen, over the thread or day you were looking at. */
-  pins = $state(false);
+  /** Over the thread or day you were looking at: every pin (g'), or the threads (gt). */
+  over = $state<"pins" | "threads" | null>(null);
+  /** The pins view is on screen. (Setting it false leaves whatever is over the view.) */
+  get pins(): boolean {
+    return this.over === "pins";
+  }
+  set pins(on: boolean) {
+    this.over = on ? "pins" : null;
+  }
+  /** The threads view is on screen: Recent, By area, and what's in no thread. */
+  get threadsView(): boolean {
+    return this.over === "threads";
+  }
   tracking = $derived.by(() => {
     track(store.rev);
     return store.model.tracking;
@@ -41,7 +52,7 @@ class View {
   /** The thread you're looking at (none in the pins view: it's at the top, like Today). */
   current = $derived.by(() => {
     track(store.rev);
-    const e = this.pins ? undefined : store.model.get(this.id);
+    const e = this.over ? undefined : store.model.get(this.id);
     return e && !e.deleted ? e : undefined;
   });
   unfiledCount = $derived.by(() => {
@@ -86,7 +97,7 @@ class View {
   /** The day [ and ] moved to (null: today, so it follows the clock). */
   looking = $state<string | null>(null);
   /** The day on screen at Today, and what kind of day it is (in the pins view, the keys act on
-   *  today). */
+   *  today; in the threads view, on the day you were looking at, so c there plans for it). */
   date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
@@ -100,12 +111,13 @@ class View {
     track(store.rev);
     return areasIn(store.model, this.today);
   });
-  /** Each area's dot color (dot.ts), by the order the areas were made. */
-  /** That day's sections (an entry shows in one at most), and how many threads and entries are
-   *  left out because they're waiting for a later day. */
+  /** At Today, that day's sections (the day, then its log); in the threads view, Recent, By area
+   *  and No thread, and how many are left out because they're waiting for a later day. */
   top = $derived.by(() => {
     track(store.rev);
-    return topSections(store.model, this.day, this.at, this.areas);
+    return this.threadsView
+      ? threadsTop(store.model, this.at, this.areas)
+      : topSections(store.model, this.day, this.at);
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -225,14 +237,19 @@ export async function createAndGo(name: string, parent?: Id): Promise<void> {
 
 /** g': every pin, from every thread; g' again (or q, -) goes back to where you were. */
 export function togglePins(): void {
-  view.pins = !view.pins;
+  view.over = view.pins ? null : "pins";
+}
+
+/** gt: the threads (Recent, By area, No thread); gt again (or q, -) goes back to where you were. */
+export function toggleThreads(): void {
+  view.over = view.threadsView ? null : "threads";
 }
 
 /** q: to Today, the day it is (with tracking on, that also means you're in no thread). From the
- *  pins view, back to where you were. */
+ *  pins or threads view, back to where you were. */
 export async function leave(): Promise<void> {
-  if (view.pins) {
-    togglePins();
+  if (view.over) {
+    view.over = null;
     return;
   }
   const c = view.current;
@@ -252,7 +269,7 @@ export async function leave(): Promise<void> {
 /** [ and ]: at Today, the day before or after the one on screen. Back at today, nothing to say:
  *  it's where q goes. */
 export function shiftDay(n: number): void {
-  if (view.current || view.pins) return;
+  if (view.current || view.over) return;
   const day = addDays(view.date, n);
   view.looking = day === view.today ? null : day;
   if (view.looking) flash(`${dateOf(day, view.today)}, [[q]] back to today`);
@@ -286,10 +303,10 @@ function stale(id: Id): boolean {
 }
 
 /** -: back to where you were before (repeat to keep going back). With nothing left: Today. From
- *  the pins view, back to where you were. */
+ *  the pins or threads view, back to where you were. */
 export async function back(): Promise<void> {
-  if (view.pins) {
-    togglePins();
+  if (view.over) {
+    view.over = null;
     return;
   }
   let prev: Id | null | undefined;

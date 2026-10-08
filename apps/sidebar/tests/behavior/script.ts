@@ -6,7 +6,14 @@
 
 /** `clock`: jump the frozen clock forward (ms), each timer due by then firing once. */
 export type Action =
-  { key: string } | { type: string } | { js: string } | { click: string } | { wait: number } | { clock: number };
+  | { key: string }
+  | { type: string }
+  | { js: string }
+  | { click: string }
+  | { wait: number }
+  | { clock: number }
+  /** Press these keys only if `when` (code) holds. */
+  | { keysIf: string[]; when: string };
 export interface Step {
   label: string;
   do: Action[];
@@ -42,8 +49,14 @@ const shownRow = (title: string): string =>
     .find((e) => e?.querySelector("button[title='Enter to go in'], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})`;
 const rowOf = (title: string): string =>
   `((${shownRow(title)}) ?? (() => { throw new Error(${JSON.stringify(`no row “${title}”`)}); })())`;
+/** A thread at Today is in the threads view: if the row isn't on screen, gt (pressed as you
+ *  would) opens that view to find it there. */
+const toThreadsIf = (title: string): Action => ({
+  keysIf: ["g", "t"],
+  when: `!(${shownRow(title)}) && document.querySelector("header h1")?.textContent !== "Threads"`,
+});
 /** Select a row by its title, as a click does (the keyboard comes back to the outline). */
-export const row = (title: string): Action => js(`${rowOf(title)}.click()`);
+export const row = (title: string): Action[] => [toThreadsIf(title), js(`${rowOf(title)}.click()`)];
 /** Scroll a long log from the top, a step at a time, until `found` (code) finds something: rows
  *  far down aren't rendered until they're near view (each step is a frame, so they're drawn). */
 export const scrollFor = (found: string): Action[] => [
@@ -51,11 +64,16 @@ export const scrollFor = (found: string): Action[] => [
   ...Array.from({ length: 12 }, () => js(`(${found}) || (document.querySelector("main").scrollTop += 400)`)),
 ];
 /** Select a row however far down the log it is, as row() does. */
-export const rowBelow = (title: string): Action[] => [...scrollFor(shownRow(title)), row(title)];
+export const rowBelow = (title: string): Action[] => [...scrollFor(shownRow(title)), ...row(title)];
 /** A thread row's chevron: open or fold it in place. */
-export const chevron = (title: string): Action => js(`${rowOf(title)}.querySelector("button").click()`);
+export const chevron = (title: string): Action[] => [
+  toThreadsIf(title),
+  js(`${rowOf(title)}.querySelector("button").click()`),
+];
 /** Double-click a thread row's title: go into it. */
-export const dblclick = (title: string): Action =>
+export const dblclick = (title: string): Action[] => [
+  toThreadsIf(title),
   js(
     `${rowOf(title)}.querySelector("button[title='Enter to go in']").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`,
-  );
+  ),
+];

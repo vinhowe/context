@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
-import { dayParts, rowPlansOf, topSections as sectionsOf, type DayAt, type DayParts } from "./today";
+import {
+  dayParts,
+  kindOf,
+  rowPlansOf,
+  threadsTop,
+  topSections as sectionsOf,
+  type DayAt,
+  type DayParts,
+} from "./today";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";
@@ -25,7 +33,12 @@ const commit = (entry: string, day: string, aim?: string): Draft => ({
 });
 const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
 const pin = (entry: string, thread: string, until: string): Draft => ({ type: "pin", data: { entry, thread, until } });
-const topSections = (m: Model, parts: DayParts, at: DayAt) => sectionsOf(m, parts, at, areasIn(m, at.today));
+/** Today's sections, then the threads view's (as they were at Today before it had its own view). */
+const topSections = (m: Model, parts: DayParts, at: DayAt) => {
+  const day = sectionsOf(m, parts, at);
+  const threads = threadsTop(m, at, areasIn(m, at.today));
+  return { sections: [...day.sections, ...(kindOf(at.day, at.today) === "past" ? [] : threads.sections)] };
+};
 const ids = (sections: { section: string; entries: { id: string }[] }[]) =>
   sections.filter((s) => s.entries.length).map((s) => [s.section, s.entries.map((e) => e.id)]);
 
@@ -55,13 +68,14 @@ describe("any day", () => {
     const top = topSections(m, parts, when(SAT));
     expect(ids(top.sections)).toEqual([
       ["carried", ["A"]],
-      ["recent", ["B", "C"]],
-      ["areas", ["A", "B", "C"]], // every area, whatever shows above
+      // (The threads view: every thread by attention, whatever the day shows.)
+      ["recent", ["A", "B", "C"]],
+      ["areas", ["A", "B", "C"]],
       ["unfiled", ["D"]],
     ]);
   });
 
-  it("a day gone by: its plan, with where it went, and what else got time; nothing else", () => {
+  it("a day gone by: its plan, with where it went, what else got time, and its log", () => {
     const m = history();
     apply(m, commit("A", SAT));
     const parts = dayParts(m, when(FRI));
@@ -69,6 +83,7 @@ describe("any day", () => {
     expect(ids(top.sections)).toEqual([
       ["plan", ["A"]],
       ["also", ["B"]],
+      ["log", ["c1", "D", "a1", "wrote on fri"]], // everything written that day, as written
     ]);
     const rows = rowPlansOf(m, parts, when(FRI));
     expect(rows.get("A")).toEqual({
@@ -88,7 +103,7 @@ describe("any day", () => {
     expect(ids(top.sections)).toEqual([
       ["plan", ["B"]],
       ["suggested", ["C"]],
-      ["recent", ["A"]],
+      ["recent", ["A", "B", "C"]],
       ["areas", ["A", "B", "C"]], // C too, waiting: By area is every area
       ["unfiled", ["D"]],
     ]);
@@ -106,7 +121,8 @@ describe("pins due", () => {
       ["carried", ["A"]],
       ["plan", ["c1"]],
       ["pins", ["p1"]],
-      ["recent", ["C", "B"]],
+      ["log", ["p1"]], // written today: in the log as well
+      ["recent", ["A", "C", "B"]],
       ["areas", ["A", "C", "B"]],
       ["unfiled", ["D"]],
     ]);

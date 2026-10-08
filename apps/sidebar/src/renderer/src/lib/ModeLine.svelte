@@ -12,7 +12,7 @@
   import { tally } from "./tally";
   import { ago } from "./time";
   import { setLayout, toggleHelp, ui } from "./ui.svelte";
-  import { leave, view } from "./view.svelte";
+  import { toggleThreads, view } from "./view.svelte";
   import CommandLine from "./CommandLine.svelte";
   import Keys from "./Keys.svelte";
   import Rich from "./Rich.svelte";
@@ -83,12 +83,12 @@
       >{#if ui.message}<Rich text={ui.message.text} />{:else if view.overLimit}{view.overLimit}{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
-    {#if view.unfiledCount && view.current}
+    {#if view.unfiledCount && !view.threadsView}
       <button
         class="text-muted-foreground hover:text-foreground"
-        title="- / q to the top"
-        use:tally={"nav.today"}
-        onclick={() => void leave()}>{view.unfiledCount} in no thread</button
+        title="gt: the threads, and what's in no thread"
+        use:tally={"threads.view"}
+        onclick={toggleThreads}>{view.unfiledCount} in no thread</button
       >
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}

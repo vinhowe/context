@@ -10,7 +10,7 @@ import { view } from "./view.svelte";
 
 const SEND_MS = 60_000;
 
-const viewNow = (): View => (view.pins ? "pins" : view.current ? "thread" : view.kind);
+const viewNow = (): View => view.over ?? (view.current ? "thread" : view.kind);
 
 function rowNow(): Row | undefined {
   const r = outline.selRow;
