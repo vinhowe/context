@@ -1,8 +1,10 @@
-// The pedal box's page (main/box.ts shows it): a compact panel at the bottom of the display, just
-// above the tasks' row, so the screen stays in view. To name a task, type and ↵ (Esc leaves it
-// unnamed); to go back to one, type to narrow the list, ↑↓ (or ⌃n ⌃p) to choose, ↵ to go. The
-// chosen task replays over the desktop above it, each shot around the pointer where it was taken
-// (replay.ts), its top windows on a line under the list. Plain HTML, nothing loaded: it has to be
+// The pedal box's page (main/box.ts shows it): a panel at the bottom of the display, just above
+// the tasks' row, so the screen stays in view; its input is at the bottom, so it never moves as
+// the list narrows. To name a task, type and ↵ (Esc leaves it unnamed); to go back to one, type to
+// narrow the list, which grows upward from the input, the last task nearest it: ↑ (⌃p) goes
+// further back, ↓ (⌃n) comes forward, ↵ goes. The chosen task replays over the desktop above it,
+// each shot around the pointer where it was taken (replay.ts), its top windows on a line; the
+// replay changes only when the choice does, once typing pauses. Plain HTML, nothing loaded: it has to be
 // there at once.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
@@ -20,16 +22,16 @@ border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
 box-shadow:0 10px 15px -3px rgb(0 0 0/.25),0 4px 6px -4px rgb(0 0 0/.25)}
 #say{display:flex;gap:6px;padding:5px 12px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)}
 #say b{font-weight:500;color:var(--fg)}
-input{all:unset;box-sizing:border-box;width:100%;padding:9px 12px;border-bottom:1px solid var(--border);font-size:15px}
+input{all:unset;box-sizing:border-box;width:100%;padding:9px 12px;border-top:1px solid var(--border);font-size:15px}
 input::placeholder{color:var(--muted)}
-#list{max-height:300px;overflow:auto;padding:3px 0}
+#list{max-height:300px;overflow:auto;padding:3px 0;display:flex;flex-direction:column-reverse}
 #list:empty{display:none}
 .item{display:flex;align-items:center;gap:8px;margin:0 3px;padding:4px 9px;border-radius:calc(var(--radius) - 4px)}
 .item.sel{background:var(--accent)}
 .sw{width:8px;height:8px;border-radius:2px;flex:none}
 .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;opacity:.85}
-#win{padding:5px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
+#win{padding:5px 12px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
 text-overflow:ellipsis}
 #win:empty{display:none}
 #card{transition:opacity .25s ease}#card.rest{opacity:.35}
@@ -41,16 +43,19 @@ export const boxPage = (font: string): string => `<!doctype html><meta charset="
 ${font ? `@font-face{font-family:Inter;src:url(${font}) format("woff2");font-weight:100 900}` : ""}
 ${BOX_CSS}${REPLAY_CSS}
 </style><div class="rpf"><img><img></div><div id="card"><div id="say"><b></b><span></span></div>
-<input id="in" autocomplete="off" spellcheck="false"><div id="list"></div><div id="win"></div></div><script>
+<div id="list"></div><div id="win"></div><input id="in" autocomplete="off" spellcheck="false"></div><script>
 ${REPLAY_JS}
-let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0;
+let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0,previewed=null,previewTimer=0;
 /** After each key, the picker rests (mostly see-through) once you pause, so the replay shows. */
 function wake(){clearTimeout(restTimer);$("card").classList.remove("rest");
 if(show&&show.kind==="pick")restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
 const $=(id)=>document.getElementById(id);
 const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
-function preview(){const it=shown[sel];rpStop();$("win").textContent="";if(!it)return;const n=++asked;
+/** The chosen task's replay and windows: only when the choice changes, once typing pauses. */
+function preview(){const it=shown[sel];if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
+rpStop();$("win").textContent="";if(!it)return;previewTimer=setTimeout(()=>load(it),120)}
+function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;
 $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
 ||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color,origin)})}
@@ -65,7 +70,7 @@ row.append(sw,t,d);row.onmousedown=(e)=>{e.preventDefault();box.answer(it.id)};
 row.onmouseenter=()=>{if(sel!==i){sel=i;draw()}};list.append(row)});
 if(!shown.length){const none=document.createElement("div");none.className="item";none.textContent="No task like that";list.append(none)}
 list.children[sel]?.scrollIntoView({block:"nearest"});preview()}
-window.box.onShow((s,o)=>{show=s;origin=o;sel=0;const name=s.kind==="name";rpStop();$("win").textContent="";
+window.box.onShow((s,o)=>{show=s;origin=o;sel=0;previewed=null;const name=s.kind==="name";rpStop();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
 say[1].textContent=name?"↵ to name it, Esc or the pedal again to leave it unnamed":"↑↓ to choose, ↵ to go back, the pedal again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
@@ -75,7 +80,8 @@ addEventListener("keydown",(e)=>{if(!show)return;wake();const k=e.key;
 if(k==="Escape"){e.preventDefault();box.answer(null);return}
 if(k==="Enter"){e.preventDefault();const v=show.kind==="name"?$("in").value.trim():shown[sel]?.id;box.answer(v||null);return}
 if(show.kind!=="pick")return;
-const step=k==="ArrowDown"||(e.ctrlKey&&k==="n")?1:k==="ArrowUp"||(e.ctrlKey&&k==="p")?-1:0;
+// The list runs upward from the input: up is further back.
+const step=k==="ArrowUp"||(e.ctrlKey&&k==="p")?1:k==="ArrowDown"||(e.ctrlKey&&k==="n")?-1:0;
 if(step&&shown.length){e.preventDefault();sel=(sel+step+shown.length)%shown.length;draw()}});
 addEventListener("mousedown",(e)=>{if(!$("card").contains(e.target))box.answer(null)});
 </script>`;
