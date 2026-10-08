@@ -9,9 +9,13 @@ import { BrowserWindow, ipcMain, type Display } from "electron";
 import type { TaskStrip } from "$shared/ipc";
 import { BORDER_PAGE } from "./borderpage.js";
 
+/** The border glows at most this often. */
+const FLASH_MS = 20_000;
+
 export class TaskBorder {
   private win: BrowserWindow | null = null;
   private shown: TaskStrip | null = null;
+  private flashedAt = 0;
 
   constructor(
     private readonly o: {
@@ -43,6 +47,15 @@ export class TaskBorder {
     if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
     else send();
     win.showInactive();
+  }
+
+  /** Another window came to the front, or its title changed: a soft glow of the border, to say
+   *  "is this still the task?", at most every FLASH_MS. */
+  flash(): void {
+    const now = Date.now();
+    if (!this.shown || now - this.flashedAt < FLASH_MS) return;
+    this.flashedAt = now;
+    this.win?.webContents.send("border:flash");
   }
 
   /** The display changed: cover it again. */

@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld("border", {
       cb(strip, origin);
     });
   },
+  /** Another window came to the front: glow the border softly. */
+  onFlash: (cb: () => void) => {
+    ipcRenderer.on("border:flash", () => {
+      cb();
+    });
+  },
   hover: (over: boolean) => {
     ipcRenderer.send("border:hover", over);
   },

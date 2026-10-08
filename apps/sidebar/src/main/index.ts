@@ -125,11 +125,11 @@ function pointerNow(): Pointer {
 
 /** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
  *  the window history. */
-function startAttention(): { shots: Screenshots; history: WindowHistory | null } {
+function startAttention(changed: () => void): { shots: Screenshots; history: WindowHistory | null } {
   const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
   const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow);
   const front = native?.frontWindow.bind(native);
-  const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
+  const history = front ? new WindowHistory(join(data, "attention", "windows"), front, changed) : null;
   history?.start();
   return { shots, history };
 }
@@ -151,7 +151,9 @@ function watchPedals(sidebar: SidebarWindow): void {
       sidebar.push("box:answer", { kind: "pick", task });
     },
   });
-  const { shots, history } = startAttention();
+  const { shots, history } = startAttention(() => {
+    border.flash();
+  });
   const box = new PedalBox({
     preloadDir: join(here, "../preload"),
     display: sidebarDisplay,

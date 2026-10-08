@@ -114,7 +114,8 @@ The original brief asked for:
   none): dark glass pills with each task's color as a dot, the current one filled and glowing.
   Hovering a bubble replays the task over the desktop, each shot around the pointer where it
   was taken, framed in the task's color, with its top windows in a card above; clicking an
-  earlier one goes back to it. The replay glides and fades from frame to frame at the shots' own
+  earlier one goes back to it. When another window comes to the front (or its title changes),
+  the border glows softly once, at most every 20s: is this still the task? The replay glides and fades from frame to frame at the shots' own
   pace, three times as fast (`main/replay.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
