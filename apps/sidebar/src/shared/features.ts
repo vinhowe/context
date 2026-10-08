@@ -138,9 +138,9 @@ export const AREAS = {
   },
   Pedals: {
     "pedal.new": "F13: starting something else",
-    "pedal.name": "F13 held: naming it",
+    "pedal.name": "F13 twice: naming it",
     "pedal.back": "F16: back to the task before",
-    "pedal.pick": "F16 held: picking a task to go back to",
+    "pedal.pick": "F16 twice: picking a task to go back to",
   },
   Automatic: {
     "auto.away": "away for 30 minutes: out of the thread",

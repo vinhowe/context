@@ -90,7 +90,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 | ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
 | F13 (pedal) | starting something else: a new task on top of the one you're in, recorded the moment it goes down (focus tracking turns on with it). Its color, apart from the last few tasks', borders the screen while it's under way. Taken from every app. |
 | F16 (pedal) | back: to the task under the current one, the thread you were in when you left it back on screen, and its last line said. |
-| F13 / F16 held | a big box in the middle of the screen: F13's names the new task (↵; Esc leaves it unnamed), F16's picks which task to go back to (type to narrow, ↑↓, ↵) |
+| F13 / F16 twice | a big box in the middle of the screen: F13's names the task the first press started (↵; Esc leaves it unnamed), F16's picks which task to go back to (type to narrow, ↑↓, ↵) |
 | ⌥S | capture a screen region into the current thread |
 | drop a link | anywhere on the sidebar: into the entry box (at the cursor if you're writing, else at the end), which takes the keyboard |
 | ⌘V a link | in an entry box or editor: in it goes, and once its page's title arrives it becomes `[Title](link)` (if it's still there untouched); over selected text, that text becomes the link. Links in entries show their site's icon. |

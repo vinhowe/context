@@ -1,7 +1,7 @@
-// The pedals, as facts (main tells a tap from a hold: main/pedals.ts). F13: a new task on top of
+// The pedals, as facts (main tells one press from two: main/pedals.ts). F13: a new task on top of
 // the one you're in, its color apart from the last few, with focus tracking on (the pedals assume
-// it); held, the box to name it. F16: back to the task under it, the thread you were in when you
-// left it back on screen, and its cue said; held, the box to pick which task to go back to. The
+// it); pressed twice, the box to name it. F16: back to the task under it, the thread you were in when you
+// left it back on screen, and its cue said; pressed twice, the box to pick which task to go back to. The
 // current task is shown around the screen (main/border.ts).
 import type { BoxAnswer, BoxItem, PedalAct, TaskShown } from "$shared/ipc";
 import { newId } from "$shared/ids";

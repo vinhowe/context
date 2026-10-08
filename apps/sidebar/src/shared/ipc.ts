@@ -43,8 +43,8 @@ export interface CaptureResult {
   cancelled?: boolean;
 }
 
-/** What a pedal did (main/pedals.ts): F13 down ("new"), held ("name"); F16 tapped ("back"), held
- *  ("pick"). */
+/** What a pedal did (main/pedals.ts): F13 pressed ("new"), twice ("name"); F16 once ("back"),
+ *  twice ("pick"). */
 export type PedalAct = "new" | "name" | "back" | "pick";
 
 /** A task in the pedal box's list. */

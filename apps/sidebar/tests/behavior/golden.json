@@ -5527,7 +5527,7 @@
  },
  {
   "i": 438,
-  "label": "F13, held: a new task, and its box to name it",
+  "label": "F13 twice: a new task, and its box to name it",
   "scroll": "0",
   "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
@@ -5558,7 +5558,7 @@
  },
  {
   "i": 440,
-  "label": "F16, held: the box lists the tasks to go back to, newest first",
+  "label": "F16 twice: the box lists the tasks to go back to, newest first",
   "scroll": "0",
   "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",

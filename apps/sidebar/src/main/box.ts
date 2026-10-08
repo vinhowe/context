@@ -1,4 +1,4 @@
-// The pedal box: holding a pedal opens it over the sidebar's display, the screen darkened behind
+// The pedal box: pressing a pedal twice opens it over the sidebar's display, the screen darkened behind
 // it, and it takes the keyboard (a panel, so it can without pulling you across Spaces). What's
 // typed or picked goes to the page, which records it (pedals.ts there); then the keyboard goes
 // back to the app you were in.
