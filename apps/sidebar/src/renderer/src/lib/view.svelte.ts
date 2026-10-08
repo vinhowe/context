@@ -16,6 +16,7 @@ import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
 import { dayParts, kindOf, rowPlansOf, topSections, type DayAt } from "./today";
 import { track } from "./track";
+import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
@@ -53,9 +54,10 @@ class View {
     track(store.rev);
     return store.model.threads().filter((t) => !resolved(t));
   });
+  /** What ⌥Tab walks: the threads last looked at (viewed.svelte.ts). */
   stack = $derived.by(() => {
     track(store.rev);
-    return store.model.stack();
+    return viewedStack(store.model);
   });
   threads = $derived.by(() => {
     track(store.rev);

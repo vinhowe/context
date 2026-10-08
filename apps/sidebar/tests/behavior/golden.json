@@ -2071,13 +2071,13 @@
   "i": 168,
   "label": "tracking button",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n1 in no thread\nfloating\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nFresh\nJob apps\nBlog renamed\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\ndraftedit \nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n1 in no thread\nfloating\n?",
   "focus": "button @header",
   "selected": [],
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "2921a38fcf1e"
+  "dom": "bbc28671f826"
  },
  {
   "i": 169,
@@ -2235,7 +2235,7 @@
   "i": 182,
   "label": "tracking off at root, go, still-in chip",
   "scroll": "0",
-  "text": "Groceries\n5\nkid\nBrand new\nJob apps\nBlog renamed\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Groceries\n5\nkid\nBrand new\nFresh\nJob apps\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e9"
@@ -2243,144 +2243,144 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "40ad4242afaa"
+  "dom": "3bc1c97c79cc"
  },
  {
   "i": 183,
   "label": "still-in click",
   "scroll": "0",
-  "text": "Groceries\n5\nkid\nBrand new\nJob apps\nBlog renamed\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Groceries\n5\nkid\nBrand new\nFresh\nJob apps\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e9"
   ],
   "calls": [],
-  "dom": "40ad4242afaa"
+  "dom": "3bc1c97c79cc"
  },
  {
   "i": 184,
   "label": "parent chip click",
   "scroll": "0",
-  "text": "Groceries\n5\nkid\nBrand new\nJob apps\nBlog renamed\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Groceries\n5\nkid\nBrand new\nFresh\nJob apps\nWEDNESDAY\nBlog renamed\n6\nnow\nRecipes\n2\nnow\nYESTERDAY\n09:40\n\nmilk\n\n11:20\n\neggs\n\nTODAY\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nx\nGroceries\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e9"
   ],
   "calls": [],
-  "dom": "40ad4242afaa"
+  "dom": "3bc1c97c79cc"
  },
  {
   "i": 185,
   "label": "behind chip click",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "61ac95b829f6"
+  "dom": "af6ae30667b3"
  },
  {
   "i": 186,
   "label": "focus mark badge click",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nFocus tracking off: looking around isn't recorded,\nt\nrecords by hand\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "61ac95b829f6"
+  "dom": "af6ae30667b3"
  },
  {
   "i": 187,
   "label": "thread row chevron",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nGroceries\nBrand new\nFresh\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "2ee03a089a97"
+  "dom": "8aecc081ac32"
  },
  {
   "i": 188,
   "label": "thread row dblclick",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nToday,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nToday,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "ab0cedf8ed99"
+  "dom": "b38037160990"
  },
  {
   "i": 189,
   "label": "notes dblclick",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nToday,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nToday,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "ab0cedf8ed99"
+  "dom": "b38037160990"
  },
  {
   "i": 190,
   "label": "Esc Esc",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "2c4869f7afd7"
+  "dom": "631a98ea07cf"
  },
  {
   "i": 191,
   "label": "long scroll: G then gg",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "2c4869f7afd7"
+  "dom": "631a98ea07cf"
  },
  {
   "i": 192,
   "label": "C-d C-d",
   "scroll": "0",
-  "text": "kid\n0\nin\nBlog renamed\n_\nBrand new\nJob apps\nBlog renamed\nRecipes\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "kid\n0\nin\nBlog renamed\n_\nGroceries\nBrand new\nFresh\nJob apps\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused for 24s, then\nno thread\nx\nkid\nNORMAL\nEsc\nto go back to your app\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "2c4869f7afd7"
+  "dom": "631a98ea07cf"
  },
  {
   "i": 193,
   "label": "q to Today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nGroceries\nBrand new\nFresh\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "2ee03a089a97"
+  "dom": "8aecc081ac32"
  },
  {
   "i": 194,
   "label": "c on a thread: the line to edit",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit ",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nGroceries\nBrand new\nFresh\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n3\nnow\nSub one\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit ",
   "focus": "div in cm",
   "input": "commit ",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "5222cbe338ae"
+  "dom": "c53ccb7a09d4"
  },
  {
   "i": 195,
   "label": "Enter: on today's plan",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2388,13 +2388,13 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "251d631c32dc"
+  "dom": "3ddc49d7ac96"
  },
  {
   "i": 196,
   "label": "c again: 1h 15:00",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2402,38 +2402,38 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "66badd0a1f6b"
+  "dom": "bc2f60209c07"
  },
  {
   "i": 197,
   "label": "c shows what's committed",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit 1h 15:00",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit 1h 15:00",
   "focus": "div in cm",
   "input": "commit 1h 15:00",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "b3103a5ab815"
+  "dom": "575b41cf5f67"
  },
  {
   "i": 198,
   "label": "Esc Esc",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "66badd0a1f6b"
+  "dom": "bc2f60209c07"
  },
  {
   "i": 199,
   "label": "x: done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nDone, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nDone, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2441,13 +2441,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "19ae3f3eff76"
+  "dom": "b651de93918a"
  },
  {
   "i": 200,
   "label": "x again: not done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot done, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot done, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2455,13 +2455,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "7b2fb992f70f"
+  "dom": "f637cd4728fb"
  },
  {
   "i": 201,
   "label": "u: done again",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid not done\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid not done\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2469,26 +2469,26 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "140046921cdb"
+  "dom": "9fd228cdd48d"
  },
  {
   "i": 202,
   "label": "> opens the line",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ndefer ",
+  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nGroceries\nBrand new\nFresh\nPlan\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\n:\ndefer ",
   "focus": "div in cm",
   "input": "defer ",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "3fb9117fee67"
+  "dom": "0dac40f0f5e8"
  },
  {
   "i": 203,
   "label": "fri waiting on Sam",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUntil Fri, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nGroceries\nBrand new\nFresh\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUntil Fri, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2496,86 +2496,86 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"jobs\"}},{\"type\":\"uncommit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "aecd631fb3dd"
+  "dom": "91765b9e2f2b"
  },
  {
   "i": 204,
   "label": "finder: until Fri",
   "scroll": "0,0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nFIND\nUntil Fri, u to undo\nAX off\n2\ndocked\n?\nJob apps\nuntil Fri\n4\nnow\nNew thread “job”",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nGroceries\nBrand new\nFresh\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nFIND\nUntil Fri, u to undo\nAX off\n2\ndocked\n?\nJob apps\nuntil Fri\n4\nnow\nNew thread “job”",
   "focus": "input \"Switch to thread…\"",
   "input": "job",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "da91bf1a0e13"
+  "dom": "bc1cba596ed2"
  },
  {
   "i": 205,
   "label": "into it: the reason, until Fri",
   "scroll": "0",
-  "text": "Job apps\nuntil Fri\n4\nin\nBlog renamed\n_\nkid\nBrand new\nBlog renamed\nRecipes\nTODAY\n05:40\n\nbridge entry\n\n2\nBlog renamed\n08:30\nFocused for 20m, then\nBlog renamed\n\nnew entry #x\n\nBlog renamed\nNewthing\nFocused for 14s, then\nBrand new\nSub one\n0\nnow\n\nwaiting on Sam\n\n09:01\nx\nJob apps\nNORMAL\nUntil Fri, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Job apps\nuntil Fri\n4\nin\nBlog renamed\n_\nkid\nGroceries\nBrand new\nFresh\nTODAY\n05:40\n\nbridge entry\n\n2\nBlog renamed\n08:30\nFocused for 20m, then\nBlog renamed\n\nnew entry #x\n\nBlog renamed\nNewthing\nFocused for 14s, then\nBrand new\nSub one\n0\nnow\n\nwaiting on Sam\n\n09:01\nx\nJob apps\nNORMAL\nUntil Fri, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id8>"
   ],
   "calls": [],
-  "dom": "517aea421679"
+  "dom": "37f38e6740ba"
  },
  {
   "i": 206,
   "label": "q: waiting for later days",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nkid\nGroceries\nBrand new\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "0aa4e457e895"
+  "dom": "3b90d32ed1c8"
  },
  {
   "i": 207,
   "label": "another device: yesterday's plan, unsettled",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nkid\nGroceries\nBrand new\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "8eca97b6c79a"
+  "dom": "447018645416"
  },
  {
   "i": 208,
   "label": "another device: put off until today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nkid\nGroceries\nBrand new\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "ca2c5f3300a5"
+  "dom": "4a170ae2149e"
  },
  {
   "i": 209,
   "label": "in and q: lands on the first row about the day",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "4101dedbc65c"
+  "dom": "35a9f214f8ac"
  },
  {
   "i": 210,
   "label": "dd on From yesterday: dropped",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nSkipped (yesterday), u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nSkipped (yesterday), u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2583,13 +2583,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"skipped\"}}]"
   ],
-  "dom": "e9f7d223f634"
+  "dom": "840511e8bd18"
  },
  {
   "i": 211,
   "label": "u",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid skip\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid skip\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2597,13 +2597,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "ab85cec04de7"
+  "dom": "905790d6cb60"
  },
  {
   "i": 212,
   "label": "dd on Suggested: not today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot today, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot today, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e7"
@@ -2611,13 +2611,13 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "57f275a335b8"
+  "dom": "b7c747420348"
  },
  {
   "i": 213,
   "label": "u",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid not today\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid not today\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e7"
@@ -2625,13 +2625,13 @@
   "calls": [
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "70c8c4d4930f"
+  "dom": "88287d7f4c56"
  },
  {
   "i": 214,
   "label": "x on From yesterday: done that day",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nDone (yesterday), u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nDone (yesterday), u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2639,13 +2639,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "d01d43035cd3"
+  "dom": "c4f0903d78b2"
  },
  {
   "i": 215,
   "label": "u",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid done\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nNo thread\nTODAY\n09:00\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nUndid done\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2653,13 +2653,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "ef9513b1e7de"
+  "dom": "14ef439bff8a"
  },
  {
   "i": 216,
   "label": "x on an entry in no thread: on the plan, done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 1 done\nkid\nBrand new\nJob apps\nBlog renamed\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\n09:00\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nx\nno thread\nNORMAL\nDone, u to undo\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 1 done\nRecipes\nJob apps\nkid\nGroceries\nFrom yesterday\nGroceries\nyesterday\n5\nnow\neggs\n+1\nPlan\n\ndrafteditrootless entry\n\n09:00\nAlso\nBlog renamed\n40m\n6\nnow\nkid\n+2\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nRecent\nkid\nGroceries\n0\nnow\nEmpty\ngo in to write\nBrand new\n1\nnow\nFresh\n0\nnow\nRecipes\nGroceries\n2\nnow\nSub one\nGroceries\n0\nnow\nNewthing\n1\nnow\nBy area\nGroceries\n5\nnow\nBrand new\n1\nnow\nFresh\n0\nnow\nNewthing\n1\nnow\nx\nno thread\nNORMAL\nDone, u to undo\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
@@ -2667,7 +2667,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "3225b0f1b74a"
+  "dom": "39deac1c8412"
  },
  {
   "i": 217,

@@ -10,6 +10,7 @@
   import { track } from "$lib/track";
   import { ui } from "$lib/ui.svelte";
   import { followFocus, view } from "$lib/view.svelte";
+  import { sawThread } from "$lib/viewed.svelte";
   import Composer from "$lib/Composer.svelte";
   import Header from "$lib/Header.svelte";
   import Help from "$lib/Help.svelte";
@@ -19,6 +20,10 @@
 
   followFocus();
   onMount(connect);
+  // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
+  $effect.pre(() => {
+    if (view.id) sawThread(view.id);
+  });
 
   const picker = $derived.by(() => {
     track(store.rev);

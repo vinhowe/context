@@ -87,7 +87,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 |---|---|
 | right ⌥ (tapped) | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
-| ⌥Tab | switch thread: hold ⌥, release to go |
+| ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
 | ⌥S | capture a screen region into the current thread |
 | ⌥P | dock to the screen's side / float (also `:dock`, `:float`) |
 | ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. Right ⌥ also brings it back. (In the sidebar: `H` or `:hide`.) |
@@ -104,7 +104,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `-` | back to where you were (repeat to keep going back; with nothing left, Today) |
 | `_` | up to a thread this one is in (if it's in several, pick one; if none, Today) |
 | `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
-| `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view; the chip names the thread you're still in. Writing always goes into what's on screen. |
+| `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
 | `q` | leave the thread: the view becomes Today (the day's plan first, then the threads by attention, Recent, and by structure, By area, then entries in no thread); from another day, back to today |
 | `[` / `]` | at Today: the day before / after (a day gone by shows what it held; `q` comes back) |

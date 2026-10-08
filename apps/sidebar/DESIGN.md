@@ -286,7 +286,8 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   (`i`/`a`/`e`).
 - **Every editing surface is CodeMirror 6 with vim.**
 - **Moving between threads works like switching apps:**
-  - ⌥Tab: a stack in focus order;
+  - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
+    this device, since nothing is recorded);
   - Space: a fuzzy finder;
   - ⌃6: the previous thread;
   - `-`: back;
