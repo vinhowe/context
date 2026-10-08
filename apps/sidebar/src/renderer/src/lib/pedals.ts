@@ -7,7 +7,8 @@
 import type { BoxAnswer, BoxItem, PedalAct, TaskShown } from "$shared/ipc";
 import { newId } from "$shared/ids";
 import { titleOf, type Draft, type Model } from "$shared/model";
-import { freshColor, type Task } from "$shared/tasks";
+import { windowWords } from "$shared/attention";
+import { freshColor, timeIn, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
 import { duration, stamp } from "./time";
@@ -59,7 +60,20 @@ async function backTask(): Promise<void> {
 }
 
 /** An unnamed task, by when it started and how long it was current: "10:40, 7m". */
-const unnamed = (t: Task): string => [stamp(t.at), t.ms ? duration(t.ms) : null].filter(Boolean).join(", ");
+const whenOf = (t: Task): string => [stamp(t.at), timeIn(t) ? duration(timeIn(t)) : null].filter(Boolean).join(", ");
+
+/** What unnamed tasks are called: the window most in front while each was current (the window
+ *  history, main/attention.ts), else when it started and how long it was. */
+async function unnamedNames(tasks: readonly Task[]): Promise<Map<string, string>> {
+  const unnamed = tasks.filter((t) => !t.name);
+  const tops = await window.sidebar.topWindows(unnamed.map((t) => t.spans));
+  return new Map(
+    unnamed.map((t, i) => {
+      const top = tops[i]?.[0];
+      return [t.id, top ? windowWords(top) : whenOf(t)];
+    }),
+  );
+}
 
 /** Picking this goes back one, as F16 twice does. */
 const BACK = "back";
@@ -72,35 +86,39 @@ function beforeTasks(m: Model, from: string | null): BoxItem {
   return { id: BACK, title: thread ? titleOf(thread) : "What you were doing", detail: "", color: NO_TASK };
 }
 
+/** A task in the picker: its name, else the window most in front then (`called`), else when it
+ *  was; and, after, when it was (unless that's its title) and the thread you were in. */
+function described(m: Model, t: Task, called: ReadonlyMap<string, string>): { title: string; detail: string } {
+  const name = nameOf(m, t);
+  const title = name ?? called.get(t.id) ?? whenOf(t);
+  const when = name ? stamp(t.at) : title === whenOf(t) ? null : whenOf(t);
+  const from = t.from ? m.get(t.from) : undefined;
+  return { title, detail: [when, from ? titleOf(from) : null].filter(Boolean).join(", ") };
+}
+
 /** The step back, first: to the task under the current one, or what you were doing before. */
-function backItem(m: Model): BoxItem | null {
+function backItem(m: Model, called: ReadonlyMap<string, string>): BoxItem | null {
   const { stack } = m.tasks;
   const leaving = m.tasks.current;
   if (!leaving) return null;
   const under = stack.length > 1 ? m.tasks.get(stack.at(-2) ?? "") : undefined;
   if (!under) return beforeTasks(m, leaving.from);
-  const thread = leaving.from ? m.get(leaving.from) : undefined;
-  const title = nameOf(m, under) ?? unnamed(under);
-  return { id: BACK, title, detail: thread ? titleOf(thread) : "", color: taskColor(under.color) };
+  return { id: BACK, ...described(m, under, called), color: taskColor(under.color) };
 }
 
 /** The tasks to pick from: the step back first, then the rest newest first. */
-function pickable(m: Model): BoxItem[] {
+async function pickable(m: Model): Promise<BoxItem[]> {
   const skip = new Set(m.tasks.stack.slice(-2));
   const rest = m.tasks
     .list()
     .filter((t) => !skip.has(t.id))
     .reverse()
-    .slice(0, PICKABLE)
-    .map((t) => {
-      const from = t.from ? m.get(t.from) : undefined;
-      const name = nameOf(m, t);
-      // A named task says when it started here; an unnamed one already says it in its title.
-      const detail = [name ? stamp(t.at) : null, from ? titleOf(from) : null].filter(Boolean).join(", ");
-      return { id: t.id, title: name ?? unnamed(t), detail, color: taskColor(t.color) };
-    });
-  const back = backItem(m);
-  return back ? [back, ...rest] : rest;
+    .slice(0, PICKABLE);
+  const under = m.tasks.get(m.tasks.stack.at(-2) ?? "");
+  const called = await unnamedNames(under ? [under, ...rest] : rest);
+  const items = rest.map((t) => ({ id: t.id, ...described(m, t, called), color: taskColor(t.color) }));
+  const back = backItem(m, called);
+  return back ? [back, ...items] : items;
 }
 
 function nameBox(): void {
@@ -110,7 +128,7 @@ function nameBox(): void {
 
 export function onPedal(act: PedalAct): void {
   if (act === "new") void newTask().then(nameBox);
-  else if (act === "pick") window.sidebar.openBox({ kind: "pick", items: pickable(store.model) });
+  else if (act === "pick") void pickable(store.model).then((items) => window.sidebar.openBox({ kind: "pick", items }));
   else if (act === "back") void backTask();
 }
 
@@ -133,11 +151,12 @@ export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
   const t = m.tasks.get(a.task);
   if (!t) return;
   await store.append([{ type: "back", data: { task: t.id } }]);
-  flash(`Back to ${nameOf(m, t) ?? `the task from ${stamp(t.at)}`}`);
+  const called = await unnamedNames([t]);
+  flash(`Back to ${described(m, t, called).title}`);
 }
 
 /** The current task as the border shows it (null: none under way). */
 export function shownTask(m: Model): TaskShown | null {
   const t = m.tasks.current;
-  return t ? { color: taskColor(t.color), name: nameOf(m, t) } : null;
+  return t ? { id: t.id, color: taskColor(t.color), name: nameOf(m, t) } : null;
 }

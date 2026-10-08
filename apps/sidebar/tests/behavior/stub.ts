@@ -150,6 +150,8 @@ function installWindowApi(): void {
     // Pages and icons, as if fetched: one page has a title; nothing has an icon.
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
+    // The window history: nothing recorded.
+    topWindows: (tasks) => Promise.resolve(tasks.map(() => [])),
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },

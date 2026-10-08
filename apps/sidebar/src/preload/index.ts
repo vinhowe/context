@@ -17,6 +17,7 @@ const on =
 
 const api = {
   load: () => invoke("store:load"),
+  topWindows: (tasks: Requests["attention:tops"]["args"][0]) => invoke("attention:tops", tasks),
   linkTitle: (url: string) => invoke("link:title", url),
   linkIcon: (url: string) => invoke("link:icon", url),
   append: (drafts: Requests["store:append"]["args"][0]) => invoke("store:append", drafts),

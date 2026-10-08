@@ -24,6 +24,8 @@ export interface NativeWM {
   /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when it
    *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
    *  (native/taps.m). */
+  /** The frontmost app and its focused window's title (native/front.m). */
+  frontWindow(): { app: string; title: string } | null;
   /** Take F13 and F16 from every app and report them going down and up (native/pedals.m); whether
    *  it could. */
   watchPedals(cb: (key: number, down: boolean) => void): boolean;

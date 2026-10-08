@@ -10,7 +10,9 @@ import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, report } from "./diag.js";
-import { registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
+import { registerAttentionIpc, registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
+import { WindowHistory } from "./attention.js";
+import { Screenshots } from "./shots.js";
 import { TaskBorder } from "./border.js";
 import { PedalBox } from "./box.js";
 import { pedalPresses } from "./pedals.js";
@@ -132,7 +134,13 @@ function watchPedals(sidebar: SidebarWindow): void {
     },
     yieldKey: () => native?.yieldKey(),
   });
-  registerTaskIpc(border, box);
+  const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
+  const shots = new Screenshots(join(data, "attention", "screenshots"));
+  registerTaskIpc(border, box, shots);
+  const front = native?.frontWindow.bind(native);
+  const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
+  history?.start();
+  registerAttentionIpc(history);
   screen.on("display-metrics-changed", () => {
     border.relayout();
   });
@@ -140,6 +148,7 @@ function watchPedals(sidebar: SidebarWindow): void {
     pedalPresses(
       () => box.kind(),
       ({ close, act }) => {
+        shots.press();
         usedMain(PEDAL_USE[act], act === "new" || act === "unnamed" ? "F13" : "F16");
         if (close) box.dismiss();
         if (act === "new") box.expect("name");

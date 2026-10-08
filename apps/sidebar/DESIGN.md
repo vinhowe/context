@@ -114,8 +114,15 @@ The original brief asked for:
   closes it: F13's task stays unnamed, F16 goes straight back one. The other pedal closes it too,
   then does what it does. No timing: whether the box is open (or on its way) is all that counts.
   An unnamed task is called by when it started and how long it was current ("10:40, 7m").
-- **Next:** the window titles under way (every 2s) and screenshots backing off from each
-  switch, kept on this Mac; a summary when a task closes; the day's tasks at Today.
+- **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
+  and window title every 2s, written when they change, a file a day, 90 days
+  (`main/attention.ts`); and screenshots at each press (before anything changes), then 15s, 30s,
+  1m, 2m, 4m and 8m into a task and every 10 minutes after, shrunk to 1600 wide, 14 days
+  (`main/shots.ts`). Tasks are tied to them by time: each task keeps its stretches as the
+  current one, so an unnamed task is called by the window most in front then ("Xcode,
+  Context"), else when it was ("10:40, 7m").
+- **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
+  tasks at Today.
 
 ### Stance (1–5)
 

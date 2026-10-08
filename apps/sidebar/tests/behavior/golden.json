@@ -5464,7 +5464,7 @@
   ],
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":0,\"from\":\"home\"}}]",
-   "showTask {\"color\":\"#ef4444\",\"name\":null}",
+   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000222\",\"color\":\"#ef4444\"}"
   ],
   "dom": "74136db5884e"
@@ -5480,7 +5480,7 @@
   ],
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":9,\"from\":\"home\"}}]",
-   "showTask {\"color\":\"#a855f7\",\"name\":null}",
+   "showTask {\"id\":\"ID000223\",\"color\":\"#a855f7\",\"name\":null}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000223\",\"color\":\"#a855f7\"}"
   ],
   "dom": "74136db5884e"
@@ -5496,7 +5496,7 @@
   ],
   "calls": [
    "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask {\"color\":\"#ef4444\",\"name\":null}"
+   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}"
   ],
   "dom": "75b734e374ea"
  },
@@ -5538,7 +5538,7 @@
   ],
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":5,\"from\":\"home\"}}]",
-   "showTask {\"color\":\"#14b8a6\",\"name\":null}",
+   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":null}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#14b8a6\"}"
   ],
   "dom": "74136db5884e"
@@ -5554,7 +5554,7 @@
   ],
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id22>\",\"text\":\"check on l\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000226\",\"entry\":\"<id22>\"}}]",
-   "showTask {\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
+   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
   ],
   "dom": "74136db5884e"
  },
@@ -5576,16 +5576,16 @@
   "i": 441,
   "label": "the first task picked: back to it, its color around the screen",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to the task from 08:16\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to 08:16, 1s\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000222\"}}]",
-   "showTask {\"color\":\"#ef4444\",\"name\":null}"
+   "showTask {\"id\":\"ID000222\",\"color\":\"#ef4444\",\"name\":null}"
   ],
-  "dom": "3c7ccc79cc49"
+  "dom": "defeac2f98db"
  },
  {
   "i": 442,
@@ -5597,9 +5597,9 @@
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"check on l\",\"detail\":\"Home\",\"color\":\"#14b8a6\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"}]}",
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"check on l\",\"detail\":\"08:16, Home\",\"color\":\"#14b8a6\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"}]}",
    "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask {\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
+   "showTask {\"id\":\"ID000226\",\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
   ],
   "dom": "646fd542d5b5"
  }

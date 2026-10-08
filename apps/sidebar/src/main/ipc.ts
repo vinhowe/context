@@ -7,6 +7,8 @@ import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import type { TaskBorder } from "./border.js";
 import type { PedalBox } from "./box.js";
+import type { WindowHistory } from "./attention.js";
+import type { Screenshots } from "./shots.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
@@ -30,13 +32,19 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
 }
 
 /** The current task, shown around the screen (border.ts). */
-export function registerTaskIpc(border: TaskBorder, box: PedalBox): void {
+export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screenshots): void {
   obey("task:shown", (task) => {
     border.show(task);
+    shots.follow(task?.id ?? null);
   });
   obey("box:open", (show) => {
     box.show(show);
   });
+}
+
+/** What was in front during tasks (attention.ts). */
+export function registerAttentionIpc(history: WindowHistory | null): void {
+  answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => []));
 }
 
 /** Links' titles and icons (links.ts). */

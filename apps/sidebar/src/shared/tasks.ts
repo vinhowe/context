@@ -4,6 +4,7 @@
 // from a small palette apart from the last few tasks', marks it on screen. A name is an ordinary
 // entry, linked to it (`name`), so it can be edited and searched like any other, but it isn't
 // in No thread: it belongs to its task.
+import type { Span } from "./attention";
 import type { Envelope, Id } from "./events";
 import type { Model } from "./model";
 
@@ -20,9 +21,12 @@ export interface Task {
   from: Id | null;
   /** The entry that names it. */
   name?: Id;
-  /** How long it's been the current task, all told (ms), not counting now. */
-  ms: number;
+  /** When it's been the current task (ms), not counting now: how it's told by its windows. */
+  spans: Span[];
 }
+
+/** How long a task has been the current one, all told, not counting now. */
+export const timeIn = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
 
 export class Tasks {
   private readonly byId = new Map<Id, Task>();
@@ -37,7 +41,7 @@ export class Tasks {
   private moved(at: string): void {
     const t = Date.parse(at);
     const was = this.on && this.byId.get(this.on.id);
-    if (was && this.on) was.ms += Math.max(0, t - this.on.since);
+    if (was && this.on && t > this.on.since) was.spans.push({ from: this.on.since, to: t });
     const top = this.stack.at(-1);
     this.on = top ? { id: top, since: t } : null;
   }
@@ -62,7 +66,7 @@ export class Tasks {
   }
 
   start({ id, at, data }: Envelope<"task">): void {
-    this.byId.set(id, { id, at, color: data.color, from: data.from, ms: 0 });
+    this.byId.set(id, { id, at, color: data.color, from: data.from, spans: [] });
     this.stack = [...this.stack, id];
     this.moved(at);
   }

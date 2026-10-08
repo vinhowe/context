@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./events";
 import { Model } from "./model";
-import { freshColor, TASK_COLORS } from "./tasks";
+import { freshColor, TASK_COLORS, timeIn } from "./tasks";
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {
@@ -29,7 +29,7 @@ describe("the pedals' tasks", () => {
     const m = new Model();
     const [a] = apply(m, start()); // the clock here moves a minute a fact
     apply(m, start(), { type: "back", data: {} }, { type: "back", data: {} });
-    expect(m.tasks.get(a ?? "")?.ms).toBe(2 * 60_000);
+    expect(timeIn(m.tasks.get(a ?? "") ?? ({ spans: [] } as never))).toBe(2 * 60_000);
   });
 
   it("back to a chosen task puts it on top", () => {
