@@ -46,9 +46,7 @@ export class TaskBorder {
     }
     const win = this.window();
     win.setBounds(this.o.display().workArea);
-    const { bounds, workArea } = this.o.display();
-    const origin = { x: bounds.x - workArea.x, y: bounds.y - workArea.y };
-    const send = () => win.webContents.send("border:show", strip, origin);
+    const send = () => win.webContents.send("border:show", strip);
     if (win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
     else send();
     win.showInactive();

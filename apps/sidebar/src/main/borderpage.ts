@@ -33,7 +33,7 @@ color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0
 #card .h{font-size:12px;font-weight:600;color:#f4f4f5;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style><div id="b"></div><div class="rpf"><img><img></div><div id="row"></div><div id="card"></div><script>
 ${REPLAY_JS}
-let asked=0,origin={x:0,y:0},was=null,summaryTimer=0;
+let asked=0,was=null,summaryTimer=0;
 /** A summary of a task just left, over its bubble, for a few seconds. */
 const SUMMARY_MS=4000;
 const $=(id)=>document.getElementById(id);
@@ -51,7 +51,7 @@ card(el,t.label+"  "+mins(p.ms),[...windowLines(p),...(t.named?[]:["Right-click 
 summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMARY_MS)})}
 function hover(el,t){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
-card(el,"",[...windowLines(p),...(p.near.length?[]:["No shots of this one to replay"])]);rpPlay(p.near,t.color,origin)})}
+card(el,"",[...windowLines(p),...(p.near.length?[]:["No shots of this one to replay"])]);rpPlay(p.near,t.color)})}
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;
 const dot=document.createElement("i");const label=document.createElement("span");label.textContent=t.label;el.append(dot,label);
 if(t.color)el.style.setProperty("--c",t.color);
@@ -61,7 +61,7 @@ if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.colo
 el.dataset.id=t.id||"";return el}
 /** Another window came to the front: the border's opacity dips once, quickly. */
 border.onFlash(()=>{$("b").animate([{opacity:1},{opacity:.15,offset:.4},{opacity:1}],{duration:450,easing:"ease-in-out"})});
-border.onShow((s,o)=>{origin=o;$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
+border.onShow((s)=>{$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
 const row=$("row");row.textContent="";hide();
 for(const t of s.recent)row.append(bubble(t,"past"));
 row.append(s.current?bubble(s.current,"now"):bubble({label:"No task"},"empty"));

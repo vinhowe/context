@@ -6,11 +6,10 @@ import type { Span } from "../shared/attention";
 import type { BoxPreview, TaskStrip } from "../shared/ipc";
 
 contextBridge.exposeInMainWorld("border", {
-  /** What to show, and where the display's top left is from the window's (shots are placed by
-   *  the display). */
-  onShow: (cb: (strip: TaskStrip, origin: { x: number; y: number }) => void) => {
-    ipcRenderer.on("border:show", (_e, strip: TaskStrip, origin: { x: number; y: number }) => {
-      cb(strip, origin);
+  /** What to show. */
+  onShow: (cb: (strip: TaskStrip) => void) => {
+    ipcRenderer.on("border:show", (_e, strip: TaskStrip) => {
+      cb(strip);
     });
   },
   /** Another window came to the front: glow the border softly. */

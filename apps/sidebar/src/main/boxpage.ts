@@ -45,14 +45,14 @@ ${BOX_CSS}${REPLAY_CSS}
 </style><div class="rpf"><img><img></div><div id="card"><div id="say"><b></b><span></span></div>
 <div id="list"></div><div id="win"></div><input id="in" autocomplete="off" spellcheck="false"></div><script>
 ${REPLAY_JS}
-let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0,previewed=null,previewTimer=0,behind=false;
+let show=null,sel=0,shown=[],asked=0,restTimer=0,previewed=null,previewTimer=0,behind=false;
 /** After each key, the picker rests (mostly see-through) once you pause, if the replay passes
  *  behind it; otherwise it stays as it is. */
 function wake(){clearTimeout(restTimer);$("card").classList.remove("rest");
 if(show&&show.kind==="pick"&&behind)restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
-/** Does any of these shots fall behind the picker? */
-function passesBehind(near){const c=$("card").getBoundingClientRect();
-return near.some((f)=>f.x+origin.x<c.right&&f.x+origin.x+f.w>c.left&&f.y+origin.y<c.bottom&&f.y+origin.y+f.h>c.top)}
+/** Is the replay (in the middle of the screen) behind the picker? */
+function passesBehind(){const c=$("card").getBoundingClientRect(),r=document.querySelector(".rpf").getBoundingClientRect();
+return r.height>0&&r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top}
 const $=(id)=>document.getElementById(id);
 const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
@@ -64,7 +64,7 @@ rpStop();$("win").textContent="";behind=false;wake();if(!it)return;previewTimer=
 function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;
 $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
-||(p.near.length?"":"No shots of this one to replay");behind=passesBehind(p.near);wake();rpPlay(p.near,it.color,origin)})}
+||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color);behind=passesBehind();wake()})}
 function draw(){const list=$("list");list.textContent="";if(show.kind!=="pick")return;
 const q=$("in").value.trim();shown=show.items.filter((it)=>!q||has(it.title+" "+it.detail,q));
 if(q&&!shown.some((it)=>it.title.toLowerCase()===q.toLowerCase()))shown.push({create:q,title:"New task \u201c"+q+"\u201d",detail:"",color:""});
@@ -76,7 +76,7 @@ const d=document.createElement("span");d.className="d";d.textContent=it.detail;
 row.append(sw,t,d);row.onmousedown=(e)=>{e.preventDefault();choose(it)};
 row.onmouseenter=()=>{if(sel!==i){sel=i;draw()}};list.append(row)});
 list.children[sel]?.scrollIntoView({block:"nearest"});preview()}
-window.box.onShow((s,o)=>{show=s;origin=o;sel=0;previewed=null;const name=s.kind==="name";rpStop();$("win").textContent="";
+window.box.onShow((s)=>{show=s;sel=0;previewed=null;const name=s.kind==="name";rpStop();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
 say[1].textContent=name?"↵ to name it, Esc or the pedal again to leave it unnamed":"↑↓ to choose, ↵ to go back (or start one by its name), the pedal again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
