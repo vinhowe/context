@@ -17,6 +17,8 @@ const on =
 
 const api = {
   load: () => invoke("store:load"),
+  linkTitle: (url: string) => invoke("link:title", url),
+  linkIcon: (url: string) => invoke("link:icon", url),
   append: (drafts: Requests["store:append"]["args"][0]) => invoke("store:append", drafts),
   onEvents: on("store:events"),
   syncStatus: () => invoke("sync:status"),

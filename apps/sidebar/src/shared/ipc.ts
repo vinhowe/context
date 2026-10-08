@@ -53,6 +53,10 @@ interface ProblemReport {
 /** Renderer asks, main answers. */
 export interface Requests {
   "store:load": { args: []; result: Ev[] };
+  /** A web page's title (null: none, or it couldn't be fetched). */
+  "link:title": { args: [url: string]; result: string | null };
+  /** The icon of the site a link is on, as a data URL (null: none). */
+  "link:icon": { args: [url: string]; result: string | null };
   /** Resolves with the new events' ids; the events themselves arrive as store:events. */
   "store:append": { args: [drafts: Draft[]]; result: string[] };
   "sync:status": { args: []; result: SyncStatus };

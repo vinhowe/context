@@ -4,6 +4,7 @@
 // refuses that too.
 import type { EditorView } from "@codemirror/view";
 import { linksIn } from "./links";
+import { titleLater } from "./linktitle";
 import { focusComposer, ui } from "./ui.svelte";
 import { used } from "./usage";
 
@@ -28,7 +29,9 @@ function onDrop(e: DragEvent): void {
   const writing = box.hasFocus;
   focusComposer();
   if (!writing) box.dispatch({ selection: { anchor: box.state.doc.length } });
+  const at = box.state.selection.main.head;
   insertAtCursor(box, links.join(" "));
+  for (const url of links) titleLater(box, at, url);
   window.sidebar.takeKeyboard();
 }
 

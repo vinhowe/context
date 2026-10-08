@@ -147,6 +147,9 @@ function installWindowApi(): void {
   if (!test.storeApi) throw new Error("installStoreApi runs first");
   const api: SidebarApi = {
     ...test.storeApi,
+    // Pages and icons, as if fetched: one page has a title; nothing has an icon.
+    linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
+    linkIcon: () => Promise.resolve(null),
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },

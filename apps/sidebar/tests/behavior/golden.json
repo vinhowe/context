@@ -5356,7 +5356,7 @@
   "i": 425,
   "label": "Esc Esc; a link dropped on the outline: at the end of the entry box, which takes the keyboard",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article)\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id20>"
@@ -5365,13 +5365,13 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note again\"}}]",
    "takeKeyboard null"
   ],
-  "dom": "092f48f1680d"
+  "dom": "a42e3d67331c"
  },
  {
   "i": 426,
   "label": "another dropped on the header: after it, a space between",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article https://example.com/another\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id20>"
@@ -5379,42 +5379,78 @@
   "calls": [
    "takeKeyboard null"
   ],
-  "dom": "b15c9e5fd2e9"
+  "dom": "bf5b295bc12b"
  },
  {
   "i": 427,
   "label": "typing #old ho: the picker finds Old hobby, word by word",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nOld hobby\nSelection deleted\nhttps://example.com/an-article https://example.com/another #old ho\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nOld hobby\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another #old ho\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id20>"
   ],
   "calls": [],
-  "dom": "034cd07e6c7f"
+  "dom": "348b901335f3"
  },
  {
   "i": 428,
   "label": "↵ picks it: a chip, and what was typed after # gone",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article https://example.com/another \nHome\nOld hobby\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another \nHome\nOld hobby\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id20>"
   ],
   "calls": [],
-  "dom": "5c7df8484ccd"
+  "dom": "e5393aa78728"
  },
  {
   "i": 429,
   "label": "#old hobby is: prose, no thread's next word, so the picker goes",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article https://example.com/another  #old hobby is\nHome\nOld hobby\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is\nHome\nOld hobby\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id20>"
   ],
   "calls": [],
-  "dom": "ae629c6c9c5e"
+  "dom": "f2a9b1f0a281"
+ },
+ {
+  "i": 430,
+  "label": "a link pasted: in it goes, then its page's title: [title](link)",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article)\nHome\nOld hobby\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [],
+  "dom": "fb0e33978394"
+ },
+ {
+  "i": 431,
+  "label": "one with no title to be had: it stays a bare link",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled\nHome\nOld hobby\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [],
+  "dom": "bf2fdb14fae5"
+ },
+ {
+  "i": 432,
+  "label": "a word selected (⇧← four times), a link pasted: the word becomes the link",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [],
+  "dom": "95ce6a02c713"
  }
 ]

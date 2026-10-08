@@ -123,7 +123,11 @@ export function watchMention(editor: EditorView): void {
     return;
   }
   const from = head - query.length - 1;
-  if (from === dismissed) return;
+  // Words after a # that no thread's name starts with are prose: no picker, open or hidden.
+  if (from === dismissed || (query.trim().includes(" ") && !itemsFor(query).length)) {
+    mention.at = null;
+    return;
+  }
   dismissed = -1;
   if (mention.at?.from !== from) mention.sel = 0;
   mention.at = { from, to: head, query };
@@ -173,9 +177,12 @@ const isPick = (e: KeyboardEvent): boolean => (e.key === "Enter" || e.key === "T
 const pickedBy = (e: KeyboardEvent): string => (e.key === "Tab" ? "⇥" : "↵");
 
 /** The picker's keys, ahead of vim and CodeMirror while it's open. True if it took the key. */
+/** The picker takes keys while it's on screen, and not chords with ⌘ or ⌥. */
+const listening = (e: KeyboardEvent): boolean => mention.shown && !e.metaKey && !e.altKey;
+
 export function mentionKey(e: KeyboardEvent): boolean {
   const at = mention.at;
-  if (!at || e.metaKey || e.altKey) return false;
+  if (!at || !listening(e)) return false;
   const n = mention.items.length;
   const step = listStep(e);
   if (step) {

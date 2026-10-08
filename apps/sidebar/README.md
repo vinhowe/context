@@ -90,6 +90,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 | ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
 | ⌥S | capture a screen region into the current thread |
 | drop a link | anywhere on the sidebar: into the entry box (at the cursor if you're writing, else at the end), which takes the keyboard |
+| ⌘V a link | in an entry box or editor: in it goes, and once its page's title arrives it becomes `[Title](link)` (if it's still there untouched); over selected text, that text becomes the link. Links in entries show their site's icon. |
 | ⌥P | dock to the screen's side / float (also `:dock`, `:float`) |
 | ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. Right ⌥ also brings it back. (In the sidebar: `H` or `:hide`.) |
 

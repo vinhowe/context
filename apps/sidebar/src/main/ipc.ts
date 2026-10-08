@@ -5,6 +5,7 @@ import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Commands, Requests } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
+import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import type { EventLog } from "./store.js";
@@ -24,6 +25,12 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
   ipcMain.on(channel, (_e, ...args: unknown[]) => {
     fn(...(args as Commands[K]));
   });
+}
+
+/** Links' titles and icons (links.ts). */
+export function registerLinkIpc(icons: Icons): void {
+  answer("link:title", (url) => pageTitle(url));
+  answer("link:icon", (url) => icons.of(url));
 }
 
 export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {

@@ -17,6 +17,7 @@
   import { onResize } from "./resize";
   import type { Detail, RowPlan } from "./plantext";
   import { ago, stamp } from "./time";
+  import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
@@ -189,6 +190,7 @@
   {#if meta.hasText}
     <div
       bind:this={proseEl}
+      use:linkIcons={html}
       class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
         ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
         : ''}"

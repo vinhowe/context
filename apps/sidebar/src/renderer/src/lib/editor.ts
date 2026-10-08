@@ -8,6 +8,7 @@ import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
+import { pasteLink } from "./linktitle";
 
 export type VimMode = "normal" | "insert" | "visual" | "replace";
 
@@ -187,7 +188,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         theme,
-        opts.oneLine ? [] : EditorView.lineWrapping,
+        opts.oneLine ? [] : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink })],
         placeholderExt(opts.placeholder ?? ""),
         listen(hooks),
       ],

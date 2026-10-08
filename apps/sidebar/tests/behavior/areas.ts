@@ -3,7 +3,7 @@
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
 // in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, and a spaced name after #. New steps go at the end of this file; how actions are written is in script.ts.
+// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, and links pasted. New steps go at the end of this file; how actions are written is in script.ts.
 import { emit, js, k, remote, row, rowBelow, S, scrollFor, t } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
@@ -164,3 +164,16 @@ S("another dropped on the header: after it, a space between", drop("header", "ht
 S("typing #old ho: the picker finds Old hobby, word by word", t(" #old ho"));
 S("↵ picks it: a chip, and what was typed after # gone", k("Enter"));
 S("#old hobby is: prose, no thread's next word, so the picker goes", t(" #old hobby is"));
+
+// ---- ⌘V of a link: in it goes, its page's title following; over selected text, it wraps it
+const paste = (text: string) =>
+  js(`(() => { const dt = new DataTransfer(); dt.setData("text/plain", ${JSON.stringify(text)});
+    document.querySelector("footer .cm-content").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); })()`);
+S("a link pasted: in it goes, then its page's title: [title](link)", t(" "), paste("https://example.com/an-article"));
+S("one with no title to be had: it stays a bare link", t(" "), paste("https://example.com/untitled"));
+S(
+  "a word selected (⇧← four times), a link pasted: the word becomes the link",
+  t(" here"),
+  k("Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft"),
+  paste("https://example.com/x"),
+);

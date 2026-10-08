@@ -9,7 +9,8 @@ import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, report } from "./diag.js";
-import { registerIpc } from "./ipc.js";
+import { registerIpc, registerLinkIpc } from "./ipc.js";
+import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
 import { watchMainStalls } from "./stalls.js";
@@ -180,6 +181,7 @@ function start(): void {
     sidebar.push("store:events", evs);
   });
   registerIpc(log, startSync(log, sidebar), sidebar, usage);
+  registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
   registerShortcuts(log, sidebar, cycle);
   watchAway(log);
   sidebar.watchFullscreen();
