@@ -21,7 +21,7 @@ export interface NativeWM {
   drainLog(): string[];
   /** Keep macOS from App Napping the app (idle system sleep still allowed). */
   noNap(): void;
-  /** Report right ⌥ going down (0) and up (1) on its own, and anything else (2), with when it
+  /** Report right ⌘ going down (0) and up (1) on its own, and anything else (2), with when it
    *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
    *  (native/taps.m). */
   /** The frontmost app and its focused window's title (native/front.m). */
@@ -59,7 +59,11 @@ export interface Layout {
   usable: Rectangle;
 }
 
-/** The strip hugs one edge of the display's work area (menu bar and Dock excluded). */
+/** Room kept clear along the bottom for the tasks' bubbles (border.ts). */
+const BUBBLE_ROOM = 28;
+
+/** The strip hugs one edge of the display's work area (menu bar and Dock excluded); other windows
+ *  get the rest, less the bubbles' room along the bottom. */
 export function computeLayout(display: Display, side: Side, width: number): Layout {
   const wa = display.workArea;
   const w = Math.max(240, Math.min(Math.round(width), Math.floor(wa.width / 2)));
@@ -69,8 +73,8 @@ export function computeLayout(display: Display, side: Side, width: number): Layo
       : { x: wa.x, y: wa.y, width: w, height: wa.height };
   const usable =
     side === "right"
-      ? { x: wa.x, y: wa.y, width: wa.width - w, height: wa.height }
-      : { x: wa.x + w, y: wa.y, width: wa.width - w, height: wa.height };
+      ? { x: wa.x, y: wa.y, width: wa.width - w, height: wa.height - BUBBLE_ROOM }
+      : { x: wa.x + w, y: wa.y, width: wa.width - w, height: wa.height - BUBBLE_ROOM };
   return { display, strip, usable };
 }
 

@@ -299,16 +299,16 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
-  gets out of the way and comes back when that Space is gone. Right ⌥ still brings it up
+  gets out of the way and comes back when that Space is gone. Right ⌘ twice still brings it up
   over the fullscreen app.
 - **Notification banners:** macOS draws them over the top of the sidebar. While you aren't using
   it, what's in it starts below any banner over it, the strip staying its own color above, and
   goes back when they go (Notification Center's banners are read through Accessibility,
   `native/banners.m`); while you are, it stays put. The open Notification Center panel isn't a
   banner: it covers the sidebar like anything else.
-- **`H` hides it entirely** and stops window management. Right ⌥ brings it back.
-- **Keyboard:** right ⌥, tapped on its own, is the one global trigger, and it lands in the
-  entry box (shift with right ⌥ is left to Wispr Flow; without Accessibility, it's ⌥Space). ⇧Esc
+- **`H` hides it entirely** and stops window management. Right ⌘ twice brings it back.
+- **Keyboard:** right ⌘, tapped twice on its own, is the one global trigger, and it lands in the
+  entry box (Siri's by default: give Siri another; without Accessibility, it's ⌥Space). ⇧Esc
   hands the keyboard back to the app you came from, without the sidebar blinking.
 
 ### Vim-first, and text-first without being monospace

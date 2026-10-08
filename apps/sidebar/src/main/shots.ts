@@ -71,9 +71,9 @@ export class Screenshots {
     mkdirSync(folder, { recursive: true });
     const full = join(folder, `${String(now.getTime())}-full.jpg`);
     const out = join(folder, `${String(now.getTime())}.jpg`);
-    // -x no sound, -m the main display, -t jpg.
+    // -x no sound, -C with the pointer, -m the main display, -t jpg.
     const ok =
-      (await run("/usr/sbin/screencapture", ["-x", "-m", "-t", "jpg", full])) &&
+      (await run("/usr/sbin/screencapture", ["-x", "-C", "-m", "-t", "jpg", full])) &&
       (await run("/usr/bin/sips", ["-Z", String(WIDTH), "-s", "formatOptions", String(QUALITY), full, "--out", out]));
     rmSync(full, { force: true });
     if (!ok) report({ source: "main", level: "warn", message: "screenshot: couldn't take or shrink it" });

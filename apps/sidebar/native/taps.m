@@ -1,6 +1,6 @@
-// Right ⌥ on its own, for the summon shortcut: this reports it going down and up, and "something
+// Right ⌘ on its own, for the summon shortcut: this reports it going down and up, and "something
 // else" for any other key, modifier or click (never which one); src/main/taps.ts decides what
-// counts as a tap. NSEvent monitors on the main run loop: the global one sees keys going to
+// counts as a double tap. NSEvent monitors on the main run loop: the global one sees keys going to
 // other apps (with Accessibility trust), the local one keys coming to our own windows.
 #include <node_api.h>
 #import <AppKit/AppKit.h>
@@ -13,12 +13,12 @@ typedef struct {
   double ms;
 } Tap;
 
-/** Right ⌥'s key code (kVK_RightOption), and the device-dependent flags for each ⌥. */
-static const unsigned short kRightOptionKey = 61;
-static const NSUInteger kRightOptionBit = 0x40;
-static const NSUInteger kLeftOptionBit = 0x20;
+/** Right ⌘'s key code (kVK_RightCommand), and the device-dependent flags for each ⌘. */
+static const unsigned short kRightCommandKey = 54;
+static const NSUInteger kRightCommandBit = 0x10;
+static const NSUInteger kLeftCommandBit = 0x08;
 static const NSEventModifierFlags kOthers =
-    NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagFunction;
+    NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagFunction;
 
 static napi_threadsafe_function gTaps = NULL;
 static id gGlobal = nil;
@@ -48,7 +48,7 @@ static void report(int kind, NSTimeInterval at) {
   if (napi_call_threadsafe_function(gTaps, t, napi_tsfn_nonblocking) != napi_ok) free(t);
 }
 
-/** Right ⌥ alone going down or up; anything else (a key, a click, another modifier, right ⌥ with
+/** Right ⌘ alone going down or up; anything else (a key, a click, another modifier, right ⌘ with
  *  one). */
 static void seen(NSEvent *e) {
   if (e.type != NSEventTypeFlagsChanged) {
@@ -56,11 +56,11 @@ static void seen(NSEvent *e) {
     return;
   }
   NSEventModifierFlags f = e.modifierFlags;
-  BOOL right = (f & kRightOptionBit) != 0;
-  BOOL alone = !(f & kOthers) && !(f & kLeftOptionBit);
+  BOOL right = (f & kRightCommandBit) != 0;
+  BOOL alone = !(f & kOthers) && !(f & kLeftCommandBit);
   BOOL changed = right != gRightDown;
   gRightDown = right;
-  if (e.keyCode == kRightOptionKey && alone && changed) report(right ? TapDown : TapUp, e.timestamp);
+  if (e.keyCode == kRightCommandKey && alone && changed) report(right ? TapDown : TapUp, e.timestamp);
   else report(TapOther, e.timestamp);
 }
 

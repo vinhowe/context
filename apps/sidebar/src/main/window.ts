@@ -275,7 +275,7 @@ export class SidebarWindow {
   // While the sidebar's display shows a fullscreen app, the sidebar is put away; it comes back when
   // that Space isn't showing any more (the app leaves fullscreen, or you swipe to a desktop). Only
   // the window goes: windows on the desktop keep their places, so nothing shuffles on the way in
-  // or out. Right ⌥ (or ⌥Tab) still brings it up over the fullscreen app; ⇧Esc puts it away again.
+  // or out. Right ⌘ twice (or ⌥Tab) still brings it up over the fullscreen app; ⇧Esc puts it away again.
 
   checkFullscreen(): void {
     if (!this.native) return;

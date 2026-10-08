@@ -24,7 +24,7 @@ import { startReached } from "./startup.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
-import { TAP_KINDS, taps } from "./taps.js";
+import { doubleTaps, TAP_KINDS } from "./taps.js";
 import { SidebarWindow } from "./window.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
@@ -92,7 +92,7 @@ function bind(accel: string, f: Feature, fn: () => void): void {
   }
 }
 
-/** The one global trigger, write: right ⌥ tapped on its own (taps.ts). From anywhere (including
+/** The one global trigger, write: right ⌘ tapped twice on its own (taps.ts). From anywhere (including
  *  the entry box itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out.
  *  Without the native module or Accessibility trust (needed to see keys going to other apps),
  *  ⌥Space. */
@@ -101,8 +101,8 @@ function bindSummon(sidebar: SidebarWindow): void {
     sidebar.summon({ kind: "composer" });
   };
   let heard = 0;
-  const feed = taps(() => {
-    usedMain("summon", "right ⌥");
+  const feed = doubleTaps(() => {
+    usedMain("summon", "right ⌘⌘");
     summonStarted(heard);
     summon();
   });
@@ -111,7 +111,7 @@ function bindSummon(sidebar: SidebarWindow): void {
     heard = now - at;
     if (tap) feed(tap, at);
   });
-  console.log(`[keys] summon: ${watching ? "right ⌥" : "⌥Space (no native module or no Accessibility)"}`);
+  console.log(`[keys] summon: ${watching ? "right ⌘ twice" : "⌥Space (no native module or no Accessibility)"}`);
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 

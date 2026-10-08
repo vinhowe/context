@@ -85,7 +85,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 
 | Key | Action |
 |---|---|
-| right ⌥ (tapped) | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
+| right ⌘ twice | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
 | ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
 | F13 (pedal) | starting something else: a new task, current from the moment it's pressed (focus tracking turns on with it), and a big box in the middle of the screen to name it (↵; Esc, or the pedal again while it's open, leaves it unnamed). Taken from every app. |
@@ -94,7 +94,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 | drop a link | anywhere on the sidebar: into the entry box (at the cursor if you're writing, else at the end), which takes the keyboard |
 | ⌘V a link | in an entry box or editor: in it goes, and once its page's title arrives it becomes `[Title](link)` (if it's still there untouched); over selected text, that text becomes the link. Links in entries show their site's icon. |
 | ⌥P | dock to the screen's side / float (also `:dock`, `:float`) |
-| ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. Right ⌥ also brings it back. (In the sidebar: `H` or `:hide`.) |
+| ⌥⇧P | hide / bring back. Hidden: off screen, and other windows get their space back. Right ⌘ twice also brings it back. (In the sidebar: `H` or `:hide`.) |
 
 ### In the sidebar
 
