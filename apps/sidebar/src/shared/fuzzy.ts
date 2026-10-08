@@ -38,6 +38,20 @@ export function fuzzyRank<T>(
     .map((x) => x.item);
 }
 
+/** A name typed word by word: each word starts one of the text's words, in order ("skill pr" is
+ *  "skill practice"; "spring pro", "Spring 2027 project roadmap"). Stricter than fuzzy, so prose
+ *  after a # doesn't keep matching. */
+export function startsWords(query: string, text: string): boolean {
+  const want = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = text.toLowerCase().split(/\s+/);
+  let at = 0;
+  for (const w of want) {
+    while (at < words.length && !words[at]?.startsWith(w)) at++;
+    if (at++ >= words.length) return false;
+  }
+  return true;
+}
+
 /** The first item whose text is exactly the query, ignoring case. */
 export function exactMatch<T>(query: string, items: readonly T[], text: (item: T) => string): T | undefined {
   const q = query.toLowerCase();

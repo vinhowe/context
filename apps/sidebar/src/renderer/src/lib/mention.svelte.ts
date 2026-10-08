@@ -4,10 +4,12 @@
 // "#pin" (or "#pin 2w", "#pin always") pins it in the thread it's written into, once it's sent.
 // No word is reserved: an action is offered on its whole word only, ahead of the threads that
 // match it, and '#"…"' (spaces allowed) offers threads alone, so a thread named "pin" or "3" is
-// never out of reach.
+// never out of reach. A name with spaces can be typed without quotes too, word by word ("#skill
+// pr"): each word starts the name's next word, so prose after a # stops matching and the picker
+// goes.
 import type { EditorView } from "@codemirror/view";
 import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
-import { exactMatch, fuzzyRank } from "$shared/fuzzy";
+import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
@@ -56,7 +58,7 @@ const quotedName = (query: string): string | undefined =>
  *  only threads. */
 function itemsFor(query: string): MentionItem[] {
   const quoted = quotedName(query);
-  if (quoted !== undefined) return threadsFor(quoted);
+  if (quoted !== undefined) return threadsFor(quoted, true);
   const pin = pinItem(query);
   if (/^pin\s/i.test(query)) return pin ? [pin] : [];
   const q = query.trim();
@@ -67,19 +69,26 @@ function itemsFor(query: string): MentionItem[] {
   return pin ? [pin, ...rest] : rest;
 }
 
-/** Threads for a name, the one titled exactly that first, and a new one if none is. */
-function threadsFor(q: string): MentionItem[] {
-  const out = ranked(q);
-  if (q && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
+/** Threads for a name, the one titled exactly that first, and a new one if none is (not for
+ *  words typed unquoted: prose isn't a thread). */
+function threadsFor(q: string, quoted = false): MentionItem[] {
+  const words = !quoted && q.includes(" ");
+  const out = ranked(q, words);
+  if (q && !words && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
   return out;
 }
 
-function ranked(q: string): MentionItem[] {
+/** The threads a name matches: fuzzily, or (`words`, typed unquoted with spaces) word by word. */
+function ranked(q: string, words = false): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
   const added = compose.extra;
   const exact = q ? exactMatch(q, pool, titleOf) : undefined;
-  const matches = q ? fuzzyRank(q, pool, titleOf) : addedFirst(pool, added);
+  const matches = !q
+    ? addedFirst(pool, added)
+    : words
+      ? pool.filter((t) => startsWords(q, titleOf(t)))
+      : fuzzyRank(q, pool, titleOf);
   const order = exact ? [exact, ...matches.filter((t) => t !== exact)] : matches;
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }
@@ -105,7 +114,9 @@ export function watchMention(editor: EditorView): void {
   const { head } = editor.state.selection.main;
   const line = editor.state.doc.lineAt(head);
   // (A pin's term can take a word or two after it: "#pin oct 31"; a quoted name, any words.)
-  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*)$/i.exec(line.text.slice(0, head - line.from))?.[2];
+  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(
+    line.text.slice(0, head - line.from),
+  )?.[2];
   if (query === undefined || !editor.hasFocus) {
     mention.at = null;
     if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
