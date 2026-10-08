@@ -5,6 +5,7 @@ import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
 import { summonReached } from "./latency.js";
+import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
 import { computeLayout, sidebarDisplay, type Layout, type NativeWM } from "./wm.js";
@@ -118,6 +119,7 @@ export class SidebarWindow {
     if ("url" in this.o.page) void w.loadURL(this.o.page.url);
     else void w.loadFile(this.o.page.file);
     w.webContents.on("did-finish-load", () => {
+      startReached("page");
       this.push("wm:changed", this.status());
     });
     w.once("ready-to-show", () => {

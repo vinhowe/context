@@ -33,12 +33,15 @@ window.addEventListener("unhandledrejection", (e) => {
 });
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { watchStalls } from "./lib/stalls";
 
 // shadcn's dark theme keys off a `.dark` class; follow the system appearance.
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
 const syncTheme = () => document.documentElement.classList.toggle("dark", dark.matches);
 syncTheme();
 dark.addEventListener("change", syncTheme);
+
+watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");

@@ -6,6 +6,7 @@ import type { Commands, Requests } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import { summonReached } from "./latency.js";
+import { startReached } from "./startup.js";
 import type { EventLog } from "./store.js";
 import type { SyncClient } from "./sync.js";
 import type { UsageLog } from "./usage.js";
@@ -26,7 +27,10 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
 }
 
 export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {
-  answer("store:load", () => log.events);
+  answer("store:load", () => {
+    startReached("log");
+    return log.events;
+  });
   answer("store:append", (drafts) => log.append(drafts).map((e) => e.id));
   answer("sync:status", () => sync?.status ?? { state: "off" as const, pending: 0 });
   answer("capture:region", async ({ thread, caption }) => {

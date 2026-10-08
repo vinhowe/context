@@ -12,6 +12,8 @@ import { initDiagnostics, report } from "./diag.js";
 import { registerIpc } from "./ipc.js";
 import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
+import { watchMainStalls } from "./stalls.js";
+import { startReached } from "./startup.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
@@ -27,6 +29,7 @@ const USAGE_WRITE_MS = 60_000;
 const WARM_MS = 5000;
 
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
+startReached("modules");
 app.setName("note-sidebar");
 initDiagnostics();
 
@@ -40,6 +43,7 @@ if (process.env.SIDEBAR_DEBUG) {
 }
 
 const native = loadNative(app.getAppPath());
+startReached("native");
 
 /** Sync with the hub on neutron. A test data dir (SIDEBAR_DATA) stays local unless a hub is
  *  named for it too, so experiments never reach the real log. */
@@ -148,6 +152,8 @@ function startUsage(device: string): UsageLog {
 }
 
 function start(): void {
+  startReached("ready");
+  watchMainStalls();
   if (process.platform === "darwin") app.setActivationPolicy("accessory");
   // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
   // the first key after a while would wait on it (a frame held back for seconds).

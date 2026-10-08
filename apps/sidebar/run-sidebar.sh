@@ -1,13 +1,12 @@
 #!/bin/bash
-# Launch the sidebar (built output). Resolves node via nvm so launchd's minimal PATH works.
-# Launched by launchd (not ssh) so macOS attributes Accessibility / Screen Recording to the
-# app itself.
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
-NODE_BIN="$(command -v node || ls -t $HOME/.nvm/versions/node/*/bin/node 2>/dev/null | head -1)"
-export PATH="$(dirname "$NODE_BIN"):$HOME/Library/pnpm:/usr/local/bin:/usr/bin:/bin"
+# Launch the sidebar (built output): Electron's own binary, straight away (no node or nvm in
+# between: they took over a second of every cold start). Launched by launchd (not ssh) so macOS
+# attributes Accessibility / Screen Recording to the app itself.
+# When this began, for the app's cold-start log line (main/startup.ts).
+export SIDEBAR_LAUNCHED_AT="$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')"
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 cd "$HOME/dev/note-agent/apps/sidebar" || exit 1
 export SIDEBAR_DEBUG=1 SIDEBAR_DEBUG_PORT=9334
 # Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log while testing).
 [ -f "$HOME/.note-sidebar.env" ] && set -a && . "$HOME/.note-sidebar.env" && set +a
-exec ./node_modules/.bin/electron .
+exec "node_modules/electron/dist/$(cat node_modules/electron/path.txt)" .
