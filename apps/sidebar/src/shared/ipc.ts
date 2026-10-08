@@ -83,7 +83,11 @@ export interface BoxPreview {
 export type BoxShow = { kind: "name"; task: string; color: string } | { kind: "pick"; items: BoxItem[] };
 
 /** What came of it: the name typed, or the task picked. */
-export type BoxAnswer = { kind: "name"; task: string; text: string } | { kind: "pick"; task: string };
+export type BoxAnswer =
+  | { kind: "name"; task: string; text: string }
+  | { kind: "pick"; task: string }
+  /** A new task, named as typed in the picker. */
+  | { kind: "create"; text: string };
 
 /** A task at the bottom of the screen. */
 export interface Bubble {

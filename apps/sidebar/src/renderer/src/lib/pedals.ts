@@ -53,6 +53,12 @@ function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem 
   return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
 }
 
+/** Of tasks called the same (say, two stretches in the same window), the most recent only. */
+function onceEach<T extends { title: string }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((it) => !seen.has(it.title) && Boolean(seen.add(it.title)));
+}
+
 /** The earlier tasks to go back to, the most recently current first (so the last one is chosen). */
 async function pickable(m: Model): Promise<BoxItem[]> {
   const current = m.tasks.current?.id;
@@ -61,7 +67,7 @@ async function pickable(m: Model): Promise<BoxItem[]> {
     .filter((t) => t.id !== current)
     .slice(0, PICKABLE);
   const names = await called(m, tasks);
-  return tasks.map((t) => itemOf(m, t, names));
+  return onceEach(tasks.map((t) => itemOf(m, t, names)));
 }
 
 export function onPedal(act: PedalAct): void {
@@ -70,9 +76,31 @@ export function onPedal(act: PedalAct): void {
   else if (act === "untask") void untask();
 }
 
-/** What came of the box: a name, as an entry linked to its task; or back to the task picked. */
+/** A new task, named as typed in the picker (nothing there was called that). A task's id is its
+ *  fact's, so the name follows once it's recorded. */
+async function newNamedTask(text: string): Promise<void> {
+  const m = store.model;
+  const drafts: Draft[] = m.tracking ? [] : [{ type: "track", data: { on: true } }];
+  drafts.push({ type: "task", data: { color: freshColor(m.tasks, pressChance), from: view.current?.id ?? null } });
+  const task = (await store.append(drafts)).at(-1);
+  if (!task) return;
+  const entry = newId();
+  await store.append([
+    { type: "create", data: { entry, text } },
+    { type: "name", data: { task, entry } },
+  ]);
+  flash(`New task: ${text}`);
+}
+
+/** What came of the box: a name, as an entry linked to its task; a new task, named; or back to
+ *  the task picked. */
 export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
   const m = store.model;
+  if (a.kind === "create") {
+    used("pedal.create", "box");
+    await newNamedTask(a.text);
+    return;
+  }
   if (a.kind === "name") {
     used("pedal.name", "box");
     const entry = newId();

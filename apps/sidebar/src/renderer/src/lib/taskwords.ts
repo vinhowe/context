@@ -56,18 +56,25 @@ export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): s
 /** The row at the bottom of the screen: the last few tasks, then the current one (if any). */
 export async function taskStrip(m: Model): Promise<TaskStrip | null> {
   const current = m.tasks.current;
-  const recent = m.tasks
+  // A few more than are shown: tasks called the same (the same window) show once, the latest.
+  const candidates = m.tasks
     .recent()
     .filter((t) => t.id !== current?.id)
-    .slice(0, RECENT_SHOWN)
-    .reverse();
-  if (!current && !recent.length) return null;
-  const names = await called(m, current ? [...recent, current] : recent);
+    .slice(0, RECENT_SHOWN * 3);
+  if (!current && !candidates.length) return null;
+  const names = await called(m, current ? [...candidates, current] : candidates);
   const bubble = (t: Task): Bubble => ({
     id: t.id,
     color: taskColor(t.color),
     label: callOf(m, t, names),
     spans: spansOf(m, t),
   });
-  return { current: current ? bubble(current) : null, recent: recent.map(bubble) };
+  const now = current ? bubble(current) : null;
+  const seen = new Set(now ? [now.label] : []);
+  const recent = candidates
+    .map(bubble)
+    .filter((b) => !seen.has(b.label) && Boolean(seen.add(b.label)))
+    .slice(0, RECENT_SHOWN)
+    .reverse();
+  return { current: now, recent };
 }

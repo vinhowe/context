@@ -198,3 +198,8 @@ S("F16 with its box open: out of tasks; the border goes, the row stays", emit("p
 S("again, out of tasks already: says so", emit("pedal", "untask"));
 S("F13: a new task, and its box to name it", emit("pedal", "new"));
 S("typed into it, ↵: the task is named, in its bubble too", answer("name", false, "check on l"));
+S(
+  "F16, typed a name nothing's called, ↵ on New task: a new task, so named",
+  emit("pedal", "pick"),
+  js(`window.__test.emit("box:answer", { kind: "create", text: "make tea" })`),
+);

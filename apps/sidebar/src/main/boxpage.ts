@@ -28,7 +28,7 @@ input::placeholder{color:var(--muted)}
 #list:empty{display:none}
 .item{display:flex;align-items:center;gap:8px;margin:0 3px;padding:4px 9px;border-radius:calc(var(--radius) - 4px)}
 .item.sel{background:var(--accent)}
-.sw{width:8px;height:8px;border-radius:2px;flex:none}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}.sw.new{background:transparent!important;border:1.5px dashed var(--muted);box-sizing:border-box}
 .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .d{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;opacity:.85}
 #win{padding:5px 12px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
@@ -52,8 +52,10 @@ if(show&&show.kind==="pick")restTimer=setTimeout(()=>$("card").classList.add("re
 const $=(id)=>document.getElementById(id);
 const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
+/** Go back to the chosen task, or make the new one. */
+function choose(it){if(!it)box.answer(null);else if(it.create)box.create(it.create);else box.answer(it.id)}
 /** The chosen task's replay and windows: only when the choice changes, once typing pauses. */
-function preview(){const it=shown[sel];if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
+function preview(){const it=shown[sel]&&!shown[sel].create?shown[sel]:null;if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
 rpStop();$("win").textContent="";if(!it)return;previewTimer=setTimeout(()=>load(it),120)}
 function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;
@@ -61,24 +63,24 @@ $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.t
 ||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color,origin)})}
 function draw(){const list=$("list");list.textContent="";if(show.kind!=="pick")return;
 const q=$("in").value.trim();shown=show.items.filter((it)=>!q||has(it.title+" "+it.detail,q));
+if(q&&!shown.some((it)=>it.title.toLowerCase()===q.toLowerCase()))shown.push({create:q,title:"New task \u201c"+q+"\u201d",detail:"",color:""});
 sel=Math.min(sel,Math.max(0,shown.length-1));
 shown.forEach((it,i)=>{const row=document.createElement("div");row.className="item"+(i===sel?" sel":"");
-const sw=document.createElement("span");sw.className="sw";sw.style.background=it.color;
+const sw=document.createElement("span");sw.className="sw"+(it.create?" new":"");sw.style.background=it.color;
 const t=document.createElement("span");t.className="t";t.textContent=it.title;
 const d=document.createElement("span");d.className="d";d.textContent=it.detail;
-row.append(sw,t,d);row.onmousedown=(e)=>{e.preventDefault();box.answer(it.id)};
+row.append(sw,t,d);row.onmousedown=(e)=>{e.preventDefault();choose(it)};
 row.onmouseenter=()=>{if(sel!==i){sel=i;draw()}};list.append(row)});
-if(!shown.length){const none=document.createElement("div");none.className="item";none.textContent="No task like that";list.append(none)}
 list.children[sel]?.scrollIntoView({block:"nearest"});preview()}
 window.box.onShow((s,o)=>{show=s;origin=o;sel=0;previewed=null;const name=s.kind==="name";rpStop();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
-say[1].textContent=name?"↵ to name it, Esc or the pedal again to leave it unnamed":"↑↓ to choose, ↵ to go back, the pedal again to leave tasks, Esc to stay";
+say[1].textContent=name?"↵ to name it, Esc or the pedal again to leave it unnamed":"↑↓ to choose, ↵ to go back (or start one by its name), the pedal again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
 draw();wake();$("in").focus()});
 $("in").addEventListener("input",()=>{sel=0;draw()});
 addEventListener("keydown",(e)=>{if(!show)return;wake();const k=e.key;
 if(k==="Escape"){e.preventDefault();box.answer(null);return}
-if(k==="Enter"){e.preventDefault();const v=show.kind==="name"?$("in").value.trim():shown[sel]?.id;box.answer(v||null);return}
+if(k==="Enter"){e.preventDefault();if(show.kind==="name")box.answer($("in").value.trim()||null);else choose(shown[sel]);return}
 if(show.kind!=="pick")return;
 // The list runs upward from the input: up is further back.
 const step=k==="ArrowUp"||(e.ctrlKey&&k==="p")?1:k==="ArrowDown"||(e.ctrlKey&&k==="n")?-1:0;

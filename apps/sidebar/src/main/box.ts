@@ -51,6 +51,10 @@ export class PedalBox {
     ipcMain.on("box:answer", (_e, value: unknown) => {
       this.close(typeof value === "string" ? value : null);
     });
+    ipcMain.on("box:create", (_e, text: unknown) => {
+      this.close(null);
+      if (typeof text === "string" && text.trim()) this.o.answer({ kind: "create", text: text.trim() });
+    });
     ipcMain.handle("box:preview", (_e, spans: unknown) => (isSpans(spans) ? this.o.preview(spans) : null));
   }
 

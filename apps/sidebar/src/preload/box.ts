@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld("box", {
   },
   /** A task's preview: its shots and windows over its stretches. */
   preview: (spans: Span[]): Promise<BoxPreview> => ipcRenderer.invoke("box:preview", spans) as Promise<BoxPreview>,
+  /** A new task, named as typed (the picker found nothing called that, or it was chosen). */
+  create: (text: string) => {
+    ipcRenderer.send("box:create", text);
+  },
   /** What was typed or picked (null: nothing; the box closes either way). */
   answer: (value: string | null) => {
     ipcRenderer.send("box:answer", value);

@@ -140,6 +140,7 @@ export const AREAS = {
     "pedal.new": "F13: starting something else (its name box opens)",
     "pedal.unnamed": "F13 twice: the name box closed, the task unnamed",
     "pedal.name": "a task named in its box",
+    "pedal.create": "a new task made from the picker, named as typed",
     "pedal.pick": "F16: the box to pick a task to go back to",
     "pedal.untask": "F16 with its box open: out of tasks altogether",
   },
