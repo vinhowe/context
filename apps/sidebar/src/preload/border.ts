@@ -25,5 +25,9 @@ contextBridge.exposeInMainWorld("border", {
   pick: (task: string) => {
     ipcRenderer.send("border:pick", task);
   },
+  /** A bubble right-clicked: name its task. */
+  name: (task: string, color: string) => {
+    ipcRenderer.send("border:name", task, color);
+  },
   preview: (spans: Span[]): Promise<BoxPreview> => ipcRenderer.invoke("box:preview", spans) as Promise<BoxPreview>,
 });

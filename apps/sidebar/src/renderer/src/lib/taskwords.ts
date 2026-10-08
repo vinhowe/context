@@ -67,6 +67,7 @@ export async function taskStrip(m: Model): Promise<TaskStrip | null> {
     id: t.id,
     color: taskColor(t.color),
     label: callOf(m, t, names),
+    named: nameOf(m, t) !== null,
     spans: spansOf(m, t),
   });
   const now = current ? bubble(current) : null;

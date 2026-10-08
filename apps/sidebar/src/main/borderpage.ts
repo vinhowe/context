@@ -3,8 +3,10 @@
 // tasks then the current one ("No task" with none): dark glass pills with each task's color as a
 // dot, the current one filled with its color and glowing. Hovering a bubble replays the task over
 // the desktop: each shot around the pointer where it was taken, framed in the task's color, with
-// its top windows in a card above the bubble; clicking an earlier one goes back to it. Plain HTML,
-// nothing loaded.
+// its top windows in a card above the bubble; clicking an earlier one goes back to it, and
+// right-clicking one names it. When a task stops being current, its card rises from its bubble
+// for a few seconds: how long it counted, its top windows, and (unnamed) how to name it. Plain
+// HTML, nothing loaded.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
 export const BORDER_PAGE = `<!doctype html><meta charset="utf-8"><style>
@@ -28,29 +30,41 @@ ${REPLAY_CSS}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
 #card .w{font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+#card .h{font-size:12px;font-weight:600;color:#f4f4f5;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style><div id="b"></div><div class="rpf"><img><img></div><div id="row"></div><div id="card"></div><script>
 ${REPLAY_JS}
-let asked=0,origin={x:0,y:0};
+let asked=0,origin={x:0,y:0},was=null,summaryTimer=0;
+/** A summary of a task just left, over its bubble, for a few seconds. */
+const SUMMARY_MS=4000;
 const $=(id)=>document.getElementById(id);
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
-function hide(){asked++;rpStop();$("card").style.display="none";border.hover(false)}
+function hide(){asked++;rpStop();clearTimeout(summaryTimer);$("card").style.display="none";border.hover(false)}
+/** The card over a bubble: a title line, then lines (each a window and its time). */
+function card(el,title,lines){const c=$("card");c.textContent="";
+if(title){const h=document.createElement("div");h.className="h";h.textContent=title;c.append(h)}
+for(const l of lines){const d=document.createElement("div");d.className="w";d.textContent=l;c.append(d)}
+const r=el.getBoundingClientRect();c.style.display="block";
+c.style.left=Math.max(8,Math.min(innerWidth-c.offsetWidth-8,r.left+r.width/2-c.offsetWidth/2))+"px"}
+const windowLines=(p)=>p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+"  "+mins(w.ms));
+function summary(el,t){const n=++asked;border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
+card(el,t.label+"  "+mins(p.ms),[...windowLines(p),...(t.named?[]:["Right-click to name it"])]);
+summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMARY_MS)})}
 function hover(el,t){border.hover(true);const n=++asked;
-border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;const card=$("card");card.textContent="";
-const lines=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+"  "+mins(w.ms));
-if(!p.near.length)lines.push("No shots of this one to replay");
-for(const l of lines){const d=document.createElement("div");d.className="w";d.textContent=l;card.append(d)}
-const r=el.getBoundingClientRect();card.style.display="block";
-card.style.left=Math.max(8,Math.min(innerWidth-card.offsetWidth-8,r.left+r.width/2-card.offsetWidth/2))+"px";
-rpPlay(p.near,t.color,origin)})}
+border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
+card(el,"",[...windowLines(p),...(p.near.length?[]:["No shots of this one to replay"])]);rpPlay(p.near,t.color,origin)})}
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;
 const dot=document.createElement("i");const label=document.createElement("span");label.textContent=t.label;el.append(dot,label);
 if(t.color)el.style.setProperty("--c",t.color);
 if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
-if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};return el}
+if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
+if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
+el.dataset.id=t.id||"";return el}
 /** Another window came to the front: the border's opacity dips once, quickly. */
 border.onFlash(()=>{$("b").animate([{opacity:1},{opacity:.15,offset:.4},{opacity:1}],{duration:450,easing:"ease-in-out"})});
 border.onShow((s,o)=>{origin=o;$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
 const row=$("row");row.textContent="";hide();
 for(const t of s.recent)row.append(bubble(t,"past"));
-row.append(s.current?bubble(s.current,"now"):bubble({label:"No task"},"empty"))});
+row.append(s.current?bubble(s.current,"now"):bubble({label:"No task"},"empty"));
+const now=s.current?s.current.id:null;const left=was&&was!==now?s.recent.find((t)=>t.id===was):null;was=now;
+const el=left&&row.querySelector('[data-id="'+left.id+'"]');if(el)summary(el,left)});
 </script>`;

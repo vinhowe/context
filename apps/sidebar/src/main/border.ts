@@ -23,6 +23,8 @@ export class TaskBorder {
       display: () => Display;
       /** Back to an earlier task, its bubble clicked. */
       pick: (task: string) => void;
+      /** Name a task, its bubble right-clicked (the pedal box's name box). */
+      name: (task: string, color: string) => void;
     },
   ) {
     ipcMain.on("border:hover", (_e, over: unknown) => {
@@ -30,6 +32,9 @@ export class TaskBorder {
     });
     ipcMain.on("border:pick", (_e, task: unknown) => {
       if (typeof task === "string") this.o.pick(task);
+    });
+    ipcMain.on("border:name", (_e, task: unknown, color: unknown) => {
+      if (typeof task === "string" && typeof color === "string") this.o.name(task, color);
     });
   }
 

@@ -74,6 +74,8 @@ export interface NearShot {
 /** A task's preview: the shots around the pointer (replayed where they were), oldest first; the
  *  last shot whole; and the windows most in front, longest first. */
 export interface BoxPreview {
+  /** How long the task counted (ms; the pedal box and away aside). */
+  ms: number;
   near: NearShot[];
   last: string | null;
   windows: TopWindow[];
@@ -95,6 +97,8 @@ export interface Bubble {
   /** A CSS color. */
   color: string;
   label: string;
+  /** It has a name (else it's called by its top window, or by when it was). */
+  named: boolean;
   /** When it was current: what hovering it previews. */
   spans: Span[];
 }

@@ -150,6 +150,10 @@ function watchPedals(sidebar: SidebarWindow): void {
     pick: (task) => {
       sidebar.push("box:answer", { kind: "pick", task });
     },
+    name: (task, color) => {
+      box.expect("name");
+      box.show({ kind: "name", task, color });
+    },
   });
   const { shots, history } = startAttention(() => {
     border.flash();
@@ -160,7 +164,10 @@ function watchPedals(sidebar: SidebarWindow): void {
     answer: (a) => {
       sidebar.push("box:answer", a);
     },
-    preview: (spans) => ({ ...shots.around(spans), windows: history?.tops([spans])[0]?.windows ?? [] }),
+    preview: (spans) => {
+      const front = history?.tops([spans])[0];
+      return { ...shots.around(spans), windows: front?.windows ?? [], ms: front?.ms ?? 0 };
+    },
     held: (on) => {
       history?.hold(on);
       shots.hold(on);
