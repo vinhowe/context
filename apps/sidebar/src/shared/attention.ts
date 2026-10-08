@@ -2,7 +2,8 @@
 // (each is in front until the next) clipped to the stretches. How a task is told by its windows
 // (main/attention.ts keeps the history).
 
-/** What was in front from `at` (ms) on; app "" is away (the Mac idle). */
+/** What was in front from `at` (ms) on; app "" is time that doesn't count: away (the Mac idle),
+ *  or the pedal box open (as though those moments never were). */
 export interface Seen {
   at: number;
   app: string;
@@ -35,6 +36,19 @@ export function topWindows(seen: readonly Seen[], spans: readonly Span[], now: n
     by.set(key, w);
   });
   return [...by.values()].sort((a, b) => b.ms - a.ms).slice(0, n);
+}
+
+/** Over some stretches: the windows in front, longest first, and how long, all told, counted
+ *  (away and the pedal box aside). */
+export interface InFront {
+  windows: TopWindow[];
+  ms: number;
+}
+
+/** What was in front over `spans`, and for how long all told. */
+export function inFront(seen: readonly Seen[], spans: readonly Span[], now: number): InFront {
+  const all = topWindows(seen, spans, now, Infinity);
+  return { windows: all.slice(0, 3), ms: all.reduce((sum, w) => sum + w.ms, 0) };
 }
 
 /** A window in a few words: "Xcode, Context.swift" (the app alone if the title says nothing). */

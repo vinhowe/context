@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { topWindows, windowWords } from "./attention";
+import { inFront, topWindows, windowWords } from "./attention";
 
 const seen = [
   { at: 0, app: "Xcode", title: "Context" },
@@ -24,6 +24,10 @@ describe("what was in front", () => {
         400_000,
       ),
     ).toEqual([{ app: "Xcode", title: "Context", ms: 160_000 }]);
+  });
+
+  it("how long, all told: what counted (away and the pedal box aside)", () => {
+    expect(inFront(seen, [{ from: 0, to: 400_000 }], 400_000).ms).toBe(190_000);
   });
 
   it("a window in a few words", () => {

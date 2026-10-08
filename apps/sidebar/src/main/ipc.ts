@@ -44,7 +44,7 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screen
 
 /** What was in front during tasks (attention.ts). */
 export function registerAttentionIpc(history: WindowHistory | null): void {
-  answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => []));
+  answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => ({ windows: [], ms: 0 })));
 }
 
 /** Links' titles and icons (links.ts). */

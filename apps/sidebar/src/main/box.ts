@@ -32,6 +32,8 @@ export class PedalBox {
       answer: (a: BoxAnswer) => void;
       /** A task's preview, for the picker: its shots and windows over its stretches. */
       preview: (spans: Span[]) => BoxPreview;
+      /** The box opened (true) or closed: its moments don't count (no shots, no time). */
+      held: (on: boolean) => void;
       /** Give the keyboard back to the app you were in. */
       yieldKey: () => void;
     },
@@ -63,6 +65,7 @@ export class PedalBox {
     if (this.asked?.kind !== what.kind) return; // closed before it came, or not a pedal's
     this.asked = null;
     this.open = what;
+    this.o.held(true);
     const win = this.window();
     win.setBounds(this.o.display().bounds);
     const send = () => win.webContents.send("box:show", what);
@@ -77,6 +80,7 @@ export class PedalBox {
     const was = this.open;
     this.open = null;
     this.win?.hide();
+    this.o.held(false);
     this.o.yieldKey();
     if (!was || !value) return;
     this.o.answer(was.kind === "name" ? { kind: "name", task: was.task, text: value } : { kind: "pick", task: value });
@@ -99,6 +103,7 @@ export class PedalBox {
       webPreferences: { preload: join(this.o.preloadDir, "box.mjs"), sandbox: false, backgroundThrottling: false },
     });
     win.setAlwaysOnTop(true, "screen-saver");
+    win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.on("blur", () => {
       if (this.open) this.close(null);

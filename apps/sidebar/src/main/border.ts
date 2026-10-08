@@ -66,6 +66,7 @@ export class TaskBorder {
       webPreferences: { preload: join(this.o.preloadDir, "border.mjs"), sandbox: false, backgroundThrottling: false },
     });
     win.setIgnoreMouseEvents(true, { forward: true });
+    win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BORDER_PAGE)}`);

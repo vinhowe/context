@@ -2,7 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
-import type { Span, TopWindow } from "./attention";
+import type { InFront, Span, TopWindow } from "./attention";
 import type { Draft, Ev, Id } from "./model";
 import type { Count } from "./usage";
 
@@ -102,7 +102,7 @@ interface ProblemReport {
 export interface Requests {
   "store:load": { args: []; result: Ev[] };
   /** For each task (its stretches as the current one), the windows in front then, longest first. */
-  "attention:tops": { args: [tasks: Span[][]]; result: TopWindow[][] };
+  "attention:tops": { args: [tasks: Span[][]]; result: InFront[] };
   /** A web page's title (null: none, or it couldn't be fetched). */
   "link:title": { args: [url: string]; result: string | null };
   /** The icon of the site a link is on, as a data URL (null: none). */

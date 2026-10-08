@@ -72,6 +72,8 @@ export class Screenshots {
   private timers: NodeJS.Timeout[] = [];
   private task: string | null = null;
   private readonly taking = new Set<Kind>();
+  /** The pedal box is open: its moments aren't shot. */
+  private held = false;
 
   constructor(
     private readonly dir: string,
@@ -82,6 +84,11 @@ export class Screenshots {
     setInterval(() => {
       this.prune();
     }, DAY_MS);
+  }
+
+  /** The pedal box opened (or closed): no shots while it's open. */
+  hold(on: boolean): void {
+    this.held = on;
   }
 
   /** A pedal was pressed: how things are, now. */
@@ -119,7 +126,7 @@ export class Screenshots {
   }
 
   private async take(kind: Kind): Promise<void> {
-    if (this.taking.has(kind)) return;
+    if (this.taking.has(kind) || this.held) return;
     this.taking.add(kind);
     const now = new Date();
     const folder = join(this.dir, dayOf(now));

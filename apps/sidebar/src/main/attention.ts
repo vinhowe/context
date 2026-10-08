@@ -5,7 +5,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { powerMonitor } from "electron";
-import { topWindows, type Seen, type Span, type TopWindow } from "$shared/attention";
+import { inFront, type InFront, type Seen, type Span } from "$shared/attention";
 import { report } from "./diag.js";
 
 const SAMPLE_MS = 2000;
@@ -28,6 +28,8 @@ function isSeen(v: unknown): v is Seen {
 
 export class WindowHistory {
   private last = "";
+  /** The pedal box is open: these moments don't count, and nothing is sampled. */
+  private held = false;
 
   constructor(
     private readonly dir: string,
@@ -46,10 +48,24 @@ export class WindowHistory {
     }, DAY_MS);
   }
 
+  /** The pedal box opened (or closed): from now, time doesn't count (or does again). */
+  hold(on: boolean): void {
+    if (on === this.held) return;
+    this.held = on;
+    this.last = "";
+    if (on) this.write({ app: "", title: "" });
+    else this.sample();
+  }
+
   private sample(): void {
+    if (this.held) return;
     const away = powerMonitor.getSystemIdleTime() >= IDLE_S;
     const f = away ? { app: "", title: "" } : this.front();
-    if (!f) return;
+    if (f) this.write(f);
+  }
+
+  /** What's in front now, if it's changed. */
+  private write(f: { app: string; title: string }): void {
     const key = `${f.app}\t${f.title}`;
     if (key === this.last) return;
     this.last = key;
@@ -85,12 +101,11 @@ export class WindowHistory {
     return out;
   }
 
-  /** For each task (its stretches as the current one), the windows in front then, longest first. */
-  tops(tasks: readonly (readonly Span[])[]): TopWindow[][] {
-    const all = tasks.flat();
-    if (!all.length) return tasks.map(() => []);
-    const seen = this.seenOver(all);
-    return tasks.map((spans) => topWindows(seen, spans, Date.now()));
+  /** For each task (its stretches as the current one), the windows in front then and how long it
+   *  counted. */
+  tops(tasks: readonly (readonly Span[])[]): InFront[] {
+    const seen = tasks.flat().length ? this.seenOver(tasks.flat()) : [];
+    return tasks.map((spans) => inFront(seen, spans, Date.now()));
   }
 
   private prune(): void {

@@ -158,7 +158,11 @@ function watchPedals(sidebar: SidebarWindow): void {
     answer: (a) => {
       sidebar.push("box:answer", a);
     },
-    preview: (spans) => ({ ...shots.around(spans), windows: history?.tops([spans])[0] ?? [] }),
+    preview: (spans) => ({ ...shots.around(spans), windows: history?.tops([spans])[0]?.windows ?? [] }),
+    held: (on) => {
+      history?.hold(on);
+      shots.hold(on);
+    },
     yieldKey: () => native?.yieldKey(),
   });
   registerTaskIpc(border, box, shots);

@@ -10,7 +10,7 @@ import { titleOf, type Draft, type Model } from "$shared/model";
 import { freshColor, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
-import { callOf, called, nameOf, spansOf, whenOf } from "./taskwords";
+import { callOf, called, nameOf, spansOf, whenOf, type Called } from "./taskwords";
 import { stamp } from "./time";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
@@ -44,11 +44,12 @@ async function untask(): Promise<void> {
 
 /** A task in the picker: what it's called; after it, when it was (unless that's what it's called)
  *  and the thread you were in when it began. */
-function itemOf(m: Model, t: Task, names: ReadonlyMap<string, string>): BoxItem {
+function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem {
   const title = callOf(m, t, names);
-  const when = nameOf(m, t) ? stamp(t.at) : title === whenOf(t) ? null : whenOf(t);
+  const when = whenOf(t, names.get(t.id)?.ms);
+  const shown = nameOf(m, t) ? stamp(t.at) : title === when ? null : when;
   const from = t.from ? m.get(t.from) : undefined;
-  const detail = [when, from ? titleOf(from) : null].filter(Boolean).join(", ");
+  const detail = [shown, from ? titleOf(from) : null].filter(Boolean).join(", ");
   return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
 }
 

@@ -151,7 +151,7 @@ function installWindowApi(): void {
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
     // The window history: nothing recorded.
-    topWindows: (tasks) => Promise.resolve(tasks.map(() => [])),
+    topWindows: (tasks) => Promise.resolve(tasks.map(() => ({ windows: [], ms: 0 }))),
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },

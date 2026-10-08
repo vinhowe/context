@@ -16,9 +16,17 @@ export const nameOf = (m: Model, t: Task): string | null => {
   return e && !e.deleted ? titleOf(e) : null;
 };
 
-/** When a task was: "10:40, 7m" (no length under a second). */
-export const whenOf = (t: Task): string =>
-  [stamp(t.at), timeIn(t) >= 1000 ? duration(timeIn(t)) : null].filter(Boolean).join(", ");
+/** When a task was: "10:40, 7m" (no length under a second). Its length is the time that counted
+ *  (`ms`, from the window history: the pedal box and away aside), else its time as current. */
+export const whenOf = (t: Task, ms = timeIn(t)): string =>
+  [stamp(t.at), ms >= 1000 ? duration(ms) : null].filter(Boolean).join(", ");
+
+/** What a task is called when it has no name (its top window, else when it was), and how long it
+ *  counted. */
+export interface Called {
+  label: string;
+  ms: number;
+}
 
 /** A task's stretches as the current one, the one going on now included. */
 export function spansOf(m: Model, t: Task): Span[] {
@@ -26,21 +34,24 @@ export function spansOf(m: Model, t: Task): Span[] {
   return since === undefined ? t.spans : [...t.spans, { from: since, to: Date.now() }];
 }
 
-/** What the unnamed ones of `tasks` are called: each one's top window, else when it was. */
-export async function called(m: Model, tasks: readonly Task[]): Promise<Map<string, string>> {
-  const unnamed = tasks.filter((t) => !nameOf(m, t));
-  const tops = await window.sidebar.topWindows(unnamed.map((t) => spansOf(m, t)));
+/** For each of `tasks`: what it's called without a name (its top window, else when it was), and
+ *  how long it counted (from the window history; without one, its time as current). */
+export async function called(m: Model, tasks: readonly Task[]): Promise<Map<string, Called>> {
+  const front = await window.sidebar.topWindows(tasks.map((t) => spansOf(m, t)));
   return new Map(
-    unnamed.map((t, i) => {
-      const top = tops[i]?.[0];
-      return [t.id, top ? windowWords(top) : whenOf(t)];
+    tasks.map((t, i) => {
+      const f = front[i];
+      const counted = f?.ms ?? 0;
+      const ms = counted > 0 ? counted : timeIn(t);
+      const top = f?.windows[0];
+      return [t.id, { label: top ? windowWords(top) : whenOf(t, ms), ms }];
     }),
   );
 }
 
-/** What a task is called, given what the unnamed ones are (`called`). */
-export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, string>): string =>
-  nameOf(m, t) ?? names.get(t.id) ?? whenOf(t);
+/** What a task is called: its name, else what `called` found. */
+export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): string =>
+  nameOf(m, t) ?? names.get(t.id)?.label ?? whenOf(t);
 
 /** The row at the bottom of the screen: the last few tasks, then the current one (if any). */
 export async function taskStrip(m: Model): Promise<TaskStrip | null> {
