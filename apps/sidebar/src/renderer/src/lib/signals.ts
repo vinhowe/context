@@ -105,6 +105,7 @@ export function connect(): () => void {
   const stopUsage = startUsage();
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
+  window.sidebar.onInset((px) => (ui.inset = px));
   watchDrops();
   window.sidebar.onCycle(onCycle);
   window.sidebar.onYielding(onYielding);

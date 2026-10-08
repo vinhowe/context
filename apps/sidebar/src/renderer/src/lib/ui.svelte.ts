@@ -37,6 +37,8 @@ class Ui {
   message = $state<{ text: string; tone: Tone } | null>(null);
   status = $state<SidebarStatus | null>(null);
   windowFocused = $state(document.hasFocus());
+  /** How far down the content starts: below a notification banner over the window (main says). */
+  inset = $state(0);
   composerFocused = $state(false);
   vimMode = $state<VimMode>("normal");
   /** A key sequence in progress (gg, dd, z…), shown in the mode line. */

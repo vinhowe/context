@@ -155,11 +155,14 @@ export class SidebarWindow {
     if (!this.win.isDestroyed()) this.native?.panelBehavior(this.win.getNativeWindowHandle());
   }
 
-  /** Where the window goes: its strip, below any notification banner while you aren't using it
-   *  (banners.ts). */
+  /** The window fills its strip; while you aren't using it, what's in it starts below any
+   *  notification banner over it (banners.ts), the strip's own color above, so the desktop never
+   *  shows through. */
   private place(): void {
     if (this.win.isDestroyed()) return;
-    this.win.setBounds(this.hasKeyboard() ? this.layout.strip : clearOfBanners(this.layout.strip, this.banners));
+    const { strip } = this.layout;
+    this.win.setBounds(strip);
+    this.push("win:inset", this.hasKeyboard() ? 0 : clearOfBanners(strip, this.banners).y - strip.y);
   }
 
   /** Where notification banners are now (native/banners.m). */
