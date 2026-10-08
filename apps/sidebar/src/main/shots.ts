@@ -13,6 +13,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Span } from "$shared/attention";
+import type { NearShot } from "$shared/ipc";
 import { report } from "./diag.js";
 
 /** How long until the next near shot, `ms` into a task. */
@@ -131,9 +132,11 @@ export class Screenshots {
     const now = new Date();
     const folder = join(this.dir, dayOf(now));
     mkdirSync(folder, { recursive: true });
-    const file = join(folder, `${String(now.getTime())}${kind === "near" ? "-near" : ""}.jpg`);
+    // A near shot's name says where on the screen it is (points), so it can be replayed there.
+    const region = nearPointer(this.pointer());
+    const file = join(folder, `${String(now.getTime())}${kind === "near" ? `-near-${region.join("-")}` : ""}.jpg`);
     // -x no sound, -C with the pointer, -R a part of the screen (points) or -m the main display.
-    const where = kind === "near" ? ["-R", nearPointer(this.pointer()).join(",")] : ["-m"];
+    const where = kind === "near" ? ["-R", region.join(",")] : ["-m"];
     const width = String(kind === "near" ? NEAR_WIDTH : WIDTH);
     const ok =
       (await run("/usr/sbin/screencapture", ["-x", "-C", ...where, "-t", "jpg", file])) &&
@@ -145,9 +148,9 @@ export class Screenshots {
     this.taking.delete(kind);
   }
 
-  /** The shots over `spans` (and their edges), oldest first: the near ones, at most `most` of them
-   *  spread evenly, and the last whole one. */
-  around(spans: readonly Span[], most = 40): { near: string[]; last: string | null } {
+  /** The shots over `spans` (and their edges), oldest first: the near ones (with where they were
+   *  on the screen), at most `most` of them spread evenly, and the last whole one. */
+  around(spans: readonly Span[], most = 40): { near: NearShot[]; last: string | null } {
     const inside = (t: number) => spans.some((s) => t >= s.from - EDGE_MS && t <= s.to + EDGE_MS);
     const days = new Set(spans.flatMap((s) => [dayOf(new Date(s.from)), dayOf(new Date(s.to))]));
     const shots = [...days]
@@ -157,11 +160,17 @@ export class Screenshots {
       })
       .filter((f) => inside(atOf(f)))
       .sort((a, b) => atOf(a) - atOf(b));
-    const near = shots.filter((f) => f.endsWith("-near.jpg"));
+    const near = shots.flatMap((f) => {
+      const r = /-near-(\d+)-(\d+)-(\d+)-(\d+)\.jpg$/.exec(f);
+      return r ? [{ file: f, x: Number(r[1]), y: Number(r[2]), w: Number(r[3]), h: Number(r[4]) }] : [];
+    });
     const step = Math.max(1, near.length / most);
     const picked = near.filter((_, i) => Math.floor(i % step) === 0).slice(0, most);
-    const last = shots.filter((f) => !f.endsWith("-near.jpg")).at(-1);
-    return { near: picked.map(dataUrl), last: last ? dataUrl(last) : null };
+    const last = shots.filter((f) => !f.includes("-near")).at(-1);
+    return {
+      near: picked.map(({ file, ...at }) => ({ src: dataUrl(file), ...at })),
+      last: last ? dataUrl(last) : null,
+    };
   }
 
   private prune(): void {

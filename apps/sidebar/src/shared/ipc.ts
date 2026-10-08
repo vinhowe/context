@@ -60,10 +60,19 @@ export interface BoxItem {
   spans: Span[];
 }
 
-/** A task's preview in the picker: crops around the pointer (a flipbook), oldest first; the last
- *  shot whole; and the windows most in front, longest first. */
+/** A shot of the part of the screen around the pointer, and where on the screen it was (points). */
+export interface NearShot {
+  src: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A task's preview: the shots around the pointer (replayed where they were), oldest first; the
+ *  last shot whole; and the windows most in front, longest first. */
 export interface BoxPreview {
-  near: string[];
+  near: NearShot[];
   last: string | null;
   windows: TopWindow[];
 }

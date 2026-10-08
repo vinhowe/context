@@ -110,8 +110,11 @@ The original brief asked for:
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
 - **Always in view** (`main/border.ts`): the current task's color borders the screen (gray with
   none); along the bottom, the last four tasks in bubbles, then the current one ("No task" with
-  none). Hovering a bubble floats its preview above it (its flipbook, its top windows), and
-  clicking an earlier one goes back to it. A task is called by its name,
+  none): dark glass pills with each task's color as a dot, the current one filled and glowing.
+  Hovering a bubble replays the task over the desktop, each shot around the pointer where it
+  was taken, framed in the task's color, with its top windows in a card above; clicking an
+  earlier one goes back to it. The F16 picker replays the chosen task the same way, over the
+  darkened screen behind its card. A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
@@ -125,7 +128,7 @@ The original brief asked for:
   every quarter second at first, easing off to a minute apart; and the whole screen, shrunk, at
   5s, 15s, 30s, 1m, 2m, 4m and 8m in, then every 10 minutes. Tasks are tied to them by time:
   each task keeps its stretches as the current one. The picker previews the chosen task beside
-  the list: the near shots as a flipbook, the last whole one, its top windows.
+  the list: the last whole shot and its top windows (the near shots replay where they were).
 - **Room for the bubbles:** while docked, other windows stop 40px short of the bottom of the
   work area (`native/wm_enforce.m` pulls their bottom edge up, or lifts them).
 - **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
