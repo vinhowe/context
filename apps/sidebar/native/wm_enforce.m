@@ -1,9 +1,12 @@
 // Enforcement: windows that overlap the strip get their edge pulled back to it (shrink), or,
-// when shrinking would squash them (or the app refuses the size), get slid out whole (move).
+// when shrinking would squash them (or the app refuses the size), get slid out whole (move). Windows
+// reaching down into the room kept along the bottom (for the tasks' bubbles: the usable area ends
+// above it) get their bottom edge pulled up the same way, or are lifted whole.
 // It waits for the mouse to come up, so live drags and resizes are never fought mid-gesture.
 #import "wm.h"
 
-static const CGFloat kMinShrinkWidth = 360;  // never squash a window narrower than this
+static const CGFloat kMinShrinkWidth = 360;   // never squash a window narrower than this
+static const CGFloat kMinShrinkHeight = 200;  // nor shorter than this
 
 @implementation WM (Enforce)
 
@@ -69,6 +72,23 @@ static const CGFloat kMinShrinkWidth = 360;  // never squash a window narrower t
   return CGRectMake(x, f.origin.y, MIN(f.size.width, CGRectGetMaxX(U) - x), f.size.height);
 }
 
+/** Does the window reach down into the room along the bottom (on this display)? */
+- (BOOL)reachesFloor:(CGRect)f {
+  CGRect U = self.usable;
+  BOOL here = CGRectGetMidX(f) >= U.origin.x && CGRectGetMidX(f) <= CGRectGetMaxX(U) && f.origin.y < CGRectGetMaxY(U);
+  return here && CGRectGetMaxY(f) > CGRectGetMaxY(U) + 1;
+}
+
+/** Its bottom edge pulled up to the room along the bottom, or (too short then) lifted whole. */
+- (CGRect)aboveFloor:(CGRect)f {
+  CGFloat floor = CGRectGetMaxY(self.usable);
+  if (CGRectGetMaxY(f) <= floor + 1) return f;
+  CGFloat h = floor - f.origin.y;
+  if (h >= kMinShrinkHeight) return CGRectMake(f.origin.x, f.origin.y, f.size.width, h);
+  CGFloat y = MAX(self.usable.origin.y, floor - f.size.height);
+  return CGRectMake(f.origin.x, y, f.size.width, MIN(f.size.height, floor - y));
+}
+
 /** The app refused our size (minimum width): keep its size and slide it clear instead. */
 - (CGRect)slideOut:(CGRect)f {
   CGRect S = self.strip, U = self.usable;
@@ -108,7 +128,8 @@ static const CGFloat kMinShrinkWidth = 360;  // never squash a window narrower t
   if (![self manageableWindow:win]) return;
   CGRect f;
   if (!axGetFrame(win, &f)) return;
-  if (!overlapsStrip(f, self.strip)) return;
+  BOOL inStrip = overlapsStrip(f, self.strip);
+  if (!inStrip && ![self reachesFloor:f]) return;
 
   CGWindowID wid = axWindowId(win);
   Tracked *t = wid ? self.tracked[@(wid)] : nil;
@@ -121,7 +142,7 @@ static const CGFloat kMinShrinkWidth = 360;  // never squash a window narrower t
     if (wid) self.tracked[@(wid)] = t;
   }
 
-  CGRect target = [self targetFor:f];
+  CGRect target = [self aboveFloor:inStrip ? [self targetFor:f] : f];
   CGRect actual = [self setFrame:win to:target pid:pid];
   if (overlapsStrip(actual, self.strip)) actual = [self setFrame:win to:[self slideOut:actual] pid:pid];
   t.applied = actual;

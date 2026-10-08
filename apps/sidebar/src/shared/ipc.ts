@@ -56,6 +56,16 @@ export interface BoxItem {
   detail: string;
   /** A CSS color. */
   color: string;
+  /** When it was current: what its preview shows (its shots and windows then). */
+  spans: Span[];
+}
+
+/** A task's preview in the picker: crops around the pointer (a flipbook), oldest first; the last
+ *  shot whole; and the windows most in front, longest first. */
+export interface BoxPreview {
+  near: string[];
+  last: string | null;
+  windows: TopWindow[];
 }
 
 /** What the pedal box shows: a name to type for a task, or tasks to pick from. */

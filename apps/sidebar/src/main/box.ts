@@ -4,9 +4,17 @@
 // back to the app you were in.
 import { join } from "node:path";
 import { BrowserWindow, ipcMain, type Display } from "electron";
-import type { BoxAnswer, BoxShow } from "$shared/ipc";
+import type { Span } from "$shared/attention";
+import type { BoxAnswer, BoxPreview, BoxShow } from "$shared/ipc";
 import { BOX_PAGE } from "./boxpage.js";
 import type { BoxKind } from "./pedals.js";
+
+const isSpans = (v: unknown): v is Span[] =>
+  Array.isArray(v) &&
+  v.every(
+    (s) =>
+      typeof s === "object" && s !== null && typeof (s as Span).from === "number" && typeof (s as Span).to === "number",
+  );
 
 /** A box asked for (by a pedal) counts as open this long before it's shown. */
 const ASKED_MS = 1500;
@@ -22,6 +30,8 @@ export class PedalBox {
       preloadDir: string;
       display: () => Display;
       answer: (a: BoxAnswer) => void;
+      /** A task's preview, for the picker: its shots and windows over its stretches. */
+      preview: (spans: Span[]) => BoxPreview;
       /** Give the keyboard back to the app you were in. */
       yieldKey: () => void;
     },
@@ -29,6 +39,7 @@ export class PedalBox {
     ipcMain.on("box:answer", (_e, value: unknown) => {
       this.close(typeof value === "string" ? value : null);
     });
+    ipcMain.handle("box:preview", (_e, spans: unknown) => (isSpans(spans) ? this.o.preview(spans) : null));
   }
 
   /** A pedal asked for this box: it counts as open until it is (or it's closed first). */

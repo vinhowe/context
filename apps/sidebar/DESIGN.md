@@ -117,11 +117,14 @@ The original brief asked for:
   so only presses count.
 - **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
   and window title every 2s, written when they change, a file a day, 90 days
-  (`main/attention.ts`); and screenshots at each press (before anything changes), then 15s, 30s,
-  1m, 2m, 4m and 8m into a task and every 10 minutes after, shrunk to 1600 wide, 14 days
-  (`main/shots.ts`). Tasks are tied to them by time: each task keeps its stretches as the
-  current one, so an unnamed task is called by the window most in front then ("Xcode,
-  Context"), else when it was ("10:40, 7m").
+  (`main/attention.ts`); and screenshots at each press (before anything changes), then every
+  second for a task's first five, then 7s, 10s, 15s, 30s, 1m, 2m, 4m and 8m in and every 10
+  minutes after, each kept shrunk whole and as a crop around the pointer (where you were
+  looking), 14 days (`main/shots.ts`). Tasks are tied to them by time: each task keeps its
+  stretches as the current one. The picker previews the chosen task beside the list: the crops
+  as a flipbook, the last shot whole, its top windows.
+- **Room for the bubbles:** while docked, other windows stop 28px short of the bottom of the
+  work area (`native/wm_enforce.m` pulls their bottom edge up, or lifts them).
 - **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
   tasks at Today.
 

@@ -10,7 +10,7 @@ import { titleOf, type Draft, type Model } from "$shared/model";
 import { freshColor, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
-import { callOf, called, nameOf, whenOf } from "./taskwords";
+import { callOf, called, nameOf, spansOf, whenOf } from "./taskwords";
 import { stamp } from "./time";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
@@ -49,7 +49,7 @@ function itemOf(m: Model, t: Task, names: ReadonlyMap<string, string>): BoxItem 
   const when = nameOf(m, t) ? stamp(t.at) : title === whenOf(t) ? null : whenOf(t);
   const from = t.from ? m.get(t.from) : undefined;
   const detail = [when, from ? titleOf(from) : null].filter(Boolean).join(", ");
-  return { id: t.id, title, detail, color: taskColor(t.color) };
+  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
 }
 
 /** The earlier tasks to go back to, the most recently current first (so the last one is chosen). */

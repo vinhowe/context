@@ -5495,7 +5495,7 @@
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16\",\"detail\":\"Home\",\"color\":\"#ef4444\"}]}"
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16\",\"detail\":\"Home\",\"color\":\"#ef4444\",\"spans\":[{\"from\":1797088562320,\"to\":1797088562580}]}]}"
   ],
   "dom": "74136db5884e"
  },

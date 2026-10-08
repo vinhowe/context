@@ -12,7 +12,7 @@ import { Cycle } from "./cycle.js";
 import { initDiagnostics, report } from "./diag.js";
 import { registerAttentionIpc, registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
 import { WindowHistory } from "./attention.js";
-import { Screenshots } from "./shots.js";
+import { Screenshots, type Pointer } from "./shots.js";
 import { TaskBorder } from "./border.js";
 import { PedalBox } from "./box.js";
 import { pedalPresses } from "./pedals.js";
@@ -115,6 +115,25 @@ function bindSummon(sidebar: SidebarWindow): void {
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
+/** Where the pointer is on the main display, for the screenshots' crops (shots.ts). */
+function pointerNow(): Pointer {
+  const d = screen.getPrimaryDisplay();
+  const p = screen.getCursorScreenPoint();
+  const { x, y, width, height } = d.bounds;
+  return { x: p.x - x, y: p.y - y, width, height, scale: d.scaleFactor };
+}
+
+/** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
+ *  the window history. */
+function startAttention(): { shots: Screenshots; history: WindowHistory | null } {
+  const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
+  const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow);
+  const front = native?.frontWindow.bind(native);
+  const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
+  history?.start();
+  return { shots, history };
+}
+
 const PEDAL_USE: Record<PedalAct, Feature> = {
   new: "pedal.new",
   unnamed: "pedal.unnamed",
@@ -126,20 +145,17 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
  *  the current task around the screen (border.ts). */
 function watchPedals(sidebar: SidebarWindow): void {
   const border = new TaskBorder(sidebarDisplay);
+  const { shots, history } = startAttention();
   const box = new PedalBox({
     preloadDir: join(here, "../preload"),
     display: sidebarDisplay,
     answer: (a) => {
       sidebar.push("box:answer", a);
     },
+    preview: (spans) => ({ ...shots.around(spans), windows: history?.tops([spans])[0] ?? [] }),
     yieldKey: () => native?.yieldKey(),
   });
-  const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
-  const shots = new Screenshots(join(data, "attention", "screenshots"));
   registerTaskIpc(border, box, shots);
-  const front = native?.frontWindow.bind(native);
-  const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
-  history?.start();
   registerAttentionIpc(history);
   screen.on("display-metrics-changed", () => {
     border.relayout();

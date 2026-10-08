@@ -21,7 +21,7 @@ export const whenOf = (t: Task): string =>
   [stamp(t.at), timeIn(t) >= 1000 ? duration(timeIn(t)) : null].filter(Boolean).join(", ");
 
 /** A task's stretches as the current one, the one going on now included. */
-function spansOf(m: Model, t: Task): Span[] {
+export function spansOf(m: Model, t: Task): Span[] {
   const since = m.tasks.current?.id === t.id ? m.tasks.currentSince : undefined;
   return since === undefined ? t.spans : [...t.spans, { from: since, to: Date.now() }];
 }
