@@ -5351,5 +5351,34 @@
   ],
   "calls": [],
   "dom": "287c0e500a43"
+ },
+ {
+  "i": 425,
+  "label": "Esc Esc; a link dropped on the outline: at the end of the entry box, which takes the keyboard",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [
+   "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note again\"}}]",
+   "takeKeyboard null"
+  ],
+  "dom": "092f48f1680d"
+ },
+ {
+  "i": 426,
+  "label": "another dropped on the header: after it, a space between",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\nSelection deleted\nhttps://example.com/an-article https://example.com/another\nHome\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id20>"
+  ],
+  "calls": [
+   "takeKeyboard null"
+  ],
+  "dom": "b15c9e5fd2e9"
  }
 ]

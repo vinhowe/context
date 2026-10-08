@@ -43,6 +43,9 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
   answer("wm:status", () => sidebar.status());
   answer("wm:debug", () => sidebar.debug());
 
+  obey("win:take-keyboard", () => {
+    sidebar.summon({ kind: "composer" });
+  });
   obey("win:yield", () => {
     sidebar.yieldFocus();
   });

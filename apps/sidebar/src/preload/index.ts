@@ -26,6 +26,7 @@ const api = {
   onCaptured: on("capture:done"),
 
   yieldFocus: () => tell("win:yield"),
+  takeKeyboard: () => tell("win:take-keyboard"),
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   onWarm: on("win:warm"),

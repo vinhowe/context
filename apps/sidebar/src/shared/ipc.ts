@@ -67,6 +67,8 @@ export interface Requests {
 export interface Commands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
+  /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
+  "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
   "win:dom-focus": [focused: boolean];
   /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */

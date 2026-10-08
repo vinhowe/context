@@ -147,6 +147,9 @@ function installWindowApi(): void {
   if (!test.storeApi) throw new Error("installStoreApi runs first");
   const api: SidebarApi = {
     ...test.storeApi,
+    takeKeyboard: () => {
+      test.record("takeKeyboard", null);
+    },
     yieldFocus: () => {
       test.record("yield", null);
     },

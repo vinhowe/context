@@ -106,6 +106,10 @@ export class SidebarWindow {
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
     watchRenderer(w.webContents);
+    // Never navigate away from the app (a link dropped on the window would, by default).
+    w.webContents.on("will-navigate", (event) => {
+      event.preventDefault();
+    });
     w.webContents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" && this.globalKey(w, input)) event.preventDefault();
     });
