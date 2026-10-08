@@ -34,7 +34,7 @@ if(!shown.length){const none=document.createElement("div");none.className="item"
 window.box.onShow((s)=>{show=s;sel=0;const name=s.kind==="name";
 document.documentElement.style.setProperty("--color",name?s.color:"#888");
 $("say").textContent=name?"What is this?":"Back to";$("in").value="";
-$("in").placeholder=name?"check on l, monit…":"type to narrow";
+$("in").placeholder=name?"":"type to narrow";
 $("hint").textContent=name?"↵ names it, Esc leaves it unnamed":"↑↓ to choose, ↵ to go back to it, Esc to stay";
 draw();$("in").focus()});
 $("in").addEventListener("input",()=>{sel=0;draw()});
