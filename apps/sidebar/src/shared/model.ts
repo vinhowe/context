@@ -61,6 +61,7 @@ const LISTLESS = new Set<string>([
   "unpin",
   "task",
   "back",
+  "drop",
 ]);
 
 /** How each fact changes the picture. */

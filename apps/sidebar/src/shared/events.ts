@@ -81,6 +81,8 @@ export interface EventData {
   back: { task?: Id };
   /** A task's name: an entry written for it. */
   name: { task: Id; entry: Id };
+  /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */
+  drop: { task: Id };
 }
 
 export type DayOutcome = "done" | "skipped";

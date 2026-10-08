@@ -108,11 +108,12 @@ The original brief asked for:
   bottom; each task's color is apart from the last six tasks' (`main/border.ts`).
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
   stalling never holds up the keyboard.
-- **Once asks, twice doesn't.** Pressed, a pedal opens a box, big, in the middle of the darkened
-  screen (`main/box.ts`): F13's to name the task just started, F16's to pick which to go back
-  to (the one before first, chosen). Pressed again within half a second, the box closes: F13's
-  task stays unnamed, F16 goes straight back one. Nothing waits to see if a second press is
-  coming. The keyboard goes back to your app after.
+- **A press opens a box; pressed again while it's open, it closes.** F13's box names the task
+  just started, F16's picks which to go back to (the one before first, chosen), big, in the
+  middle of the darkened screen (`main/box.ts`). Pressing the same pedal while its box is open
+  closes it: F13's task stays unnamed, F16 goes straight back one. The other pedal closes it too,
+  then does what it does. No timing: whether the box is open (or on its way) is all that counts.
+  An unnamed task is called by when it started and how long it was current ("10:40, 7m").
 - **Next:** the window titles under way (every 2s) and screenshots backing off from each
   switch, kept on this Mac; a summary when a task closes; the day's tasks at Today.
 

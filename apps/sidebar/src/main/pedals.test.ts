@@ -1,47 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PedalAct } from "$shared/ipc";
-import { pedalPresses } from "./pedals";
-
-let acts: PedalAct[] = [];
-let feed: (key: number, down: boolean) => void;
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
-  acts = [];
-  feed = pedalPresses((a) => acts.push(a));
-});
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-/** A press, as the pedal sends it (a 20ms tap), then `after` ms of nothing. */
-function press(key: number, after: number): void {
-  feed(key, true);
-  vi.advanceTimersByTime(20);
-  feed(key, false);
-  vi.advanceTimersByTime(after);
-}
+import { describe, expect, it } from "vitest";
+import { pedalAct } from "./pedals";
 
 describe("the pedals", () => {
-  it("F13 once: a new task (its box opens), at once; twice: the box closes, unnamed", () => {
-    press(13, 1000);
-    press(13, 300);
-    press(13, 1000);
-    expect(acts).toEqual(["new", "new", "unnamed"]);
+  it("with no box open, F13 makes a new task (its box opening) and F16 opens the picker", () => {
+    expect(pedalAct(13, null)).toEqual({ close: false, act: "new" });
+    expect(pedalAct(16, null)).toEqual({ close: false, act: "pick" });
   });
 
-  it("F16 once: the box to pick, at once; twice: it closes and goes back one", () => {
-    press(16, 1000);
-    press(16, 450);
-    press(16, 1000);
-    expect(acts).toEqual(["pick", "pick", "back"]);
+  it("with its own box open, a pedal closes it: F13's task unnamed, F16 straight back", () => {
+    expect(pedalAct(13, "name")).toEqual({ close: true, act: "unnamed" });
+    expect(pedalAct(16, "pick")).toEqual({ close: true, act: "back" });
   });
 
-  it("a third press straight after starts over", () => {
-    press(13, 100);
-    press(13, 100);
-    press(13, 1000);
-    expect(acts).toEqual(["new", "unnamed", "new"]);
+  it("with the other's box open, that closes and the press does what it does", () => {
+    expect(pedalAct(13, "pick")).toEqual({ close: true, act: "new" });
+    expect(pedalAct(16, "name")).toEqual({ close: true, act: "pick" });
   });
 });

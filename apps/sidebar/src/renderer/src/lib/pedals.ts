@@ -10,7 +10,7 @@ import { titleOf, type Draft, type Model } from "$shared/model";
 import { freshColor, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
-import { stamp } from "./time";
+import { duration, stamp } from "./time";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
 import { switchTo, view } from "./view.svelte";
@@ -58,10 +58,19 @@ async function backTask(): Promise<void> {
   flash(cueOf(m, to));
 }
 
+/** An unnamed task, by when it started and how long it was current: "10:40, 7m". */
+const unnamed = (t: Task): string => [stamp(t.at), t.ms ? duration(t.ms) : null].filter(Boolean).join(", ");
+
 /** Picking this goes back one, as F16 twice does. */
 const BACK = "back";
 /** The color of "what you were doing" before any task. */
 const NO_TASK = "#a3a3a3";
+
+/** Going back to what you were doing before any task: the thread you were in, if any. */
+function beforeTasks(m: Model, from: string | null): BoxItem {
+  const thread = from ? m.get(from) : undefined;
+  return { id: BACK, title: thread ? titleOf(thread) : "What you were doing", detail: "", color: NO_TASK };
+}
 
 /** The step back, first: to the task under the current one, or what you were doing before. */
 function backItem(m: Model): BoxItem | null {
@@ -69,10 +78,10 @@ function backItem(m: Model): BoxItem | null {
   const leaving = m.tasks.current;
   if (!leaving) return null;
   const under = stack.length > 1 ? m.tasks.get(stack.at(-2) ?? "") : undefined;
+  if (!under) return beforeTasks(m, leaving.from);
   const thread = leaving.from ? m.get(leaving.from) : undefined;
-  const title = under ? (nameOf(m, under) ?? "Unnamed") : "What you were doing";
-  const detail = thread ? titleOf(thread) : "";
-  return { id: BACK, title, detail, color: under ? taskColor(under.color) : NO_TASK };
+  const title = nameOf(m, under) ?? unnamed(under);
+  return { id: BACK, title, detail: thread ? titleOf(thread) : "", color: taskColor(under.color) };
 }
 
 /** The tasks to pick from: the step back first, then the rest newest first. */
@@ -85,8 +94,10 @@ function pickable(m: Model): BoxItem[] {
     .slice(0, PICKABLE)
     .map((t) => {
       const from = t.from ? m.get(t.from) : undefined;
-      const detail = [stamp(t.at), from ? titleOf(from) : null].filter(Boolean).join(", ");
-      return { id: t.id, title: nameOf(m, t) ?? "Unnamed", detail, color: taskColor(t.color) };
+      const name = nameOf(m, t);
+      // A named task says when it started here; an unnamed one already says it in its title.
+      const detail = [name ? stamp(t.at) : null, from ? titleOf(from) : null].filter(Boolean).join(", ");
+      return { id: t.id, title: name ?? unnamed(t), detail, color: taskColor(t.color) };
     });
   const back = backItem(m);
   return back ? [back, ...rest] : rest;

@@ -1,4 +1,4 @@
-// The pedal box: a pedal opens it over the sidebar's display (and a second press closes it), the screen darkened behind
+// The pedal box: a pedal opens it over the sidebar's display (and pressed again closes it), the screen darkened behind
 // it, and it takes the keyboard (a panel, so it can without pulling you across Spaces). What's
 // typed or picked goes to the page, which records it (pedals.ts there); then the keyboard goes
 // back to the app you were in.
@@ -6,14 +6,16 @@ import { join } from "node:path";
 import { BrowserWindow, ipcMain, type Display } from "electron";
 import type { BoxAnswer, BoxShow } from "$shared/ipc";
 import { BOX_PAGE } from "./boxpage.js";
+import type { BoxKind } from "./pedals.js";
 
-/** A box asked for this soon after one was closed by a second press was meant for that press. */
-const LATE_MS = 600;
+/** A box asked for (by a pedal) counts as open this long before it's shown. */
+const ASKED_MS = 1500;
 
 export class PedalBox {
   private win: BrowserWindow | null = null;
   private open: BoxShow | null = null;
-  private closedAt = -Infinity;
+  /** A pedal asked for this box, and the page hasn't opened it yet. */
+  private asked: { kind: BoxKind; at: number } | null = null;
 
   constructor(
     private readonly o: {
@@ -29,15 +31,26 @@ export class PedalBox {
     });
   }
 
-  /** Closed by a second press: nothing chosen. (Its opening may still be on the way from the
-   *  page: that's not shown either.) */
+  /** A pedal asked for this box: it counts as open until it is (or it's closed first). */
+  expect(kind: BoxKind): void {
+    this.asked = { kind, at: performance.now() };
+  }
+
+  /** Which box is open, or asked for and on its way. */
+  kind(): BoxKind | null {
+    if (this.open) return this.open.kind;
+    return this.asked && performance.now() - this.asked.at < ASKED_MS ? this.asked.kind : null;
+  }
+
+  /** Closed by a pedal: nothing chosen. One that was asked for and is on its way isn't shown. */
   dismiss(): void {
-    this.closedAt = performance.now();
+    this.asked = null;
     if (this.open) this.close(null);
   }
 
   show(what: BoxShow): void {
-    if (performance.now() - this.closedAt < LATE_MS) return;
+    if (this.asked?.kind !== what.kind) return; // closed before it came, or not a pedal's
+    this.asked = null;
     this.open = what;
     const win = this.window();
     win.setBounds(this.o.display().bounds);

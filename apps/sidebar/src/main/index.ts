@@ -137,12 +137,16 @@ function watchPedals(sidebar: SidebarWindow): void {
     border.relayout();
   });
   const on = native?.watchPedals(
-    pedalPresses((act) => {
-      usedMain(PEDAL_USE[act], act === "new" || act === "unnamed" ? "F13" : "F16");
-      // A second press closes the box the first one opened.
-      if (act === "unnamed" || act === "back") box.dismiss();
-      if (act !== "unnamed") sidebar.push("pedal", act);
-    }),
+    pedalPresses(
+      () => box.kind(),
+      ({ close, act }) => {
+        usedMain(PEDAL_USE[act], act === "new" || act === "unnamed" ? "F13" : "F16");
+        if (close) box.dismiss();
+        if (act === "new") box.expect("name");
+        if (act === "pick") box.expect("pick");
+        if (act !== "unnamed") sidebar.push("pedal", act);
+      },
+    ),
   );
   console.log(
     `[keys] pedals: ${on ? "F13 and F16, taken from every app" : "not available (no native module or no Accessibility)"}`,

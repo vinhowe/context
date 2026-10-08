@@ -25,6 +25,13 @@ describe("the pedals' tasks", () => {
     expect(m.tasks.current).toBeUndefined();
   });
 
+  it("a task's time is the time it was current", () => {
+    const m = new Model();
+    const [a] = apply(m, start()); // the clock here moves a minute a fact
+    apply(m, start(), { type: "back", data: {} }, { type: "back", data: {} });
+    expect(m.tasks.get(a ?? "")?.ms).toBe(2 * 60_000);
+  });
+
   it("back to a chosen task puts it on top", () => {
     const m = new Model();
     const [a, b] = apply(m, start(), start());
@@ -42,6 +49,14 @@ describe("the pedals' tasks", () => {
     );
     expect(m.tasks.current?.name).toBe("nm");
     expect(m.unfiled().map((e) => e.id)).not.toContain("nm");
+  });
+
+  it("a dropped task is off the stack and out of the list", () => {
+    const m = new Model();
+    const [a, b] = apply(m, start(), start());
+    apply(m, { type: "drop", data: { task: b ?? "" } });
+    expect(m.tasks.stack).toEqual([a]);
+    expect(m.tasks.list().map((t) => t.id)).toEqual([a]);
   });
 
   it("a new task's color is none of the last six tasks'", () => {

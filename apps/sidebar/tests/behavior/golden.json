@@ -5568,7 +5568,7 @@
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"What you were doing\",\"detail\":\"Home\",\"color\":\"#a3a3a3\"},{\"id\":\"ID000223\",\"title\":\"Unnamed\",\"detail\":\"08:16, Home\",\"color\":\"#a855f7\"},{\"id\":\"ID000222\",\"title\":\"Unnamed\",\"detail\":\"08:16, Home\",\"color\":\"#ef4444\"}]}"
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#a3a3a3\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"},{\"id\":\"ID000222\",\"title\":\"08:16, 1s\",\"detail\":\"Home\",\"color\":\"#ef4444\"}]}"
   ],
   "dom": "74136db5884e"
  },
@@ -5597,7 +5597,7 @@
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"check on l\",\"detail\":\"Home\",\"color\":\"#14b8a6\"},{\"id\":\"ID000223\",\"title\":\"Unnamed\",\"detail\":\"08:16, Home\",\"color\":\"#a855f7\"}]}",
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"back\",\"title\":\"check on l\",\"detail\":\"Home\",\"color\":\"#14b8a6\"},{\"id\":\"ID000223\",\"title\":\"08:16, 0s\",\"detail\":\"Home\",\"color\":\"#a855f7\"}]}",
    "append [{\"type\":\"back\",\"data\":{}}]",
    "showTask {\"color\":\"#14b8a6\",\"name\":\"check on l\"}"
   ],

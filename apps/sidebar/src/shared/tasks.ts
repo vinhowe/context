@@ -20,13 +20,27 @@ export interface Task {
   from: Id | null;
   /** The entry that names it. */
   name?: Id;
+  /** How long it's been the current task, all told (ms), not counting now. */
+  ms: number;
 }
 
 export class Tasks {
   private readonly byId = new Map<Id, Task>();
   private readonly names = new Set<Id>();
+  private readonly dropped = new Set<Id>();
   /** Tasks under way, the current one last. */
   stack: Id[] = [];
+  /** The current task, since when (ms). */
+  private on: { id: Id; since: number } | null = null;
+
+  /** The stack changed at `at`: the task that was current has had its time; whichever is now, starts. */
+  private moved(at: string): void {
+    const t = Date.parse(at);
+    const was = this.on && this.byId.get(this.on.id);
+    if (was && this.on) was.ms += Math.max(0, t - this.on.since);
+    const top = this.stack.at(-1);
+    this.on = top ? { id: top, since: t } : null;
+  }
 
   get(id: Id): Task | undefined {
     return this.byId.get(id);
@@ -42,20 +56,27 @@ export class Tasks {
     return this.names.has(entry);
   }
 
-  /** Every task, newest last. */
+  /** Every task (not dropped), newest last. */
   list(): Task[] {
-    return [...this.byId.values()];
+    return [...this.byId.values()].filter((t) => !this.dropped.has(t.id));
   }
 
   start({ id, at, data }: Envelope<"task">): void {
-    this.byId.set(id, { id, at, color: data.color, from: data.from });
+    this.byId.set(id, { id, at, color: data.color, from: data.from, ms: 0 });
     this.stack = [...this.stack, id];
+    this.moved(at);
   }
 
-  back({ data }: Envelope<"back">): void {
+  back({ at, data }: Envelope<"back">): void {
     const to = data.task;
     if (to === undefined) this.stack = this.stack.slice(0, -1);
     else if (this.byId.has(to)) this.stack = [...this.stack.filter((t) => t !== to), to];
+    this.moved(at);
+  }
+
+  drop({ data }: Envelope<"drop">): void {
+    this.dropped.add(data.task);
+    this.stack = this.stack.filter((t) => t !== data.task);
   }
 
   name({ data }: Envelope<"name">): void {
@@ -83,6 +104,7 @@ export const TASK_APPLY: {
   task: (m: Model, ev: Envelope<"task">) => void;
   back: (m: Model, ev: Envelope<"back">) => void;
   name: (m: Model, ev: Envelope<"name">) => void;
+  drop: (m: Model, ev: Envelope<"drop">) => void;
 } = {
   task: (m, ev) => {
     m.tasks.start(ev);
@@ -92,5 +114,8 @@ export const TASK_APPLY: {
   },
   name: (m, ev) => {
     if (m.entries.has(ev.data.entry)) m.tasks.name(ev);
+  },
+  drop: (m, ev) => {
+    m.tasks.drop(ev);
   },
 };
