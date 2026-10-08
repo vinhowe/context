@@ -1,5 +1,5 @@
-// The current task, always in view: a thin border in its color around the sidebar's display and
-// its name at the bottom, over everything (every Space, fullscreen apps too) and clicked through.
+// The current task, always in view: a thin border in its color around the sidebar's display (the
+// part windows use: below the menu bar, above the Dock; square-cornered) and its name at the bottom, over everything (every Space, fullscreen apps too) and clicked through.
 // Nothing while no task is under way. The page says what the task is (pedals.ts there).
 import { BrowserWindow, type Display } from "electron";
 import type { TaskShown } from "$shared/ipc";
@@ -29,7 +29,7 @@ export class TaskBorder {
       return;
     }
     const win = this.window();
-    win.setBounds(this.display().bounds);
+    win.setBounds(this.display().workArea);
     void win.webContents.executeJavaScript(`show(${JSON.stringify(task)})`).catch(() => undefined);
     win.showInactive();
   }
@@ -42,10 +42,11 @@ export class TaskBorder {
   private window(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      ...this.display().bounds,
+      ...this.display().workArea,
       show: false,
       frame: false,
       transparent: true,
+      roundedCorners: false,
       focusable: false,
       hasShadow: false,
       resizable: false,

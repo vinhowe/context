@@ -53,6 +53,7 @@ export class PedalBox {
       show: false,
       frame: false,
       transparent: true,
+      roundedCorners: false,
       hasShadow: false,
       resizable: false,
       movable: false,
