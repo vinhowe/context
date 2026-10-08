@@ -6,6 +6,7 @@ import type { Commands, Requests } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import type { TaskBorder } from "./border.js";
+import type { PedalBox } from "./box.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
@@ -29,9 +30,12 @@ function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) =
 }
 
 /** The current task, shown around the screen (border.ts). */
-export function registerTaskIpc(border: TaskBorder): void {
+export function registerTaskIpc(border: TaskBorder, box: PedalBox): void {
   obey("task:shown", (task) => {
     border.show(task);
+  });
+  obey("box:open", (show) => {
+    box.show(show);
   });
 }
 

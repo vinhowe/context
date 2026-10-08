@@ -12,6 +12,7 @@ import { Cycle } from "./cycle.js";
 import { initDiagnostics, report } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
 import { TaskBorder } from "./border.js";
+import { PedalBox } from "./box.js";
 import { pedalPresses } from "./pedals.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
@@ -123,7 +124,15 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
  *  the current task around the screen (border.ts). */
 function watchPedals(sidebar: SidebarWindow): void {
   const border = new TaskBorder(sidebarDisplay);
-  registerTaskIpc(border);
+  const box = new PedalBox({
+    preloadDir: join(here, "../preload"),
+    display: sidebarDisplay,
+    answer: (a) => {
+      sidebar.push("box:answer", a);
+    },
+    yieldKey: () => native?.yieldKey(),
+  });
+  registerTaskIpc(border, box);
   screen.on("display-metrics-changed", () => {
     border.relayout();
   });

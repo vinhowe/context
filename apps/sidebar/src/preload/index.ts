@@ -33,6 +33,8 @@ const api = {
   onSummon: on("win:summon"),
   onWarm: on("win:warm"),
   onPedal: on("pedal"),
+  onBoxAnswer: on("box:answer"),
+  openBox: (show: Commands["box:open"][0]) => tell("box:open", show),
   showTask: (task: Commands["task:shown"][0]) => tell("task:shown", task),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),

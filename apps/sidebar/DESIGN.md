@@ -108,9 +108,11 @@ The original brief asked for:
   bottom; each task's color is apart from the last six tasks' (`main/border.ts`).
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
   stalling never holds up the keyboard.
-- **Next:** held, F13 opens a big box to name what you're starting and F16 one to pick which
-  task to go back to; the window titles under way (every 2s) and screenshots backing off from
-  each switch, kept on this Mac; a summary when a task closes; the day's tasks at Today.
+- **Held, a pedal opens a box**, big, in the middle of the darkened screen (`main/box.ts`): F13's
+  to name what you're starting ("check on l", ↵; Esc leaves it unnamed), F16's to pick which
+  task to go back to (type to narrow, ↵). The keyboard goes back to your app after.
+- **Next:** the window titles under way (every 2s) and screenshots backing off from each
+  switch, kept on this Mac; a summary when a task closes; the day's tasks at Today.
 
 ### Stance (1–5)
 

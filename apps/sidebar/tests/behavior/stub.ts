@@ -160,6 +160,10 @@ function installWindowApi(): void {
     onSummon: test.on("win:summon"),
     onWarm: test.on("win:warm"),
     onPedal: test.on("pedal"),
+    onBoxAnswer: test.on("box:answer"),
+    openBox: (show) => {
+      test.record("openBox", show);
+    },
     showTask: (task) => {
       test.record("showTask", task);
     },

@@ -47,6 +47,21 @@ export interface CaptureResult {
  *  ("pick"). */
 export type PedalAct = "new" | "name" | "back" | "pick";
 
+/** A task in the pedal box's list. */
+export interface BoxItem {
+  id: string;
+  title: string;
+  detail: string;
+  /** A CSS color. */
+  color: string;
+}
+
+/** What the pedal box shows: a name to type for a task, or tasks to pick from. */
+export type BoxShow = { kind: "name"; task: string; color: string } | { kind: "pick"; items: BoxItem[] };
+
+/** What came of it: the name typed, or the task picked. */
+export type BoxAnswer = { kind: "name"; task: string; text: string } | { kind: "pick"; task: string };
+
 /** The current task, as the screen's border shows it. */
 export interface TaskShown {
   /** A CSS color. */
@@ -82,6 +97,8 @@ export interface Requests {
 export interface Commands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
+  /** Open the pedal box (main/box.ts). */
+  "box:open": [show: BoxShow];
   /** The current task, for the screen's border (null: none under way). */
   "task:shown": [task: TaskShown | null];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
@@ -111,6 +128,8 @@ export interface Pushes {
   "win:summon": SummonTarget;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
+  /** What came of the pedal box. */
+  "box:answer": BoxAnswer;
   /** A pedal (main/pedals.ts). */
   pedal: PedalAct;
   /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */

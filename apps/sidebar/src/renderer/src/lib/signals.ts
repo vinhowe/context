@@ -13,7 +13,7 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 import { warmUp } from "./warm";
-import { onPedal } from "./pedals";
+import { onBoxAnswer, onPedal } from "./pedals";
 import { watchDrops } from "./drop";
 
 /** Right ⌥: write. The entry box, in insert mode, wherever you are (at Today, an entry in
@@ -107,6 +107,7 @@ export function connect(): () => void {
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
   window.sidebar.onPedal(onPedal);
+  window.sidebar.onBoxAnswer((a) => void onBoxAnswer(a));
   window.sidebar.onInset((px) => (ui.inset = px));
   watchDrops();
   window.sidebar.onCycle(onCycle);

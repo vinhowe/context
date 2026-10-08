@@ -1,18 +1,24 @@
 // The pedals, as facts (main tells a tap from a hold: main/pedals.ts). F13: a new task on top of
 // the one you're in, its color apart from the last few, with focus tracking on (the pedals assume
-// it). F16: back to the task under it, the thread you were in when you left it back on screen,
-// and its cue said. The current task is shown around the screen (main/border.ts).
-import type { PedalAct, TaskShown } from "$shared/ipc";
+// it); held, the box to name it. F16: back to the task under it, the thread you were in when you
+// left it back on screen, and its cue said; held, the box to pick which task to go back to. The
+// current task is shown around the screen (main/border.ts).
+import type { BoxAnswer, BoxItem, PedalAct, TaskShown } from "$shared/ipc";
+import { newId } from "$shared/ids";
 import { titleOf, type Draft, type Model } from "$shared/model";
-import { freshColor } from "$shared/tasks";
+import { freshColor, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
+import { stamp } from "./time";
 import { flash } from "./ui.svelte";
 import { switchTo, view } from "./view.svelte";
 
 /** Chance from the moment of the press, well mixed: as good as random to the eye, and the same
  *  again under the behavior record's clock. */
 const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
+
+/** How many tasks the picker lists, newest first. */
+const PICKABLE = 30;
 
 async function newTask(): Promise<void> {
   const m = store.model;
@@ -22,13 +28,18 @@ async function newTask(): Promise<void> {
   flash("New task");
 }
 
+const nameOf = (m: Model, t: Task): string | null => {
+  const e = t.name ? m.get(t.name) : undefined;
+  return e && !e.deleted ? titleOf(e) : null;
+};
+
 /** What you're back to: the task's name if it has one, and the thread and its last line. */
 function cueOf(m: Model, thread: string | null): string {
-  const name = m.tasks.current?.name;
   const t = thread ? m.get(thread) : undefined;
   const last = t ? m.members(t.id).at(-1) : undefined;
   const where = t ? `${titleOf(t)}${last ? `: ${titleOf(last)}` : ""}` : "";
-  const named = name ? titleOf(m.get(name)) : "";
+  const now = m.tasks.current;
+  const named = now ? nameOf(m, now) : null;
   return `Back to ${[named, where].filter(Boolean).join(", ") || "what you were doing"}`;
 }
 
@@ -45,15 +56,53 @@ async function backTask(): Promise<void> {
   flash(cueOf(m, to));
 }
 
+/** The tasks to pick from, newest first, the current one aside. */
+function pickable(m: Model): BoxItem[] {
+  const current = m.tasks.current?.id;
+  return m.tasks
+    .list()
+    .filter((t) => t.id !== current)
+    .reverse()
+    .slice(0, PICKABLE)
+    .map((t) => {
+      const from = t.from ? m.get(t.from) : undefined;
+      const detail = [stamp(t.at), from ? titleOf(from) : null].filter(Boolean).join(", ");
+      return { id: t.id, title: nameOf(m, t) ?? "Unnamed", detail, color: taskColor(t.color) };
+    });
+}
+
+function openBox(act: "name" | "pick"): void {
+  const m = store.model;
+  const t = m.tasks.current;
+  if (act === "pick") window.sidebar.openBox({ kind: "pick", items: pickable(m) });
+  else if (t) window.sidebar.openBox({ kind: "name", task: t.id, color: taskColor(t.color) });
+}
+
 export function onPedal(act: PedalAct): void {
   if (act === "new") void newTask();
-  else if (act === "back" || act === "pick") void backTask();
+  else if (act === "back") void backTask();
+  else openBox(act);
+}
+
+/** What came of the box: a name, as an entry linked to its task; or back to the task picked. */
+export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
+  const m = store.model;
+  if (a.kind === "name") {
+    const entry = newId();
+    await store.append([
+      { type: "create", data: { entry, text: a.text } },
+      { type: "name", data: { task: a.task, entry } },
+    ]);
+    return;
+  }
+  const t = m.tasks.get(a.task);
+  if (!t) return;
+  await store.append([{ type: "back", data: { task: t.id } }]);
+  flash(`Back to ${nameOf(m, t) ?? `the task from ${stamp(t.at)}`}`);
 }
 
 /** The current task as the border shows it (null: none under way). */
 export function shownTask(m: Model): TaskShown | null {
   const t = m.tasks.current;
-  if (!t) return null;
-  const name = t.name ? m.get(t.name) : undefined;
-  return { color: taskColor(t.color), name: name && !name.deleted ? titleOf(name) : null };
+  return t ? { color: taskColor(t.color), name: nameOf(m, t) } : null;
 }

@@ -14,7 +14,11 @@ export default defineConfig({
   preload: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias: { $shared: shared } },
-    build: { rollupOptions: { input: resolve(__dirname, "src/preload/index.ts") } },
+    build: {
+      rollupOptions: {
+        input: { index: resolve(__dirname, "src/preload/index.ts"), box: resolve(__dirname, "src/preload/box.ts") },
+      },
+    },
   },
   renderer: {
     root: resolve(__dirname, "src/renderer"),

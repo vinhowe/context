@@ -188,3 +188,14 @@ S("F13 again: another on top, a color apart from the first", emit("pedal", "new"
 S("F16: back to the first, and its color", emit("pedal", "back"));
 S("F16: back to where it began; no task, so nothing around the screen", emit("pedal", "back"));
 S("F16 with no task: says so", emit("pedal", "back"));
+
+// ---- Held: F13's box names the task (an entry, linked; not in No thread), F16's picks one to go back to
+/** Answer the pedal box as if typed or picked: the task is the newest (or, `first`, the oldest). */
+const answer = (kind: "name" | "pick", first: boolean, text = "") =>
+  js(`(() => { const tasks = window.__test.log.filter((e) => e.type === "task");
+    const t = ${first ? "tasks[0]" : "tasks.at(-1)"};
+    window.__test.emit("box:answer", { kind: ${JSON.stringify(kind)}, task: t.id, text: ${JSON.stringify(text)} }); })()`);
+S("F13, held: a new task, and its box to name it", emit("pedal", "new"), emit("pedal", "name"));
+S("typed into it, ↵: the task is named, around the screen too", answer("name", false, "check on l"));
+S("F16, held: the box lists the tasks to go back to, newest first", emit("pedal", "pick"));
+S("the first task picked: back to it, its color around the screen", answer("pick", true));
