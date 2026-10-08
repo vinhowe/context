@@ -43,6 +43,17 @@ export interface CaptureResult {
   cancelled?: boolean;
 }
 
+/** What a pedal did (main/pedals.ts): F13 down ("new"), held ("name"); F16 tapped ("back"), held
+ *  ("pick"). */
+export type PedalAct = "new" | "name" | "back" | "pick";
+
+/** The current task, as the screen's border shows it. */
+export interface TaskShown {
+  /** A CSS color. */
+  color: string;
+  name: string | null;
+}
+
 interface ProblemReport {
   level: "error" | "warn";
   message: string;
@@ -71,6 +82,8 @@ export interface Requests {
 export interface Commands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
+  /** The current task, for the screen's border (null: none under way). */
+  "task:shown": [task: TaskShown | null];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
@@ -98,6 +111,8 @@ export interface Pushes {
   "win:summon": SummonTarget;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
+  /** A pedal (main/pedals.ts). */
+  pedal: PedalAct;
   /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */
   "win:warm": null;
   "win:cycle": CyclePhase;

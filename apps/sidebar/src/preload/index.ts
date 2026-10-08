@@ -32,6 +32,8 @@ const api = {
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   onWarm: on("win:warm"),
+  onPedal: on("pedal"),
+  showTask: (task: Commands["task:shown"][0]) => tell("task:shown", task),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),
   summonDrawn: () => tell("win:summon-drawn"),

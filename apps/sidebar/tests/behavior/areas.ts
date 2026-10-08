@@ -3,7 +3,7 @@
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
 // in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, and links pasted. New steps go at the end of this file; how actions are written is in script.ts.
+// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, links pasted, and the pedals. New steps go at the end of this file; how actions are written is in script.ts.
 import { emit, js, k, remote, row, rowBelow, S, scrollFor, t } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
@@ -177,3 +177,14 @@ S(
   k("Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft"),
   paste("https://example.com/x"),
 );
+
+// ---- The pedals (main tells a tap from a hold): F13 a new task, shown around the screen; F16 back
+S(
+  "Esc Esc; F13: a new task (tracking on with it), its color around the screen",
+  k("Escape", "Escape"),
+  emit("pedal", "new"),
+);
+S("F13 again: another on top, a color apart from the first", emit("pedal", "new"));
+S("F16: back to the first, and its color", emit("pedal", "back"));
+S("F16: back to where it began; no task, so nothing around the screen", emit("pedal", "back"));
+S("F16 with no task: says so", emit("pedal", "back"));

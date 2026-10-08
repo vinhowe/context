@@ -11,6 +11,7 @@
   import { ui } from "$lib/ui.svelte";
   import { followFocus, view } from "$lib/view.svelte";
   import { sawThread } from "$lib/viewed.svelte";
+  import { shownTask } from "$lib/pedals";
   import Composer from "$lib/Composer.svelte";
   import Header from "$lib/Header.svelte";
   import Help from "$lib/Help.svelte";
@@ -20,6 +21,15 @@
 
   followFocus();
   onMount(connect);
+  // The current task, around the screen (pedals.ts), each time it changes.
+  let taskSaid = "null"; // main starts with none shown
+  $effect(() => {
+    track(store.rev);
+    const shown = shownTask(store.model);
+    const said = JSON.stringify(shown);
+    if (said !== taskSaid) window.sidebar.showTask(shown);
+    taskSaid = said;
+  });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);

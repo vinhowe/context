@@ -5,6 +5,7 @@ import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Commands, Requests } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
+import type { TaskBorder } from "./border.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
@@ -24,6 +25,13 @@ function answer<K extends keyof Requests>(channel: K, fn: Handler<K>): void {
 function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) => void): void {
   ipcMain.on(channel, (_e, ...args: unknown[]) => {
     fn(...(args as Commands[K]));
+  });
+}
+
+/** The current task, shown around the screen (border.ts). */
+export function registerTaskIpc(border: TaskBorder): void {
+  obey("task:shown", (task) => {
+    border.show(task);
   });
 }
 

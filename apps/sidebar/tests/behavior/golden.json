@@ -5452,5 +5452,77 @@
   ],
   "calls": [],
   "dom": "95ce6a02c713"
+ },
+ {
+  "i": 433,
+  "label": "Esc Esc; F13: a new task (tracking on with it), its color around the screen",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"task\",\"data\":{\"color\":0,\"from\":\"home\"}}]",
+   "showTask {\"color\":\"#ef4444\",\"name\":null}"
+  ],
+  "dom": "74136db5884e"
+ },
+ {
+  "i": 434,
+  "label": "F13 again: another on top, a color apart from the first",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"task\",\"data\":{\"color\":9,\"from\":\"home\"}}]",
+   "showTask {\"color\":\"#a855f7\",\"name\":null}"
+  ],
+  "dom": "74136db5884e"
+ },
+ {
+  "i": 435,
+  "label": "F16: back to the first, and its color",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to Home: second note and more\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"back\",\"data\":{}}]",
+   "showTask {\"color\":\"#ef4444\",\"name\":null}"
+  ],
+  "dom": "75b734e374ea"
+ },
+ {
+  "i": 436,
+  "label": "F16: back to where it began; no task, so nothing around the screen",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to Home: second note and more\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"back\",\"data\":{}}]",
+   "showTask null"
+  ],
+  "dom": "75b734e374ea"
+ },
+ {
+  "i": 437,
+  "label": "F16 with no task: says so",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:15\nFocused now\n\nfirst note again\n\nedited\n08:15\n\nsecond note and more\n\nedited\n08:15\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNo task to go back to\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [],
+  "dom": "348430739264"
  }
 ]

@@ -5,11 +5,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, globalShortcut, net, powerMonitor, protocol, screen } from "electron";
 import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Feature } from "$shared/features";
+import type { PedalAct } from "$shared/ipc";
 import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, report } from "./diag.js";
-import { registerIpc, registerLinkIpc } from "./ipc.js";
+import { registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
+import { TaskBorder } from "./border.js";
+import { pedalPresses } from "./pedals.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
@@ -20,7 +23,7 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { TAP_KINDS, taps } from "./taps.js";
 import { SidebarWindow } from "./window.js";
-import { loadNative } from "./wm.js";
+import { loadNative, sidebarDisplay } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const DISPLAY_SETTLE_MS = 250;
@@ -109,6 +112,32 @@ function bindSummon(sidebar: SidebarWindow): void {
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
+const PEDAL_USE: Record<PedalAct, Feature> = {
+  new: "pedal.new",
+  name: "pedal.name",
+  back: "pedal.back",
+  pick: "pedal.pick",
+};
+
+/** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
+ *  the current task around the screen (border.ts). */
+function watchPedals(sidebar: SidebarWindow): void {
+  const border = new TaskBorder(sidebarDisplay);
+  registerTaskIpc(border);
+  screen.on("display-metrics-changed", () => {
+    border.relayout();
+  });
+  const on = native?.watchPedals(
+    pedalPresses((act) => {
+      usedMain(PEDAL_USE[act], act === "new" || act === "name" ? "F13" : "F16");
+      sidebar.push("pedal", act);
+    }),
+  );
+  console.log(
+    `[keys] pedals: ${on ? "F13 and F16, taken from every app" : "not available (no native module or no Accessibility)"}`,
+  );
+}
+
 function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
   bindSummon(sidebar);
   bind("Alt+Tab", "cycle.step", () => {
@@ -182,6 +211,7 @@ function start(): void {
   });
   registerIpc(log, startSync(log, sidebar), sidebar, usage);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
+  watchPedals(sidebar);
   registerShortcuts(log, sidebar, cycle);
   watchAway(log);
   sidebar.watchFullscreen();

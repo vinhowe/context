@@ -9,6 +9,7 @@
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome, Stance } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
+import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { focus, unfocus, type Visit } from "./visits";
 
@@ -58,6 +59,8 @@ const LISTLESS = new Set<string>([
   "schedule",
   "pin",
   "unpin",
+  "task",
+  "back",
 ]);
 
 /** How each fact changes the picture. */
@@ -140,6 +143,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   },
   ...PLAN_APPLY,
   ...PIN_APPLY,
+  ...TASK_APPLY,
 };
 
 export class Model {
@@ -156,6 +160,8 @@ export class Model {
   readonly plans = new Plans();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
+  /** The pedals' tasks, and which are under way (tasks.ts). */
+  readonly tasks = new Tasks();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
@@ -254,7 +260,7 @@ export class Model {
   unfiled(): readonly Entry[] {
     return this.keep("unfiled", () =>
       this.live()
-        .filter((e) => !isThread(e) && !this.hasLiveParent(e))
+        .filter((e) => !isThread(e) && !this.hasLiveParent(e) && !this.tasks.isName(e.id))
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
     );
   }

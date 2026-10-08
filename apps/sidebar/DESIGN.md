@@ -95,6 +95,23 @@ The original brief asked for:
     recorded.
   Entries filed nowhere follow, as "No thread".
 
+### Tasks: the pedals
+
+- **Two pedals, F13 and F16, as reflexes.** F13 is "starting something else", F16 is "back". A
+  press is all they need: a task is a stretch of attention, named or not, in a thread or not,
+  and the pedals keep a stack of them, so going back is one press. Nothing is asked at the
+  moment of switching; deciding what a stretch was can wait, or never happen.
+- **Facts:** `task` (its color, and the thread you were in), `back` (one down, or to a chosen
+  task), `name` (an entry that names it; such entries aren't in No thread). Navigation, so
+  undo leaves them alone (`tasks.ts`).
+- **Always in view:** the current task's color borders the screen, with its name at the
+  bottom; each task's color is apart from the last six tasks' (`main/border.ts`).
+- **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
+  stalling never holds up the keyboard.
+- **Next:** held, F13 opens a big box to name what you're starting and F16 one to pick which
+  task to go back to; the window titles under way (every 2s) and screenshots backing off from
+  each switch, kept on this Mac; a summary when a task closes; the day's tasks at Today.
+
 ### Stance (1–5)
 
 - **It lives on the filing**, the entry *as filed in a particular thread*, not on the entry

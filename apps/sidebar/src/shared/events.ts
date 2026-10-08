@@ -71,6 +71,16 @@ export interface EventData {
    *  Pinning again renews it or changes the term. */
   pin: { entry: Id; thread: Id | null; until: string | null };
   unpin: { entry: Id; thread: Id | null };
+
+  // ---- tasks (tasks.ts): what the pedals mark, a stack of stretches of attention.
+
+  /** Starting something else (F13): a task on top of the one you were in. `color`: its place in
+   *  the task palette; `from`: the thread you were in, if any. */
+  task: { color: number; from: Id | null };
+  /** Back (F16): to the task under the current one, or (`task`) to a chosen one. */
+  back: { task?: Id };
+  /** A task's name: an entry written for it. */
+  name: { task: Id; entry: Id };
 }
 
 export type DayOutcome = "done" | "skipped";

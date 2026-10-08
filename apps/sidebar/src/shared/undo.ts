@@ -17,7 +17,7 @@ type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
 /** The drafts that reverse one draft, or null when it can't be reversed. */
 type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
 
-const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track"]);
+const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back"]);
 const nothing = (): Draft[] => [];
 
 const INVERT: { [K in EventType]: Inverter<K> } = {
@@ -84,6 +84,10 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     isNew(data.entry) || (data.thread !== null && isNew(data.thread)) ? [] : pinAsWas(model, data.entry, data.thread),
   unpin: ({ data }, { model }) =>
     model.pins.get(data.thread, data.entry) ? pinAsWas(model, data.entry, data.thread) : [],
+  // The pedals are where you are, not changes (navigation); a name's entry goes with its create.
+  task: nothing,
+  back: nothing,
+  name: nothing,
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []

@@ -136,6 +136,12 @@ export const AREAS = {
     "click.area-dot": "an area named on a thread in Today’s Recent: into that area",
     "click.quiet": "Today's “N quiet threads” line: open or fold it",
   },
+  Pedals: {
+    "pedal.new": "F13: starting something else",
+    "pedal.name": "F13 held: naming it",
+    "pedal.back": "F16: back to the task before",
+    "pedal.pick": "F16 held: picking a task to go back to",
+  },
   Automatic: {
     "auto.away": "away for 30 minutes: out of the thread",
     "auto.fullscreen": "out of a fullscreen app's way",
