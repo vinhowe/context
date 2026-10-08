@@ -30,9 +30,24 @@ static NSArray *frameOf(AXUIElementRef el) {
   return ok ? @[ @(p.x), @(p.y), @(s.width), @(s.height) ] : nil;
 }
 
-/** The banners (and alerts) under an element, each one's frame. */
-static void collect(AXUIElementRef el, int depth, NSMutableArray *out) {
-  if (depth > kMaxDepth) return;
+/** Is this element the open panel's own (its heading, or a widget)? Banners alone have neither. */
+static BOOL panelPart(AXUIElementRef el) {
+  CFTypeRef role = NULL;
+  if (AXUIElementCopyAttributeValue(el, kAXRoleAttribute, &role) != kAXErrorSuccess || !role) return NO;
+  NSString *r = CFGetTypeID(role) == CFStringGetTypeID() ? (__bridge NSString *)role : @"";
+  BOOL part = [r isEqual:@"AXHeading"] || [r isEqual:@"AXOpaqueProviderGroup"];
+  CFRelease(role);
+  return part;
+}
+
+/** The banners (and alerts) under an element, each one's frame; `panel` set when it's the open
+ *  Notification Center panel, which lists them all down the screen (not banners to keep clear of). */
+static void collect(AXUIElementRef el, int depth, NSMutableArray *out, BOOL *panel) {
+  if (depth > kMaxDepth || *panel) return;
+  if (panelPart(el)) {
+    *panel = YES;
+    return;
+  }
   CFTypeRef sub = NULL;
   if (AXUIElementCopyAttributeValue(el, kAXSubroleAttribute, &sub) == kAXErrorSuccess && sub) {
     NSString *s = CFGetTypeID(sub) == CFStringGetTypeID() ? (__bridge NSString *)sub : @"";
@@ -47,7 +62,7 @@ static void collect(AXUIElementRef el, int depth, NSMutableArray *out) {
   CFTypeRef kids = NULL;
   if (AXUIElementCopyAttributeValue(el, kAXChildrenAttribute, &kids) != kAXErrorSuccess || !kids) return;
   NSArray *list = (__bridge_transfer NSArray *)kids;
-  for (id kid in list) collect((__bridge AXUIElementRef)kid, depth + 1, out);
+  for (id kid in list) collect((__bridge AXUIElementRef)kid, depth + 1, out, panel);
 }
 
 static void callJs(napi_env env, napi_value cb, void *context, void *data) {
@@ -75,14 +90,16 @@ static void callJs(napi_env env, napi_value cb, void *context, void *data) {
 static void look(void) {
   gPending = NO;
   NSMutableArray *out = [NSMutableArray new];
+  BOOL panel = NO;
   if (gPid) {
     AXUIElementRef app = AXUIElementCreateApplication(gPid);
     CFTypeRef wins = NULL;
     if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &wins) == kAXErrorSuccess && wins) {
-      for (id w in (__bridge_transfer NSArray *)wins) collect((__bridge AXUIElementRef)w, 0, out);
+      for (id w in (__bridge_transfer NSArray *)wins) collect((__bridge AXUIElementRef)w, 0, out, &panel);
     }
     CFRelease(app);
   }
+  if (panel) [out removeAllObjects];  // the panel is open: it covers the sidebar as it covers anything
   void *data = (__bridge_retained void *)out;
   if (!gBanners || napi_call_threadsafe_function(gBanners, data, napi_tsfn_nonblocking) != napi_ok) CFRelease(data);
 }
