@@ -152,7 +152,7 @@ function watchPedals(sidebar: SidebarWindow): void {
     },
     name: (task, color) => {
       box.expect("name");
-      box.show({ kind: "name", task, color });
+      box.show({ kind: "name", task, color, items: [] });
     },
   });
   const { shots, history } = startAttention(() => {

@@ -181,6 +181,7 @@ S(
 // ---- The pedals (main says what a press means): F13 a new task, its name box open; F16 the box to
 // pick an earlier one, the last first; F16 with its box open, out of tasks. The tasks are shown at
 // the bottom of the screen: the current one's color around it, the last few in a row before it.
+// One left unnamed within ten seconds isn't listed.
 /** Answer the pedal box as if typed or picked: the task is the newest (or, `first`, the oldest). */
 const answer = (kind: "name" | "pick", first: boolean, text = "") =>
   js(`(() => { const tasks = window.__test.log.filter((e) => e.type === "task");
@@ -191,15 +192,35 @@ S(
   k("Escape", "Escape"),
   emit("pedal", "new"),
 );
-S("F13 again: another, a color apart; the first in the row before it", emit("pedal", "new"));
-S("F16: the box lists the earlier tasks, the last one first", emit("pedal", "pick"));
+S(
+  "a minute on, F13 again: another, a color apart; the first in the row before it",
+  { clock: 60_000 },
+  emit("pedal", "new"),
+);
+S("a minute on, F16: the box lists the earlier tasks, the last one first", { clock: 60_000 }, emit("pedal", "pick"));
 S("↵ on it: back to the first task, the second in the row before it now", answer("pick", true));
 S("F16 with its box open: out of tasks; the border goes, the row stays", emit("pedal", "untask"));
 S("again, out of tasks already: says so", emit("pedal", "untask"));
-S("F13: a new task, and its box to name it", emit("pedal", "new"));
+S("F13: a new task, and its box to name it, the earlier tasks listed too", emit("pedal", "new"));
 S("typed into it, ↵: the task is named, in its bubble too", answer("name", false, "check on l"));
 S(
   "F16, typed a name nothing's called, ↵ on New task: a new task, so named",
   emit("pedal", "pick"),
   js(`window.__test.emit("box:answer", { kind: "create", text: "make tea" })`),
+);
+/** The id of a task: the newest, or so many before it. */
+const taskBack = (back: number) => `window.__test.log.filter((e) => e.type === "task").at(${String(-1 - back)}).id`;
+S(
+  "F13, and at once F13 again: the first, left unnamed so soon, isn't in the row",
+  emit("pedal", "new"),
+  emit("pedal", "new"),
+);
+S(
+  "in its box, back to an earlier task instead: back to it, and the new task is gone",
+  js(`window.__test.emit("box:answer", { kind: "pick", task: ${taskBack(3)}, instead: ${taskBack(0)} })`),
+);
+S(
+  "F16, ⌘⌫ on a task: it's dropped, gone from the row",
+  emit("pedal", "pick"),
+  js(`window.__test.emit("box:answer", { kind: "drop", task: ${taskBack(2)} })`),
 );

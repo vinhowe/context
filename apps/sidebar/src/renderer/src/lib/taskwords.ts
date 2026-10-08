@@ -49,6 +49,12 @@ export async function called(m: Model, tasks: readonly Task[]): Promise<Map<stri
   );
 }
 
+/** A task left unnamed that counted under this long (ms) isn't listed: a press that went nowhere. */
+const FLEETING_MS = 10_000;
+
+export const fleeting = (m: Model, t: Task, names: ReadonlyMap<string, Called>): boolean =>
+  !nameOf(m, t) && (names.get(t.id)?.ms ?? timeIn(t)) < FLEETING_MS;
+
 /** What a task is called: its name, else what `called` found. */
 export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): string =>
   nameOf(m, t) ?? names.get(t.id)?.label ?? whenOf(t);
@@ -73,6 +79,7 @@ export async function taskStrip(m: Model): Promise<TaskStrip | null> {
   const now = current ? bubble(current) : null;
   const seen = new Set(now ? [now.label] : []);
   const recent = candidates
+    .filter((t) => !fleeting(m, t, names))
     .map(bubble)
     .filter((b) => !seen.has(b.label) && Boolean(seen.add(b.label)))
     .slice(0, RECENT_SHOWN)

@@ -48,12 +48,22 @@ export class PedalBox {
       yieldKey: () => void;
     },
   ) {
-    ipcMain.on("box:answer", (_e, value: unknown) => {
-      this.close(typeof value === "string" ? value : null);
+    ipcMain.on("box:answer", (_e, text: unknown) => {
+      const was = this.close();
+      if (was?.kind === "name" && typeof text === "string" && text)
+        this.o.answer({ kind: "name", task: was.task, text });
+    });
+    ipcMain.on("box:pick", (_e, task: unknown) => {
+      const was = this.close();
+      if (!was || typeof task !== "string") return;
+      this.o.answer({ kind: "pick", task, ...(was.kind === "name" ? { instead: was.task } : {}) });
     });
     ipcMain.on("box:create", (_e, text: unknown) => {
-      this.close(null);
+      this.close();
       if (typeof text === "string" && text.trim()) this.o.answer({ kind: "create", text: text.trim() });
+    });
+    ipcMain.on("box:drop", (_e, task: unknown) => {
+      if (this.open && typeof task === "string") this.o.answer({ kind: "drop", task });
     });
     ipcMain.handle("box:preview", (_e, spans: unknown) => (isSpans(spans) ? this.o.preview(spans) : null));
   }
@@ -72,7 +82,7 @@ export class PedalBox {
   /** Closed by a pedal: nothing chosen. One that was asked for and is on its way isn't shown. */
   dismiss(): void {
     this.asked = null;
-    if (this.open) this.close(null);
+    if (this.open) this.close();
   }
 
   show(what: BoxShow): void {
@@ -90,14 +100,14 @@ export class PedalBox {
     win.webContents.focus();
   }
 
-  private close(value: string | null): void {
+  /** Closed, nothing chosen yet: what it was showing. */
+  private close(): BoxShow | null {
     const was = this.open;
     this.open = null;
     this.win?.hide();
     this.o.held(false);
     this.o.yieldKey();
-    if (!was || !value) return;
-    this.o.answer(was.kind === "name" ? { kind: "name", task: was.task, text: value } : { kind: "pick", task: value });
+    return was;
   }
 
   private window(): BrowserWindow {
@@ -120,7 +130,7 @@ export class PedalBox {
     win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.on("blur", () => {
-      if (this.open) this.close(null);
+      if (this.open) this.close();
     });
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(boxPage(interFont()))}`);
     this.win = win;

@@ -16,8 +16,16 @@ contextBridge.exposeInMainWorld("box", {
   create: (text: string) => {
     ipcRenderer.send("box:create", text);
   },
-  /** What was typed or picked (null: nothing; the box closes either way). */
-  answer: (value: string | null) => {
-    ipcRenderer.send("box:answer", value);
+  /** The name typed (null: none; the box closes either way). */
+  answer: (text: string | null) => {
+    ipcRenderer.send("box:answer", text);
+  },
+  /** A task chosen to go back to (the box closes). */
+  pick: (task: string) => {
+    ipcRenderer.send("box:pick", task);
+  },
+  /** A task dropped from the list (the box stays). */
+  drop: (task: string) => {
+    ipcRenderer.send("box:drop", task);
   },
 });

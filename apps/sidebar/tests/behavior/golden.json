@@ -5465,129 +5465,181 @@
   "calls": [
    "append [{\"type\":\"task\",\"data\":{\"color\":8,\"from\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088565020}]},\"recent\":[]}",
-   "openBox {\"kind\":\"name\",\"task\":\"ID000222\",\"color\":\"#1c75d6\"}"
+   "openBox {\"kind\":\"name\",\"task\":\"ID000222\",\"color\":\"#1c75d6\",\"items\":[]}"
   ],
   "dom": "2e8470f42f57"
  },
  {
   "i": 434,
-  "label": "F13 again: another, a color apart; the first in the row before it",
+  "label": "a minute on, F13 again: another, a color apart; the first in the row before it",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 1m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
-   "append [{\"type\":\"task\",\"data\":{\"color\":4,\"from\":\"home\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000223\",\"color\":\"#2b860c\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565280,\"to\":1797088565280}]},\"recent\":[]}",
-   "openBox {\"kind\":\"name\",\"task\":\"ID000223\",\"color\":\"#2b860c\"}"
+   "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625280}]},\"recent\":[]}",
+   "append [{\"type\":\"task\",\"data\":{\"color\":6,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088625340}]},\"recent\":[{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340}]}]}",
+   "openBox {\"kind\":\"name\",\"task\":\"ID000223\",\"color\":\"#138282\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340}]}]}"
   ],
-  "dom": "2e8470f42f57"
+  "dom": "ff8c91ce0e70"
  },
  {
   "i": 435,
-  "label": "F16: the box lists the earlier tasks, the last one first",
+  "label": "a minute on, F16: the box lists the earlier tasks, the last one first",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088565280}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685600}]},\"recent\":[{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340}]}]}",
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340}]}]}"
   ],
-  "dom": "2e8470f42f57"
+  "dom": "1d2baa5416ac"
  },
  {
   "i": 436,
   "label": "↵ on it: back to the first task, the second in the row before it now",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to 08:16\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to 08:16, 1m\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000222\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088565280},{\"from\":1797088565800,\"to\":1797088565800}]},\"recent\":[]}"
+   "showTask {\"current\":{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088685920}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}"
   ],
-  "dom": "d02e25b4bedc"
+  "dom": "4e62f1af3392"
  },
  {
   "i": 437,
   "label": "F16 with its box open: out of tasks; the border goes, the row stays",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nOut of tasks\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nOut of tasks\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
    "append [{\"type\":\"back\",\"data\":{}}]",
-   "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088565280},{\"from\":1797088565800,\"to\":1797088566060}]}]}"
+   "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "4d09ae6c6f01"
+  "dom": "2ffd4a62de17"
  },
  {
   "i": 438,
   "label": "again, out of tasks already: says so",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNot in a task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNot in a task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [],
-  "dom": "ce6fdf11b707"
+  "dom": "4bfdd9b6a089"
  },
  {
   "i": 439,
-  "label": "F13: a new task, and its box to name it",
+  "label": "F13: a new task, and its box to name it, the earlier tasks listed too",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
-   "append [{\"type\":\"task\",\"data\":{\"color\":10,\"from\":\"home\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088566580,\"to\":1797088566580}]},\"recent\":[]}",
-   "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#9f55be\"}"
+   "append [{\"type\":\"task\",\"data\":{\"color\":1,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088686700,\"to\":1797088686700}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}",
+   "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#bc5806\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000223\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}"
   ],
-  "dom": "2e8470f42f57"
+  "dom": "5bc2c0685610"
  },
  {
   "i": 440,
   "label": "typed into it, ↵: the task is named, in its bubble too",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id22>\",\"text\":\"check on l\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000226\",\"entry\":\"<id22>\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088566580,\"to\":1797088566840}]},\"recent\":[{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088565280},{\"from\":1797088565800,\"to\":1797088566060}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088686960}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "2e8470f42f57"
+  "dom": "5bc2c0685610"
  },
  {
   "i": 441,
   "label": "F16, typed a name nothing's called, ↵ on New task: a new task, so named",
   "scroll": "0",
-  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused now\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task: make tea\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task: make tea\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id21>"
   ],
   "calls": [
-   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088565280},{\"from\":1797088565800,\"to\":1797088566060}]}]}",
-   "append [{\"type\":\"task\",\"data\":{\"color\":3,\"from\":\"home\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7d7609\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088567160,\"to\":1797088567160}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088566580,\"to\":1797088567160}]}]}",
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000223\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}",
+   "append [{\"type\":\"task\",\"data\":{\"color\":7,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#017fa1\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088687280,\"to\":1797088687280}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]}]}",
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id23>\",\"text\":\"make tea\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000229\",\"entry\":\"<id23>\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7d7609\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088567160,\"to\":1797088567162}]},\"recent\":[{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088565280},{\"from\":1797088565800,\"to\":1797088566060}]},{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088566580,\"to\":1797088567160}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#017fa1\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088687280,\"to\":1797088687282}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]}]}"
   ],
-  "dom": "bb1aca7bac0c"
+  "dom": "c79166341801"
+ },
+ {
+  "i": 442,
+  "label": "F13, and at once F13 again: the first, left unnamed so soon, isn't in the row",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nNew task\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"task\",\"data\":{\"color\":3,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000232\",\"color\":\"#7d7609\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088687540,\"to\":1797088687540}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]},{\"id\":\"ID000229\",\"color\":\"#017fa1\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]}]}",
+   "openBox {\"kind\":\"name\",\"task\":\"ID000232\",\"color\":\"#7d7609\",\"items\":[{\"id\":\"ID000229\",\"title\":\"make tea\",\"detail\":\"08:18, Home\",\"color\":\"#017fa1\",\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]},{\"id\":\"ID000226\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]},{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000223\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}",
+   "append [{\"type\":\"task\",\"data\":{\"color\":4,\"from\":\"home\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000233\",\"color\":\"#2b860c\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088687600,\"to\":1797088687600}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]},{\"id\":\"ID000229\",\"color\":\"#017fa1\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]}]}",
+   "openBox {\"kind\":\"name\",\"task\":\"ID000233\",\"color\":\"#2b860c\",\"items\":[{\"id\":\"ID000229\",\"title\":\"make tea\",\"detail\":\"08:18, Home\",\"color\":\"#017fa1\",\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]},{\"id\":\"ID000226\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088686700,\"to\":1797088687280}]},{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000223\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}"
+  ],
+  "dom": "5bc2c0685610"
+ },
+ {
+  "i": 443,
+  "label": "in its box, back to an earlier task instead: back to it, and the new task is gone",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nBack to check on l\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000226\"}},{\"type\":\"drop\",\"data\":{\"task\":\"ID000233\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088687860}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000229\",\"color\":\"#017fa1\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]}]}"
+  ],
+  "dom": "72a2bb11f075"
+ },
+ {
+  "i": 444,
+  "label": "F16, ⌘⌫ on a task: it's dropped, gone from the row",
+  "scroll": "0",
+  "text": "Home\n5\nWork\nBlog renamed\nJob apps\nGroceries\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\n\nfirst note again\n\nedited\n08:16\n\nsecond note and more\n\nedited\n08:16\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\nNORMAL\nDropped make tea\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id21>"
+  ],
+  "calls": [
+   "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000229\",\"title\":\"make tea\",\"detail\":\"08:18, Home\",\"color\":\"#017fa1\",\"spans\":[{\"from\":1797088687280,\"to\":1797088687540}]},{\"id\":\"ID000222\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#1c75d6\",\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]},{\"id\":\"ID000223\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]}]}",
+   "append [{\"type\":\"drop\",\"data\":{\"task\":\"ID000229\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088688180}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "c2b48b859b64"
  }
 ]

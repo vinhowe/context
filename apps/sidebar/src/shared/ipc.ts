@@ -81,15 +81,20 @@ export interface BoxPreview {
   windows: TopWindow[];
 }
 
-/** What the pedal box shows: a name to type for a task, or tasks to pick from. */
-export type BoxShow = { kind: "name"; task: string; color: string } | { kind: "pick"; items: BoxItem[] };
+/** What the pedal box shows: a name to type for a task (and, for a task just begun, the earlier
+ *  ones to go back to instead), or tasks to pick from. */
+export type BoxShow =
+  { kind: "name"; task: string; color: string; items: BoxItem[] } | { kind: "pick"; items: BoxItem[] };
 
 /** What came of it: the name typed, or the task picked. */
 export type BoxAnswer =
   | { kind: "name"; task: string; text: string }
-  | { kind: "pick"; task: string }
+  /** `instead`: picked from the box naming a task just begun, which goes. */
+  | { kind: "pick"; task: string; instead?: string }
   /** A new task, named as typed in the picker. */
-  | { kind: "create"; text: string };
+  | { kind: "create"; text: string }
+  /** A task dropped from the list (⌘⌫): a mistake, gone from the lists. */
+  | { kind: "drop"; task: string };
 
 /** A task at the bottom of the screen. */
 export interface Bubble {

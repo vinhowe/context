@@ -1,16 +1,18 @@
 // The pedals, as facts (main tells what a press means: main/pedals.ts). F13: a new task, current
 // from now, its color apart from the last few, with focus tracking on (the pedals assume it), and
-// the box to name it (pressed again while it's open, it closes, in main). F16: the box to pick an
-// earlier task to go back to, the last one first and chosen; pressed again while it's open, out
-// of tasks altogether ("untasked"). The tasks are shown at the bottom of the screen
-// (main/border.ts), what they're called by taskwords.ts.
+// the box to name it, or to go back to an earlier task instead, the new one dropped (pressed
+// again while it's open, it closes, in main). F16: the box to pick an earlier task to go back to,
+// the last one first and chosen; pressed again while it's open, out of tasks altogether
+// ("untasked"). Either box drops a task that was a mistake (⌘⌫). The tasks are shown at the
+// bottom of the screen (main/border.ts), what they're called by taskwords.ts; short ones left
+// unnamed aren't listed.
 import type { BoxAnswer, BoxItem, PedalAct } from "$shared/ipc";
 import { newId } from "$shared/ids";
 import { titleOf, type Draft, type Model } from "$shared/model";
 import { freshColor, type Task } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
-import { callOf, called, nameOf, spansOf, whenOf, type Called } from "./taskwords";
+import { callOf, called, fleeting, nameOf, spansOf, whenOf, type Called } from "./taskwords";
 import { stamp } from "./time";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
@@ -30,7 +32,9 @@ async function newTask(): Promise<void> {
   await store.append(drafts);
   flash("New task");
   const t = store.model.tasks.current;
-  if (t) window.sidebar.openBox({ kind: "name", task: t.id, color: taskColor(t.color) });
+  if (!t) return;
+  const items = await pickable(store.model);
+  window.sidebar.openBox({ kind: "name", task: t.id, color: taskColor(t.color), items });
 }
 
 async function untask(): Promise<void> {
@@ -67,7 +71,7 @@ async function pickable(m: Model): Promise<BoxItem[]> {
     .filter((t) => t.id !== current)
     .slice(0, PICKABLE);
   const names = await called(m, tasks);
-  return onceEach(tasks.map((t) => itemOf(m, t, names)));
+  return onceEach(tasks.filter((t) => !fleeting(m, t, names)).map((t) => itemOf(m, t, names)));
 }
 
 export function onPedal(act: PedalAct): void {
@@ -84,34 +88,50 @@ async function newNamedTask(text: string): Promise<void> {
   drafts.push({ type: "task", data: { color: freshColor(m.tasks, pressChance), from: view.current?.id ?? null } });
   const task = (await store.append(drafts)).at(-1);
   if (!task) return;
+  await nameTask(task, text);
+  flash(`New task: ${text}`);
+}
+
+async function nameTask(task: string, text: string): Promise<void> {
   const entry = newId();
   await store.append([
     { type: "create", data: { entry, text } },
     { type: "name", data: { task, entry } },
   ]);
-  flash(`New task: ${text}`);
 }
 
-/** What came of the box: a name, as an entry linked to its task; a new task, named; or back to
- *  the task picked. */
-export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
+/** Back to the task picked; from the box naming a task just begun, that one goes. */
+async function goBack(task: string, instead?: string): Promise<void> {
   const m = store.model;
+  const t = m.tasks.get(task);
+  if (!t) return;
+  if (instead) used("pedal.instead", "box");
+  await store.append([
+    { type: "back", data: { task: t.id } },
+    ...(instead ? [{ type: "drop" as const, data: { task: instead } }] : []),
+  ]);
+  flash(`Back to ${callOf(m, t, await called(m, [t]))}`);
+}
+
+async function dropTask(task: string): Promise<void> {
+  const m = store.model;
+  const t = m.tasks.get(task);
+  if (!t) return;
+  used("pedal.drop", "box");
+  const was = callOf(m, t, await called(m, [t]));
+  await store.append([{ type: "drop", data: { task } }]);
+  flash(`Dropped ${was}`);
+}
+
+/** What came of the box: a name, as an entry linked to its task; a new task, named; back to the
+ *  task picked; or a task dropped. */
+export async function onBoxAnswer(a: BoxAnswer): Promise<void> {
   if (a.kind === "create") {
     used("pedal.create", "box");
     await newNamedTask(a.text);
-    return;
-  }
-  if (a.kind === "name") {
+  } else if (a.kind === "name") {
     used("pedal.name", "box");
-    const entry = newId();
-    await store.append([
-      { type: "create", data: { entry, text: a.text } },
-      { type: "name", data: { task: a.task, entry } },
-    ]);
-    return;
-  }
-  const t = m.tasks.get(a.task);
-  if (!t) return;
-  await store.append([{ type: "back", data: { task: t.id } }]);
-  flash(`Back to ${callOf(m, t, await called(m, [t]))}`);
+    await nameTask(a.task, a.text);
+  } else if (a.kind === "drop") await dropTask(a.task);
+  else await goBack(a.task, a.instead);
 }
