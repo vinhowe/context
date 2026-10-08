@@ -6,30 +6,47 @@
 // there at once.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
-export const BOX_PAGE = `<!doctype html><meta charset="utf-8"><style>
-:root{color-scheme:light dark;--card:#fafafa;--fg:#171717;--muted:#737373;--sel:#e5e5e5}
-@media (prefers-color-scheme:dark){:root{--card:#1c1c1e;--fg:#f5f5f5;--muted:#a3a3a3;--sel:#2e2e30}}
-html,body{margin:0;height:100%;background:transparent;font:14px/1.4 -apple-system,system-ui,sans-serif;color:var(--fg);
+/** The box's look: the sidebar's (its finder's popover, its grays, light and dark). The picker
+ *  rests a third opaque a moment after each key, so the replay shows through; a key brings it
+ *  back. */
+const BOX_CSS = `:root{color-scheme:light dark;--popover:oklch(1 0 0);--fg:oklch(.145 0 0);--muted:oklch(.556 0 0);--accent:oklch(.97 0 0);
+--border:oklch(.922 0 0);--radius:.625rem}
+@media (prefers-color-scheme:dark){:root{--popover:oklch(.205 0 0);--fg:oklch(.985 0 0);--muted:oklch(.708 0 0);
+--accent:oklch(.269 0 0);--border:oklch(1 0 0/10%)}}
+html,body{margin:0;height:100%;background:transparent;font:14px/1.6 Inter,-apple-system,system-ui,sans-serif;color:var(--fg);
 -webkit-font-smoothing:antialiased}
-${REPLAY_CSS}
-#card{position:fixed;z-index:3;left:50%;bottom:52px;transform:translateX(-50%);width:min(560px,90vw);background:var(--card);
-border-radius:12px;box-shadow:0 12px 40px rgb(0 0 0/.45),0 0 0 1px rgb(255 255 255/.08);overflow:hidden;border-top:4px solid var(--color,#888)}
-#say{padding:10px 14px 0;font-size:11px;font-weight:600;color:var(--muted)}
-input{all:unset;box-sizing:border-box;width:100%;padding:4px 14px 10px;font-size:20px;font-weight:600}
-input::placeholder{color:var(--muted);opacity:.6}
-#list{max-height:240px;overflow:auto;padding:0 6px 6px}
-.item{display:flex;align-items:center;gap:9px;padding:5px 10px;border-radius:7px}
-.item.sel{background:var(--sel)}
-.sw{width:9px;height:9px;border-radius:50%;flex:none}
-.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.d{flex:none;color:var(--muted);font-size:11px}
-#win{padding:0 14px 6px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#card{position:fixed;z-index:3;left:50%;bottom:52px;transform:translateX(-50%);width:min(640px,90vw);background:var(--popover);
+border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+box-shadow:0 10px 15px -3px rgb(0 0 0/.25),0 4px 6px -4px rgb(0 0 0/.25)}
+#say{display:flex;gap:6px;padding:5px 12px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)}
+#say b{font-weight:500;color:var(--fg)}
+input{all:unset;box-sizing:border-box;width:100%;padding:9px 12px;border-bottom:1px solid var(--border);font-size:15px}
+input::placeholder{color:var(--muted)}
+#list{max-height:300px;overflow:auto;padding:3px 0}
+#list:empty{display:none}
+.item{display:flex;align-items:center;gap:8px;margin:0 3px;padding:4px 9px;border-radius:calc(var(--radius) - 4px)}
+.item.sel{background:var(--accent)}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}
+.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;opacity:.85}
+#win{padding:5px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
+text-overflow:ellipsis}
 #win:empty{display:none}
-#hint{padding:0 14px 10px;font-size:11px;color:var(--muted)}
-</style><img class="rp"><img class="rp"><div id="card"><div id="say"></div>
-<input id="in" autocomplete="off" spellcheck="false"><div id="list"></div><div id="win"></div><div id="hint"></div></div><script>
+#card{transition:opacity .25s ease}#card.rest{opacity:.35}
+`;
+
+/** The page, with Inter (the sidebar's typeface) embedded as `font`, a data URL ("" for the
+ *  system's). */
+export const boxPage = (font: string): string => `<!doctype html><meta charset="utf-8"><style>
+${font ? `@font-face{font-family:Inter;src:url(${font}) format("woff2");font-weight:100 900}` : ""}
+${BOX_CSS}${REPLAY_CSS}
+</style><div class="rpf"><img><img></div><div id="card"><div id="say"><b></b><span></span></div>
+<input id="in" autocomplete="off" spellcheck="false"><div id="list"></div><div id="win"></div></div><script>
 ${REPLAY_JS}
-let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0};
+let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0;
+/** After each key, the picker rests (mostly see-through) once you pause, so the replay shows. */
+function wake(){clearTimeout(restTimer);$("card").classList.remove("rest");
+if(show&&show.kind==="pick")restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
 const $=(id)=>document.getElementById(id);
 const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
@@ -49,13 +66,12 @@ row.onmouseenter=()=>{if(sel!==i){sel=i;draw()}};list.append(row)});
 if(!shown.length){const none=document.createElement("div");none.className="item";none.textContent="No task like that";list.append(none)}
 list.children[sel]?.scrollIntoView({block:"nearest"});preview()}
 window.box.onShow((s,o)=>{show=s;origin=o;sel=0;const name=s.kind==="name";rpStop();$("win").textContent="";
-document.documentElement.style.setProperty("--color",name?s.color:"#888");
-$("say").textContent=name?"Task name":"Back to";$("in").value="";
-$("in").placeholder=name?"":"type to narrow";
-$("hint").textContent=name?"↵ names it, Esc or the pedal again leaves it unnamed":"↑↓ to choose, ↵ to go back to it, the pedal again leaves tasks, Esc to stay";
-draw();$("in").focus()});
+const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
+say[1].textContent=name?"↵ to name it, Esc or the pedal again to leave it unnamed":"↑↓ to choose, ↵ to go back, the pedal again to leave tasks, Esc to stay";
+$("in").value="";$("in").placeholder=name?"":"Type to narrow";
+draw();wake();$("in").focus()});
 $("in").addEventListener("input",()=>{sel=0;draw()});
-addEventListener("keydown",(e)=>{if(!show)return;const k=e.key;
+addEventListener("keydown",(e)=>{if(!show)return;wake();const k=e.key;
 if(k==="Escape"){e.preventDefault();box.answer(null);return}
 if(k==="Enter"){e.preventDefault();const v=show.kind==="name"?$("in").value.trim():shown[sel]?.id;box.answer(v||null);return}
 if(show.kind!=="pick")return;

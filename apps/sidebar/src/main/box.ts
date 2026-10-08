@@ -2,11 +2,12 @@
 // it, and it takes the keyboard (a panel, so it can without pulling you across Spaces). What's
 // typed or picked goes to the page, which records it (pedals.ts there); then the keyboard goes
 // back to the app you were in.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BrowserWindow, ipcMain, type Display } from "electron";
+import { app, BrowserWindow, ipcMain, type Display } from "electron";
 import type { Span } from "$shared/attention";
 import type { BoxAnswer, BoxPreview, BoxShow } from "$shared/ipc";
-import { BOX_PAGE } from "./boxpage.js";
+import { boxPage } from "./boxpage.js";
 import type { BoxKind } from "./pedals.js";
 
 const isSpans = (v: unknown): v is Span[] =>
@@ -18,6 +19,15 @@ const isSpans = (v: unknown): v is Span[] =>
 
 /** A box asked for (by a pedal) counts as open this long before it's shown. */
 const ASKED_MS = 1500;
+
+/** Inter, the sidebar's typeface, from its built page, as a data URL ("": not built yet). */
+function interFont(): string {
+  const dir = join(app.getAppPath(), "out", "renderer", "assets");
+  const file = existsSync(dir)
+    ? readdirSync(dir).find((f) => /^inter-latin-wght-normal-.*\.woff2$/.test(f))
+    : undefined;
+  return file ? `data:font/woff2;base64,${readFileSync(join(dir, file)).toString("base64")}` : "";
+}
 
 export class PedalBox {
   private win: BrowserWindow | null = null;
@@ -111,7 +121,7 @@ export class PedalBox {
     win.on("blur", () => {
       if (this.open) this.close(null);
     });
-    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BOX_PAGE)}`);
+    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(boxPage(interFont()))}`);
     this.win = win;
     return win;
   }

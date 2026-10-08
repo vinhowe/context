@@ -102,8 +102,9 @@ The original brief asked for:
   to go back to, the last one first and chosen (↵), or, pressed again while it's open, leaves
   tasks altogether ("untasked"). Not a stack: a quick detour you never closed doesn't become
   where "back" goes; going back is choosing, and the last task is a keypress away.
-- **F13 opens a box to name the task**, a compact panel at the bottom of the screen above the
-  bubbles, the screen left in view (`main/box.ts`); pressed again while it's open, it closes and the task stays unnamed. No
+- **F13 opens a box to name the task**, a panel at the bottom of the screen above the bubbles,
+  in the sidebar's look (its finder's popover, Inter), the screen left in view (`main/box.ts`);
+  the picker rests mostly see-through a moment after each key, so its replay shows; pressed again while it's open, it closes and the task stays unnamed. No
   timing anywhere: whether a box is open (or on its way) is all a press needs.
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
   out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out

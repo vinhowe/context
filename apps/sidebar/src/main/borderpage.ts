@@ -28,7 +28,7 @@ ${REPLAY_CSS}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
 #card .w{font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
-</style><div id="b"></div><img class="rp"><img class="rp"><div id="row"></div><div id="card"></div><script>
+</style><div id="b"></div><div class="rpf"><img><img></div><div id="row"></div><div id="card"></div><script>
 ${REPLAY_JS}
 let asked=0,origin={x:0,y:0};
 const $=(id)=>document.getElementById(id);
