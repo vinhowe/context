@@ -11,11 +11,15 @@ import { BORDER_PAGE } from "./borderpage.js";
 
 /** The border glows at most this often. */
 const FLASH_MS = 20_000;
+/** How often to look whether the Dock is up, while the row shows. */
+const DOCK_MS = 200;
 
 export class TaskBorder {
   private win: BrowserWindow | null = null;
   private shown: TaskStrip | null = null;
   private flashedAt = 0;
+  private dockTimer: ReturnType<typeof setInterval> | null = null;
+  private dockWas = false;
 
   constructor(
     private readonly o: {
@@ -25,6 +29,8 @@ export class TaskBorder {
       pick: (task: string) => void;
       /** Name a task, its bubble right-clicked (the pedal box's name box). */
       name: (task: string, color: string) => void;
+      /** Is the Dock up? While it is, the row steps aside (dock.ts). */
+      dockUp?: () => boolean;
     },
   ) {
     ipcMain.on("border:hover", (_e, over: unknown) => {
@@ -40,6 +46,7 @@ export class TaskBorder {
 
   show(strip: TaskStrip | null): void {
     this.shown = strip;
+    this.watchDock(strip !== null);
     if (!strip) {
       this.win?.hide();
       return;
@@ -59,6 +66,22 @@ export class TaskBorder {
     if (!this.shown || now - this.flashedAt < FLASH_MS) return;
     this.flashedAt = now;
     this.win?.webContents.send("border:flash");
+  }
+
+  /** While the row shows, whether the Dock is up, told to the page when it changes. */
+  private watchDock(on: boolean): void {
+    const up = this.o.dockUp;
+    if (!on || !up) {
+      if (this.dockTimer) clearInterval(this.dockTimer);
+      this.dockTimer = null;
+      return;
+    }
+    this.dockTimer ??= setInterval(() => {
+      const now = up();
+      if (now === this.dockWas) return;
+      this.dockWas = now;
+      this.win?.webContents.send("border:dock", now);
+    }, DOCK_MS);
   }
 
   /** The display changed: cover it again. */

@@ -26,6 +26,7 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { doubleTaps, TAP_KINDS } from "$shared/taps";
 import { SidebarWindow } from "./window.js";
+import { dockUp } from "./dock.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -154,6 +155,7 @@ function watchPedals(sidebar: SidebarWindow): void {
       box.expect("name");
       box.show({ kind: "name", task, color, items: [] });
     },
+    ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
   });
   const { shots, history } = startAttention(() => {
     border.flash();

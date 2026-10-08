@@ -26,6 +26,8 @@ export interface NativeWM {
    *  (native/taps.m). */
   /** The frontmost app and its focused window's title (native/front.m). */
   frontWindow(): { app: string; title: string } | null;
+  /** Where the Dock's icons are now (global points; native/dock.m). */
+  dockFrame(): { x: number; y: number; w: number; h: number } | null;
   /** Take F13 and F16 from every app and report them going down and up (native/pedals.m); whether
    *  it could. */
   watchPedals(cb: (key: number, down: boolean) => void): boolean;

@@ -12,6 +12,12 @@ contextBridge.exposeInMainWorld("border", {
       cb(strip);
     });
   },
+  /** The Dock came up (true) or went: the row steps aside meanwhile. */
+  onDock: (cb: (up: boolean) => void) => {
+    ipcRenderer.on("border:dock", (_e, up: boolean) => {
+      cb(up);
+    });
+  },
   /** Another window came to the front: glow the border softly. */
   onFlash: (cb: () => void) => {
     ipcRenderer.on("border:flash", () => {

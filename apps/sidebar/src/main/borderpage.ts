@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-famil
 #b{position:fixed;inset:0;border:3px solid transparent;box-sizing:border-box;pointer-events:none}
 #b.none{border-color:rgb(163 163 163/.7)}
 #row{position:fixed;left:0;right:0;bottom:3px;height:37px;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+#row{transition:opacity .15s,visibility .15s}#row.away{opacity:0;visibility:hidden}
 .t{pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:230px;height:22px;padding:0 11px 0 9px;
 border-radius:999px;box-sizing:border-box;background:rgb(24 24 27/.82);color:rgb(244 244 245/.92);
 border:1px solid rgb(255 255 255/.12);box-shadow:0 2px 10px rgb(0 0 0/.35);font:500 11.5px/1 inherit;cursor:default}
@@ -59,6 +60,8 @@ if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
 if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
 el.dataset.id=t.id||"";return el}
+/** The Dock is up: the row steps aside (its room kept), and any card or replay with it. */
+border.onDock((up)=>{$("row").classList.toggle("away",up);if(up)hide()});
 /** Another window came to the front: the border's opacity dips once, quickly. */
 border.onFlash(()=>{$("b").animate([{opacity:1},{opacity:.15,offset:.4},{opacity:1}],{duration:450,easing:"ease-in-out"})});
 border.onShow((s)=>{$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
