@@ -49,8 +49,8 @@ export class TaskBorder {
     win.showInactive();
   }
 
-  /** Another window came to the front, or its title changed: a soft glow of the border, to say
-   *  "is this still the task?", at most every FLASH_MS. */
+  /** Another window came to the front, or its title changed: the border's opacity dips once, to
+   *  say "is this still the task?", at most every FLASH_MS. */
   flash(): void {
     const now = Date.now();
     if (!this.shown || now - this.flashedAt < FLASH_MS) return;

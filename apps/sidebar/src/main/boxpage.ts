@@ -9,8 +9,8 @@
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
 /** The box's look: the sidebar's (its finder's popover, its grays, light and dark). The picker
- *  rests a third opaque a moment after each key, so the replay shows through; a key brings it
- *  back. */
+ *  rests a third opaque a moment after each key, but only when the chosen task's replay passes
+ *  behind it, so it shows through; a key brings it back. */
 const BOX_CSS = `:root{color-scheme:light dark;--popover:oklch(1 0 0);--fg:oklch(.145 0 0);--muted:oklch(.556 0 0);--accent:oklch(.97 0 0);
 --border:oklch(.922 0 0);--radius:.625rem}
 @media (prefers-color-scheme:dark){:root{--popover:oklch(.205 0 0);--fg:oklch(.985 0 0);--muted:oklch(.708 0 0);
@@ -45,10 +45,14 @@ ${BOX_CSS}${REPLAY_CSS}
 </style><div class="rpf"><img><img></div><div id="card"><div id="say"><b></b><span></span></div>
 <div id="list"></div><div id="win"></div><input id="in" autocomplete="off" spellcheck="false"></div><script>
 ${REPLAY_JS}
-let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0,previewed=null,previewTimer=0;
-/** After each key, the picker rests (mostly see-through) once you pause, so the replay shows. */
+let show=null,sel=0,shown=[],asked=0,origin={x:0,y:0},restTimer=0,previewed=null,previewTimer=0,behind=false;
+/** After each key, the picker rests (mostly see-through) once you pause, if the replay passes
+ *  behind it; otherwise it stays as it is. */
 function wake(){clearTimeout(restTimer);$("card").classList.remove("rest");
-if(show&&show.kind==="pick")restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
+if(show&&show.kind==="pick"&&behind)restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
+/** Does any of these shots fall behind the picker? */
+function passesBehind(near){const c=$("card").getBoundingClientRect();
+return near.some((f)=>f.x+origin.x<c.right&&f.x+origin.x+f.w>c.left&&f.y+origin.y<c.bottom&&f.y+origin.y+f.h>c.top)}
 const $=(id)=>document.getElementById(id);
 const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
@@ -56,11 +60,11 @@ const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
 function choose(it){if(!it)box.answer(null);else if(it.create)box.create(it.create);else box.answer(it.id)}
 /** The chosen task's replay and windows: only when the choice changes, once typing pauses. */
 function preview(){const it=shown[sel]&&!shown[sel].create?shown[sel]:null;if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
-rpStop();$("win").textContent="";if(!it)return;previewTimer=setTimeout(()=>load(it),120)}
+rpStop();$("win").textContent="";behind=false;wake();if(!it)return;previewTimer=setTimeout(()=>load(it),120)}
 function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;
 $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
-||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color,origin)})}
+||(p.near.length?"":"No shots of this one to replay");behind=passesBehind(p.near);wake();rpPlay(p.near,it.color,origin)})}
 function draw(){const list=$("list");list.textContent="";if(show.kind!=="pick")return;
 const q=$("in").value.trim();shown=show.items.filter((it)=>!q||has(it.title+" "+it.detail,q));
 if(q&&!shown.some((it)=>it.title.toLowerCase()===q.toLowerCase()))shown.push({create:q,title:"New task \u201c"+q+"\u201d",detail:"",color:""});

@@ -47,11 +47,8 @@ const dot=document.createElement("i");const label=document.createElement("span")
 if(t.color)el.style.setProperty("--c",t.color);
 if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};return el}
-/** Another window came to the front: the border glows softly, once (in the task's color, gray
- *  with none). */
-border.onFlash(()=>{const b=$("b");const c=getComputedStyle(b).borderTopColor;
-b.animate([{boxShadow:"inset 0 0 0 0 "+c},{boxShadow:"inset 0 0 22px 3px "+c,offset:.35},{boxShadow:"inset 0 0 0 0 "+c}],
-{duration:700,easing:"ease-out"})});
+/** Another window came to the front: the border's opacity dips once, quickly. */
+border.onFlash(()=>{$("b").animate([{opacity:1},{opacity:.15,offset:.4},{opacity:1}],{duration:450,easing:"ease-in-out"})});
 border.onShow((s,o)=>{origin=o;$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
 const row=$("row");row.textContent="";hide();
 for(const t of s.recent)row.append(bubble(t,"past"));

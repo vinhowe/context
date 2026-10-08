@@ -24,7 +24,7 @@ import { startReached } from "./startup.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
-import { doubleTaps, TAP_KINDS } from "./taps.js";
+import { doubleTaps, TAP_KINDS } from "$shared/taps";
 import { SidebarWindow } from "./window.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
