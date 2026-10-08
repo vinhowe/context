@@ -10,7 +10,7 @@
 import type { PedalAct } from "$shared/ipc";
 
 /** A second press this soon after the first makes a double press. */
-const DOUBLE_MS = 350;
+const DOUBLE_MS = 500;
 
 export function pedalPresses(act: (a: PedalAct) => void): (key: number, down: boolean) => void {
   const first = new Map<number, NodeJS.Timeout>();
