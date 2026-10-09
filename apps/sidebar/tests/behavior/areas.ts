@@ -224,4 +224,5 @@ S(
   emit("pedal", "pick"),
   js(`window.__test.emit("box:answer", { kind: "drop", task: ${taskBack(2)} })`),
 );
-S("q: Today's log has the day's tasks, each where it began among what was written", k("q"));
+S("q: Today's log has the day's tasks where they began, several together folded, saying what got the time", k("q"));
+S("zR: the tasks' fold opens too, a task's stretches one after another one line", k("z", "R"));

@@ -29,7 +29,7 @@ interface Around {
 
 function marksBefore(i: number, { rows, layout, root, tasks, logged }: Around): number {
   const focus =
-    (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0) + (tasks.before.get(i)?.length ?? 0) * 18;
+    (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0) + (tasks.before.has(i) ? 18 : 0);
   const headings = (root.before.get(i)?.length ?? 0) * 24;
   const divider = logged
     ? layout.rowDay.has(i) || layout.rowTime.has(i)

@@ -7,7 +7,7 @@
   import { used } from "./usage";
 
   const { mark, now }: { mark: TaskMark; now: number } = $props();
-  const to = $derived(mark.now ? now : mark.to);
+  const ms = $derived(mark.ms + (mark.now ? now - mark.to : 0));
   const label = $derived(taskLabels.of[mark.task] ?? "");
 </script>
 
@@ -26,6 +26,6 @@
   <span class="size-2 shrink-0 rounded-[2px]" style:background={mark.color}></span>
   {#if label}<span class="min-w-0 truncate">{label}</span>{/if}
   <span class="shrink-0 tabular-nums"
-    >{clock(new Date(mark.from).toISOString())}, {duration(to - mark.from)}{mark.now ? " so far" : ""}</span
+    >{clock(new Date(mark.from).toISOString())}, {duration(ms)}{mark.now ? " so far" : ""}</span
   >
 </div>

@@ -2,7 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
-import { placeTasks, taskMarks } from "./tasklog";
+import { placeTasks, taskFolds, taskMarks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
 import { store } from "./store.svelte";
@@ -214,13 +214,15 @@ export function toggleFold(): void {
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
 export function openAllVisible(): void {
   const { expanded, rows } = outline;
-  outline.expanded = withKeys(
-    expanded,
-    rows.filter((r) => !isRow(r) || r.thread).map((r) => r.key),
-  );
+  outline.expanded = withKeys(expanded, [
+    ...rows.filter((r) => !isRow(r) || r.thread).map((r) => r.key),
+    ...taskFolds(outline.tasks),
+  ]);
 }
 
 export function closeAll(): void {
   const { found, allRows, rows } = outline;
-  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
+  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded).filter(
+    (k) => !k.startsWith("tasks:"),
+  );
 }
