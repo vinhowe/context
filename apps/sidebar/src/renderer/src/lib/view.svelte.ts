@@ -12,6 +12,7 @@ import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
+import { LATELY_STEP } from "./lately";
 import { recentOf } from "./recency";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
@@ -118,11 +119,14 @@ class View {
   date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
+  /** How many threads active lately Suggested shows (lately.ts; "more" adds to it). */
+  lately = $state(LATELY_STEP);
   /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
   day = $derived.by(() => {
     track(store.rev);
     // Suggested offers a few of Recent's threads too, so choosing doesn't need the threads view.
-    return dayParts(store.model, this.at, recentOf(this.topThreads, this.areas.activity, this.at.now));
+    const recent = recentOf(this.topThreads, this.areas.activity, this.at.now, Infinity);
+    return dayParts(store.model, this.at, recent, this.lately);
   });
   /** The threads' structure and when each last had your attention (areas.ts), once per fact. */
   areas = $derived.by(() => {

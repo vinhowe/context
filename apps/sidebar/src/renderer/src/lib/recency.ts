@@ -91,13 +91,19 @@ export const newestFirst =
     return x < y ? 1 : x > y ? -1 : a.id < b.id ? -1 : 1;
   };
 
-/** Today's Recent, of the `threads` it may show: by attention, ignoring structure. */
-export function recentOf(threads: readonly Entry[], activity: ReadonlyMap<Id, string>, now: number): Entry[] {
+/** Today's Recent, of the `threads` it may show: by attention, ignoring structure (`most`: as many
+ *  as that, the most recently active first, whenever they were). */
+export function recentOf(
+  threads: readonly Entry[],
+  activity: ReadonlyMap<Id, string>,
+  now: number,
+  most?: number,
+): Entry[] {
   const latest = (id: Id): string => activity.get(id) ?? "";
   const sorted = [...threads].sort(newestFirst(latest));
   const since = daysBefore(now, RECENT_DAYS);
   const lately = sorted.filter((t) => latest(t.id) >= since).length;
-  return sorted.slice(0, Math.max(RECENT_MIN, Math.min(RECENT_MAX, lately)));
+  return sorted.slice(0, most ?? Math.max(RECENT_MIN, Math.min(RECENT_MAX, lately)));
 }
 
 /** Recent's shape: a thread with one parent, itself in Recent, shows under it (and that one under

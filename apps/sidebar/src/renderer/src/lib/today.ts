@@ -39,9 +39,6 @@ export const kindOf = (day: string, today: string): DayKind =>
 /** A suggestion: put off until that day (or before), or among the threads active lately. */
 type Suggested = Suggestion | { entry: Id; lately: true };
 
-/** Suggested's threads active lately, at most (after what was put off until the day). */
-const LATELY = 3;
-
 /** The day's lists. Carried over only on today; Also not on later days; Suggested not on days
  *  gone by; pins that are due, only today. */
 export interface DayParts {
@@ -50,15 +47,16 @@ export interface DayParts {
   also: Also[];
   suggested: Suggested[];
   pins: Pin[];
+  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts). */
+  more: number;
 }
 
-/** Of `recent` (Recent's threads, most recently active first), a few to suggest for the day: not
+/** Of `recent` (the threads, most recently active first), those to suggest for the day: not
  *  shown above (`taken`), decided about for it already (planned, or not that day), nor waiting
  *  for a later day. */
 function lately(m: Model, day: string, recent: readonly Entry[], taken: ReadonlySet<Id>): Suggested[] {
   return recent
     .filter((t) => !taken.has(t.id) && !m.plans.item(day, t.id) && waitingUntil(m, t.id, day) === undefined)
-    .slice(0, LATELY)
     .map((t) => ({ entry: t.id, lately: true }));
 }
 
@@ -74,16 +72,19 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
   return out;
 }
 
-export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = []): DayParts {
+/** `recent`: the threads, most recently active first, of which Suggested shows the first `shown`
+ *  not already in the day. */
+export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
   const carried = kind === "today" ? carryOver(m, day) : [];
   const plan = planFor(m, day);
   const taken = new Set([...carried, ...plan].map((i) => i.entry));
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
-  const suggested = kind === "past" ? [] : [...put, ...once(lately(m, day, recent, taken), taken)];
+  const active = kind === "past" ? [] : lately(m, day, recent, taken);
+  const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
-  return { carried, plan, also, suggested, pins };
+  return { carried, plan, also, suggested, pins, more: Math.max(0, active.length - shown) };
 }
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>

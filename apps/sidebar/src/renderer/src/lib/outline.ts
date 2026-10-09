@@ -5,7 +5,9 @@
 // the structure, whole: every area, whatever shows above it too, keyed apart (`areas/…`); its
 // folds hold the threads inside an area (areas.ts), and its quiet areas sit behind one line that
 // opens like a fold.
-import type { TaskFoldLine, TaskStretchLine } from "./tasklog";
+import { isRow, isTaskLine, type Line } from "./lines";
+
+export { isRow, type Line } from "./lines";
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
@@ -107,20 +109,6 @@ export interface Row {
   /** In By area, the other threads it's in (it shows under each of them too). */
   mirror?: readonly Id[];
 }
-
-/** Not an entry: one line standing for By area's quiet areas, opened like a fold. */
-interface QuietLine {
-  key: string;
-  depth: 0;
-  expanded: boolean;
-  section: Section;
-  quiet: number;
-}
-
-/** What j/k move through: rows, the quiet line, and the task lines. */
-export type Line = Row | QuietLine | TaskFoldLine | TaskStretchLine;
-export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;
-const isTaskLine = (l: Line): boolean => "tasks" in l || "task" in l;
 
 /** An open fold is a peek: its newest entries, the rest a line saying so (going in shows all). */
 const FOLD_SHOWN = 10;
@@ -378,12 +366,13 @@ export function buildRootLayout(
   return { before, after: pending };
 }
 
-/** Arriving at a day: the first row that asks for something (carried over, planned, suggested,
+/** Arriving at a day: the first row that asks for something (carried over, planned, suggested
+ *  but not one of the `offered` threads active lately,
  *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
  *  view, the first row. */
-export function arrivalKey(rows: Line[]): string | null {
+export function arrivalKey(rows: Line[], offered: ReadonlySet<Id> = new Set()): string | null {
   const last = rows.findLast((r) => !isTaskLine(r));
-  const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section));
+  const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section) && !(isRow(r) && offered.has(r.entry.id)));
   return (asking ?? (last && fromTop(last.section) ? rows[0] : last))?.key ?? null;
 }
 

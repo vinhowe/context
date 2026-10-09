@@ -21,7 +21,7 @@
   } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
-  import { keepShown, outline, setOpen } from "./selection.svelte";
+  import { keepShown, outline, setOpen, showMore } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
@@ -33,6 +33,7 @@
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
   import TaskFold from "./TaskFold.svelte";
+  import MoreRow from "./MoreRow.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import Keys from "./Keys.svelte";
@@ -154,6 +155,19 @@
   {/each}
   {#if isRow(line)}
     {@render entryRow(line, i)}
+  {:else if "more" in line}
+    <div data-row={line.key}>
+      <MoreRow
+        more={line.more}
+        selected={line.key === outline.selLine?.key}
+        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        onselect={() => {
+          outline.selectedKey = line.key;
+          focusRoot();
+        }}
+        onmore={showMore}
+      />
+    </div>
   {:else if "tasks" in line || "task" in line}
     {@const selected = line.key === outline.selLine?.key}
     {@const focused = ui.windowFocused && !ui.composerFocused && !ui.overlay}

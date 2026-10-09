@@ -2,6 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
+import { LATELY_STEP, offered, withMore } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
@@ -37,7 +38,8 @@ class Outline {
     const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
     const rows = buildRows(view.seen, view.current, top, this.expanded);
     // At Today, the day's tasks among its log's rows.
-    return view.current || view.over ? rows : withTasks(rows, taskMarks(store.model, view.date), this.expanded);
+    if (view.current || view.over) return rows;
+    return withTasks(withMore(rows, view.day.more), taskMarks(store.model, view.date), this.expanded);
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
   applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
@@ -151,7 +153,8 @@ export function keepShown(): void {
   keptFor = applied;
   if (key === null || (!outline.found && !changed) || rows.some((r) => r.key === key)) return;
   const near = view.current ? nearestShown(outline.allRows, rows, key) : null;
-  outline.selectedKey = near ?? (outline.logged ? (rows.at(-1)?.key ?? null) : arrivalKey(rows));
+  // Suggested's threads active lately are offers, not asking: arriving passes them by.
+  outline.selectedKey = near ?? (outline.logged ? (rows.at(-1)?.key ?? null) : arrivalKey(rows, offered(view.day)));
 }
 
 /** Whether the filter hides an entry that's in the thread on screen (or at Today, in no thread). */
@@ -205,6 +208,7 @@ export function openFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if ("task" in r) return;
+  if ("more" in r) return showMore();
   if (!r.expanded) setOpen(r.key, true);
   else if (isRow(r) && !r.thread) return;
   else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
@@ -222,7 +226,13 @@ export function closeFold(): void {
 
 export function toggleFold(): void {
   const r = outline.selLine;
-  if (r) setOpen(r.key, !r.expanded);
+  if (r && "more" in r) showMore();
+  else if (r) setOpen(r.key, !r.expanded);
+}
+
+/** Suggested's "more" line: five more threads active lately (lately.ts). */
+export function showMore(): void {
+  view.lately += LATELY_STEP;
 }
 
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
@@ -230,7 +240,7 @@ export function openAllVisible(): void {
   const { expanded, rows } = outline;
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r))).map((r) => r.key),
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("more" in r))).map((r) => r.key),
   );
 }
 

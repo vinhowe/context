@@ -263,3 +263,12 @@ S("q; Space, hom: not found", k("q"), k("Space"), t("hom"));
 S("its whole name: there it is", t("e"));
 S("↵: in it, everything as before", k("Enter"));
 S(":private again: not private any more", k(":"), t("private"), k("Enter"));
+
+// ---- Suggested's threads active lately: five, then a line that shows five more each time.
+S(
+  "q: Suggested has five threads active lately, then a line for the rest; a click on it shows five more",
+  k("q"),
+  js(`document.querySelector('[data-row="suggested/more"] button').click()`),
+);
+S("↵ on it: five more again", k("Enter"));
+S("k, then j back onto it, l: five more", k("k"), k("j"), k("l"));
