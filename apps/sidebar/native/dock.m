@@ -1,11 +1,12 @@
 // Where the Dock's icons are (through Accessibility), so the tasks' row (src/main/border.ts) can
 // step aside while the Dock is up: it hides itself until the pointer reaches the screen's edge,
 // and its window covers the whole screen either way, so only its list of icons tells. The Dock is
-// given a tenth of a second to answer.
+// given a tenth of a second to answer, on a worker thread (the answer is a Promise).
 #include <node_api.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "dock.h"
+#import "js.h"
 
 static const float kAnswerSecs = 0.1;
 
@@ -44,22 +45,13 @@ static BOOL dockList(CGRect *out) {
   return found;
 }
 
-/** dockFrame(): { x, y, w, h } | null — the Dock's icons, global points (top-left origin). */
+/** dockFrame(): Promise<{ x, y, w, h } | null> — the Dock's icons, global points (top-left
+ *  origin), found off the main thread. */
 napi_value DockFrame(napi_env env, napi_callback_info info) {
   (void)info;
-  CGRect r;
-  napi_value out;
-  if (!dockList(&r)) {
-    napi_get_null(env, &out);
-    return out;
-  }
-  napi_create_object(env, &out);
-  const char *keys[] = {"x", "y", "w", "h"};
-  double vals[] = {r.origin.x, r.origin.y, r.size.width, r.size.height};
-  for (int i = 0; i < 4; i++) {
-    napi_value v;
-    napi_create_double(env, vals[i], &v);
-    napi_set_named_property(env, out, keys[i], v);
-  }
-  return out;
+  return promiseOf(env, "dockFrame", ^id {
+    CGRect r;
+    if (!dockList(&r)) return nil;
+    return @{@"x" : @(r.origin.x), @"y" : @(r.origin.y), @"w" : @(r.size.width), @"h" : @(r.size.height)};
+  });
 }

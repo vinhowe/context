@@ -317,13 +317,13 @@ if (!app.requestSingleInstanceLock()) {
   app.on("will-quit", () => {
     usage?.flush();
     globalShortcut.unregisterAll();
-    native?.unpin(!restarting()); // give windows back their space
+    native?.unpin(!restarting(), true); // give windows back their space
   });
   // launchctl kickstart -k / kill: still give the space back before going.
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     process.on(sig, () => {
       usage?.flush();
-      native?.unpin(!restarting());
+      native?.unpin(!restarting(), true);
       app.exit(0);
     });
   }

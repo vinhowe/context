@@ -35,7 +35,7 @@ export class TaskBorder {
       /** The sidebar is hidden or undocked: the border and the row are put away with it. */
       away: () => boolean;
       /** Is the Dock up? While it is, the row steps aside (dock.ts). */
-      dockUp?: () => boolean;
+      dockUp?: () => Promise<boolean>;
     },
   ) {
     ipcMain.on("border:hover", (_e, over: unknown) => {
@@ -85,11 +85,17 @@ export class TaskBorder {
       this.dockTimer = null;
       return;
     }
+    // One look at a time: a slow answer isn't asked again until it's in.
+    let asking = false;
     this.dockTimer ??= setInterval(() => {
-      const now = up();
-      if (now === this.dockWas) return;
-      this.dockWas = now;
-      this.win?.webContents.send("border:dock", now);
+      if (asking) return;
+      asking = true;
+      void up().then((now) => {
+        asking = false;
+        if (now === this.dockWas) return;
+        this.dockWas = now;
+        this.win?.webContents.send("border:dock", now);
+      });
     }, DOCK_MS);
   }
 

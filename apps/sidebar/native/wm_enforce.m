@@ -2,7 +2,8 @@
 // when shrinking would squash them (or the app refuses the size), get slid out whole (move). Windows
 // reaching down into the room kept along the bottom (for the tasks' bubbles: the usable area ends
 // above it) get their bottom edge pulled up the same way, or are lifted whole.
-// It waits for the mouse to come up, so live drags and resizes are never fought mid-gesture.
+// It waits for the mouse to come up, so live drags and resizes are never fought mid-gesture. It all
+// runs on the Accessibility thread (axloop.m); each window's turn is named in the log if slow.
 #import "wm.h"
 
 static const CGFloat kMinShrinkWidth = 360;   // never squash a window narrower than this
@@ -19,23 +20,27 @@ static const CGFloat kMinShrinkHeight = 200;  // nor shorter than this
   if (self.pending[@(wid)] && delay == 0) return;
   AXBox *box = [[AXBox alloc] initWithRef:win];
   self.pending[@(wid)] = box;
+  pid_t pid = 0;
+  AXUIElementGetPid(win, &pid);
+  NSString *what = [NSString stringWithFormat:@"enforce %@ #%u", [self nameOf:pid], wid];
   __weak WM *weak = self;
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-    [weak fire:@(wid) box:box];
+  axAfter(delay, what, ^{
+    [weak fire:wid box:box what:what];
   });
 }
 
-- (void)fire:(NSNumber *)wid box:(AXBox *)box {
+- (void)fire:(CGWindowID)wid box:(AXBox *)box what:(NSString *)what {
   if (!self.pinned) return;
-  if ([NSEvent pressedMouseButtons] & 1) {
+  // (Any thread: AppKit's pressedMouseButtons is main's.)
+  if (CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft)) {
     __weak WM *weak = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.06 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      [weak fire:wid box:box];
+    axAfter(0.06, what, ^{
+      [weak fire:wid box:box what:what];
     });
     return;
   }
-  if (self.pending[wid] == box) [self.pending removeObjectForKey:wid];
-  [self enforce:box.ref];
+  if (self.pending[@(wid)] == box) [self.pending removeObjectForKey:@(wid)];
+  [self enforce:box.ref wid:wid];
 }
 
 - (BOOL)manageableWindow:(AXUIElementRef)win {
@@ -121,17 +126,18 @@ static const CGFloat kMinShrinkHeight = 200;  // nor shorter than this
   return actual;
 }
 
-- (void)enforce:(AXUIElementRef)win {
+- (void)enforce:(AXUIElementRef)win wid:(CGWindowID)wid {
   if (!self.pinned) return;
   pid_t pid = 0;
   if (AXUIElementGetPid(win, &pid) != kAXErrorSuccess || pid == self.ownPid) return;
-  if (![self manageableWindow:win]) return;
+  // Where it is first (two calls into the app): most windows are clear of the strip, and then
+  // that's all it costs; whether it's a window to manage takes four more.
   CGRect f;
   if (!axGetFrame(win, &f)) return;
   BOOL inStrip = overlapsStrip(f, self.strip);
   if (!inStrip && ![self reachesFloor:f]) return;
+  if (![self manageableWindow:win]) return;
 
-  CGWindowID wid = axWindowId(win);
   Tracked *t = wid ? self.tracked[@(wid)] : nil;
   if (!t || !nearlyEqual(f, t.applied)) {
     // First time, or you've placed it since we last did: this is the frame to give back.
@@ -147,8 +153,7 @@ static const CGFloat kMinShrinkHeight = 200;  // nor shorter than this
   if (overlapsStrip(actual, self.strip)) actual = [self setFrame:win to:[self slideOut:actual] pid:pid];
   t.applied = actual;
   self.adjustments++;
-  NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].localizedName ?: @"?";
-  [self log:@"adjust %@ #%u %@ -> %@%@", app, wid, rectStr(f), rectStr(actual),
+  [self log:@"adjust %@ #%u %@ -> %@%@", [self nameOf:pid], wid, rectStr(f), rectStr(actual),
                 overlapsStrip(actual, self.strip) ? @" (still overlaps)" : @""];
 }
 

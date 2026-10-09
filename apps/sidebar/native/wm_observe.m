@@ -1,7 +1,8 @@
 // Observation is event-driven: one AXObserver per app (window created / focus / main window
 // changed) plus per-window moved / resized / deminiaturized / destroyed, and NSWorkspace
-// launches, terminations, activations, and Space changes for rescans. All callbacks run on the
-// main run loop (Electron's main process thread), so there is no locking.
+// launches, terminations, activations, and Space changes for rescans. All of it runs on the
+// Accessibility thread (axloop.m): AX callbacks arrive there, and NSWorkspace's (on main) are
+// handed there at once, so there is no locking.
 #import "wm.h"
 
 @interface WM (ObserveInternal)
@@ -20,34 +21,43 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
   if (self.workspaceTokens.count) return;  // registered once, kept while unpinned
   NSNotificationCenter *nc = [NSWorkspace sharedWorkspace].notificationCenter;
   __weak WM *weak = self;
-  void (^appNote)(NSNotification *, void (^)(NSRunningApplication *)) = ^(NSNotification *n, void (^f)(NSRunningApplication *)) {
-    NSRunningApplication *app = n.userInfo[NSWorkspaceApplicationKey];
-    if (app) f(app);
-  };
-  [self.workspaceTokens addObject:[nc addObserverForName:NSWorkspaceDidLaunchApplicationNotification object:nil
-      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-        appNote(n, ^(NSRunningApplication *app) {
-          // A fresh app may not answer AX yet: try now and again shortly.
-          [weak observeApp:app];
-          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak observeApp:app]; [weak scanPid:app.processIdentifier]; });
-          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak observeApp:app]; [weak scanPid:app.processIdentifier]; });
-        });
-      }]];
-  [self.workspaceTokens addObject:[nc addObserverForName:NSWorkspaceDidTerminateApplicationNotification object:nil
-      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-        appNote(n, ^(NSRunningApplication *app) { [weak forgetPid:app.processIdentifier]; });
-      }]];
-  [self.workspaceTokens addObject:[nc addObserverForName:NSWorkspaceDidActivateApplicationNotification object:nil
-      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-        appNote(n, ^(NSRunningApplication *app) { [weak observeApp:app]; [weak scanPid:app.processIdentifier]; });
-      }]];
-  [self.workspaceTokens addObject:[nc addObserverForName:NSWorkspaceActiveSpaceDidChangeNotification object:nil
-      queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
-        (void)n;
-        // Windows on the new Space only become visible to AX once we're there.
-        [weak scanAllAsync];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak scanAllAsync]; });
-      }]];
+  // NSWorkspace tells main; the work is handed to the Accessibility thread at once.
+  void (^on)(NSNotificationName, NSString *, void (^)(NSRunningApplication *)) =
+      ^(NSNotificationName name, NSString *what, void (^f)(NSRunningApplication *)) {
+        [self.workspaceTokens addObject:[nc addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *n) {
+                                                      NSRunningApplication *app = n.userInfo[NSWorkspaceApplicationKey];
+                                                      axAsync([NSString stringWithFormat:@"%@ %@", what, app.localizedName ?: @""], ^{
+                                                        f(app);
+                                                      });
+                                                    }]];
+      };
+  on(NSWorkspaceDidLaunchApplicationNotification, @"launch", ^(NSRunningApplication *app) {
+    if (!app) return;
+    // A fresh app may not answer AX yet: try now and again shortly.
+    [weak observeApp:app];
+    for (NSNumber *after in @[ @0.6, @2.0 ])
+      axAfter(after.doubleValue, [@"launch " stringByAppendingString:app.localizedName ?: @""], ^{
+        [weak observeApp:app];
+        [weak scanPid:app.processIdentifier];
+      });
+  });
+  on(NSWorkspaceDidTerminateApplicationNotification, @"quit", ^(NSRunningApplication *app) {
+    if (app) [weak forgetPid:app.processIdentifier];
+  });
+  on(NSWorkspaceDidActivateApplicationNotification, @"activate", ^(NSRunningApplication *app) {
+    if (!app) return;
+    [weak observeApp:app];
+    [weak scanPid:app.processIdentifier];
+  });
+  on(NSWorkspaceActiveSpaceDidChangeNotification, @"space", ^(NSRunningApplication *app) {
+    (void)app;
+    // Windows on the new Space only become visible to AX once we're there.
+    [weak scanAllAsync];
+    axAfter(0.4, @"space", ^{
+      [weak scanAllAsync];
+    });
+  });
 }
 
 // ---- observation
@@ -73,7 +83,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
     obs.app = [[AXBox alloc] initWithRef:appEl];
     CFRelease(appEl);
     obs.windows = [NSMutableSet new];
-    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), kCFRunLoopCommonModes);
+    CFRunLoopAddSource(axLoop(), AXObserverGetRunLoopSource(observer), kCFRunLoopCommonModes);
     self.apps[@(pid)] = obs;
   }
   if (!obs.appNotificationsOk) {
@@ -109,13 +119,14 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
   }
 }
 
-/** One queued task per app, so pinning (and Space changes) never stall the main thread. */
+/** One queued task per app, so pinning (and Space changes) take turns with everything else on
+ *  the Accessibility thread, and a slow app is named in the log. */
 - (void)scanAllAsync {
   if (!self.pinned) return;
   __weak WM *weak = self;
   for (NSRunningApplication *app in [NSWorkspace sharedWorkspace].runningApplications) {
     if (![self manageableApp:app]) continue;
-    dispatch_async(dispatch_get_main_queue(), ^{
+    axAsync([@"scan " stringByAppendingString:app.localizedName ?: @"?"], ^{
       WM *wm = weak;
       if (!wm || !wm.pinned) return;
       [wm observeApp:app];

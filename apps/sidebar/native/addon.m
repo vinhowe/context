@@ -2,6 +2,7 @@
 #include <node_api.h>
 #import "banners.h"
 #import "dock.h"
+#import "js.h"
 #import "front.h"
 #import "pedals.h"
 #import "spaces.h"
@@ -28,26 +29,6 @@ static CGRect rectProp(napi_env env, napi_value obj, const char *key) {
   return CGRectMake(numProp(env, r, "x"), numProp(env, r, "y"), numProp(env, r, "width"), numProp(env, r, "height"));
 }
 
-static napi_value toJs(napi_env env, id value) {
-  napi_value out;
-  if ([value isKindOfClass:[NSString class]]) {
-    napi_create_string_utf8(env, [value UTF8String], NAPI_AUTO_LENGTH, &out);
-  } else if ([value isKindOfClass:[NSNumber class]]) {
-    if (CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID()) napi_get_boolean(env, [value boolValue], &out);
-    else napi_create_double(env, [value doubleValue], &out);
-  } else if ([value isKindOfClass:[NSArray class]]) {
-    napi_create_array(env, &out);
-    uint32_t i = 0;
-    for (id item in value) napi_set_element(env, out, i++, toJs(env, item));
-  } else if ([value isKindOfClass:[NSDictionary class]]) {
-    napi_create_object(env, &out);
-    for (NSString *k in value) napi_set_named_property(env, out, k.UTF8String, toJs(env, value[k]));
-  } else {
-    napi_get_null(env, &out);
-  }
-  return out;
-}
-
 /** trusted(prompt?: boolean): boolean — Accessibility permission (optionally prompting). */
 static napi_value Trusted(napi_env env, napi_callback_info info) {
   size_t argc = 1;
@@ -67,24 +48,43 @@ static napi_value ModifierFlags(napi_env env, napi_callback_info info) {
   return out;
 }
 
-/** pin({ strip, usable }) — start (or update) keeping the strip clear. */
+/** pin({ strip, usable }) — start (or update) keeping the strip clear. Returns at once; the work
+ *  is the Accessibility thread's (axloop.m). */
 static napi_value Pin(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
   if (argc < 1) return NULL;
-  [wm() pinStrip:rectProp(env, argv[0], "strip") usable:rectProp(env, argv[0], "usable")];
+  CGRect strip = rectProp(env, argv[0], "strip"), usable = rectProp(env, argv[0], "usable");
+  WM *m = wm();
+  axAsync(@"pin", ^{
+    [m pinStrip:strip usable:usable];
+  });
   return NULL;
 }
 
-/** unpin(restore?: boolean): number — stop; optionally put moved windows back. */
+/** Waiting for windows to be put back as the app quits, at most (seconds). */
+static const double kQuitRestoreSecs = 3;
+
+/** unpin(restore?: boolean, quitting?: boolean) — stop; optionally put moved windows back. Returns
+ *  at once, unless quitting: then it waits until they're back (the process is about to end). */
 static napi_value Unpin(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1];
+  size_t argc = 2;
+  napi_value argv[2];
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  bool restore = true;
+  bool restore = true, quitting = false;
   if (argc > 0) napi_get_value_bool(env, argv[0], &restore);
-  return toJs(env, @([wm() unpinRestoring:restore]));
+  if (argc > 1) napi_get_value_bool(env, argv[1], &quitting);
+  WM *m = wm();
+  if (quitting)
+    axSync(kQuitRestoreSecs, ^{
+      [m unpinRestoring:restore now:YES];
+    });
+  else
+    axAsync(@"unpin", ^{
+      [m unpinRestoring:restore now:NO];
+    });
+  return NULL;
 }
 
 /** yieldKey() — give keyboard focus back to the app underneath without the panel ever leaving
@@ -180,29 +180,41 @@ static napi_value KeyState(napi_env env, napi_callback_info info) {
   return toJs(env, @{@"active" : @(NSApp.isActive), @"front" : [NSWorkspace sharedWorkspace].frontmostApplication.localizedName ?: @"?", @"windows" : wins});
 }
 
+/** Waiting for the Accessibility thread to answer a debugging question, at most (seconds). */
+static const double kAskSecs = 0.5;
+
+/** status() — debug: the window manager's counts, read on its thread (null if it's busy). */
 static napi_value Status(napi_env env, napi_callback_info info) {
   (void)info;
   WM *m = wm();
-  return toJs(env, @{
-    @"pinned" : @(m.pinned),
-    @"apps" : @(m.apps.count),
-    @"tracked" : @(m.tracked.count),
-    @"pending" : @(m.pending.count),
-    @"adjustments" : @(m.adjustments),
-    @"trusted" : @((BOOL)AXIsProcessTrusted()),
+  __block NSDictionary *out = nil;
+  axSync(kAskSecs, ^{
+    out = @{
+      @"pinned" : @(m.pinned),
+      @"apps" : @(m.apps.count),
+      @"tracked" : @(m.tracked.count),
+      @"pending" : @(m.pending.count),
+      @"adjustments" : @(m.adjustments),
+      @"trusted" : @((BOOL)AXIsProcessTrusted()),
+    };
   });
+  return toJs(env, out);
 }
 
+/** windows() — debug: every app's windows, read on the Accessibility thread (empty if busy). */
 static napi_value Windows(napi_env env, napi_callback_info info) {
   (void)info;
-  return toJs(env, [wm() windowsSnapshot]);
+  WM *m = wm();
+  __block NSArray *out = @[];
+  axSync(kAskSecs * 4, ^{
+    out = [m windowsSnapshot];
+  });
+  return toJs(env, out);
 }
 
 static napi_value DrainLog(napi_env env, napi_callback_info info) {
   (void)info;
-  NSArray *lines = [wm().logLines copy];
-  [wm().logLines removeAllObjects];
-  return toJs(env, lines);
+  return toJs(env, [wm() drainLog]);
 }
 
 /** noNap() — keep the app out of App Nap: it's never the active app, so macOS would throttle it

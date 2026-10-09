@@ -8,8 +8,10 @@
 //
 // Observation is event-driven: one AXObserver per app (window created / focus / main window
 // changed) plus per-window moved / resized / deminiaturized / destroyed, and NSWorkspace
-// launches, terminations, activations, and Space changes for rescans. All callbacks run on the
-// main run loop (Electron's main process thread), so there is no locking.
+// launches, terminations, activations, and Space changes for rescans. All of it, and every call
+// into another app, runs on the Accessibility thread (axloop.m), never Electron's main thread: a
+// slow app (resizing a Chrome window over AX is slow) can't hold the sidebar's keys up. The
+// manager's state is only touched there, so there is no locking (but the log, any thread).
 //
 // On unpin, windows we moved are restored to where they were, unless you've moved them since.
 //
@@ -20,6 +22,11 @@
 #import "wm.h"
 
 static const NSUInteger kLogCap = 400;
+static WM *gLogTo = nil;
+
+void wmNote(NSString *line) {
+  [gLogTo log:@"%@", line];
+}
 
 @implementation Tracked
 @end
@@ -27,7 +34,7 @@ static const NSUInteger kLogCap = 400;
 @implementation AppObs
 - (void)dealloc {
   if (_observer) {
-    CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(_observer), kCFRunLoopCommonModes);
+    CFRunLoopRemoveSource(axLoop(), AXObserverGetRunLoopSource(_observer), kCFRunLoopCommonModes);
     CFRelease(_observer);
   }
 }
@@ -43,6 +50,7 @@ static const NSUInteger kLogCap = 400;
     _logLines = [NSMutableArray new];
     _workspaceTokens = [NSMutableArray new];
     _ownPid = getpid();
+    gLogTo = self;
     AXUIElementRef sys = AXUIElementCreateSystemWide();
     AXUIElementSetMessagingTimeout(sys, kAXTimeout);
     CFRelease(sys);
@@ -56,8 +64,22 @@ static const NSUInteger kLogCap = 400;
   NSString *line = [[NSString alloc] initWithFormat:fmt arguments:args];
   va_end(args);
   NSString *stamped = [NSString stringWithFormat:@"%.3f %@", [NSDate date].timeIntervalSince1970, line];
-  [self.logLines addObject:stamped];
-  if (self.logLines.count > kLogCap) [self.logLines removeObjectsInRange:NSMakeRange(0, self.logLines.count - kLogCap)];
+  @synchronized(self.logLines) {
+    [self.logLines addObject:stamped];
+    if (self.logLines.count > kLogCap) [self.logLines removeObjectsInRange:NSMakeRange(0, self.logLines.count - kLogCap)];
+  }
+}
+
+- (NSArray<NSString *> *)drainLog {
+  @synchronized(self.logLines) {
+    NSArray *out = [self.logLines copy];
+    [self.logLines removeAllObjects];
+    return out;
+  }
+}
+
+- (NSString *)nameOf:(pid_t)pid {
+  return [NSRunningApplication runningApplicationWithProcessIdentifier:pid].localizedName ?: @"?";
 }
 
 // ---- lifecycle
@@ -79,7 +101,7 @@ static const NSUInteger kLogCap = 400;
   [self scanAllAsync];
 }
 
-- (NSUInteger)unpinRestoring:(BOOL)restore {
+- (NSUInteger)unpinRestoring:(BOOL)restore now:(BOOL)now {
   if (!self.pinned) return 0;
   self.pinned = NO;
   NSArray<Tracked *> *toRestore = restore ? self.tracked.allValues : @[];
@@ -87,17 +109,19 @@ static const NSUInteger kLogCap = 400;
   [self.pending removeAllObjects];
   // App observers and workspace observers stay registered while unpinned (every handler checks
   // `pinned`), so pinning again doesn't rebuild ~80 of them. Windows are given back one per
-  // queued task, after the caller has already moved on; a re-pin in between cancels the rest.
+  // queued task (a re-pin in between cancels the rest), or as the app quits, all at once.
   __weak WM *weak = self;
   for (Tracked *t in toRestore) {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    void (^give)(void) = ^{
       WM *wm = weak;
       if (!wm || wm.pinned) return;
-      CGRect now;
-      if (!axGetFrame(t.window.ref, &now)) return;
-      if (!nearlyEqual(now, t.applied)) return;  // you've moved it since; leave it
+      CGRect at;
+      if (!axGetFrame(t.window.ref, &at)) return;
+      if (!nearlyEqual(at, t.applied)) return;  // you've moved it since; leave it
       [wm setFrame:t.window.ref to:t.original pid:t.pid];
-    });
+    };
+    if (now) give();
+    else axAsync([@"restore " stringByAppendingString:[self nameOf:t.pid]], give);
   }
   [self log:@"unpin restoring=%lu", (unsigned long)toRestore.count];
   return toRestore.count;

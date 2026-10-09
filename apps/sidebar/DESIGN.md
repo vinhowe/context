@@ -344,7 +344,14 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   keeps every other app's windows out of the strip:
   - shrink a window if what's left is a sensible size, otherwise slide it out;
   - wait until the mouse is released, so it never fights a drag;
-  - put windows back when it floats.
+  - put windows back when it floats (and when the app quits, but not when it's only restarting:
+    the next process takes the space again at once).
+  - **Never on main's thread.** Every call into another app (reading, resizing and watching its
+    windows, Notification Center's banners) runs on a thread of its own with its own run loop
+    (`native/axloop.m`); the Dock and front-window checks run on workers and answer with a
+    Promise (`native/js.m`). A slow app (resizing a Chrome window over Accessibility is slow) can't
+    hold the sidebar's keys up, and anything there over 100ms is logged with what it was
+    (`[wm] slow enforce Google Chrome #1541 412ms`).
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
@@ -412,6 +419,8 @@ apps/sidebar/
     wm.m / wm.h           its life cycle (pin, unpin and give windows back)
     wm_observe.m          which apps and windows to watch, and reacting to them
     wm_enforce.m          keeping windows out of the strip (shrink, or slide out)
+    axloop.m              the Accessibility thread: its run loop, queued and timed blocks
+    js.m                  values to JavaScript; work on a worker that answers with a Promise
     ax.m, spaces.m        Accessibility helpers; "is a fullscreen Space showing?"
     addon.m               the Node API (typed as NativeWM in src/main/wm.ts)
   src/shared/             runs in main and the renderer (and the tests)

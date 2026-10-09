@@ -10,13 +10,23 @@ export interface NativeWM {
   trusted(prompt?: boolean): boolean;
   modifierFlags(): number;
   pin(layout: { strip: Rectangle; usable: Rectangle }): void;
-  unpin(restore?: boolean): number;
+  /** Stop keeping the strip clear, putting windows back (`restore`); returns at once, unless
+   *  `quitting` (then it waits until they're back). */
+  unpin(restore?: boolean, quitting?: boolean): void;
   yieldKey(): string;
   keyState(): unknown;
   panelBehavior(handle: Buffer): number;
   /** Is that display showing an app's fullscreen Space? (`how`: which check answered.) */
   fullscreenSpace(displayId: number): { fullscreen: boolean; how: "spaces" | "ax" };
-  status(): { pinned: boolean; apps: number; tracked: number; pending: number; adjustments: number; trusted: boolean };
+  /** Debug: the window manager's counts (null: its thread was busy). */
+  status(): {
+    pinned: boolean;
+    apps: number;
+    tracked: number;
+    pending: number;
+    adjustments: number;
+    trusted: boolean;
+  } | null;
   windows(): Record<string, unknown>[];
   drainLog(): string[];
   /** Keep macOS from App Napping the app (idle system sleep still allowed). */
@@ -25,9 +35,9 @@ export interface NativeWM {
    *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
    *  (native/taps.m). */
   /** The frontmost app and its focused window's title (native/front.m). */
-  frontWindow(): { app: string; title: string } | null;
+  frontWindow(): Promise<{ app: string; title: string } | null>;
   /** Where the Dock's icons are now (global points; native/dock.m). */
-  dockFrame(): { x: number; y: number; w: number; h: number } | null;
+  dockFrame(): Promise<{ x: number; y: number; w: number; h: number } | null>;
   /** Take F13 and F16 from every app and report them going down and up (native/pedals.m); whether
    *  it could. */
   watchPedals(cb: (key: number, down: boolean) => void): boolean;

@@ -2,15 +2,19 @@
 // Center draws them in one full-screen window above everything, so only Accessibility knows each
 // banner's frame. It says when that window appears, when its layout changes and when banners go;
 // each time (a moment later, so a burst is one look) the banners' frames are read and reported.
+// All of it on the Accessibility thread (axloop.m): reading Notification Center's tree is slow.
 #include <node_api.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import "axloop.h"
 #import "banners.h"
 
 static NSString *const kCenter = @"com.apple.notificationcenterui";
 static const int64_t kSettleNs = 50 * NSEC_PER_MSEC;
 static const int64_t kLandedNs = 600 * NSEC_PER_MSEC;
 static const int kMaxDepth = 6;
+/** Seconds Notification Center is given to answer each call. */
+static const float kAnswerSecs = 0.25;
 
 static napi_threadsafe_function gBanners = NULL;
 static AXObserverRef gObserver = NULL;
@@ -93,6 +97,7 @@ static void look(void) {
   BOOL panel = NO;
   if (gPid) {
     AXUIElementRef app = AXUIElementCreateApplication(gPid);
+    AXUIElementSetMessagingTimeout(app, kAnswerSecs);
     CFTypeRef wins = NULL;
     if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &wins) == kAXErrorSuccess && wins) {
       for (id w in (__bridge_transfer NSArray *)wins) collect((__bridge AXUIElementRef)w, 0, out, &panel);
@@ -107,11 +112,11 @@ static void look(void) {
 static void soon(void) {
   if (gPending) return;
   gPending = YES;
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kSettleNs), dispatch_get_main_queue(), ^{
+  axAfter((double)kSettleNs / NSEC_PER_SEC, @"banners", ^{
     look();
   });
   // A banner slides in: look again once it has landed.
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kLandedNs), dispatch_get_main_queue(), ^{
+  axAfter((double)kLandedNs / NSEC_PER_SEC, @"banners", ^{
     look();
   });
 }
@@ -124,10 +129,10 @@ static void changed(AXObserverRef observer, AXUIElementRef el, CFStringRef note,
   soon();
 }
 
-/** Watch Notification Center (again, if it was relaunched). */
+/** Watch Notification Center (again, if it was relaunched). On the Accessibility thread. */
 static void watchCenter(pid_t pid) {
   if (gObserver) {
-    CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
+    CFRunLoopRemoveSource(axLoop(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
     CFRelease(gObserver);
     gObserver = NULL;
   }
@@ -137,7 +142,7 @@ static void watchCenter(pid_t pid) {
   for (NSString *n in @[ @"AXWindowCreated", @"AXLayoutChanged", @"AXUIElementDestroyed" ])
     AXObserverAddNotification(gObserver, app, (__bridge CFStringRef)n, NULL);
   CFRelease(app);
-  CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
+  CFRunLoopAddSource(axLoop(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
   soon();
 }
 
@@ -161,9 +166,16 @@ napi_value WatchBanners(napi_env env, napi_callback_info info) {
                                                                    queue:NSOperationQueue.mainQueue
                                                               usingBlock:^(NSNotification *n) {
                                                                 NSRunningApplication *a = n.userInfo[NSWorkspaceApplicationKey];
-                                                                if ([a.bundleIdentifier isEqual:kCenter]) watchCenter(a.processIdentifier);
+                                                                if (![a.bundleIdentifier isEqual:kCenter]) return;
+                                                                pid_t pid = a.processIdentifier;
+                                                                axAsync(@"banners watch", ^{
+                                                                  watchCenter(pid);
+                                                                });
                                                               }];
-    watchCenter(centerPid());
+    pid_t pid = centerPid();
+    axSync(1.0, ^{
+      watchCenter(pid);
+    });
   }
   napi_value out;
   napi_get_boolean(env, AXIsProcessTrusted() && gObserver != NULL, &out);

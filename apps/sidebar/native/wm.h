@@ -1,6 +1,7 @@
 // The pinned-strip window manager (see wm.m for what it does and how).
 #pragma once
 #import "ax.h"
+#import "axloop.h"
 
 /** A window we've adjusted: where it was, and what we last set. */
 @interface Tracked : NSObject
@@ -34,7 +35,11 @@ typedef NS_ENUM(NSInteger, StripSide) { StripLeft, StripRight };
 @property(nonatomic) NSUInteger adjustments;
 - (void)log:(NSString *)fmt, ... NS_FORMAT_FUNCTION(1, 2);
 - (void)pinStrip:(CGRect)strip usable:(CGRect)usable;
-- (NSUInteger)unpinRestoring:(BOOL)restore;
+/** Stop; put moved windows back (`restore`), each in its own queued task, or (`now`, as the app
+ *  quits) all of them before returning. */
+- (NSUInteger)unpinRestoring:(BOOL)restore now:(BOOL)now;
+/** The log so far, emptied. Any thread. */
+- (NSArray<NSString *> *)drainLog;
 @end
 
 /** Which apps and windows to watch, and reacting to what they do (wm_observe.m). */
@@ -48,6 +53,8 @@ typedef NS_ENUM(NSInteger, StripSide) { StripLeft, StripRight };
 /** Keeping windows out of the strip, and putting them back (wm_enforce.m). */
 @interface WM (Enforce)
 - (void)schedule:(AXUIElementRef)win after:(double)delay;
+/** An app's name, for the log (cheap: no call into the app). */
+- (NSString *)nameOf:(pid_t)pid;
 - (CGRect)setFrame:(AXUIElementRef)win to:(CGRect)target pid:(pid_t)pid;
 - (NSArray<NSDictionary *> *)windowsSnapshot;
 @end

@@ -35,7 +35,7 @@ export class WindowHistory {
 
   constructor(
     private readonly dir: string,
-    private readonly front: () => { app: string; title: string } | null,
+    private readonly front: () => Promise<{ app: string; title: string } | null>,
     /** Something else came to the front (another window, or a new title): not away, not ours. */
     private readonly changed: () => void = () => undefined,
   ) {
@@ -61,11 +61,21 @@ export class WindowHistory {
     else this.sample();
   }
 
+  /** A look at what's in front is on its way (asked off the main thread, native/front.m). */
+  private asking = false;
+
   private sample(): void {
-    if (this.held) return;
-    const away = powerMonitor.getSystemIdleTime() >= IDLE_S;
-    const f = away ? { app: "", title: "" } : this.front();
-    if (f) this.write(f);
+    if (this.held || this.asking) return;
+    if (powerMonitor.getSystemIdleTime() >= IDLE_S) {
+      this.write({ app: "", title: "" });
+      return;
+    }
+    this.asking = true;
+    void this.front().then((f) => {
+      this.asking = false;
+      // (Held meanwhile: the box opened, and that moment doesn't count.)
+      if (f && !this.held) this.write(f);
+    });
   }
 
   /** What's in front now, if it's changed. */
