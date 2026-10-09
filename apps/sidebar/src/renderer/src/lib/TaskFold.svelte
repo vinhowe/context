@@ -1,6 +1,6 @@
 <script lang="ts">
   // Task lines with nothing written between them (tasklog.ts): one is shown as it is; several
-  // fold into one line saying when, and what got the time. Click it (or zR) to open it.
+  // fold into one line saying how many tasks, when, and what got the time. Click it (or zR) to open it.
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { setOpen } from "./selection.svelte";
@@ -41,7 +41,8 @@
     }}
   >
     {#if open}<ChevronDown class="size-3 shrink-0" />{:else}<ChevronRight class="size-3 shrink-0" />{/if}
-    <span class="shrink-0 tabular-nums">{at(first.from)}–{last.now ? "now" : at(last.to)}</span>
+    <span class="shrink-0 font-medium text-muted-foreground">{top.length} tasks</span>
+    <span class="shrink-0 tabular-nums">{at(first.from)}–{last.now ? "now" : at(last.to)},</span>
     <span class="min-w-0 truncate">{said}</span>
   </button>
   {#if open}
