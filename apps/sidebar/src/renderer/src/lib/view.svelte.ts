@@ -119,8 +119,15 @@ class View {
   date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
-  /** How many threads active lately Suggested shows (lately.ts; "more" adds to it). */
-  lately = $state(LATELY_STEP);
+  /** How many threads active lately Suggested shows (lately.ts; "more" adds to it), and the day
+   *  that was: each day starts again at five. */
+  private latelyOn = $state({ day: "", n: LATELY_STEP });
+  get lately(): number {
+    return this.latelyOn.day === this.today ? this.latelyOn.n : LATELY_STEP;
+  }
+  set lately(n: number) {
+    this.latelyOn = { day: this.today, n };
+  }
   /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
   day = $derived.by(() => {
     track(store.rev);
