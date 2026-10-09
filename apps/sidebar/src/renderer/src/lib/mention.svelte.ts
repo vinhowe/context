@@ -8,6 +8,7 @@
 // pr"): each word starts the name's next word, so prose after a # stops matching and the picker
 // goes.
 import type { EditorView } from "@codemirror/view";
+import { CHILD_BIAS, childrenFirst } from "./kin";
 import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
 import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
 import { parseTerm, termLine } from "$shared/when";
@@ -84,11 +85,16 @@ function ranked(q: string, words = false): MentionItem[] {
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
   const added = compose.extra;
   const exact = q ? exactMatch(q, pool, titleOf) : undefined;
+  // Threads inside the one you're in first (kin.ts).
+  const kids = view.children;
   const matches = !q
-    ? addedFirst(pool, added)
+    ? addedFirst(childrenFirst(pool, kids), added)
     : words
-      ? pool.filter((t) => startsWords(q, titleOf(t)))
-      : fuzzyRank(q, pool, titleOf);
+      ? childrenFirst(
+          pool.filter((t) => startsWords(q, titleOf(t))),
+          kids,
+        )
+      : fuzzyRank(q, pool, titleOf, (t) => (kids.has(t.id) ? CHILD_BIAS : 0));
   const order = exact ? [exact, ...matches.filter((t) => t !== exact)] : matches;
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }

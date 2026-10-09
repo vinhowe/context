@@ -2,6 +2,8 @@
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
   import { onMount, tick } from "svelte";
+  import { CHILD_BIAS } from "./kin";
+  import { view } from "./view.svelte";
   import { titleOf, type Entry, type Id } from "$shared/model";
   import { exactMatch, fuzzyRank, fuzzyScore } from "$shared/fuzzy";
   import { listStep } from "./keys";
@@ -37,7 +39,8 @@
   type Row = { kind: "thread"; entry: Entry } | { kind: "create"; name: string } | { kind: "none"; count: number };
 
   /** Resolved threads rank below live ones that match as well, and weak matches drop out. */
-  const sink = (e: Entry): number => (e.state === "resolved" ? -6 : 0);
+  // Finished threads sink; threads inside the one you're in rise (kin.ts).
+  const sink = (e: Entry): number => (e.state === "resolved" ? -6 : 0) + (view.children.has(e.id) ? CHILD_BIAS : 0);
 
   function withCreate(out: Row[], q: string): Row[] {
     // A sub-thread is usually new: offer creating it first, existing threads after.

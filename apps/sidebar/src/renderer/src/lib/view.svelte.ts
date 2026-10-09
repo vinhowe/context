@@ -12,6 +12,7 @@ import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
+import { childrenOf } from "./kin";
 import { LATELY_STEP } from "./lately";
 import { recentOf } from "./recency";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
@@ -99,6 +100,11 @@ class View {
     track(store.rev);
     const c = this.current;
     return c ? { id: c.id, title: titleOf(c), state: c.state, outcome: c.outcome, text: c.text } : null;
+  });
+  /** Threads inside the current one: first in the pickers (kin.ts). */
+  children = $derived.by(() => {
+    track(store.rev);
+    return childrenOf(store.model, this.current?.id);
   });
   /** Threads the current one sits inside (`_` goes up to one; with none, to Today). */
   parents = $derived.by(() => {

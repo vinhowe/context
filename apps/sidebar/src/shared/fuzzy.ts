@@ -23,8 +23,9 @@ export function fuzzyScore(query: string, text: string): number {
 
 const wordStart = (t: string, at: number): boolean => at === 0 || /[\s\-_/.]/.test(t[at - 1] ?? "");
 
-/** The items that match, best first (ties keep their order). `bias` adjusts an item's score
- *  before the cut, so a penalty can drop a weak match entirely. */
+/** The items that match, best first (ties keep their order). `bias` adjusts a match's score
+ *  before the cut, so a penalty can drop a weak match entirely; it never makes a match of what
+ *  doesn't match. */
 export function fuzzyRank<T>(
   query: string,
   items: readonly T[],
@@ -32,7 +33,10 @@ export function fuzzyRank<T>(
   bias = (_item: T) => 0,
 ): T[] {
   return items
-    .map((item) => ({ item, s: fuzzyScore(query, text(item)) + bias(item) }))
+    .map((item) => {
+      const s = fuzzyScore(query, text(item));
+      return { item, s: s > 0 ? s + bias(item) : 0 };
+    })
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .map((x) => x.item);

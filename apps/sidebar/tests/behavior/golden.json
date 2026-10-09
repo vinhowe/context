@@ -3460,13 +3460,13 @@
   "i": 277,
   "label": "#: the picker, and the preview gives way",
   "scroll": "0",
-  "text": "Blog renamed\ntoday\n6\nin\nGroceries\n_\nkid\nFresh\nNewthing\nRecipes\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n4\n13m\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n5\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused for 10m, then\nkid\n\nnew entry #x\n\n3\nJob apps\nNewthing\nkid\n1\nnow\nFocused now\nkid\nNewthing\nRecipes\nBrand new\nJob apps\nGroceries\n#1\nto\n#5\nset stance\n#\nBlog renamed\n#\nthread or stance\nstance 2\nINSERT\n“#6” isn't a stance: #1–#5, #<3, #>=4, #1-2\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Blog renamed\ntoday\n6\nin\nGroceries\n_\nkid\nFresh\nNewthing\nRecipes\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n4\n13m\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n5\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused for 10m, then\nkid\n\nnew entry #x\n\n3\nJob apps\nNewthing\nkid\n1\nnow\nFocused now\nkid\nJob apps\nNewthing\nRecipes\nBrand new\nGroceries\n#1\nto\n#5\nset stance\n#\nBlog renamed\n#\nthread or stance\nstance 2\nINSERT\n“#6” isn't a stance: #1–#5, #<3, #>=4, #1-2\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id3>"
   ],
   "calls": [],
-  "dom": "c19216e0815e"
+  "dom": "091e70e0f020"
  },
  {
   "i": 278,
