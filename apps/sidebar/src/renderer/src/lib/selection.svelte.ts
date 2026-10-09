@@ -77,6 +77,20 @@ class Outline {
       this.logged || view.over || view.kind === "past" ? [] : ["plan"],
     ),
   );
+  /** V: where a run of rows starts (the selected row is its other end); null: none. */
+  anchor = $state<string | null>(null);
+  /** The run's top-level rows, by key (empty: none, or its start isn't shown any more). */
+  range = $derived.by(() => {
+    const a = this.anchor === null ? -1 : this.rows.findIndex((r) => r.key === this.anchor);
+    if (a < 0) return new Set<string>();
+    const [from, to] = [Math.min(a, this.selIndex), Math.max(a, this.selIndex)];
+    return new Set(
+      this.rows
+        .slice(from, to + 1)
+        .filter((r) => isRow(r) && r.depth === 0)
+        .map((r) => r.key),
+    );
+  });
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;

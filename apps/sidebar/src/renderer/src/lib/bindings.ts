@@ -1,5 +1,6 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
+import { endRange, splitOff, startRange } from "./threadof";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -76,6 +77,8 @@ const BINDINGS: Bindings = {
   ";": on("finder.go", () => openSwitcher({ purpose: "go" })),
   "<C-6>": on("nav.previous", alternate),
   N: on("thread.new-inside", () => openSwitcher({ purpose: "child" })),
+  S: on("thread.split-off", () => void splitOff()),
+  V: on("range.start", startRange),
   "-": on("nav.back", () => void back()),
   _: on("nav.up", goUp),
   F: on("thread.in", () => openSwitcher({ purpose: "in" })),
@@ -112,8 +115,18 @@ const BINDINGS: Bindings = {
   "/": on("filter.deep", () => startFilter(true)),
   "g/": on("filter.open", () => startFilter(false)),
   "?": on("help", toggleHelp),
-  "<Esc>": on("escape", escape),
+  "<Esc>": on("escape", () => (outline.anchor ? endRange() : escape())),
 };
+
+/** What a run of rows (V) stays on through: moving, and what acts on it. */
+const KEEPS_RANGE = new Set<Feature>([
+  "move.line",
+  "move.ends",
+  "move.half-page",
+  "range.start",
+  "thread.split-off",
+  "escape",
+]);
 
 // Each binding counts as its feature being used, by the keys that ran it (usage.ts).
 const seq = new KeySeq(
@@ -121,6 +134,7 @@ const seq = new KeySeq(
   (p) => (ui.pending = p),
   (b, keys) => {
     used(b.f, keys);
+    if (!KEEPS_RANGE.has(b.f)) endRange();
   },
 );
 

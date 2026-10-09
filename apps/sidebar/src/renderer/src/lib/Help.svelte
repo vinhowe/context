@@ -26,6 +26,8 @@
         [["Space", ";"], "find / create thread"],
         [["⌃6"], "previous thread"],
         [["N"], "new thread inside this one"],
+        [["S"], "split this entry off into a thread of its own, and go in"],
+        [["V"], "a run of entries for S (j k stretch it, Esc lets go)"],
         [["-"], "back (again: further back)"],
         [["_"], "up to a thread this one is in"],
         [["F"], "put this thread in another (↵ toggles)"],

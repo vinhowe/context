@@ -214,7 +214,7 @@
       inAreas={row.inAreas}
       mirror={row.mirror}
       today={view.today}
-      selected={row.key === outline.selLine?.key}
+      selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
       timed={outline.timeBreak(i)}
       focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
       onselect={() => {

@@ -26,7 +26,7 @@
     if (ui.overlay) return OVERLAY_MODE[ui.overlay.kind];
     if (ui.editing) return ui.vimMode === "insert" ? "INSERT" : "EDIT";
     if (ui.composerFocused) return ui.vimMode === "insert" ? "INSERT" : "WRITE";
-    return "NORMAL";
+    return outline.range.size ? "VISUAL" : "NORMAL";
   }
 
   /** Sync, in a word: quiet when all is well, amber when this device is cut off. */

@@ -105,6 +105,8 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `Space` or `;` | find or create a thread |
 | `⌃6` | previous thread |
 | `N` | new thread inside this one (also `:sub name`) |
+| `S` | split the selected entry off into a thread of its own, and go in: named by its first words (like Discord's threads; edit the title like any thread's), filed where it was (the thread it's shown in; at Today, the one thread it's in), and it moves in. With a run chosen by `V`, all of them, named by the first. One undo. |
+| `V` | start a run of entries for `S` at the selected one: `j`/`k` stretch it, `Esc` (or any other key) lets it go. The mode line says VISUAL. |
 | `-` | back to where you were (repeat to keep going back; with nothing left, Today) |
 | `_` | up to a thread this one is in (if it's in several, pick one; if none, Today) |
 | `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |

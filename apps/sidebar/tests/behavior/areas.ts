@@ -229,3 +229,19 @@ S("zR: the tasks' fold opens too, a task's stretches one after another one line"
 S("zM, G: the last line, the tasks' fold (j and k stop on task lines)", k("z", "M"), k("G"));
 S("l opens it; j onto its first task: it replays over the screen", k("l"), k("j"));
 S("h: back to the fold, the replay stopped", k("h"));
+
+// ---- Splitting entries off into a thread (S), one or a run (V): named by the first one's first
+// words, filed where they were, and you go in.
+S(
+  "Esc; into Home, G, S: its newest entry split off into a thread named by its first words, and in",
+  k("Escape"),
+  k("Space"),
+  t("home"),
+  k("Enter"),
+  k("G"),
+  k("S"),
+);
+S("u: undone, the entry back in Home", k("u"));
+S("-: back in Home; V k: a run of two, the mode line says VISUAL", k("-"), k("G"), k("V"), k("k"));
+S("S: both split off together, named by the first, and in", k("S"));
+S("-, V, Esc: the run let go", k("-"), k("V"), k("Escape"));

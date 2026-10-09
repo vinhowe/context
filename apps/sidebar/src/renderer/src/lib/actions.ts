@@ -71,6 +71,25 @@ export function moveEntry(entry: Id, from: Id, to: Id, stance: Stance | null): P
   ]);
 }
 
+/** S: a new thread of these entries (named, by the first's first words), filed in `parent` if
+ *  any, and they move into it from there (their stances with them). One undo. */
+export async function splitOff(
+  name: string,
+  entries: readonly { id: Id; stance: Stance | null }[],
+  parent: Id | null,
+): Promise<Id> {
+  const id = newId();
+  const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
+  if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
+  drafts.push({ type: "open", data: { entry: id } });
+  for (const e of entries) {
+    drafts.push({ type: "file", data: { entry: e.id, thread: id, ...(e.stance ? { stance: e.stance } : {}) } });
+    if (parent) drafts.push({ type: "unfile", data: { entry: e.id, thread: parent } });
+  }
+  await perform(`new thread “${name}”`, drafts);
+  return id;
+}
+
 export function restance(entry: Id, thread: Id, stance: Stance | null): Promise<string[]> {
   return perform("stance", [{ type: "restance", data: { entry, thread, stance } }]);
 }
