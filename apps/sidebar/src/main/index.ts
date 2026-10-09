@@ -155,6 +155,7 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
       box.expect("name");
       box.show({ kind: "name", task, color, items: [] });
     },
+    away: () => sidebar.away(),
     ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
   });
   const { shots, history } = startAttention(() => {
@@ -178,9 +179,7 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
   });
   registerTaskIpc(border, box, shots);
   registerAttentionIpc(history);
-  screen.on("display-metrics-changed", () => {
-    border.relayout();
-  });
+  sidebar.onLayout(border.relayout.bind(border));
   const presses = (via?: string) =>
     pedalPresses(
       () => box.kind(),

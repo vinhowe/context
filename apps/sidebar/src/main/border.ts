@@ -1,4 +1,5 @@
-// The tasks, always in view, over everything (every Space, fullscreen apps too): the current
+// The tasks, in view over everything (every Space, fullscreen apps too) while the sidebar is
+// docked (hidden or undocked, they're put away with it, and the room is given back): the current
 // task's color around the sidebar's display (the part windows use: below the menu bar, above the
 // Dock; square-cornered), and along the bottom, in the room the window manager keeps clear for it
 // (wm.ts), the last few tasks and the current one (borderpage.ts). The mouse passes through,
@@ -29,6 +30,8 @@ export class TaskBorder {
       pick: (task: string) => void;
       /** Name a task, its bubble right-clicked (the pedal box's name box). */
       name: (task: string, color: string) => void;
+      /** The sidebar is hidden or undocked: the border and the row are put away with it. */
+      away: () => boolean;
       /** Is the Dock up? While it is, the row steps aside (dock.ts). */
       dockUp?: () => boolean;
     },
@@ -46,8 +49,9 @@ export class TaskBorder {
 
   show(strip: TaskStrip | null): void {
     this.shown = strip;
-    this.watchDock(strip !== null);
-    if (!strip) {
+    const away = this.o.away();
+    this.watchDock(strip !== null && !away);
+    if (!strip || away) {
       this.win?.hide();
       return;
     }
@@ -89,7 +93,7 @@ export class TaskBorder {
     this.win?.webContents.send("border:replay", near, color);
   }
 
-  /** The display changed: cover it again. */
+  /** The display changed, or the sidebar was hidden, shown, docked or undocked: again. */
   relayout(): void {
     this.show(this.shown);
   }

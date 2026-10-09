@@ -120,7 +120,8 @@ The original brief asked for:
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
   out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
-- **Always in view** (`main/border.ts`): the current task's color borders the screen (gray with
+- **In view while the sidebar is docked** (`main/border.ts`; hidden or undocked, they're put
+  away with it, and windows get the room back): the current task's color borders the screen (gray with
   none); along the bottom, the last four tasks in bubbles, then the current one ("No task" with
   none): dark glass pills with each task's color as a dot, the current one filled and glowing.
   Hovering a bubble replays the task in the middle of the screen (whichever display it was on),

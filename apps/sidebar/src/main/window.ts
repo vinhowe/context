@@ -39,6 +39,7 @@ export class SidebarWindow {
   /** Notification banners on screen now (banners.ts). */
   private banners: Rectangle[] = [];
   private trustPoll: NodeJS.Timeout | null = null;
+  private layoutHeard: (() => void)[] = [];
 
   constructor(private readonly o: WindowOptions) {
     const prefs = o.prefs.get();
@@ -196,6 +197,18 @@ export class SidebarWindow {
     } else if (prefs.pinned) this.applyPinned();
     else this.native?.unpin(true);
     this.push("wm:changed", this.status());
+    for (const fn of this.layoutHeard) fn();
+  }
+
+  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed). */
+  onLayout(fn: () => void): void {
+    this.layoutHeard.push(fn);
+  }
+
+  /** Hidden, or undocked: the tasks' border and bubbles are put away too (border.ts). */
+  away(): boolean {
+    const { hidden, pinned } = this.o.prefs.get();
+    return hidden || !pinned;
   }
 
   private applyPinned(): void {
