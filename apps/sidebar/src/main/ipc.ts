@@ -43,8 +43,10 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screen
     box.show(show);
   });
   obey("task:replay", (spans: unknown, color: unknown) => {
-    const near = isSpans(spans) && typeof color === "string" ? shots.around(spans).near : [];
-    border.replay(near, typeof color === "string" ? color : "");
+    const want = isSpans(spans) && typeof color === "string" ? spans : null;
+    void (want ? shots.around(want) : Promise.resolve({ near: [] })).then(({ near }) => {
+      border.replay(near, typeof color === "string" ? color : "");
+    });
   });
 }
 

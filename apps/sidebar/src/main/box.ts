@@ -34,7 +34,7 @@ export class PedalBox {
       display: () => Display;
       answer: (a: BoxAnswer) => void;
       /** A task's preview, for the picker: its shots and windows over its stretches. */
-      preview: (spans: Span[]) => BoxPreview;
+      preview: (spans: Span[]) => Promise<BoxPreview>;
       /** The box opened (true) or closed: its moments don't count (no shots, no time). */
       held: (on: boolean) => void;
       /** Give the keyboard back to the app you were in. */

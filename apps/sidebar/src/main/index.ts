@@ -137,6 +137,13 @@ function startAttention(changed: () => void): { shots: Screenshots; history: Win
     history?.hold(on);
     shots.hold(on);
   });
+  const away = (on: boolean) => () => {
+    holds.set("away", on);
+  };
+  powerMonitor.on("lock-screen", away(true));
+  powerMonitor.on("suspend", away(true));
+  powerMonitor.on("unlock-screen", away(false));
+  powerMonitor.on("resume", away(false));
   return { shots, history, holds };
 }
 
@@ -176,9 +183,9 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
     answer: (a) => {
       sidebar.push("box:answer", a);
     },
-    preview: (spans) => {
+    preview: async (spans) => {
       const front = history?.tops([spans])[0];
-      return { ...shots.around(spans), windows: front?.windows ?? [], ms: front?.ms ?? 0 };
+      return { ...(await shots.around(spans)), windows: front?.windows ?? [], ms: front?.ms ?? 0 };
     },
     held: (on) => {
       holds.set("box", on);

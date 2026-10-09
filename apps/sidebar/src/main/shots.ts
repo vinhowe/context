@@ -10,7 +10,8 @@
 // would start while the last of its kind is still being taken is skipped. A day's shots are in a
 // folder of their own, named by time.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Span } from "$shared/attention";
 import type { NearShot } from "$shared/ipc";
@@ -57,7 +58,11 @@ export function nearPointer(p: Pointer): [number, number, number, number] {
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const dayOf = (d: Date): string => `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const dataUrl = (file: string): string => `data:image/jpeg;base64,${readFileSync(file).toString("base64")}`;
+/** A shot as a data URL, read without holding main up (a replay reads up to 40 of them). */
+const dataUrl = async (file: string): Promise<string> =>
+  `data:image/jpeg;base64,${(await readFile(file)).toString("base64")}`;
+const listed = async (folder: string): Promise<string[]> =>
+  (await readdir(folder).catch(() => [])).map((f) => join(folder, f));
 const atOf = (file: string): number => Number(basename(file).split(/[-.]/)[0]);
 
 const run = (cmd: string, args: string[]): Promise<boolean> =>
@@ -150,14 +155,11 @@ export class Screenshots {
 
   /** The shots over `spans` (and their edges), oldest first: the near ones (with where they were
    *  on the screen), at most `most` of them spread evenly, and the last whole one. */
-  around(spans: readonly Span[], most = 40): { near: NearShot[]; last: string | null } {
+  async around(spans: readonly Span[], most = 40): Promise<{ near: NearShot[]; last: string | null }> {
     const inside = (t: number) => spans.some((s) => t >= s.from - EDGE_MS && t <= s.to + EDGE_MS);
     const days = new Set(spans.flatMap((s) => [dayOf(new Date(s.from)), dayOf(new Date(s.to))]));
-    const shots = [...days]
-      .flatMap((d) => {
-        const folder = join(this.dir, d);
-        return existsSync(folder) ? readdirSync(folder).map((f) => join(folder, f)) : [];
-      })
+    const shots = (await Promise.all([...days].map((d) => listed(join(this.dir, d)))))
+      .flat()
       .filter((f) => inside(atOf(f)))
       .sort((a, b) => atOf(a) - atOf(b));
     const near = shots.flatMap((f) => {
@@ -168,8 +170,8 @@ export class Screenshots {
     const picked = near.filter((_, i) => Math.floor(i % step) === 0).slice(0, most);
     const last = shots.filter((f) => !f.includes("-near")).at(-1);
     return {
-      near: picked.map(({ file, ...at }) => ({ src: dataUrl(file), ...at })),
-      last: last ? dataUrl(last) : null,
+      near: await Promise.all(picked.map(async ({ file, ...at }) => ({ src: await dataUrl(file), ...at }))),
+      last: last ? await dataUrl(last) : null,
     };
   }
 
