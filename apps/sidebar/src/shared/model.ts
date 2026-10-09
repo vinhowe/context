@@ -15,6 +15,7 @@ import { focus, unfocus, type Visit } from "./visits";
 
 export type * from "./events";
 export type { Visit } from "./visits";
+export { bodyOf, titleOf, withTitle } from "./titles";
 
 interface Filing {
   thread: Id;
@@ -280,32 +281,6 @@ function staleAfter(m: Model, ev: Ev): readonly string[] | "all" {
 
 export function isThread(e: Entry): boolean {
   return e.members.size > 0 || e.state !== "none" || e.focusedAt !== undefined;
-}
-
-/** First non-empty line, minus markdown heading marks. */
-export function titleOf(e: Entry | undefined): string {
-  if (!e) return "";
-  const line = e.text.split("\n").find((l) => l.trim() !== "") ?? "";
-  return line.replace(/^#+\s*/, "").trim() || "Untitled";
-}
-
-/** Everything after the title line. */
-export function bodyOf(e: Entry | undefined): string {
-  if (!e) return "";
-  const lines = e.text.split("\n");
-  const i = lines.findIndex((l) => l.trim() !== "");
-  return i < 0
-    ? ""
-    : lines
-        .slice(i + 1)
-        .join("\n")
-        .trim();
-}
-
-/** Replace the title line, keeping the body. */
-export function withTitle(e: Entry, title: string): string {
-  const body = bodyOf(e);
-  return body ? `${title}\n\n${body}` : title;
 }
 
 /** Current stance of an entry as filed in a thread (latest reading, else as felt). */
