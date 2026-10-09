@@ -34,7 +34,7 @@ input::placeholder{color:var(--muted)}
 .d{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;opacity:.85}
 #win{padding:5px 12px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
 text-overflow:ellipsis}
-#win:empty{display:none}
+#win{min-height:17px;transition:opacity .12s}#win.stale{opacity:.45}
 #card{transition:opacity .25s ease}#card.rest{opacity:.35}
 `;
 
@@ -65,9 +65,9 @@ const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
 function choose(it){if(it&&it.create)box.create(it.create);else if(it)box.pick(it.id);else box.answer(naming()?$("in").value.trim()||null:null)}
 /** The chosen task's replay and windows: only when the choice changes, once typing pauses. */
 function preview(){const it=shown[sel]&&!shown[sel].create?shown[sel]:null;if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
-rpStop();$("win").textContent="";behind=false;wake();if(!it)return;previewTimer=setTimeout(()=>load(it),120)}
+rpStop();behind=false;wake();if(!it){$("win").textContent="";return}$("win").classList.add("stale");previewTimer=setTimeout(()=>load(it),120)}
 function load(it){const n=++asked;
-box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;
+box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;$("win").classList.remove("stale");
 $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
 ||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color);behind=passesBehind();wake()})}
 /** The tasks like what's typed: the closest first (one called just that, then the rest that have
