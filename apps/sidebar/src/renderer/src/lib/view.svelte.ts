@@ -90,7 +90,11 @@ class View {
   parents = $derived.by(() => {
     track(store.rev);
     const c = this.current;
-    return c ? [...c.filings.keys()].map((id) => ({ id, title: titleOf(store.model.get(id)) })) : [];
+    return c
+      ? [...c.filings.keys()]
+          .filter((id) => store.model.get(id)?.deleted !== true)
+          .map((id) => ({ id, title: titleOf(store.model.get(id)) }))
+      : [];
   });
   /** The day it is (days start at 4am). From the clock, so Today rolls over by itself. */
   today = $derived(dayOf(ui.now));

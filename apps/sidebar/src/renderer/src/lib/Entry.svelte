@@ -107,7 +107,7 @@
     track(rev);
     if (threadRow) return [];
     return [...entry.filings.keys()]
-      .filter((t) => t !== context)
+      .filter((t) => t !== context && store.model.get(t)?.deleted !== true) // (an undone thread is deleted)
       .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
   /** Pinned in the thread it's shown under (with none, at the top: overall): until when, in
