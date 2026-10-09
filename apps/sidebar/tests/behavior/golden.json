@@ -8,7 +8,9 @@
   "selected": [
    "e9"
   ],
-  "calls": [],
+  "calls": [
+   "inPrivate false"
+  ],
   "dom": "974f54e524d2"
  },
  {
@@ -5739,8 +5741,6 @@
   ],
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
-   "replayTask {\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}],\"color\":\"#138282\"}",
-   "replayTask {\"spans\":null,\"color\":\"\"}",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088690540}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
   "dom": "bf6eb4b1ba04"
@@ -5792,5 +5792,107 @@
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088691500}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
   "dom": "2b22f029ebc2"
+ },
+ {
+  "i": 455,
+  "label": "into Home, :private: it says so in the header, and nothing of the screen is kept",
+  "scroll": "0",
+  "text": "Home\nprivate\n4\nfirst note again\nWork\nBlog renamed\nJob apps\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\nfirst note again\n2\nnow\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nNORMAL\nPrivate: out of sight from everywhere else, and no screenshots while you're in it (\nu\nto undo)\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id25>"
+  ],
+  "calls": [
+   "append [{\"type\":\"private\",\"data\":{\"thread\":\"home\",\"on\":true}}]",
+   "inPrivate true",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088692180}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "8638c2193755"
+ },
+ {
+  "i": 456,
+  "label": "q: Today without Home, nor what's in it in the log",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n17 threads, 4 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "e7"
+  ],
+  "calls": [
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
+   "inPrivate false",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088692440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "8c81faacd56a"
+ },
+ {
+  "i": 457,
+  "label": "gt: the threads without Home",
+  "scroll": "0",
+  "text": "Threads\n17 threads, 4 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nRecent\nWork\n2\n22h\nReading\n1\n22h\nOld hobby\n1\n22h\nBy area\nWork\n2\n22h\nReading\n1\n22h\nOld hobby\n1\n22h\n9 quiet threads\nNo thread\nSAT, OCT 3\n07:20\n\ncap loose note two, with a link\n\nedited\n09:00\n\ndrafteditrootless entry\n\nthe whole point of all this\n\nTODAY\n08:16\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id19>"
+  ],
+  "calls": [],
+  "dom": "7b9472817c58"
+ },
+ {
+  "i": 458,
+  "label": "q; Space, hom: not found",
+  "scroll": "0,0",
+  "text": "Today, Sat Dec 12\n17 threads, 4 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nFIND\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?\nNew thread “hom”",
+  "focus": "input \"Switch to thread…\"",
+  "input": "hom",
+  "selected": [
+   "e7"
+  ],
+  "calls": [],
+  "dom": "97a7099ecdb3"
+ },
+ {
+  "i": 459,
+  "label": "its whole name: there it is",
+  "scroll": "0,0",
+  "text": "Today, Sat Dec 12\n17 threads, 4 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nFIND\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?\nHome\n5\nnow",
+  "focus": "input \"Switch to thread…\"",
+  "input": "home",
+  "selected": [
+   "e7"
+  ],
+  "calls": [],
+  "dom": "62fb141acf0e"
+ },
+ {
+  "i": 460,
+  "label": "↵: in it, everything as before",
+  "scroll": "0",
+  "text": "Home\nprivate\n4\nfirst note again\nWork\nBlog renamed\nJob apps\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\nfirst note again\n2\nnow\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id25>"
+  ],
+  "calls": [
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
+   "inPrivate true",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088693660}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "055c9cd18a39"
+ },
+ {
+  "i": 461,
+  "label": ":private again: not private any more",
+  "scroll": "0",
+  "text": "Home\n4\nfirst note again\nWork\nBlog renamed\nJob apps\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\nfirst note again\n2\nnow\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nNORMAL\nNot private any more\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id25>"
+  ],
+  "calls": [
+   "append [{\"type\":\"private\",\"data\":{\"thread\":\"home\",\"on\":false}}]",
+   "inPrivate false",
+   "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088694040}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "494e5123287a"
  }
 ]

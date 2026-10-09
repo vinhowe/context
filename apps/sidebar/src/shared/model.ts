@@ -9,6 +9,7 @@
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome, Stance } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
+import { Privacy, PRIVACY_APPLY } from "./privacy";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { focus, unfocus, type Visit } from "./visits";
@@ -63,6 +64,7 @@ const LISTLESS = new Set<string>([
   "task",
   "back",
   "drop",
+  "private",
 ]);
 
 /** How each fact changes the picture. */
@@ -146,6 +148,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...PLAN_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
+  ...PRIVACY_APPLY,
 };
 
 export class Model {
@@ -164,6 +167,8 @@ export class Model {
   readonly pins = new Pins();
   /** The pedals' tasks, and which are under way (tasks.ts). */
   readonly tasks = new Tasks();
+  /** Which threads are private (privacy.ts). */
+  readonly privacy = new Privacy();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

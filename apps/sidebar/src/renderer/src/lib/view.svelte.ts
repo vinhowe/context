@@ -55,6 +55,18 @@ class View {
     const e = this.over ? undefined : store.model.get(this.id);
     return e && !e.deleted ? e : undefined;
   });
+  /** Everything private (privacy.ts), and whether you're in it: then nothing's out of sight. */
+  private privateScope = $derived.by(() => {
+    track(store.rev);
+    return store.model.privacy.scope(store.model);
+  });
+  secret = $derived(!!this.current && this.privateScope.has(this.current.id));
+  /** What's out of sight from here: everything private, unless you're in it. */
+  hidden: ReadonlySet<Id> = $derived(this.secret ? new Set<Id>() : this.privateScope);
+  /** Private threads, for the finder to show to their whole name typed. */
+  hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
+  /** The model as the outline sees it: what's out of sight left out (outline.ts). */
+  seen = $derived({ members: (t: Id) => store.model.members(t), hidden: this.hidden });
   unfiledCount = $derived.by(() => {
     track(store.rev);
     return store.model.unfiled().length;
@@ -63,16 +75,16 @@ class View {
    *  structure). */
   topThreads = $derived.by(() => {
     track(store.rev);
-    return store.model.threads().filter((t) => !resolved(t));
+    return store.model.threads().filter((t) => !resolved(t) && !this.hidden.has(t.id));
   });
   /** What ⌥Tab walks: the threads last looked at (viewed.svelte.ts). */
   stack = $derived.by(() => {
     track(store.rev);
-    return viewedStack(store.model);
+    return viewedStack(store.model).filter((t) => !this.hidden.has(t.id));
   });
   threads = $derived.by(() => {
     track(store.rev);
-    const all = store.model.threads();
+    const all = store.model.threads().filter((t) => !this.hidden.has(t.id));
     return [...all.filter((t) => !resolved(t)), ...all.filter(resolved)];
   });
   body = $derived.by(() => {

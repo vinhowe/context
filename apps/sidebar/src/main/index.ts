@@ -15,6 +15,7 @@ import { WindowHistory } from "./attention.js";
 import { Screenshots, type Pointer } from "./shots.js";
 import { TaskBorder } from "./border.js";
 import { PedalBox } from "./box.js";
+import { Holds } from "./holds.js";
 import { pedalPresses } from "./pedals.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
@@ -125,13 +126,17 @@ function pointerNow(): Pointer {
 
 /** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
  *  the window history. */
-function startAttention(changed: () => void): { shots: Screenshots; history: WindowHistory | null } {
+function startAttention(changed: () => void): { shots: Screenshots; history: WindowHistory | null; holds: Holds } {
   const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
   const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow);
   const front = native?.frontWindow.bind(native);
   const history = front ? new WindowHistory(join(data, "attention", "windows"), front, changed) : null;
   history?.start();
-  return { shots, history };
+  const holds = new Holds((on) => {
+    history?.hold(on);
+    shots.hold(on);
+  });
+  return { shots, history, holds };
 }
 
 const PEDAL_USE: Record<PedalAct, Feature> = {
@@ -158,7 +163,7 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
     away: () => sidebar.away(),
     ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
   });
-  const { shots, history } = startAttention(() => {
+  const { shots, history, holds } = startAttention(() => {
     border.flash();
   });
   const box = new PedalBox({
@@ -172,13 +177,12 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
       return { ...shots.around(spans), windows: front?.windows ?? [], ms: front?.ms ?? 0 };
     },
     held: (on) => {
-      history?.hold(on);
-      shots.hold(on);
+      holds.set("box", on);
     },
     yieldKey: () => native?.yieldKey(),
   });
   registerTaskIpc(border, box, shots);
-  registerAttentionIpc(history);
+  registerAttentionIpc(history, holds);
   sidebar.onLayout(border.relayout.bind(border));
   const presses = (via?: string) =>
     pedalPresses(

@@ -25,6 +25,10 @@
   // The tasks, at the bottom of the screen (taskstrip.svelte.ts).
   showTasks();
   labelTasks();
+  // In a private thread, nothing of the screen is kept (main/holds.ts).
+  $effect(() => {
+    window.sidebar.inPrivate(view.secret);
+  });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);

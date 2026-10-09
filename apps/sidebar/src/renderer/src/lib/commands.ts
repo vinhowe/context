@@ -10,6 +10,7 @@ import { openSwitcher } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { flash, setLayout, ui } from "./ui.svelte";
+import { store } from "./store.svelte";
 import { used } from "./usage";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
 
@@ -85,6 +86,17 @@ async function rename(thread: Entry, arg: string): Promise<void> {
   if (arg) await act.editText(thread.id, withTitle(thread, arg));
 }
 
+/** :private: the thread on screen private, or (if it is) not any more. */
+async function togglePrivate(thread: Entry): Promise<void> {
+  const on = !store.model.privacy.has(thread.id);
+  await act.setPrivate(thread.id, on);
+  flash(
+    on
+      ? "Private: out of sight from everywhere else, and no screenshots while you're in it ([[u]] to undo)"
+      : "Not private any more",
+  );
+}
+
 /** A resolve-style change to the thread on screen, then a word about it. */
 const mark = (change: (id: string) => Promise<unknown>, done: string) =>
   onCurrent(async (thread) => {
@@ -116,6 +128,7 @@ const COMMANDS: Command[] = [
   { f: "threads.view", names: ["threads", "unfiled"], run: () => void (view.over = "threads") },
   { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
+  { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
   { f: "thread.open", names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },
   { f: "thread.finish", names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
   { f: "thread.let-go", names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },

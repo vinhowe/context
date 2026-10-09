@@ -90,6 +90,11 @@ export async function splitOff(
   return id;
 }
 
+/** A thread private, or not any more (privacy.ts). Undoable. */
+export function setPrivate(thread: Id, on: boolean): Promise<string[]> {
+  return perform(on ? "private" : "not private", [{ type: "private", data: { thread, on } }]);
+}
+
 export function restance(entry: Id, thread: Id, stance: Stance | null): Promise<string[]> {
   return perform("stance", [{ type: "restance", data: { entry, thread, stance } }]);
 }

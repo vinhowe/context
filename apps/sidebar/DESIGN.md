@@ -257,6 +257,19 @@ The original brief asked for:
 - Facts: `pin {entry, thread, until}`, `unpin {entry, thread}` (`thread` null: overall), latest
   wins (`src/shared/pins.ts`).
 
+### Private threads
+
+- **`:private` puts a thread out of sight from everywhere but itself** (`private {thread, on}`,
+  `shared/privacy.ts`): it, everything filed in it, and the threads inside it, and theirs. They
+  leave Today (the day and its log), the threads view, filters, the ⌥Tab stack and other
+  threads' logs; the finder shows it only to its whole name typed, with nothing hinting it's
+  there. An entry also filed somewhere public is private all the same: private wins.
+- **In it, everything shows**, with "private" in the header (no hidden state), and while you're
+  there nothing of the screen is kept: no task screenshots, no window history, time that doesn't
+  count, as with the pedal box open (`main/holds.ts`). The sidebar itself is never in any
+  screenshot or screen share (content protection), private or not.
+- **A change, not navigation:** undo puts it back; `:private` again ends it.
+
 ### No hidden state
 
 The user's principle, applied repeatedly:

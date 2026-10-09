@@ -83,6 +83,11 @@ export interface EventData {
   name: { task: Id; entry: Id };
   /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */
   drop: { task: Id };
+
+  // ---- privacy (privacy.ts)
+
+  /** A thread said to be private (or not any more): out of sight from everywhere but itself. */
+  private: { thread: Id; on: boolean };
 }
 
 export type DayOutcome = "done" | "skipped";

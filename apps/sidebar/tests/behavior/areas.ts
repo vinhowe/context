@@ -245,3 +245,21 @@ S("u: undone, the entry back in Home", k("u"));
 S("-: back in Home; V k: a run of two, the mode line says VISUAL", k("-"), k("G"), k("V"), k("k"));
 S("S: both split off together, named by the first, and in", k("S"));
 S("-, V, Esc: the run let go", k("-"), k("V"), k("Escape"));
+
+// ---- Private threads: out of sight from everywhere but themselves, and nothing of the screen
+// kept while you're in one.
+S(
+  "into Home, :private: it says so in the header, and nothing of the screen is kept",
+  k("Space"),
+  t("home"),
+  k("Enter"),
+  k(":"),
+  t("private"),
+  k("Enter"),
+);
+S("q: Today without Home, nor what's in it in the log", k("q"));
+S("gt: the threads without Home", k("g", "t"));
+S("q; Space, hom: not found", k("q"), k("Space"), t("hom"));
+S("its whole name: there it is", t("e"));
+S("↵: in it, everything as before", k("Enter"));
+S(":private again: not private any more", k(":"), t("private"), k("Enter"));

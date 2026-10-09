@@ -42,16 +42,16 @@
   function withCreate(out: Row[], q: string): Row[] {
     // A sub-thread is usually new: offer creating it first, existing threads after.
     if (picker.createFirst) return [{ kind: "create", name: q }, ...out];
-    if (picker.createLabel && !exactMatch(q, picker.items, titleOf)) return [...out, { kind: "create", name: q }];
+    const taken = exactMatch(q, [...picker.items, ...(picker.exactOnly ?? [])], titleOf);
+    if (picker.createLabel && !taken) return [...out, { kind: "create", name: q }];
     return out;
   }
 
   const rows = $derived.by((): Row[] => {
     const q = query.trim();
-    const threads: Row[] = (q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items).map((entry) => ({
-      kind: "thread",
-      entry,
-    }));
+    const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
+    const ranked = q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items;
+    const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
     const out = q ? withCreate(threads, q) : threads;
     const none = picker.noThread;
     return none && (!q || fuzzyScore(q, "no thread") > 0) ? [{ kind: "none", count: none.count }, ...out] : out;

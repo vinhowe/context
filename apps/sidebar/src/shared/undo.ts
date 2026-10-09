@@ -89,6 +89,9 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   back: nothing,
   name: nothing,
   drop: nothing,
+  private: ({ data }, { model }) => [
+    { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
+  ],
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []

@@ -22,6 +22,8 @@ export interface Picker {
   marked?: Set<Id>;
   /** A first row for entries in no thread: picking it goes to Today. */
   noThread?: { count: number; choose: () => void };
+  /** Shown only to their whole name typed (private threads, privacy.ts). */
+  exactOnly?: readonly Entry[];
   /** Empty query: like ⌘Tab, start on the thread behind the current one. */
   startBehind?: boolean;
   choose: (id: Id) => Promise<void> | void;
@@ -122,6 +124,7 @@ function goPicker(): Picker {
   const count = view.unfiledCount;
   return {
     items: view.threads,
+    exactOnly: view.hiddenThreads,
     prompt: "Switch to thread…",
     createLabel: newThreadLabel,
     noThread: count && !view.threadsView ? { count, choose: () => (view.over = "threads") } : undefined,

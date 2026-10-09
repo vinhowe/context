@@ -9,6 +9,7 @@ import type { TaskBorder } from "./border.js";
 import type { PedalBox } from "./box.js";
 import type { WindowHistory } from "./attention.js";
 import type { Screenshots } from "./shots.js";
+import type { Holds } from "./holds.js";
 import { isSpans } from "$shared/attention";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
@@ -48,8 +49,11 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screen
 }
 
 /** What was in front during tasks (attention.ts). */
-export function registerAttentionIpc(history: WindowHistory | null): void {
+export function registerAttentionIpc(history: WindowHistory | null, holds: Holds): void {
   answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => ({ windows: [], ms: 0 })));
+  obey("attention:private", (on: unknown) => {
+    holds.set("private", on === true);
+  });
 }
 
 /** Links' titles and icons (links.ts). */

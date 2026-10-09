@@ -35,7 +35,7 @@ class Outline {
   allRows = $derived.by(() => {
     track(store.rev);
     const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
-    const rows = buildRows(store.model, view.current, top, this.expanded);
+    const rows = buildRows(view.seen, view.current, top, this.expanded);
     // At Today, the day's tasks among its log's rows.
     return view.current || view.over ? rows : withTasks(rows, taskMarks(store.model, view.date), this.expanded);
   });
@@ -51,11 +51,11 @@ class Outline {
   found = $derived.by(() => {
     track(store.rev);
     const { applied: a, scope } = this;
-    return a && scope ? matching(store.model, a.filter, scope) : undefined;
+    return a && scope ? matching(store.model, a.filter, scope).filter((f) => !view.hidden.has(f.entry.id)) : undefined;
   });
   /** The rows shown: with a filter, one per filing it shows, as one log (each row in its filing's
    *  thread), with what's open beneath them. */
-  rows = $derived(this.found ? filingRows(store.model, this.found, this.expanded) : this.allRows);
+  rows = $derived(this.found ? filingRows(view.seen, this.found, this.expanded) : this.allRows);
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** Time spent shows among a thread's entries, except while filtered: then it would sit among
@@ -94,7 +94,10 @@ class Outline {
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
-    return i >= 0 ? i : this.rows.length - 1;
+    if (i >= 0) return i;
+    // None yet: the last line, short of Today's task lines (selecting one replays it).
+    const last = this.rows.findLastIndex((r) => !("task" in r) && !("tasks" in r));
+    return last >= 0 ? last : this.rows.length - 1;
   });
   /** The selected line: a row, or By area's quiet line. */
   selLine = $derived(this.rows[this.selIndex]);

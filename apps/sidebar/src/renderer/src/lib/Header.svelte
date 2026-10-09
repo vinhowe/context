@@ -19,6 +19,7 @@
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
 
   const threadCount = $derived(view.topThreads.length);
   const save = (text: string): void => void saveEdit(text);
@@ -34,6 +35,13 @@
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
           >{view.head.outcome === "done" ? "finished" : "let go"}</span
+        >
+      {/if}
+      {#if view.secret}
+        <span
+          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
+          title="Out of sight from everywhere else, and no screenshots while you're here (:private to change)"
+          ><EyeOff class="size-3" />private</span
         >
       {/if}
       {#if view.chip}

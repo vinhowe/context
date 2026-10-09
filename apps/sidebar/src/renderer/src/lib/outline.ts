@@ -159,6 +159,10 @@ const QUIET = `${AREAS}/quiet`;
 /** Today's log's rows are keyed under this (an entry written today can show above as well). */
 const LOG = "log";
 
+/** What rows are made from: the model's threads' entries, and what's out of sight (private
+ *  threads and all within them, seen from outside: privacy.ts), never a row. */
+export type Seen = Pick<Model, "members"> & { hidden?: ReadonlySet<Id> };
+
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
 class Rows {
@@ -168,10 +172,10 @@ class Rows {
   areas: Areas | undefined;
   /** Recent: the threads shown under each thread, rather than at the top. */
   under: ReadonlyMap<Id, readonly Entry[]> | undefined;
-  private readonly model: Model;
+  private readonly model: Seen;
   private readonly open: Set<string>;
 
-  constructor(model: Model, expanded: string[]) {
+  constructor(model: Seen, expanded: string[]) {
     this.model = model;
     this.open = new Set(expanded);
   }
@@ -181,7 +185,7 @@ class Rows {
   }
 
   add(entries: readonly Entry[], depth: number, context: Id | null, path: string): void {
-    for (const e of entries) {
+    for (const e of this.inSight(entries)) {
       const thread = isThread(e);
       const key = `${path}/${e.id}`;
       // Containment can loop; never open a thread inside itself.
@@ -201,6 +205,11 @@ class Rows {
       this.add(nested, depth + 1, e.id, key);
       if (thread && expanded) this.inside(row, nested);
     }
+  }
+
+  /** Less what's out of sight (private, seen from outside). */
+  private inSight(entries: readonly Entry[]): readonly Entry[] {
+    return entries.filter((e) => this.model.hidden?.has(e.id) !== true);
   }
 
   /** Where it sits: Recent's areas, and By area's mirrors. */
@@ -230,7 +239,7 @@ class Rows {
 
 /** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
  *  sections' entries, with the `expanded` folds opened. */
-export function buildRows(model: Model, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
+export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
   if (current) rows.add(model.members(current.id), 0, current.id, current.id);
   else
@@ -256,7 +265,7 @@ export function buildRows(model: Model, current: Entry | undefined, top: TopSect
  *  thread `/entry`: so a row keeps its key when a filter comes or goes), with the `expanded` folds
  *  opened. */
 export function filingRows(
-  model: Model,
+  model: Seen,
   filings: readonly { entry: Entry; thread: Id | null }[],
   expanded: string[],
 ): Line[] {

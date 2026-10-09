@@ -38,6 +38,7 @@ const api = {
   openBox: (show: Commands["box:open"][0]) => tell("box:open", show),
   showTask: (task: Commands["task:shown"][0]) => tell("task:shown", task),
   replayTask: (...args: Commands["task:replay"]) => tell("task:replay", ...args),
+  inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),
   summonDrawn: () => tell("win:summon-drawn"),

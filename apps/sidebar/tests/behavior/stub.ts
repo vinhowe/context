@@ -21,6 +21,10 @@ interface TestHooks {
   newId: () => string;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "load" | "append" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured">;
+  taskApi?: Pick<
+    SidebarApi,
+    "topWindows" | "onPedal" | "onBoxAnswer" | "openBox" | "inPrivate" | "replayTask" | "showTask"
+  >;
 }
 
 declare global {
@@ -138,20 +142,42 @@ function installStoreApi(): void {
   };
 }
 
+/** The pedals, the tasks around the screen, and what's kept of the screen. */
+function installTaskApi(): void {
+  const test = window.__test;
+  test.taskApi = {
+    // The window history: nothing recorded.
+    topWindows: (tasks) => Promise.resolve(tasks.map(() => ({ windows: [], ms: 0 }))),
+    onPedal: test.on("pedal"),
+    onBoxAnswer: test.on("box:answer"),
+    openBox: (show) => {
+      test.record("openBox", show);
+    },
+    inPrivate: (on) => {
+      test.record("inPrivate", on);
+    },
+    replayTask: (spans, color) => {
+      test.record("replayTask", { spans, color });
+    },
+    showTask: (task) => {
+      test.record("showTask", task);
+    },
+  };
+}
+
 function installWindowApi(): void {
   const test = window.__test;
   let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
   const tell = (name: string) => (args: unknown) => {
     test.record(name, args);
   };
-  if (!test.storeApi) throw new Error("installStoreApi runs first");
+  if (!test.storeApi || !test.taskApi) throw new Error("installStoreApi and installTaskApi run first");
   const api: SidebarApi = {
     ...test.storeApi,
+    ...test.taskApi,
     // Pages and icons, as if fetched: one page has a title; nothing has an icon.
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
-    // The window history: nothing recorded.
-    topWindows: (tasks) => Promise.resolve(tasks.map(() => ({ windows: [], ms: 0 }))),
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },
@@ -161,17 +187,6 @@ function installWindowApi(): void {
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
     onWarm: test.on("win:warm"),
-    onPedal: test.on("pedal"),
-    onBoxAnswer: test.on("box:answer"),
-    openBox: (show) => {
-      test.record("openBox", show);
-    },
-    replayTask: (spans, color) => {
-      test.record("replayTask", { spans, color });
-    },
-    showTask: (task) => {
-      test.record("showTask", task);
-    },
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {
       structuredClone(focused);
@@ -204,4 +219,4 @@ function installWindowApi(): void {
 }
 
 /** Installed in this order. */
-export const STUB = [installHooks, seedLog, installStoreApi, installWindowApi];
+export const STUB = [installHooks, seedLog, installStoreApi, installTaskApi, installWindowApi];

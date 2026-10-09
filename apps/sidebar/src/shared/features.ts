@@ -33,6 +33,7 @@ export const AREAS = {
     "thread.go": ":e :edit :t :thread",
     "thread.new": ":new",
     "thread.new-inside": "N, :sub :child",
+    "thread.private": ":private, a thread out of sight from everywhere else (or not any more)",
     "thread.split-off": "S: the selected entry (or a V run) split off into a thread of its own, and in",
     "range.start": "V: a run of entries for S",
     "thread.in": "F, :in",
