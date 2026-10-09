@@ -21,6 +21,7 @@ ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
     for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true; }; \
   launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || launchctl bootstrap gui/\$(id -u) \$PL; \
   : > /tmp/sidebar.log; \
+  touch /tmp/note-sidebar-restarting; \
   launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar; \
   for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1; \
   node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1; \

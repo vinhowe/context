@@ -27,6 +27,7 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import { dockUp } from "./dock.js";
+import { restarted, restarting } from "./restart.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
@@ -304,17 +305,18 @@ function start(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  restarted();
   void app.whenReady().then(start);
   app.on("will-quit", () => {
     usage?.flush();
     globalShortcut.unregisterAll();
-    native?.unpin(true); // give windows back their space
+    native?.unpin(!restarting()); // give windows back their space
   });
   // launchctl kickstart -k / kill: still give the space back before going.
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     process.on(sig, () => {
       usage?.flush();
-      native?.unpin(true);
+      native?.unpin(!restarting());
       app.exit(0);
     });
   }
