@@ -1659,7 +1659,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "ae98b47151c2"
+  "dom": "932f8a3f714c"
  },
  {
   "i": 132,
@@ -1671,7 +1671,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "5490132cb825"
+  "dom": "6816f52780f6"
  },
  {
   "i": 133,
@@ -1683,7 +1683,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "908296fb59bd"
+  "dom": "637b6fabb2fe"
  },
  {
   "i": 134,
@@ -1695,7 +1695,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "908296fb59bd"
+  "dom": "637b6fabb2fe"
  },
  {
   "i": 135,
@@ -1707,7 +1707,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "7418495928a6"
+  "dom": "1ab04d9f5cd6"
  },
  {
   "i": 136,
@@ -1719,7 +1719,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "7418495928a6"
+  "dom": "1ab04d9f5cd6"
  },
  {
   "i": 137,
@@ -1731,7 +1731,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "7418495928a6"
+  "dom": "1ab04d9f5cd6"
  },
  {
   "i": 138,
@@ -1743,7 +1743,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "7418495928a6"
+  "dom": "1ab04d9f5cd6"
  },
  {
   "i": 139,
@@ -1755,7 +1755,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "5490132cb825"
+  "dom": "6816f52780f6"
  },
  {
   "i": 140,
@@ -2155,7 +2155,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "1d504968e56a"
+  "dom": "c5c7f0c15953"
  },
  {
   "i": 176,
@@ -2169,7 +2169,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"drafteditrootless entry\"}}]"
   ],
-  "dom": "cbab2574b94d"
+  "dom": "ed280db0fbaf"
  },
  {
   "i": 177,
@@ -2181,7 +2181,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "008ae706cf19"
+  "dom": "c28b5981bd08"
  },
  {
   "i": 178,
@@ -2193,7 +2193,7 @@
    "<id7>"
   ],
   "calls": [],
-  "dom": "2c109177a738"
+  "dom": "176758c10617"
  },
  {
   "i": 179,
@@ -2205,7 +2205,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "690496e120d5"
+  "dom": "b0f35ca840e2"
  },
  {
   "i": 180,
@@ -2219,7 +2219,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e7\",\"text\":\"cap loose note two, with a [link](https://example.com)\"}}]"
   ],
-  "dom": "8799d0929c23"
+  "dom": "d9514ef6ce5a"
  },
  {
   "i": 181,
@@ -2231,7 +2231,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "865df9766328"
+  "dom": "57742d52d873"
  },
  {
   "i": 182,
@@ -2301,7 +2301,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "5b00c0dcfd27"
+  "dom": "f8759ebde69a"
  },
  {
   "i": 188,
@@ -2363,7 +2363,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "5b00c0dcfd27"
+  "dom": "f8759ebde69a"
  },
  {
   "i": 194,
@@ -2376,7 +2376,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "808d372813c3"
+  "dom": "0ab95c08c496"
  },
  {
   "i": 195,
@@ -2390,7 +2390,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "106bb9a8a924"
+  "dom": "2ad7d8381cc9"
  },
  {
   "i": 196,
@@ -2404,7 +2404,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "8a8978e703ab"
+  "dom": "8317338a0710"
  },
  {
   "i": 197,
@@ -2417,7 +2417,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "80b5f953a6cd"
+  "dom": "6cdeb217ed99"
  },
  {
   "i": 198,
@@ -2429,7 +2429,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "8a8978e703ab"
+  "dom": "8317338a0710"
  },
  {
   "i": 199,
@@ -2443,7 +2443,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "64097bcdf55f"
+  "dom": "f41918e90a76"
  },
  {
   "i": 200,
@@ -2457,7 +2457,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "4e4b00931560"
+  "dom": "f6db27d21b97"
  },
  {
   "i": 201,
@@ -2471,7 +2471,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "cc752cf2096b"
+  "dom": "1b95fadb1712"
  },
  {
   "i": 202,
@@ -2484,7 +2484,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "636576807a40"
+  "dom": "3dc043c7f2cb"
  },
  {
   "i": 203,
@@ -2498,7 +2498,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"jobs\"}},{\"type\":\"uncommit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "812ac5777af1"
+  "dom": "94577728e34b"
  },
  {
   "i": 204,
@@ -2511,7 +2511,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "e20acf6355ee"
+  "dom": "b3279bd68079"
  },
  {
   "i": 205,
@@ -2535,7 +2535,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "713e0303cc76"
+  "dom": "3ad8f3a4adab"
  },
  {
   "i": 207,
@@ -2547,7 +2547,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "8fd5573229ae"
+  "dom": "c6509a03fc94"
  },
  {
   "i": 208,
@@ -2559,7 +2559,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "b5fe141ab49d"
+  "dom": "9adc641ba41a"
  },
  {
   "i": 209,
@@ -2571,7 +2571,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "2c771a8b6e74"
+  "dom": "4a4effe5ab52"
  },
  {
   "i": 210,
@@ -2585,7 +2585,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"skipped\"}}]"
   ],
-  "dom": "ed404ea675d5"
+  "dom": "aa3fe62a720b"
  },
  {
   "i": 211,
@@ -2599,7 +2599,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "f167bb2144bd"
+  "dom": "8988c3959de0"
  },
  {
   "i": 212,
@@ -2613,7 +2613,7 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "f4bb7879dff2"
+  "dom": "7390e6c26eb3"
  },
  {
   "i": 213,
@@ -2627,7 +2627,7 @@
   "calls": [
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "db285a6313eb"
+  "dom": "41f7aa41b1c5"
  },
  {
   "i": 214,
@@ -2641,7 +2641,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "44af930f1535"
+  "dom": "7beb50e4c7ee"
  },
  {
   "i": 215,
@@ -2655,7 +2655,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "3b97ba656884"
+  "dom": "f94ddd7a967f"
  },
  {
   "i": 216,
@@ -2669,7 +2669,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id8>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id8>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "60bbb7ae812a"
+  "dom": "eb197bb21f02"
  },
  {
   "i": 217,
@@ -2971,7 +2971,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "cd01c85f4d65"
+  "dom": "64c1e60b9eb4"
  },
  {
   "i": 240,
@@ -2985,7 +2985,7 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-04\"}}]"
   ],
-  "dom": "6184946e5a8d"
+  "dom": "7a232e80b92d"
  },
  {
   "i": 241,
@@ -2999,7 +2999,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-04\"}}]"
   ],
-  "dom": "ae70bb2afe38"
+  "dom": "d0088dd8c703"
  },
  {
   "i": 242,
@@ -5077,7 +5077,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "aad1b9c208eb"
+  "dom": "0b817a399e4c"
  },
  {
   "i": 403,
@@ -5089,7 +5089,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "343004afb0f0"
+  "dom": "f7d0abaeffef"
  },
  {
   "i": 404,
@@ -5275,7 +5275,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "cd075324342d"
+  "dom": "b9dbded2deec"
  },
  {
   "i": 419,
@@ -5287,7 +5287,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "bded5bc70047"
+  "dom": "8ec9ae0fc08e"
  },
  {
   "i": 420,
@@ -5299,7 +5299,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "c0b458c0f2c6"
+  "dom": "fbfaf3bdd62e"
  },
  {
   "i": 421,
@@ -5659,7 +5659,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088688440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "c80c5d410cef"
+  "dom": "5a6cf013d27f"
  },
  {
   "i": 446,
@@ -5671,7 +5671,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "14a26ef27809"
+  "dom": "639a4592d0d1"
  },
  {
   "i": 447,
@@ -5683,7 +5683,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "175d3dc8a2e2"
+  "dom": "dc569aea57d8"
  },
  {
   "i": 448,
@@ -5697,7 +5697,7 @@
   "calls": [
    "replayTask {\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}],\"color\":\"#138282\"}"
   ],
-  "dom": "9883eff50d64"
+  "dom": "21c1c2a389e1"
  },
  {
   "i": 449,
@@ -5711,7 +5711,7 @@
   "calls": [
    "replayTask {\"spans\":null,\"color\":\"\"}"
   ],
-  "dom": "88bd990cce96"
+  "dom": "3a30b9ceb296"
  },
  {
   "i": 450,
@@ -5745,7 +5745,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088690540}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "065c4f14cbfc"
+  "dom": "aeb7ed247180"
  },
  {
   "i": 452,
@@ -5825,7 +5825,7 @@
    "inPrivate false",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088692440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "d15335ac6876"
+  "dom": "4b4de2ad026d"
  },
  {
   "i": 457,
@@ -5850,7 +5850,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "8d32c01e247a"
+  "dom": "8cdfbbd68674"
  },
  {
   "i": 459,
@@ -5863,7 +5863,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "78f951589ffb"
+  "dom": "797765558cf1"
  },
  {
   "i": 460,
@@ -5901,7 +5901,7 @@
   "i": 462,
   "label": "q: Suggested has five threads active lately, then a line for the rest; a click on it shows five more",
   "scroll": "0",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\n5 more active lately, of 11\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\n5 more active lately, of 11\nfewer\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "more"
@@ -5910,30 +5910,54 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088694300}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "f6490408384a"
+  "dom": "098e8b0f425b"
  },
  {
   "i": 463,
   "label": "↵ on it: five more again",
   "scroll": "24",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\nNewthing\nlately\n1\n10w\nRecipes\nlately\n2\n10w\nBrand new\nlately\n1\n10w\nReceipts\nlately\n1\n10w\nCooking\nlately\n0\n10w\n5 more active lately, of 6\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\nNewthing\nlately\n1\n10w\nRecipes\nlately\n2\n10w\nBrand new\nlately\n1\n10w\nReceipts\nlately\n1\n10w\nCooking\nlately\n0\n10w\n5 more active lately, of 6\nfewer\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "more"
   ],
   "calls": [],
-  "dom": "b5050913c7c5"
+  "dom": "471c10a66303"
  },
  {
   "i": 464,
   "label": "k, then j back onto it, l: five more",
   "scroll": "144",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\nNewthing\nlately\n1\n10w\nRecipes\nlately\n2\n10w\nBrand new\nlately\n1\n10w\nReceipts\nlately\n1\n10w\nCooking\nlately\n0\n10w\nLetters\nlately\n0\n10w\nEgg\nlately\n1\n13w\nChicken\nlately\n1\n13w\nTaxes\nlately\n1\n13w\nGarden\nlately\n0\n13w\n1 more active lately\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\nErrands\nlately\n0\n22h\nkid\nlately\n1\n10w\n\nasked about the lease\n\nBlog renamed\nlately\n10\n10w\npin\nlately\n0\n10w\nGroceries\nlately\n13\n10w\nNewthing\nlately\n1\n10w\nRecipes\nlately\n2\n10w\nBrand new\nlately\n1\n10w\nReceipts\nlately\n1\n10w\nCooking\nlately\n0\n10w\nLetters\nlately\n0\n10w\nEgg\nlately\n1\n13w\nChicken\nlately\n1\n13w\nTaxes\nlately\n1\n13w\nGarden\nlately\n0\n13w\n1 more active lately\nfewer\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "more"
   ],
   "calls": [],
-  "dom": "38f29b053ef2"
+  "dom": "3184b5881ae9"
+ },
+ {
+  "i": 465,
+  "label": "h on it: back to five",
+  "scroll": "144",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\n5 more active lately, of 16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "more"
+  ],
+  "calls": [],
+  "dom": "5de5fe6fd4b0"
+ },
+ {
+  "i": 466,
+  "label": "l twice, zM: back to five again",
+  "scroll": "144",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\n5 more active lately, of 16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "more"
+  ],
+  "calls": [],
+  "dom": "8de30ffc8326"
  }
 ]

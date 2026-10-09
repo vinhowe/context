@@ -21,7 +21,7 @@
   } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
-  import { keepShown, outline, setOpen, showMore } from "./selection.svelte";
+  import { keepShown, outline, setOpen, showFewer, showMore } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
@@ -165,7 +165,9 @@
           outline.selectedKey = line.key;
           focusRoot();
         }}
+        expanded={line.expanded}
         onmore={showMore}
+        onfewer={showFewer}
       />
     </div>
   {:else if "tasks" in line || "task" in line}

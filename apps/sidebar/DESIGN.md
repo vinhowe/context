@@ -204,7 +204,8 @@ The original brief asked for:
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
   commitments), the *Plan*, *Also* (threads that got real time without being planned),
   *Suggested* (things put off until a day that has come, then the five threads most recently
-  active, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click,
+  active, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click, and back to
+  five with `h`, `zM` or its "fewer" (each day starts again at five),
   so choosing what to plan doesn't need the threads view; `lately.ts`), pins due, then the
   day's log.
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?}`,

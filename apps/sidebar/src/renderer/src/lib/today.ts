@@ -21,6 +21,7 @@ import {
 import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
+import { LATELY_STEP } from "./lately";
 import { pinSection } from "./pinview";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
@@ -47,8 +48,10 @@ export interface DayParts {
   also: Also[];
   suggested: Suggested[];
   pins: Pin[];
-  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts). */
+  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts), and whether
+   *  more than the first five are shown. */
   more: number;
+  expanded: boolean;
 }
 
 /** Of `recent` (the threads, most recently active first), those to suggest for the day: not
@@ -84,7 +87,8 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const active = kind === "past" ? [] : lately(m, day, recent, taken);
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
-  return { carried, plan, also, suggested, pins, more: Math.max(0, active.length - shown) };
+  const more = Math.max(0, active.length - shown);
+  return { carried, plan, also, suggested, pins, more, expanded: shown > LATELY_STEP && active.length > LATELY_STEP };
 }
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>

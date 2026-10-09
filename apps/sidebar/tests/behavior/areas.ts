@@ -272,3 +272,5 @@ S(
 );
 S("↵ on it: five more again", k("Enter"));
 S("k, then j back onto it, l: five more", k("k"), k("j"), k("l"));
+S("h on it: back to five", k("h"));
+S("l twice, zM: back to five again", k("l"), k("l"), k("z", "M"));
