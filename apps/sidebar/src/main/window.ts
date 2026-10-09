@@ -1,6 +1,6 @@
 // The sidebar window: where it sits, whether it's pinned, hidden, or out of the way of another
 // app's fullscreen Space, and handing the keyboard over and back.
-import { BrowserWindow, nativeTheme, systemPreferences, type Rectangle } from "electron";
+import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle } from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
@@ -27,6 +27,12 @@ export interface WindowOptions {
   /** While true, losing focus doesn't put a floating sidebar away (⌥Tab is showing). */
   holdOpen: () => boolean;
 }
+
+/** The app is quitting: then the sidebar's window may close. */
+let quitting = false;
+app.on("before-quit", () => {
+  quitting = true;
+});
 
 export class SidebarWindow {
   readonly win: BrowserWindow;
@@ -108,6 +114,11 @@ export class SidebarWindow {
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
     watchRenderer(w.webContents);
+    // ⌘W (the default menu's Close Window) would destroy it for good: it's part of the screen, so
+    // it never closes, except as the app quits.
+    w.on("close", (event) => {
+      if (!quitting) event.preventDefault();
+    });
     // Never navigate away from the app (a link dropped on the window would, by default).
     w.webContents.on("will-navigate", (event) => {
       event.preventDefault();
