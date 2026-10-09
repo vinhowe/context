@@ -10,7 +10,9 @@
 //   --target picks a page by URL hash ("hud" → #hud) or substring; default: the first page
 //   that isn't the HUD or DevTools. (Node 22.18+ strips types by default; drop the flag there.)
 //   keys and type mark the page as driven, so the sidebar's usage counts for the next two
-//   minutes say an agent made them (and the usage report leaves them out).
+//   minutes say an agent made them (and the usage report leaves them out). While the sidebar is
+//   in a private thread (the page marks <html data-private>), shot and eval refuse: nothing of
+//   it is seen.
 
 interface Target {
   type: string;
@@ -121,9 +123,22 @@ async function press(spec: string): Promise<void> {
   await sleep(60);
 }
 
+/** The page is in a private thread: say so, and look no further. */
+async function isPrivate(): Promise<boolean> {
+  const r = await call<{ result?: { value?: unknown } }>("Runtime.evaluate", {
+    expression: "document.documentElement.hasAttribute('data-private')",
+    returnByValue: true,
+  });
+  if (r.result?.value !== true) return false;
+  console.error("refused: the sidebar is in a private thread (nothing of it is seen)");
+  process.exitCode = 2;
+  return true;
+}
+
 async function shot(out = "/tmp/cdp-shot.png", scheme?: string): Promise<void> {
   const { rmSync, writeFileSync } = await import("node:fs");
   rmSync(out, { force: true }); // a failed capture must not leave an old PNG behind
+  if (await isPrivate()) return;
   if (scheme) await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
   await call("Page.enable");
   const { data } = await call<{ data: string }>("Page.captureScreenshot", {
@@ -136,6 +151,7 @@ async function shot(out = "/tmp/cdp-shot.png", scheme?: string): Promise<void> {
 }
 
 async function evaluate(expression = ""): Promise<void> {
+  if (await isPrivate()) return;
   const r = await call<{ result?: { value?: unknown } }>("Runtime.evaluate", {
     expression,
     awaitPromise: true,

@@ -268,7 +268,9 @@ The original brief asked for:
 - **In it, everything shows**, with "private" in the header (no hidden state), and while you're
   there nothing of the screen is kept: no task screenshots, no window history, time that doesn't
   count, as with the pedal box open (`main/holds.ts`). The sidebar itself is never in any
-  screenshot or screen share (content protection), private or not.
+  screenshot or screen share (content protection), private or not. The page marks itself
+  (`<html data-private>`), and the tools that look at it refuse: `scripts/cdp.ts` takes no
+  screenshot and evaluates nothing (so the deploy's screenshot is skipped too).
 - **A change, not navigation:** undo puts it back; `:private` again ends it.
 
 ### No hidden state

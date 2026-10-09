@@ -25,4 +25,5 @@ ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1; \
   node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1; \
   echo ===LOG===; tail -12 /tmp/sidebar.log"'
-scp -q "$REMOTE":/tmp/sidebar-shot.png /tmp/sidebar-shot.png && echo "screenshot -> /tmp/sidebar-shot.png"
+rm -f /tmp/sidebar-shot.png # (none this time, if the sidebar is in a private thread)
+scp -q "$REMOTE":/tmp/sidebar-shot.png /tmp/sidebar-shot.png 2>/dev/null && echo "screenshot -> /tmp/sidebar-shot.png"

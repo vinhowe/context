@@ -25,9 +25,12 @@
   // The tasks, at the bottom of the screen (taskstrip.svelte.ts).
   showTasks();
   labelTasks();
-  // In a private thread, nothing of the screen is kept (main/holds.ts).
+  // In a private thread, nothing of the screen is kept (main/holds.ts), and the page says so, so
+  // the tools that look at it (scripts/cdp.ts) refuse to.
   $effect(() => {
     window.sidebar.inPrivate(view.secret);
+    if (view.secret) document.documentElement.dataset.private = "";
+    else delete document.documentElement.dataset.private;
   });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
