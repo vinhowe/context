@@ -226,3 +226,6 @@ S(
 );
 S("q: Today's log has the day's tasks where they began, several together folded, saying what got the time", k("q"));
 S("zR: the tasks' fold opens too, a task's stretches one after another one line", k("z", "R"));
+S("zM, G: the last line, the tasks' fold (j and k stop on task lines)", k("z", "M"), k("G"));
+S("l opens it; j onto its first task: it replays over the screen", k("l"), k("j"));
+S("h: back to the fold, the replay stopped", k("h"));

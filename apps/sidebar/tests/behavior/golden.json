@@ -5655,7 +5655,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088688440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "5cc6d99c97a5"
+  "dom": "0a234e38a84b"
  },
  {
   "i": 446,
@@ -5667,6 +5667,46 @@
    "e7"
   ],
   "calls": [],
-  "dom": "87db06d29e51"
+  "dom": "402d4845fa60"
+ },
+ {
+  "i": 447,
+  "label": "zM, G: the last line, the tasks' fold (j and k stop on task lines)",
+  "scroll": "111",
+  "text": "Today, Sat Dec 12\n22 threads, 4 in no thread\nHome\nWork\nBlog renamed\nJob apps\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nHome\nedited\n\nsecond note and more\n\nHome\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "tasks"
+  ],
+  "calls": [],
+  "dom": "df62c2737d70"
+ },
+ {
+  "i": 448,
+  "label": "l opens it; j onto its first task: it replays over the screen",
+  "scroll": "152",
+  "text": "Today, Sat Dec 12\n22 threads, 4 in no thread\nHome\nWork\nBlog renamed\nJob apps\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nHome\nedited\n\nsecond note and more\n\nHome\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "task"
+  ],
+  "calls": [
+   "replayTask {\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}],\"color\":\"#138282\"}"
+  ],
+  "dom": "ea65c8263376"
+ },
+ {
+  "i": 449,
+  "label": "h: back to the fold, the replay stopped",
+  "scroll": "152",
+  "text": "Today, Sat Dec 12\n22 threads, 4 in no thread\nHome\nWork\nBlog renamed\nJob apps\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nHome\nedited\n\nsecond note and more\n\nHome\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another  #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nno thread\nNORMAL\nLeft Home,\n-\nto go back\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "tasks"
+  ],
+  "calls": [
+   "replayTask {\"spans\":null,\"color\":\"\"}"
+  ],
+  "dom": "8e56223750db"
  }
 ]

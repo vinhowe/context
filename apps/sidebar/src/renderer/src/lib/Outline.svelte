@@ -33,6 +33,7 @@
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
   import TaskFold from "./TaskFold.svelte";
+  import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import Keys from "./Keys.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
@@ -151,10 +152,30 @@
   {#each outline.rootLayout.before.get(i) ?? [] as m, k (m.key)}
     {@render rootMark(m, i === 0 && k === 0)}
   {/each}
-  {@const tasks = outline.tasks.before.get(i)}
-  {#if tasks}<TaskFold group={tasks} now={ui.now} open={outline.expanded.includes(tasks.key)} />{/if}
   {#if isRow(line)}
     {@render entryRow(line, i)}
+  {:else if "tasks" in line || "task" in line}
+    {@const selected = line.key === outline.selLine?.key}
+    {@const focused = ui.windowFocused && !ui.composerFocused && !ui.overlay}
+    {@const onselect = () => {
+      outline.selectedKey = line.key;
+      focusRoot();
+    }}
+    <div data-row={line.key}>
+      {#if "tasks" in line}
+        <TaskFold
+          group={line.tasks}
+          now={ui.now}
+          open={line.expanded}
+          {selected}
+          {focused}
+          {onselect}
+          ontoggle={() => setOpen(line.key, !line.expanded)}
+        />
+      {:else}
+        <TaskMark mark={line.task} now={ui.now} inside={line.depth > 0} {selected} {focused} {onselect} />
+      {/if}
+    </div>
   {:else}
     <div data-row={line.key}>
       <QuietRow
@@ -233,7 +254,7 @@
   onscroll={() => inview.on && outline.log && inview.scrolled(outline.log.scrollTop)}
   class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1"
 >
-  {#if !outline.rows.length && !outline.rootLayout.after.length && !outline.tasks.after}
+  {#if !outline.rows.length && !outline.rootLayout.after.length}
     <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
       {#if outline.found}
         <p class="flex gap-3"><span>Nothing matches the filter</span><span><Keys keys="/" /> change it</span></p>
@@ -267,8 +288,4 @@
   {#each outline.rootLayout.after as m (m.key)}
     {@render rootMark(m)}
   {/each}
-  {#if outline.tasks.alone}{@render rootMark({ key: "heading:log", heading: "log" })}{/if}
-  {#if outline.tasks.after}
-    <TaskFold group={outline.tasks.after} now={ui.now} open={outline.expanded.includes(outline.tasks.after.key)} />
-  {/if}
 </main>

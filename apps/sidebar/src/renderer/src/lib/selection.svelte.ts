@@ -2,7 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
-import { placeTasks, taskFolds, taskMarks } from "./tasklog";
+import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
 import { store } from "./store.svelte";
@@ -35,7 +35,9 @@ class Outline {
   allRows = $derived.by(() => {
     track(store.rev);
     const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
-    return buildRows(store.model, view.current, top, this.expanded);
+    const rows = buildRows(store.model, view.current, top, this.expanded);
+    // At Today, the day's tasks among its log's rows.
+    return view.current || view.over ? rows : withTasks(rows, taskMarks(store.model, view.date), this.expanded);
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
   applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
@@ -54,7 +56,7 @@ class Outline {
   /** The rows shown: with a filter, one per filing it shows, as one log (each row in its filing's
    *  thread), with what's open beneath them. */
   rows = $derived(this.found ? filingRows(store.model, this.found, this.expanded) : this.allRows);
-  topCount = $derived(this.allRows.filter((r) => r.depth === 0).length);
+  topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** Time spent shows among a thread's entries, except while filtered: then it would sit among
    *  entries picked from all over. Days and sittings are the shown rows'. */
@@ -66,12 +68,6 @@ class Outline {
   });
   /** A log of its own (a thread's, or a filter's), not Today's sections. */
   logged = $derived(!!view.current || !!this.found);
-  /** At Today, the day's tasks among its log's rows (tasklog.svelte.ts). */
-  tasks = $derived.by(() => {
-    track(store.rev);
-    const day = this.logged || view.over ? [] : taskMarks(store.model, view.date);
-    return placeTasks(day, this.rows);
-  });
   /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
    *  headings). */
   rootLayout = $derived(
@@ -191,6 +187,7 @@ export function setOpen(key: string, open: boolean): void {
 export function openFold(): void {
   const r = outline.selLine;
   if (!r) return;
+  if ("task" in r) return;
   if (!r.expanded) setOpen(r.key, true);
   else if (isRow(r) && !r.thread) return;
   else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
@@ -214,15 +211,13 @@ export function toggleFold(): void {
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
 export function openAllVisible(): void {
   const { expanded, rows } = outline;
-  outline.expanded = withKeys(expanded, [
-    ...rows.filter((r) => !isRow(r) || r.thread).map((r) => r.key),
-    ...taskFolds(outline.tasks),
-  ]);
+  outline.expanded = withKeys(
+    expanded,
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r))).map((r) => r.key),
+  );
 }
 
 export function closeAll(): void {
   const { found, allRows, rows } = outline;
-  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded).filter(
-    (k) => !k.startsWith("tasks:"),
-  );
+  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
 }

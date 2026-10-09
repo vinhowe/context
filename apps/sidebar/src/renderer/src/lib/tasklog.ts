@@ -1,14 +1,15 @@
 // The day's tasks in Today's log: each stretch a task was the current one that day (the pedals,
 // pedals.ts), placed among the entries by when it began, so the log tells what you were at as
 // well as what you wrote. Stretches of one task with nothing written between are one line, and
-// several lines together fold into one, saying what got the time (open it with a click, or zR).
-// Hovering a task's line replays it over the screen (main/border.ts). They aren't rows: j/k pass
-// over them. Stretches under ten seconds aren't shown.
+// several lines together fold into one, saying how many tasks and what got the time, opened like
+// a thread's (l, h, za, zR, or a click). They're lines j/k stop on, though not entries: selecting
+// or hovering a task's line replays it over the screen (main/border.ts). Stretches under ten
+// seconds aren't shown.
 import type { Span } from "$shared/attention";
 import type { Id, Model } from "$shared/model";
 import { dayOf } from "$shared/plan";
 import type { Task } from "$shared/tasks";
-import { isRow, type Line } from "./outline";
+import { isRow, type Line, type Section } from "./outline";
 import { taskColor } from "./taskcolors";
 import { spansOf } from "./taskwords";
 
@@ -61,6 +62,23 @@ export interface TaskGroup {
   marks: TaskMark[];
 }
 
+/** Not entries: Today's log's task lines (tasklog.ts). A fold of several tasks, opened like a
+ *  thread's, or one stretch of a task (at the top, or inside a fold). */
+export interface TaskFoldLine {
+  key: string;
+  depth: 0;
+  expanded: boolean;
+  section: Section;
+  tasks: TaskGroup;
+}
+export interface TaskStretchLine {
+  key: string;
+  depth: 0 | 1;
+  expanded: false;
+  section: Section;
+  task: TaskMark;
+}
+
 /** Stretches of the same task one after another are one line (shorter ones between left out). */
 function merged(marks: readonly TaskMark[]): TaskMark[] {
   const out: TaskMark[] = [];
@@ -77,34 +95,38 @@ function groupOf(marks: readonly TaskMark[]): TaskGroup | null {
   return first ? { key: `tasks:${first.key}`, marks: merged(marks) } : null;
 }
 
-export interface TaskPlaces {
-  /** Task lines shown before a row of the log, by row index. */
-  before: Map<number, TaskGroup>;
-  after: TaskGroup | null;
-  /** The log has no rows, only task lines: they want its heading. */
-  alone: boolean;
+/** A group's lines: one stretch as it is; several as a fold, and (open) a line for each. */
+function linesOf(g: TaskGroup, open: ReadonlySet<string>): Line[] {
+  const [only] = g.marks;
+  if (only && g.marks.length === 1) return [{ key: g.key, depth: 0, expanded: false, section: "log", task: only }];
+  const expanded = open.has(g.key);
+  const fold: Line = { key: g.key, depth: 0, expanded, section: "log", tasks: g };
+  if (!expanded) return [fold];
+  return [
+    fold,
+    ...g.marks.map((mk): Line => ({ key: `${g.key}/${mk.key}`, depth: 1, expanded: false, section: "log", task: mk })),
+  ];
 }
 
-/** Each mark before the first of the log's rows written after it began; the rest after them. */
-export function placeTasks(marks: readonly TaskMark[], rows: readonly Line[]): TaskPlaces {
-  const before = new Map<number, TaskGroup>();
+/** Today's rows with the day's task lines among the log's: each group before the first of the
+ *  log's rows written after it began, the rest after them all (the log is the last section). */
+export function withTasks(rows: readonly Line[], marks: readonly TaskMark[], expanded: readonly string[]): Line[] {
+  const open = new Set(expanded);
+  const out: Line[] = [];
   let k = 0;
-  let logged = 0;
-  for (const [i, r] of rows.entries()) {
-    if (!isRow(r) || r.depth > 0 || r.section !== "log") continue;
-    logged++;
-    const at = Date.parse(r.entry.createdAt);
-    const here: TaskMark[] = [];
-    for (let mk = marks[k]; mk && mk.from <= at; mk = marks[++k]) here.push(mk);
-    const g = groupOf(here);
-    if (g) before.set(i, g);
+  for (const r of rows) {
+    if (isRow(r) && r.depth === 0 && r.section === "log") {
+      const at = Date.parse(r.entry.createdAt);
+      const here: TaskMark[] = [];
+      for (let mk = marks[k]; mk && mk.from <= at; mk = marks[++k]) here.push(mk);
+      const g = groupOf(here);
+      if (g) out.push(...linesOf(g, open));
+    }
+    out.push(r);
   }
-  return { before, after: groupOf(marks.slice(k)), alone: logged === 0 && marks.length > 0 };
+  const rest = groupOf(marks.slice(k));
+  return rest ? [...out, ...linesOf(rest, open)] : out;
 }
-
-/** Every fold of task lines (for zR). */
-export const taskFolds = (p: TaskPlaces): string[] =>
-  [...p.before.values(), ...(p.after ? [p.after] : [])].filter((g) => g.marks.length > 1).map((g) => g.key);
 
 /** What got the time in a fold: each task's total, the most first. */
 export function totals(marks: readonly TaskMark[], now: number): { task: Id; ms: number }[] {

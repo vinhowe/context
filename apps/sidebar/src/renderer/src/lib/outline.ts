@@ -5,6 +5,7 @@
 // the structure, whole: every area, whatever shows above it too, keyed apart (`areas/…`); its
 // folds hold the threads inside an area (areas.ts), and its quiet areas sit behind one line that
 // opens like a fold.
+import type { TaskFoldLine, TaskStretchLine } from "./tasklog";
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
@@ -116,9 +117,10 @@ interface QuietLine {
   quiet: number;
 }
 
-/** What j/k move through: rows, and the quiet line. */
-export type Line = Row | QuietLine;
+/** What j/k move through: rows, the quiet line, and the task lines. */
+export type Line = Row | QuietLine | TaskFoldLine | TaskStretchLine;
 export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;
+const isTaskLine = (l: Line): boolean => "tasks" in l || "task" in l;
 
 /** An open fold is a peek: its newest entries, the rest a line saying so (going in shows all). */
 const FOLD_SHOWN = 10;
@@ -371,7 +373,7 @@ export function buildRootLayout(
  *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
  *  view, the first row. */
 export function arrivalKey(rows: Line[]): string | null {
-  const last = rows.at(-1);
+  const last = rows.findLast((r) => !isTaskLine(r));
   const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section));
   return (asking ?? (last && fromTop(last.section) ? rows[0] : last))?.key ?? null;
 }
