@@ -1,13 +1,14 @@
-// Right ⌘ on its own, for the summon shortcut: this reports it going down and up, and "something
-// else" for any other key, modifier or click (never which one); src/main/taps.ts decides what
-// counts as a double tap. NSEvent monitors on the main run loop: the global one sees keys going to
+// Right ⌘ and right ⌥ on their own, for the summon shortcut (⌘ twice) and the task picker (⌥
+// once, for when the pedals aren't at hand): this reports each going down and up, and "something
+// else" for any other key, modifier or click (never which one); src/shared/taps.ts decides what
+// counts as a tap. NSEvent monitors on the main run loop: the global one sees keys going to
 // other apps (with Accessibility trust), the local one keys coming to our own windows.
 #include <node_api.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "taps.h"
 
-enum { TapDown = 0, TapUp = 1, TapOther = 2 };
+enum { TapDown = 0, TapUp = 1, TapOther = 2, OptionDown = 3, OptionUp = 4 };
 typedef struct {
   int kind;
   double ms;
@@ -19,11 +20,19 @@ static const NSUInteger kRightCommandBit = 0x10;
 static const NSUInteger kLeftCommandBit = 0x08;
 static const NSEventModifierFlags kOthers =
     NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagFunction;
+/** Right ⌥'s key code (kVK_RightOption), the device-dependent flags for each ⌥, and what else
+ *  can't be held with it. */
+static const unsigned short kRightOptionKey = 61;
+static const NSUInteger kRightOptionBit = 0x40;
+static const NSUInteger kLeftOptionBit = 0x20;
+static const NSEventModifierFlags kNotWithOption =
+    NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagFunction;
 
 static napi_threadsafe_function gTaps = NULL;
 static id gGlobal = nil;
 static id gLocal = nil;
 static BOOL gRightDown = NO;
+static BOOL gOptionDown = NO;
 
 static void callJs(napi_env env, napi_value cb, void *context, void *data) {
   (void)context;
@@ -48,13 +57,26 @@ static void report(int kind, NSTimeInterval at) {
   if (napi_call_threadsafe_function(gTaps, t, napi_tsfn_nonblocking) != napi_ok) free(t);
 }
 
-/** Right ⌘ alone going down or up; anything else (a key, a click, another modifier, right ⌘ with
- *  one). */
+/** Right ⌥ alone going down or up (whether it was is told apart from right ⌘). */
+static BOOL optionAlone(NSEvent *e) {
+  NSEventModifierFlags f = e.modifierFlags;
+  BOOL right = (f & kRightOptionBit) != 0;
+  BOOL alone = !(f & kNotWithOption) && !(f & kLeftOptionBit);
+  BOOL changed = right != gOptionDown;
+  gOptionDown = right;
+  if (e.keyCode != kRightOptionKey || !alone || !changed) return NO;
+  report(right ? OptionDown : OptionUp, e.timestamp);
+  return YES;
+}
+
+/** Right ⌘ or right ⌥ alone going down or up; anything else (a key, a click, another modifier,
+ *  either of them with one). */
 static void seen(NSEvent *e) {
   if (e.type != NSEventTypeFlagsChanged) {
     report(TapOther, e.timestamp);
     return;
   }
+  if (optionAlone(e)) return;
   NSEventModifierFlags f = e.modifierFlags;
   BOOL right = (f & kRightCommandBit) != 0;
   BOOL alone = !(f & kOthers) && !(f & kLeftCommandBit);

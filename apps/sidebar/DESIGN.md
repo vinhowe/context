@@ -106,26 +106,38 @@ The original brief asked for:
   thread or not; one is current, or none. F13 starts one. F16 opens a box to pick an earlier one
   to go back to, the last one first and chosen (↵), or, pressed again while it's open, leaves
   tasks altogether ("untasked"). Not a stack: a quick detour you never closed doesn't become
-  where "back" goes; going back is choosing, and the last task is a keypress away.
+  where "back" goes; going back is choosing, and the last task is a keypress away. Without the
+  pedals, right ⌥ tapped once on its own is F16 (the picker starts a new task by the name typed,
+  so it covers F13 too; `main/keytaps.ts`).
 - **F13 opens a box to name the task**, a panel at the bottom of the screen above the bubbles,
   in the sidebar's look (its finder's popover, Inter), the screen left in view (`main/box.ts`);
-  the picker rests mostly see-through a moment after each key, so its replay shows; pressed again while it's open, it closes and the task stays unnamed. No
-  timing anywhere: whether a box is open (or on its way) is all a press needs.
+  pressed again while it's open, it closes and the task stays unnamed. It lists the earlier tasks
+  too: going back to one instead drops the new one, and typing a name a task already has chooses
+  that task. Both boxes forgive slips ("episem" finds "eipsem"), and ⌘⌫ drops a task that was a
+  mistake. A task left unnamed that counted under ten seconds isn't listed anywhere. The picker
+  rests mostly see-through a moment after each key when its replay is behind it. No timing
+  anywhere: whether a box is open (or on its way) is all a press needs.
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
   out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
 - **Always in view** (`main/border.ts`): the current task's color borders the screen (gray with
   none); along the bottom, the last four tasks in bubbles, then the current one ("No task" with
   none): dark glass pills with each task's color as a dot, the current one filled and glowing.
-  Hovering a bubble replays the task over the desktop, each shot around the pointer where it
-  was taken, framed in the task's color, with its top windows in a card above; clicking an
+  Hovering a bubble replays the task in the middle of the screen (whichever display it was on),
+  framed in the task's color, each shot sliding in the way the pointer went, with its top windows
+  in a card above; clicking an
   earlier one goes back to it, and right-clicking one names it. When a task stops being current,
   its card rises from its bubble for 4s: how long it counted, its top windows, and (unnamed) how
   to name it. When another window comes to the front (or its title changes),
-  the border glows softly once, at most every 20s: is this still the task? The replay glides and fades from frame to frame at the shots' own
-  pace, three times as fast (`main/replay.ts`). A task is called by its name,
+  the border glows softly once, at most every 20s: is this still the task? The replay fades from shot to shot at the shots' own
+  pace, six times as fast (`main/replay.ts`). While the Dock is up, the bubbles step aside,
+  keeping their room (`main/dock.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
+- **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
+  among what was written (under ten seconds left out; one task's stretches one after another are
+  one line). Several together fold into one line, "12 tasks 14:12–16:21, desktop sidebar 36m,
+  …", opened with a click or zR. Hovering a task's line replays it.
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
   stalling never holds up the keyboard. The pedal taps its key (it can't say when it's let go),
   so only presses count.

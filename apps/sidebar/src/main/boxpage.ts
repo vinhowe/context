@@ -93,7 +93,7 @@ function drop(){const it=shown[sel];if(!it||it.create)return;box.drop(it.id);sho
 window.box.onShow((s)=>{show=s;previewed=null;const name=naming();rpStop();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
 say[1].textContent=name?"↵ to name it, ↑ to go back to one instead, Esc or the pedal again to leave it unnamed"
-:"↑↓ to choose, ↵ to go back (or start one by its name), ⌘⌫ to drop one, the pedal again to leave tasks, Esc to stay";
+:"↑↓ to choose, ↵ to go back (or start one by its name), ⌘⌫ to drop one, the pedal (or right ⌥) again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
 retype();wake();$("in").focus()});
 $("in").addEventListener("input",retype);

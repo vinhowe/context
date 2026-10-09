@@ -24,9 +24,9 @@ import { startReached } from "./startup.js";
 import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
-import { doubleTaps, TAP_KINDS } from "$shared/taps";
 import { SidebarWindow } from "./window.js";
 import { dockUp } from "./dock.js";
+import { watchKeyTaps } from "./keytaps.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -97,22 +97,21 @@ function bind(accel: string, f: Feature, fn: () => void): void {
  *  the entry box itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out.
  *  Without the native module or Accessibility trust (needed to see keys going to other apps),
  *  ⌥Space. */
-function bindSummon(sidebar: SidebarWindow): void {
+function bindSummon(sidebar: SidebarWindow, pick: () => void): void {
   const summon = () => {
     sidebar.summon({ kind: "composer" });
   };
-  let heard = 0;
-  const feed = doubleTaps(() => {
-    usedMain("summon", "right ⌘⌘");
-    summonStarted(heard);
-    summon();
+  const watching = watchKeyTaps(native, {
+    summon: (heard) => {
+      usedMain("summon", "right ⌘⌘");
+      summonStarted(heard);
+      summon();
+    },
+    pick,
   });
-  const watching = native?.watchTaps((kind, at, now) => {
-    const tap = TAP_KINDS[kind];
-    heard = now - at;
-    if (tap) feed(tap, at);
-  });
-  console.log(`[keys] summon: ${watching ? "right ⌘ twice" : "⌥Space (no native module or no Accessibility)"}`);
+  console.log(
+    `[keys] summon: ${watching ? "right ⌘ twice; right ⌥ once picks a task" : "⌥Space (no native module or no Accessibility)"}`,
+  );
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
@@ -143,8 +142,9 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
 };
 
 /** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
- *  the current task around the screen (border.ts). */
-function watchPedals(sidebar: SidebarWindow): void {
+ *  the current task around the screen (border.ts). Returns a press of F16 from elsewhere (right
+ *  ⌥, keytaps.ts), with how it was pressed. */
+function watchPedals(sidebar: SidebarWindow): (via: string) => void {
   const border = new TaskBorder({
     preloadDir: join(here, "../preload"),
     display: sidebarDisplay,
@@ -181,26 +181,29 @@ function watchPedals(sidebar: SidebarWindow): void {
   screen.on("display-metrics-changed", () => {
     border.relayout();
   });
-  const on = native?.watchPedals(
+  const presses = (via?: string) =>
     pedalPresses(
       () => box.kind(),
       ({ close, act }) => {
         shots.press();
-        usedMain(PEDAL_USE[act], act === "new" || act === "unnamed" ? "F13" : "F16");
+        usedMain(PEDAL_USE[act], via ?? (act === "new" || act === "unnamed" ? "F13" : "F16"));
         if (close) box.dismiss();
         if (act === "new") box.expect("name");
         if (act === "pick") box.expect("pick");
         if (act !== "unnamed") sidebar.push("pedal", act);
       },
-    ),
-  );
+    );
+  const on = native?.watchPedals(presses());
   console.log(
     `[keys] pedals: ${on ? "F13 and F16, taken from every app" : "not available (no native module or no Accessibility)"}`,
   );
+  return (via) => {
+    presses(via)(16, true);
+  };
 }
 
-function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
-  bindSummon(sidebar);
+function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle, pick: () => void): void {
+  bindSummon(sidebar, pick);
   bind("Alt+Tab", "cycle.step", () => {
     cycle.step(1);
   });
@@ -272,8 +275,10 @@ function start(): void {
   });
   registerIpc(log, startSync(log, sidebar), sidebar, usage);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  watchPedals(sidebar);
-  registerShortcuts(log, sidebar, cycle);
+  const pedal16 = watchPedals(sidebar);
+  registerShortcuts(log, sidebar, cycle, () => {
+    pedal16("right ⌥");
+  });
   watchAway(log);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);

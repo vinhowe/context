@@ -88,8 +88,8 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 | right ⌘ twice | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
 | ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
-| F13 (pedal) | starting something else: a new task, current from the moment it's pressed (focus tracking turns on with it), and a big box in the middle of the screen to name it (↵; Esc, or the pedal again while it's open, leaves it unnamed). Taken from every app. |
-| F16 (pedal) | back: a box to pick an earlier task, the last one first and chosen (↵), type to narrow; pressed again while it's open, out of tasks altogether. The current task's color borders the screen, and the last four tasks show in bubbles along the bottom before it. |
+| F13 (pedal) | starting something else: a new task, current from the moment it's pressed (focus tracking turns on with it), and a box at the bottom of the screen to name it (↵; Esc, or the pedal again while it's open, leaves it unnamed), or ↑ to go back to an earlier task instead (the new one is dropped). Taken from every app. |
+| F16 (pedal), or right ⌥ once | back: a box to pick an earlier task, the last one first and chosen (↵), type to narrow (slips forgiven), or start a new one by the name typed; ⌘⌫ drops a task that was a mistake; pressed again while it's open, out of tasks altogether. The current task's color borders the screen, and the last four tasks show in bubbles along the bottom before it. |
 | ⌥S | capture a screen region into the current thread |
 | drop a link | anywhere on the sidebar: into the entry box (at the cursor if you're writing, else at the end), which takes the keyboard |
 | ⌘V a link | in an entry box or editor: in it goes, and once its page's title arrives it becomes `[Title](link)` (if it's still there untouched); over selected text, that text becomes the link. Links in entries show their site's icon. |
