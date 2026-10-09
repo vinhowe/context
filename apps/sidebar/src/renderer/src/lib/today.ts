@@ -22,7 +22,7 @@ import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/recor
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { pinSection } from "./pinview";
-import { alsoRow, carriedRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
+import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
@@ -36,14 +36,30 @@ export type DayKind = "past" | "today" | "future";
 export const kindOf = (day: string, today: string): DayKind =>
   day < today ? "past" : day > today ? "future" : "today";
 
+/** A suggestion: put off until that day (or before), or among the threads active lately. */
+type Suggested = Suggestion | { entry: Id; lately: true };
+
+/** Suggested's threads active lately, at most (after what was put off until the day). */
+const LATELY = 3;
+
 /** The day's lists. Carried over only on today; Also not on later days; Suggested not on days
  *  gone by; pins that are due, only today. */
 export interface DayParts {
   carried: Carried[];
   plan: DayItem[];
   also: Also[];
-  suggested: Suggestion[];
+  suggested: Suggested[];
   pins: Pin[];
+}
+
+/** Of `recent` (Recent's threads, most recently active first), a few to suggest for the day: not
+ *  shown above (`taken`), decided about for it already (planned, or not that day), nor waiting
+ *  for a later day. */
+function lately(m: Model, day: string, recent: readonly Entry[], taken: ReadonlySet<Id>): Suggested[] {
+  return recent
+    .filter((t) => !taken.has(t.id) && !m.plans.item(day, t.id) && waitingUntil(m, t.id, day) === undefined)
+    .slice(0, LATELY)
+    .map((t) => ({ entry: t.id, lately: true }));
 }
 
 /** Each entry once, earlier lists winning: the items not shown yet (`taken` then has them too).
@@ -58,13 +74,14 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
   return out;
 }
 
-export function dayParts(m: Model, { day, today, now }: DayAt): DayParts {
+export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = []): DayParts {
   const kind = kindOf(day, today);
   const carried = kind === "today" ? carryOver(m, day) : [];
   const plan = planFor(m, day);
   const taken = new Set([...carried, ...plan].map((i) => i.entry));
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
-  const suggested = kind === "past" ? [] : once(suggestions(m, day), taken);
+  const put = kind === "past" ? [] : once(suggestions(m, day), taken);
+  const suggested = kind === "past" ? [] : [...put, ...once(lately(m, day, recent, taken), taken)];
   const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
   return { carried, plan, also, suggested, pins };
 }
@@ -155,6 +172,6 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
     ...parts.plan.map((i) => row(i.entry, planned(i))),
     ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
-    ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, suggestedRow(s, today)]),
+    ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, "lately" in s ? latelyRow : suggestedRow(s, today)]),
   ]);
 }

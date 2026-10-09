@@ -203,8 +203,9 @@ The original brief asked for:
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
   commitments), the *Plan*, *Also* (threads that got real time without being planned),
-  *Suggested* (things put off until a day that has come), then the threads and the loose entries
-  as before.
+  *Suggested* (things put off until a day that has come, then up to three of Recent's threads,
+  "lately", so choosing what to plan doesn't need the threads view), pins due, then the day's
+  log.
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?}`,
   `decline` ("not that day", for a suggestion), `uncommit`, `mark {outcome: done | skipped |
   null}`, and `schedule {entry, opens}` (put off until a day; null ends the wait). A day is a
