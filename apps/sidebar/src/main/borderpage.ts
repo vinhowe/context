@@ -61,7 +61,9 @@ if(t.color)el.style.setProperty("--c",t.color);
 if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
 // No task: a click opens the picker, as F16 does (Lucide's plus says it can).
-if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()}}
+if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()};
+// (The window lets the mouse through but over a bubble: this one has no replay to start that.)
+el.onmouseenter=()=>border.hover(true);el.onmouseleave=()=>border.hover(false)}
 if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
 el.dataset.id=t.id||"";return el}
 /** A task's mark in the sidebar's log hovered: its replay (none: stop). */
