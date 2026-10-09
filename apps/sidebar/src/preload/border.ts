@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld("border", {
   pick: (task: string) => {
     ipcRenderer.send("border:pick", task);
   },
+  /** "No task" clicked: the picker, as F16 opens it. */
+  openPicker: () => {
+    ipcRenderer.send("border:picker");
+  },
   /** A bubble right-clicked: name its task. */
   name: (task: string, color: string) => {
     ipcRenderer.send("border:name", task, color);

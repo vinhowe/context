@@ -156,6 +156,9 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
     pick: (task) => {
       sidebar.push("box:answer", { kind: "pick", task });
     },
+    openPicker: () => {
+      presses("click")(16, true);
+    },
     name: (task, color) => {
       box.expect("name");
       box.show({ kind: "name", task, color, items: [] });

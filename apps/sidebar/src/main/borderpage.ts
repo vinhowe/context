@@ -25,8 +25,9 @@ border:1px solid rgb(255 255 255/.12);box-shadow:0 2px 10px rgb(0 0 0/.35);font:
 .t.now{max-width:340px;background:var(--c);color:#fff;border-color:rgb(255 255 255/.35);font-weight:650;
 box-shadow:0 0 0 1px rgb(0 0 0/.15),0 0 16px var(--c),0 2px 10px rgb(0 0 0/.35)}
 .t.now i{background:#fff}
-.t.empty{background:rgb(39 39 42/.82);color:rgb(212 212 216);border:1px dashed rgb(255 255 255/.45)}
-.t.empty i{background:transparent;border:1.5px solid rgb(212 212 216)}
+.t.empty{background:rgb(39 39 42/.82);color:rgb(212 212 216);border:1px dashed rgb(255 255 255/.45);cursor:pointer;
+transition:background .12s,border-color .12s}.t.empty:hover{background:rgb(52 52 56/.95);border-color:rgb(255 255 255/.7)}
+.t.empty svg{flex:none;width:12px;height:12px;margin-right:-1px}
 ${REPLAY_CSS}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
@@ -53,11 +54,14 @@ summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMAR
 function hover(el,t){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
 card(el,"",[...windowLines(p),...(p.near.length?[]:["No shots of this one to replay"])]);rpPlay(p.near,t.color)})}
+const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;
 const dot=document.createElement("i");const label=document.createElement("span");label.textContent=t.label;el.append(dot,label);
 if(t.color)el.style.setProperty("--c",t.color);
 if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
+// No task: a click opens the picker, as F16 does (Lucide's plus says it can).
+if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()}}
 if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
 el.dataset.id=t.id||"";return el}
 /** A task's mark in the sidebar's log hovered: its replay (none: stop). */

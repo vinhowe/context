@@ -28,6 +28,8 @@ export class TaskBorder {
       display: () => Display;
       /** Back to an earlier task, its bubble clicked. */
       pick: (task: string) => void;
+      /** "No task" clicked: the picker, as F16 opens it. */
+      openPicker: () => void;
       /** Name a task, its bubble right-clicked (the pedal box's name box). */
       name: (task: string, color: string) => void;
       /** The sidebar is hidden or undocked: the border and the row are put away with it. */
@@ -38,6 +40,9 @@ export class TaskBorder {
   ) {
     ipcMain.on("border:hover", (_e, over: unknown) => {
       this.win?.setIgnoreMouseEvents(over !== true, { forward: true });
+    });
+    ipcMain.on("border:picker", () => {
+      this.o.openPicker();
     });
     ipcMain.on("border:pick", (_e, task: unknown) => {
       if (typeof task === "string") this.o.pick(task);
