@@ -130,7 +130,7 @@ The original brief asked for:
   earlier one goes back to it, and right-clicking one names it. When a task stops being current,
   its card rises from its bubble for 4s: how long it counted, its top windows, and (unnamed) how
   to name it. When another window comes to the front (or its title changes),
-  the border glows softly once, at most every 20s: is this still the task? The replay fades from shot to shot at the shots' own
+  the border flashes once (down to a quarter for a moment, no easing), at most every 20s: is this still the task? The replay fades from shot to shot at the shots' own
   pace, six times as fast (`main/replay.ts`). While the Dock is up, the bubbles step aside,
   keeping their room (`main/dock.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was

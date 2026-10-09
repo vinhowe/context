@@ -10,7 +10,7 @@ import { BrowserWindow, ipcMain, type Display } from "electron";
 import type { NearShot, TaskStrip } from "$shared/ipc";
 import { BORDER_PAGE } from "./borderpage.js";
 
-/** The border glows at most this often. */
+/** The border flashes at most this often. */
 const FLASH_MS = 20_000;
 /** How often to look whether the Dock is up, while the row shows. */
 const DOCK_MS = 200;
@@ -63,7 +63,7 @@ export class TaskBorder {
     win.showInactive();
   }
 
-  /** Another window came to the front, or its title changed: the border's opacity dips once, to
+  /** Another window came to the front, or its title changed: the border flashes once (a quarter, then whole), to
    *  say "is this still the task?", at most every FLASH_MS. */
   flash(): void {
     const now = Date.now();

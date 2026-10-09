@@ -64,8 +64,9 @@ el.dataset.id=t.id||"";return el}
 border.onReplay((near,color)=>{hide();if(near.length)rpPlay(near,color)});
 /** The Dock is up: the row steps aside (its room kept), and any card or replay with it. */
 border.onDock((up)=>{$("row").classList.toggle("away",up);if(up)hide()});
-/** Another window came to the front: the border's opacity dips once, quickly. */
-border.onFlash(()=>{$("b").animate([{opacity:1},{opacity:.15,offset:.4},{opacity:1}],{duration:450,easing:"ease-in-out"})});
+/** Another window came to the front: the border drops to a quarter for a moment, then back, no
+ *  easing either way. */
+border.onFlash(()=>{$("b").animate([{opacity:.25},{opacity:.25}],{duration:250})});
 border.onShow((s)=>{$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
 const row=$("row");row.textContent="";hide();
 for(const t of s.recent)row.append(bubble(t,"past"));
