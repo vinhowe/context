@@ -149,6 +149,8 @@ export interface Commands {
   "box:open": [show: BoxShow];
   /** The current task, for the screen's border (null: none under way). */
   "task:shown": [strip: TaskStrip | null];
+  /** A task's replay over the screen, its mark in Today's log hovered (null: stop). */
+  "task:replay": [spans: Span[] | null, color: string];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */

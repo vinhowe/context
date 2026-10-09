@@ -6,7 +6,7 @@
 // with no tasks at all. The page says what they are and what they're called (taskwords.ts there).
 import { join } from "node:path";
 import { BrowserWindow, ipcMain, type Display } from "electron";
-import type { TaskStrip } from "$shared/ipc";
+import type { NearShot, TaskStrip } from "$shared/ipc";
 import { BORDER_PAGE } from "./borderpage.js";
 
 /** The border glows at most this often. */
@@ -82,6 +82,11 @@ export class TaskBorder {
       this.dockWas = now;
       this.win?.webContents.send("border:dock", now);
     }, DOCK_MS);
+  }
+
+  /** A task's replay in the middle of the screen (its mark in Today's log hovered; none: stop). */
+  replay(near: NearShot[], color: string): void {
+    this.win?.webContents.send("border:replay", near, color);
   }
 
   /** The display changed: cover it again. */

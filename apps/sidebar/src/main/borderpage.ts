@@ -60,6 +60,8 @@ if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
 if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
 el.dataset.id=t.id||"";return el}
+/** A task's mark in the sidebar's log hovered: its replay (none: stop). */
+border.onReplay((near,color)=>{hide();if(near.length)rpPlay(near,color)});
 /** The Dock is up: the row steps aside (its room kept), and any card or replay with it. */
 border.onDock((up)=>{$("row").classList.toggle("away",up);if(up)hide()});
 /** Another window came to the front: the border's opacity dips once, quickly. */

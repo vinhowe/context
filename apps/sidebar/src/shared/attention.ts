@@ -15,6 +15,14 @@ export interface Span {
   to: number;
 }
 
+/** Spans, checked (from another process). */
+export const isSpans = (v: unknown): v is Span[] =>
+  Array.isArray(v) &&
+  v.every(
+    (s) =>
+      typeof s === "object" && s !== null && typeof (s as Span).from === "number" && typeof (s as Span).to === "number",
+  );
+
 export interface TopWindow {
   app: string;
   title: string;

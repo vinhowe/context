@@ -3,6 +3,7 @@
 // opens, moves and takes in new facts as fast as a short one, while scrolling, the scrollbar and
 // j/k work as if every row were there. Short logs render whole, exactly as they always have.
 // The selected row is always rendered: selecting one elsewhere moves the rendered rows to it.
+import type { TaskPlaces } from "./tasklog";
 import { untrack } from "svelte";
 import { rootDayBreak, rootTimeBreak, type Layout, type Line, type RootLayout } from "./outline";
 import { onResize } from "./resize";
@@ -21,12 +22,14 @@ interface Around {
   rows: Line[];
   layout: Layout;
   root: RootLayout;
+  tasks: TaskPlaces;
   /** A log of its own (a thread's, or a filter's), not Today's sections. */
   logged: boolean;
 }
 
-function marksBefore(i: number, { rows, layout, root, logged }: Around): number {
-  const focus = (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0);
+function marksBefore(i: number, { rows, layout, root, tasks, logged }: Around): number {
+  const focus =
+    (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0) + (tasks.before.get(i)?.length ?? 0) * 18;
   const headings = (root.before.get(i)?.length ?? 0) * 24;
   const divider = logged
     ? layout.rowDay.has(i) || layout.rowTime.has(i)
@@ -61,6 +64,7 @@ class InView {
       rows: outline.rows,
       layout: outline.layout,
       root: outline.rootLayout,
+      tasks: outline.tasks,
       logged: outline.logged,
     };
     return around.rows.map((r, i) => guess(r) + marksBefore(i, around));

@@ -9,6 +9,7 @@ import type { TaskBorder } from "./border.js";
 import type { PedalBox } from "./box.js";
 import type { WindowHistory } from "./attention.js";
 import type { Screenshots } from "./shots.js";
+import { isSpans } from "$shared/attention";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
@@ -39,6 +40,10 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox, shots: Screen
   });
   obey("box:open", (show) => {
     box.show(show);
+  });
+  obey("task:replay", (spans: unknown, color: unknown) => {
+    const near = isSpans(spans) && typeof color === "string" ? shots.around(spans).near : [];
+    border.replay(near, typeof color === "string" ? color : "");
   });
 }
 

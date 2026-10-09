@@ -3,13 +3,19 @@
 // preview (its shots and windows), as the picker has.
 import { contextBridge, ipcRenderer } from "electron";
 import type { Span } from "../shared/attention";
-import type { BoxPreview, TaskStrip } from "../shared/ipc";
+import type { BoxPreview, NearShot, TaskStrip } from "../shared/ipc";
 
 contextBridge.exposeInMainWorld("border", {
   /** What to show. */
   onShow: (cb: (strip: TaskStrip) => void) => {
     ipcRenderer.on("border:show", (_e, strip: TaskStrip) => {
       cb(strip);
+    });
+  },
+  /** A task's replay to play (none: stop), its mark in the sidebar's log hovered. */
+  onReplay: (cb: (near: NearShot[], color: string) => void) => {
+    ipcRenderer.on("border:replay", (_e, near: NearShot[], color: string) => {
+      cb(near, color);
     });
   },
   /** The Dock came up (true) or went: the row steps aside meanwhile. */

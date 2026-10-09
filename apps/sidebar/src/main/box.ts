@@ -5,17 +5,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, type Display } from "electron";
-import type { Span } from "$shared/attention";
+import { isSpans, type Span } from "$shared/attention";
 import type { BoxAnswer, BoxPreview, BoxShow } from "$shared/ipc";
 import { boxPage } from "./boxpage.js";
 import type { BoxKind } from "./pedals.js";
-
-const isSpans = (v: unknown): v is Span[] =>
-  Array.isArray(v) &&
-  v.every(
-    (s) =>
-      typeof s === "object" && s !== null && typeof (s as Span).from === "number" && typeof (s as Span).to === "number",
-  );
 
 /** A box asked for (by a pedal) counts as open this long before it's shown. */
 const ASKED_MS = 1500;

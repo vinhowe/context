@@ -224,3 +224,4 @@ S(
   emit("pedal", "pick"),
   js(`window.__test.emit("box:answer", { kind: "drop", task: ${taskBack(2)} })`),
 );
+S("q: Today's log has the day's tasks, each where it began among what was written", k("q"));

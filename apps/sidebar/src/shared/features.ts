@@ -142,6 +142,7 @@ export const AREAS = {
     "pedal.unnamed": "F13 twice: the name box closed, the task unnamed",
     "pedal.name": "a task named in its box",
     "pedal.create": "a new task made from the picker, named as typed",
+    "log.task-replay": "a task's mark in Today's log hovered: its replay over the screen",
     "pedal.instead": "F13's box: an earlier task gone back to instead of the new one",
     "pedal.drop": "a task dropped from the box (⌘⌫), a mistake",
     "pedal.pick": "F16: the box to pick a task to go back to",

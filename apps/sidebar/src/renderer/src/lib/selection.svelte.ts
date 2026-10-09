@@ -2,6 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
+import { placeTasks, taskMarks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
 import { store } from "./store.svelte";
@@ -65,6 +66,12 @@ class Outline {
   });
   /** A log of its own (a thread's, or a filter's), not Today's sections. */
   logged = $derived(!!view.current || !!this.found);
+  /** At Today, the day's tasks among its log's rows (tasklog.svelte.ts). */
+  tasks = $derived.by(() => {
+    track(store.rev);
+    const day = this.logged || view.over ? [] : taskMarks(store.model, view.date);
+    return placeTasks(day, this.rows);
+  });
   /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
    *  headings). */
   rootLayout = $derived(

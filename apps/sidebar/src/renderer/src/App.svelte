@@ -12,6 +12,7 @@
   import { followFocus, view } from "$lib/view.svelte";
   import { sawThread } from "$lib/viewed.svelte";
   import { showTasks } from "$lib/taskstrip.svelte";
+  import { labelTasks } from "$lib/tasklabels.svelte";
   import Composer from "$lib/Composer.svelte";
   import Header from "$lib/Header.svelte";
   import Help from "$lib/Help.svelte";
@@ -23,6 +24,7 @@
   onMount(connect);
   // The tasks, at the bottom of the screen (taskstrip.svelte.ts).
   showTasks();
+  labelTasks();
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);

@@ -166,6 +166,9 @@ function installWindowApi(): void {
     openBox: (show) => {
       test.record("openBox", show);
     },
+    replayTask: (spans, color) => {
+      test.record("replayTask", { spans, color });
+    },
     showTask: (task) => {
       test.record("showTask", task);
     },
