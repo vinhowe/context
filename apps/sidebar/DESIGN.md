@@ -448,9 +448,10 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   card: Today puts it on the day, Write writes it out, File files it in a thread (most recently
   active first, found by its words; a new name makes one; private threads aren't offered).
   Images are kept by their bytes' hash and go up before the fact that brings them.
-- **Not yet:** voice (hold the +; Whisper on neutron), capture from outside the app (a Control
-  Center or Lock Screen control, Back Tap), stance while capturing, and the day as facts (a
-  capture put on the day is a row on the phone only, for now).
+- **From outside the app:** a Control Center and Lock Screen control, and a shortcut (Siri, and
+  Back Tap), all one intent that opens the capture sheet (`Intents/CatchIntent.swift`).
+- **Not yet:** voice (hold the +; Whisper on neutron), stance while capturing, and the day as
+  facts (a capture put on the day is a row on the phone only, for now).
 
 ## 4. Architecture map
 
@@ -617,7 +618,7 @@ deferral, carry-over, Also, and stepping through days).
   undo can't put back exactly would be state you can't trust;
 - the raw queue with fading and settle;
 - re-entry that leads with why (the stance preview and filter are the first part);
-- the phone app: voice capture, capture from outside the app, then the day as facts (§3a).
+- the phone app: the day as facts, then voice capture (§3a).
 
 **Deliberately punted:**
 - Activity tracking (website, app and phone usage measured against focus). It was discussed as
