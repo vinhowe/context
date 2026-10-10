@@ -11,9 +11,14 @@ export interface HubEvent {
 /** Device → hub. */
 export type ClientMessage<E = HubEvent> = { t: "hello"; device: string; after: number } | { t: "push"; events: E[] };
 
-/** Hub → device. `seq` is the hub's sequence number of the batch's last event. */
+/** Hub → device. `seq` is the hub's sequence number of the batch's last event. `hub` names this
+ *  hub's log: it changes only when the log is started again (a dev hub reset), so a device that
+ *  knew another one knows its own copy and its seq belong to a log that's gone. (A hub from
+ *  before logs were named doesn't say.) */
 export type HubMessage<E = HubEvent> =
-  { t: "events"; events: E[]; seq: number } | { t: "ack"; ids: string[] } | { t: "error"; message: string };
+  | { t: "events"; events: E[]; seq: number; hub?: string }
+  | { t: "ack"; ids: string[] }
+  | { t: "error"; message: string };
 
 /** Screenshots and other assets are stored by content: `<sha256>.<ext>`. */
 export const ASSET_NAME = /^[a-f0-9]{64}\.[a-z0-9]{1,8}$/;

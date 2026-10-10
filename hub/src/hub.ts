@@ -7,13 +7,14 @@
 //
 // WebSocket, at /sync (JSON messages; types in protocol.ts):
 //   → { t: "hello", device, after }   after: the last seq this device has (0 for none)
-//   ← { t: "events", events, seq }    everything after `after`, then each new batch, live;
-//                                      seq is the seq of the batch's last event
+//   ← { t: "events", events, seq, hub }  everything after `after` (at least one batch, maybe
+//                                      empty), then each new batch, live; seq is the seq of the
+//                                      batch's last event, hub names this log (see protocol.ts)
 //   → { t: "push", events }           this device's new events
 //   ← { t: "ack", ids }               stored (or already were)
 // HTTP, for scripts and agents (http.ts):
-//   GET  /health                      { events, devices }
-//   GET  /events?after=N              { events, seq }
+//   GET  /health                      { events, devices, hub }
+//   GET  /events?after=N              { events, seq, hub }
 //   POST /events  { events }          a push; { ids, seq }
 //   PUT  /assets/<sha256>.<ext>       the bytes (must hash to the name); GET / HEAD likewise
 import { createServer } from "node:http";
@@ -65,7 +66,7 @@ class Relay {
   accept(incoming: unknown[], from: string): string[] {
     const { fresh, ids } = this.events.accept(incoming);
     if (fresh.length) {
-      const msg: HubMessage = { t: "events", events: fresh, seq: this.events.seq };
+      const msg: HubMessage = { t: "events", events: fresh, seq: this.events.seq, hub: this.events.hub };
       for (const [ws, p] of this.peers) if (p.ready) send(ws, msg);
       this.say(`+${fresh.length} from ${from} (seq ${this.events.seq})`);
     }
@@ -91,7 +92,7 @@ class Relay {
     if (msg.t === "push") return send(ws, { t: "ack", ids: this.accept(msg.events, peer.device ?? "?") });
     peer.device = msg.device;
     this.say(`${msg.device} connected, has ${msg.after} of ${this.events.seq}`);
-    for (const batch of this.events.after(msg.after, CHUNK)) send(ws, { t: "events", ...batch });
+    for (const batch of this.events.catchUp(msg.after, CHUNK)) send(ws, { t: "events", ...batch });
     peer.ready = true;
   }
 

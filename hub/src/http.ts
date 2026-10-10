@@ -79,11 +79,11 @@ type Route = (ctx: HttpContext, req: IncomingMessage, res: ServerResponse, url: 
 
 const ROUTES: Partial<Record<string, Route>> = {
   "GET /health": (ctx, _req, res) => {
-    json(res, 200, { events: ctx.events.seq, devices: ctx.devices() });
+    json(res, 200, { events: ctx.events.seq, devices: ctx.devices(), hub: ctx.events.hub });
   },
   "GET /events": (ctx, _req, res, url) => {
     const after = Math.max(0, Number(url.searchParams.get("after") ?? 0) || 0);
-    json(res, 200, { events: ctx.events.events.slice(after), seq: ctx.events.seq });
+    json(res, 200, { events: ctx.events.events.slice(after), seq: ctx.events.seq, hub: ctx.events.hub });
   },
   "POST /events": (ctx, req, res) => postEvents(ctx, req, res),
 };

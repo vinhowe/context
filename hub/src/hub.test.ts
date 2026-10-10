@@ -98,6 +98,29 @@ describe("hub", () => {
     b.ws.close();
   });
 
+  it("names its log on every batch, even with nothing new; the name lasts until the log starts again", async () => {
+    const first = await hub();
+    const a = await device(first.base, "a");
+    await a.until(() => a.heard.length === 1);
+    const named = a.heard[0];
+    expect(named).toMatchObject({ t: "events", events: [], seq: 0 });
+    const name = named?.t === "events" ? named.hub : "";
+    expect(name).not.toBe("");
+    a.push([ev("e1")]);
+    await a.until(() => a.received().length === 1);
+    expect(a.heard.every((m) => m.t !== "events" || m.hub === name)).toBe(true);
+    a.ws.close();
+    await first.hub.close();
+    hubs.splice(hubs.indexOf(first.hub), 1);
+
+    const again = await hub(first.dir);
+    const health = (await fetch(`http://${again.base}/health`).then((r) => r.json())) as { hub: string };
+    expect(health.hub).toBe(name);
+    const other = await hub();
+    const elsewhere = (await fetch(`http://${other.base}/events?after=0`).then((r) => r.json())) as { hub: string };
+    expect(elsewhere.hub).not.toBe(name);
+  });
+
   it("refuses things that aren't events", async () => {
     const { base } = await hub();
     const res = await fetch(`http://${base}/events`, {

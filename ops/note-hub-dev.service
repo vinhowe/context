@@ -1,0 +1,15 @@
+[Unit]
+Description=note-hub-dev: the sandbox hub (WS /sync + HTTP on 9331); nothing written here reaches the real one
+After=network-online.target
+
+[Service]
+WorkingDirectory=/home/user/dev/note-agent/hub
+Environment=PATH=/home/user/.local/share/pnpm:/home/user/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HUB_DIR=/home/user/.local/share/note-hub-dev
+Environment=HUB_PORT=9331
+ExecStart=/usr/bin/env pnpm exec tsx src/index.ts
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
