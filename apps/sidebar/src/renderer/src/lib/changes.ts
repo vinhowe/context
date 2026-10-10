@@ -1,6 +1,7 @@
 // What normal mode changes: moving an entry (m's destination), taking it out of a thread (dd),
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
 import { assetName } from "@note-agent/hub/protocol";
+import { noStanceHome, stanceHome } from "./stance";
 import { stanceIn, titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import * as act from "./actions";
 import * as history from "./history";
@@ -68,10 +69,17 @@ export async function capture(): Promise<void> {
 }
 
 /** 1–5, 0: the selected entry's stance in the thread it's shown under. */
+/** 1–5, 0: the selected row's stance toward the thread it's shown under, or at Today, the one
+ *  thread it's in (stance.ts). */
 export function setSelectedStance(n: Stance | null): void {
   const r = outline.selRow;
-  if (!r?.context || r.thread) return;
-  void act.restance(r.entry.id, r.context, n);
+  if (!r || r.thread) return;
+  const home = stanceHome(r.entry, r.context, store.model);
+  if (!home) {
+    flash(noStanceHome(r.entry, store.model), "warn");
+    return;
+  }
+  void act.restance(r.entry.id, home, n);
   flash(n ? `Stance ${n}` : "Stance cleared");
 }
 

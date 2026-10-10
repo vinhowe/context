@@ -21,7 +21,7 @@
   import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
-  import { STANCE_TONE, stanceRow } from "./stance";
+  import { STANCE_TONE, stanceHome, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -101,7 +101,9 @@
   });
   const stance = $derived.by(() => {
     track(rev);
-    return context ? stanceIn(entry, context) : undefined;
+    // At Today, a row's stance is toward the one thread it's in (stance.ts).
+    const home = threadRow ? undefined : stanceHome(entry, context, store.model);
+    return home ? stanceIn(entry, home) : undefined;
   });
   const alsoIn = $derived.by(() => {
     track(rev);
