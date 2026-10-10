@@ -216,10 +216,20 @@ The original brief asked for:
   caught and haven't placed: entries in no thread from the last week, the hot ones first, five at
   a time; after a week one fades from here on its own, still in No thread, so a missed week never
   piles up; `unsorted.ts`), pins due, then the day's log.
-- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?}`,
-  `decline` ("not that day", for a suggestion), `uncommit`, `mark {outcome: done | skipped |
-  null}`, and `schedule {entry, opens}` (put off until a day; null ends the wait). A day is a
-  local date stored as written, so changing time zones can't move a plan, and it starts at 4am.
+- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?, part?,
+  app?, into?}`, `decline` ("not that day", for a suggestion), `uncommit {off?}`, `mark {outcome:
+  done | skipped | null, at?, early?}`, and `schedule {entry, opens}` (put off until a day; null
+  ends the wait). A day is a local date stored as written, so changing time zones can't move a
+  plan, and it starts at 4am.
+- **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
+  phone lays it out; the Plan here follows it, and what's planned since follows that. `divide
+  {from, morning, afternoon, evening, end}` says where the parts of the day start, from that day
+  on, so a change never moves an earlier day. A commit can say its `part` of the day, and `app`
+  for time for a limited app (a break: its own entry, its why or the app's name, filed in the
+  app's thread); `into` puts a break that many minutes into the task before it (the task shows in
+  parts around it, worked out, never stored). `mark`'s `at` is when it was done and `early` that
+  it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
+  off). `c` here keeps what its line can't say (part, app, into).
 - **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent
   focused in the thread that day; past it, a quiet amber note, nothing blocked. This is where
   focus tracking first pays off without any new habit.
@@ -312,8 +322,8 @@ The user's principle, applied repeatedly:
 
 **Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
 `pin unpin`,
-and for plans `commit decline uncommit mark schedule` (`commit` with an optional `aim` entry;
-`schedule` with `opens` only, so far).
+and for plans `commit decline uncommit mark schedule arrange divide` (`commit` with an optional
+`aim` entry, `part`, `app` and `into`; `schedule` with `opens` only, so far).
 
 **Designed, not built yet:**
 - `settle`: leave the raw queue without filing.
@@ -437,7 +447,7 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 ## 3a. The phone
 
 - **One system with the sidebar.** The phone is another device with its own copy of the log, in
-  the same vocabulary; its day is to be the same plan the sidebar shows, in order and in time.
+  the same vocabulary; its day is the same plan the sidebar shows, in order and in time.
   It reads the log as the sidebar does (`Log/Threads.swift`: entries, filings, private threads,
   stance, task names), and keeps every fact whole, the ones it doesn't know too.
 - **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
@@ -451,8 +461,15 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   Images are kept by their bytes' hash and go up before the fact that brings them.
 - **From outside the app:** a Control Center and Lock Screen control, and a shortcut (Siri, and
   Back Tap), all one intent that opens the capture sheet ("Capture a thought") (`Intents/CaptureIntent.swift`).
-- **Not yet:** voice (hold the +; Whisper on neutron), stance while capturing, and the day as
-  facts (a capture put on the day is a row on the phone only, for now).
+- **The day is the log's** (`Log/DayFromLog.swift`, `Log/DayFacts.swift`): today's plan in its
+  order, where its parts start, and the drawer (taken off today, the last week's plans never
+  settled, what's put off until today, what's captured) all come from the facts. Whatever changes
+  the day (a drag, a tick, the drawer, undo, the clock) is set against the log and said as facts,
+  then the day is rebuilt from it; what came off is set against the day before the change, so
+  something planned elsewhere meanwhile is never taken off. Facts from other devices show as they
+  arrive. The sample is facts too: dev's "Reset to the sample" (never prod), and the tests' log.
+- **Not yet:** keeps as facts (`repeat`, `stand`, `close`, `mark slipped`), voice (hold the +;
+  Whisper on neutron), stance while capturing.
 
 ## 4. Architecture map
 
@@ -619,7 +636,7 @@ deferral, carry-over, Also, and stepping through days).
   undo can't put back exactly would be state you can't trust;
 - the raw queue with fading and settle;
 - re-entry that leads with why (the stance preview and filter are the first part);
-- the phone app: the day as facts, then voice capture (§3a).
+- the phone app: keeps as facts, then voice capture (§3a); the Plan here showing the day in time.
 
 **Deliberately punted:**
 - Activity tracking (website, app and phone usage measured against focus). It was discussed as
