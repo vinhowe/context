@@ -30,8 +30,8 @@
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
-  import Pin from "@lucide/svelte/icons/pin";
   import AreaNames from "./AreaNames.svelte";
+  import PinMark from "./PinMark.svelte";
   import DayLines from "./DayLines.svelte";
   import Mirror from "./Mirror.svelte";
   import Keys from "./Keys.svelte";
@@ -144,7 +144,12 @@
   });
 
   /** The row's background: its stance's color here (red to green), else the plain selection. */
-  const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
+  /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
+   *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
+  const original = $derived(!!pinned && !term);
+  const tint = $derived(
+    stance && !original ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "",
+  );
   const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread);
   /** At the right: how the day's going, or a pin's term. */
   const side = $derived(plan?.details ?? (term ? [term] : []));
@@ -296,11 +301,7 @@
         {#if stance}
           <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
         {/if}
-        {#if pinned}
-          <span title={pinned.title}
-            ><Pin class="size-3 {pinned.due ? 'text-amber-600 dark:text-amber-400' : ''}" /></span
-          >
-        {/if}
+        {#if pinned}<PinMark {pinned} {original} />{/if}
         {#each alsoIn as t (t.id)}
           <Badge
             variant="outline"

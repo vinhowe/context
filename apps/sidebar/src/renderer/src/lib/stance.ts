@@ -22,3 +22,13 @@ const ROW: Record<Stance, [rest: string, selected: string]> = {
 
 /** A row's background by its stance: light at rest, stronger when selected. */
 export const stanceRow = (s: Stance, selected: boolean): string => ROW[s][selected ? 1 : 0];
+
+/** A raised card's edge in its stance's color (the pinned strip): a bar, not a tint, so a pin
+ *  doesn't read as one more row. */
+export const STANCE_BAR: Record<Stance, string> = {
+  1: "border-l-red-500",
+  2: "border-l-orange-500",
+  3: "border-l-yellow-500",
+  4: "border-l-lime-500",
+  5: "border-l-green-500",
+};
