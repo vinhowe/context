@@ -442,15 +442,15 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   stance, task names), and keeps every fact whole, the ones it doesn't know too.
 - **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
   day's menu, with "Dev" beside the day's name while it's dev.
-- **Capture, finished when it's sent.** The + catches a thought: words, photos and sketches (white
+- **Capture, finished when it's sent.** The + captures a thought: words, photos and sketches (white
   on black, five colours) together in one entry, sent as it is by one big button (or Return, or
   the sketch pad's own), with nothing to choose. It's an entry in no thread, so it's
-  in Today's Unsorted here, and on the phone in the drawer's Caught shelf (the same list), as a
+  in Today's Unsorted here, and on the phone in the drawer's Captured shelf (the same list), as a
   card: Today puts it on the day, Write writes it out, File files it in a thread (most recently
   active first, found by its words; a new name makes one; private threads aren't offered).
   Images are kept by their bytes' hash and go up before the fact that brings them.
 - **From outside the app:** a Control Center and Lock Screen control, and a shortcut (Siri, and
-  Back Tap), all one intent that opens the capture sheet (`Intents/CatchIntent.swift`).
+  Back Tap), all one intent that opens the capture sheet ("Capture a thought") (`Intents/CaptureIntent.swift`).
 - **Not yet:** voice (hold the +; Whisper on neutron), stance while capturing, and the day as
   facts (a capture put on the day is a row on the phone only, for now).
 
