@@ -3,8 +3,7 @@
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
   // scrolls. A line jumps to its entry in the log (so does gp, then the next); with more than
   // three, the rest are a click (or g') away.
-  import { stanceOverall } from "$shared/feel";
-  import { stanceIn, titleOf } from "$shared/model";
+  import { stanceOf, titleOf } from "$shared/model";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
   import { stanceRow } from "./stance";
@@ -22,7 +21,7 @@
     const m = store.model;
     return view.strip.slice(0, SHOWN).map((p) => {
       const e = m.get(p.entry);
-      const stance = e && (p.thread ? stanceIn(e, p.thread) : stanceOverall(e));
+      const stance = e && stanceOf(e);
       return { id: p.entry, title: titleOf(e), term: termOf(m, p, view.today), stance };
     });
   });

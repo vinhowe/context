@@ -1,7 +1,8 @@
-// Stance overall: how an entry in no thread stands with you (`feel`), the way a pin can be held
-// overall. In a thread, stance is the filing's (restance); this is for loose captures, so the
-// hot ones (4 and 5) come first in Today's Unsorted. Kept as stance is: the first as felt, later
-// ones as readings, nothing overwritten.
+// Stance (1–5) belongs to the entry: how it stands with you, wherever it's filed, or in no
+// thread. Kept as stance always was: the first as felt, later ones as readings, nothing
+// overwritten. Written as `feel`; earlier logs said it per filing (`restance`, and `file` with a
+// stance), and those facts still count, toward the entry: whichever thread it was said from, the
+// latest reading is the entry's.
 import type { Envelope, Stance } from "./events";
 import type { Entry, Model } from "./model";
 
@@ -11,20 +12,32 @@ export interface Felt {
   read?: Stance | null;
 }
 
-/** An entry's stance overall, if it has one. */
-export function stanceOverall(e: Entry): Stance | undefined {
-  const o = e.overall;
-  if (!o) return undefined;
-  if (o.read !== undefined) return o.read ?? undefined;
-  return o.felt;
+/** An entry's stance, if it has one. */
+export function stanceOf(e: Entry): Stance | undefined {
+  const s = e.stance;
+  if (!s) return undefined;
+  if (s.read !== undefined) return s.read ?? undefined;
+  return s.felt;
 }
 
-export const FEEL_APPLY: { feel: (m: Model, ev: Envelope<"feel">) => void } = {
+/** A stance said about an entry: the first felt, after that a reading. */
+export function feel(e: Entry, stance: Stance | null): void {
+  const s = (e.stance ??= {});
+  if (s.felt === undefined) s.felt = stance ?? undefined;
+  else s.read = stance;
+}
+
+export const FEEL_APPLY: {
+  feel: (m: Model, ev: Envelope<"feel">) => void;
+  restance: (m: Model, ev: Envelope<"restance">) => void;
+} = {
   feel: (m, { data }) => {
     const e = m.entries.get(data.entry);
-    if (!e) return;
-    const o = (e.overall ??= {});
-    if (o.felt === undefined) o.felt = data.stance ?? undefined;
-    else o.read = data.stance;
+    if (e) feel(e, data.stance);
+  },
+  // (From earlier logs: said from a thread, it's the entry's all the same.)
+  restance: (m, { data }) => {
+    const e = m.entries.get(data.entry);
+    if (e) feel(e, data.stance);
   },
 };

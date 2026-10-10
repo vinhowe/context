@@ -33,8 +33,8 @@ export function focusThread(thread: Id): Promise<string[]> {
   return store.append([{ type: "focus", data: { thread } }]);
 }
 
-/** A new entry filed into each destination; stance applies to the first (the thread you're in),
- *  and so does a pin (#pin), in the same batch. */
+/** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),
+ *  and a pin (#pin) in the first (the thread you're in), in the same batch. */
 export async function addEntry(
   text: string,
   dests: Id[],
@@ -43,9 +43,8 @@ export async function addEntry(
 ): Promise<Id> {
   const entry = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry, text } }];
-  dests.forEach((thread, i) =>
-    drafts.push({ type: "file", data: { entry, thread, ...(i === 0 && stance ? { stance } : {}) } }),
-  );
+  for (const thread of dests) drafts.push({ type: "file", data: { entry, thread } });
+  if (stance) drafts.push({ type: "feel", data: { entry, stance } });
   if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall
   await perform("new entry", drafts);
   return entry;
@@ -63,28 +62,24 @@ export function unfile(entry: Id, thread: Id): Promise<string[]> {
   return perform("remove from thread", [{ type: "unfile", data: { entry, thread } }]);
 }
 
-/** m: out of one thread and into another in one step (one undo). The stance comes along. */
-export function moveEntry(entry: Id, from: Id, to: Id, stance: Stance | null): Promise<string[]> {
+/** m: out of one thread and into another in one step (one undo). Its stance is its own. */
+export function moveEntry(entry: Id, from: Id, to: Id): Promise<string[]> {
   return perform("move", [
-    { type: "file", data: { entry, thread: to, ...(stance ? { stance } : {}) } },
+    { type: "file", data: { entry, thread: to } },
     { type: "unfile", data: { entry, thread: from } },
   ]);
 }
 
 /** S: a new thread of these entries (named, by the first's first words), filed in `parent` if
- *  any, and they move into it from there (their stances with them). One undo. */
-export async function splitOff(
-  name: string,
-  entries: readonly { id: Id; stance: Stance | null }[],
-  parent: Id | null,
-): Promise<Id> {
+ *  any, and they move into it from there. One undo. */
+export async function splitOff(name: string, entries: readonly Id[], parent: Id | null): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
   for (const e of entries) {
-    drafts.push({ type: "file", data: { entry: e.id, thread: id, ...(e.stance ? { stance: e.stance } : {}) } });
-    if (parent) drafts.push({ type: "unfile", data: { entry: e.id, thread: parent } });
+    drafts.push({ type: "file", data: { entry: e, thread: id } });
+    if (parent) drafts.push({ type: "unfile", data: { entry: e, thread: parent } });
   }
   await perform(`new thread “${name}”`, drafts);
   return id;
@@ -95,14 +90,9 @@ export function setPrivate(thread: Id, on: boolean): Promise<string[]> {
   return perform(on ? "private" : "not private", [{ type: "private", data: { thread, on } }]);
 }
 
-/** A stance toward each of `homes` at once (a thread, or null: overall), one undo. */
-export function restanceAll(entry: Id, homes: readonly (Id | null)[], stance: Stance | null): Promise<string[]> {
-  return perform(
-    "stance",
-    homes.map((thread): Draft =>
-      thread ? { type: "restance", data: { entry, thread, stance } } : { type: "feel", data: { entry, stance } },
-    ),
-  );
+/** An entry's stance (feel.ts: the entry's, wherever it's filed). */
+export function setStance(entry: Id, stance: Stance | null): Promise<string[]> {
+  return perform("stance", [{ type: "feel", data: { entry, stance } }]);
 }
 
 /** Take an entry (or a whole thread) out of every view. Undoable; the facts stay in the log. */

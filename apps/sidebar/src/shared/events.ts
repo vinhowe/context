@@ -24,8 +24,11 @@ export interface Attachment {
 export interface EventData {
   create: { entry: Id; text: string; attachments?: Attachment[] };
   edit: { entry: Id; text: string };
+  /** (`stance`: from earlier logs only; it's the entry's, feel.ts. New ones say feel.) */
   file: { entry: Id; thread: Id; stance?: Stance };
   unfile: { entry: Id; thread: Id };
+  /** From earlier logs: a stance said from a thread, the entry's all the same (feel.ts). New
+   *  ones say feel. */
   restance: { entry: Id; thread: Id; stance: Stance | null };
   open: { entry: Id };
   resolve: { entry: Id; outcome: Outcome };
@@ -89,8 +92,7 @@ export interface EventData {
   /** A thread said to be private (or not any more): out of sight from everywhere but itself. */
   private: { thread: Id; on: boolean };
 
-  /** An entry's stance overall, as it stands in no thread (feel.ts): what makes a loose capture
-   *  "hot". (In a thread, stance is the filing's: restance.) */
+  /** An entry's stance, wherever it's filed (feel.ts; 4 and 5 make a loose capture "hot"). */
   feel: { entry: Id; stance: Stance | null };
 }
 

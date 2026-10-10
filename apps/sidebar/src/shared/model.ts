@@ -7,10 +7,10 @@
 // Readers tolerate the unexpected: unknown event types and events naming unknown entries are
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
-import type { Attachment, Envelope, Ev, EventType, Id, Outcome, Stance } from "./events";
+import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
 import { Privacy, PRIVACY_APPLY } from "./privacy";
-import { FEEL_APPLY, type Felt } from "./feel";
+import { feel, FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { focus, unfocus, type Visit } from "./visits";
@@ -18,14 +18,11 @@ import { focus, unfocus, type Visit } from "./visits";
 export type * from "./events";
 export type { Visit } from "./visits";
 export { bodyOf, titleOf, withTitle } from "./titles";
+export { stanceOf } from "./feel";
 
 interface Filing {
   thread: Id;
   at: string;
-  /** Stance as first felt (set at filing); never overwritten. */
-  felt?: Stance;
-  /** Latest reading (restance), if different from felt. */
-  read?: Stance | null;
 }
 
 export interface Entry {
@@ -45,8 +42,8 @@ export interface Entry {
   /** Latest thing that happened in or to it (edit, filing into it, focus). */
   activeAt: string;
   deleted?: boolean;
-  /** Its stance overall, in no thread (feel.ts). */
-  overall?: Felt;
+  /** Its stance, wherever it's filed (feel.ts). */
+  stance?: Felt;
 }
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
@@ -99,19 +96,17 @@ const APPLY: { [K in EventType]: Applier<K> } = {
     const e = m.entries.get(data.entry);
     const t = m.entries.get(data.thread);
     if (!e || !t || e.id === t.id) return;
-    if (!e.filings.has(t.id)) e.filings.set(t.id, { thread: t.id, at, ...(data.stance ? { felt: data.stance } : {}) });
+    if (!e.filings.has(t.id)) {
+      e.filings.set(t.id, { thread: t.id, at });
+      // (Earlier logs said a stance as an entry was filed: it's the entry's, feel.ts.)
+      if (data.stance) feel(e, data.stance);
+    }
     t.members.add(e.id);
     t.activeAt = at;
   },
   unfile: (m, { data }) => {
     m.entries.get(data.entry)?.filings.delete(data.thread);
     m.entries.get(data.thread)?.members.delete(data.entry);
-  },
-  restance: (m, { data }) => {
-    const f = m.entries.get(data.entry)?.filings.get(data.thread);
-    if (!f) return;
-    if (f.felt === undefined) f.felt = data.stance ?? undefined;
-    else f.read = data.stance;
   },
   open: (m, { at, data }) => {
     const e = m.entries.get(data.entry);
@@ -291,14 +286,6 @@ function staleAfter(m: Model, ev: Ev): readonly string[] | "all" {
 
 export function isThread(e: Entry): boolean {
   return e.members.size > 0 || e.state !== "none" || e.focusedAt !== undefined;
-}
-
-/** Current stance of an entry as filed in a thread (latest reading, else as felt). */
-export function stanceIn(e: Entry, thread: Id): Stance | undefined {
-  const f = e.filings.get(thread);
-  if (!f) return undefined;
-  if (f.read !== undefined) return f.read ?? undefined;
-  return f.felt;
 }
 
 const cmpAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

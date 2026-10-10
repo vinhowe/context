@@ -115,10 +115,10 @@ describe("where a filter looks", () => {
     expect(rows(filingsIn(gone, { place: null, deep: true }))).toEqual(["x@"]);
   });
 
-  it("matches each filing by its own stance and pin", () => {
+  it("matches by the entry's stance (in each of its filings: c's latest is 2) and each filing's pin", () => {
     const deep = filingsIn(m, { place: "Research", deep: true });
-    expect(rows(matching(m, f("#>=4"), deep))).toEqual(["a@Research", "c@Research"]);
-    expect(rows(matching(m, f("#<=2"), deep))).toEqual(["c@Sub"]);
+    expect(rows(matching(m, f("#>=4"), deep))).toEqual(["a@Research"]);
+    expect(rows(matching(m, f("#<=2"), deep))).toEqual(["c@Research", "c@Sub"]);
     expect(rows(matching(m, f("#pin"), deep))).toEqual(["b@Sub"]);
     expect(rows(matching(m, f("#1-5 #pin"), deep))).toEqual(["a@Research", "b@Sub", "c@Research", "c@Sub"]);
     const today = filingsIn(m, { place: null, deep: true });

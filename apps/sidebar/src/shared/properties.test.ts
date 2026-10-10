@@ -3,7 +3,7 @@
 // back exactly what was there.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { Model, stanceIn, type Draft, type Ev, type Stance } from "./model";
+import { Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
 import { carryOver, planFor, suggestions } from "./plan";
@@ -135,7 +135,7 @@ function entries(m: Model) {
         .members(e.id)
         .map((x) => x.id)
         .sort(),
-      stances: [...e.filings.keys()].sort().map((t) => [t, stanceIn(e, t) ?? null]),
+      stance: stanceOf(e) ?? null,
     }));
 }
 

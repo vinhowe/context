@@ -1,7 +1,7 @@
 // Pins on screen: Today's Pins due, the pins view's groups (g') and how a pin reads in words. What's
 // pinned where, and what's due, is in $shared/pins; this is only where each one shows and what it
 // says.
-import { stanceIn, type Id, type Model, type Stance } from "$shared/model";
+import { stanceOf, type Id, type Model, type Stance } from "$shared/model";
 import { isDue, pinsAll, pinsDue, type Pin } from "$shared/pins";
 import { dayName } from "$shared/when";
 import type { PinGroup, Section, TopSection } from "./outline";
@@ -27,7 +27,7 @@ const STANCE_GROUPS: PinGroup[] = ["stance5", "stance4", "stance3", "stance2", "
 function groupOf(m: Model, p: Pin): PinGroup {
   if (p.thread === null) return "overall";
   const e = m.get(p.entry);
-  const s = e && stanceIn(e, p.thread);
+  const s = e && stanceOf(e);
   return s ? BY_STANCE[s] : "nostance";
 }
 

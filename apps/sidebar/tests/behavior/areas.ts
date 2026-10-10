@@ -275,12 +275,11 @@ S("k, then j back onto it, l: five more", k("k"), k("j"), k("l"));
 S("h on it: back to five", k("h"));
 S("l twice, zM: back to five again", k("l"), k("l"), k("z", "M"));
 
-// ---- Stance at Today: toward every thread an entry is in, or with none, overall (which makes it
-// hot in Unsorted).
-S("on second note and more (in one thread), 4: its stance there, the row tinted", row("second note and more"), k("4"));
+// ---- Stance at Today: the entry's, as anywhere (a 4 or 5 in no thread is hot in Unsorted).
+S("on second note and more, 4: its stance, the row tinted", row("second note and more"), k("4"));
 S("0: cleared", k("0"));
 S(
-  "on a long entry in no thread, 4: its stance overall, and it's first in Unsorted (hot)",
+  "on a long entry in no thread, 4: its stance, and it's first in Unsorted (hot)",
   row("a long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows"),
   k("4"),
 );

@@ -5,8 +5,8 @@
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
 // Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
-import { stanceOverall } from "./feel";
-import { stanceIn, type Draft, type EventType, type Id, type Model } from "./model";
+import { stanceOf } from "./feel";
+import type { Draft, EventType, Id, Model } from "./model";
 
 interface Context {
   model: Model;
@@ -28,28 +28,25 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     const e = model.get(data.entry);
     return e ? [{ type: "edit", data: { entry: e.id, text: e.text } }] : null;
   },
-  file: ({ data }, { model, isNew }) => {
+  file: ({ data }, ctx) => {
+    const { model, isNew } = ctx;
     if (isNew(data.entry) || isNew(data.thread)) return [];
     const e = model.get(data.entry);
     if (!e) return null;
-    return e.filings.has(data.thread) ? [] : [{ type: "unfile", data: { entry: e.id, thread: data.thread } }];
+    if (e.filings.has(data.thread)) return [];
+    // (A stance said as it was filed, in earlier logs, is the entry's: put that back too.)
+    return [
+      { type: "unfile", data: { entry: e.id, thread: data.thread } },
+      ...(data.stance ? stanceAsWas(e.id, ctx) : []),
+    ];
   },
   unfile: ({ data }, { model }) => {
     const f = model.get(data.entry)?.filings.get(data.thread);
     if (!f) return []; // wasn't filed: nothing to put back
-    const back: Draft[] = [
-      { type: "file", data: { entry: data.entry, thread: f.thread, ...(f.felt ? { stance: f.felt } : {}) } },
-    ];
-    if (f.read !== undefined)
-      back.push({ type: "restance", data: { entry: data.entry, thread: f.thread, stance: f.read } });
-    return back;
+    return [{ type: "file", data: { entry: data.entry, thread: f.thread } }];
   },
-  restance: ({ data }, { model, isNew }) => {
-    if (isNew(data.entry)) return [];
-    const e = model.get(data.entry);
-    if (!e?.filings.has(data.thread)) return [];
-    return [{ type: "restance", data: { entry: e.id, thread: data.thread, stance: stanceIn(e, data.thread) ?? null } }];
-  },
+  // A stance is the entry's (feel.ts), whichever fact said it.
+  restance: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
   open: ({ data }, { model, isNew }) => {
     if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
@@ -90,10 +87,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   back: nothing,
   name: nothing,
   drop: nothing,
-  feel: ({ data }, { model, isNew }) => {
-    const e = model.get(data.entry);
-    return isNew(data.entry) || !e ? [] : [{ type: "feel", data: { entry: e.id, stance: stanceOverall(e) ?? null } }];
-  },
+  feel: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
@@ -102,6 +96,12 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
       ? []
       : [{ type: "schedule", data: { entry: data.entry, opens: model.plans.waiting.get(data.entry) ?? null } }],
 };
+
+/** What puts an entry's stance back as it is now. */
+function stanceAsWas(entry: Id, { model, isNew }: { model: Model; isNew: (id: Id) => boolean }): Draft[] {
+  const e = model.get(entry);
+  return isNew(entry) || !e ? [] : [{ type: "feel", data: { entry, stance: stanceOf(e) ?? null } }];
+}
 
 /** What puts a pin back as it is now (not pinned: unpin). */
 function pinAsWas(model: Model, entry: Id, thread: Id | null): Draft[] {

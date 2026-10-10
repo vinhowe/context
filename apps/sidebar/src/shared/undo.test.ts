@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Model, stanceIn, type Draft, type Ev } from "./model";
+import { Model, stanceOf, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
 
@@ -26,7 +26,7 @@ function snapshot(m: Model) {
         state: e.state,
         outcome: e.outcome,
         members: m.members(e.id).map((x) => x.id),
-        stances: [...e.filings.keys()].sort().map((t) => [t, stanceIn(e, t) ?? null]),
+        stance: stanceOf(e) ?? null,
       }))
       .sort((a, b) => (a.id < b.id ? -1 : 1)),
   };
@@ -83,7 +83,7 @@ describe("inverseOf", () => {
   it("file into another thread", () => roundTrip([{ type: "file", data: { entry: "e1", thread: "C" } }]));
   it("unfile keeps the felt stance on the way back", () =>
     roundTrip([{ type: "unfile", data: { entry: "e1", thread: "R" } }]));
-  it("unfile keeps a later reading too, after the felt stance", () => {
+  it("unfile and back leaves the entry's stance as it was (it's the entry's, not the filing's)", () => {
     const m = base();
     apply(m, [{ type: "restance", data: { entry: "e1", thread: "R", stance: 4 } }]);
     const before = snapshot(m);
@@ -91,7 +91,7 @@ describe("inverseOf", () => {
     apply(m, [{ type: "unfile", data: { entry: "e1", thread: "R" } }]);
     apply(m, inv ?? []);
     expect(snapshot(m)).toEqual(before);
-    expect(m.get("e1")?.filings.get("R")).toMatchObject({ felt: 2, read: 4 });
+    expect(m.get("e1")?.stance).toEqual({ felt: 2, read: 4 });
   });
   it("move to another thread, stance and all", () =>
     roundTrip([

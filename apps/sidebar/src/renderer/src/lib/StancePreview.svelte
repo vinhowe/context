@@ -3,7 +3,7 @@
   // thread: what the other self said there (1–2 see 4–5, 4–5 see 1–2, 3 both), what's pinned
   // there first, then newest first. It lasts as long as the stance does, gives way to the #
   // picker, and ⇥ filters the thread to the same entries.
-  import { stanceIn, titleOf } from "$shared/model";
+  import { stanceOf, titleOf } from "$shared/model";
   import { pinOf } from "$shared/pins";
   import { compose } from "./compose.svelte";
   import { mention } from "./mention.svelte";
@@ -35,7 +35,7 @@
         id: e.id,
         title: titleOf(e),
         at: e.createdAt,
-        stance: stanceIn(e, o.thread),
+        stance: stanceOf(e),
         pinned: pinned(e.id),
       }))
       .filter((x) => x.stance !== undefined && o.stances.includes(x.stance))

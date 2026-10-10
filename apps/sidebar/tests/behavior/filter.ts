@@ -21,8 +21,8 @@ S(
   k("Enter"),
   filter(["/"], "bridge"),
 );
-S("/#<=2: bridge entry only as filed in Job apps (2), and framing first", filter(["/"], "#<=2"));
-S("3 on that row: its stance in Job apps, so it leaves #<=2", row("bridge entry"), k("3"));
+S("/#<=2: bridge entry (its stance 2) in each thread it's in, and framing first", filter(["/"], "#<=2"));
+S("3 on that row: its stance, so it leaves #<=2 everywhere", row("bridge entry"), k("3"));
 S("u", k("u"));
 S("g/: the line on the same filter, only this thread's own", k("g", "/"));
 S("↵: g/#<=2, only Blog renamed's own (bridge entry is a 5 here)", k("Enter"));

@@ -57,7 +57,7 @@ const KINDS: [label: string, fits: (b: Batch) => boolean][] = [
   ["moved (m)", (b) => has(b, "file") && has(b, "unfile")],
   ["filed into another thread", (b) => has(b, "file")],
   ["taken out of a thread", (b) => has(b, "unfile")],
-  ["stance changed", (b) => has(b, "restance")],
+  ["stance changed", (b) => has(b, "feel") || has(b, "restance")],
   ["deleted", (b) => has(b, "delete")],
   ["brought back (undo of a delete)", (b) => has(b, "restore")],
   ["opened as a pursuit", (b) => has(b, "open")],

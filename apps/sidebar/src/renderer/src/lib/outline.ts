@@ -14,7 +14,7 @@ import { dayKey } from "./time";
 
 /** The sections about the day, whose rows show how it's going. */
 export type DaySection = "carried" | "plan" | "also" | "suggested";
-/** The pins view's groups: due, then by stance as filed in the pin's thread, then the pins of
+/** The pins view's groups: due, then by the entry's stance, then the pins of
  *  finished threads. */
 export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";

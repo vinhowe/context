@@ -158,11 +158,14 @@ The original brief asked for:
 
 ### Stance (1–5)
 
-- **It lives on the filing**, the entry *as filed in a particular thread*, not on the entry
-  itself. A bridge entry can be a 5 toward the blog and a 2 toward job apps; that gap is the
-  tangle.
-- **The first stance is kept as felt.** Later changes are recorded as readings
-  (`restance`). Nothing is overwritten.
+- **It belongs to the entry:** how it stands with you, wherever it's filed, or in no thread
+  (`feel {entry, stance}`, `shared/feel.ts`). It used to live on the filing (the entry as filed
+  in a thread, so one entry could be a 5 toward one thread and a 2 toward another); that never
+  came up, and it made Today and loose entries awkward. Earlier logs' per-thread facts
+  (`restance`, and `file` with a stance) still count, toward the entry: no history was
+  rewritten, only how it adds up.
+- **The first stance is kept as felt.** Later changes are recorded as readings. Nothing is
+  overwritten.
 - **It decides what to show you; it isn't a mood log.** At 1–2 you should see your 5-self's
   reasons; at 4–5, your 1-self's costs.
   - **The preview:** writing with a stance shows, above the entry box, what the other side
@@ -171,17 +174,15 @@ The original brief asked for:
   - **The filter:** `/` narrows by stance, pins and words (`#2`, `#<3`, `#>=4`, `#1-2`, `#pin`,
     `framing`; words match fuzzily, `=word` exactly) over a thread and everything inside it
     (containment visited once, loops and all), or at Today over everything; `g/` covers only
-    the thread's own entries. Results are one log in time order, one row per filing, so an
-    entry a 5 toward one thread and a 2 toward another shows both. `'` is everything
+    the thread's own entries. Results are one log in time order, one row per filing, each
+    with the entry's stance (filters by stance usually look within a thread because you're
+    usually in one, not because stance is the thread's). `'` is everything
     emotionally relevant (`#1-5 #pin`), `"` pins only; `g'` is the grouped pins overview.
     Each thread (and Today) keeps its own filter until you change it, the mode line always
     says what's filtered, where and how much, and past filters are one history, walked like
     vim's. Filters are this device's view, not facts, so they stay out of the log.
-- **At Today, a row is shown under no thread,** so 1–5 set its stance toward every thread it's
-  in (set them apart from inside a thread), and a row shows each stance it has, tinted only when
-  they agree. An entry in no thread has a stance overall (`feel {entry, stance}`, kept as felt
-  then read, like any stance), the way a pin can be overall: 4 and 5 make it hot, first in
-  Unsorted (`shared/feel.ts`).
+- **At Today, as anywhere,** 1–5 set the entry's stance. An entry in no thread at 4 or 5 is
+  hot: first in Unsorted.
 - **Only you write stance.** Agents and extensions never do.
 
 ### Open and resolved

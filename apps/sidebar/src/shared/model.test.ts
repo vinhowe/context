@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Model, bodyOf, isThread, stanceIn, titleOf, withTitle, type Draft, type Ev } from "./model";
+import { Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
 import { fuzzyScore } from "./fuzzy";
 import { newId } from "./ids";
 
@@ -26,7 +26,7 @@ describe("Model", () => {
     expect(isThread(m.get("e1")!)).toBe(false);
     expect(isThread(m.get("P")!)).toBe(false);
     expect(m.members("T").map((e) => e.id)).toEqual(["e1"]);
-    expect(stanceIn(m.get("e1")!, "T")).toBe(2);
+    expect(stanceOf(m.get("e1")!)).toBe(2); // (said as it was filed, in earlier logs: the entry's)
   });
 
   it("focus maintains an MRU stack with the current thread on top", () => {
@@ -57,17 +57,28 @@ describe("Model", () => {
     expect([...m.get("x")!.filings.keys()]).toEqual(["B"]);
   });
 
-  it("restance keeps the felt stance and records the later reading", () => {
+  it("a stance is the entry's: the felt one kept, the latest reading counting, whichever thread said it", () => {
     const m = run(
       { type: "create", data: { entry: "T", text: "T" } },
+      { type: "create", data: { entry: "U", text: "U" } },
       { type: "create", data: { entry: "e", text: "e" } },
       { type: "file", data: { entry: "e", thread: "T", stance: 2 } },
-      { type: "restance", data: { entry: "e", thread: "T", stance: 4 } },
+      { type: "file", data: { entry: "e", thread: "U" } },
+      { type: "restance", data: { entry: "e", thread: "U", stance: 4 } },
     );
-    const f = m.get("e")!.filings.get("T")!;
-    expect(f.felt).toBe(2);
-    expect(f.read).toBe(4);
-    expect(stanceIn(m.get("e")!, "T")).toBe(4);
+    const e = m.get("e")!;
+    expect(e.stance).toEqual({ felt: 2, read: 4 });
+    expect(stanceOf(e)).toBe(4);
+    m.apply({
+      id: "z",
+      v: 1,
+      at: "2026-10-10T00:00:00Z",
+      actor: "you",
+      device: "d",
+      type: "feel",
+      data: { entry: "e", stance: null },
+    });
+    expect(stanceOf(e)).toBeUndefined();
   });
 
   it("edits bump versions; title and body split on the first line", () => {

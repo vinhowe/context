@@ -3,7 +3,7 @@
 // a message, it's named by the first one's first words, a title to edit like any thread's. It's
 // filed where they were (the thread they're shown in; at Today, the one thread they're all in, if
 // there is one) and they move into it, in one undo.
-import { stanceIn, titleOf, type Entry, type Id } from "$shared/model";
+import { titleOf, type Id } from "$shared/model";
 import * as act from "./actions";
 import { isRow, type Row } from "./outline";
 import { firstWords } from "./threadname";
@@ -45,10 +45,11 @@ export async function splitOff(): Promise<void> {
   if (!first) return;
   const name = firstWords(titleOf(first)) || "Thread";
   const parent = parentOf(rows);
-  const entries = rows.map((r) => ({ id: r.entry.id, stance: parent ? stanceOf(r.entry, parent) : null }));
-  const id = await act.splitOff(name, entries, parent);
+  const id = await act.splitOff(
+    name,
+    rows.map((r) => r.entry.id),
+    parent,
+  );
   await goInto(id);
   flash(`New thread “${name}”, ${String(rows.length)} ${rows.length === 1 ? "entry" : "entries"} in it`);
 }
-
-const stanceOf = (e: Entry, thread: Id) => stanceIn(e, thread) ?? null;

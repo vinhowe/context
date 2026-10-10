@@ -1,8 +1,7 @@
 // What normal mode changes: moving an entry (m's destination), taking it out of a thread (dd),
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
 import { assetName } from "@note-agent/hub/protocol";
-import { stanceHomes } from "./stance";
-import { stanceIn, titleOf, type Draft, type Id, type Stance } from "$shared/model";
+import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import * as act from "./actions";
 import * as history from "./history";
 import { outline, selectNeighbor } from "./selection.svelte";
@@ -10,12 +9,12 @@ import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 
-/** Out of one thread and into another, keeping its stance. */
+/** Out of one thread and into another (its stance is its own). */
 export async function moveEntryTo(entry: Id, from: Id, to: Id): Promise<void> {
   const e = store.model.get(entry);
   if (!e) return;
   if (outline.selRow?.entry.id === entry) selectNeighbor();
-  await act.moveEntry(entry, from, to, stanceIn(e, from) ?? null);
+  await act.moveEntry(entry, from, to);
   flash(`Moved to ${titleOf(store.model.get(to))}, u to undo`);
 }
 
@@ -69,12 +68,11 @@ export async function capture(): Promise<void> {
 }
 
 /** 1–5, 0: the selected entry's stance in the thread it's shown under. */
-/** 1–5, 0: the selected row's stance toward the thread it's shown under; at Today, toward every
- *  thread it's in, or with none, overall (stance.ts; inside a thread they can differ). */
+/** 1–5, 0: the selected row's stance: the entry's, wherever it's filed (feel.ts). */
 export function setSelectedStance(n: Stance | null): void {
   const r = outline.selRow;
   if (!r || r.thread) return;
-  void act.restanceAll(r.entry.id, stanceHomes(r.entry, r.context, store.model), n);
+  void act.setStance(r.entry.id, n);
   flash(n ? `Stance ${n}` : "Stance cleared");
 }
 

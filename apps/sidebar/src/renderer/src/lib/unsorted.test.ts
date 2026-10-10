@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { Model, type Draft } from "$shared/model";
-import { stanceHomes, stancesOf } from "./stance";
+import { Model, stanceOf, type Draft } from "$shared/model";
 import { unsortedOf } from "./unsorted";
 
 let clock = new Date(2026, 9, 9, 9).getTime();
@@ -29,30 +28,18 @@ describe("Unsorted", () => {
   });
 });
 
-describe("stance at Today", () => {
-  it("is toward every thread an entry is in, or with none, overall", () => {
+describe("stance", () => {
+  it("is the entry's: said from any thread, or none, it's the same everywhere", () => {
     const m = new Model();
     apply(m, ...create("t"), ...create("u"), ...create("both", "t", "u"), ...create("loose"));
+    apply(m, { type: "restance", data: { entry: "both", thread: "t", stance: 4 } });
+    apply(m, { type: "feel", data: { entry: "loose", stance: 5 } });
     const both = m.get("both");
     const loose = m.get("loose");
     if (!both || !loose) throw new Error("not made");
-    expect(stanceHomes(both, null, m)).toEqual(["t", "u"]);
-    expect(stanceHomes(both, "t", m)).toEqual(["t"]);
-    expect(stanceHomes(loose, null, m)).toEqual([null]);
-  });
-
-  it("shows each stance once: one when they agree, both when they differ", () => {
-    const m = new Model();
-    apply(m, ...create("t"), ...create("u"), ...create("both", "t", "u"));
-    const restance = (thread: string, stance: 1 | 2 | 3 | 4 | 5): Draft => ({
-      type: "restance",
-      data: { entry: "both", thread, stance },
-    });
-    apply(m, restance("t", 4), restance("u", 4));
-    const both = m.get("both");
-    if (!both) throw new Error("not made");
-    expect(stancesOf(both, null, m)).toEqual([4]);
-    apply(m, restance("u", 2));
-    expect(stancesOf(both, null, m)).toEqual([2, 4]);
+    expect(stanceOf(both)).toBe(4);
+    apply(m, { type: "restance", data: { entry: "both", thread: "u", stance: 2 } });
+    expect(stanceOf(both)).toBe(2);
+    expect(stanceOf(loose)).toBe(5);
   });
 });

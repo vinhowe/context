@@ -4,8 +4,7 @@
 // pinned overall, as pinned overall. g/: only the thread's own entries (at Today, those in no
 // thread). One row per filing, so an entry filed in two threads in scope is two rows, each with its
 // own thread and stance; they read as one log, oldest first.
-import { stanceOverall } from "$shared/feel";
-import { isThread, stanceIn, type Entry, type Id, type Model } from "$shared/model";
+import { isThread, stanceOf, type Entry, type Id, type Model } from "$shared/model";
 import { pinsAll } from "$shared/pins";
 import { hasWords, wordsKey, type Words } from "$shared/fuzzy";
 import { hasAnyWords, tagsMatch, type Filter } from "./filter";
@@ -138,8 +137,7 @@ function hasTheWords(e: Entry, words: Words, key: string): boolean {
 function tagsOf(m: Model, f: Filter): ((x: Filing) => boolean) | undefined {
   if (!f.stances && !f.pin) return undefined;
   const pinned = f.pin ? pinnedIn(m) : undefined;
-  return ({ entry, thread }) =>
-    tagsMatch(f, thread ? stanceIn(entry, thread) : stanceOverall(entry), !!pinned?.get(thread ?? "")?.has(entry.id));
+  return ({ entry, thread }) => tagsMatch(f, stanceOf(entry), !!pinned?.get(thread ?? "")?.has(entry.id));
 }
 
 /** The filings the filter shows: by stance and pin as filed in each one's thread, and by text. */

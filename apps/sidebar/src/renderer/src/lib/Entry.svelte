@@ -9,7 +9,7 @@
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
-  import { titleOf, type Entry, type Id } from "$shared/model";
+  import { stanceOf, titleOf, type Entry, type Id } from "$shared/model";
   import { isDue, pinOf } from "$shared/pins";
   import { dayName } from "$shared/when";
   import { store } from "./store.svelte";
@@ -21,7 +21,7 @@
   import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
-  import { STANCE_TONE, stanceRow, stancesOf } from "./stance";
+  import { STANCE_TONE, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -99,13 +99,11 @@
     }
     return rendered;
   });
-  /** Its stances: toward the thread it's shown under; at Today, toward every thread it's in, or
-   *  overall (stance.ts). Several only when they differ; then the row isn't tinted. */
-  const stances = $derived.by(() => {
+  /** Its stance: the entry's, wherever it's shown (feel.ts). */
+  const stance = $derived.by(() => {
     track(rev);
-    return threadRow ? [] : stancesOf(entry, context, store.model);
+    return threadRow ? undefined : stanceOf(entry);
   });
-  const stance = $derived(stances.length === 1 ? stances[0] : undefined);
   const alsoIn = $derived.by(() => {
     track(rev);
     if (threadRow) return [];
@@ -147,9 +145,7 @@
 
   /** The row's background: its stance's color here (red to green), else the plain selection. */
   const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
-  const hasNotes = $derived(
-    stances.length > 0 || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread,
-  );
+  const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread);
   /** At the right: how the day's going, or a pin's term. */
   const side = $derived(plan?.details ?? (term ? [term] : []));
   const done = $derived(plan?.outcome === "done");
@@ -297,9 +293,9 @@
             }}>{t.title}</button
           >
         {/if}
-        {#each stances as s (s)}
-          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[s]}">{s}</Badge>
-        {/each}
+        {#if stance}
+          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+        {/if}
         {#if pinned}
           <span title={pinned.title}
             ><Pin class="size-3 {pinned.due ? 'text-amber-600 dark:text-amber-400' : ''}" /></span
