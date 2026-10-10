@@ -32,6 +32,7 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
         aim: id,
         part: fc.constantFrom("morning", "evening"),
         app: fc.constantFrom("instagram"),
+        into: fc.constantFrom(15, 45),
       },
       { requiredKeys: ["entry", "day"] },
     ),
@@ -134,7 +135,7 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, part, app, outcome }) => ({
+      .map(({ entry, choice, limit, at, aim, part, app, into, outcome }) => ({
         entry,
         choice,
         limit,
@@ -142,6 +143,7 @@ function content(m: Model) {
         aim,
         part,
         app,
+        into,
         outcome,
       })),
   ]);

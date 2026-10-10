@@ -122,7 +122,7 @@ function pinAsWas(model: Model, entry: Id, thread: Id | null): Draft[] {
 function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
   const item = model.plans.item(day, entry);
   if (!item) return [{ type: "uncommit", data: { entry, day } }];
-  const { limit, at, aim, part, app, outcome } = item;
+  const { limit, at, aim, part, app, into, outcome } = item;
   const back: Draft[] = [
     item.choice === "out"
       ? { type: "decline", data: { entry, day } }
@@ -136,6 +136,7 @@ function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
             ...(aim ? { aim } : {}),
             ...(part ? { part } : {}),
             ...(app ? { app } : {}),
+            ...(into === undefined ? {} : { into }),
           },
         },
   ];

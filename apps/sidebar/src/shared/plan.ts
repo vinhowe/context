@@ -26,6 +26,8 @@ export interface DayItem {
   /** The part of the day it's for, and (time for an app) which app. */
   part?: string;
   app?: string;
+  /** Minutes into the item before it (a break in a task). */
+  into?: number;
   outcome?: DayOutcome;
   /** When it was first chosen that day: a plan keeps the order it was made in. */
   since: string;
@@ -69,12 +71,13 @@ export class Plans {
     item.aim = data.aim;
     item.part = data.part;
     item.app = data.app;
+    item.into = data.into;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = item.part = item.app = undefined;
+    item.limit = item.at = item.aim = item.part = item.app = item.into = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {

@@ -56,15 +56,28 @@ export interface EventData {
    *  filed in this one); `part`: the part of the day it's for ("morning", "afternoon",
    *  "evening": where they start is `divide`'s); `app`: time for a limited app (the phone
    *  unlocks it while the block lasts; the entry is the break's own, its why or else the app's
-   *  name, filed in the app's thread). Committing again updates them. */
-  commit: { entry: Id; day: string; limit?: number; at?: string; aim?: Id; part?: string; app?: string };
+   *  name, filed in the app's thread); `into`: minutes into the item before it in the day's order (a
+   *  break in the middle of a task: the phone shows the task in parts around it). Committing again
+   *  updates them. */
+  commit: {
+    entry: Id;
+    day: string;
+    limit?: number;
+    at?: string;
+    aim?: Id;
+    part?: string;
+    app?: string;
+    into?: number;
+  };
   /** "Not that day", for something that was suggested. */
   decline: { entry: Id; day: string };
-  /** Neither on nor off that day's plan any more. */
-  uncommit: { entry: Id; day: string };
+  /** Neither on nor off that day's plan any more. `off`: taken off it to come back to (the phone's
+   *  drawer keeps it under Taken off); otherwise just off it (undone, say). */
+  uncommit: { entry: Id; day: string; off?: boolean };
   /** How a day's commitment went; null clears it. Marking something not on the plan doesn't
-   *  plan it: the app commits it first, in the same batch. */
-  mark: { entry: Id; day: string; outcome: DayOutcome | null };
+   *  plan it: the app commits it first, in the same batch. `at`: when it was done ("HH:MM", the
+   *  phone says); `early`: done ahead of its time, so it took none of the day's. */
+  mark: { entry: Id; day: string; outcome: DayOutcome | null; at?: string; early?: boolean };
   /** Out of the way until `opens` (a day), when it's suggested again; null: no longer waiting. */
   schedule: { entry: Id; opens: string | null };
   /** A day's plan in order, as the phone lays it out (arrange.ts): untimed items follow the one
