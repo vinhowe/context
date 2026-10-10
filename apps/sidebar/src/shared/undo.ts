@@ -5,6 +5,7 @@
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
 // Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
+import { stanceOverall } from "./feel";
 import { stanceIn, type Draft, type EventType, type Id, type Model } from "./model";
 
 interface Context {
@@ -89,6 +90,10 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   back: nothing,
   name: nothing,
   drop: nothing,
+  feel: ({ data }, { model, isNew }) => {
+    const e = model.get(data.entry);
+    return isNew(data.entry) || !e ? [] : [{ type: "feel", data: { entry: e.id, stance: stanceOverall(e) ?? null } }];
+  },
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],

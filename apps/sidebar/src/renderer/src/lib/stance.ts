@@ -2,7 +2,8 @@
 // badge, and the whole row of an entry as filed in the thread it's shown under, tinted lightly so
 // a log reads at a glance (more strongly when the row is selected). Written out in full, so the
 // stylesheet has every class.
-import type { Entry, Id, Model, Stance } from "$shared/model";
+import { stanceOverall } from "$shared/feel";
+import { stanceIn, type Entry, type Id, type Model, type Stance } from "$shared/model";
 
 export const STANCE_TONE: Record<number, string> = {
   1: "bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400",
@@ -26,17 +27,17 @@ export const stanceRow = (s: Stance, selected: boolean): string => ROW[s][select
 /** The threads an entry is filed in that are still in view. */
 const liveThreads = (e: Entry, m: Model): Id[] => [...e.filings.keys()].filter((t) => m.get(t)?.deleted !== true);
 
-/** The thread a row's stance is about: the one it's shown under; at Today (shown under none), the
- *  one thread it's filed in, if it's in just one. With several, it's a 5 toward one and a 2
- *  toward another, so which one is a question only going there answers. */
-export function stanceHome(e: Entry, context: Id | null, m: Model): Id | undefined {
-  if (context) return context;
-  const [only, ...more] = liveThreads(e, m);
-  return more.length ? undefined : only;
+/** What a row's stance is toward: the thread it's shown under; at Today (shown under none), every
+ *  thread it's in, or with none, overall (null). */
+export function stanceHomes(e: Entry, context: Id | null, m: Model): (Id | null)[] {
+  if (context) return [context];
+  const threads = liveThreads(e, m);
+  return threads.length ? threads : [null];
 }
 
-/** Why a row at Today has no stance to set: in no thread, or in several. */
-export const noStanceHome = (e: Entry, m: Model): string =>
-  liveThreads(e, m).length
-    ? "In several threads: set its stance in one of them ([[gd]] goes there)"
-    : "In no thread: [[f]] files it, then it can have a stance there";
+/** The stances a row shows, each once: toward its homes (stanceHomes). At Today an entry in two
+ *  threads can be a 5 toward one and a 2 toward the other; then both show. */
+export function stancesOf(e: Entry, context: Id | null, m: Model): Stance[] {
+  const all = stanceHomes(e, context, m).map((t) => (t ? stanceIn(e, t) : stanceOverall(e)));
+  return [...new Set(all.filter((s): s is Stance => s !== undefined))].sort();
+}

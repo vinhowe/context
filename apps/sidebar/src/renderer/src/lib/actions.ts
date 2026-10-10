@@ -95,8 +95,14 @@ export function setPrivate(thread: Id, on: boolean): Promise<string[]> {
   return perform(on ? "private" : "not private", [{ type: "private", data: { thread, on } }]);
 }
 
-export function restance(entry: Id, thread: Id, stance: Stance | null): Promise<string[]> {
-  return perform("stance", [{ type: "restance", data: { entry, thread, stance } }]);
+/** A stance toward each of `homes` at once (a thread, or null: overall), one undo. */
+export function restanceAll(entry: Id, homes: readonly (Id | null)[], stance: Stance | null): Promise<string[]> {
+  return perform(
+    "stance",
+    homes.map((thread): Draft =>
+      thread ? { type: "restance", data: { entry, thread, stance } } : { type: "feel", data: { entry, stance } },
+    ),
+  );
 }
 
 /** Take an entry (or a whole thread) out of every view. Undoable; the facts stay in the log. */

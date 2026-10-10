@@ -10,6 +10,7 @@
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome, Stance } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
 import { Privacy, PRIVACY_APPLY } from "./privacy";
+import { FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { focus, unfocus, type Visit } from "./visits";
@@ -44,6 +45,8 @@ export interface Entry {
   /** Latest thing that happened in or to it (edit, filing into it, focus). */
   activeAt: string;
   deleted?: boolean;
+  /** Its stance overall, in no thread (feel.ts). */
+  overall?: Felt;
 }
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
@@ -65,6 +68,7 @@ const LISTLESS = new Set<string>([
   "back",
   "drop",
   "private",
+  "feel",
 ]);
 
 /** How each fact changes the picture. */
@@ -149,6 +153,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
+  ...FEEL_APPLY,
 };
 
 export class Model {

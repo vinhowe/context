@@ -88,6 +88,10 @@ export interface EventData {
 
   /** A thread said to be private (or not any more): out of sight from everywhere but itself. */
   private: { thread: Id; on: boolean };
+
+  /** An entry's stance overall, as it stands in no thread (feel.ts): what makes a loose capture
+   *  "hot". (In a thread, stance is the filing's: restance.) */
+  feel: { entry: Id; stance: Stance | null };
 }
 
 export type DayOutcome = "done" | "skipped";
