@@ -20,7 +20,7 @@ export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
 /** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
  *  only today), then the pins view's groups. */
-export type Section = DaySection | "pins" | "log" | "recent" | "areas" | "unfiled" | PinGroup;
+export type Section = DaySection | "unsorted" | "pins" | "log" | "recent" | "areas" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
   "overall",
@@ -37,6 +37,7 @@ const SECTIONS: Section[] = [
   "plan",
   "also",
   "suggested",
+  "unsorted",
   "pins",
   "log",
   "recent",
@@ -52,6 +53,7 @@ export const SECTION_NAMES: Record<Section, string> = {
   plan: "Plan",
   also: "Also",
   suggested: "Suggested",
+  unsorted: "Unsorted",
   pins: "Pins due",
   log: "Log",
   recent: "Recent",
@@ -144,8 +146,10 @@ const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >
  *  its key with this word after it (no entry's id). */
 const AREAS = "areas";
 const QUIET = `${AREAS}/quiet`;
-/** Today's log's rows are keyed under this (an entry written today can show above as well). */
-const LOG = "log";
+/** Sections whose rows are keyed under their own name: By area (an entry can show above as
+ *  well), Today's log (an entry written today can too), and Unsorted (an entry in no thread is in
+ *  the threads view's No thread too: coming back to Today isn't staying on it). */
+const KEYED_APART: Partial<Record<Section, string>> = { areas: AREAS, log: "log", unsorted: "unsorted" };
 
 /** What rows are made from: the model's threads' entries, and what's out of sight (private
  *  threads and all within them, seen from outside: privacy.ts), never a row. */
@@ -239,7 +243,7 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
       // can be pinned in two threads, so its key says which; at Today, each entry shows once,
       // except in By area (keyed apart), which is the structure whatever shows above.
       const keyed = PIN_GROUPS.has(s.section);
-      const path = s.section === "areas" ? AREAS : s.section === "log" ? LOG : "";
+      const path = KEYED_APART[s.section] ?? "";
       s.entries.forEach((e, i) => {
         const context = s.threads?.[i] ?? null;
         rows.add([e], 0, context, keyed && context ? context : path);

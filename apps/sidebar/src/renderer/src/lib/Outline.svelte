@@ -166,8 +166,9 @@
           focusRoot();
         }}
         expanded={line.expanded}
-        onmore={showMore}
-        onfewer={showFewer}
+        list={line.section}
+        onmore={() => showMore(line.section)}
+        onfewer={() => showFewer(line.section)}
       />
     </div>
   {:else if "tasks" in line || "task" in line}

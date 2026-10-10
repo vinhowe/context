@@ -177,6 +177,11 @@ The original brief asked for:
     Each thread (and Today) keeps its own filter until you change it, the mode line always
     says what's filtered, where and how much, and past filters are one history, walked like
     vim's. Filters are this device's view, not facts, so they stay out of the log.
+- **At Today, a row is shown under no thread,** so 1–5 set its stance toward every thread it's
+  in (set them apart from inside a thread), and a row shows each stance it has, tinted only when
+  they agree. An entry in no thread has a stance overall (`feel {entry, stance}`, kept as felt
+  then read, like any stance), the way a pin can be overall: 4 and 5 make it hot, first in
+  Unsorted (`shared/feel.ts`).
 - **Only you write stance.** Agents and extensions never do.
 
 ### Open and resolved
@@ -206,8 +211,10 @@ The original brief asked for:
   *Suggested* (things put off until a day that has come, then the five threads most recently
   active, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click, and back to
   five with `h`, `zM` or its "fewer" (each day starts again at five),
-  so choosing what to plan doesn't need the threads view; `lately.ts`), pins due, then the
-  day's log.
+  so choosing what to plan doesn't need the threads view; `lately.ts`), *Unsorted* (what you
+  caught and haven't placed: entries in no thread from the last week, the hot ones first, five at
+  a time; after a week one fades from here on its own, still in No thread, so a missed week never
+  piles up; `unsorted.ts`), pins due, then the day's log.
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?}`,
   `decline` ("not that day", for a suggestion), `uncommit`, `mark {outcome: done | skipped |
   null}`, and `schedule {entry, opens}` (put off until a day; null ends the wait). A day is a

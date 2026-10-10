@@ -13,7 +13,9 @@ import * as act from "./actions";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
-import { LATELY_STEP } from "./lately";
+import { MORE_STEP, type MoreSection } from "./lately";
+
+const FIVE_EACH: Record<MoreSection, number> = { suggested: MORE_STEP, unsorted: MORE_STEP };
 import { recentOf } from "./recency";
 import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
@@ -125,21 +127,22 @@ class View {
   date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
-  /** How many threads active lately Suggested shows (lately.ts; "more" adds to it), and the day
-   *  that was: each day starts again at five. */
-  private latelyOn = $state({ day: "", n: LATELY_STEP });
-  get lately(): number {
-    return this.latelyOn.day === this.today ? this.latelyOn.n : LATELY_STEP;
+  /** How many of each list that shows five at a time is shown (lately.ts; "more" adds to it),
+   *  and the day that was: each day starts again at five. */
+  private shownOn = $state({ day: "", n: FIVE_EACH });
+  private shownToday = (): Record<MoreSection, number> =>
+    this.shownOn.day === this.today ? this.shownOn.n : FIVE_EACH;
+  shown = (list: MoreSection): number => this.shownToday()[list];
+  setShown(list: MoreSection, n: number): void {
+    this.shownOn = { day: this.today, n: { ...this.shownToday(), [list]: n } };
   }
-  set lately(n: number) {
-    this.latelyOn = { day: this.today, n };
-  }
+
   /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
   day = $derived.by(() => {
     track(store.rev);
     // Suggested offers a few of Recent's threads too, so choosing doesn't need the threads view.
     const recent = recentOf(this.topThreads, this.areas.activity, this.at.now, Infinity);
-    return dayParts(store.model, this.at, recent, this.lately);
+    return dayParts(store.model, this.at, recent, this.shown("suggested"));
   });
   /** The threads' structure and when each last had your attention (areas.ts), once per fact. */
   areas = $derived.by(() => {
@@ -152,7 +155,7 @@ class View {
     track(store.rev);
     return this.threadsView
       ? threadsTop(store.model, this.at, this.areas)
-      : topSections(store.model, this.day, this.at);
+      : topSections(store.model, this.day, this.at, this.shown("unsorted"));
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {

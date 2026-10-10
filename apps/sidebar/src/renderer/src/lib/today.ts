@@ -21,8 +21,9 @@ import {
 import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
-import { LATELY_STEP } from "./lately";
+import { restOf, type MoreSection, type Rest } from "./lately";
 import { pinSection } from "./pinview";
+import { unsortedOf } from "./unsorted";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 
@@ -48,10 +49,8 @@ export interface DayParts {
   also: Also[];
   suggested: Suggested[];
   pins: Pin[];
-  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts), and whether
-   *  more than the first five are shown. */
-  more: number;
-  expanded: boolean;
+  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts). */
+  rest: Rest;
 }
 
 /** Of `recent` (the threads, most recently active first), those to suggest for the day: not
@@ -87,8 +86,7 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const active = kind === "past" ? [] : lately(m, day, recent, taken);
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
-  const more = Math.max(0, active.length - shown);
-  return { carried, plan, also, suggested, pins, more, expanded: shown > LATELY_STEP && active.length > LATELY_STEP };
+  return { carried, plan, also, suggested, pins, rest: restOf(active.length, shown) };
 }
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
@@ -96,6 +94,8 @@ const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
 
 interface Top {
   sections: TopSection[];
+  /** What's left out of the lists that show five at a time (lately.ts). */
+  rests: Partial<Record<MoreSection, Rest>>;
   /** How many threads (said under Recent) and entries in no thread are left out because they're
    *  waiting for a later day. */
   waiting: Partial<Record<Section, number>>;
@@ -123,10 +123,10 @@ function logOf(m: Model, day: string): Entry[] {
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 }
 
-/** Today: the day (what's carried over, the plan, what else got time, what's suggested, and
- *  today, the pins that are due), then its log, everything written that day. The threads are in
- *  their own view (threadsTop). */
-export function topSections(m: Model, parts: DayParts, at: DayAt): Top {
+/** Today: the day (what's carried over, the plan, what else got time, what's suggested), today
+ *  what's unsorted (unsorted.ts, the first `unsorted` of it) and the pins that are due, then the
+ *  log, everything written that day. The threads are in their own view (threadsTop). */
+export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
   const { carried, plan, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
@@ -134,9 +134,11 @@ export function topSections(m: Model, parts: DayParts, at: DayAt): Top {
     { section: "also", entries: entriesOf(m, also) },
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];
+  const loose = kindOf(at.day, at.today) === "today" ? unsortedOf(m, at.now) : [];
+  sections.push({ section: "unsorted", entries: loose.slice(0, unsorted) });
   if (kindOf(at.day, at.today) !== "past") sections.push(pinSection(m, "pins", pins));
   sections.push({ section: "log", entries: logOf(m, at.day) });
-  return { sections, waiting: {} };
+  return { sections, rests: { suggested: parts.rest, unsorted: restOf(loose.length, unsorted) }, waiting: {} };
 }
 
 /** The threads view: the unfinished threads in Recent and By area (from `areas`), and the entries
@@ -153,6 +155,7 @@ export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
       ),
       { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
     ],
+    rests: {},
     waiting: { recent: areas.threads.filter(later).length, unfiled: unfiled.filter(later).length },
   };
 }

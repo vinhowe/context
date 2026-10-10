@@ -2,7 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
-import { LATELY_STEP, offered, withMore } from "./lately";
+import { MORE_STEP, offered, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
@@ -39,8 +39,7 @@ class Outline {
     const rows = buildRows(view.seen, view.current, top, this.expanded);
     // At Today, the day's tasks among its log's rows.
     if (view.current || view.over) return rows;
-    const { more, expanded } = view.day;
-    return withTasks(withMore(rows, more, expanded), taskMarks(store.model, view.date), this.expanded);
+    return withTasks(withMore(rows, view.top.rests), taskMarks(store.model, view.date), this.expanded);
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
   applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
@@ -218,14 +217,14 @@ export function openFold(): void {
 
 /** l on a line that's no fold: Suggested's "more" line shows more (a task's line, nothing). */
 function moreOn(r: Line): void {
-  if ("more" in r && r.more) showMore();
+  if ("more" in r && r.more) showMore(r.section);
 }
 
 /** h: fold an open thread; otherwise go to the thread this row sits under. */
 export function closeFold(): void {
   const r = outline.selLine;
   if (!r) return;
-  if ("more" in r) showFewer();
+  if ("more" in r) showFewer(r.section);
   else if (r.expanded) setOpen(r.key, false);
   else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
 }
@@ -234,18 +233,18 @@ export function toggleFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if (!("more" in r)) setOpen(r.key, !r.expanded);
-  else if (r.more) showMore();
-  else showFewer();
+  else if (r.more) showMore(r.section);
+  else showFewer(r.section);
 }
 
-/** Suggested's "more" line: five more threads active lately (lately.ts). */
-export function showMore(): void {
-  view.lately += LATELY_STEP;
+/** A list's "more" line: five more of it (lately.ts). */
+export function showMore(list: MoreSection): void {
+  view.setShown(list, view.shown(list) + MORE_STEP);
 }
 
-/** Suggested's threads active lately back to five. */
-export function showFewer(): void {
-  view.lately = LATELY_STEP;
+/** A list back to five. */
+export function showFewer(list: MoreSection): void {
+  view.setShown(list, MORE_STEP);
 }
 
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
@@ -260,5 +259,6 @@ export function openAllVisible(): void {
 export function closeAll(): void {
   const { found, allRows, rows } = outline;
   outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
-  showFewer();
+  showFewer("suggested");
+  showFewer("unsorted");
 }

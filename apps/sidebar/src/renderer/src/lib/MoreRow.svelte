@@ -1,13 +1,17 @@
 <script lang="ts">
-  // Suggested's line for the rest of the threads active lately (lately.ts): five more each time
-  // it's opened (l, ↵ or za on it, or a click), and back to five with h, zM or its "fewer" (with
-  // all shown, the line is "fewer").
+  // A list's line for the rest (lately.ts: Suggested's threads active lately, or Unsorted): five
+  // more each time it's opened (l, ↵ or za on it, or a click), and back to five with h, zM or
+  // its "fewer" (with all shown, the line is "fewer").
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { LATELY_STEP } from "./lately";
+  import { MORE_STEP, type MoreSection } from "./lately";
   import LineMark from "./LineMark.svelte";
 
+  /** What the rest is called, per list. */
+  const REST: Record<MoreSection, string> = { suggested: "active lately", unsorted: "unsorted" };
+
   const {
+    list,
     more,
     expanded,
     selected,
@@ -16,6 +20,7 @@
     onmore,
     onfewer,
   }: {
+    list: MoreSection;
     more: number;
     expanded: boolean;
     selected: boolean;
@@ -30,7 +35,7 @@
   <button
     type="button"
     class="flex min-w-0 cursor-default items-center gap-1 text-left text-muted-foreground hover:text-foreground"
-    title={more ? `Threads active lately: l or ↵ shows ${String(LATELY_STEP)} more` : "h or ↵ goes back to five"}
+    title={more ? `l or ↵ shows ${String(MORE_STEP)} more` : "h or ↵ goes back to five"}
     onclick={() => {
       onselect();
       if (more) onmore();
@@ -41,7 +46,7 @@
       >{#if more}<ChevronRight class="size-3" />{:else}<ChevronDown class="size-3" />{/if}</span
     >
     {#if more}
-      {Math.min(more, LATELY_STEP)} more active lately{more > LATELY_STEP ? `, of ${String(more)}` : ""}
+      {Math.min(more, MORE_STEP)} more {REST[list]}{more > MORE_STEP ? `, of ${String(more)}` : ""}
     {:else}
       fewer
     {/if}
