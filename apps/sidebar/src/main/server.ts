@@ -10,6 +10,7 @@ import { app, powerMonitor } from "electron";
 import type { Server } from "$shared/ipc";
 import { report } from "./diag.js";
 import { writeAtomic } from "./files.js";
+import { markRestart } from "./restart.js";
 import type { EventLog } from "./store.js";
 import { SyncClient } from "./sync.js";
 import type { SidebarWindow } from "./window.js";
@@ -56,6 +57,7 @@ export function restartOn(server: Server): void {
 /** As deployed, launchd's job is asked to start again (so it stays launchd's); run by hand, it
  *  relaunches itself. */
 function restart(): void {
+  markRestart();
   const job = process.env.XPC_SERVICE_NAME;
   if (job?.startsWith("com.vinhowe.note-sidebar")) {
     spawn("launchctl", ["kickstart", "-k", `gui/${String(process.getuid?.())}/${job}`], {

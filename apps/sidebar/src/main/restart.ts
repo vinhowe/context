@@ -1,8 +1,8 @@
-// A restart (the deploy script leaves a mark just before it restarts the app): the quitting
-// process doesn't give windows their space back, since the next one takes it again at once and
-// each resize of another app's window is slow (a stall). A real quit still gives it back. The
-// next process clears the mark, so a later quit isn't taken for a restart.
-import { rmSync, statSync } from "node:fs";
+// A restart (the deploy script, or :dev and :prod, leave a mark just before the app restarts):
+// the quitting process doesn't give windows their space back, since the next one takes it again
+// at once and each resize of another app's window is slow (a stall). A real quit still gives it
+// back. The next process clears the mark, so a later quit isn't taken for a restart.
+import { rmSync, statSync, writeFileSync } from "node:fs";
 
 const MARK = "/tmp/note-sidebar-restarting";
 /** A mark older than this is left over, not a restart. */
@@ -14,6 +14,11 @@ export function restarting(): boolean {
   } catch {
     return false;
   }
+}
+
+/** About to start again (:dev, :prod): the mark the deploy script leaves. */
+export function markRestart(): void {
+  writeFileSync(MARK, "");
 }
 
 /** Started again: the restart is over. */
