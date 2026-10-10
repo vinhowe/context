@@ -71,7 +71,11 @@ export function carriedRow(c: Carried, today: string): RowPlan {
 
 /** Suggested: the day it was put off until. */
 /** A suggestion among the threads active lately. */
-export const latelyRow: RowPlan = { details: [{ text: "lately", title: "Among your most recently active threads" }] };
+export const latelyRow: RowPlan = {
+  // An offer, not something to settle: no circle (c puts it on the plan).
+  unplanned: true,
+  details: [{ text: "lately", title: "Among your most recently active threads" }],
+};
 
 export function suggestedRow(s: Suggestion, today: string): RowPlan {
   const day = dayName(s.opens, today);

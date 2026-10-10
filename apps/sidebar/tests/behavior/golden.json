@@ -1156,7 +1156,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "cc1d7c3139e2"
+  "dom": "7919e6334bad"
  },
  {
   "i": 91,
@@ -1168,7 +1168,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "a59fbfe0bd91"
+  "dom": "46e5046de3c8"
  },
  {
   "i": 92,
@@ -1180,7 +1180,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "85d46eeca8ae"
+  "dom": "47f9bc19e978"
  },
  {
   "i": 93,
@@ -1192,7 +1192,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "ecd48067e3bb"
+  "dom": "65bdff93fb25"
  },
  {
   "i": 94,
@@ -1220,7 +1220,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "04de8bfbb585"
+  "dom": "9772bf71ebb1"
  },
  {
   "i": 96,
@@ -1233,7 +1233,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "2003cd9ec926"
+  "dom": "a689e0ac0839"
  },
  {
   "i": 97,
@@ -1645,7 +1645,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "d571a9544a42"
+  "dom": "f75cf48210bc"
  },
  {
   "i": 131,
@@ -1659,7 +1659,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "932f8a3f714c"
+  "dom": "0b24ed81fa21"
  },
  {
   "i": 132,
@@ -1671,7 +1671,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "6816f52780f6"
+  "dom": "94d059b7c1e0"
  },
  {
   "i": 133,
@@ -1683,7 +1683,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "637b6fabb2fe"
+  "dom": "1b2eefdae6ea"
  },
  {
   "i": 134,
@@ -1695,7 +1695,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "637b6fabb2fe"
+  "dom": "1b2eefdae6ea"
  },
  {
   "i": 135,
@@ -1707,7 +1707,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "1ab04d9f5cd6"
+  "dom": "1f33e5222047"
  },
  {
   "i": 136,
@@ -1719,7 +1719,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "1ab04d9f5cd6"
+  "dom": "1f33e5222047"
  },
  {
   "i": 137,
@@ -1731,7 +1731,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "1ab04d9f5cd6"
+  "dom": "1f33e5222047"
  },
  {
   "i": 138,
@@ -1743,7 +1743,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "1ab04d9f5cd6"
+  "dom": "1f33e5222047"
  },
  {
   "i": 139,
@@ -1755,7 +1755,7 @@
    "<id4>"
   ],
   "calls": [],
-  "dom": "6816f52780f6"
+  "dom": "94d059b7c1e0"
  },
  {
   "i": 140,
@@ -2155,7 +2155,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "c5c7f0c15953"
+  "dom": "49e4cb27b628"
  },
  {
   "i": 176,
@@ -2169,7 +2169,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"drafteditrootless entry\"}}]"
   ],
-  "dom": "ed280db0fbaf"
+  "dom": "43988a323e79"
  },
  {
   "i": 177,
@@ -2181,7 +2181,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "c28b5981bd08"
+  "dom": "12c15c6c73f4"
  },
  {
   "i": 178,
@@ -2193,7 +2193,7 @@
    "<id7>"
   ],
   "calls": [],
-  "dom": "176758c10617"
+  "dom": "9711a32bfb7d"
  },
  {
   "i": 179,
@@ -2205,7 +2205,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "b0f35ca840e2"
+  "dom": "dff3d21bf0c1"
  },
  {
   "i": 180,
@@ -2219,7 +2219,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e7\",\"text\":\"cap loose note two, with a [link](https://example.com)\"}}]"
   ],
-  "dom": "d9514ef6ce5a"
+  "dom": "ab8ef6b2a089"
  },
  {
   "i": 181,
@@ -2231,7 +2231,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "57742d52d873"
+  "dom": "2263e93a68d8"
  },
  {
   "i": 182,
@@ -2301,7 +2301,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "f8759ebde69a"
+  "dom": "52799fbc852f"
  },
  {
   "i": 188,
@@ -2363,7 +2363,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "f8759ebde69a"
+  "dom": "52799fbc852f"
  },
  {
   "i": 194,
@@ -2376,7 +2376,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "0ab95c08c496"
+  "dom": "e38221b82ffe"
  },
  {
   "i": 195,
@@ -2390,7 +2390,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "2ad7d8381cc9"
+  "dom": "9ee85650f79f"
  },
  {
   "i": 196,
@@ -2404,7 +2404,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "8317338a0710"
+  "dom": "81e3978d5689"
  },
  {
   "i": 197,
@@ -2417,7 +2417,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "6cdeb217ed99"
+  "dom": "a6487774806e"
  },
  {
   "i": 198,
@@ -2429,7 +2429,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "8317338a0710"
+  "dom": "81e3978d5689"
  },
  {
   "i": 199,
@@ -2443,7 +2443,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "f41918e90a76"
+  "dom": "abbb231b94cd"
  },
  {
   "i": 200,
@@ -2457,7 +2457,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "f6db27d21b97"
+  "dom": "8afc2953a4ec"
  },
  {
   "i": 201,
@@ -2471,7 +2471,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "1b95fadb1712"
+  "dom": "60849fc9353e"
  },
  {
   "i": 202,
@@ -2484,7 +2484,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "3dc043c7f2cb"
+  "dom": "a8904dbbde2a"
  },
  {
   "i": 203,
@@ -2498,7 +2498,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"jobs\"}},{\"type\":\"uncommit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "94577728e34b"
+  "dom": "4713393b6590"
  },
  {
   "i": 204,
@@ -2511,7 +2511,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "b3279bd68079"
+  "dom": "d529aba0d213"
  },
  {
   "i": 205,
@@ -2535,7 +2535,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "3ad8f3a4adab"
+  "dom": "79b2e9088579"
  },
  {
   "i": 207,
@@ -2547,7 +2547,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "c6509a03fc94"
+  "dom": "cd351df57a9f"
  },
  {
   "i": 208,
@@ -2559,7 +2559,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "9adc641ba41a"
+  "dom": "b3be32838ed5"
  },
  {
   "i": 209,
@@ -2571,7 +2571,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "4a4effe5ab52"
+  "dom": "50271395bb17"
  },
  {
   "i": 210,
@@ -2585,7 +2585,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"skipped\"}}]"
   ],
-  "dom": "aa3fe62a720b"
+  "dom": "8b36e914886e"
  },
  {
   "i": 211,
@@ -2599,7 +2599,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "8988c3959de0"
+  "dom": "08e7aa339dce"
  },
  {
   "i": 212,
@@ -2613,7 +2613,7 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "7390e6c26eb3"
+  "dom": "f3bb8a40c16e"
  },
  {
   "i": 213,
@@ -2627,7 +2627,7 @@
   "calls": [
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "41f7aa41b1c5"
+  "dom": "ba8cf393b875"
  },
  {
   "i": 214,
@@ -2641,7 +2641,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "7beb50e4c7ee"
+  "dom": "d1fc90e9a72e"
  },
  {
   "i": 215,
@@ -2655,7 +2655,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "f94ddd7a967f"
+  "dom": "8676d99fc668"
  },
  {
   "i": 216,
@@ -2669,7 +2669,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id8>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id8>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "eb197bb21f02"
+  "dom": "64f6056134ba"
  },
  {
   "i": 217,
@@ -2724,7 +2724,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "3dd1eb532999"
+  "dom": "54a8f6617beb"
  },
  {
   "i": 221,
@@ -2736,7 +2736,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "b0d2072ce61d"
+  "dom": "31869d294544"
  },
  {
   "i": 222,
@@ -2748,7 +2748,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "02cec37c9725"
+  "dom": "871979885381"
  },
  {
   "i": 223,
@@ -2760,7 +2760,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "6acf4785bce4"
+  "dom": "f778b4e44a02"
  },
  {
   "i": 224,
@@ -2774,7 +2774,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first three sections\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"<id5>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "fa336c134764"
+  "dom": "644b93694902"
  },
  {
   "i": 225,
@@ -2787,7 +2787,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "4a8ecf8aa11e"
+  "dom": "1faceb7f39b0"
  },
  {
   "i": 226,
@@ -2801,7 +2801,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two sections\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "bd5c462cee3d"
+  "dom": "1d9d1c047799"
  },
  {
   "i": 227,
@@ -2843,7 +2843,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "40b6decf9b17"
+  "dom": "750698afa29c"
  },
  {
   "i": 230,
@@ -2871,7 +2871,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id0>\"}}]"
   ],
-  "dom": "7e6adf924d8a"
+  "dom": "cced9df6851f"
  },
  {
   "i": 232,
@@ -2883,7 +2883,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "f77a820d380b"
+  "dom": "bbc2fd1f215b"
  },
  {
   "i": 233,
@@ -2897,7 +2897,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "f48a201e899f"
+  "dom": "6699777f622b"
  },
  {
   "i": 234,
@@ -2909,7 +2909,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "5a548f429fa7"
+  "dom": "b61bfa3a9aca"
  },
  {
   "i": 235,
@@ -2923,7 +2923,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"blog\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "26ae1e1ea0ea"
+  "dom": "14c393f3becc"
  },
  {
   "i": 236,
@@ -2959,7 +2959,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "1835154cbfe4"
+  "dom": "2006dcf2c442"
  },
  {
   "i": 239,
@@ -2971,7 +2971,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "64c1e60b9eb4"
+  "dom": "a7a2ae0ff5af"
  },
  {
   "i": 240,
@@ -2985,7 +2985,7 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"e7\",\"day\":\"2026-10-04\"}}]"
   ],
-  "dom": "7a232e80b92d"
+  "dom": "0504c3e82e77"
  },
  {
   "i": 241,
@@ -2999,7 +2999,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-04\"}}]"
   ],
-  "dom": "d0088dd8c703"
+  "dom": "39a8a5024075"
  },
  {
   "i": 242,
@@ -3011,7 +3011,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "e83068a657db"
+  "dom": "85b04c7ddfb9"
  },
  {
   "i": 243,
@@ -3053,7 +3053,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id2>\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "12502121d885"
+  "dom": "d1298ea25efe"
  },
  {
   "i": 246,
@@ -3065,7 +3065,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "8ae56e645c97"
+  "dom": "8161d156f5f7"
  },
  {
   "i": 247,
@@ -3077,7 +3077,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "e25020345570"
+  "dom": "a65b3857a9d0"
  },
  {
   "i": 248,
@@ -3090,7 +3090,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "7c427616030b"
+  "dom": "ca4474d2404d"
  },
  {
   "i": 249,
@@ -3103,7 +3103,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "d9673b51612a"
+  "dom": "2cf94e237f32"
  },
  {
   "i": 250,
@@ -3116,7 +3116,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "857be462a3cd"
+  "dom": "76f7e04f6151"
  },
  {
   "i": 251,
@@ -3130,7 +3130,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two parts\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "87531f215965"
+  "dom": "59ecd31e8c0e"
  },
  {
   "i": 252,
@@ -3144,7 +3144,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "87531f215965"
+  "dom": "59ecd31e8c0e"
  },
  {
   "i": 253,
@@ -3157,7 +3157,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "feafb2e8db01"
+  "dom": "b4a84f0368aa"
  },
  {
   "i": 254,
@@ -3171,7 +3171,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"got two sections, intro still weak\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id5>\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "944aeb22ca56"
+  "dom": "78832dec1d1b"
  },
  {
   "i": 255,
@@ -3185,7 +3185,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":null}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id11>\"}}]"
   ],
-  "dom": "ce64d50e265b"
+  "dom": "7ce0ee46ec8e"
  },
  {
   "i": 256,
@@ -3214,7 +3214,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "78cf1fe6cab5"
+  "dom": "d835e0092fa6"
  },
  {
   "i": 258,
@@ -3226,7 +3226,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "31b4e33d45d0"
+  "dom": "145d0658d51b"
  },
  {
   "i": 259,
@@ -3802,7 +3802,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "d141ddc3eefc"
+  "dom": "684465921013"
  },
  {
   "i": 304,
@@ -3815,7 +3815,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "36aa2625d002"
+  "dom": "ea2626d45fa7"
  },
  {
   "i": 305,
@@ -3829,7 +3829,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "d8339bc955af"
+  "dom": "92358552cec9"
  },
  {
   "i": 306,
@@ -3843,7 +3843,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "2006069b0c3c"
+  "dom": "59edf2643a29"
  },
  {
   "i": 307,
@@ -3857,7 +3857,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e3\",\"text\":\"milk, oat\"}}]"
   ],
-  "dom": "23587208ed4c"
+  "dom": "615acc0af3dd"
  },
  {
   "i": 308,
@@ -3871,7 +3871,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e3\",\"thread\":\"groc\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "73eda9ac69b8"
+  "dom": "7c0daa253f7e"
  },
  {
   "i": 309,
@@ -3885,7 +3885,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "77900fc53926"
+  "dom": "6e1969aa3be3"
  },
  {
   "i": 310,
@@ -3899,7 +3899,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "9ee85644cae5"
+  "dom": "9d4552756065"
  },
  {
   "i": 311,
@@ -3911,7 +3911,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "a397f6f818bd"
+  "dom": "42c3e73ce847"
  },
  {
   "i": 312,
@@ -4064,7 +4064,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "eb3eafafde7c"
+  "dom": "b9a2a7eeec1c"
  },
  {
   "i": 324,
@@ -4077,7 +4077,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "9dc03c330d33"
+  "dom": "f421a43abb41"
  },
  {
   "i": 325,
@@ -4090,7 +4090,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "9d82233bcb10"
+  "dom": "8b770172c40c"
  },
  {
   "i": 326,
@@ -4103,7 +4103,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "4adaaa422f84"
+  "dom": "b3388392e283"
  },
  {
   "i": 327,
@@ -4115,7 +4115,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "a221b280330c"
+  "dom": "d67e954b4425"
  },
  {
   "i": 328,
@@ -4127,7 +4127,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "a221b280330c"
+  "dom": "d67e954b4425"
  },
  {
   "i": 329,
@@ -4212,7 +4212,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "782be417d057"
+  "dom": "de5d69d6b7e2"
  },
  {
   "i": 335,
@@ -4226,7 +4226,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "982e003d450f"
+  "dom": "39c972ca3a93"
  },
  {
   "i": 336,
@@ -4238,7 +4238,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "e0e7f7976ecf"
+  "dom": "5327088a26e4"
  },
  {
   "i": 337,
@@ -4252,7 +4252,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id17>\",\"text\":\"the whole point of all this\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id17>\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "05390de3657d"
+  "dom": "a87c46da29ca"
  },
  {
   "i": 338,
@@ -4276,7 +4276,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "05390de3657d"
+  "dom": "a87c46da29ca"
  },
  {
   "i": 340,
@@ -4303,7 +4303,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "da9e52a1ead2"
+  "dom": "356e4a0c1926"
  },
  {
   "i": 342,
@@ -4315,7 +4315,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "3a66ac9305a5"
+  "dom": "b24c355c37cc"
  },
  {
   "i": 343,
@@ -4327,7 +4327,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "2294a430c369"
+  "dom": "1bd69af96e47"
  },
  {
   "i": 344,
@@ -4339,7 +4339,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "091adbc4c476"
+  "dom": "ee22bdded1d5"
  },
  {
   "i": 345,
@@ -4351,7 +4351,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "614a9dc5ff1b"
+  "dom": "db0d35657c38"
  },
  {
   "i": 346,
@@ -4363,7 +4363,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "091adbc4c476"
+  "dom": "ee22bdded1d5"
  },
  {
   "i": 347,
@@ -4465,7 +4465,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "46f62ccb8980"
+  "dom": "bae282a6f8e7"
  },
  {
   "i": 355,
@@ -4547,7 +4547,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "caed8576a92a"
+  "dom": "bdb1f5c5a0a8"
  },
  {
   "i": 361,
@@ -4862,7 +4862,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "c1a82b5d2a61"
+  "dom": "1ad75d0d3f41"
  },
  {
   "i": 386,
@@ -5077,7 +5077,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "0b817a399e4c"
+  "dom": "0d91eb09bd5e"
  },
  {
   "i": 403,
@@ -5089,7 +5089,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "f7d0abaeffef"
+  "dom": "10cf70f59220"
  },
  {
   "i": 404,
@@ -5275,7 +5275,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "b9dbded2deec"
+  "dom": "3cbacc3caa0a"
  },
  {
   "i": 419,
@@ -5287,7 +5287,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "8ec9ae0fc08e"
+  "dom": "ba7daf786e6b"
  },
  {
   "i": 420,
@@ -5299,7 +5299,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "fbfaf3bdd62e"
+  "dom": "bfb6a044e718"
  },
  {
   "i": 421,
@@ -5659,7 +5659,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088688440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "5a6cf013d27f"
+  "dom": "20458a6ba64e"
  },
  {
   "i": 446,
@@ -5671,7 +5671,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "639a4592d0d1"
+  "dom": "ae36a214a5df"
  },
  {
   "i": 447,
@@ -5683,7 +5683,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "dc569aea57d8"
+  "dom": "d72ae87e18fa"
  },
  {
   "i": 448,
@@ -5697,7 +5697,7 @@
   "calls": [
    "replayTask {\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}],\"color\":\"#138282\"}"
   ],
-  "dom": "21c1c2a389e1"
+  "dom": "9d4c26000351"
  },
  {
   "i": 449,
@@ -5711,7 +5711,7 @@
   "calls": [
    "replayTask {\"spans\":null,\"color\":\"\"}"
   ],
-  "dom": "3a30b9ceb296"
+  "dom": "34bcfa606f4f"
  },
  {
   "i": 450,
@@ -5745,7 +5745,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088690540}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "aeb7ed247180"
+  "dom": "e74c8a7a95f1"
  },
  {
   "i": 452,
@@ -5825,7 +5825,7 @@
    "inPrivate false",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088692440}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "4b4de2ad026d"
+  "dom": "d77a1286b02a"
  },
  {
   "i": 457,
@@ -5850,7 +5850,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "8cdfbbd68674"
+  "dom": "529856574d20"
  },
  {
   "i": 459,
@@ -5863,7 +5863,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "797765558cf1"
+  "dom": "2694110bb06f"
  },
  {
   "i": 460,
@@ -5910,7 +5910,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088694300}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000222\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
-  "dom": "098e8b0f425b"
+  "dom": "e619bef4832d"
  },
  {
   "i": 463,
@@ -5922,7 +5922,7 @@
    "more"
   ],
   "calls": [],
-  "dom": "471c10a66303"
+  "dom": "f590c6812d4b"
  },
  {
   "i": 464,
@@ -5934,7 +5934,7 @@
    "more"
   ],
   "calls": [],
-  "dom": "3184b5881ae9"
+  "dom": "b0d34dca4de1"
  },
  {
   "i": 465,
@@ -5946,7 +5946,7 @@
    "more"
   ],
   "calls": [],
-  "dom": "5de5fe6fd4b0"
+  "dom": "c4c8e21350be"
  },
  {
   "i": 466,
@@ -5958,6 +5958,6 @@
    "more"
   ],
   "calls": [],
-  "dom": "8de30ffc8326"
+  "dom": "179a79ec56a0"
  }
 ]
