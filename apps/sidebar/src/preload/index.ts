@@ -24,6 +24,7 @@ const api = {
   onEvents: on("store:events"),
   syncStatus: () => invoke("sync:status"),
   onSync: on("sync:changed"),
+  useServer: (server: Requests["server:use"]["args"][0]) => invoke("server:use", server),
 
   capture: (request: Requests["capture:region"]["args"][0]) => invoke("capture:region", request),
   onCaptured: on("capture:done"),

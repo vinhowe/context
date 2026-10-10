@@ -9,8 +9,8 @@ import type { PedalAct } from "$shared/ipc";
 import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
-import { initDiagnostics, report } from "./diag.js";
-import { registerAttentionIpc, registerIpc, registerLinkIpc, registerTaskIpc } from "./ipc.js";
+import { initDiagnostics } from "./diag.js";
+import { registerAttentionIpc, registerIpc, registerLinkIpc, registerServerIpc, registerTaskIpc } from "./ipc.js";
 import { WindowHistory } from "./attention.js";
 import { Screenshots, type Pointer } from "./shots.js";
 import { TaskBorder } from "./border.js";
@@ -22,12 +22,12 @@ import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
 import { watchMainStalls } from "./stalls.js";
 import { startReached } from "./startup.js";
-import { SyncClient } from "./sync.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import { dockUp } from "./dock.js";
 import { restarted, restarting } from "./restart.js";
+import { chosen, placeOf, startSync } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative, sidebarDisplay } from "./wm.js";
 
@@ -54,31 +54,6 @@ if (process.env.SIDEBAR_DEBUG) {
 
 const native = loadNative(app.getAppPath());
 startReached("native");
-
-/** Sync with the hub on neutron. A test data dir (SIDEBAR_DATA) stays local unless a hub is
- *  named for it too, so experiments never reach the real log. */
-function startSync(log: EventLog, sidebar: SidebarWindow): SyncClient | null {
-  const hub = process.env.SIDEBAR_HUB ?? (process.env.SIDEBAR_DATA ? "" : "ws://neutron:9330/sync");
-  if (!hub) return null;
-  const sync = new SyncClient({
-    url: hub,
-    log,
-    onStatus: (s) => {
-      sidebar.push("sync:changed", s);
-    },
-    onProblem: (message) => {
-      report({ source: "main", level: "warn", message: `sync: ${message}` });
-    },
-  });
-  sync.start();
-  powerMonitor.on("resume", () => {
-    sync.kick();
-  });
-  powerMonitor.on("unlock-screen", () => {
-    sync.kick();
-  });
-  return sync;
-}
 
 /** A global shortcut, counted as used (usage.ts) by its keys as macOS writes them
  *  ("Alt+Shift+Tab" is ⌥⇧Tab). */
@@ -127,8 +102,10 @@ function pointerNow(): Pointer {
 
 /** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
  *  the window history. */
-function startAttention(changed: () => void): { shots: Screenshots; history: WindowHistory | null; holds: Holds } {
-  const data = process.env.SIDEBAR_DATA ?? app.getPath("userData");
+function startAttention(
+  data: string,
+  changed: () => void,
+): { shots: Screenshots; history: WindowHistory | null; holds: Holds } {
   const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow);
   const front = native?.frontWindow.bind(native);
   const history = front ? new WindowHistory(join(data, "attention", "windows"), front, changed) : null;
@@ -157,7 +134,7 @@ const PEDAL_USE: Record<PedalAct, Feature> = {
 /** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
  *  the current task around the screen (border.ts). Returns a press of F16 from elsewhere (right
  *  ⌥, keytaps.ts), with how it was pressed. */
-function watchPedals(sidebar: SidebarWindow): (via: string) => void {
+function watchPedals(sidebar: SidebarWindow, data: string): (via: string) => void {
   const border = new TaskBorder({
     preloadDir: join(here, "../preload"),
     display: sidebarDisplay,
@@ -174,7 +151,7 @@ function watchPedals(sidebar: SidebarWindow): (via: string) => void {
     away: () => sidebar.away(),
     ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
   });
-  const { shots, history, holds } = startAttention(() => {
+  const { shots, history, holds } = startAttention(data, () => {
     border.flash();
   });
   const box = new PedalBox({
@@ -247,11 +224,11 @@ function watchDisplays(sidebar: SidebarWindow): void {
   screen.on("display-removed", relayout);
 }
 
-/** Which features get used, on this device (usage.ts); test data keeps its own. */
+/** Which features get used, on this device (usage.ts); dev and test data keep their own. */
 let usage: UsageLog | null = null;
 
-function startUsage(device: string): UsageLog {
-  const u = new UsageLog(join(process.env.SIDEBAR_DATA ?? app.getPath("logs"), "usage"), device);
+function startUsage(dir: string, device: string): UsageLog {
+  const u = new UsageLog(dir, device);
   u.start();
   setInterval(() => {
     u.flush();
@@ -266,8 +243,9 @@ function start(): void {
   // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
   // the first key after a while would wait on it (a frame held back for seconds).
   native?.noNap();
-  const log = new EventLog(process.env.SIDEBAR_DATA ?? app.getPath("userData"));
-  usage = startUsage(log.device);
+  const place = placeOf(chosen(), { userData: app.getPath("userData"), logs: app.getPath("logs") });
+  const log = new EventLog(place.data);
+  usage = startUsage(place.usage, log.device);
   protocol.handle("asset", (req) => {
     const name = new URL(req.url).hostname;
     if (!ASSET_NAME.test(name)) return new Response("bad asset", { status: 400 });
@@ -287,9 +265,10 @@ function start(): void {
   log.onChange((evs) => {
     sidebar.push("store:events", evs);
   });
-  registerIpc(log, startSync(log, sidebar), sidebar, usage);
+  registerIpc(log, startSync(log, place, sidebar), sidebar, usage);
+  registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  const pedal16 = watchPedals(sidebar);
+  const pedal16 = watchPedals(sidebar, place.data);
   registerShortcuts(log, sidebar, cycle, () => {
     pedal16("right ⌥");
   });

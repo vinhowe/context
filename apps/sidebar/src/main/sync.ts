@@ -5,11 +5,12 @@
 // survives restarts. Everything the hub has that this device doesn't comes down, goes into the
 // local log, and reaches the window like any other event. Screenshots travel with the events
 // that use them. Being offline is normal: writes wait, and the connection retries with backoff.
+// The hub names its log; one that names another log than before was started again (server.ts).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import WebSocket from "ws";
 import type { ClientMessage, HubMessage } from "@note-agent/hub/protocol";
-import type { SyncStatus } from "$shared/ipc";
+import type { Server, SyncStatus } from "$shared/ipc";
 import type { Ev } from "$shared/model";
 import { writeAtomic } from "./files.js";
 import type { EventLog } from "./store.js";
@@ -19,6 +20,8 @@ interface State {
   /** The hub's seq of the last event received. */
   cursor: number;
   pending: string[];
+  /** The name of the hub's log, as first heard. */
+  hub?: string;
 }
 
 const PUSH_CHUNK = 500;
@@ -32,9 +35,13 @@ export interface SyncOptions {
   /** ws://host:port/sync */
   url: string;
   log: EventLog;
+  /** Which of neutron's hubs it is, for the status (none: a test's). */
+  server?: Server;
   onStatus?: (s: SyncStatus) => void;
   /** Something wrong that isn't just being offline. */
   onProblem?: (message: string) => void;
+  /** The hub's log isn't the one this device's copy came from (sync has stopped). */
+  onStartedAgain?: () => void;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -43,7 +50,8 @@ const text = (raw: WebSocket.RawData) =>
 
 /** What each kind of hub message must carry, as far as this client relies on it. */
 const SHAPES: Partial<Record<string, (m: Partial<Record<string, unknown>>) => boolean>> = {
-  events: (m) => Array.isArray(m.events) && typeof m.seq === "number",
+  events: (m) =>
+    Array.isArray(m.events) && typeof m.seq === "number" && (m.hub === undefined || typeof m.hub === "string"),
   ack: (m) => Array.isArray(m.ids),
   error: (m) => typeof m.message === "string",
 };
@@ -80,7 +88,11 @@ export class SyncClient {
     this.stateFile = join(o.log.dir, "sync.json");
     this.http = o.url.replace(/^ws/, "http").replace(/\/sync$/, "");
     this.state = this.loadState();
-    this.status = { state: "connecting", pending: this.state.pending.length };
+    this.status = {
+      state: "connecting",
+      pending: this.state.pending.length,
+      ...(o.server ? { server: o.server } : {}),
+    };
     o.log.onChange((evs, origin) => {
       if (origin !== "local") return;
       this.state.pending.push(...evs.map((e) => e.id));
@@ -116,7 +128,8 @@ export class SyncClient {
   private loadState(): State {
     try {
       const s = JSON.parse(readFileSync(this.stateFile, "utf8")) as Partial<State>;
-      if (typeof s.cursor === "number" && Array.isArray(s.pending)) return { cursor: s.cursor, pending: s.pending };
+      if (typeof s.cursor === "number" && Array.isArray(s.pending))
+        return { cursor: s.cursor, pending: s.pending, ...(typeof s.hub === "string" ? { hub: s.hub } : {}) };
     } catch {
       /* first sync */
     }
@@ -206,6 +219,7 @@ export class SyncClient {
   private receive(msg: HubMessage<Ev>): void {
     switch (msg.t) {
       case "events":
+        if (this.startedAgain(msg.hub)) return;
         this.incoming = this.incoming
           .then(() => this.take(msg.events, msg.seq))
           .catch((e: unknown) => this.o.onProblem?.(errorText(e)));
@@ -223,6 +237,19 @@ export class SyncClient {
         this.o.onProblem?.(`hub: ${msg.message}`);
         return;
     }
+  }
+
+  /** Whether the hub's log is another than the one first heard (then sync stops and says so). */
+  private startedAgain(hub: string | undefined): boolean {
+    if (hub === undefined || hub === this.state.hub) return false;
+    if (this.state.hub === undefined) {
+      this.state.hub = hub;
+      this.saveState();
+      return false;
+    }
+    this.stop();
+    this.o.onStartedAgain?.();
+    return true;
   }
 
   private async take(evs: Ev[], seq: number): Promise<void> {

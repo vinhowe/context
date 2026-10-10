@@ -103,4 +103,35 @@ describe("sync", () => {
     expect(existsSync(join(hubDir, "assets", `${sha}.png`))).toBe(true);
     expect(readFileSync(join(phone.log.assetsDir, `${sha}.png`)).equals(bytes)).toBe(true);
   });
+
+  it("a hub whose log was started again (a dev hub reset) stops sync and says so; the same log never does", async () => {
+    const first = await setup();
+    const startedAgain: string[] = [];
+    const log = new EventLog(tmp(), "laptop");
+    const port = first.hub.port;
+    const sync = new SyncClient({
+      url: `ws://127.0.0.1:${port}/sync`,
+      log,
+      onStartedAgain: () => startedAgain.push("!"),
+    });
+    cleanup.push(() => sync.stop());
+    sync.start();
+    await until(() => sync.status.state === "online", "online");
+    log.append([{ type: "create", data: { entry: "x", text: "before" } }]);
+    await until(() => sync.status.pending === 0, "the hub to have it");
+    // The same log, after a restart: carries on.
+    await first.hub.close();
+    const again = await createHub({ dir: first.hubDir, port, host: "127.0.0.1", log: () => undefined });
+    cleanup.push(() => again.close());
+    sync.kick();
+    await until(() => sync.status.state === "online", "online again");
+    expect(startedAgain).toEqual([]);
+    // Another log on the same port: heard once, and sync stops.
+    await again.close();
+    const other = await createHub({ dir: tmp(), port, host: "127.0.0.1", log: () => undefined });
+    cleanup.push(() => other.close());
+    sync.kick();
+    await until(() => startedAgain.length === 1, "the new log to be noticed");
+    expect(log.events.map((e) => e.data)).toEqual([{ entry: "x", text: "before" }]);
+  });
 });

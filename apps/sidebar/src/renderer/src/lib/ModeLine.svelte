@@ -33,8 +33,9 @@
   /** Sync, in a word: quiet when all is well, amber when this device is cut off. */
   function syncTitle(s: SyncStatus, now: number): string {
     const waiting = s.pending ? `${s.pending} waiting to send` : "nothing waiting";
-    if (s.state === "online") return s.pending ? `Sending ${s.pending} to neutron` : "Synced with neutron";
-    if (s.state === "connecting") return `Connecting to neutron, ${waiting}`;
+    const hub = s.server === "dev" ? "neutron's dev hub" : "neutron";
+    if (s.state === "online") return s.pending ? `Sending ${s.pending} to ${hub}` : `Synced with ${hub}`;
+    if (s.state === "connecting") return `Connecting to ${hub}, ${waiting}`;
     const heard = s.lastSync ? ago(s.lastSync, now) : null;
     if (!heard) return `Offline, ${waiting}`;
     return `Offline, ${waiting}, last heard from ${heard === "now" ? "just now" : `${heard} ago`}`;
@@ -98,6 +99,12 @@
     {#if ui.status && ui.status.native && !ui.status.trusted}
       <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear"
         >AX off</span
+      >
+    {/if}
+    {#if sync.server === "dev"}
+      <span
+        class="font-semibold text-amber-600 dark:text-amber-400"
+        title="On the dev hub: nothing written here reaches the real log (:prod goes back)">dev</span
       >
     {/if}
     {#if sync.state !== "off"}

@@ -178,6 +178,11 @@ function installWindowApi(): void {
     // Pages and icons, as if fetched: one page has a title; nothing has an icon.
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
+    // A test's own data: :dev and :prod don't apply (recorded, so a step can see they were asked).
+    useServer: (server) => {
+      test.record("server", server);
+      return Promise.resolve("test" as const);
+    },
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },

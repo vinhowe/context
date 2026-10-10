@@ -10,7 +10,7 @@ import { openSwitcher } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { togglePlain } from "./mdmode.svelte";
-import { flash, setLayout, ui } from "./ui.svelte";
+import { flash, setLayout, ui, useServer } from "./ui.svelte";
 import { store } from "./store.svelte";
 import { used } from "./usage";
 import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
@@ -136,6 +136,8 @@ const COMMANDS: Command[] = [
   { f: "window.hide", names: ["hide"], run: () => setLayout({ hidden: true }) },
   // The window: docked to the screen's side (keeping other windows out of its strip), or floating.
   { f: "window.dock", names: ["dock", "float"], run: (_arg, name) => setLayout({ pinned: name === "dock" }) },
+  // Which of neutron's hubs: the sandbox, or the real log (each with its own copy here).
+  { f: "server.switch", names: ["dev", "prod"], run: (_arg, name) => useServer(name === "dev" ? "dev" : "prod") },
   { f: "window.side", names: ["side"], run: side },
   { f: "window.width", names: ["width"], run: width },
   { f: "capture", names: ["capture"], run: () => capture() },

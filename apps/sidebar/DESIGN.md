@@ -342,6 +342,16 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 - **Screenshots travel with their entries**, stored by sha256 on the hub.
 - **Test data stays local.** With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is set
   too.
+- **Dev and prod: two hubs, two worlds.** Neutron runs the real hub (prod, 9330) and a sandbox
+  (dev, 9331, `scripts/dev-hub.sh`), so the phone and the sidebar can be tried against each other,
+  by hand or by an agent, without touching the real log. Every device keeps a copy of each
+  hub's log of its own, and switching (`:dev`, `:prod`; the phone's day menu) changes which world
+  you're in: nothing moves between them. Never hidden: the mode line says "dev", the phone shows
+  a Dev chip. The choice is each device's, not a fact (it decides which log facts go in).
+- **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
+  log is started again, as the sandbox is on purpose (empty, or as a copy of prod): a device on
+  dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never
+  thrown away: a new name there stops sync and says so.
 
 ## 3. The desktop surface
 
@@ -456,6 +466,7 @@ apps/sidebar/
     ipc.ts                main's side of the contract
     store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
     sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
+    server.ts             dev or prod: where this Mac's log is, which hub, :dev/:prod
     capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
     usage.ts              this device's usage counts: monthly files, a line per start
   src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
@@ -488,9 +499,9 @@ apps/sidebar/
   tests/perf/             `pnpm test:perf`: generated year-long logs, timed in Node and headless Chrome
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
-ops/note-hub.service      systemd user unit on neutron
+ops/note-hub.service      systemd user units on neutron (note-hub-dev.service: the sandbox)
 scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a renderer over CDP),
-                          check-size.ts (complexity and size limits)
+                          check-size.ts (complexity and size limits), dev-hub.sh (the sandbox)
 ```
 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
@@ -529,7 +540,9 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 ## 5. Machines and dev loop
 
 - **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status note-hub`;
-  data in `~/.local/share/note-hub/`).
+  data in `~/.local/share/note-hub/`) and the sandbox hub (`note-hub-dev`, port 9331, data in
+  `~/.local/share/note-hub-dev/`; `scripts/dev-hub.sh reset [--prod]`). Tailscale's HTTPS puts
+  both in front of the tailnet (`tailscale serve`: 9430 for prod, 9431 for dev), for the phone.
 - **photon:** the user's macOS 26 laptop (arm64), where the app runs.
   - Data lives in `~/Library/Application Support/note-sidebar/`.
   - The launchd label is `com.vinhowe.note-sidebar`, and its log is `/tmp/sidebar.log`.

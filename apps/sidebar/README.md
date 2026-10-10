@@ -63,6 +63,16 @@ unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
 - `SIDEBAR_HUB` points elsewhere. With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is
   set too, so test data never reaches the real hub.
 - The mode line shows a cloud: dim when synced, with a count while sending, amber when offline.
+- **Dev and prod.** `:dev` starts the sidebar again on the sandbox hub (`ops/note-hub-dev.service`,
+  `ws://neutron:9331/sync`), with a copy of the log of its own in `dev/` beside the real one (and
+  its own usage counts, screenshots and window history); `:prod` goes back. Nothing moves between
+  them, and the mode line says "dev" all the while. The choice is this Mac's (`server.json`).
+  On neutron, `scripts/dev-hub.sh reset` starts the sandbox again empty, `reset --prod` as a copy
+  of the real log. The hub names its log (`hub.json`), so devices on dev notice a reset: the
+  sidebar throws its dev copy away and starts again with the new one. Prod's copy is never thrown
+  away: if the real hub ever names another log, sync stops and says so.
+- Both hubs are also behind Tailscale's HTTPS (`https://neutron.tailnet.ts.net:9430`, `:9431`
+  for dev), which is how the phone reaches them.
 
 ## Window management (`native/wm.m`)
 
@@ -139,7 +149,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance: the entry's, wherever it's filed (in no thread, a 4 or 5 makes it hot in Unsorted) |
-| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:private` (the thread out of sight from everywhere else, and no screenshots while you're in it; again: not any more), `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:unpin`, `:dock`, `:float`, `:side`, `:width`, `:plain` (editing with markdown as typed; again: live preview) |
+| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:private` (the thread out of sight from everywhere else, and no screenshots while you're in it; again: not any more), `:commit`, `:defer`, `:done` (for the day, with what happened), `:pin`, `:unpin`, `:dock`, `:float`, `:side`, `:width`, `:plain` (editing with markdown as typed; again: live preview), `:dev`, `:prod` (start again on the sandbox hub, or the real one) |
 | `/` | filter the thread on screen and everything inside it: its entries, its sub-threads' entries, and theirs. At Today, everything: every entry as filed in every thread, and every entry in no thread (and one pinned overall, as pinned overall). What it finds reads as one log, oldest first, with day and sitting dividers: one row per filing, so an entry filed in two threads it looks through shows twice, each row in its own thread (a chip names it when it isn't the thread on screen; at Today, always), tinted by the entry's stance. `P`, `dd` and `gd` act on a row as filed in its thread, `1`–`5` on the entry, and `x`, `c` and the rest as on any row. ↵ on an empty line clears it. Each thread keeps its own filter, and Today its own, until you change it. While one is on, the mode line says it, where it looks and how much it shows (`/#>=4  in Research and inside  12 of 340`, `/#pin  everywhere  9 of 11204`; click it to change it), and time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n (and `k`/`j` in normal mode) walk through past filters (one history for every place), from what's typed, like vim's `/`. Kept on this device only. |
 | `g/` | the same, on the thread's own entries only (`g/#>=4  in Research only  3 of 41`); at Today, the entries in no thread |
 | | **A filter line** is `#` terms and words. `#1`–`#5`, `#<3`, `#>=4`, `#1-2`: the entry's stance; `#pin`: pinned there (with no thread: pinned overall). Several `#` terms mean any of them. Words must all match, case aside, fuzzily the way fzf matches (the letters in order, close together: `framng` finds framing, `jbap` job apps); `=word` matches exactly that. Fuzziness decides in or out, never the order: the log stays in time order. E.g. `/#>=4 framing`, `/#<=2 #pin =tax`. |

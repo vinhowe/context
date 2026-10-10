@@ -6151,5 +6151,43 @@
   ],
   "calls": [],
   "dom": "26b012b0d48f"
+ },
+ {
+  "i": 482,
+  "label": "Esc Esc; :dev on a test's data: it says the data decides, nothing starts again",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\n5 more active lately, of 16\nUnsorted\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id26>"
+  ],
+  "calls": [
+   "server \"dev\""
+  ],
+  "dom": "a9dc221acb83"
+ },
+ {
+  "i": 483,
+  "label": "syncing with the dev hub: the mode line says dev",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\n5 more active lately, of 16\nUnsorted\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\ndev\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id26>"
+  ],
+  "calls": [],
+  "dom": "40ac8a33acec"
+ },
+ {
+  "i": 484,
+  "label": "with prod again: no dev",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\nRecipes\ndue Oct 10\nthe whole point of all this\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\nSub one\nOct 9\n0\n10w\nHome\nlately\n5\nnow\nfirst note again\nlately\n2\nnow\nWork\nlately\n2\n22h\nReading\nlately\n1\n22h\nOld hobby\nlately\n1\n22h\n5 more active lately, of 16\nUnsorted\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id26>"
+  ],
+  "calls": [],
+  "dom": "768bf12dcb25"
  }
 ]

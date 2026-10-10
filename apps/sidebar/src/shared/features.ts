@@ -119,6 +119,9 @@ export const AREAS = {
     "window.side": ":side",
     "window.width": ":width",
   },
+  Sync: {
+    "server.switch": ":dev, :prod: start again on the sandbox hub, or the real one",
+  },
   App: {
     help: "?, :help, or clicking ?",
     "help.search": "typing in ? to find a key",

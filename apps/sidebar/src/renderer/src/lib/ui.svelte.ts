@@ -4,7 +4,7 @@
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
 import type { Id } from "$shared/model";
-import type { LayoutChange, SidebarStatus } from "$shared/ipc";
+import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
 
 /** What the thread finder is open for (pickers.ts says what each one lists and does). */
@@ -94,4 +94,11 @@ export function escape(): void {
 /** Dock, hide, side, width: main applies it and answers with where things stand. */
 export async function setLayout(change: LayoutChange): Promise<void> {
   ui.status = await window.sidebar.setLayout(change);
+}
+
+/** :dev and :prod: the sidebar starts again on that hub, with that hub's copy of the log. */
+export async function useServer(server: Server): Promise<void> {
+  const answer = await window.sidebar.useServer(server);
+  if (answer === "there") flash(`Already on ${server}`);
+  if (answer === "test") flash("A test's data (SIDEBAR_DATA) decides the hub", "warn");
 }

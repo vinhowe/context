@@ -27,8 +27,13 @@ export interface LayoutChange {
   width?: number;
 }
 
+/** Neutron's hubs: the real log, and the sandbox (main/server.ts). */
+export type Server = "prod" | "dev";
+
 export interface SyncStatus {
   state: "off" | "connecting" | "online" | "offline";
+  /** Which hub (none: a test's own, SIDEBAR_DATA). */
+  server?: Server;
   /** This device's events the hub hasn't confirmed yet. */
   pending: number;
   /** When the hub was last heard from. */
@@ -134,6 +139,9 @@ export interface Requests {
   /** Resolves with the new events' ids; the events themselves arrive as store:events. */
   "store:append": { args: [drafts: Draft[]]; result: string[] };
   "sync:status": { args: []; result: SyncStatus };
+  /** :dev, :prod: start again on that hub. "there": already on it; "test": a test's data dir
+   *  (SIDEBAR_DATA) decides, not this. */
+  "server:use": { args: [server: Server]; result: "restarting" | "there" | "test" };
   "capture:region": { args: [request: CaptureRequest]; result: CaptureResult };
   "wm:set": { args: [change: LayoutChange]; result: SidebarStatus };
   "wm:status": { args: []; result: SidebarStatus };

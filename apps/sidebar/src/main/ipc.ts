@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { clipboard, ipcMain, shell } from "electron";
 import { ASSET_NAME } from "@note-agent/hub/protocol";
-import type { Commands, Requests } from "$shared/ipc";
+import type { Commands, Requests, Server } from "$shared/ipc";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import type { TaskBorder } from "./border.js";
@@ -14,6 +14,7 @@ import { isSpans } from "$shared/attention";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
+import { restartOn } from "./server.js";
 import type { EventLog } from "./store.js";
 import type { SyncClient } from "./sync.js";
 import type { UsageLog } from "./usage.js";
@@ -62,6 +63,16 @@ export function registerAttentionIpc(history: WindowHistory | null, holds: Holds
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
+}
+
+/** :dev and :prod (server.ts), on this Mac's hub `on` (null: a test's data dir). */
+export function registerServerIpc(on: Server | null): void {
+  answer("server:use", (server) => {
+    if (on === null) return "test";
+    if (server === on) return "there";
+    restartOn(server);
+    return "restarting";
+  });
 }
 
 export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {

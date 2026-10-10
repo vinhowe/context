@@ -16,6 +16,7 @@ import "./filter.ts"; // then the / filter looking inside
 import "./mention.ts"; // then the # picker and names
 import "./areas.ts"; // then Today's threads: Recent and By area
 import "./editing.ts"; // then editing in live preview, and :plain
+import "./servers.ts"; // and which hub
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */
