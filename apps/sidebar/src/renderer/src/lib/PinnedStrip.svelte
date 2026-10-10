@@ -1,9 +1,11 @@
 <script lang="ts">
   // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
-  // scrolls. A line jumps to its entry in the log (so does gp, then the next); with more than
-  // three, the rest are a click (or g') away.
-  import { stanceOf, titleOf } from "$shared/model";
+  // scrolls. Each shows its entry formatted as the log does, up to four lines of it; a click
+  // jumps to it in the log (so does gp, then the next); with more than three, the rest are a click
+  // (or g') away.
+  import { stanceOf } from "$shared/model";
+  import { renderMarkdown } from "./md";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
   import { stanceRow } from "./stance";
@@ -22,7 +24,7 @@
     return view.strip.slice(0, SHOWN).map((p) => {
       const e = m.get(p.entry);
       const stance = e && stanceOf(e);
-      return { id: p.entry, title: titleOf(e), term: termOf(m, p, view.today), stance };
+      return { id: p.entry, html: renderMarkdown(e?.text ?? ""), term: termOf(m, p, view.today), stance };
     });
   });
   const more = $derived(view.strip.length - SHOWN);
@@ -35,17 +37,25 @@
     </div>
     {#each lines as l (l.id)}
       <button
-        class="flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-px text-left hover:opacity-80 {l.stance
+        class="flex min-w-0 items-start gap-1.5 rounded-sm px-1 py-0.5 text-left hover:opacity-80 {l.stance
           ? stanceRow(l.stance, false)
           : 'bg-muted/50'}"
         title="Pinned: go to it (gp)"
         use:tally={"pin.jump"}
         onclick={() => jumpToPin(l.id)}
       >
-        <Pin class="size-3 shrink-0 {l.term.warn ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}" />
-        <span class="min-w-0 flex-1 truncate text-foreground/90">{l.title}</span>
+        <Pin
+          class="mt-[0.2rem] size-3 shrink-0 {l.term.warn
+            ? 'text-amber-600 dark:text-amber-400'
+            : 'text-muted-foreground'}"
+        />
+        <!-- Up to four lines of it, formatted as in the log. -->
+        <div class="prose-entry line-clamp-4 min-w-0 flex-1 text-foreground/90">
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
+          {@html l.html}
+        </div>
         <span
-          class="shrink-0 text-[0.625rem] tabular-nums {l.term.warn
+          class="mt-px shrink-0 text-[0.625rem] tabular-nums {l.term.warn
             ? 'text-amber-600 dark:text-amber-400'
             : 'text-muted-foreground/70'}">{l.term.text}</span
         >
