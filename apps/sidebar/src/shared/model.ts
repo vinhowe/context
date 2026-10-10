@@ -13,6 +13,7 @@ import { Privacy, PRIVACY_APPLY } from "./privacy";
 import { feel, FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
+import { Arrangement, ARRANGE_APPLY } from "./arrange";
 import { focus, unfocus, type Visit } from "./visits";
 
 export type * from "./events";
@@ -59,6 +60,8 @@ const LISTLESS = new Set<string>([
   "uncommit",
   "mark",
   "schedule",
+  "arrange",
+  "divide",
   "pin",
   "unpin",
   "task",
@@ -145,6 +148,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
     m.tracking = data.on;
   },
   ...PLAN_APPLY,
+  ...ARRANGE_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
@@ -163,6 +167,8 @@ export class Model {
   tracking = true;
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans();
+  /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
+  readonly arrangement = new Arrangement();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
   /** The pedals' tasks, and which are under way (tasks.ts). */

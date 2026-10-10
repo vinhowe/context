@@ -24,7 +24,15 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({
     type: fc.constant("commit"),
     data: fc.record(
-      { entry: id, day, limit: fc.constantFrom(15, 60), at: fc.constantFrom("09:00", "15:30"), aim: id },
+      {
+        entry: id,
+        day,
+        limit: fc.constantFrom(15, 60),
+        at: fc.constantFrom("09:00", "15:30"),
+        aim: id,
+        part: fc.constantFrom("morning", "evening"),
+        app: fc.constantFrom("instagram"),
+      },
       { requiredKeys: ["entry", "day"] },
     ),
   }),
@@ -34,6 +42,17 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", null) }),
   }),
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
+  fc.record({ type: fc.constant("arrange"), data: fc.record({ day, order: fc.shuffledSubarray([...IDS]) }) }),
+  fc.record({
+    type: fc.constant("divide"),
+    data: fc.record({
+      from: day,
+      morning: fc.constantFrom("07:00", "08:30"),
+      afternoon: fc.constant("12:00"),
+      evening: fc.constantFrom("17:00", "18:00"),
+      end: fc.constant("22:00"),
+    }),
+  }),
   fc.record({
     type: fc.constant("pin"),
     data: fc.record({ entry: id, thread: fc.option(id, { nil: null }), until: fc.option(day, { nil: null }) }),
@@ -99,6 +118,7 @@ function picture(m: Model) {
     visits: m.visits,
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),
+    arranged: arranged(m),
     pins: m.pins.list().sort((a, b) => (`${a.thread} ${a.entry}` < `${b.thread} ${b.entry}` ? -1 : 1)),
   });
 }
@@ -114,13 +134,27 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, outcome }) => ({ entry, choice, limit, at, aim, outcome })),
+      .map(({ entry, choice, limit, at, aim, part, app, outcome }) => ({
+        entry,
+        choice,
+        limit,
+        at,
+        aim,
+        part,
+        app,
+        outcome,
+      })),
   ]);
   const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
   const pins = pinsAll(m)
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
-  return { entries: entries(m), days, waiting, pins };
+  return { entries: entries(m), days, waiting, pins, arranged: arranged(m) };
+}
+
+/** Each day's order and where its parts start. */
+function arranged(m: Model) {
+  return DAYS.map((d) => [d, m.arrangement.orderOf(d), m.arrangement.divisionOn(d)]);
 }
 
 function entries(m: Model) {

@@ -53,8 +53,11 @@ export interface EventData {
 
   /** On that day's plan. `limit`: minutes, a bounded bet (filled by time focused in the thread);
    *  `at`: "HH:MM"; `aim`: an entry saying what done means that day (an ordinary entry, usually
-   *  filed in this one). Committing again updates them. */
-  commit: { entry: Id; day: string; limit?: number; at?: string; aim?: Id };
+   *  filed in this one); `part`: the part of the day it's for ("morning", "afternoon",
+   *  "evening": where they start is `divide`'s); `app`: time for a limited app (the phone
+   *  unlocks it while the block lasts; the entry is the break's own, its why or else the app's
+   *  name, filed in the app's thread). Committing again updates them. */
+  commit: { entry: Id; day: string; limit?: number; at?: string; aim?: Id; part?: string; app?: string };
   /** "Not that day", for something that was suggested. */
   decline: { entry: Id; day: string };
   /** Neither on nor off that day's plan any more. */
@@ -64,6 +67,12 @@ export interface EventData {
   mark: { entry: Id; day: string; outcome: DayOutcome | null };
   /** Out of the way until `opens` (a day), when it's suggested again; null: no longer waiting. */
   schedule: { entry: Id; opens: string | null };
+  /** A day's plan in order, as the phone lays it out (arrange.ts): untimed items follow the one
+   *  before them. The latest stands; plans made since that it doesn't name follow it. */
+  arrange: { day: string; order: Id[] };
+  /** Where the parts of the day start ("HH:MM"), and when it ends, from that day on, until another
+   *  says otherwise: an earlier day keeps its own (arrange.ts). */
+  divide: { from: string; morning: string; afternoon: string; evening: string; end: string };
 
   // ---- pins. An entry held up as part of what a thread means to you now (as filed there), or
   // with no thread, overall: above any one pursuit. Pins ask to be looked at again rather than

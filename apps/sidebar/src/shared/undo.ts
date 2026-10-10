@@ -91,6 +91,15 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
+  arrange: ({ data }, { model }) => [
+    { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
+  ],
+  divide: ({ data }, { model }) => [
+    {
+      type: "divide",
+      data: { from: data.from, ...(model.arrangement.saidFor(data.from) ?? model.arrangement.divisionOn(data.from)) },
+    },
+  ],
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []
@@ -113,7 +122,7 @@ function pinAsWas(model: Model, entry: Id, thread: Id | null): Draft[] {
 function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
   const item = model.plans.item(day, entry);
   if (!item) return [{ type: "uncommit", data: { entry, day } }];
-  const { limit, at, aim, outcome } = item;
+  const { limit, at, aim, part, app, outcome } = item;
   const back: Draft[] = [
     item.choice === "out"
       ? { type: "decline", data: { entry, day } }
@@ -125,6 +134,8 @@ function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
             ...(limit === undefined ? {} : { limit }),
             ...(at ? { at } : {}),
             ...(aim ? { aim } : {}),
+            ...(part ? { part } : {}),
+            ...(app ? { app } : {}),
           },
         },
   ];

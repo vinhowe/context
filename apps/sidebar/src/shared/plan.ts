@@ -6,6 +6,7 @@
 // Each entry shows in at most one place in Today: on the plan (or declined), else carried over
 // from an unsettled commitment, else suggested because the day it was put off until has come.
 import type { DayOutcome, Envelope, EventType, Id } from "./events";
+import { inOrder } from "./arrange";
 import type { Entry, Model } from "./model";
 
 /** A day starts at 4am: late nights belong to the day they began. */
@@ -22,6 +23,9 @@ export interface DayItem {
   at?: string;
   /** The entry saying what done means that day. */
   aim?: Id;
+  /** The part of the day it's for, and (time for an app) which app. */
+  part?: string;
+  app?: string;
   outcome?: DayOutcome;
   /** When it was first chosen that day: a plan keeps the order it was made in. */
   since: string;
@@ -63,12 +67,14 @@ export class Plans {
     item.limit = data.limit;
     item.at = data.at;
     item.aim = data.aim;
+    item.part = data.part;
+    item.app = data.app;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = undefined;
+    item.limit = item.at = item.aim = item.part = item.app = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {
@@ -143,11 +149,12 @@ const visible = (e: Entry | undefined): e is Entry => !!e && !e.deleted;
 const pending = (e: Entry | undefined): e is Entry => visible(e) && e.state !== "resolved";
 const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
 
-/** A day's plan, in the order it was made. */
+/** A day's plan, as it was arranged (arrange.ts), else in the order it was made. */
 export function planFor(m: Model, day: string): DayItem[] {
-  return [...(m.plans.days.get(day)?.values() ?? [])]
+  const plan = [...(m.plans.days.get(day)?.values() ?? [])]
     .filter((item) => item.choice === "in" && visible(m.get(item.entry)))
     .sort(bySince);
+  return inOrder(plan, m.arrangement.orderOf(day));
 }
 
 export interface Carried extends DayItem {
