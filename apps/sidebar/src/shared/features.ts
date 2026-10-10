@@ -69,6 +69,7 @@ export const AREAS = {
     "edit.in-place": "i I a A",
     "edit.normal-mode": "e",
     "edit.notes": "b, or double-clicking the notes",
+    "edit.plain": ":plain, in the : line or while writing: markdown as typed, on this device (again: live preview)",
   },
   Filing: {
     "file.also": "f",

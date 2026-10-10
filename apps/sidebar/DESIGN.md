@@ -371,7 +371,12 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
 
 - **The outline is always in normal mode.** j/k move, folds work like vim, and you edit in place
   (`i`/`a`/`e`).
-- **Every editing surface is CodeMirror 6 with vim.**
+- **Every editing surface is CodeMirror 6 with vim**, in the rows' own type. Entries and notes
+  are edited in live preview, as in Obsidian: styled as the row shows them, with the markup
+  (`#`, `**`, backticks, a link's `[](url)`, `>`, code fences) hidden except on the lines the
+  cursor or selection is on, so the cursor is never inside anything hidden and vim acts there on
+  what's on screen. `:plain` switches every editor to the text as typed, on this device (a way of
+  seeing, so localStorage, not the log; the mode line says "plain").
 - **Moving between threads works like switching apps:**
   - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
     this device, since nothing is recorded);
@@ -469,6 +474,8 @@ apps/sidebar/
     lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
     lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
     lib/md.ts, resize.ts   markdown (kept by text); one ResizeObserver for every row
+    lib/mdmode.svelte.ts, mdlive.ts, mdstyle.ts   editing in live preview or plain (:plain);
+                          what's hidden where; how it looks (as the rows do)
   src/report/             `pnpm usage` on neutron: the usage report (Node runs it from the source)
   tests/perf/             `pnpm test:perf`: generated year-long logs, timed in Node and headless Chrome
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as

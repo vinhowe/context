@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The mode line: the mode (or, without the keyboard, how to get it), the filter on the thread
-  // on screen (or Today), where it looks and how much of that it shows, messages (between them, a
-  // quiet note when the thread you're in is past today's limit), a key sequence in progress,
-  // entries in no thread, Accessibility and sync status, docked or floating, and help. The : and
-  // / lines take its place while open.
+  // The mode line: the mode (or, without the keyboard, how to get it; "plain" while writing with
+  // markdown as typed, :plain), the filter on the thread on screen (or Today), where it looks and
+  // how much of that it shows, messages (between them, a quiet note when the thread you're in is
+  // past today's limit), a key sequence in progress, entries in no thread, Accessibility and sync
+  // status, docked or floating, and help. The : and / lines take its place while open.
   import type { SyncStatus } from "$shared/ipc";
   import { startFilter } from "./filters.svelte";
+  import { editing } from "./mdmode.svelte";
   import { scopeWords } from "./scope";
   import { outline } from "./selection.svelte";
   import { store } from "./store.svelte";
@@ -56,6 +57,9 @@
   {:else}
     {#if ui.windowFocused}
       <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
+      {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
+        <span class="rounded-sm bg-muted px-1" title="Markdown as typed (:plain again for live preview)">plain</span>
+      {/if}
     {:else}
       <span
         class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-px font-medium whitespace-nowrap text-muted-foreground"

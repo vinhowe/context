@@ -1,0 +1,101 @@
+// How markdown looks while it's being edited (live preview, mdlive.ts): the same as an entry's
+// row shows it (the .prose-entry rules in app.css), so starting to edit barely changes how an
+// entry looks. Markup the cursor is near shows, quieter than the text; the rest is hidden.
+import { HighlightStyle } from "@codemirror/language";
+import { EditorView, WidgetType } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
+
+const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
+const MUTED = "var(--muted-foreground)";
+const UNDERLINE = {
+  textDecoration: "underline",
+  textUnderlineOffset: "2px",
+  textDecorationColor: "color-mix(in oklab, currentColor 40%, transparent)",
+};
+
+/** The text's own styles, from the syntax tree's tags (on lines being edited too). */
+export const highlight = HighlightStyle.define([
+  { tag: tags.heading, fontWeight: "600" },
+  { tag: tags.strong, fontWeight: "bold" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: [tags.link, tags.url], ...UNDERLINE },
+  { tag: tags.monospace, fontFamily: MONO, fontSize: "0.92em" },
+  { tag: tags.quote, color: MUTED },
+  // markup that shows: # ** _ ` > - [ ]( ), a code block's language, a link's title
+  { tag: [tags.processingInstruction, tags.labelName, tags.string, tags.contentSeparator, tags.atom], color: MUTED },
+]);
+
+/** Classes the live preview puts on lines and spans (mdlive.ts). */
+export const theme = EditorView.theme({
+  ".cm-md-code": {
+    backgroundColor: "var(--muted)",
+    borderRadius: "calc(var(--radius) * 0.4)",
+    padding: "0 3px",
+  },
+  ".cm-line.cm-md-pre": {
+    fontFamily: MONO,
+    fontSize: "0.92em",
+    lineHeight: "1.45",
+    backgroundColor: "var(--muted)",
+    padding: "0 7px",
+  },
+  ".cm-line.cm-md-pre-first": {
+    borderTopLeftRadius: "calc(var(--radius) * 0.6)",
+    borderTopRightRadius: "calc(var(--radius) * 0.6)",
+  },
+  ".cm-line.cm-md-pre-last": {
+    borderBottomLeftRadius: "calc(var(--radius) * 0.6)",
+    borderBottomRightRadius: "calc(var(--radius) * 0.6)",
+  },
+  // A code block's fence, hidden: a strip of the block's background, as a rendered block's padding.
+  ".cm-line.cm-md-fence": { fontSize: "0", lineHeight: "5px" },
+  ".cm-line.cm-md-quote": { borderLeft: "2px solid var(--border)", paddingLeft: "8px", color: MUTED },
+  // A bullet's line hangs: wrapped lines start under the text, not under the bullet.
+  ".cm-line.cm-md-li": { paddingLeft: "1.15em", textIndent: "-1.15em" },
+  ".cm-line.cm-md-hr": {
+    background: "linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat",
+  },
+  ".cm-md-bullet": { display: "inline-block", width: "1.15em", textIndent: "0" },
+  ".cm-md-bullet::before": {
+    content: '""',
+    display: "inline-block",
+    width: "0.34em",
+    height: "0.34em",
+    marginLeft: "0.3em",
+    verticalAlign: "0.2em",
+    borderRadius: "50%",
+    backgroundColor: MUTED,
+  },
+  ".cm-md-check": { margin: "0 4px 0 0", verticalAlign: "-1px" },
+});
+
+/** A list item's - or *, drawn as the row's disc (no character: a dot made of CSS). */
+export class Bullet extends WidgetType {
+  override eq(): boolean {
+    return true;
+  }
+  override toDOM(): HTMLElement {
+    const el = document.createElement("span");
+    el.className = "cm-md-bullet";
+    return el;
+  }
+}
+
+/** A task's [ ] or [x], as the row's checkbox (shown, not clicked: the text says what it is). */
+export class Check extends WidgetType {
+  constructor(readonly checked: boolean) {
+    super();
+  }
+  override eq(other: Check): boolean {
+    return other.checked === this.checked;
+  }
+  override toDOM(): HTMLElement {
+    const el = document.createElement("input");
+    el.type = "checkbox";
+    el.disabled = true;
+    el.checked = this.checked;
+    el.className = "cm-md-check";
+    return el;
+  }
+}

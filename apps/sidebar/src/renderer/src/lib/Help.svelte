@@ -110,6 +110,7 @@
         [["Esc"], "insert, then normal, then the outline"],
         [["j", "k"], "past the edge: next / previous entry"],
         [[":q!"], "discard"],
+        [[":plain"], "markdown as typed, or (again) live preview"],
         [[":pin 2w"], "pin what you're editing (saves it too)"],
         [["#1", "#5"], "stance for the new entry (↵)"],
         [["⇥"], "with a stance: filter the thread to the other side"],

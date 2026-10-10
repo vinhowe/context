@@ -1,8 +1,8 @@
 // How the script is written: a step is a label and some actions, and these build the actions.
 // The steps themselves are in steps.ts, days.ts, pins.ts, nav.ts, filter.ts, mention.ts, then
-// areas.ts (drive.ts loads them in that order). Rows are found by what they say, not counted with j/k, so
-// a step still acts on the row its label names whatever sections sit above it; a row that isn't
-// there fails the run rather than letting the step act on another.
+// areas.ts and editing.ts (drive.ts loads them in that order). Rows are found by what they say,
+// not counted with j/k, so a step still acts on the row its label names whatever sections sit
+// above it; a row that isn't there fails the run rather than letting the step act on another.
 
 /** `clock`: jump the frozen clock forward (ms), each timer due by then firing once. */
 export type Action =

@@ -1,5 +1,6 @@
 // Every editing surface is CodeMirror 6 + vim, in the same proportional type as the rest of
-// the UI. Hooks connect an editor to the app:
+// the UI; text that can be markdown is edited in live preview, or plain (mdmode.svelte.ts).
+// Hooks connect an editor to the app:
 //   submit  — ⌘↵ or :w (or :wq, which also leaves)
 //   leave   — Esc from vim normal mode with nothing pending, or :q
 //   discard — :q!
@@ -9,6 +10,7 @@ import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/v
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
 import { pasteLink } from "./linktitle";
+import { markdownEditing } from "./mdmode.svelte";
 
 export type VimMode = "normal" | "insert" | "visual" | "replace";
 
@@ -188,7 +190,9 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         theme,
-        opts.oneLine ? [] : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink })],
+        opts.oneLine
+          ? []
+          : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink }), markdownEditing()],
         placeholderExt(opts.placeholder ?? ""),
         listen(hooks),
       ],

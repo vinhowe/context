@@ -9,6 +9,7 @@ import { capture } from "./changes";
 import { openSwitcher } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
+import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui } from "./ui.svelte";
 import { store } from "./store.svelte";
 import { used } from "./usage";
@@ -138,6 +139,7 @@ const COMMANDS: Command[] = [
   { f: "window.side", names: ["side"], run: side },
   { f: "window.width", names: ["width"], run: width },
   { f: "capture", names: ["capture"], run: () => capture() },
+  { f: "edit.plain", names: ["plain"], run: togglePlain },
   { f: "plan.commit", names: ["commit"], run: (arg, _name, { entry }) => commitCommand(arg, entry) },
   { f: "plan.defer", names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
   { f: "plan.done-saying", names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
