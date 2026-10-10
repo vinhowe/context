@@ -1,7 +1,8 @@
 <script lang="ts">
   // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
-  // scrolls. Each is a raised card (its stance a bar at its edge, not a tint: it isn't a row),
+  // scrolls. Each is a raised card (no border; its stance the pin's color, not a tint: it isn't a
+  // row),
   // showing its entry formatted as the log does, up to four lines of it; a click
   // jumps to it in the log (so does gp, then the next); with more than three, the rest are a click
   // (or g') away.
@@ -9,7 +10,7 @@
   import { renderMarkdown } from "./md";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
-  import { STANCE_BAR } from "./stance";
+  import { STANCE_ICON } from "./stance";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
   import { track } from "./track";
@@ -38,9 +39,7 @@
     </div>
     {#each lines as l (l.id)}
       <button
-        class="flex min-w-0 items-start gap-1.5 rounded-md border border-l-2 border-border bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.06] dark:hover:bg-white/10 {l.stance
-          ? STANCE_BAR[l.stance]
-          : ''}"
+        class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10"
         title="Pinned: go to it (gp)"
         use:tally={"pin.jump"}
         onclick={() => jumpToPin(l.id)}
@@ -48,7 +47,9 @@
         <Pin
           class="mt-[0.2rem] size-3 shrink-0 {l.term.warn
             ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground'}"
+            : l.stance
+              ? STANCE_ICON[l.stance]
+              : 'text-muted-foreground'}"
         />
         <!-- Up to four lines of it, formatted as in the log. -->
         <div class="prose-entry line-clamp-4 min-w-0 flex-1 text-foreground/90">
