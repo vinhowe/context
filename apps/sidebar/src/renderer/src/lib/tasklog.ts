@@ -25,6 +25,8 @@ export interface TaskMark {
   ms: number;
   /** It's going on now. */
   now: boolean;
+  /** Its task is the current one: no replay (you're in it). */
+  current: boolean;
   /** A CSS color. */
   color: string;
   /** The task's stretches, all of them: what hovering replays. */
@@ -49,6 +51,7 @@ export function taskMarks(m: Model, day: string): TaskMark[] {
           to: s.to,
           ms: s.to - s.from,
           now: t.id === current && s === spans.at(-1),
+          current: t.id === current,
           color: taskColor(t.color),
           spans,
         }));

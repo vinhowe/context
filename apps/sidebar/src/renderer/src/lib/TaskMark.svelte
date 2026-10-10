@@ -1,6 +1,9 @@
 <script lang="ts">
   // A stretch of a task in Today's log: its color, what it's called, when and how long. A line
-  // j/k stop on, though not an entry: selected or hovered, it replays the task over the screen.
+  // j/k stop on, though not an entry: hovered, or selected while the sidebar has the keyboard, it
+  // replays the task over the screen (once each time; the line refreshing doesn't start it again).
+  // The current task never replays: you're in it.
+  import { untrack } from "svelte";
   import type { TaskMark } from "./tasklog";
   import { taskLabels } from "./tasklabels.svelte";
   import { clock, duration } from "./time";
@@ -27,6 +30,7 @@
   const label = $derived(taskLabels.of[mark.task] ?? "");
 
   function replay(via: string): void {
+    if (mark.current) return;
     used("log.task-replay", via);
     window.sidebar.replayTask($state.snapshot(mark.spans), mark.color);
   }
@@ -34,9 +38,13 @@
     window.sidebar.replayTask(null, "");
   };
 
+  // Only the line chosen, and the sidebar having the keyboard, start it (and stop it).
+  const key = $derived(mark.key);
   $effect(() => {
-    if (!selected) return;
-    replay("key");
+    if (!key || !selected || !focused) return;
+    untrack(() => {
+      replay("key");
+    });
     return stop;
   });
 </script>

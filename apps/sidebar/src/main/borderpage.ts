@@ -51,14 +51,15 @@ const windowLines=(p)=>p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w
 function summary(el,t){const n=++asked;border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
 card(el,t.label+"  "+mins(p.ms),[...windowLines(p),...(t.named?[]:["Right-click to name it"])]);
 summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMARY_MS)})}
-function hover(el,t){border.hover(true);const n=++asked;
+function hover(el,t,replay){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
-card(el,"",[...windowLines(p),...(p.near.length?[]:["No shots of this one to replay"])]);rpPlay(p.near,t.color)})}
+card(el,"",[...windowLines(p),...(!replay||p.near.length?[]:["No shots of this one to replay"])]);if(replay)rpPlay(p.near,t.color)})}
 const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;
 const dot=document.createElement("i");const label=document.createElement("span");label.textContent=t.label;el.append(dot,label);
 if(t.color)el.style.setProperty("--c",t.color);
-if(t.spans){el.onmouseenter=()=>hover(el,t);el.onmouseleave=hide}
+// The current task's card says its windows, but doesn't replay it: you're in it.
+if(t.spans){el.onmouseenter=()=>hover(el,t,kind!=="now");el.onmouseleave=hide}
 if(kind==="past")el.onclick=()=>{hide();border.pick(t.id)};
 // No task: a click opens the picker, as F16 does (Lucide's plus says it can).
 if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()};
