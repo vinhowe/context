@@ -3,7 +3,7 @@
 Start here if you're new to this part of the repo. This document covers the threads system:
 - the docked macOS sidebar in `apps/sidebar`;
 - the sync hub in `hub/`;
-- a phone app, which is designed but not yet built.
+- the phone app, Context (`~/dev/day-proto` on photon, SwiftUI), being built: the day, and capture (§3a).
 
 [README.md](README.md) covers the mechanics: keys, files, the dev loop. This document covers why
 the system is shaped the way it is.
@@ -353,6 +353,24 @@ and for plans `commit decline uncommit mark schedule` (`commit` with an optional
   dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never
   thrown away: a new name there stops sync and says so.
 
+## 3a. The phone
+
+- **One system with the sidebar.** The phone is another device with its own copy of the log, in
+  the same vocabulary; its day is to be the same plan the sidebar shows, in order and in time.
+  It reads the log as the sidebar does (`Log/Threads.swift`: entries, filings, private threads,
+  stance, task names), and keeps every fact whole, the ones it doesn't know too.
+- **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
+  day's menu, with "Dev" beside the day's name while it's dev.
+- **Capture, finished when it's sent.** The + catches a thought: a few words and Return, a photo
+  (the shutter sends it) or a sketch, with nothing to choose. It's an entry in no thread, so it's
+  in Today's Unsorted here, and on the phone in the drawer's Caught shelf (the same list), as a
+  card: Today puts it on the day, Write writes it out, File files it in a thread (most recently
+  active first, found by its words; a new name makes one; private threads aren't offered).
+  Images are kept by their bytes' hash and go up before the fact that brings them.
+- **Not yet:** voice (hold the +; Whisper on neutron), capture from outside the app (a Control
+  Center or Lock Screen control, Back Tap), stance while capturing, and the day as facts (a
+  capture put on the day is a row on the phone only, for now).
+
 ## 3. The desktop surface
 
 ### The sidebar is part of the screen, not a window you manage
@@ -599,7 +617,7 @@ deferral, carry-over, Also, and stepping through days).
   undo can't put back exactly would be state you can't trust;
 - the raw queue with fading and settle;
 - re-entry that leads with why (the stance preview and filter are the first part);
-- the phone app (capture first; focus and tracking are already shared).
+- the phone app: voice capture, capture from outside the app, then the day as facts (§3a).
 
 **Deliberately punted:**
 - Activity tracking (website, app and phone usage measured against focus). It was discussed as
