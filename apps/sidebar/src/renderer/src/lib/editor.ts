@@ -147,6 +147,8 @@ function installBoundary(view: EditorView, boundary: (dir: 1 | -1) => boolean): 
 function appKeys(hooks: EditorHooks): Extension {
   return Prec.highest(
     keymap.of([
+      // (An editor's own keys first: a writing window takes ⌘↵ to save and close.)
+      ...(hooks.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })),
       {
         key: "Mod-Enter",
         run: () => {
@@ -154,7 +156,6 @@ function appKeys(hooks: EditorHooks): Extension {
           return true;
         },
       },
-      ...(hooks.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })),
     ]),
   );
 }

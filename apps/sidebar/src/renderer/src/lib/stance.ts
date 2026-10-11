@@ -32,3 +32,16 @@ export const STANCE_ICON: Record<Stance, string> = {
   4: "text-lime-500",
   5: "text-green-500",
 };
+
+/** A pinned entry's thick border, in its stance's color (none: a strong neutral one): its row in
+ *  the log and its card in the pinned strip. */
+export function pinBorder(s: Stance | undefined): string {
+  const tone: Record<Stance, string> = {
+    1: "border-red-500",
+    2: "border-orange-500",
+    3: "border-yellow-500",
+    4: "border-lime-500",
+    5: "border-green-500",
+  };
+  return `border-2 ${s ? tone[s] : "border-foreground/50"}`;
+}

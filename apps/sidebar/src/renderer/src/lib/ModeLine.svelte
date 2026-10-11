@@ -52,7 +52,9 @@
   const sync = $derived(store.sync);
 </script>
 
-<div class="flex h-5 shrink-0 items-center gap-1.5 border-t border-border px-1.5 text-[0.625rem] text-muted-foreground">
+<div
+  class="flex h-5 shrink-0 items-center gap-1.5 overflow-hidden border-t border-border px-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
+>
   {#if ui.overlay?.kind === "command" || ui.overlay?.kind === "filter"}
     <CommandLine />
   {:else}

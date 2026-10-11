@@ -10,7 +10,7 @@
   import { renderMarkdown } from "./md";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
-  import { STANCE_ICON } from "./stance";
+  import { pinBorder, STANCE_ICON } from "./stance";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
   import { track } from "./track";
@@ -39,7 +39,9 @@
     </div>
     {#each lines as l (l.id)}
       <button
-        class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10"
+        class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10 {pinBorder(
+          l.stance,
+        )}"
         title="Pinned: go to it (gp)"
         use:tally={"pin.jump"}
         onclick={() => jumpToPin(l.id)}

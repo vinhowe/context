@@ -1,7 +1,7 @@
 <script lang="ts">
   // On a row, that its entry is pinned. In the log, the entry the pinned strip holds up says so
-  // in words (the strip's card is the strong one, so this row is plain); a pin's own row (the pins
-  // view, Pins due) has just the icon. Amber when the pin is due.
+  // in words (and its row has a thick border, as its card does); a pin's own row (the pins view,
+  // Pins due) has just the icon. Amber when the pin is due.
   import { Badge } from "$lib/components/ui/badge";
   import Pin from "@lucide/svelte/icons/pin";
 

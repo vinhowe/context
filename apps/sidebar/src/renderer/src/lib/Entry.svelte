@@ -20,7 +20,7 @@
   import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
-  import { STANCE_TONE, stanceRow } from "./stance";
+  import { pinBorder, STANCE_TONE, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -143,9 +143,7 @@
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
-  const tint = $derived(
-    stance && !original ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "",
-  );
+  const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
   const hasNotes = $derived(
     !!stance ||
       alsoIn.length > 0 ||
@@ -228,7 +226,11 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div data-entry={entry.id} class="group relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {tint}" {onclick}>
+<div
+  data-entry={entry.id}
+  class="group relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {tint} {original ? pinBorder(stance) : ''}"
+  {onclick}
+>
   {#if selected}
     <div
       class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"

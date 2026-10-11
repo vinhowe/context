@@ -61,6 +61,16 @@
           submit: () => void saving.save(),
           leave: () => undefined,
           discard: () => void close(),
+          // ⌘↵: done, as in the entry box: saved, and the window closes (:w only saves).
+          keys: [
+            {
+              key: "Mod-Enter",
+              run: () => {
+                void close();
+                return true;
+              },
+            },
+          ],
           change: (t) => saving.typed(t),
         },
       });
