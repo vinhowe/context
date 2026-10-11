@@ -333,7 +333,12 @@ function topAbove(rows: Line[], i: number): Line | undefined {
  *  section, how many of its entries are waiting for later days (nothing is hidden without
  *  saying so). A section with only those still gets both. Not rows: j/k pass over them. */
 export type RootMark =
-  { key: string; heading: Section } | { key: string; waiting: number } | { key: string; empty: Section };
+  | { key: string; heading: Section }
+  | { key: string; waiting: number }
+  | { key: string; empty: Section }
+  /** In the Plan, in time (dayplan.ts): where the day moves into another part, and where now is. */
+  | { key: string; part: string }
+  | { key: string; now: true };
 
 export interface RootLayout {
   /** Marks shown before a row, by row index. */

@@ -1,0 +1,35 @@
+// The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
+// planned today from another device (one at a time of day), then J and K move rows, and c says a
+// part of the day.
+import { cmd, js, k, row, S } from "./script.ts";
+
+/** Facts from another device, planned for today (a day starts at 4am). */
+const planned = js(`(() => {
+  const d = new Date(Date.now() - 4 * 3600e3);
+  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const at = new Date().toISOString();
+  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
+  window.__test.emit("store:events", [
+    f("dp1", "create", { entry: "run", text: "Morning run" }),
+    f("dp2", "create", { entry: "report", text: "Write the report" }),
+    f("dp3", "create", { entry: "ana", text: "Lunch with Ana" }),
+    f("dp4", "commit", { entry: "run", day, limit: 30 }),
+    f("dp5", "commit", { entry: "report", day, limit: 60 }),
+    f("dp6", "commit", { entry: "ana", day, limit: 45, at: "12:30" }),
+  ]);
+})()`);
+
+S(
+  "Esc Esc, q, and today's plan from another device: in time, each row's times, now above what's next",
+  k("Escape", "Escape", "q"),
+  planned,
+);
+S("K on Write the report: up, above Morning run", row("Write the report"), k("K"));
+S("J: down again", k("J"));
+S("K on Lunch with Ana: up, and no longer at 12:30", row("Lunch with Ana"), k("K"));
+S("u: at 12:30 again", k("u"));
+S(
+  ":commit 30m afternoon on Morning run: the afternoon, waiting for it",
+  row("Morning run"),
+  cmd("commit 30m afternoon"),
+);

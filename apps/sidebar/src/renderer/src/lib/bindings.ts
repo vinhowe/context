@@ -21,7 +21,7 @@ import {
 import { fileSelected, moveSelected, openSwitcher } from "./pickers";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
-import { removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
+import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
@@ -101,6 +101,8 @@ const BINDINGS: Bindings = {
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
+  J: on("plan.move", () => void movePlanSelected(1)),
+  K: on("plan.move", () => void movePlanSelected(-1)),
   x: on("plan.done", () => void toggleDoneSelected()),
   X: on("plan.done-saying", startDone),
   ">": on("plan.defer", startDefer),

@@ -108,8 +108,8 @@ export function pastLimit(limit: number, title: string): string {
 }
 
 /** A commitment's details in words, for c's flash: "1h at 15:00", "45m", "at 9:00", "". */
-export function commitWords({ limit, at }: CommitArgs): string {
-  return [limit ? minutes(limit) : "", at ? `at ${at}` : ""].filter(Boolean).join(" ");
+export function commitWords({ limit, at, part }: CommitArgs): string {
+  return [limit ? minutes(limit) : "", at ? `at ${at}` : "", part ? `in the ${part}` : ""].filter(Boolean).join(" ");
 }
 
 /** c's flash: "On today's plan, 45m at 15:00: outline the first three sections". */

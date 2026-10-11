@@ -2,6 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
+import { withPlanMarks } from "./dayplan";
 import { MORE_STEP, offered, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
@@ -73,10 +74,14 @@ class Outline {
   /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
    *  headings). */
   rootLayout = $derived(
-    buildRootLayout(
+    withPlanMarks(
+      buildRootLayout(
+        this.logged ? [] : this.rows,
+        this.logged || view.pins ? {} : view.top.waiting,
+        this.logged || view.over || view.kind === "past" ? [] : ["plan"],
+      ),
       this.logged ? [] : this.rows,
-      this.logged || view.pins ? {} : view.top.waiting,
-      this.logged || view.over || view.kind === "past" ? [] : ["plan"],
+      this.logged ? undefined : view.day.time,
     ),
   );
   /** V: where a run of rows starts (the selected row is its other end); null: none. */

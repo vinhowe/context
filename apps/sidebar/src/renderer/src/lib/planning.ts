@@ -11,7 +11,7 @@ import { store } from "./store.svelte";
 /** The day it is now (days start at 4am). */
 const today = (): string => dayOf(Date.now());
 
-const commitDraft = (entry: Id, day: string, { limit, at }: CommitArgs = {}, aim?: Id): Draft => ({
+const commitDraft = (entry: Id, day: string, { limit, at, part }: CommitArgs = {}, aim?: Id): Draft => ({
   type: "commit",
   data: {
     entry,
@@ -19,17 +19,18 @@ const commitDraft = (entry: Id, day: string, { limit, at }: CommitArgs = {}, aim
     ...(limit ? { limit } : {}),
     ...(at ? { at } : {}),
     ...(aim ? { aim } : {}),
+    ...(part ? { part } : {}),
     ...kept(entry, day),
   },
 });
 
-/** What c's line can't say, kept as it was: the part of the day, time for an app, a break's place in
- *  a task (the phone's, arrange.ts). */
-function kept(entry: Id, day: string): { part?: string; app?: string; into?: number } {
+/** What c's line can't say, kept as it was: time for an app, a break's place in a task (the
+ *  phone's, arrange.ts). */
+function kept(entry: Id, day: string): { app?: string; into?: number } {
   const was = store.model.plans.item(day, entry);
   if (was?.choice !== "in") return {};
-  const { part, app, into } = was;
-  return { ...(part ? { part } : {}), ...(app ? { app } : {}), ...(into === undefined ? {} : { into }) };
+  const { app, into } = was;
+  return { ...(app ? { app } : {}), ...(into === undefined ? {} : { into }) };
 }
 
 /** Chosen before the day it was put off until: it's not waiting any more. */

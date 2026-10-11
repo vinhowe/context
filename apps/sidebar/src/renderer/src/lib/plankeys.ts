@@ -11,6 +11,7 @@ import { unfileSelected } from "./changes";
 import { isDaySection, isPinSection, type DaySection } from "./outline";
 import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
+import { movePlan } from "./planmove";
 import { notOn, onPlan, planOf } from "./plantext";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -46,7 +47,25 @@ export function startCommit(): void {
   const item = store.model.plans.item(day, entry);
   const from = item?.choice === "in" ? { ...item, day } : carriedOf(entry);
   const aim = from ? aimText(store.model, entry, from.day) : "";
-  ui.overlay = { kind: "command", text: `commit ${commitLine({ limit: from?.limit, at: from?.at, aim })}`, entry };
+  const line = commitLine({ limit: from?.limit, at: from?.at, part: from?.part, aim });
+  ui.overlay = { kind: "command", text: `commit ${line}`, entry };
+}
+
+/** J and K: the selected row of the day's plan down or up (planmove.ts). Only the Plan's rows, on
+ *  today or a later day. */
+export async function movePlanSelected(by: 1 | -1): Promise<void> {
+  const r = outline.selRow;
+  const day = keyDay();
+  if (view.current || r?.depth !== 0 || r.section !== "plan") {
+    flash("[[J]] and [[K]] move a row of the day's plan", "warn");
+    return;
+  }
+  if (day < view.today) {
+    flash(OVER, "warn");
+    return;
+  }
+  const said = await keepSelected(() => movePlan(r.entry.id, by, day, Date.now()));
+  if (said) flash(`${said}, u to undo`);
 }
 
 /** >: the command line on `defer `, to say until when (and why). */

@@ -121,6 +121,13 @@
         ? "today's"
         : "this day's"} plan
     </div>
+  {:else if "part" in m}
+    <div class="px-1.5 pt-1 text-[0.625rem] text-muted-foreground/70">{m.part[0]?.toUpperCase()}{m.part.slice(1)}</div>
+  {:else if "now" in m}
+    <div class="mx-1.5 my-px flex items-center gap-1" title="Now">
+      <div class="size-1.5 rounded-full bg-red-500/80"></div>
+      <div class="h-px flex-1 bg-red-500/50"></div>
+    </div>
   {:else}
     <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
       <CalendarClock class="size-3 shrink-0" />{m.waiting} waiting for later days

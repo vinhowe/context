@@ -26,6 +26,7 @@ import { pinSection } from "./pinview";
 import { unsortedOf } from "./unsorted";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
+import { dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -51,6 +52,8 @@ export interface DayParts {
   pins: Pin[];
   /** Threads active lately left out of Suggested, behind its "more" line (lately.ts). */
   rest: Rest;
+  /** Today and later days: the day laid out in time, as the phone lays it out (dayplan.ts). */
+  time?: DayInTime;
 }
 
 /** Of `recent` (the threads, most recently active first), those to suggest for the day: not
@@ -79,14 +82,21 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
 export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
   const carried = kind === "today" ? carryOver(m, day) : [];
-  const plan = planFor(m, day);
+  const { plan, time } = planIn(m, day, kind, now);
   const taken = new Set([...carried, ...plan].map((i) => i.entry));
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
   const active = kind === "past" ? [] : lately(m, day, recent, taken);
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
-  return { carried, plan, also, suggested, pins, rest: restOf(active.length, shown) };
+  return { carried, plan, also, suggested, pins, rest: restOf(active.length, shown), ...(time ? { time } : {}) };
+}
+
+/** The day's plan: in time on today and later days (as the phone has it), else as planned. */
+function planIn(m: Model, day: string, kind: DayKind, now: number): { plan: DayItem[]; time?: DayInTime } {
+  if (kind === "past") return { plan: planFor(m, day) };
+  const time = dayInTime(m, day, now);
+  return { plan: inTime(planFor(m, day), time), time };
 }
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
@@ -173,7 +183,12 @@ function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
   const planned = (i: DayItem): RowPlan => {
     const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
-    return day < today ? pastRow(i, spent, movedTo(m, i.entry, day), today) : plannedRow(i, spent);
+    if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);
+    const row = plannedRow(i, spent);
+    if (!parts.time) return row;
+    // In time: its times say when and how long; a limit filling with focus still says how far.
+    const filling = spent > 0 ? row.details.filter((d) => d.text !== i.at) : [];
+    return { ...row, details: [...timesOf(i.entry, parts.time), ...filling] };
   };
   const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
   return new Map<Id, RowPlan>([

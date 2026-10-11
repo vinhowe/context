@@ -6,6 +6,8 @@ import { addDays, dayStart } from "./plan";
 export interface CommitArgs {
   limit?: number;
   at?: string;
+  /** The part of the day it's for: morning, afternoon, evening (arrange.ts says where they start). */
+  part?: string;
   /** What done means that day, in words (aim.ts makes it an entry). */
   aim?: string;
 }
@@ -35,30 +37,45 @@ function parseClock(tok: string): string | undefined {
 /** A limit or a time that didn't read as one (25:00, 0m, 13pm): said so, not taken as words. */
 const looksLikeDetail = (tok: string) => /^\d+(?:[hm]|:|am|pm)/.test(tok);
 
-/** c's line: an optional limit and time of day, in either order, then the aim in words. */
+const PARTS = ["morning", "afternoon", "evening"];
+
+/** A limit, a time, or a part of the day. */
+const isDetail = (tok: string) => parseLimit(tok) !== undefined || !!parseClock(tok) || PARTS.includes(tok);
+
+/** One token of c's line taken as a detail, if it is one: a part of the day only with nothing but
+ *  details after it ("c 1h afternoon"), so an aim can start with one ("c morning pages"). */
+function readDetail(out: CommitArgs, tok: string, rest: string[]): boolean | { error: string } {
+  const limit = parseLimit(tok);
+  const at = limit === undefined ? parseClock(tok) : undefined;
+  if (limit !== undefined) out.limit = limit;
+  else if (at) out.at = at;
+  else if (PARTS.includes(tok) && rest.every((w) => isDetail(w.toLowerCase()))) out.part = tok;
+  else if (looksLikeDetail(tok)) return { error: `“${tok}” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)` };
+  else return false;
+  return true;
+}
+
+/** c's line: an optional limit, time of day and part of the day, in any order, then the aim in
+ *  words. */
 export function parseCommit(arg: string): CommitArgs | { error: string } {
   const out: CommitArgs = {};
   const words = arg.split(/\s+/).filter(Boolean);
   let i = 0;
   for (; i < words.length; i++) {
-    const tok = (words[i] ?? "").toLowerCase();
-    const limit = parseLimit(tok);
-    const at = limit === undefined ? parseClock(tok) : undefined;
-    if (limit !== undefined) out.limit = limit;
-    else if (at) out.at = at;
-    else if (looksLikeDetail(tok)) return { error: `“${tok}” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)` };
-    else break;
+    const read = readDetail(out, (words[i] ?? "").toLowerCase(), words.slice(i + 1));
+    if (typeof read === "object") return read;
+    if (!read) break;
   }
   const aim = words.slice(i).join(" ");
   return aim ? { ...out, aim } : out;
 }
 
 /** The line c starts from: what's committed now, so editing it edits them. */
-export function commitLine({ limit, at, aim }: CommitArgs): string {
+export function commitLine({ limit, at, part, aim }: CommitArgs): string {
   const h = Math.floor((limit ?? 0) / 60);
   const m = (limit ?? 0) % 60;
   const l = limit ? `${h ? `${String(h)}h` : ""}${m ? `${String(m)}m` : ""}` : "";
-  return [l, at ?? "", aim ?? ""].filter(Boolean).join(" ");
+  return [l, at ?? "", part ?? "", aim ?? ""].filter(Boolean).join(" ");
 }
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];

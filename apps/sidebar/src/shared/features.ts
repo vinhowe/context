@@ -86,6 +86,8 @@ export const AREAS = {
   },
   "The day": {
     "plan.commit": "c, :commit",
+    "plan.move":
+      "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there)",
     "plan.done": "x",
     "plan.done-saying": "X, :done",
     "plan.defer": ">, :defer",
