@@ -34,6 +34,8 @@ const api = {
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   onWritingOpen: on("write:open"),
+  onWritingClose: on("write:close"),
+  writingClosable: () => tell("write:closable"),
   onWarm: on("win:warm"),
   onPedal: on("pedal"),
   onBoxAnswer: on("box:answer"),

@@ -23,7 +23,17 @@ interface TestHooks {
   storeApi?: Pick<SidebarApi, "load" | "append" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured">;
   taskApi?: Pick<
     SidebarApi,
-    "topWindows" | "onPedal" | "onBoxAnswer" | "openBox" | "inPrivate" | "replayTask" | "showTask"
+    | "topWindows"
+    | "onPedal"
+    | "onBoxAnswer"
+    | "openBox"
+    | "inPrivate"
+    | "replayTask"
+    | "showTask"
+    | "onWritingOpen"
+    | "onWritingClose"
+    | "writingClosable"
+    | "openWriting"
   >;
 }
 
@@ -162,6 +172,15 @@ function installTaskApi(): void {
     showTask: (task) => {
       test.record("showTask", task);
     },
+    // Writing windows (main/writing.ts): none really open here.
+    onWritingOpen: test.on("write:open"),
+    onWritingClose: test.on("write:close"),
+    writingClosable: () => {
+      test.record("writingClosable", null);
+    },
+    openWriting: (entry) => {
+      test.record("openWriting", entry);
+    },
   };
 }
 
@@ -191,10 +210,7 @@ function installWindowApi(): void {
     },
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
-    onWritingOpen: test.on("write:open"),
-    openWriting: (entry) => {
-      test.record("openWriting", entry);
-    },
+
     onWarm: test.on("win:warm"),
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {

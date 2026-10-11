@@ -466,7 +466,10 @@ and for plans `commit decline uncommit mark schedule arrange divide` (`commit` w
   the keyboard and as it closes, so closing loses nothing. One window per entry; while it's open
   the entry's row says "writing" and isn't edited in place, so two editors never fight. A save
   from elsewhere comes in when nothing's unsaved there, and otherwise it asks (take that, or keep
-  mine). Never in a screenshot, as the sidebar isn't.
+  mine). Never in a screenshot, as the sidebar isn't. They're ordinary windows, as Obsidian's
+  are: our own frame (the window's buttons inset in the header, dragged from there), in the Dock
+  while any is open, and lasting: a restart brings back the ones that were open, where they were,
+  with anything typed and not yet saved. ⌘W closes one, saving first.
 - **Moving between threads works like switching apps:**
   - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
     this device, since nothing is recorded);

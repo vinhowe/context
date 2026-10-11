@@ -41,16 +41,18 @@
       });
   });
 
-  function close(): void {
-    void saving.save().then(() => {
-      if (isEmpty(entry)) void act.deleteEntry(entry, "empty draft");
-      window.close();
-    });
+  /** Closing (⌘W, the close button, :q): save, drop an entry still empty, then go. */
+  async function close(): Promise<void> {
+    await saving.save();
+    if (isEmpty(entry)) await act.deleteEntry(entry, "empty draft");
+    window.sidebar.writingClosable();
   }
 
   onMount(() => {
     void store.init().then(() => {
-      const text = store.model.get(entry)?.text ?? "";
+      const saved = store.model.get(entry)?.text ?? "";
+      // What was typed here and not saved yet when the app last quit (saving.svelte.ts).
+      const text = saving.unsaved(entry) ?? saved;
       const view = createEditor(el, {
         doc: text,
         placeholder: "Write…",
@@ -58,13 +60,15 @@
         hooks: {
           submit: () => void saving.save(),
           leave: () => undefined,
-          discard: close,
+          discard: () => void close(),
           change: (t) => saving.typed(t),
         },
       });
-      saving.start(view, entry, text);
+      saving.start(view, entry, saved);
+      if (text !== saved) saving.typed(text);
       view.focus();
     });
+    window.sidebar.onWritingClose(() => void close());
     const save = () => void saving.save();
     window.addEventListener("blur", save);
     window.addEventListener("beforeunload", save);
@@ -76,10 +80,14 @@
 </script>
 
 <div class="flex h-screen flex-col bg-background text-foreground">
+  <!-- The window's frame: dragged from here, its buttons at the left (main/writing.ts). -->
   <header
-    class="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2 text-[0.6875rem] text-muted-foreground"
+    class="drag flex h-10 shrink-0 items-center gap-1.5 border-b border-border pr-4 pl-20 text-[0.6875rem] text-muted-foreground"
   >
-    {#each threads as t (t)}<span class="rounded-sm bg-muted px-1">{t}</span>{:else}<span>in no thread</span>{/each}
+    <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
+    {#each threads as t (t)}<span class="shrink-0 rounded-sm bg-muted px-1">{t}</span>{:else}<span class="shrink-0"
+        >in no thread</span
+      >{/each}
     {#if stance}<span class="rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
     <span class="flex-1"></span>
     <span class="tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
@@ -99,6 +107,10 @@
 </div>
 
 <style>
+  .drag {
+    -webkit-app-region: drag;
+    user-select: none;
+  }
   /* Larger type for writing at length (the editor's own is the sidebar's 12px). */
   .writing :global(.cm-editor) {
     font-size: 15px;

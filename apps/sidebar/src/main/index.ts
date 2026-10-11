@@ -266,6 +266,7 @@ function start(): void {
   const writing = new WritingWindows({
     preload: join(here, "../preload/index.mjs"),
     page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+    dir: app.getPath("userData"),
     changed: (entries) => {
       sidebar.push("write:open", entries);
     },
@@ -275,6 +276,7 @@ function start(): void {
     writing.push("store:events", evs);
   });
   registerIpc(log, startSync(log, place, sidebar), sidebar, usage);
+  writing.restore(); // the writing windows that were open, back where they were
   registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
   const pedal16 = watchPedals(sidebar, place.data);

@@ -24,15 +24,26 @@ class Saving {
   private view: EditorView | undefined;
   private entry = "";
 
+  /** What was typed in this entry's window and not saved, last time (null: nothing). */
+  unsaved(entry: string): string | null {
+    try {
+      return localStorage.getItem(keyOf(entry));
+    } catch {
+      return null;
+    }
+  }
+
   start(view: EditorView, entry: string, text: string): void {
     this.view = view;
     this.entry = entry;
     this.saved = text;
   }
 
-  /** The text changed here: save it after a pause. */
+  /** The text changed here: save it after a pause (and keep it on this device meanwhile, so
+   *  quitting before the pause loses nothing). */
   typed(text: string): void {
     this.dirty = text !== this.saved;
+    keep(this.entry, this.dirty ? text : null);
     clearTimeout(this.timer);
     if (this.dirty) this.timer = setTimeout(() => void this.save(), PAUSE_MS);
   }
@@ -46,6 +57,7 @@ class Saving {
     this.dirty = false;
     this.sent.push(text);
     await act.editText(this.entry, text);
+    keep(this.entry, null);
   }
 
   /** The log has the entry as `text` now: take it, unless there's unsaved typing (then ask). */
@@ -84,6 +96,18 @@ class Saving {
 }
 
 export const saving = new Saving();
+
+const keyOf = (entry: string): string => `sidebar.writing.${entry}`;
+
+/** What's typed in an entry's window and not saved yet (null: nothing). */
+function keep(entry: string, text: string | null): void {
+  try {
+    if (text === null) localStorage.removeItem(keyOf(entry));
+    else localStorage.setItem(keyOf(entry), text);
+  } catch {
+    /* kept for this session only */
+  }
+}
 
 /** Whether the entry has text worth keeping (a window opened from an empty entry box makes one). */
 export const isEmpty = (entry: string): boolean => !store.model.get(entry)?.text.trim();
