@@ -16,7 +16,9 @@
     {#each chips as c (c.s)}
       <button
         type="button"
-        class="flex items-center gap-1 rounded-sm px-1 hover:bg-muted hover:text-foreground {folds.has(c.s)
+        class="flex items-center gap-1 rounded-sm px-1 whitespace-nowrap hover:bg-muted hover:text-foreground {folds.has(
+          c.s,
+        )
           ? 'bg-muted/40 text-muted-foreground/70'
           : 'bg-muted text-muted-foreground'}"
         title={folds.has(c.s) ? "Folded: open it and go there" : "Go there (} and { move by section)"}

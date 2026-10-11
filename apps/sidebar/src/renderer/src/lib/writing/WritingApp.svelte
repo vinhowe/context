@@ -82,21 +82,21 @@
 <div class="flex h-screen flex-col bg-background text-foreground">
   <!-- The window's frame: dragged from here, its buttons at the left (main/writing.ts). -->
   <header
-    class="drag flex h-10 shrink-0 items-center gap-1.5 border-b border-border pr-4 pl-20 text-[0.6875rem] text-muted-foreground"
+    class="drag flex h-10 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border pr-4 pl-20 text-[0.6875rem] whitespace-nowrap text-muted-foreground"
   >
     <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
-    {#each threads as t (t)}<span class="shrink-0 rounded-sm bg-muted px-1">{t}</span>{:else}<span class="shrink-0"
-        >in no thread</span
+    {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
+        class="shrink-0">in no thread</span
       >{/each}
-    {#if stance}<span class="rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
+    {#if stance}<span class="shrink-0 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
     <span class="flex-1"></span>
-    <span class="tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
+    <span class="shrink-0 tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
   </header>
   {#if saving.elsewhere !== null}
     <div
-      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] text-amber-700 dark:text-amber-400"
+      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
     >
-      <span class="flex-1">Changed elsewhere while you were typing here.</span>
+      <span class="min-w-0 flex-1 truncate">Changed elsewhere while you were typing here.</span>
       <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>Take that</button>
       <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>Keep mine</button>
     </div>
