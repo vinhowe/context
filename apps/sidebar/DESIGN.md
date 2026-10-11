@@ -519,19 +519,30 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   It reads the log as the sidebar does (`Log/Threads.swift`: entries, filings, private threads,
   stance, task names), and keeps every fact whole, the ones it doesn't know too.
 - **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
-  day's menu, with "Dev" beside the day's name while it's dev.
+  day's menu, with "Dev" beside the day's name (and the threads') while it's dev.
+- **Two places, the day and the threads,** switched at the bottom, where the thumb is, beside undo
+  and the +. The day is planning it, in order and in time (the timeline or the list, the drawer
+  of what's for today); its name, menu and how far through it is sit at the top. The threads are
+  this sidebar's inbox and threads view for a thumb (`Sorting/ThreadsScreen.swift`): Unsorted
+  first (the same list as Today's Unsorted here, less what's on the day), then the threads most
+  recently active. The switch says how many captures wait in Unsorted.
 - **Capture, finished when it's sent.** The + captures a thought: words, photos and sketches (white
   on black, five colours) together in one entry, sent as it is by one big button (or Return, or
-  the sketch pad's own), with nothing to choose. It's an entry in no thread, so it's
-  in Today's Unsorted here, and on the phone in the drawer's Captured shelf (the same list), as a
-  card: Today puts it on the day, Write writes it out, File files it in a thread (most recently
-  active first, found by its words; a new name makes one; private threads aren't offered).
-  Images are kept by their bytes' hash and go up before the fact that brings them.
+  the sketch pad's own), with nothing to choose. It's an entry in no thread, so it waits in
+  Unsorted, on the phone and here, until it's sorted. Images are kept by their bytes' hash and go
+  up before the fact that brings them.
+- **Sorting a capture** (`Sorting/SortSheet.swift`): a tap on it in Unsorted shows it whole, to
+  put on today, pin overall (a week), write out, drop, or give a stance (1 to 5); and the threads
+  to file it in, as many as it belongs in (most recently active first, found by its words; a new
+  name makes one; private threads aren't offered), filed with one big button. Swiped right it's
+  to be filed, the search already open; swiped left, dropped. Each is one step for undo, the
+  capture itself too: the phone's undo takes back facts said outside the day (with the facts
+  that put them back, never by removing any) as well as changes to the day.
 - **From outside the app:** a Control Center and Lock Screen control, and a shortcut (Siri, and
   Back Tap), all one intent that opens the capture sheet ("Capture a thought") (`Intents/CaptureIntent.swift`).
 - **The day is the log's** (`Log/DayFromLog.swift`, `Log/DayFacts.swift`): today's plan in its
   order, where its parts start, and the drawer (taken off today, the last week's plans never
-  settled, what's put off until today, what's captured) all come from the facts. Whatever changes
+  settled, what's put off until today) all come from the facts. Whatever changes
   the day (a drag, a tick, the drawer, undo, the clock) is set against the log and said as facts,
   then the day is rebuilt from it; what came off is set against the day before the change, so
   something planned elsewhere meanwhile is never taken off. Facts from other devices show as they
@@ -539,7 +550,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Habits are the log's too** (*Habits*): taken on, ticked, not today, for longer, reviewed and
   closed on the phone, all as facts; "Reset to the sample" on dev puts today's back as the sample
   has them.
-- **Not yet:** voice (hold the +; Whisper on neutron), stance while capturing.
+- **Next:** a thread on the phone (its pins, what was written in it, a box to write in, planning
+  it), Recent and By area as the threads view has them, finding a thread or anything written,
+  Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
 
