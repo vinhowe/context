@@ -1,0 +1,7920 @@
+[
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYK83X5VCY0929V6XAS",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QD9",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDA",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDD",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDE",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.444Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYM2X3ABE4ECT1R7QDF",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "A1 the base day",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQD",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQE",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQF",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQG",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQH",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQJ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQK",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQM",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQN",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQP",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQQ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQR",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQS",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "A3 running behind is amber",
+    "now" : 530,
+    "rows" : [
+      {
+        "clash" : "runs into Gym by 5m",
+        "end" : 545,
+        "id" : "shower",
+        "start" : 530,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQT",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQW",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQX",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQY",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKQZ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR0",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR1",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR2",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR3",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR4",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR5",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.454Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYY1X7ZEN1JM8Q7PKR6",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "mom",
+          "text" : "Call mom"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP2",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "mom",
+          "limit" : 30
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP3",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "mom"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP4",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "B1 no time goes at the end",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 855,
+        "id" : "mom",
+        "start" : 825,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBP9",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPA",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPD",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPE",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPF",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPG",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.455Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQYZ1HDQ6ESWJBJRVBPH",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "sam",
+          "text" : "Call Sam"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4E",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "at" : "11:00",
+          "day" : "2026-10-05",
+          "entry" : "sam",
+          "limit" : 30
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4F",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "sam",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4G",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "B2 a pinned time inside a flowing row",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Call Sam by 1h",
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 690,
+        "id" : "sam",
+        "start" : 660,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4H",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4J",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4K",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4M",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4N",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4P",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4Q",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4R",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4S",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4T",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4V",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4W",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4X",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "groceries",
+          "text" : "Groceries"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4Y",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "groceries",
+          "limit" : 30,
+          "part" : "after 17:00"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ4Z",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "groceries"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ50",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "B3 a window that fits at the end",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 1050,
+        "id" : "groceries",
+        "start" : 1020,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ51",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ52",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.456Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ53",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ013MVHX44JA2AFQ54",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHT",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHW",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "read",
+          "text" : "Read"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "read",
+          "limit" : 30,
+          "part" : "morning"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHY",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "read"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDHZ",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "B4 a window that doesn't fit at the end",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "clash" : "past the morning by 2h15",
+        "end" : 855,
+        "id" : "read",
+        "start" : 825,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ0",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ1",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ2",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ3",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ4",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ5",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ6",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ7",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ8",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJ9",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJA",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJB",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJC",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.457Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "email",
+            "gym",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ16MD2N1MVSTXSHDJD",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C1 Email above Gym",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 525,
+        "id" : "email",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BE",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BF",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BG",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BH",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BJ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BK",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BT",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "jobs",
+            "gym",
+            "email",
+            "blog",
+            "lunch"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BW",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C2 an afternoon item into the morning",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "clash" : "runs into Gym by 45m",
+        "end" : 585,
+        "id" : "jobs",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BY",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0BZ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C0",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C1",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C2",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C3",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0C9",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.458Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "jobs",
+            "lunch"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ27FVE4MWSC415X0CA",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C3 a move that keeps its window",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY067",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY068",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY069",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06A",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06B",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06C",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06D",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06E",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06F",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06G",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06H",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06J",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06K",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06M",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "lunch",
+            "gym",
+            "email",
+            "blog",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06N",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C4 a pinned row moved in the list",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "clash" : "runs into Gym by 30m",
+        "end" : 570,
+        "id" : "lunch",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 780,
+        "id" : "jobs",
+        "start" : 720,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06P",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06Q",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06R",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06S",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06T",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06V",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06W",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06X",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06Y",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY06Z",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY070",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY071",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY072",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "at" : "13:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY073",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.459Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "jobs",
+            "lunch"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ34YNTTDHC6WVPY074",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C5 a pinned row given a new time",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 780,
+        "id" : "jobs",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "lunch",
+        "start" : 780,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPQ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPR",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPS",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPT",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPV",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPW",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPY",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJPZ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ0",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ1",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ2",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ3",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "at" : "17:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "gym"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ5",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "C6 moving a pin doesn't bring the rows below it",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 525,
+        "id" : "email",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 645,
+        "id" : "blog",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 1080,
+        "id" : "gym",
+        "start" : 1020,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ6",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ7",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ8",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQ9",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQA",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQB",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQC",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQD",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQE",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQF",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQG",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQH",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQJ",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.460Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 180
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ484C8N5AG34G3HJQK",
+        "type" : "commit",
+        "v" : 1
+      }
+    ],
+    "name" : "D1 Blog 3h",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 1h",
+        "end" : 780,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 840,
+        "id" : "jobs",
+        "start" : 780,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JT",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JW",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JX",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JY",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8JZ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K0",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "off" : true
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K1",
+        "type" : "uncommit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K2",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "D2 Gym off the plan",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 525,
+        "id" : "email",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 645,
+        "id" : "blog",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K3",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8K9",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KA",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KD",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KE",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KF",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.461Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ5E6ND5CDXBMHWH8KG",
+        "type" : "commit",
+        "v" : 1
+      }
+    ],
+    "name" : "D3 Gym's time cleared",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 585,
+        "id" : "gym",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 585,
+        "id" : "email",
+        "start" : 585,
+        "status" : "planned"
+      },
+      {
+        "end" : 705,
+        "id" : "blog",
+        "start" : 585,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GD",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GE",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GF",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GG",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GH",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GJ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GK",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GM",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GN",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GP",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GQ",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "afternoon" : "12:00",
+          "end" : "18:00",
+          "evening" : "17:00",
+          "from" : "2026-10-05",
+          "morning" : "07:00"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GR",
+        "type" : "divide",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "at" : "17:30",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "gym"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GT",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "D4 past the day's end",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 525,
+        "id" : "email",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 645,
+        "id" : "blog",
+        "start" : 525,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "clash" : "past the end of the day by 30m",
+        "end" : 1110,
+        "id" : "gym",
+        "start" : 1050,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GV",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GW",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GY",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1GZ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H0",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H1",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H2",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H3",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.462Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ6CWWKNRZY2EF3T1H7",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "D5 past midnight",
+    "now" : 1320,
+    "rows" : [
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "muted"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "muted"
+      },
+      {
+        "clash" : "past the end of the day by 15m",
+        "end" : 1335,
+        "id" : "shower",
+        "start" : 1320,
+        "status" : "current"
+      },
+      {
+        "clash" : "past the end of the day by 15m",
+        "end" : 1335,
+        "id" : "email",
+        "start" : 1335,
+        "status" : "planned"
+      },
+      {
+        "clash" : "past the end of the day by 2h15",
+        "end" : 1455,
+        "id" : "blog",
+        "start" : 1335,
+        "status" : "planned"
+      },
+      {
+        "clash" : "doesn't fit today",
+        "id" : "jobs",
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQT",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQW",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQX",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQY",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGQZ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR0",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "E1 a pin under way",
+    "now" : 570,
+    "rows" : [
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "current"
+      },
+      {
+        "end" : 615,
+        "id" : "shower",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 615,
+        "id" : "email",
+        "start" : 615,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 15m",
+        "end" : 735,
+        "id" : "blog",
+        "start" : 615,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR1",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR2",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR3",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGR9",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRA",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRD",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "08:05",
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRE",
+        "type" : "mark",
+        "v" : 1
+      }
+    ],
+    "name" : "E2 Shower ticked at 8:05",
+    "now" : 485,
+    "rows" : [
+      {
+        "end" : 485,
+        "id" : "shower",
+        "start" : 470,
+        "status" : "done"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRF",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRG",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRH",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRJ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRK",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRM",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRN",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRP",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRQ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRR",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRS",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRT",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.463Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ7ETPXT78Y65QYGGRV",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "at" : "08:05",
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBA",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "at" : "10:20",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBB",
+        "type" : "mark",
+        "v" : 1
+      }
+    ],
+    "name" : "E3 running late",
+    "now" : 620,
+    "rows" : [
+      {
+        "end" : 485,
+        "id" : "shower",
+        "start" : 470,
+        "status" : "done"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "done"
+      },
+      {
+        "end" : 620,
+        "id" : "email",
+        "start" : 620,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 20m",
+        "end" : 740,
+        "id" : "blog",
+        "start" : 620,
+        "status" : "current"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBC",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBD",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBE",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBF",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBG",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBH",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBJ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBK",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBR",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.464Z",
+        "data" : {
+          "at" : "08:05",
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ84N2WJWWK432MYTBS",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "at" : "09:50",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6E",
+        "type" : "mark",
+        "v" : 1
+      }
+    ],
+    "name" : "E4 running early",
+    "now" : 590,
+    "rows" : [
+      {
+        "end" : 485,
+        "id" : "shower",
+        "start" : 470,
+        "status" : "done"
+      },
+      {
+        "end" : 590,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "done"
+      },
+      {
+        "end" : 590,
+        "id" : "email",
+        "start" : 590,
+        "status" : "planned"
+      },
+      {
+        "end" : 710,
+        "id" : "blog",
+        "start" : 590,
+        "status" : "current"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6F",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6G",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6H",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6J",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6K",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6M",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6N",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6P",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6Q",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6R",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6S",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6T",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6V",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "at" : "08:45",
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6W",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.465Z",
+        "data" : {
+          "at" : "10:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZ96T4FBANTHDXMFD6X",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "10:00",
+          "day" : "2026-10-05",
+          "early" : true,
+          "entry" : "email",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2123",
+        "type" : "mark",
+        "v" : 1
+      }
+    ],
+    "name" : "E5 Blog never ticked, at 12:30",
+    "now" : 750,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "done"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "done"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "done"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "current"
+      },
+      {
+        "end" : 885,
+        "id" : "blog",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 945,
+        "id" : "jobs",
+        "start" : 885,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2124",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2125",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2126",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2127",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2128",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX2129",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212A",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212B",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212C",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212D",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212E",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212F",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212G",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "E6 a missed time",
+    "now" : 615,
+    "rows" : [
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "muted"
+      },
+      {
+        "end" : 630,
+        "id" : "shower",
+        "start" : 615,
+        "status" : "current"
+      },
+      {
+        "end" : 630,
+        "id" : "email",
+        "start" : 630,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 30m",
+        "end" : 750,
+        "id" : "blog",
+        "start" : 630,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212H",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212J",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212K",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212M",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212N",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212P",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212Q",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212R",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212S",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212T",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212V",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212W",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212X",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "at" : "08:40",
+          "day" : "2026-10-05",
+          "early" : true,
+          "entry" : "email",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212Y",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.466Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "email",
+            "shower",
+            "gym",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZAAB0H0B6K0GKX212Z",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "E8 out of order",
+    "now" : 520,
+    "rows" : [
+      {
+        "end" : 520,
+        "id" : "email",
+        "start" : 520,
+        "status" : "done"
+      },
+      {
+        "end" : 535,
+        "id" : "shower",
+        "start" : 520,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZE",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZF",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZG",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZH",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZJ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZK",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZT",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "E10 behind before a pin",
+    "now" : 705,
+    "rows" : [
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "muted"
+      },
+      {
+        "end" : 720,
+        "id" : "shower",
+        "start" : 705,
+        "status" : "current"
+      },
+      {
+        "end" : 720,
+        "id" : "email",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 885,
+        "id" : "blog",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 945,
+        "id" : "jobs",
+        "start" : 885,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZV",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZW",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZY",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZXZZ",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY00",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY01",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY02",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY03",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY04",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY05",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY06",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY07",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "08:30",
+          "day" : "2026-10-05",
+          "early" : true,
+          "entry" : "blog",
+          "outcome" : "done"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY08",
+        "type" : "mark",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "blog",
+            "shower",
+            "gym",
+            "email",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY09",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "E11 ticked ahead",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 510,
+        "id" : "blog",
+        "start" : 510,
+        "status" : "done"
+      },
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0A",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0B",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0C",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0D",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0E",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0F",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0G",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0H",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0J",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0K",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0M",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0N",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.467Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZB7RRXGGSV4DB7ZY0P",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "dentist",
+          "text" : "Dentist"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED69",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "at" : "13:00",
+          "day" : "2026-10-05",
+          "entry" : "dentist",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6A",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs",
+            "dentist"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6B",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "after 14:00"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6C",
+        "type" : "commit",
+        "v" : 1
+      }
+    ],
+    "name" : "F4 a window waiting past a pin",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 840,
+        "id" : "dentist",
+        "start" : 780,
+        "status" : "planned"
+      },
+      {
+        "end" : 900,
+        "id" : "jobs",
+        "start" : 840,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6D",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6E",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6F",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6G",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6H",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6J",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6K",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6M",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6N",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6P",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6Q",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6R",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6S",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.468Z",
+        "data" : {
+          "afternoon" : "13:00",
+          "end" : "22:00",
+          "evening" : "17:00",
+          "from" : "2026-10-05",
+          "morning" : "07:00"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZC4SNP62EH4A8EED6T",
+        "type" : "divide",
+        "v" : 1
+      }
+    ],
+    "name" : "Parts: the afternoon from 13:00",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 720,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 840,
+        "id" : "jobs",
+        "start" : 780,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04G",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04H",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04J",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04K",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04M",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04N",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04P",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04Q",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04R",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04S",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04T",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04V",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04W",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "use-1",
+          "text" : "Messages"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04Y",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "01M4PACQZDBSZ7CDKW97GJE04X",
+          "text" : "Instagram"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE04Z",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "use-1",
+          "thread" : "01M4PACQZDBSZ7CDKW97GJE04X"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE050",
+        "type" : "file",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "app" : "instagram",
+          "at" : "08:30",
+          "day" : "2026-10-05",
+          "entry" : "use-1",
+          "limit" : 30
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE051",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "use-1",
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE052",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "Breaks: time for an app, now",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 540,
+        "id" : "use-1",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 615,
+        "id" : "shower",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 615,
+        "id" : "email",
+        "start" : 615,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 15m",
+        "end" : 735,
+        "id" : "blog",
+        "start" : 615,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE053",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE054",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE055",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE056",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE057",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE058",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE059",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05A",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05B",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05C",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05D",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05E",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.469Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZDBSZ7CDKW97GJE05F",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "use-1",
+          "text" : "Instagram"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVNW",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "01M4PACQZE22WN2QZ10J1CQVNV",
+          "text" : "Instagram"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVNX",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "use-1",
+          "thread" : "01M4PACQZE22WN2QZ10J1CQVNV"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVNY",
+        "type" : "file",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "app" : "instagram",
+          "day" : "2026-10-05",
+          "entry" : "use-1",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVNZ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "use-1",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP0",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "Breaks: one in its place",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 615,
+        "id" : "use-1",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 15m",
+        "end" : 735,
+        "id" : "blog",
+        "start" : 615,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP1",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP2",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP3",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP4",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP5",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP6",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP7",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP8",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVP9",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPA",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPB",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPC",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPD",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "use-1",
+          "text" : "Instagram"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPF",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "01M4PACQZE22WN2QZ10J1CQVPE",
+          "text" : "Instagram"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPG",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "use-1",
+          "thread" : "01M4PACQZE22WN2QZ10J1CQVPE"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPH",
+        "type" : "file",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "app" : "instagram",
+          "day" : "2026-10-05",
+          "entry" : "use-1",
+          "into" : 45,
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPJ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "use-1",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPK",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "Breaks: one splitting Blog",
+    "now" : 510,
+    "rows" : [
+      {
+        "end" : 525,
+        "id" : "shower",
+        "start" : 510,
+        "status" : "current"
+      },
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "planned"
+      },
+      {
+        "end" : 600,
+        "id" : "email",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 645,
+        "id" : "blog",
+        "start" : 600,
+        "status" : "planned"
+      },
+      {
+        "end" : 660,
+        "id" : "use-1",
+        "start" : 645,
+        "status" : "planned"
+      },
+      {
+        "clash" : "runs into Lunch by 15m",
+        "end" : 735,
+        "id" : "blog-more",
+        "start" : 660,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      }
+    ]
+  },
+  {
+    "day" : "2026-10-05",
+    "facts" : [
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "shower",
+          "text" : "Shower"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPM",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "shower",
+          "limit" : 15
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPN",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "gym",
+          "text" : "Gym"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPP",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "at" : "09:00",
+          "day" : "2026-10-05",
+          "entry" : "gym",
+          "limit" : 60
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPQ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "email",
+          "text" : "Email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPR",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "email"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPS",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "blog",
+          "text" : "Blog"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPT",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "blog",
+          "limit" : 120
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPV",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "lunch",
+          "text" : "Lunch"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPW",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "at" : "12:00",
+          "day" : "2026-10-05",
+          "entry" : "lunch",
+          "limit" : 45
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPX",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "entry" : "jobs",
+          "text" : "Job apps"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPY",
+        "type" : "create",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "entry" : "jobs",
+          "limit" : 60,
+          "part" : "afternoon"
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVPZ",
+        "type" : "commit",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.470Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "blog",
+            "lunch",
+            "jobs"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZE22WN2QZ10J1CQVQ0",
+        "type" : "arrange",
+        "v" : 1
+      },
+      {
+        "actor" : "you",
+        "at" : "2026-10-11T20:27:43.471Z",
+        "data" : {
+          "day" : "2026-10-05",
+          "order" : [
+            "shower",
+            "gym",
+            "email",
+            "lunch",
+            "jobs",
+            "blog"
+          ]
+        },
+        "device" : "cases",
+        "id" : "01M4PACQZF0WGYKTFWYMH2FJ94",
+        "type" : "arrange",
+        "v" : 1
+      }
+    ],
+    "name" : "Later: Blog under way, the rest at the end",
+    "now" : 630,
+    "rows" : [
+      {
+        "end" : 600,
+        "id" : "gym",
+        "start" : 540,
+        "status" : "muted"
+      },
+      {
+        "end" : 645,
+        "id" : "shower",
+        "start" : 630,
+        "status" : "current"
+      },
+      {
+        "end" : 645,
+        "id" : "email",
+        "start" : 645,
+        "status" : "planned"
+      },
+      {
+        "end" : 765,
+        "id" : "lunch",
+        "start" : 720,
+        "status" : "planned"
+      },
+      {
+        "end" : 825,
+        "id" : "jobs",
+        "start" : 765,
+        "status" : "planned"
+      },
+      {
+        "end" : 945,
+        "id" : "blog",
+        "start" : 825,
+        "status" : "planned"
+      }
+    ]
+  }
+]

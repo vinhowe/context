@@ -28,6 +28,10 @@ export interface DayItem {
   app?: string;
   /** Minutes into the item before it (a break in a task). */
   into?: number;
+  /** Done: when ("HH:MM", if said), whether ahead of its time, and when that was said. */
+  doneAt?: string;
+  early?: boolean;
+  markedAt?: string;
   outcome?: DayOutcome;
   /** When it was first chosen that day: a plan keeps the order it was made in. */
   since: string;
@@ -89,9 +93,13 @@ export class Plans {
     if (days?.size === 0) this.byEntry.delete(data.entry);
   }
 
-  mark({ data }: Envelope<"mark">): void {
+  mark({ at, data }: Envelope<"mark">): void {
     const item = this.item(data.day, data.entry);
-    if (item) item.outcome = data.outcome ?? undefined;
+    if (!item) return;
+    item.outcome = data.outcome ?? undefined;
+    item.doneAt = item.outcome ? data.at : undefined;
+    item.early = item.outcome ? data.early : undefined;
+    item.markedAt = item.outcome ? at : undefined;
   }
 
   schedule({ data }: Envelope<"schedule">): void {

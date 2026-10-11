@@ -4,5 +4,7 @@ pnpm-lock.yaml
 **/components/ui/
 **/worker-configuration.d.ts
 **/tests/behavior/golden.json
+# Recorded by the phone's tests (day-proto: DayTimeCases), as they write it.
+**/daytime.cases.json
 # Prose is written by hand; Prettier formats code.
 *.md

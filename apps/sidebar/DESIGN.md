@@ -247,6 +247,15 @@ The original brief asked for:
   and *Also* lists threads that got real time (10m+) without being planned, so `x` can log them.
   `X` (`:done <words>`) marks done and writes what happened into the thread in one step, so it
   becomes that day's *wrote*.
+- **The Plan in time.** On today and later days the Plan is the day as the phone lays it out
+  (`docs/day-order-cases.md`; `src/shared/daytime.ts`, `dayrows.ts`, held to the phone's own
+  rules by the cases it records): in time order, each row with its times ("10:00 to 12:00", a task
+  in parts around a break with each part's), what runs into what in amber ("runs into Lunch by
+  15m", "past the afternoon by 1h44"), a time that passed, a heading where the day moves into the
+  afternoon or evening, and a line where now is. A list, not a drawn calendar: the strip is text,
+  and the phone has the timeline to drag on. `J` and `K` move a row (`arrange`), clearing a time it
+  had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
+  stays a record.
 - **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
   aims, what you wrote, Also, where unsettled things moved to); a future day is for planning
   ahead. The keys act on the day you're looking at.
@@ -492,7 +501,9 @@ apps/sidebar/
     plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
     aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
                           focus minutes, Also, what was written, where things moved to
-    when.ts               reading what's typed after c and > (60m 15:00, fri, oct 20); day names
+    when.ts               reading what's typed after c and > (60m 15:00 afternoon, fri, oct 20)
+    daytime.ts, dayrows.ts  the day in time, by the phone's rules (docs/day-order-cases.md, held to
+                          daytime.cases.json); its rows from the log as the phone has them
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
     features.ts, usage.ts every feature by a name that keeps its meaning; usage counts, checked
@@ -522,6 +533,7 @@ apps/sidebar/
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
     lib/planning.ts       the plan keys' writes: commit, done, off/not that day/skip, defer
+    lib/dayplan.ts, planmove.ts   the Plan in time (times, clashes, part headings, now); J and K
     lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
     lib/filter.ts         the / filter (stance and words), the preview's other side, history
     pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes
