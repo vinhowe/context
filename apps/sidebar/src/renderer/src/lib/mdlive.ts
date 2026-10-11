@@ -1,8 +1,9 @@
 // Live preview, as Obsidian does it: markdown's markup (# ** _ ` > - [ ](url) and code fences)
 // is hidden except on the lines the cursor or the selection is on, so you read the entry as it
 // will show and edit it as written. Only decorations: the text itself is never changed. The
-// cursor's lines always show as written, so the cursor is never inside anything hidden, and vim's
-// motions (w, e, $, f…) act there on exactly what's on screen. With the keyboard elsewhere
+// cursor's lines show as written (a bullet aside: it stays drawn unless the caret is at it), so the
+// cursor is never inside anything hidden, and vim's motions (w, e, $, f…) act there on exactly
+// what's on screen. With the keyboard elsewhere
 // (another row, the outline), nothing is shown as written.
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
@@ -15,6 +16,8 @@ interface Walk {
   state: EditorState;
   /** Is the line at pos being edited (shown as written)? */
   shown: (pos: number) => boolean;
+  /** Does the caret (or the selection) touch from..to? */
+  touched: (from: number, to: number) => boolean;
   out: Range<Decoration>[];
 }
 
@@ -64,9 +67,12 @@ function link(w: Walk, n: SyntaxNodeRef): void {
   hide(w, close.from, n.to);
 }
 
+/** A bullet stays drawn on the line being edited too, as in Obsidian, unless the caret is at it:
+ *  then it's the - as written. */
 function listMark(w: Walk, n: SyntaxNodeRef): void {
-  if (n.node.parent?.parent?.name !== "BulletList" || w.shown(n.from)) return;
-  w.out.push(BULLET.range(n.from, andSpace(w, n.to)));
+  const end = andSpace(w, n.to);
+  if (n.node.parent?.parent?.name !== "BulletList" || w.touched(n.from, end)) return;
+  w.out.push(BULLET.range(n.from, end));
   const start = w.state.doc.lineAt(n.from).from;
   if (w.state.sliceDoc(start, n.from).trim() === "") w.out.push(line("cm-md-li").range(start));
 }
@@ -148,7 +154,12 @@ function editedLines(state: EditorState, focused: boolean): Set<number> {
 
 function build(state: EditorState, focused: boolean): DecorationSet {
   const lines = editedLines(state, focused);
-  const w: Walk = { state, shown: (pos) => lines.has(state.doc.lineAt(pos).number), out: [] };
+  const w: Walk = {
+    state,
+    shown: (pos) => lines.has(state.doc.lineAt(pos).number),
+    touched: (from, to) => focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from),
+    out: [],
+  };
   syntaxTree(state).iterate({
     enter: (n) => {
       HANDLERS[n.name]?.(w, n);

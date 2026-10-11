@@ -3,6 +3,7 @@
   // will go, its stance and its pin; above it, the # picker while one is open, else with a
   // stance, what the other self said in the thread (⇥ filters the thread to that).
   import { onDestroy, onMount } from "svelte";
+  import { onListItem } from "./listindent";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
   import { compose, removeDest, submitComposer } from "./compose.svelte";
@@ -80,7 +81,9 @@
    *  naming the thread when it isn't the one on screen). */
   function filterToPreview(e: KeyboardEvent): boolean {
     const o = compose.other;
-    if (e.key !== "Tab" || !plain(e) || !o || mention.shown) return false;
+    // (On a list item, ⇥ moves it in: listindent.ts.)
+    if (e.key !== "Tab" || !plain(e) || !o || mention.shown || (ui.composer && onListItem(ui.composer.state)))
+      return false;
     const line = stanceLine(o.stances);
     used("preview.filter", "⇥");
     setFilter(o.thread, line, false);

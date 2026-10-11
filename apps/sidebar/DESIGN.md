@@ -403,7 +403,9 @@ and for plans `commit decline uncommit mark schedule arrange divide` (`commit` w
   are edited in live preview, as in Obsidian: styled as the row shows them, with the markup
   (`#`, `**`, backticks, a link's `[](url)`, `>`, code fences) hidden except on the lines the
   cursor or selection is on, so the cursor is never inside anything hidden and vim acts there on
-  what's on screen. `:plain` switches every editor to the text as typed, on this device (a way of
+  what's on screen. A bullet stays drawn on the line being edited too, unless the caret is at it.
+  In a list, ↵ carries it on and ⇥ / ⇧⇥ move an item in and out (`listindent.ts`; off a list, the
+  entry box's ⇥ is the stance preview's). `:plain` switches every editor to the text as typed, on this device (a way of
   seeing, so localStorage, not the log; the mode line says "plain").
 - **Moving between threads works like switching apps:**
   - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on

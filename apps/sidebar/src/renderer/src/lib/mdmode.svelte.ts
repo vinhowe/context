@@ -7,6 +7,7 @@ import { insertNewlineContinueMarkup, markdown, markdownLanguage } from "@codemi
 import { syntaxHighlighting } from "@codemirror/language";
 import { Compartment, Prec, type Extension } from "@codemirror/state";
 import { keymap, ViewPlugin, type EditorView } from "@codemirror/view";
+import { indentItem, outdentItem } from "./listindent";
 import { Vim } from "@replit/codemirror-vim";
 import { livePreview } from "./mdlive";
 import { highlight, theme } from "./mdstyle";
@@ -28,8 +29,15 @@ export const editing = $state({ plain: load() });
 const mode = new Compartment();
 const views: EditorView[] = [];
 
-/** ↵ in a list carries it on (the next bullet or number), as in Obsidian. */
-const lists = Prec.high(keymap.of([{ key: "Enter", run: insertNewlineContinueMarkup }]));
+/** ↵ in a list carries it on (the next bullet or number), and ⇥ / ⇧⇥ move an item in and out
+ *  (listindent.ts), as in Obsidian. */
+const lists = Prec.high(
+  keymap.of([
+    { key: "Enter", run: insertNewlineContinueMarkup },
+    { key: "Tab", run: indentItem },
+    { key: "Shift-Tab", run: outdentItem },
+  ]),
+);
 
 const live: Extension = [
   markdown({ base: markdownLanguage, completeHTMLTags: false, addKeymap: false }),

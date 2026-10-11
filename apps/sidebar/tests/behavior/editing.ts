@@ -18,3 +18,15 @@ S("i on its row: edited in place, the heading's line as typed", rowBelow("Plan f
 S("Esc Esc; :plain at the : line: every editor plain", k("Escape", "Escape"), cmd("plain"));
 S("i: the row edited as typed", k("i"));
 S("Esc Esc; :plain: live preview again", k("Escape", "Escape"), cmd("plain"));
+
+// Lists, as in Obsidian: ⇥ and ⇧⇥ move an item in and out; a bullet stays drawn on the line being
+// edited unless the caret is at it.
+S(
+  "o, cleared; a list of two, the caret at the end of the second: both bullets drawn",
+  k("o", "Meta+a", "Backspace"),
+  t("- one\ntwo"),
+);
+S("⇥: the second item moves in, under the first", k("Tab"));
+S("⇧⇥: out again", k("Shift+Tab"));
+S("Esc, 0: the caret at the bullet: the - as written", k("Escape", "0"));
+S("Esc Esc: out, cleared for what follows", k("Escape"), k("o", "Meta+a", "Backspace", "Escape", "Escape"));
