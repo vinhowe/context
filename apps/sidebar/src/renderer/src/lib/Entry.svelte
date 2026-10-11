@@ -10,8 +10,7 @@
   import type { Snippet } from "svelte";
   import { assetName } from "@note-agent/hub/protocol";
   import { stanceOf, titleOf, type Entry, type Id } from "$shared/model";
-  import { isDue, pinOf } from "$shared/pins";
-  import { dayName } from "$shared/when";
+  import { pinnedHere } from "./pinmark";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
   import { onResize } from "./resize";
@@ -32,6 +31,8 @@
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import AreaNames from "./AreaNames.svelte";
   import PinMark from "./PinMark.svelte";
+  import { ui } from "./ui.svelte";
+  import WritingMark from "./WritingMark.svelte";
   import DayLines from "./DayLines.svelte";
   import Mirror from "./Mirror.svelte";
   import Keys from "./Keys.svelte";
@@ -111,15 +112,10 @@
       .filter((t) => t !== context && store.model.get(t)?.deleted !== true) // (an undone thread is deleted)
       .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
   });
-  /** Pinned in the thread it's shown under (with none, at the top: overall): until when, in
-   *  words, and whether it's due. */
+  /** Pinned in the thread it's shown under (pinmark.ts). */
   const pinned = $derived.by(() => {
     track(rev);
-    const p = pinOf(store.model, entry.id, context);
-    if (!p) return null;
-    const due = isDue(p, today);
-    const until = p.until === null ? "always" : `${due ? "due" : "until"} ${dayName(p.until, today)}`;
-    return { due, title: `Pinned ${context ? "here" : "overall"}, ${until}` };
+    return pinnedHere(store.model, entry.id, context, today);
   });
   /** A pin's own row names its thread (an overall pin says so), and so does a filter's row from
    *  elsewhere (with no thread: pinned overall, or in none). */
@@ -150,7 +146,15 @@
   const tint = $derived(
     stance && !original ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "",
   );
-  const hasNotes = $derived(!!stance || alsoIn.length > 0 || !!meta.via || meta.edited || !!pinned || !!pinThread);
+  const hasNotes = $derived(
+    !!stance ||
+      alsoIn.length > 0 ||
+      !!meta.via ||
+      meta.edited ||
+      !!pinned ||
+      !!pinThread ||
+      ui.writing.includes(entry.id),
+  );
   /** At the right: how the day's going, or a pin's term. */
   const side = $derived(plan?.details ?? (term ? [term] : []));
   const done = $derived(plan?.outcome === "done");
@@ -302,6 +306,7 @@
           <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
         {/if}
         {#if pinned}<PinMark {pinned} {original} />{/if}
+        <WritingMark id={entry.id} />
         {#each alsoIn as t (t.id)}
           <Badge
             variant="outline"

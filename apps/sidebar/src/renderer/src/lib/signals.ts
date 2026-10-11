@@ -1,6 +1,9 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { tick } from "svelte";
+import { titleOf } from "$shared/model";
+import * as act from "./actions";
+import { keepEdit, leftOver } from "./drafts";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { recordCapture } from "./changes";
@@ -104,7 +107,18 @@ function onCaptured(entry: Id): void {
   flash(hiddenByFilter(entry) ? "Captured, hidden by the filter" : "Captured");
 }
 
+/** An edit in place that the app quit (or crashed) in the middle of: saved as it was written. */
+function keepLeftOver(): void {
+  const left = leftOver().edit;
+  keepEdit(null);
+  const e = left && store.model.get(left.id);
+  if (!left || !e || e.text === left.text) return;
+  void act.editText(e.id, left.text);
+  flash(`Kept what you were writing in “${titleOf(e)}”`);
+}
+
 function onLoaded(): void {
+  keepLeftOver();
   if (!view.tracking) view.id = store.model.current?.id ?? null; // start where you last were
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();
@@ -115,7 +129,8 @@ export function connect(): () => void {
   const stopUsage = startUsage();
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
-  watchRightCommand(summonComposer);
+  watchRightCommand(summonOutline);
+  window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
   window.sidebar.onPedal(onPedal);
   window.sidebar.onBoxAnswer((a) => void onBoxAnswer(a));
   window.sidebar.onInset((px) => (ui.inset = px));

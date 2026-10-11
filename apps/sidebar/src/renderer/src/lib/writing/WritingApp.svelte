@@ -1,0 +1,102 @@
+<script lang="ts">
+  // A writing window: one entry, at length, in its own window (main/writing.ts). The same editor
+  // as the sidebar's (live preview, vim, :plain), in larger type, with the entry's threads and
+  // stance above it. It saves as you pause, when it loses the keyboard, and as it closes
+  // (saving.svelte.ts); :w saves now, :q closes. An entry it was opened empty for (from the entry
+  // box) and still is when it closes goes.
+  import { onMount } from "svelte";
+  import { stanceOf, titleOf } from "$shared/model";
+  import * as act from "../actions";
+  import { createEditor } from "../editor";
+  import { STANCE_TONE } from "../stance";
+  import { store } from "../store.svelte";
+  import { track } from "../track";
+  import { isEmpty, saving } from "./saving.svelte";
+
+  const { entry }: { entry: string } = $props();
+
+  let el: HTMLDivElement;
+  const current = $derived.by(() => {
+    track(store.rev);
+    return store.model.get(entry);
+  });
+  const threads = $derived.by(() => {
+    track(store.rev);
+    const e = current;
+    return e ? [...e.filings.keys()].map((t) => titleOf(store.model.get(t))) : [];
+  });
+  const stance = $derived(current ? stanceOf(current) : undefined);
+
+  $effect(() => {
+    document.title = current ? titleOf(current) || "Writing" : "Writing";
+  });
+  // Saved elsewhere (another device, the sidebar): come in, or ask.
+  $effect(() => {
+    track(store.rev);
+    const t = store.model.get(entry)?.text;
+    if (t !== undefined) saving.heard(t);
+  });
+
+  function close(): void {
+    void saving.save().then(() => {
+      if (isEmpty(entry)) void act.deleteEntry(entry, "empty draft");
+      window.close();
+    });
+  }
+
+  onMount(() => {
+    void store.init().then(() => {
+      const text = store.model.get(entry)?.text ?? "";
+      const view = createEditor(el, {
+        doc: text,
+        placeholder: "Write…",
+        insert: "end",
+        hooks: {
+          submit: () => void saving.save(),
+          leave: () => undefined,
+          discard: close,
+          change: (t) => saving.typed(t),
+        },
+      });
+      saving.start(view, entry, text);
+      view.focus();
+    });
+    const save = () => void saving.save();
+    window.addEventListener("blur", save);
+    window.addEventListener("beforeunload", save);
+    return () => {
+      window.removeEventListener("blur", save);
+      window.removeEventListener("beforeunload", save);
+    };
+  });
+</script>
+
+<div class="flex h-screen flex-col bg-background text-foreground">
+  <header
+    class="flex shrink-0 items-center gap-1.5 border-b border-border px-4 py-2 text-[0.6875rem] text-muted-foreground"
+  >
+    {#each threads as t (t)}<span class="rounded-sm bg-muted px-1">{t}</span>{:else}<span>in no thread</span>{/each}
+    {#if stance}<span class="rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
+    <span class="flex-1"></span>
+    <span class="tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
+  </header>
+  {#if saving.elsewhere !== null}
+    <div
+      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] text-amber-700 dark:text-amber-400"
+    >
+      <span class="flex-1">Changed elsewhere while you were typing here.</span>
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>Take that</button>
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>Keep mine</button>
+    </div>
+  {/if}
+  <main class="writing min-h-0 flex-1 overflow-y-auto px-8 py-6">
+    <div bind:this={el} class="mx-auto max-w-[38rem]"></div>
+  </main>
+</div>
+
+<style>
+  /* Larger type for writing at length (the editor's own is the sidebar's 12px). */
+  .writing :global(.cm-editor) {
+    font-size: 15px;
+  }
+</style>

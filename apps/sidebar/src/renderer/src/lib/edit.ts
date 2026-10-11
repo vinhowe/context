@@ -3,6 +3,7 @@
 // so a thread edits like one vim buffer.
 import type { Id } from "$shared/model";
 import * as act from "./actions";
+import { keepEdit } from "./drafts";
 import { isRow } from "./outline";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry, toggleFold } from "./selection.svelte";
@@ -15,7 +16,10 @@ import { switchTo, view } from "./view.svelte";
 export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end"): void {
   const r = outline.selRow;
   if (!r) focusComposer();
-  else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
+  else if (ui.writing.includes(r.entry.id)) {
+    // Being written in its own window: one place edits it at a time.
+    window.sidebar.openWriting(r.entry.id);
+  } else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 
 /** ↵: into a thread row; on an entry, append to it. In the pins view, into the pin's thread. On
@@ -47,12 +51,19 @@ export function editCaption(entry: Id): void {
 export async function saveEdit(text: string): Promise<void> {
   const target = ui.editing && store.model.get(ui.editing.id);
   ui.editing = null;
+  keepEdit(null);
   focusRoot();
   if (target && text !== target.text) await act.editText(target.id, text);
 }
 
+/** An edit in place, as typed so far (drafts.ts keeps it, so a restart doesn't lose it). */
+export function keepEditing(text: string): void {
+  if (ui.editing) keepEdit({ id: ui.editing.id, text });
+}
+
 export function cancelEdit(): void {
   ui.editing = null;
+  keepEdit(null);
   focusRoot();
 }
 

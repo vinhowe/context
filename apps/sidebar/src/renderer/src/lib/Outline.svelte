@@ -6,7 +6,7 @@
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
   import { compose } from "./compose.svelte";
-  import { cancelEdit, handoff, hasNeighbor, saveEdit } from "./edit";
+  import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import {
     arrivalKey,
@@ -141,6 +141,7 @@
       onpin={pinEditing}
       onmode={setMode}
       onboundary={handoff}
+      ondraft={keepEditing}
       hasneighbor={hasNeighbor}
     />
   {/if}

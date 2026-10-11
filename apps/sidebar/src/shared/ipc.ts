@@ -159,6 +159,8 @@ export interface Commands {
   "task:shown": [strip: TaskStrip | null];
   /** You're in a private thread (or not any more): nothing of the screen is kept meanwhile. */
   "attention:private": [on: boolean];
+  /** An entry in a writing window of its own (main/writing.ts), made or brought up. */
+  "write:open": [entry: Id];
   /** A task's replay over the screen, its mark in Today's log hovered (null: stop). */
   "task:replay": [spans: Span[] | null, color: string];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
@@ -186,6 +188,8 @@ export interface Pushes {
   /** ⇧Esc: the keyboard is about to go back to the previous app. */
   "win:yielding": null;
   "win:summon": SummonTarget;
+  /** The entries open in writing windows now (main/writing.ts): their rows say so. */
+  "write:open": Id[];
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
   /** What came of the pedal box. */

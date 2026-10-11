@@ -22,6 +22,8 @@ export interface EditorHooks {
   pin?: (term: string) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
+  /** The text changed (drafts.ts keeps it, so nothing typed is lost). */
+  change?: (text: string) => void;
   mode?: (mode: VimMode) => void;
   focus?: (focused: boolean) => void;
   /** j/k (or ↓/↑) in vim normal mode past the last/first line: move to the next/previous
@@ -160,6 +162,7 @@ function appKeys(hooks: EditorHooks): Extension {
 function listen(hooks: EditorHooks): Extension {
   return EditorView.updateListener.of((u) => {
     if (u.docChanged || u.selectionSet) hooks.cursor?.(u.view);
+    if (u.docChanged) hooks.change?.(u.state.doc.toString());
     if (u.focusChanged) hooks.focus?.(u.view.hasFocus);
   });
 }

@@ -26,6 +26,7 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import { dockUp } from "./dock.js";
+import { WritingWindows } from "./writing.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -262,8 +263,16 @@ function start(): void {
     holdOpen: () => cycle?.active ?? false,
   });
   cycle = new Cycle(sidebar, native);
+  const writing = new WritingWindows({
+    preload: join(here, "../preload/index.mjs"),
+    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+    changed: (entries) => {
+      sidebar.push("write:open", entries);
+    },
+  });
   log.onChange((evs) => {
     sidebar.push("store:events", evs);
+    writing.push("store:events", evs);
   });
   registerIpc(log, startSync(log, place, sidebar), sidebar, usage);
   registerServerIpc(place.server);

@@ -17,6 +17,7 @@
     onmode,
     onboundary,
     hasneighbor,
+    ondraft,
   }: {
     doc: string;
     placeholder?: string;
@@ -31,6 +32,8 @@
     onboundary?: (dir: 1 | -1) => void;
     /** Is there an entry to hand off to in that direction? (If not, j/k stay plain vim.) */
     hasneighbor?: (dir: 1 | -1) => boolean;
+    /** The text as typed so far (drafts.ts keeps it). */
+    ondraft?: (text: string) => void;
   } = $props();
 
   let el: HTMLDivElement;
@@ -67,6 +70,7 @@
           if (!done && view && onpin?.(term, view.state.doc.toString())) done = true;
         },
         mode: (m) => onmode?.(m),
+        change: (t) => ondraft?.(t),
         boundary: onboundary
           ? (dir) => {
               if (hasneighbor && !hasneighbor(dir)) return false;

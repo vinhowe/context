@@ -39,6 +39,8 @@ class Ui {
   windowFocused = $state(document.hasFocus());
   /** How far down the content starts: below a notification banner over the window (main says). */
   inset = $state(0);
+  /** Entries open in writing windows (main/writing.ts): their rows say so, and aren't edited here. */
+  writing = $state<string[]>([]);
   composerFocused = $state(false);
   vimMode = $state<VimMode>("normal");
   /** A key sequence in progress (gg, dd, z…), shown in the mode line. */

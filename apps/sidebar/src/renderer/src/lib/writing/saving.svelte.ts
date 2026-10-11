@@ -1,0 +1,79 @@
+// A writing window's text and the log (WritingApp.svelte): saved as an edit after a pause in
+// typing, when the window loses the keyboard, and as it closes, so closing loses nothing. A save
+// from somewhere else (another device, the sidebar) comes in as it is when nothing's unsaved here;
+// with unsaved typing, it says so and asks rather than overwrite either.
+import type { EditorView } from "@codemirror/view";
+import * as act from "../actions";
+import { setDoc } from "../editor";
+import { store } from "../store.svelte";
+
+/** Typing pauses this long (ms) before it's saved. */
+const PAUSE_MS = 1200;
+
+class Saving {
+  /** The text as last saved from here, or taken from the log. */
+  saved = $state("");
+  /** Typed and not saved yet. */
+  dirty = $state(false);
+  /** Saved elsewhere while there was unsaved typing here: that text. */
+  elsewhere = $state<string | null>(null);
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private view: EditorView | undefined;
+  private entry = "";
+
+  start(view: EditorView, entry: string, text: string): void {
+    this.view = view;
+    this.entry = entry;
+    this.saved = text;
+  }
+
+  /** The text changed here: save it after a pause. */
+  typed(text: string): void {
+    this.dirty = text !== this.saved;
+    clearTimeout(this.timer);
+    if (this.dirty) this.timer = setTimeout(() => void this.save(), PAUSE_MS);
+  }
+
+  /** Save now, if there's anything to. */
+  async save(): Promise<void> {
+    clearTimeout(this.timer);
+    const text = this.view?.state.doc.toString();
+    if (text === undefined || text === this.saved || this.elsewhere !== null) return;
+    this.saved = text;
+    this.dirty = false;
+    await act.editText(this.entry, text);
+  }
+
+  /** The log has the entry as `text` now: take it, unless there's unsaved typing (then ask). */
+  heard(text: string): void {
+    if (text === this.saved || !this.view) return;
+    if (this.dirty) {
+      this.elsewhere = text;
+      return;
+    }
+    this.saved = text;
+    setDoc(this.view, text);
+    this.dirty = false;
+  }
+
+  /** Changed elsewhere: take that text (what's typed here goes), or keep what's here (saved over it). */
+  resolve(take: boolean): void {
+    const theirs = this.elsewhere;
+    this.elsewhere = null;
+    if (theirs === null || !this.view) return;
+    if (take) {
+      this.saved = theirs;
+      setDoc(this.view, theirs);
+      this.dirty = false;
+    } else {
+      this.saved = theirs; // (so saving now writes what's here over it)
+      this.dirty = true;
+      void this.save();
+    }
+  }
+}
+
+export const saving = new Saving();
+
+/** Whether the entry has text worth keeping (a window opened from an empty entry box makes one). */
+export const isEmpty = (entry: string): boolean => !store.model.get(entry)?.text.trim();

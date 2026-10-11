@@ -312,3 +312,20 @@ S(
   k("Escape", "Escape"),
   emit("win:summon", { kind: "outline" }),
 );
+
+// ---- Writing windows (main/writing.ts): gw opens an entry in one, ⌘⇧↵ makes one of the entry
+// box; while one is open, its row says so and isn't edited here.
+S("on second note and more, gw: it opens in a writing window", row("second note and more"), k("g", "w"));
+S(
+  "its window open (main says so): the row says writing; i brings the window up instead",
+  js(
+    `window.__test.emit("write:open", [window.__test.log.find((e) => e.type === "edit" && e.data.text === "second note and more").data.entry])`,
+  ),
+  k("Escape", "i"),
+);
+S(
+  "o, a few words, ⌘⇧↵: they're an entry now, open in a window; the box is empty",
+  k("o", "Meta+a", "Backspace"),
+  t("A longer thought"),
+  k("Meta+Shift+Enter"),
+);

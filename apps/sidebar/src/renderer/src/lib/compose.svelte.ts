@@ -5,6 +5,7 @@
 import { titleOf, type Id, type Stance } from "$shared/model";
 import { parseTerm } from "$shared/when";
 import * as act from "./actions";
+import { leftOver } from "./drafts";
 import { setDoc } from "./editor";
 import { otherSide } from "./filter";
 import { hiddenHere } from "./filters.svelte";
@@ -14,13 +15,17 @@ import { flash, ui } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
 
+/** What the entry box held last time (drafts.ts): its choices come back with its text. */
+const last = leftOver().compose;
+const isStance = (n: number | null | undefined): n is Stance => n === 1 || n === 2 || n === 3 || n === 4 || n === 5;
+
 class Compose {
   /** Threads added with # or ⌘T, in the order added. */
-  extra = $state<Id[]>([]);
-  stance = $state<Stance | null>(null);
+  extra = $state<Id[]>(last?.extra ?? []);
+  stance = $state<Stance | null>(isStance(last?.stance) ? last.stance : null);
   /** #pin: pinned in the first thread once sent (none: overall), for this term (as typed: 1w,
    *  oct 31, always). */
-  pin = $state<string | null>(null);
+  pin = $state<string | null>(last?.pin ?? null);
   dests = $derived.by(() => {
     const c = view.current;
     return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;

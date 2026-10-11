@@ -191,6 +191,10 @@ function installWindowApi(): void {
     },
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
+    onWritingOpen: test.on("write:open"),
+    openWriting: (entry) => {
+      test.record("openWriting", entry);
+    },
     onWarm: test.on("win:warm"),
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {

@@ -33,6 +33,7 @@ window.addEventListener("unhandledrejection", (e) => {
 });
 import { mount } from "svelte";
 import App from "./App.svelte";
+import WritingApp from "./lib/writing/WritingApp.svelte";
 import { watchStalls } from "./lib/stalls";
 
 // shadcn's dark theme keys off a `.dark` class; follow the system appearance.
@@ -45,4 +46,8 @@ watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-export default mount(App, { target });
+// A writing window (main/writing.ts) is the same page at #write=<entry>.
+const writing = /^#write=(.+)$/.exec(location.hash)?.[1];
+export default writing
+  ? mount(WritingApp, { target, props: { entry: decodeURIComponent(writing) } })
+  : mount(App, { target });

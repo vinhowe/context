@@ -4,7 +4,7 @@
   // while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
   // thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
-  import { editBody, cancelEdit, saveEdit } from "./edit";
+  import { cancelEdit, editBody, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
   import { pinCount } from "./pinview";
@@ -145,6 +145,7 @@
         insert="end"
         onsave={save}
         oncancel={cancelEdit}
+        ondraft={keepEditing}
         onmode={setMode}
       />
     {:else}

@@ -3,6 +3,8 @@
   // will go, its stance and its pin; above it, the # picker while one is open, else with a
   // stance, what the other self said in the thread (⇥ filters the thread to that).
   import { onDestroy, onMount } from "svelte";
+  import { writeComposer } from "./writewindow";
+  import { keepCompose, keepComposer, leftOver } from "./drafts";
   import { onListItem } from "./listindent";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
@@ -45,10 +47,12 @@
     key("Mod-0", "write.stance-clear", "⌘0", () => (compose.stance = null)),
     key("Mod-t", "write.find-thread", "⌘T", () => openSwitcher({ purpose: "dest" })),
     key("Mod-Shift-t", "write.clear-threads", "⌘⇧T", () => (compose.extra = [])),
+    key("Mod-Shift-Enter", "write.window", "⌘⇧↵", () => void writeComposer()),
   ];
 
   const hooks: EditorHooks = {
     submit: () => void settleMention().then(submitComposer),
+    change: keepComposer,
     pin: pinFromEx,
     leave: toOutline,
     discard: () => {
@@ -92,8 +96,14 @@
     return true;
   }
 
+  // Its choices, kept as they change (drafts.ts), so a restart doesn't lose them.
+  $effect(() => {
+    keepCompose({ extra: [...compose.extra], stance: compose.stance, pin: compose.pin });
+  });
+
   onMount(() => {
-    ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks });
+    // (What was in it last time, if it wasn't sent: drafts.ts.)
+    ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks, doc: leftOver().composer ?? "" });
     // Ahead of vim and CodeMirror: the # picker's keys while it's open, Esc when empty, and ⇥
     // while the stance preview shows.
     el.addEventListener(

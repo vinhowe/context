@@ -457,6 +457,16 @@ and for plans `commit decline uncommit mark schedule arrange divide` (`commit` w
   In a list, ↵ carries it on and ⇥ / ⇧⇥ move an item in and out (`listindent.ts`; off a list, the
   entry box's ⇥ is the stance preview's). `:plain` switches every editor to the text as typed, on this device (a way of
   seeing, so localStorage, not the log; the mode line says "plain").
+- **Nothing typed is lost.** The entry box's text and its choices (threads, stance, pin), and an
+  edit in place, are kept on this device as they're typed (`drafts.ts`): after a restart or a
+  crash, the box has them back, and an edit left mid-way is saved as written.
+- **Writing at length has a window of its own** (`main/writing.ts`, `lib/writing/`): `gw` on an
+  entry, or ⌘⇧↵ in the entry box (what's there becomes an entry first). The same editor, in
+  larger type, with the entry's threads and stance above it; it saves as you pause, when it loses
+  the keyboard and as it closes, so closing loses nothing. One window per entry; while it's open
+  the entry's row says "writing" and isn't edited in place, so two editors never fight. A save
+  from elsewhere comes in when nothing's unsaved there, and otherwise it asks (take that, or keep
+  mine). Never in a screenshot, as the sidebar isn't.
 - **Moving between threads works like switching apps:**
   - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
     this device, since nothing is recorded);

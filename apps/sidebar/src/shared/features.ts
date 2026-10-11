@@ -37,6 +37,7 @@ export const AREAS = {
     "move.section": "} and {: to the next or previous section at Today",
     "fold.section": "zf: a section at Today folded (a click on its heading too)",
     "section.chip": "a section's chip in Today's summary line: opened and gone to",
+    "write.window": "gw: an entry in a writing window of its own (⌘⇧↵ from the entry box)",
     "thread.split-off": "S: the selected entry (or a V run) split off into a thread of its own, and in",
     "range.start": "V: a run of entries for S",
     "thread.in": "F, :in",

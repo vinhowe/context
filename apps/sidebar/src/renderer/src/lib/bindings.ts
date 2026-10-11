@@ -2,6 +2,7 @@
 // inputs handle their own keys; these only see keys meant for the outline.
 import { endRange, splitOff, startRange } from "./threadof";
 import { foldSection, jumpSection } from "./sectionkeys";
+import { writeSelected } from "./writewindow";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -106,6 +107,7 @@ const BINDINGS: Bindings = {
   gx: on("open.image", openAsset),
   gp: on("pin.jump", () => jumpToPin()),
   gd: on("goto.entry", () => void goToSelected()),
+  gw: on("write.window", writeSelected),
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),

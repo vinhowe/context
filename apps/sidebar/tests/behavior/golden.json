@@ -6118,345 +6118,388 @@
  },
  {
   "i": 479,
-  "label": "o, cleared; a heading, bold, a link and a list (↵ carries the list on): the cursor's line as typed",
+  "label": "on second note and more, gw: it opens in a writing window",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\nno thread\n#\nthread or stance\nINSERT\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @composer",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nAn [article], fetched https://example.com/another  #old hobby is An [article], fetched https://example.com/untitled here\nno thread\nNORMAL\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
-  "calls": [],
-  "dom": "a041553c7c05"
+  "calls": [
+   "openWriting \"<id21>\""
+  ],
+  "dom": "b23c108c423f"
  },
  {
   "i": 480,
-  "label": "Esc: normal mode, the list's last line as typed, the rest as it will show",
+  "label": "its window open (main says so): the row says writing; i brings the window up instead",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\no\nno thread\n#\nthread or stance\nWRITE\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @composer",
+  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nAn [article], fetched https://example.com/another  #old hobby is An [article], fetched https://example.com/untitled here\nno thread\nNORMAL\nEsc\nto go back to your app\n4 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
-  "calls": [],
-  "dom": "16d3fabb1d26"
+  "calls": [
+   "openWriting \"<id21>\""
+  ],
+  "dom": "21dca9fbbed3"
  },
  {
   "i": 481,
-  "label": "k k: onto the bold line: its ** and the link's url show, the bullets drawn",
+  "label": "o, a few words, ⌘⇧↵: they're an entry now, open in a window; the box is empty",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nPlan for the week\nSome **bold** words and a [link](https://example.com)\none\ntwo\ne\nno thread\n#\nthread or stance\nWRITE\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
-  "calls": [],
-  "dom": "90294267879d"
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id26>\",\"text\":\"A longer thought\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088701220}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}",
+   "openWriting \"<id26>\""
+  ],
+  "dom": "bbe0866a7a08"
  },
  {
   "i": 482,
-  "label": "gg: onto the heading: its # shows, the bold hidden again",
+  "label": "o, cleared; a heading, bold, a link and a list (↵ carries the list on): the cursor's line as typed",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\n# Plan for the week\nSome bold words and a link\none\ntwo\n#\nno thread\n#\nthread or stance\nWRITE\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\nno thread\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
   "calls": [],
-  "dom": "4f0eefac7999"
+  "dom": "916b442a836e"
  },
  {
   "i": 483,
-  "label": ":plain while writing: everything as typed, the mode line says plain",
+  "label": "Esc: normal mode, the list's last line as typed, the rest as it will show",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\n# Plan for the week\nSome **bold** words and a [link](https://example.com)\n- one\n- two\n#\nno thread\n#\nthread or stance\nWRITE\nplain\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\no\nno thread\n#\nthread or stance\nWRITE\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
   "calls": [],
-  "dom": "698bd92ff183"
+  "dom": "c2541a87c79e"
  },
  {
   "i": 484,
-  "label": ":plain again: live preview",
+  "label": "k k: onto the bold line: its ** and the link's url show, the bullets drawn",
   "scroll": "254",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n08:16\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\n# Plan for the week\nSome bold words and a link\none\ntwo\n#\nno thread\n#\nthread or stance\nWRITE\nLive preview: markup shows only on the line being edited\n4 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\nPlan for the week\nSome **bold** words and a [link](https://example.com)\none\ntwo\ne\nno thread\n#\nthread or stance\nWRITE\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
-   "<id19>"
+   "<id21>"
   ],
   "calls": [],
-  "dom": "e3971c0190a1"
+  "dom": "b57410dfa336"
  },
  {
   "i": 485,
-  "label": "Esc: out of the entry box, every line as it will show",
-  "scroll": "942",
-  "text": "Today, Sat Dec 12\n23 threads, 4 in no thread\nSuggested\n8\nUnsorted\n1\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nFri, Oct 2 13:00\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\nno thread\nNORMAL\nLive preview: markup shows only on the line being edited\n4 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
+  "label": "gg: onto the heading: its # shows, the bold hidden again",
+  "scroll": "254",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\n# Plan for the week\nSome bold words and a link\none\ntwo\n#\nno thread\n#\nthread or stance\nWRITE\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
   "selected": [
-   "task"
+   "<id21>"
   ],
   "calls": [],
-  "dom": "a2c0a932faf1"
+  "dom": "d1d4b39658ba"
  },
  {
   "i": 486,
-  "label": "o, ⌘↵: sent, its row shows it as the editor did",
-  "scroll": "1070",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAdded (no thread)\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
+  "label": ":plain while writing: everything as typed, the mode line says plain",
+  "scroll": "254",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\n# Plan for the week\nSome **bold** words and a [link](https://example.com)\n- one\n- two\n#\nno thread\n#\nthread or stance\nWRITE\nplain\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n5 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
   "selected": [
-   "<id26>"
+   "<id21>"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}",
-   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id26>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088702580}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
-  ],
-  "dom": "71d71abb6aa4"
+  "calls": [],
+  "dom": "1281f1416a76"
  },
  {
   "i": 487,
-  "label": "i on its row: edited in place, the heading's line as typed",
-  "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n# Plan for the week\nSome bold words and a link\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nINSERT\nAdded (no thread)\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @outline",
+  "label": ":plain again: live preview",
+  "scroll": "254",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n08:16\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\n# Plan for the week\nSome bold words and a link\none\ntwo\n#\nno thread\n#\nthread or stance\nWRITE\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
   "selected": [
-   "<id26>"
+   "<id21>"
   ],
   "calls": [],
-  "dom": "0ee2b2152697"
+  "dom": "458db98ccd50"
  },
  {
   "i": 488,
-  "label": "Esc Esc; :plain at the : line: every editor plain",
-  "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n5 in no thread\nAX off\n2\ndocked\n?",
+  "label": "Esc: out of the entry box, every line as it will show",
+  "scroll": "1002",
+  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\n08:18\nSelection deleted\nPlan for the week\nSome bold words and a link\none\ntwo\nno thread\nNORMAL\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id26>"
   ],
   "calls": [],
-  "dom": "e7d900d53323"
+  "dom": "a5f8b71c7822"
  },
  {
   "i": 489,
-  "label": "i: the row edited as typed",
-  "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n# Plan for the week\nSome **bold** words and a [link](https://example.com)\n- one\n- two\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nINSERT\nplain\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @outline",
+  "label": "o, ⌘↵: sent, its row shows it as the editor did",
+  "scroll": "1117",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAdded (no thread)\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
-  "calls": [],
-  "dom": "ad502f87bd30"
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id27>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088703900}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "cbc362cdfa86"
  },
  {
   "i": 490,
-  "label": "Esc Esc; :plain: live preview again",
+  "label": "i on its row: edited in place, the heading's line as typed",
   "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n# Plan for the week\nSome bold words and a link\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nINSERT\nAdded (no thread)\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @outline",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "73f41a6f03e6"
+  "dom": "9f79d728726c"
  },
  {
   "i": 491,
-  "label": "o, cleared; a list of two, the caret at the end of the second: both bullets drawn",
+  "label": "Esc Esc; :plain at the : line: every editor plain",
   "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\none\ntwo\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @composer",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088705660}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
-  "dom": "3c5120214f55"
+  "dom": "018c919481f1"
  },
  {
   "i": 492,
-  "label": "⇥: the second item moves in, under the first",
+  "label": "i: the row edited as typed",
   "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\none\n  two\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @composer",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n# Plan for the week\nSome **bold** words and a [link](https://example.com)\n- one\n- two\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nINSERT\nplain\nPlain editing: markdown as typed (\n:plain\nagain for live preview)\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @outline",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "8da1cd0a60d7"
+  "dom": "8a75fd9bc3d3"
  },
  {
   "i": 493,
-  "label": "⇧⇥: out again",
+  "label": "Esc Esc; :plain: live preview again",
   "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\none\ntwo\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div in cm @composer",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLive preview: markup shows only on the line being edited\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "3c5120214f55"
+  "dom": "65ad785c833a"
  },
  {
   "i": 494,
-  "label": "Esc, 0: the caret at the bullet: the - as written",
+  "label": "o, cleared; a list of two, the caret at the end of the second: both bullets drawn",
   "scroll": "304",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\none\n- two\n-\nno thread\n#\nthread or stance\nWRITE\nLive preview: markup shows only on the line being edited\n5 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\none\ntwo\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n6 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "735a20a4b202"
+  "dom": "1a3194510afa"
  },
  {
   "i": 495,
-  "label": "Esc Esc: out, cleared for what follows",
-  "scroll": "1070",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n5 in no thread\nAX off\n2\ndocked\n?",
-  "focus": "div",
+  "label": "⇥: the second item moves in, under the first",
+  "scroll": "304",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\none\n  two\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
   "selected": [
-   "<id26>"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "f547121c079b"
+  "dom": "55da0de114ea"
  },
  {
   "i": 496,
-  "label": "Esc Esc; :dev on a test's data: it says the data decides, nothing starts again",
-  "scroll": "1070",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\n2\ndocked\n?",
+  "label": "⇧⇥: out again",
+  "scroll": "304",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\none\ntwo\nno thread\n#\nthread or stance\nINSERT\nLive preview: markup shows only on the line being edited\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id27>"
+  ],
+  "calls": [],
+  "dom": "1a3194510afa"
+ },
+ {
+  "i": 497,
+  "label": "Esc, 0: the caret at the bullet: the - as written",
+  "scroll": "304",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet:\nc\non a row puts it on today's plan\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\none\n- two\n-\nno thread\n#\nthread or stance\nWRITE\nLive preview: markup shows only on the line being edited\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id27>"
+  ],
+  "calls": [],
+  "dom": "2574847f2461"
+ },
+ {
+  "i": 498,
+  "label": "Esc Esc: out, cleared for what follows",
+  "scroll": "1117",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n6 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
-   "<id26>"
+   "<id27>"
+  ],
+  "calls": [],
+  "dom": "8922d416dac9"
+ },
+ {
+  "i": 499,
+  "label": "Esc Esc; :dev on a test's data: it says the data decides, nothing starts again",
+  "scroll": "1117",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n6 in no thread\nAX off\n2\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "<id27>"
   ],
   "calls": [
    "server \"dev\""
   ],
-  "dom": "c2c0448f87a0"
- },
- {
-  "i": 497,
-  "label": "syncing with the dev hub: the mode line says dev",
-  "scroll": "1070",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\ndev\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "<id26>"
-  ],
-  "calls": [],
-  "dom": "d2ea243ef2ba"
- },
- {
-  "i": 498,
-  "label": "with prod again: no dev",
-  "scroll": "1070",
-  "text": "Today, Sat Dec 12\n23 threads, 5 in no thread\nSuggested\n8\nUnsorted\n2\nPins due\n7\nLog\n4\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n5 in no thread\nAX off\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "<id26>"
-  ],
-  "calls": [],
-  "dom": "8a68be42e2bb"
- },
- {
-  "i": 499,
-  "label": "Esc Esc, q, and today's plan from another device: in time: each row's length, a fixed time too, now above what's next",
-  "scroll": "1366",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today\n8 in no thread\nAX off\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "ana"
-  ],
-  "calls": [
-   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088708360}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
-  ],
-  "dom": "03deb28b14ad"
+  "dom": "46528d4bca56"
  },
  {
   "i": 500,
-  "label": "K on Write the report: up, above Morning run",
-  "scroll": "1366",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n8 in no thread\nAX off\ndocked\n?",
+  "label": "syncing with the dev hub: the mode line says dev",
+  "scroll": "1117",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n6 in no thread\nAX off\ndev\ndocked\n?",
   "focus": "div",
   "selected": [
-   "report"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "3c9b0f141c39"
+  "dom": "c1bf57eecd31"
  },
  {
   "i": 501,
-  "label": "J: down again",
-  "scroll": "1366",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n8 in no thread\nAX off\ndocked\n?",
+  "label": "with prod again: no dev",
+  "scroll": "1117",
+  "text": "Today, Sat Dec 12\n23 threads, 6 in no thread\nSuggested\n8\nUnsorted\n3\nPins due\n7\nLog\n5\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\n6 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
-   "report"
+   "<id27>"
   ],
   "calls": [],
-  "dom": "3c9b0f141c39"
+  "dom": "4f36ed1f7e23"
  },
  {
   "i": 502,
-  "label": "K on Lunch with Ana: up, and no longer at 12:30",
-  "scroll": "1366",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n8 in no thread\nAX off\ndocked\n?",
-  "focus": "div",
-  "selected": [
-   "ana"
-  ],
-  "calls": [],
-  "dom": "cd897444c24d"
- },
- {
-  "i": 503,
-  "label": "u: at 12:30 again",
-  "scroll": "1186",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n4\nPins due\n7\nLog\n6\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nUndid new entry\n7 in no thread\nAX off\ndocked\n?",
+  "label": "Esc Esc, q, and today's plan from another device: in time: each row's length, a fixed time too, now above what's next",
+  "scroll": "1413",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n8\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today\n9 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "ana"
   ],
   "calls": [
-   "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id26>\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088709640}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088709680}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
-  "dom": "a56b6d55cad7"
+  "dom": "c06d8f7e800f"
+ },
+ {
+  "i": 503,
+  "label": "K on Write the report: up, above Morning run",
+  "scroll": "1413",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n8\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n9 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "report"
+  ],
+  "calls": [],
+  "dom": "eb065aecd939"
  },
  {
   "i": 504,
+  "label": "J: down again",
+  "scroll": "1413",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n8\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n9 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "report"
+  ],
+  "calls": [],
+  "dom": "eb065aecd939"
+ },
+ {
+  "i": 505,
+  "label": "K on Lunch with Ana: up, and no longer at 12:30",
+  "scroll": "1413",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n8\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nJ\nand\nK\nmove a row of the day's plan\n9 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "ana"
+  ],
+  "calls": [],
+  "dom": "dca928c0076c"
+ },
+ {
+  "i": 506,
+  "label": "u: at 12:30 again",
+  "scroll": "1227",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nA longer thought\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSat, Oct 3 06:30\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nUndid new entry\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "ana"
+  ],
+  "calls": [
+   "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id27>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088710960}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "288d20572eb4"
+ },
+ {
+  "i": 507,
   "label": ":commit 30m afternoon on Morning run: the afternoon, waiting for it",
   "scroll": "936",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n4\nPins due\n7\nLog\n6\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\n08:18\n\nWrite the report\n\nLunch with Ana\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 30m in the afternoon, u to undo\n7 in no thread\nAX off\ndocked\n?",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\n08:18\n\nWrite the report\n\nLunch with Ana\n\nA longer thought\n\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 30m in the afternoon, u to undo\n8 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "run"
   ],
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"limit\":30,\"part\":\"afternoon\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088710140}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088711460}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
-  "dom": "b897f9e30d38"
+  "dom": "75eececc6017"
  },
  {
-  "i": 505,
+  "i": 508,
   "label": ":commit 14h on Write the report: past the end of the day, on a line of its own, in amber",
   "scroll": "936",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n4\nPins due\n7\nLog\n6\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 14h, u to undo\n7 in no thread\nAX off\ndocked\n?",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nA longer thought\n\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 14h, u to undo\n8 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "report"
   ],
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"limit\":840}}]",
-   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088710640}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088711960}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
-  "dom": "7d4d8947319f"
+  "dom": "3810ceb84c0c"
  }
 ]
