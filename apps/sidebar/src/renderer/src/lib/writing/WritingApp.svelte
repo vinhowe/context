@@ -4,7 +4,7 @@
   // stance above it. It saves as you pause, when it loses the keyboard, and as it closes
   // (saving.svelte.ts); :w saves now, :q closes. An entry it was opened empty for (from the entry
   // box) and still is when it closes goes.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { stanceOf, titleOf } from "$shared/model";
   import * as act from "../actions";
   import { createEditor } from "../editor";
@@ -30,11 +30,15 @@
   $effect(() => {
     document.title = current ? titleOf(current) || "Writing" : "Writing";
   });
-  // Saved elsewhere (another device, the sidebar): come in, or ask.
+  // Saved elsewhere (another device, the sidebar): come in, or ask. Only a new fact asks (not
+  // this window's own saving, which would take the log's older text for a change).
   $effect(() => {
     track(store.rev);
     const t = store.model.get(entry)?.text;
-    if (t !== undefined) saving.heard(t);
+    if (t !== undefined)
+      untrack(() => {
+        saving.heard(t);
+      });
   });
 
   function close(): void {

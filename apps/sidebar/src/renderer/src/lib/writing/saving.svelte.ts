@@ -1,7 +1,8 @@
 // A writing window's text and the log (WritingApp.svelte): saved as an edit after a pause in
 // typing, when the window loses the keyboard, and as it closes, so closing loses nothing. A save
 // from somewhere else (another device, the sidebar) comes in as it is when nothing's unsaved here;
-// with unsaved typing, it says so and asks rather than overwrite either.
+// with unsaved typing, it says so and asks rather than overwrite either. Its own saves, coming
+// back from the log, are known as its own: they never move the cursor.
 import type { EditorView } from "@codemirror/view";
 import * as act from "../actions";
 import { setDoc } from "../editor";
@@ -18,6 +19,8 @@ class Saving {
   /** Saved elsewhere while there was unsaved typing here: that text. */
   elsewhere = $state<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Saved from here and not back from the log yet: when they come back, they're ours. */
+  private sent: string[] = [];
   private view: EditorView | undefined;
   private entry = "";
 
@@ -41,11 +44,18 @@ class Saving {
     if (text === undefined || text === this.saved || this.elsewhere !== null) return;
     this.saved = text;
     this.dirty = false;
+    this.sent.push(text);
     await act.editText(this.entry, text);
   }
 
   /** The log has the entry as `text` now: take it, unless there's unsaved typing (then ask). */
   heard(text: string): void {
+    // One of ours, coming back (and any older ones it overtook): nothing to take in.
+    const ours = this.sent.indexOf(text);
+    if (ours >= 0) {
+      this.sent.splice(0, ours + 1);
+      return;
+    }
     if (text === this.saved || !this.view) return;
     if (this.dirty) {
       this.elsewhere = text;
