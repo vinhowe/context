@@ -3,7 +3,7 @@
 // order, what runs into what in amber, where the day moves into the afternoon or evening, and
 // where now is. Today and later days; a day gone by is a record and reads as one (plantext.ts).
 import type { DayItem } from "$shared/plan";
-import { clock, laidOut, type Laid, type Part } from "$shared/daytime";
+import { clock, duration, laidOut, type DayRow, type Laid, type Part, type Slot } from "$shared/daytime";
 import { dayRows, minuteOn } from "$shared/dayrows";
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
@@ -37,25 +37,40 @@ export function inTime(plan: readonly DayItem[], t: DayInTime): DayItem[] {
   return [...out, ...plan.filter((i) => !seen.has(i.entry))];
 }
 
-const span = (start: number, end: number): string =>
-  start === end ? clock(start) : `${clock(start)} to ${clock(end)}`;
-
-/** A row's times (a task in parts around a break: each part's), its app if it's a break with a
- *  why, a time that passed, and what it runs into, in amber. */
-export function timesOf(entry: Id, t: DayInTime): Detail[] {
+/** How a row reads: a break's app (when its words are its why), a time it's fixed at, the part of
+ *  the day it waits for, how long it is (`fill`, a limit filling with focus, in its place), a time
+ *  that passed, and what it runs into, in amber. Not where a flexible row would start: that's only
+ *  where it lands if you start now, and moves with the clock; the order says what comes when. */
+export function timesOf(entry: Id, t: DayInTime, fill?: Detail): Detail[] {
   const rows = t.laid.order.filter((r) => (r.partOf ?? r.id) === entry);
-  const spans = rows.flatMap((r) => {
-    const s = t.laid.slots.get(r.id);
-    return s?.start === undefined || s.end === undefined ? [] : [span(s.start, s.end)];
-  });
   const first = rows[0];
+  if (!first) return [];
   const slots = rows.map((r) => t.laid.slots.get(r.id));
+  return [...whenOf(first), ...lengthOf(rows, fill), ...amberOf(slots)];
+}
+
+/** A break's app, then its time, else the part of the day it waits for. */
+function whenOf(r: DayRow): Detail[] {
   const out: Detail[] = [];
-  if (first?.app && first.why) out.push({ text: first.title });
-  if (spans.length) out.push({ text: spans.join(", ") });
-  if (slots.some((s) => s?.status === "muted")) out.push({ text: "passed", title: "its time passed, not done" });
-  for (const s of slots) if (s?.clash) out.push({ text: s.clash, warn: true });
+  if (r.app && r.why) out.push({ text: r.title });
+  if (r.pin !== undefined) out.push({ text: clock(r.pin) });
+  else if (r.window) out.push({ text: r.window.label });
   return out;
+}
+
+/** How long (all its parts), or how far a limit has filled; nothing once it's done. */
+function lengthOf(rows: readonly DayRow[], fill: Detail | undefined): Detail[] {
+  const length = rows.reduce((n, r) => n + r.length, 0);
+  if (rows[0]?.done !== undefined) return [];
+  if (fill) return [fill];
+  return length > 0 ? [{ text: duration(length) }] : [];
+}
+
+function amberOf(slots: readonly (Slot | undefined)[]): Detail[] {
+  const passed: Detail[] = slots.some((s) => s?.status === "muted")
+    ? [{ text: "passed", title: "its time passed, not done" }]
+    : [];
+  return [...passed, ...slots.flatMap((s) => (s?.clash ? [{ text: s.clash, warn: true }] : []))];
 }
 
 /** What goes above each row: where the day moves into another part (what's left only), and the

@@ -186,9 +186,9 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);
     const row = plannedRow(i, spent);
     if (!parts.time) return row;
-    // In time: its times say when and how long; a limit filling with focus still says how far.
-    const filling = spent > 0 ? row.details.filter((d) => d.text !== i.at) : [];
-    return { ...row, details: [...timesOf(i.entry, parts.time), ...filling] };
+    // In time: when it's fixed, and how long; a limit filling with focus says how far, in its place.
+    const fill = spent > 0 ? row.details.find((d) => d.text !== i.at) : undefined;
+    return { ...row, details: timesOf(i.entry, parts.time, fill) };
   };
   const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
   return new Map<Id, RowPlan>([

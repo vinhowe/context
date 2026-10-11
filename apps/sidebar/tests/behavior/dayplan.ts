@@ -20,7 +20,7 @@ const planned = js(`(() => {
 })()`);
 
 S(
-  "Esc Esc, q, and today's plan from another device: in time, each row's times, now above what's next",
+  "Esc Esc, q, and today's plan from another device: in time: each row's length, a fixed time too, now above what's next",
   k("Escape", "Escape", "q"),
   planned,
 );

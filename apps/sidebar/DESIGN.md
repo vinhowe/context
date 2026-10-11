@@ -249,10 +249,12 @@ The original brief asked for:
   becomes that day's *wrote*.
 - **The Plan in time.** On today and later days the Plan is the day as the phone lays it out
   (`docs/day-order-cases.md`; `src/shared/daytime.ts`, `dayrows.ts`, held to the phone's own
-  rules by the cases it records): in time order, each row with its times ("10:00 to 12:00", a task
-  in parts around a break with each part's), what runs into what in amber ("runs into Lunch by
-  15m", "past the afternoon by 1h44"), a time that passed, a heading where the day moves into the
-  afternoon or evening, and a line where now is. A list, not a drawn calendar: the strip is text,
+  rules by the cases it records): in time order, each row with how long it is, and the time it's
+  fixed at or the part of the day it waits for, if it has one ("4h"; "15:00", "1h"), not where a
+  flexible row would start (only where it lands if you start now: it moves with the clock, and the
+  order says what comes when); what runs into what in amber ("runs into Lunch by 15m", "past the
+  afternoon by 1h44"), a time that passed, a heading where the day moves into the afternoon or
+  evening, and a line where now is. A list, not a drawn calendar: the strip is text,
   and the phone has the timeline to drag on. `J` and `K` move a row (`arrange`), clearing a time it
   had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
   stays a record.
@@ -263,6 +265,36 @@ The original brief asked for:
 - The rules live in `src/shared/plan.ts` (pure queries over the model, given the day), what a
   day actually held in `record.ts` (time per thread, what was written, where things moved), aims
   in `aim.ts`; the keys append small batches (`lib/planning.ts`), each one undo.
+
+### Keeps: what's kept rather than done
+
+Designed and prototyped in the phone app (`~/dev/day-proto`, `KeepLog.swift`); not built here yet.
+
+- **Kept, not done.** Some things have no time and no place in the day's order: "No coffee",
+  "Floss", "Call family". They're kept, and settled at the end of the day (or week). A miss is a
+  slip in the record, never carried over: whatever leaves something owed is a task, and comes
+  back as one (*From yesterday*).
+- **A keep is an entry, taken on for a day** with the same `commit` as any plan. Taken on, it's
+  *ongoing*: on one line at the top of the day, however many there are, checked off whenever.
+- **A habit is a keep that repeats** every day, or every week. Each morning (each Monday) it
+  waits in the drawer to be taken on, or not (`mark skipped`: a rest day). Left alone, the day
+  doesn't count either way.
+- **Taken on for longer, it stands.** For two weeks, four, or for good, a habit holds every day
+  without being taken out of the drawer (the standing commitment), stays off the line, and is
+  kept unless you say. When it ends or is withdrawn (*day by day*), it's back in the drawer each
+  morning, so an assumption can only go stale for one term. In the list, what's standing sits
+  at the very bottom, muted.
+- **The day in review.** At the day's end (or, not done then, at the end of the next morning's
+  planning) the day's keeps are gone over. A habit was kept unless you say; anything else counts
+  only once checked off: this is its last chance, and the day's tasks' too. Closing the day is
+  itself a fact, so "kept, you said so" and "kept, assumed" stay apart. A day runs from 4am, so
+  a slip at 1am belongs to the day before.
+- **Words about a keep are entries in its thread** (why it slipped, why you started), written
+  the day they're about; a mark carries only its outcome. A habit's thread can sit beside what
+  it serves: a reading habit filed next to the reading list, not in it, keeps the list's pins a
+  shelf.
+- **The record is derived:** each day's (or week's) outcome for each habit, its strip of the
+  last weeks, and what's in the drawer, standing or ongoing. Nothing derived is stored.
 
 ### Pins: what a thread means to you now, kept up
 
@@ -340,7 +372,11 @@ and for plans `commit decline uncommit mark schedule arrange divide` (`commit` w
   (recurrence, RRULE). A `when` then produces *occurrences*, windows with optional opens and due
   times, computed, keyed by `(entry, original start)`, and never stored.
 - `gate`: an "after X" precondition.
-- A standing commitment (`C`): one commit that holds every day until withdrawn.
+- Keeps (see *Keeps*): `repeat {entry, from, per: day | week}` and `stop {entry, from}` make
+  and end a habit; `stand {entry, from, until?}` and `withdraw {entry, from}` take one on for
+  longer (the standing commitment, `C`: one commit that holds every day until it ends or is
+  withdrawn); `mark` gains `slipped`, beside `done` and `skipped`; `close {day}` is a day
+  reviewed. Taking a keep on for a day is `commit` and `uncommit` as they are.
 - Excerpts: an entry that quotes a span of another entry.
 - `file(…, at: occurrence)`: notes addressed to one day's instance.
 

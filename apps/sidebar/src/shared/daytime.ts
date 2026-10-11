@@ -33,7 +33,7 @@ export interface DayRow {
 
 type Status = "done" | "muted" | "current" | "planned";
 
-interface Slot {
+export interface Slot {
   start?: number;
   end?: number;
   status: Status;
@@ -59,7 +59,7 @@ export function clock(m: number): string {
   return m === MIDNIGHT ? "midnight" : `${String(Math.floor(m / 60) % 24)}:${String(m % 60).padStart(2, "0")}`;
 }
 
-function duration(m: number): string {
+export function duration(m: number): string {
   const h = Math.floor(m / 60);
   const mm = m % 60;
   if (h === 0) return `${String(mm)}m`;
