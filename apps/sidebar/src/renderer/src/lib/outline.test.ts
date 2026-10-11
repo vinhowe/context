@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withHeadings } from "./headings";
 import { Model, type Entry, type Visit } from "$shared/model";
 import {
   arrivalKey,
@@ -63,26 +64,31 @@ describe("Today's outline", () => {
       ["/c", "unfiled"],
       ["/d", "unfiled"],
     ]);
-    const { before, after } = buildRootLayout(rows, { recent: 2, unfiled: 1 });
-    expect([...before]).toEqual([
-      [0, [{ key: "heading:plan", heading: "plan" }]],
-      [1, [{ key: "heading:recent", heading: "recent" }]],
-      [
-        2,
-        [
-          { key: "waiting:recent", waiting: 2 },
-          { key: "heading:unfiled", heading: "unfiled" },
-        ],
-      ],
+    const waiting = { recent: 2, unfiled: 1 };
+    const lines = withHeadings(rows, { folded: {}, kept: [], waiting });
+    expect(lines.map((l) => l.key)).toEqual([
+      "section:plan",
+      "/a",
+      "section:recent",
+      "/b",
+      "section:unfiled",
+      "/c",
+      "/d",
     ]);
+    const { before, after } = buildRootLayout(lines, waiting);
+    expect([...before]).toEqual([[4, [{ key: "waiting:recent", waiting: 2 }]]]);
     expect(after).toEqual([{ key: "waiting:unfiled", waiting: 1 }]);
   });
 
   it("still shows a section whose entries are all waiting", () => {
-    const { before, after } = buildRootLayout(rowsOf(m, [["unfiled", ["c"]]]), { recent: 3 });
-    expect(before.get(0)?.map((x) => x.key)).toEqual(["heading:recent", "waiting:recent", "heading:unfiled"]);
+    const lines = withHeadings(rowsOf(m, [["unfiled", ["c"]]]), { folded: {}, kept: [], waiting: { recent: 3 } });
+    expect(lines.map((l) => l.key)).toEqual(["section:recent", "section:unfiled", "/c"]);
+    const { before, after } = buildRootLayout(lines, { recent: 3 });
+    expect(before.get(1)?.map((x) => x.key)).toEqual(["waiting:recent"]);
     expect(after).toEqual([]);
-    expect(buildRootLayout([], { unfiled: 1 }).after.map((x) => x.key)).toEqual(["heading:unfiled", "waiting:unfiled"]);
+    const alone = withHeadings([], { folded: {}, kept: [], waiting: { unfiled: 1 } });
+    expect(alone.map((l) => l.key)).toEqual(["section:unfiled"]);
+    expect(buildRootLayout(alone, { unfiled: 1 }).after.map((x) => x.key)).toEqual(["waiting:unfiled"]);
   });
 
   it("arrives on the first row about the day, else the newest", () => {
@@ -245,9 +251,11 @@ describe("Pins in the outline", () => {
       ["t/a", "t"],
       ["u/a", "u"],
     ]);
-    expect([...buildRootLayout(all, {}).before.values()].map((ms) => ms.map((x) => x.key))).toEqual([
-      ["heading:due"],
-      ["heading:stance5"],
+    expect(withHeadings(all, { folded: {}, kept: [], waiting: {} }).map((l) => l.key)).toEqual([
+      "section:due",
+      "t/a",
+      "section:stance5",
+      "u/a",
     ]);
   });
 

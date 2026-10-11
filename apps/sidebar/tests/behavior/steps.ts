@@ -264,7 +264,7 @@ S("dd on From yesterday: dropped", k("d", "d"));
 S("u", k("u"));
 S("dd on Suggested: not today", row("cap loose note two, with a link"), k("d", "d"));
 S("u", k("u"));
-S("x on From yesterday: done that day", k("g", "g", "x"));
+S("x on From yesterday: done that day", k("g", "g", "j", "x"));
 S("u", k("u"));
 S("x on an entry in no thread: on the plan, done", k("G", "x"));
 S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));

@@ -286,11 +286,11 @@ S(
 
 // ---- Today's sections: a summary line of them, } and { between them, and folding them.
 S("q, gg: Today's summary line names each section and how much is in it", k("q"), k("g", "g"));
-S("}: the next section's first row", k("}"));
-S("} again, then {: back to the first row of the section before", k("}"), k("{"));
-S("zf: the section folded to its heading and count, the selection on to the next", k("z", "f"));
+S("}: the next section's heading", k("}"));
+S("} again, then {: back to the heading of the section before", k("}"), k("{"));
+S("zf: the section folded to its heading and count, the selection on its heading", k("z", "f"));
 S(
-  "its chip in the summary line: open again, and on its first row",
+  "its chip in the summary line: open again, and on its heading",
   js(`[...document.querySelectorAll("header button")].find((b) => b.title.startsWith("Folded"))?.click()`),
 );
 S(
@@ -300,6 +300,7 @@ S(
   ),
   k("z", "R"),
 );
+S("on its heading, h: Unsorted folded; l: open again; j: into it", k("}", "h"), k("l"), k("j"));
 S(
   "i, typing, then right ⌘⌘ (from another app): back in the edit, not the entry box",
   k("i"),

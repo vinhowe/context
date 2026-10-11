@@ -2,6 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
+import { withHeadings } from "./headings";
 import { folds, foldedTop } from "./sections.svelte";
 import { withPlanMarks } from "./dayplan";
 import { MORE_STEP, offered, withMore, type MoreSection } from "./lately";
@@ -22,6 +23,7 @@ import {
   rootTimeBreak,
   withKeys,
   type Line,
+  type Section,
 } from "./outline";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
@@ -43,11 +45,14 @@ class Outline {
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
-    const rows = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
-    // At Today, the day's tasks among its log's rows (unless the log is folded).
-    if (view.current || view.over) return rows;
-    const marks = folds.has("log") ? [] : taskMarks(store.model, view.date);
-    return withTasks(withMore(rows, view.top.rests), marks, this.expanded);
+    const built = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
+    if (view.current) return built;
+    // At Today, the day's tasks among its log's rows (unless the log is folded); then, there and
+    // in the threads and pins views, each section's heading as a line (headings.ts).
+    const marks = folds.has("log") || view.over ? [] : taskMarks(store.model, view.date);
+    const rows = view.over ? built : withTasks(withMore(built, view.top.rests), marks, this.expanded);
+    const kept: Section[] = view.over || view.kind === "past" ? [] : ["plan"];
+    return withHeadings(rows, { folded: this.folding.counts, kept, waiting: view.pins ? {} : view.top.waiting });
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
   applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
@@ -86,7 +91,6 @@ class Outline {
         this.logged ? [] : this.rows,
         this.logged || view.pins ? {} : view.top.waiting,
         this.logged || view.over || view.kind === "past" ? [] : ["plan"],
-        this.logged ? {} : this.folding.counts,
       ),
       this.logged ? [] : this.rows,
       this.logged ? undefined : view.day.time,
@@ -179,13 +183,25 @@ export function hiddenByFilter(entry: Id): boolean {
 /** Before the selected row goes away: select its neighbor instead. */
 export function selectNeighbor(): void {
   const { rows, selIndex } = outline;
-  outline.selectedKey = (rows[selIndex + 1] ?? rows[selIndex - 1])?.key ?? null;
+  outline.selectedKey = (nearRow(rows, selIndex + 1, 1) ?? nearRow(rows, selIndex - 1, -1))?.key ?? null;
 }
 
-/** The row to land on if row i goes: the next one that isn't inside it, else the one above. */
+/** From i on (or back), the first line that isn't a section's heading: after a row goes, the
+ *  selection lands on another row, not on a heading. */
+function nearRow(rows: readonly Line[], i: number, dir: 1 | -1): Line | undefined {
+  for (let j = i; j >= 0 && j < rows.length; j += dir) {
+    const r = rows[j];
+    if (r && !("heading" in r)) return r;
+  }
+  return undefined;
+}
+
+/** The row to land on if row i goes: the next one that isn't inside it (nor a heading), else
+ *  the one above. */
 function besideOf(rows: Line[], i: number): string | null {
   const depth = rows[i]?.depth ?? 0;
-  return (rows.slice(i + 1).find((r) => r.depth <= depth) ?? rows[i - 1])?.key ?? null;
+  const next = rows.slice(i + 1).find((r) => r.depth <= depth && !("heading" in r));
+  return (next ?? nearRow(rows, i - 1, -1))?.key ?? null;
 }
 
 /** Make a change to the selected row's entry, then keep it selected wherever its row is now (at
@@ -220,7 +236,7 @@ export function setOpen(key: string, open: boolean): void {
 export function openFold(): void {
   const r = outline.selLine;
   if (!r) return;
-  if ("task" in r || "more" in r) return moreOn(r);
+  if (notAFold(r)) return moreOn(r);
   if (!r.expanded) setOpen(r.key, true);
   else if (isRow(r) && !r.thread) return;
   else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
@@ -228,24 +244,35 @@ export function openFold(): void {
   else flash("Empty thread, [[↵]] to go in and write there");
 }
 
-/** l on a line that's no fold: Suggested's "more" line shows more (a task's line, nothing). */
+/** A line that isn't an entry's fold: a task line, a "more" line, a section's heading. */
+const notAFold = (r: Line): boolean => "task" in r || "more" in r || "heading" in r;
+
+/** l on a line that's no thread's fold: a folded section's heading opens (an open one steps in),
+ *  a "more" line shows more (a task's line, nothing). */
 function moreOn(r: Line): void {
-  if ("more" in r && r.more) showMore(r.section);
+  if ("heading" in r) {
+    if (r.folded) folds.set(r.heading, false);
+    else move(1);
+  } else if ("more" in r && r.more) showMore(r.section);
 }
 
-/** h: fold an open thread; otherwise go to the thread this row sits under. */
+/** h: fold an open thread (or a section, on its heading); otherwise go to what this row sits
+ *  under: its thread, or at Today, its section's heading. */
 export function closeFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if ("more" in r) showFewer(r.section);
+  else if ("heading" in r) folds.set(r.heading, true);
   else if (r.expanded) setOpen(r.key, false);
   else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
+  else if (!outline.logged && r.section) outline.selectedKey = `section:${r.section}`;
 }
 
 export function toggleFold(): void {
   const r = outline.selLine;
   if (!r) return;
-  if (!("more" in r)) setOpen(r.key, !r.expanded);
+  if ("heading" in r) folds.set(r.heading, !r.folded);
+  else if (!("more" in r)) setOpen(r.key, !r.expanded);
   else if (r.more) showMore(r.section);
   else showFewer(r.section);
 }
@@ -266,7 +293,7 @@ export function openAllVisible(): void {
   for (const s of folds.folded) folds.set(s, false); // folded sections too
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("more" in r))).map((r) => r.key),
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("more" in r) && !("heading" in r))).map((r) => r.key),
   );
 }
 

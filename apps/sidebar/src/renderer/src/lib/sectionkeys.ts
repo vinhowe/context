@@ -1,5 +1,5 @@
 // Moving by section, and folding them (sections.svelte.ts): } and { go to the next and previous
-// section's first row (as vim moves by paragraph), zf folds the section the selection is in, and a
+// section's heading (as vim moves by paragraph), zf folds the section the selection is in, and a
 // heading or a chip in the summary line (SectionChips.svelte) opens one and goes to it.
 import { tick } from "svelte";
 import { isRow, SECTIONS, type Line, type Section } from "./outline";
@@ -16,7 +16,7 @@ function starts(rows: readonly Line[]): { section: Section; at: number }[] {
   return out;
 }
 
-/** }: the next section's first row; {: this section's first row, or if on it, the one before's. */
+/** }: the next section's heading; {: this section's, or if on it, the one before's. */
 export function jumpSection(dir: 1 | -1): void {
   const all = starts(outline.rows);
   const sel = outline.selIndex;
@@ -25,14 +25,11 @@ export function jumpSection(dir: 1 | -1): void {
   else flash(dir > 0 ? "The last section" : "The first section");
 }
 
-/** zf: fold the section the selection is in (it moves on to the next section, or the one before). */
+/** zf: fold the section the selection is in (it goes to its heading, which stays). */
 export function foldSection(): void {
   const s = outline.selLine?.section;
   if (!s) return;
-  const all = starts(outline.rows);
-  const i = all.findIndex((x) => x.section === s);
-  const next = all[i + 1] ?? all[i - 1];
-  if (next) outline.selectedKey = outline.rows[next.at]?.key ?? null;
+  outline.selectedKey = `section:${s}`;
   folds.set(s, true);
 }
 
@@ -42,7 +39,7 @@ export function toggleSection(s: Section): void {
   else folds.set(s, true);
 }
 
-/** Open a section (if folded) and go to its first row. */
+/** Open a section (if folded) and go to its heading. */
 export async function openSection(s: Section): Promise<void> {
   folds.set(s, false);
   await tick();

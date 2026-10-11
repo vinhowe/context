@@ -51,7 +51,7 @@ S("P at Today opens the line for an overall pin (Esc Esc: not now)", row("Recipe
 
 // ---- The pins view
 S("g': every pin, due first, then by stance, then finished threads", k("g", "'"));
-S("j: the next pin", k("j"));
+S("j: the next line, the next group's heading", k("j"));
 S("↵: into its thread, the pinned entry selected", row("X First thought about the blog more"), k("Enter"));
 S("g': the pins view over the thread", k("g", "'"));
 S("g' again: back in the thread", k("g", "'"));

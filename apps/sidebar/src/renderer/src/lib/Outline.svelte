@@ -99,9 +99,6 @@
     return pin ? termOf(store.model, pin, view.today) : undefined;
   }
 
-  const HEADING = "px-2 pt-2 pb-0.5 text-[0.625rem] font-medium text-foreground/70";
-  const HEADING_TOP = "px-2 pt-0.5 pb-0.5 text-[0.625rem] font-medium text-foreground/70";
-
   const save = (text: string): void => void saveEdit(text);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
@@ -110,14 +107,8 @@
 
 <!-- A heading is closer to the top of the log than to rows above it. (In a long log each row
      sits in its own box, so the first heading is said, not found with first:.) -->
-{#snippet rootMark(m: RootMark, top = false)}
-  {#if "heading" in m}
-    <SectionHeading
-      heading={m.heading}
-      folded={m.folded}
-      class={inview.on ? (top ? HEADING_TOP : HEADING) : `${HEADING} first:pt-0.5`}
-    />
-  {:else if "empty" in m}
+{#snippet rootMark(m: RootMark)}
+  {#if "empty" in m}
     <div class="flex items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
       Nothing planned yet: <Keys keys="c" class="h-3.5" /> on a row puts it on {view.kind === "today"
         ? "today's"
@@ -159,11 +150,25 @@
   {#each outline.layout.before.get(i) ?? [] as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
   {/each}
-  {#each outline.rootLayout.before.get(i) ?? [] as m, k (m.key)}
-    {@render rootMark(m, i === 0 && k === 0)}
+  {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
+    {@render rootMark(m)}
   {/each}
   {#if isRow(line)}
     {@render entryRow(line, i)}
+  {:else if "heading" in line}
+    <div data-row={line.key}>
+      <SectionHeading
+        heading={line.heading}
+        folded={line.folded}
+        selected={line.key === outline.selLine?.key}
+        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        top={i === 0}
+        onselect={() => {
+          outline.selectedKey = line.key;
+          focusRoot();
+        }}
+      />
+    </div>
   {:else if "more" in line}
     <div data-row={line.key}>
       <MoreRow

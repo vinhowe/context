@@ -5,7 +5,7 @@
 // the structure, whole: every area, whatever shows above it too, keyed apart (`areas/…`); its
 // folds hold the threads inside an area (areas.ts), and its quiet areas sit behind one line that
 // opens like a fold.
-import { isRow, isTaskLine, type Line } from "./lines";
+import { isRow, type Line } from "./lines";
 
 export { isRow, type Line } from "./lines";
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
@@ -329,12 +329,10 @@ function topAbove(rows: Line[], i: number): Line | undefined {
   return undefined;
 }
 
-/** What sits between Today's rows: a heading where each section starts, and at the end of a
- *  section, how many of its entries are waiting for later days (nothing is hidden without
- *  saying so). A section with only those still gets both. Not rows: j/k pass over them. */
+/** What sits between Today's lines: at the end of a section, how many of its entries are waiting
+ *  for later days (nothing is hidden without saying so), and how to fill an empty plan. Not
+ *  lines: j/k pass over them (the headings are lines: headings.ts). */
 export type RootMark =
-  /** `folded`: the section is folded, holding this many (sections.svelte.ts). */
-  | { key: string; heading: Section; folded?: number }
   | { key: string; waiting: number }
   | { key: string; empty: Section }
   /** In the Plan, in time (dayplan.ts): where the day moves into another part, and where now is. */
@@ -347,35 +345,34 @@ export interface RootLayout {
   after: RootMark[];
 }
 
-/** `kept`: sections that keep their place when empty (the plan, on today and later days), with
- *  a line saying how to fill them; `folded`: folded sections, by how much is in them (they keep
- *  their heading). */
+/** What sits between Today's lines (its headings are lines: headings.ts): at the end of a section,
+ *  how many of its entries wait for later days; `kept`: sections that keep their place when
+ *  empty (the plan, on today and later days), with a line saying how to fill them. */
+const isFolded = (l: Line | undefined): boolean => !!l && "heading" in l && !!l.folded;
+
 export function buildRootLayout(
   rows: Line[],
   waiting: Partial<Record<Section, number>>,
   kept: Section[] = [],
-  folded: Partial<Record<Section, number>> = {},
 ): RootLayout {
   const starts = new Map<Section, number>();
+  const filled = new Set<Section>();
   rows.forEach((r, i) => {
     if (r.depth === 0 && r.section && !starts.has(r.section)) starts.set(r.section, i);
+    if (r.section && !("heading" in r)) filled.add(r.section);
   });
   const before = new Map<number, RootMark[]>();
   let pending: RootMark[] = [];
   for (const s of SECTIONS) {
     const start = starts.get(s);
     const n = waiting[s] ?? 0;
-    const heading: RootMark = { key: `heading:${s}`, heading: s };
     const line: RootMark[] = n ? [{ key: `waiting:${s}`, waiting: n }] : [];
-    if (start === undefined) {
-      const f = folded[s];
-      if (f) pending.push({ ...heading, folded: f });
-      else if (kept.includes(s)) pending.push(heading, { key: `empty:${s}`, empty: s }, ...line);
-      else if (n) pending.push(heading, ...line);
-      continue;
-    }
-    before.set(start, [...pending, heading]);
-    pending = line;
+    if (start === undefined) continue;
+    if (pending.length) before.set(start, pending);
+    pending = [
+      ...(!filled.has(s) && kept.includes(s) && !isFolded(rows[start]) ? [{ key: `empty:${s}`, empty: s }] : []),
+      ...line,
+    ];
   }
   return { before, after: pending };
 }
@@ -385,9 +382,9 @@ export function buildRootLayout(
  *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
  *  view, the first row. */
 export function arrivalKey(rows: Line[], offered: ReadonlySet<Id> = new Set()): string | null {
-  const last = rows.findLast((r) => !isTaskLine(r));
-  const asking = rows.find((r) => r.depth === 0 && ASKING.has(r.section) && !(isRow(r) && offered.has(r.entry.id)));
-  return (asking ?? (last && fromTop(last.section) ? rows[0] : last))?.key ?? null;
+  const last = rows.findLast(isRow);
+  const asking = rows.find((r) => isRow(r) && r.depth === 0 && ASKING.has(r.section) && !offered.has(r.entry.id));
+  return (asking ?? (last && fromTop(last.section) ? rows.find(isRow) : last))?.key ?? null;
 }
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the

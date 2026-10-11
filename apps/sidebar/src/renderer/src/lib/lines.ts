@@ -1,6 +1,7 @@
 // What the outline's lines are (outline.ts makes them): rows, each an entry, and the lines that
-// aren't entries (By area's quiet line, Suggested's "more" line, Today's task lines), which j/k
-// stop on too, though keys about entries pass them by.
+// aren't entries (section headings, By area's quiet line, the "more" lines, Today's task lines),
+// which j/k stop on too, though keys about entries pass them by.
+import type { HeadingLine } from "./headings";
 import type { MoreLine } from "./lately";
 import type { Row, Section } from "./outline";
 import type { TaskFoldLine, TaskStretchLine } from "./tasklog";
@@ -14,7 +15,7 @@ interface QuietLine {
   quiet: number;
 }
 
-/** What j/k move through: rows, the quiet line, Suggested's "more" line, and the task lines. */
-export type Line = Row | QuietLine | MoreLine | TaskFoldLine | TaskStretchLine;
+/** What j/k move through: rows, section headings, the quiet line, the "more" lines, and the task
+ *  lines. */
+export type Line = Row | HeadingLine | QuietLine | MoreLine | TaskFoldLine | TaskStretchLine;
 export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;
-export const isTaskLine = (l: Line): boolean => "tasks" in l || "task" in l;
