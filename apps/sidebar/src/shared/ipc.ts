@@ -8,7 +8,7 @@ import type { Count } from "./usage";
 
 export type Side = "left" | "right";
 
-export type SummonTarget = { kind: "composer" } | { kind: "caption"; entry: Id };
+export type SummonTarget = { kind: "composer" } | { kind: "outline" } | { kind: "caption"; entry: Id };
 
 export type CyclePhase = { phase: "start" | "step"; delta: number } | { phase: "commit" | "cancel" };
 

@@ -440,8 +440,8 @@ and for plans `commit decline uncommit mark schedule arrange divide` (`commit` w
   `native/banners.m`); while you are, it stays put. The open Notification Center panel isn't a
   banner: it covers the sidebar like anything else.
 - **`H` hides it entirely** and stops window management. Right ⌘ twice brings it back.
-- **Keyboard:** right ⌘, tapped twice on its own, is the one global trigger, and it lands in the
-  entry box (Siri's by default: give Siri another; without Accessibility, it's ⌥Space). ⇧Esc
+- **Keyboard:** right ⌘, tapped twice on its own, is the one global trigger: the sidebar takes the
+  keyboard, on the outline (or an edit left open); `o` writes (Siri's by default: give Siri another; without Accessibility, it's ⌥Space). ⇧Esc
   hands the keyboard back to the app you came from, without the sidebar blinking.
 
 ### Vim-first, and text-first without being monospace

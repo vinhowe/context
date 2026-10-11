@@ -95,7 +95,7 @@ Press `?` in the sidebar for the full list, and type to search it (`pin`, `day`,
 
 | Key | Action |
 |---|---|
-| right ⌘ twice | write: the entry box, in insert mode, from anywhere (Esc from there → the outline) |
+| right ⌘ twice | the sidebar takes the keyboard, from anywhere: the outline, or an edit you left open (`o` writes) |
 | ⇧Esc | back to your app from anywhere in the sidebar (any editor, any mode) |
 | ⌥Tab | switch thread: hold ⌥, release to go. The threads you were last in; with focus tracking off, the ones you last looked at |
 | F13 (pedal) | starting something else: a new task, current from the moment it's pressed (focus tracking turns on with it), and a box at the bottom of the screen to name it (↵; Esc, or the pedal again while it's open, leaves it unnamed), or ↑ to go back to an earlier task instead (the new one is dropped). Taken from every app. |

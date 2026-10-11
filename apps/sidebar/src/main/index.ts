@@ -76,7 +76,7 @@ function bind(accel: string, f: Feature, fn: () => void): void {
  *  ⌥Space. */
 function bindSummon(sidebar: SidebarWindow, pick: () => void): void {
   const summon = () => {
-    sidebar.summon({ kind: "composer" });
+    sidebar.summon({ kind: "outline" });
   };
   const watching = watchKeyTaps(native, {
     summon: (heard) => {

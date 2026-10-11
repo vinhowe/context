@@ -12,7 +12,7 @@
     [
       "Anywhere",
       [
-        [["right ⌘⌘"], "write (entry box, from anywhere): right ⌘, tapped twice on its own"],
+        [["right ⌘⌘"], "the sidebar, from anywhere (o to write): right ⌘, tapped twice on its own"],
         [["⇧Esc"], "back to your app from anywhere"],
         [["⌥⇥"], "switch thread (hold, tap, release)"],
         [["⌥S"], "capture into current thread"],

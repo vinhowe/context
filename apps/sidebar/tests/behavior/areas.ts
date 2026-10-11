@@ -300,3 +300,14 @@ S(
   ),
   k("z", "R"),
 );
+S(
+  "i, typing, then right ⌘⌘ (from another app): back in the edit, not the entry box",
+  k("i"),
+  t("x"),
+  emit("win:summon", { kind: "outline" }),
+);
+S(
+  "Esc Esc, then right ⌘⌘: the outline takes the keyboard (o writes)",
+  k("Escape", "Escape"),
+  emit("win:summon", { kind: "outline" }),
+);

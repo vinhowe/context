@@ -17,16 +17,24 @@ import { watchRightCommand } from "./rightcmd";
 import { onBoxAnswer, onPedal } from "./pedals";
 import { watchDrops } from "./drop";
 
-/** Right ⌘ twice: write. The entry box, in insert mode, wherever you are (at Today, an entry in
- *  no thread): quick capture. */
+/** The entry box, in insert mode, wherever you are (at Today, an entry in no thread): quick
+ *  capture. */
 function summonComposer(): void {
   if (ui.editing) ui.editor?.commit(); // an in-place edit saves before you move to the box
   focusComposer();
 }
 
+/** Right ⌘ twice: the sidebar takes the keyboard, where you left it: an edit still open, else the
+ *  outline (o writes). */
+function summonOutline(): void {
+  if (ui.editing) ui.editor?.focus();
+  else focusRoot();
+}
+
 async function onSummon(t: SummonTarget): Promise<void> {
   await tick();
   if (t.kind === "composer") summonComposer();
+  else if (t.kind === "outline") summonOutline();
   else editCaption(t.entry);
   // The frame after the next has been drawn: what you see (for main's timing log).
   requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));
