@@ -5,8 +5,10 @@
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
 // Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
+import { HABIT_UNDO } from "./habitundo";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
+import type { DayItem } from "./plan";
 
 interface Context {
   model: Model;
@@ -43,7 +45,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   unfile: ({ data }, { model }) => {
     const f = model.get(data.entry)?.filings.get(data.thread);
     if (!f) return []; // wasn't filed: nothing to put back
-    return [{ type: "file", data: { entry: data.entry, thread: f.thread } }];
+    return [{ type: "file", data: { entry: data.entry, thread: f.thread, ...(f.day ? { day: f.day } : {}) } }];
   },
   // A stance is the entry's (feel.ts), whichever fact said it.
   restance: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
@@ -91,6 +93,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
+  ...HABIT_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
   ],
@@ -122,26 +125,29 @@ function pinAsWas(model: Model, entry: Id, thread: Id | null): Draft[] {
 function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
   const item = model.plans.item(day, entry);
   if (!item) return [{ type: "uncommit", data: { entry, day } }];
-  const { limit, at, aim, part, app, into, outcome } = item;
   const back: Draft[] = [
     item.choice === "out"
       ? { type: "decline", data: { entry, day } }
-      : {
-          type: "commit",
-          data: {
-            entry,
-            day,
-            ...(limit === undefined ? {} : { limit }),
-            ...(at ? { at } : {}),
-            ...(aim ? { aim } : {}),
-            ...(part ? { part } : {}),
-            ...(app ? { app } : {}),
-            ...(into === undefined ? {} : { into }),
-          },
-        },
+      : { type: "commit", data: commitAsWas(item, day) },
   ];
-  if (outcome) back.push({ type: "mark", data: { entry, day, outcome } });
+  if (item.outcome) back.push({ type: "mark", data: { entry, day, outcome: item.outcome } });
   return back;
+}
+
+/** A commit with everything the item says. */
+function commitAsWas(item: DayItem, day: string): Extract<Draft, { type: "commit" }>["data"] {
+  const { entry, limit, at, aim, part, app, into, habit } = item;
+  return {
+    entry,
+    day,
+    ...(limit === undefined ? {} : { limit }),
+    ...(at ? { at } : {}),
+    ...(aim ? { aim } : {}),
+    ...(part ? { part } : {}),
+    ...(app ? { app } : {}),
+    ...(into === undefined ? {} : { into }),
+    ...(habit ? { habit } : {}),
+  };
 }
 
 /** null: some part of the batch can't be reversed, so the batch as a whole isn't undoable. */

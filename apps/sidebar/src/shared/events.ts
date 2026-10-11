@@ -25,7 +25,8 @@ export interface EventData {
   create: { entry: Id; text: string; attachments?: Attachment[] };
   edit: { entry: Id; text: string };
   /** (`stance`: from earlier logs only; it's the entry's, feel.ts. New ones say feel.) */
-  file: { entry: Id; thread: Id; stance?: Stance };
+  /** `day`: what it's about is that day (words about a habit's day, written the next morning, say). */
+  file: { entry: Id; thread: Id; stance?: Stance; day?: string };
   unfile: { entry: Id; thread: Id };
   /** From earlier logs: a stance said from a thread, the entry's all the same (feel.ts). New
    *  ones say feel. */
@@ -68,6 +69,8 @@ export interface EventData {
     part?: string;
     app?: string;
     into?: number;
+    /** Taken on as a habit (habits.ts): kept rather than done, never a row in the day's order. */
+    habit?: boolean;
   };
   /** "Not that day", for something that was suggested. */
   decline: { entry: Id; day: string };
@@ -116,9 +119,25 @@ export interface EventData {
 
   /** An entry's stance, wherever it's filed (feel.ts; 4 and 5 make a loose capture "hot"). */
   feel: { entry: Id; stance: Stance | null };
+
+  // ---- habits (habits.ts): kept rather than done. From a day on, until another word from a later
+  // day: an earlier day keeps its own.
+
+  /** A habit from that day on, asking every day or every week (a week runs Sunday to Saturday);
+   *  null: not a habit from then on. */
+  habit: { entry: Id; from: string; per: "day" | "week" | null };
+  /** Taken on for every day from that day, until a day (null: for good): a standing commitment, so
+   *  it isn't taken on each morning, and it's kept unless you say. */
+  stand: { entry: Id; from: string; until: string | null };
+  /** Day by day again, from that day. */
+  withdraw: { entry: Id; from: string };
+  /** A day reviewed (a habit taken on and not marked was kept, and you said so); on false, not
+   *  after all. */
+  close: { day: string; on?: boolean };
 }
 
-export type DayOutcome = "done" | "skipped";
+/** For a habit, done is kept; slipped is not kept (skipped, on purpose, isn't a slip). */
+export type DayOutcome = "done" | "skipped" | "slipped";
 
 export type EventType = keyof EventData;
 

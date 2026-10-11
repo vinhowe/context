@@ -14,6 +14,7 @@ import { feel, FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
+import { Habits, HABIT_APPLY } from "./habits";
 import { focus, unfocus, type Visit } from "./visits";
 
 export type * from "./events";
@@ -24,6 +25,8 @@ export { stanceOf } from "./feel";
 interface Filing {
   thread: Id;
   at: string;
+  /** The day it's about, if it said (words about a habit's day). */
+  day?: string;
 }
 
 export interface Entry {
@@ -45,6 +48,8 @@ export interface Entry {
   deleted?: boolean;
   /** Its stance, wherever it's filed (feel.ts). */
   stance?: Felt;
+  /** A habit, from some day on (habits.ts): a thread, where its words go. */
+  habit?: true;
 }
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
@@ -62,6 +67,9 @@ const LISTLESS = new Set<string>([
   "schedule",
   "arrange",
   "divide",
+  "stand",
+  "withdraw",
+  "close",
   "pin",
   "unpin",
   "task",
@@ -100,7 +108,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
     const t = m.entries.get(data.thread);
     if (!e || !t || e.id === t.id) return;
     if (!e.filings.has(t.id)) {
-      e.filings.set(t.id, { thread: t.id, at });
+      e.filings.set(t.id, { thread: t.id, at, ...(data.day ? { day: data.day } : {}) });
       // (Earlier logs said a stance as an entry was filed: it's the entry's, feel.ts.)
       if (data.stance) feel(e, data.stance);
     }
@@ -149,6 +157,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   },
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
+  ...HABIT_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
@@ -169,6 +178,8 @@ export class Model {
   readonly plans = new Plans();
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
   readonly arrangement = new Arrangement();
+  /** Habits: how often each asks from a day on, what stands, which days are closed (habits.ts). */
+  readonly habits = new Habits();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
   /** The pedals' tasks, and which are under way (tasks.ts). */
@@ -291,7 +302,7 @@ function staleAfter(m: Model, ev: Ev): readonly string[] | "all" {
 }
 
 export function isThread(e: Entry): boolean {
-  return e.members.size > 0 || e.state !== "none" || e.focusedAt !== undefined;
+  return e.members.size > 0 || e.state !== "none" || e.focusedAt !== undefined || e.habit === true;
 }
 
 const cmpAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

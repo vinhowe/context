@@ -33,6 +33,7 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
         part: fc.constantFrom("morning", "evening"),
         app: fc.constantFrom("instagram"),
         into: fc.constantFrom(15, 45),
+        habit: fc.constant(true),
       },
       { requiredKeys: ["entry", "day"] },
     ),
@@ -40,10 +41,20 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constantFrom("decline", "uncommit"), data: fc.record({ entry: id, day }) }),
   fc.record({
     type: fc.constant("mark"),
-    data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", null) }),
+    data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", "slipped", null) }),
   }),
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
   fc.record({ type: fc.constant("arrange"), data: fc.record({ day, order: fc.shuffledSubarray([...IDS]) }) }),
+  fc.record({
+    type: fc.constant("habit"),
+    data: fc.record({ entry: id, from: day, per: fc.constantFrom("day", "week", null) }),
+  }),
+  fc.record({
+    type: fc.constant("stand"),
+    data: fc.record({ entry: id, from: day, until: fc.option(day, { nil: null }) }),
+  }),
+  fc.record({ type: fc.constant("withdraw"), data: fc.record({ entry: id, from: day }) }),
+  fc.record({ type: fc.constant("close"), data: fc.record({ day, on: fc.boolean() }, { requiredKeys: ["day"] }) }),
   fc.record({
     type: fc.constant("divide"),
     data: fc.record({
@@ -66,7 +77,10 @@ const change: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constant("edit"), data: fc.record({ entry: id, text: fc.string({ maxLength: 6 }) }) }),
   fc.record({
     type: fc.constant("file"),
-    data: fc.record({ entry: id, thread: id, stance: fc.option(stance, { nil: undefined }) }),
+    data: fc.record(
+      { entry: id, thread: id, stance: fc.option(stance, { nil: undefined }), day },
+      { requiredKeys: ["entry", "thread"] },
+    ),
   }),
   fc.record({ type: fc.constant("unfile"), data: fc.record({ entry: id, thread: id }) }),
   fc.record({
@@ -135,7 +149,7 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, part, app, into, outcome }) => ({
+      .map(({ entry, choice, limit, at, aim, part, app, into, habit, outcome }) => ({
         entry,
         choice,
         limit,
@@ -144,6 +158,7 @@ function content(m: Model) {
         part,
         app,
         into,
+        habit,
         outcome,
       })),
   ]);
@@ -154,9 +169,15 @@ function content(m: Model) {
   return { entries: entries(m), days, waiting, pins, arranged: arranged(m) };
 }
 
-/** Each day's order and where its parts start. */
+/** Each day's order and where its parts start; each habit's rhythm and standing, and what's closed. */
 function arranged(m: Model) {
-  return DAYS.map((d) => [d, m.arrangement.orderOf(d), m.arrangement.divisionOn(d)]);
+  return DAYS.map((d) => [
+    d,
+    m.arrangement.orderOf(d),
+    m.arrangement.divisionOn(d),
+    IDS.map((i) => [m.habits.perOn(i, d), m.habits.standingOn(i, d)]),
+    m.habits.isClosed(d),
+  ]);
 }
 
 function entries(m: Model) {

@@ -28,6 +28,8 @@ export interface DayItem {
   app?: string;
   /** Minutes into the item before it (a break in a task). */
   into?: number;
+  /** Taken on as a habit (habits.ts): kept rather than done. */
+  habit?: boolean;
   /** Done: when ("HH:MM", if said), whether ahead of its time, and when that was said. */
   doneAt?: string;
   early?: boolean;
@@ -76,12 +78,13 @@ export class Plans {
     item.part = data.part;
     item.app = data.app;
     item.into = data.into;
+    item.habit = data.habit;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = item.part = item.app = item.into = undefined;
+    item.limit = item.at = item.aim = item.part = item.app = item.into = item.habit = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {
@@ -160,10 +163,11 @@ const visible = (e: Entry | undefined): e is Entry => !!e && !e.deleted;
 const pending = (e: Entry | undefined): e is Entry => visible(e) && e.state !== "resolved";
 const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
 
-/** A day's plan, as it was arranged (arrange.ts), else in the order it was made. */
+/** A day's plan, as it was arranged (arrange.ts), else in the order it was made. Habits taken on
+ *  aren't in it: they're kept, not done, and have no place in the day's order (habits.ts). */
 export function planFor(m: Model, day: string): DayItem[] {
   const plan = [...(m.plans.days.get(day)?.values() ?? [])]
-    .filter((item) => item.choice === "in" && visible(m.get(item.entry)))
+    .filter((item) => item.choice === "in" && !item.habit && visible(m.get(item.entry)))
     .sort(bySince);
   return inOrder(plan, m.arrangement.orderOf(day));
 }
@@ -182,7 +186,8 @@ export function carryOver(m: Model, today: string): Carried[] {
   for (let back = 1; back <= CARRY_DAYS; back++) {
     const day = addDays(today, -back);
     for (const item of m.plans.days.get(day)?.values() ?? []) {
-      if (item.choice !== "in" || seen.has(item.entry)) continue;
+      // A habit's day never carries over: what's kept is settled on its day.
+      if (item.choice !== "in" || item.habit || seen.has(item.entry)) continue;
       seen.add(item.entry);
       latest.push({ ...item, day });
     }
