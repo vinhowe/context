@@ -16,8 +16,10 @@ const heat = (m: Model, e: Entry): number => Math.max(stanceOf(e) ?? 0, m.pins.g
 export function unsortedOf(m: Model, now: number): Entry[] {
   const since = daysBefore(now, UNSORTED_DAYS);
   const hot = (e: Entry): number => (heat(m, e) >= 4 ? heat(m, e) : 0);
+  // A habit for one day only is kept, not caught (habits.ts): it's no capture waiting to be placed.
+  const habitDay = (e: Entry): boolean => [...m.plans.daysOf(e.id).values()].some((i) => i.habit === true);
   return m
     .unfiled()
-    .filter((e) => e.createdAt >= since)
+    .filter((e) => e.createdAt >= since && !habitDay(e))
     .sort((a, b) => hot(b) - hot(a) || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 }
