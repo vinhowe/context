@@ -33,3 +33,8 @@ S(
   row("Morning run"),
   cmd("commit 30m afternoon"),
 );
+S(
+  ":commit 14h on Write the report: past the end of the day, on a line of its own, in amber",
+  row("Write the report"),
+  cmd("commit 14h"),
+);

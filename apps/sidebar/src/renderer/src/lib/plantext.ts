@@ -41,6 +41,8 @@ export interface RowPlan {
   aim?: string;
   /** The latest entry written in it that day, and how many more there were. */
   wrote?: { title: string; more: number };
+  /** What it runs into (in time, dayplan.ts), each a line of its own, in amber. */
+  clashes?: string[];
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */

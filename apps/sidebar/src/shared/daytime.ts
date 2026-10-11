@@ -33,7 +33,7 @@ export interface DayRow {
 
 type Status = "done" | "muted" | "current" | "planned";
 
-export interface Slot {
+interface Slot {
   start?: number;
   end?: number;
   status: Status;

@@ -6403,5 +6403,20 @@
    "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088708880}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000224\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
   ],
   "dom": "025ae67fe0d3"
+ },
+ {
+  "i": 502,
+  "label": ":commit 14h on Write the report: past the end of the day, on a line of its own, in amber",
+  "scroll": "961",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n4\nPins due\n7\nLog\n6\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 14h, u to undo\n7 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "report"
+  ],
+  "calls": [
+   "append [{\"type\":\"commit\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"limit\":840}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#bc5806\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686700,\"to\":1797088687280},{\"from\":1797088687860,\"to\":1797088709380}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#138282\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625340,\"to\":1797088685920}]},{\"id\":\"ID000224\",\"color\":\"#1c75d6\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565020,\"to\":1797088625340},{\"from\":1797088685920,\"to\":1797088686180}]}]}"
+  ],
+  "dom": "be21d4b8ad42"
  }
 ]

@@ -3,7 +3,7 @@
 // order, what runs into what in amber, where the day moves into the afternoon or evening, and
 // where now is. Today and later days; a day gone by is a record and reads as one (plantext.ts).
 import type { DayItem } from "$shared/plan";
-import { clock, duration, laidOut, type DayRow, type Laid, type Part, type Slot } from "$shared/daytime";
+import { clock, duration, laidOut, type DayRow, type Laid, type Part } from "$shared/daytime";
 import { dayRows, minuteOn } from "$shared/dayrows";
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
@@ -37,16 +37,28 @@ export function inTime(plan: readonly DayItem[], t: DayInTime): DayItem[] {
   return [...out, ...plan.filter((i) => !seen.has(i.entry))];
 }
 
-/** How a row reads: a break's app (when its words are its why), a time it's fixed at, the part of
- *  the day it waits for, how long it is (`fill`, a limit filling with focus, in its place), a time
- *  that passed, and what it runs into, in amber. Not where a flexible row would start: that's only
- *  where it lands if you start now, and moves with the clock; the order says what comes when. */
+const rowsOf = (entry: Id, t: DayInTime): DayRow[] => t.laid.order.filter((r) => (r.partOf ?? r.id) === entry);
+
+/** How a row reads, beside it: a break's app (when its words are its why), a time it's fixed at,
+ *  the part of the day it waits for, how long it is (`fill`, a limit filling with focus, in its
+ *  place), and a time that passed. Not where a flexible row would start: that's only where it
+ *  lands if you start now, and moves with the clock; the order says what comes when. */
 export function timesOf(entry: Id, t: DayInTime, fill?: Detail): Detail[] {
-  const rows = t.laid.order.filter((r) => (r.partOf ?? r.id) === entry);
+  const rows = rowsOf(entry, t);
   const first = rows[0];
   if (!first) return [];
-  const slots = rows.map((r) => t.laid.slots.get(r.id));
-  return [...whenOf(first), ...lengthOf(rows, fill), ...amberOf(slots)];
+  const passed = rows.some((r) => t.laid.slots.get(r.id)?.status === "muted");
+  return [
+    ...whenOf(first),
+    ...lengthOf(rows, fill),
+    ...(passed ? [{ text: "passed", title: "its time passed, not done" }] : []),
+  ];
+}
+
+/** What it runs into (M3: a pin, the end of its part of the day, the day's end, midnight), each on a
+ *  line of its own under it, in amber. */
+export function clashesOf(entry: Id, t: DayInTime): string[] {
+  return rowsOf(entry, t).flatMap((r) => t.laid.slots.get(r.id)?.clash ?? []);
 }
 
 /** A break's app, then its time, else the part of the day it waits for. */
@@ -64,13 +76,6 @@ function lengthOf(rows: readonly DayRow[], fill: Detail | undefined): Detail[] {
   if (rows[0]?.done !== undefined) return [];
   if (fill) return [fill];
   return length > 0 ? [{ text: duration(length) }] : [];
-}
-
-function amberOf(slots: readonly (Slot | undefined)[]): Detail[] {
-  const passed: Detail[] = slots.some((s) => s?.status === "muted")
-    ? [{ text: "passed", title: "its time passed, not done" }]
-    : [];
-  return [...passed, ...slots.flatMap((s) => (s?.clash ? [{ text: s.clash, warn: true }] : []))];
 }
 
 /** What goes above each row: where the day moves into another part (what's left only), and the

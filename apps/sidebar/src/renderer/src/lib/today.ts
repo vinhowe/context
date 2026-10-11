@@ -26,7 +26,7 @@ import { pinSection } from "./pinview";
 import { unsortedOf } from "./unsorted";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
-import { dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
+import { clashesOf, dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -188,7 +188,8 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     if (!parts.time) return row;
     // In time: when it's fixed, and how long; a limit filling with focus says how far, in its place.
     const fill = spent > 0 ? row.details.find((d) => d.text !== i.at) : undefined;
-    return { ...row, details: timesOf(i.entry, parts.time, fill) };
+    const clashes = clashesOf(i.entry, parts.time);
+    return { ...row, details: timesOf(i.entry, parts.time, fill), ...(clashes.length ? { clashes } : {}) };
   };
   const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
   return new Map<Id, RowPlan>([
