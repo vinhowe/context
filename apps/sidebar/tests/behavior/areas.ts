@@ -283,3 +283,20 @@ S(
   row("a long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows"),
   k("4"),
 );
+
+// ---- Today's sections: a summary line of them, } and { between them, and folding them.
+S("q, gg: Today's summary line names each section and how much is in it", k("q"), k("g", "g"));
+S("}: the next section's first row", k("}"));
+S("} again, then {: back to the first row of the section before", k("}"), k("{"));
+S("zf: the section folded to its heading and count, the selection on to the next", k("z", "f"));
+S(
+  "its chip in the summary line: open again, and on its first row",
+  js(`[...document.querySelectorAll("header button")].find((b) => b.title.startsWith("Folded"))?.click()`),
+);
+S(
+  "a click on the Log's heading: folded; zR: every section open again",
+  js(
+    `[...document.querySelectorAll("main button")].find((b) => b.title === "Fold it (zf)" && b.textContent.startsWith("Log"))?.click()`,
+  ),
+  k("z", "R"),
+);

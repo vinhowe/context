@@ -216,6 +216,10 @@ The original brief asked for:
   caught and haven't placed: entries in no thread from the last week, the hot ones first, five at
   a time; after a week one fades from here on its own, still in No thread, so a missed week never
   piles up; `unsorted.ts`), pins due, then the day's log.
+- **Nothing is buried:** under Today's title, a summary line names each section and how much is
+  in it (a click goes there); `}` and `{` move by section; a section folds to its heading and
+  count (`zf`, or a click on the heading; `zR` opens them all), kept per device
+  (`sections.svelte.ts`, `sectionkeys.ts`).
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?, part?,
   app?, into?}`, `decline` ("not that day", for a suggestion), `uncommit {off?}`, `mark {outcome:
   done | skipped | null, at?, early?}`, and `schedule {entry, opens}` (put off until a day; null

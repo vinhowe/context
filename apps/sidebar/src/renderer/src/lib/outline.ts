@@ -32,7 +32,7 @@ const PIN_GROUP_ORDER: PinGroup[] = [
   "nostance",
   "finished",
 ];
-const SECTIONS: Section[] = [
+export const SECTIONS: Section[] = [
   "carried",
   "plan",
   "also",
@@ -333,7 +333,8 @@ function topAbove(rows: Line[], i: number): Line | undefined {
  *  section, how many of its entries are waiting for later days (nothing is hidden without
  *  saying so). A section with only those still gets both. Not rows: j/k pass over them. */
 export type RootMark =
-  | { key: string; heading: Section }
+  /** `folded`: the section is folded, holding this many (sections.svelte.ts). */
+  | { key: string; heading: Section; folded?: number }
   | { key: string; waiting: number }
   | { key: string; empty: Section }
   /** In the Plan, in time (dayplan.ts): where the day moves into another part, and where now is. */
@@ -347,11 +348,13 @@ export interface RootLayout {
 }
 
 /** `kept`: sections that keep their place when empty (the plan, on today and later days), with
- *  a line saying how to fill them. */
+ *  a line saying how to fill them; `folded`: folded sections, by how much is in them (they keep
+ *  their heading). */
 export function buildRootLayout(
   rows: Line[],
   waiting: Partial<Record<Section, number>>,
   kept: Section[] = [],
+  folded: Partial<Record<Section, number>> = {},
 ): RootLayout {
   const starts = new Map<Section, number>();
   rows.forEach((r, i) => {
@@ -365,7 +368,9 @@ export function buildRootLayout(
     const heading: RootMark = { key: `heading:${s}`, heading: s };
     const line: RootMark[] = n ? [{ key: `waiting:${s}`, waiting: n }] : [];
     if (start === undefined) {
-      if (kept.includes(s)) pending.push(heading, { key: `empty:${s}`, empty: s }, ...line);
+      const f = folded[s];
+      if (f) pending.push({ ...heading, folded: f });
+      else if (kept.includes(s)) pending.push(heading, { key: `empty:${s}`, empty: s }, ...line);
       else if (n) pending.push(heading, ...line);
       continue;
     }

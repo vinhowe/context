@@ -1,6 +1,7 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
 import { endRange, splitOff, startRange } from "./threadof";
+import { foldSection, jumpSection } from "./sectionkeys";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -71,6 +72,13 @@ const BINDINGS: Bindings = {
   zc: on("fold.close", closeFold),
   za: on("fold.toggle", toggleFold),
   zR: on("fold.open-all", openAllVisible),
+  zf: on("fold.section", foldSection),
+  "}": on("move.section", () => {
+    jumpSection(1);
+  }),
+  "{": on("move.section", () => {
+    jumpSection(-1);
+  }),
   zM: on("fold.close-all", closeAll),
   s: on("capture", () => void capture()),
   "<Space>": on("finder.go", () => openSwitcher({ purpose: "go" })),
@@ -125,6 +133,7 @@ const KEEPS_RANGE = new Set<Feature>([
   "move.line",
   "move.ends",
   "move.half-page",
+  "move.section",
   "range.start",
   "thread.split-off",
   "escape",

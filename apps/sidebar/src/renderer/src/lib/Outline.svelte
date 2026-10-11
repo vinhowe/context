@@ -14,7 +14,6 @@
     isPinSection,
     isRow,
     openAndEmpty,
-    SECTION_NAMES,
     type Line,
     type RootMark,
     type Row,
@@ -33,6 +32,7 @@
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
   import TaskFold from "./TaskFold.svelte";
+  import SectionHeading from "./SectionHeading.svelte";
   import MoreRow from "./MoreRow.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
@@ -112,9 +112,11 @@
      sits in its own box, so the first heading is said, not found with first:.) -->
 {#snippet rootMark(m: RootMark, top = false)}
   {#if "heading" in m}
-    <div class={inview.on ? (top ? HEADING_TOP : HEADING) : `${HEADING} first:pt-0.5`}>
-      {SECTION_NAMES[m.heading]}
-    </div>
+    <SectionHeading
+      heading={m.heading}
+      folded={m.folded}
+      class={inview.on ? (top ? HEADING_TOP : HEADING) : `${HEADING} first:pt-0.5`}
+    />
   {:else if "empty" in m}
     <div class="flex items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
       Nothing planned yet: <Keys keys="c" class="h-3.5" /> on a row puts it on {view.kind === "today"

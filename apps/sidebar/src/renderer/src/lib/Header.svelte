@@ -16,6 +16,7 @@
   import Editor from "./Editor.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
+  import SectionChips from "./SectionChips.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -87,6 +88,7 @@
       >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
     >
   </div>
+  {#if !view.head}<SectionChips />{/if}
   {#if !view.tracking && view.focused && view.focused.id !== view.current?.id}
     {@const focused = view.focused}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">

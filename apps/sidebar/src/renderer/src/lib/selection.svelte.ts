@@ -2,6 +2,7 @@
 // looks (scope.ts), which folds are open, and the selection. j/k and the fold keys move through
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
+import { folds, foldedTop } from "./sections.svelte";
 import { withPlanMarks } from "./dayplan";
 import { MORE_STEP, offered, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
@@ -33,14 +34,20 @@ class Outline {
   selectedKey = $state<string | null>(null);
   /** The log's scroll box (half-page moves are measured against it). */
   log = $state<HTMLElement>();
+  /** The sections on screen, the folded ones' entries left out (sections.svelte.ts). */
+  folding = $derived.by(() => {
+    track(store.rev);
+    const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
+    return foldedTop(top, folds.folded);
+  });
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
-    const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
-    const rows = buildRows(view.seen, view.current, top, this.expanded);
-    // At Today, the day's tasks among its log's rows.
+    const rows = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
+    // At Today, the day's tasks among its log's rows (unless the log is folded).
     if (view.current || view.over) return rows;
-    return withTasks(withMore(rows, view.top.rests), taskMarks(store.model, view.date), this.expanded);
+    const marks = folds.has("log") ? [] : taskMarks(store.model, view.date);
+    return withTasks(withMore(rows, view.top.rests), marks, this.expanded);
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
   applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
@@ -79,6 +86,7 @@ class Outline {
         this.logged ? [] : this.rows,
         this.logged || view.pins ? {} : view.top.waiting,
         this.logged || view.over || view.kind === "past" ? [] : ["plan"],
+        this.logged ? {} : this.folding.counts,
       ),
       this.logged ? [] : this.rows,
       this.logged ? undefined : view.day.time,
@@ -255,6 +263,7 @@ export function showFewer(list: MoreSection): void {
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
 export function openAllVisible(): void {
   const { expanded, rows } = outline;
+  for (const s of folds.folded) folds.set(s, false); // folded sections too
   outline.expanded = withKeys(
     expanded,
     rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("more" in r))).map((r) => r.key),
