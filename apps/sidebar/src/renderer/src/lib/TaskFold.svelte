@@ -38,11 +38,9 @@
     const label = taskLabels.of[task] ?? "";
     return label !== "" ? label : at(group.marks.find((m) => m.task === task)?.from ?? 0);
   }
-  const said = $derived(
-    top
-      .slice(0, NAMED)
-      .map((t) => `${nameOf(t.task)} ${duration(t.ms)}`)
-      .join(", ") + (top.length > NAMED ? `, ${String(top.length - NAMED)} more` : ""),
+  /** What got the time, the most first: each task, and its time (shown strong, to read at a glance). */
+  const named = $derived(
+    top.slice(0, NAMED).map((t) => ({ task: t.task, name: nameOf(t.task), took: duration(t.ms) })),
   );
 </script>
 
@@ -62,6 +60,11 @@
     {#if first && last}
       <span class="shrink-0 tabular-nums">{at(first.from)}–{last.now ? "now" : at(last.to)},</span>
     {/if}
-    <span class="min-w-0 truncate">{said}</span>
+    <span class="min-w-0 truncate"
+      >{#each named as t, i (t.task)}{i ? ", " : ""}{t.name}
+        <span class="font-semibold tabular-nums text-foreground/90">{t.took}</span>{/each}{top.length > NAMED
+        ? `, ${String(top.length - NAMED)} more`
+        : ""}</span
+    >
   </button>
 </LineMark>

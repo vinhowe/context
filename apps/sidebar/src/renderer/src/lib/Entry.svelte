@@ -31,6 +31,7 @@
   import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import AreaNames from "./AreaNames.svelte";
   import PinMark from "./PinMark.svelte";
+  import Details from "./Details.svelte";
   import { ui } from "./ui.svelte";
   import WritingMark from "./WritingMark.svelte";
   import DayLines from "./DayLines.svelte";
@@ -188,12 +189,6 @@
   const onclick = (e: MouseEvent): void => rowClick(e, onselect);
 </script>
 
-{#snippet details(list: Detail[])}
-  {#each list as d, i (i)}
-    <span class="text-[0.625rem] {d.warn ? 'text-amber-600 dark:text-amber-400' : ''}" title={d.title}>{d.text}</span>
-  {/each}
-{/snippet}
-
 {#snippet prose()}
   {#if meta.hasText}
     <div
@@ -262,9 +257,9 @@
         {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
         {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          >{@render details(side)}<span class="rounded-sm bg-muted px-1" title="entries">{meta.count}</span><span
-            title="last activity">{ago(meta.activeAt)}</span
-          ></span
+          ><Details list={side} strong={!!plan} /><span class="rounded-sm bg-muted px-1" title="entries"
+            >{meta.count}</span
+          ><span title="last activity">{ago(meta.activeAt)}</span></span
         >
       </div>
     {:else if editor}
@@ -326,7 +321,9 @@
     {/if}
   </div>
   {#if side.length && !threadRow}
-    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">{@render details(side)}</span>
+    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
+      ><Details list={side} strong={!!plan} /></span
+    >
   {:else if !threadRow && !editor && !timed}
     <!-- When it was written, on the selected row (or under the mouse), over the end of its first
          line. Opaque, in the row's own color, so the text runs under it. -->

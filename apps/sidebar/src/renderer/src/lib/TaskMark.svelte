@@ -65,7 +65,8 @@
     <span class="size-2 shrink-0 rounded-[2px]" style:background={mark.color}></span>
     {#if label}<span class="min-w-0 truncate">{label}</span>{/if}
     <span class="shrink-0 tabular-nums"
-      >{clock(new Date(mark.from).toISOString())}, {duration(ms)}{mark.now ? " so far" : ""}</span
+      >{clock(new Date(mark.from).toISOString())},
+      <span class="font-semibold text-foreground/90">{duration(ms)}</span>{mark.now ? " so far" : ""}</span
     >
   </button>
 </LineMark>
