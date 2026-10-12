@@ -18,6 +18,9 @@ const id = fc.constantFrom(...IDS);
 const stance = fc.constantFrom<Stance>(1, 2, 3, 4, 5);
 const DAYS = ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"] as const;
 const day = fc.constantFrom(...DAYS);
+/** Breaks are facts of their own, with ids of their own. */
+const BREAKS = ["use-1", "use-2"] as const;
+const brk = fc.constantFrom(...BREAKS);
 
 /** Planning: day choices, outcomes, deferrals. */
 const planning: fc.Arbitrary<Draft> = fc.oneof(
@@ -44,7 +47,27 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", "slipped", null) }),
   }),
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
-  fc.record({ type: fc.constant("arrange"), data: fc.record({ day, order: fc.shuffledSubarray([...IDS]) }) }),
+  fc.record({
+    type: fc.constant("arrange"),
+    data: fc.record({ day, order: fc.shuffledSubarray([...IDS, ...BREAKS]) }),
+  }),
+  fc.record({
+    type: fc.constant("break"),
+    data: fc.record(
+      {
+        id: brk,
+        day,
+        app: fc.constantFrom("Instagram", "YouTube"),
+        minutes: fc.constantFrom(15, 30),
+        at: fc.constantFrom("09:00", "15:30"),
+        into: fc.constantFrom(15, 45),
+        why: fc.constantFrom("bored"),
+        ended: fc.constantFrom("09:10"),
+      },
+      { requiredKeys: ["id", "day", "app", "minutes"] },
+    ),
+  }),
+  fc.record({ type: fc.constant("unbreak"), data: fc.record({ id: brk }) }),
   fc.record({
     type: fc.constant("habit"),
     data: fc.record({ entry: id, from: day, per: fc.constantFrom("day", "week", null) }),
@@ -147,6 +170,7 @@ function picture(m: Model) {
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),
     arranged: arranged(m),
+    breaks: breaks(m),
     pins: m.pins.list().sort((a, b) => (`${a.thread} ${a.entry}` < `${b.thread} ${b.entry}` ? -1 : 1)),
   });
 }
@@ -180,8 +204,11 @@ function content(m: Model) {
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
   const work = m.works.all().filter(([k]) => visible(k.split(" ")[1] ?? ""));
-  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work };
+  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work, breaks: breaks(m) };
 }
+
+/** Each day's breaks, as they read in its plan. */
+const breaks = (m: Model) => DAYS.map((d) => [d, m.plans.breaks.on(d).sort(byEntry)]);
 
 /** Each day's order and where its parts start; each habit's rhythm and standing, and what's closed. */
 function arranged(m: Model) {

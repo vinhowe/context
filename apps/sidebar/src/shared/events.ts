@@ -55,11 +55,10 @@ export interface EventData {
   /** On that day's plan. `limit`: minutes, a bounded bet (filled by time focused in the thread);
    *  `at`: "HH:MM"; `aim`: an entry saying what done means that day (an ordinary entry, usually
    *  filed in this one); `part`: the part of the day it's for ("morning", "afternoon",
-   *  "evening": where they start is `divide`'s); `app`: time for a limited app (the phone
-   *  unlocks it while the block lasts; the entry is the break's own, its why or else the app's
-   *  name, filed in the app's thread); `into`: minutes into the item before it in the day's order (a
-   *  break in the middle of a task: the phone shows the task in parts around it). Committing again
-   *  updates them. */
+   *  "evening": where they start is `divide`'s); `app`: from earlier logs, a break (now a fact
+   *  of its own: `break`), whose entry was the break's own, its why or else the app's name;
+   *  `into`: minutes into the item before it in the day's order (a break in the middle of a task:
+   *  the phone shows the task in parts around it). Committing again updates them. */
   commit: {
     entry: Id;
     day: string;
@@ -89,6 +88,30 @@ export interface EventData {
   /** Where the parts of the day start ("HH:MM"), and when it ends, from that day on, until another
    *  says otherwise: an earlier day keeps its own (arrange.ts). */
   divide: { from: string; morning: string; afternoon: string; evening: string; end: string };
+
+  // ---- breaks (breaks.ts): time for an app, a fact of its own, with no entry and no thread. In a
+  // day's order like a plan's item (`arrange` names it by its id), it stands for time in the plan.
+
+  /** A break, all of it: each says it whole, and the latest for its id stands. `id`: its own,
+   *  unique in the log; `app`: the app's name, as you call it (the phone unlocks the limited app
+   *  of that name, case aside, while it lasts; a name it doesn't limit is time all the same);
+   *  `minutes`: how long (at least 15: Screen Time can't time less); `at`: when it started
+   *  ("HH:MM"; until then it comes up in its order, when what's ahead of it is done); `into`:
+   *  minutes into the item before it in the order (a break in the middle of a task); `why`: a few
+   *  words, if said; `ended`: when it was ended early ("HH:MM"; otherwise it's over at `at` plus
+   *  its minutes). */
+  break: {
+    id: Id;
+    day: string;
+    app: string;
+    minutes: number;
+    at?: string;
+    into?: number;
+    why?: string;
+    ended?: string;
+  };
+  /** A break taken off its day (a `break` for it again puts it back). */
+  unbreak: { id: Id };
 
   // ---- working on the plan (work.ts, working.ts, docs/working-on-the-plan.md): a row started and
   // stopped, several at once, and what's left of it, said. `at` is "HH:MM" of that day. Each start

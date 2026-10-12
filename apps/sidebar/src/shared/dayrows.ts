@@ -44,11 +44,18 @@ export function minuteOn(iso: string, day: string): number {
   return t.getHours() * 60 + t.getMinutes();
 }
 
-/** A break: its app, called by the app's thread its why is filed in (else its own words). */
-export function breakOf(m: Model, e: Entry | undefined, app: string): Pick<DayRow, "app" | "title" | "why"> {
-  const thread = [...(e?.filings.keys() ?? [])].map((t) => m.get(t)).find((t) => t !== undefined);
-  const title = thread ? titleOf(thread) : e?.text ? titleOf(e) : app;
-  return { app, title, ...(e?.text && e.text !== title ? { why: e.text } : {}) };
+/** A break: its app, and its why. One from an earlier log (an entry) is called by the app's thread
+ *  its why is filed in (else its own words). */
+export function breakOf(
+  m: Model,
+  e: Entry | undefined,
+  app: string,
+  why?: string,
+): Pick<DayRow, "app" | "title" | "why"> {
+  if (!e) return { app, title: app, ...(why ? { why } : {}) };
+  const thread = [...e.filings.keys()].map((t) => m.get(t)).find((t) => t !== undefined);
+  const title = thread ? titleOf(thread) : e.text ? titleOf(e) : app;
+  return { app, title, ...(e.text && e.text !== title ? { why: e.text } : {}) };
 }
 
 /** When it's planned: a time, a part of the day. */
@@ -69,8 +76,14 @@ function rowOf(m: Model, item: DayItem, parts: readonly Part[], day: string): Da
   const e = m.get(item.entry);
   const r: DayRow = { id: item.entry, title: titleOf(e), length: item.limit ?? 0, ...timingOf(item, parts) };
   if (item.outcome === "done") Object.assign(r, doneOf(item, day));
-  if (item.app) Object.assign(r, breakOf(m, e, item.app));
+  if (item.app) Object.assign(r, breakOf(m, e, item.app, item.why));
   return Object.assign(r, workOf(m, item.entry, day, r.done));
+}
+
+/** A break that's started is over at its end, by itself. */
+function overOf(r: DayRow, now: number): DayRow {
+  if (r.app === undefined || r.done !== undefined || r.pin === undefined || r.pin + r.length > now) return r;
+  return { ...r, done: r.pin + r.length };
 }
 
 /** Worked on that day (working.ts): what's done stopped when it was done. */
@@ -130,7 +143,7 @@ export function dayRows(m: Model, day: string, now: number): { rows: DayRow[]; p
   const into = new Map<Id, number>();
   for (const item of planFor(m, day)) {
     if (item.outcome === "skipped") continue;
-    const r = rowOf(m, item, parts, day);
+    const r = overOf(rowOf(m, item, parts, day), now);
     if (item.into !== undefined) into.set(r.id, item.into);
     // Planned since it was arranged: where its time puts it, else at the end.
     if (!arranged.has(r.id) && r.pin !== undefined) rows.splice(indexForTime(rows, now, parts, r.pin), 0, r);

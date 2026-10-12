@@ -183,7 +183,7 @@ export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
 /** A break (time for an app) as a pause: called by its app, its why, where in its task. */
 function withPause(m: Model, i: DayItem, row: RowPlan): RowPlan {
   if (!i.app) return row;
-  const b = breakOf(m, m.get(i.entry), i.app);
+  const b = breakOf(m, m.get(i.entry), i.app, i.why);
   const pause = { name: b.title, ...(b.why ? { why: b.why } : {}) };
   return { ...row, pause: i.into !== undefined ? { ...pause, into: i.into } : pause };
 }
