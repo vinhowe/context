@@ -79,7 +79,7 @@ export function duration(m: number): string {
   const h = Math.floor(m / 60);
   const mm = m % 60;
   if (h === 0) return `${String(mm)}m`;
-  return mm > 0 ? `${String(h)}h${String(mm)}` : `${String(h)}h`;
+  return mm > 0 ? `${String(h)}h${String(mm).padStart(2, "0")}` : `${String(h)}h`; // "3h08", not "3h8"
 }
 
 /** T3: nothing starts before the day does; the day ends when evening does (only a check). */
