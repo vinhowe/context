@@ -2396,7 +2396,7 @@
   "i": 196,
   "label": "c again: 1h 15:00",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\n1h planned, 12h59 of the day left\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2404,32 +2404,32 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "ccb24aaef931"
+  "dom": "a757dcf018a9"
  },
  {
   "i": 197,
   "label": "c shows what's committed",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit 1h 15:00",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\n1h planned, 12h59 of the day left\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\n:\ncommit 1h 15:00",
   "focus": "div in cm",
   "input": "commit 1h 15:00",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "ecd0fdca6baf"
+  "dom": "1cc9c2d83cf1"
  },
  {
   "i": 198,
   "label": "Esc Esc",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\n1h planned, 12h59 of the day left\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nOn today's plan, 1h at 15:00, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "ccb24aaef931"
+  "dom": "a757dcf018a9"
  },
  {
   "i": 199,
@@ -2449,7 +2449,7 @@
   "i": 200,
   "label": "x again: not done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot done, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n0 of 1 done\nPlan\n1\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n6\nkid\nGroceries\nBrand new\nFresh\nPlan\n1h planned, 12h59 of the day left\nAfternoon\nJob apps\n15:00\n20m of 1h\n3\nnow\nSub one\n+2\nAlso\nGroceries\n1h\n5\nnow\nscreenshot\nBlog renamed\n40m\n6\nnow\nkid\n+2\nSuggested\nkid\nlately\n0\nnow\nEmpty\ngo in to write\nBrand new\nlately\n1\nnow\nFresh\nlately\n0\nnow\nRecipes\nlately\n2\nnow\nSub one\nlately\n0\nnow\n1 more active lately\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nx\nno thread\nNORMAL\nNot done, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2457,7 +2457,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "74f776e3d25c"
+  "dom": "97f6b3aee1b3"
  },
  {
   "i": 201,
@@ -2716,7 +2716,7 @@
   "i": 220,
   "label": "q: the plan row past its limit",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nLeft Recipes,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n1m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nLeft Recipes,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2724,49 +2724,49 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "54c1deb73684"
+  "dom": "293b89db39f8"
  },
  {
   "i": 221,
   "label": ":commit 25:00",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\n“25:00” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n1m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\n“25:00” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "74803d974726"
+  "dom": "44dd9b4a6951"
  },
  {
   "i": 222,
   "label": ":defer today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nPut it off to a day after today (dd: not today)\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n1m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nPut it off to a day after today (dd: not today)\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "9b8611be4819"
+  "dom": "95e5a0af9c73"
  },
  {
   "i": 223,
   "label": ":defer with no day",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nusage: :defer <day> [reason]\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 2 done\nFrom yesterday\n1\nPlan\n2\nAlso\n2\nSuggested\n6\nUnsorted\n2\nLog\n7\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n1m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nFresh\nlately\n0\n3m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nusage: :defer <day> [reason]\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "9026605695bf"
+  "dom": "7844c2941ba7"
  },
  {
   "i": 224,
   "label": "c with words: a limit and an aim",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first three sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first three sections\n\nFresh\nx\nno thread\nNORMAL\nOn today's plan, 45m: outline the first three sections, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n46m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first three sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first three sections\n\nFresh\nx\nno thread\nNORMAL\nOn today's plan, 45m: outline the first three sections, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -2774,26 +2774,26 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first three sections\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"<id5>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "1d6d5fd40d2a"
+  "dom": "d4e37babd232"
  },
  {
   "i": 225,
   "label": "c again: the aim prefilled",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first three sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first three sections\n\nFresh\nx\nno thread\n:\ncommit 45m outline the first three sections",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n46m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first three sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first three sections\n\nFresh\nx\nno thread\n:\ncommit 45m outline the first three sections",
   "focus": "div in cm",
   "input": "commit 45m outline the first three sections",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "40191e908774"
+  "dom": "56ad5348d67d"
  },
  {
   "i": 226,
   "label": "an edited aim",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first two sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\nx\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two sections, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n8\nRecipes\nkid\nBrand new\nJob apps\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n46m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n1\nnow\noutline the first two sections\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\nx\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two sections, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -2801,7 +2801,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two sections\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "2d8c8f654039"
+  "dom": "059963c15a72"
  },
  {
   "i": 227,
@@ -2835,7 +2835,7 @@
   "i": 229,
   "label": "q: the aim and what was written, on the plan row",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n9\nFresh\nRecipes\nkid\nBrand new\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nLeft Fresh,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n2\nSuggested\n5\nUnsorted\n2\nLog\n9\nFresh\nRecipes\nkid\nBrand new\nFrom yesterday\nGroceries\nyesterday\n5\n3m\neggs\n+1\nPlan\n46m planned, 12h57 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n2m\nscreenshot\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n3m\nkid\n+2\nJob apps\n20m\n4\n2m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n2m\nEmpty\ngo in to write\nBrand new\nlately\n1\n2m\nSub one\nlately\n0\n3m\nNewthing\nlately\n1\n3m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nLeft Fresh,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2843,7 +2843,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "ca06f939919b"
+  "dom": "c4ad2243a61b"
  },
  {
   "i": 230,
@@ -2863,7 +2863,7 @@
   "i": 231,
   "label": "q: Also, with its minutes",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n3\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nNewthing\n11m\n1\n11m\nnew entry #x\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nLeft Newthing,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n3\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nNewthing\n11m\n1\n11m\nnew entry #x\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nLeft Newthing,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -2871,25 +2871,25 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id0>\"}}]"
   ],
-  "dom": "098762d47ce8"
+  "dom": "9606799ed79a"
  },
  {
   "i": 232,
   "label": "dd on Also: that's time you spent",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n3\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nNewthing\n11m\n1\n11m\nnew entry #x\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nNot on the plan: that's time you spent\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n1 of 3 done\nFrom yesterday\n1\nPlan\n3\nAlso\n3\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nNewthing\n11m\n1\n11m\nnew entry #x\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nNot on the plan: that's time you spent\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id0>"
   ],
   "calls": [],
-  "dom": "67329e92a76f"
+  "dom": "f826b0895c58"
  },
  {
   "i": 233,
   "label": "x on Also: into the plan, done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 4 done\nFrom yesterday\n1\nPlan\n4\nAlso\n2\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 4 done\nFrom yesterday\n1\nPlan\n4\nAlso\n2\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nBlog renamed\n40m\n6\n14m\nkid\n+2\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n13m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id0>"
@@ -2897,25 +2897,25 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "3c789382ece0"
+  "dom": "2448d0ec8460"
  },
  {
   "i": 234,
   "label": "another device: yesterday's plan, unsettled",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 4 done\nFrom yesterday\n2\nPlan\n4\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nBlog renamed\nyesterday\n6\n14m\nline 1 of a long entry\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 4 done\nFrom yesterday\n2\nPlan\n4\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nBlog renamed\nyesterday\n6\n14m\nline 1 of a long entry\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id0>"
   ],
   "calls": [],
-  "dom": "106cfe214112"
+  "dom": "0ef6f6acf37d"
  },
  {
   "i": 235,
   "label": "c on it: on today's plan",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "blog"
@@ -2923,7 +2923,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"blog\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "7cc9123f21ce"
+  "dom": "986ca1764c96"
  },
  {
   "i": 236,
@@ -2953,13 +2953,13 @@
   "i": 238,
   "label": "] ]: back to today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n13m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "19783628f36e"
+  "dom": "8ce66906378d"
  },
  {
   "i": 239,
@@ -3005,13 +3005,13 @@
   "i": 242,
   "label": "q: out of the threads view, still tomorrow; q again: back to today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n4\nUnsorted\n2\nLog\n9\nNewthing\nFresh\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\n11m\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nSub one\nlately\n0\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "f63a9ff1aec1"
+  "dom": "060a26914735"
  },
  {
   "i": 243,
@@ -3044,7 +3044,7 @@
   "i": 245,
   "label": "> on a thread with no time today: waiting for later days",
   "scroll": "368",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\n09:00\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nUntil Fri, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\n09:00\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nUntil Fri, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id7>"
@@ -3053,7 +3053,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id2>\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "895dde104a1e"
+  "dom": "63c05cac9a36"
  },
  {
   "i": 246,
@@ -3071,58 +3071,58 @@
   "i": 247,
   "label": "q: back to today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "d017138b65ff"
+  "dom": "b516b3f1fd99"
  },
  {
   "i": 248,
   "label": "c on a planned row: the line, in insert mode",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two sections",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two sections",
   "focus": "div in cm",
   "input": "commit 45m outline the first two sections",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "ade025242a95"
+  "dom": "05afec64d503"
  },
  {
   "i": 249,
   "label": "Esc: normal mode, still open",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two sections\ns",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two sections\ns",
   "focus": "div in cm",
   "input": "commit 45m outline the first two sections",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "25cc0a59c83b"
+  "dom": "a8a1582a3a61"
  },
  {
   "i": 250,
   "label": "b cw: change a word of the aim",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two parts",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two sections\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two sections\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ncommit 45m outline the first two parts",
   "focus": "div in cm",
   "input": "commit 45m outline the first two parts",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "616e6be2a64e"
+  "dom": "b73663039e8a"
  },
  {
   "i": 251,
   "label": "Enter from insert: run",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two parts, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two parts, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -3130,13 +3130,13 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two parts\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "808c9ff12ce4"
+  "dom": "1754158e7426"
  },
  {
   "i": 252,
   "label": "c, Esc, Enter from normal: run as is",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two parts, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 45m: outline the first two parts, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -3144,26 +3144,26 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "808c9ff12ce4"
+  "dom": "1754158e7426"
  },
  {
   "i": 253,
   "label": "X on a plan row: the line on done",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ndone ",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n2\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\n:\ndone ",
   "focus": "div in cm",
   "input": "done ",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "dce00dab7fb5"
+  "dom": "5834420d1eb9"
  },
  {
   "i": 254,
   "label": "what happened: done, and it's what was written",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n3 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n10\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nFresh\n3\nnow\noutline the first two parts\ngot two sections, intro still weak\n+1\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\ngot two sections, intro still weak\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n10\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n1m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nFresh\n3\nnow\noutline the first two parts\ngot two sections, intro still weak\n+1\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\ngot two sections, intro still weak\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nDone, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -3171,13 +3171,13 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"got two sections, intro still weak\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id5>\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "1dc6b4a54c34"
+  "dom": "de1f3cb6cf9f"
  },
  {
   "i": 255,
   "label": "u: neither",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nUndid done\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n2 of 5 done\nFrom yesterday\n1\nPlan\n5\nAlso\n1\nSuggested\n3\nUnsorted\n2\nLog\n9\nFresh\nNewthing\nRecipes\nkid\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nEmpty\ngo in to write\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\nWrite an entry…\n\nno thread\nNORMAL\nUndid done\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -3185,7 +3185,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":null}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id11>\"}}]"
   ],
-  "dom": "dc78ea41aeba"
+  "dom": "c5d2844f22d8"
  },
  {
   "i": 256,
@@ -3206,7 +3206,7 @@
   "i": 257,
   "label": "q: on the plan, done, with what happened",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n10\nkid\nFresh\nNewthing\nRecipes\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\nWrite an entry…\n\nno thread\nNORMAL\nLeft kid,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n10\nkid\nFresh\nNewthing\nRecipes\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\nWrite an entry…\n\nno thread\nNORMAL\nLeft kid,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -3214,19 +3214,19 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "dfc2f0314df0"
+  "dom": "1efed0e935bc"
  },
  {
   "i": 258,
   "label": "/ at Today: the line, on everything",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n10\nkid\nFresh\nNewthing\nRecipes\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\nWrite an entry…\n\nno thread\n/\n\n",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n10\nkid\nFresh\nNewthing\nRecipes\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h46 of the day left\n\nwaiting on Sam\n\nJob apps\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n6\n14m\nkid\n+2\nAlso\nJob apps\n20m\n4\n13m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\nWrite an entry…\n\nno thread\n/\n\n",
   "focus": "div in cm",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "9aa052e4670f"
+  "dom": "6c312da93dd5"
  },
  {
   "i": 259,
@@ -3794,7 +3794,7 @@
   "i": 303,
   "label": "q: Pins due, after Suggested, longest due first",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Fresh,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Fresh,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -3802,26 +3802,26 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "c1b0d131a303"
+  "dom": "7c0fc4d0f008"
  },
  {
   "i": 304,
   "label": "P on a pin that's due: the line on pin 1w",
   "scroll": "103",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\n:\npin 1w",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n13m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\n:\npin 1w",
   "focus": "div in cm",
   "input": "pin 1w",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "be5665158981"
+  "dom": "eca132a34170"
  },
  {
   "i": 305,
   "label": "↵: renewed for a week, out of Pins due",
   "scroll": "578",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nPin renewed until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nPin renewed until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e8"
@@ -3829,13 +3829,13 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "966171b61a4c"
+  "dom": "bef86caddeb0"
  },
  {
   "i": 306,
   "label": "u: due again",
   "scroll": "578",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid renew pin\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk\n\nGroceries\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid renew pin\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e8"
@@ -3843,13 +3843,13 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "ff538dc0186b"
+  "dom": "a8972c2b63b8"
  },
  {
   "i": 307,
   "label": "a on a pin that's due: rewritten in place",
   "scroll": "578",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk, oat\n\nGroceries\nedited\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid renew pin\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nmilk, oat\n\nGroceries\nedited\ndue yesterday\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid renew pin\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e3"
@@ -3857,13 +3857,13 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e3\",\"text\":\"milk, oat\"}}]"
   ],
-  "dom": "f5a5c8d934e3"
+  "dom": "17648b2b3463"
  },
  {
   "i": 308,
   "label": "P ↵: renewed",
   "scroll": "578",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nPin renewed until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nPin renewed until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e8"
@@ -3871,13 +3871,13 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e3\",\"thread\":\"groc\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "8d0bec927734"
+  "dom": "f82d6b12a5b7"
  },
  {
   "i": 309,
   "label": "dd on a pin that's due: unpinned",
   "scroll": "510",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUnpinned, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUnpinned, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e8"
@@ -3885,13 +3885,13 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "db1b5cf928c7"
+  "dom": "f6d33e3f025c"
  },
  {
   "i": 310,
   "label": "u: due again",
   "scroll": "578",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e8"
@@ -3899,19 +3899,19 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "acca73d77ae1"
+  "dom": "72a75282c1f8"
  },
  {
   "i": 311,
   "label": "P at Today opens the line for an overall pin (Esc Esc: not now)",
   "scroll": "263",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nFresh\nBlog renamed\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "reci"
   ],
   "calls": [],
-  "dom": "fd89c17ce635"
+  "dom": "e40637744783"
  },
  {
   "i": 312,
@@ -4056,7 +4056,7 @@
   "i": 323,
   "label": "? opens with the search box",
   "scroll": "24,0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives (its thread, selected there)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ndd\non a pin in Pins due (Today) or in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to a thread this one is in\nF\nput this thread in another (↵ toggles)\nT\nfocus tracking on / off\nt\nrecord: I'm in this thread now\n:e name\ngo to or create\n:rename\n:open\nrename / mark as pursuit\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today (from another day too)\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nx\ndone that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives (its thread, selected there)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ndd\non a pin in Pins due (Today) or in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nwrite a new entry\nb\nedit thread notes\ns\ncapture into this thread\nf\nalso file into…\nm\nmove to another thread\ndd\nremove from thread\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
   "focus": "input \"Search keys…\"",
   "selected": [
    "groc"
@@ -4064,70 +4064,70 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "817104a4bbd3"
+  "dom": "11603390867c"
  },
  {
   "i": 324,
   "label": "typing narrows it: pin",
   "scroll": "24,0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives (its thread, selected there)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ndd\non a pin in Pins due (Today) or in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives (its thread, selected there)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ndd\non a pin in Pins due (Today) or in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "ea4d2abf4241"
+  "dom": "3b4295c31d04"
  },
  {
   "i": 325,
   "label": "every word must match: pin due",
   "scroll": "24,0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nPINS\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in g': unpin\nEsc to close",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nPINS\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ndd\non a pin in Pins due (Today) or in g': unpin\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin due",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "df3392d98bde"
+  "dom": "1a8e1d09d1a2"
  },
  {
   "i": 326,
   "label": "nothing matches",
   "scroll": "24,0",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nNo keys match “pin due zzz”\nEsc to close",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nHELP\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?\nNo keys match “pin due zzz”\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin due zzz",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "01f7b635348e"
+  "dom": "de7c28af0a39"
  },
  {
   "i": 327,
   "label": "Esc closes",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "bd32d48cbb2f"
+  "dom": "a923b7697936"
  },
  {
   "i": 328,
   "label": "? ? still toggles",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n12\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n8\nnow\nkeep the reader in mind\n+4\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "bd32d48cbb2f"
+  "dom": "a923b7697936"
  },
  {
   "i": 329,
@@ -4203,7 +4203,7 @@
   "i": 334,
   "label": "q to Today; P on a thread row: pin 1w",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nWrite an entry…\n\nno thread\n:\npin 1w",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nWrite an entry…\n\nno thread\n:\npin 1w",
   "focus": "div in cm",
   "input": "pin 1w",
   "selected": [
@@ -4212,13 +4212,13 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "62c2c61eb25d"
+  "dom": "acd148ae0428"
  },
  {
   "i": 335,
   "label": "↵: Recipes pinned overall",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nWrite an entry…\n\nno thread\nNORMAL\nPinned until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nWrite an entry…\n\nno thread\nNORMAL\nPinned until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "reci"
@@ -4226,25 +4226,25 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "54a2038d0f14"
+  "dom": "25915fe63eba"
  },
  {
   "i": 336,
   "label": "#pin at Today offers pinning overall",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nPin overall for 1w\nNew thread “pin”\nthe whole point of all this #pin\nno thread\n#\nthread or stance\nINSERT\nPinned until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n2\nPins due\n1\nLog\n14\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\nPin overall for 1w\nNew thread “pin”\nthe whole point of all this #pin\nno thread\n#\nthread or stance\nINSERT\nPinned until Oct 10, u to undo\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "reci"
   ],
   "calls": [],
-  "dom": "c40156314de0"
+  "dom": "9e37ab32720a"
  },
  {
   "i": 337,
   "label": "↵ then ⌘↵: a loose entry, pinned overall",
   "scroll": "864",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nthe whole point of all this\n\nuntil Oct 10\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\n09:15\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nthe whole point of all this\n\nuntil Oct 10\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\n09:15\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id17>"
@@ -4252,7 +4252,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id17>\",\"text\":\"the whole point of all this\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id17>\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "386d83d4fcc5"
+  "dom": "7bf2c1fd44a3"
  },
  {
   "i": 338,
@@ -4270,13 +4270,13 @@
   "i": 339,
   "label": "↵ on the loose one: Today, with it selected",
   "scroll": "608",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nthe whole point of all this\n\nuntil Oct 10\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nthe whole point of all this\n\nuntil Oct 10\n\nRecipes\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "725d59f10cc2"
+  "dom": "6ddbf87db63e"
  },
  {
   "i": 340,
@@ -4297,73 +4297,73 @@
   "i": 341,
   "label": "q back",
   "scroll": "85",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\nWrite an entry…\n\nno thread\nNORMAL\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "5f2ca992dc72"
+  "dom": "060934fdbc73"
  },
  {
   "i": 342,
   "label": "#pin picked at Today: the chip says pin overall 1w",
   "scroll": "85",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\n#\nthread or stance\npin overall 1w\nINSERT\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\n#\nthread or stance\npin overall 1w\nINSERT\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "94de0719c47b"
+  "dom": "23df6312fb98"
  },
  {
   "i": 343,
   "label": "its ×: not pinned after all",
   "scroll": "85",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nUndid unpin\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "ba917df199df"
+  "dom": "6a2bde1b9f04"
  },
  {
   "i": 344,
   "label": "clear and leave",
   "scroll": "85",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "bd194f67579e"
+  "dom": "a1d19bdddf66"
  },
  {
   "i": 345,
   "label": "Today's strip: the overall pins; gp to the first",
   "scroll": "4",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "reci"
   ],
   "calls": [],
-  "dom": "7f2082c795b2"
+  "dom": "3b0a9a923157"
  },
  {
   "i": 346,
   "label": "gp again: the next",
   "scroll": "85",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n15\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n5\n14m\neggs\n+1\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n09:15\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n\ncap rootless\n\n3\nBrand new\nedited\n\ndrafteditrootless entry\n\nwaiting on Sam\n\nJob apps\n\noutline the first two parts\n\nFresh\nedited\n\ndrafted section one\n\nFresh\n\nasked about the lease\n\nkid\n\nframing first\n\n2\nBlog renamed\n\nkeep the reader in mind\n\nBlog renamed\n\nproud of how this reads\n\nBlog renamed\n\nsteady now\n\n3\nBlog renamed\nedited\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nEsc\nto go back to your app\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id17>"
   ],
   "calls": [],
-  "dom": "bd194f67579e"
+  "dom": "a1d19bdddf66"
  },
  {
   "i": 347,
@@ -4457,7 +4457,7 @@
   "i": 354,
   "label": "q, and Groceries' fold at Today: the newest ten, 3 earlier",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\n14m\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nBlog renamed\nFresh\nkid\nNewthing\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\n14m\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\na thought \nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "groc"
@@ -4465,7 +4465,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "7b931d295878"
+  "dom": "3f8fae107f4b"
  },
  {
   "i": 355,
@@ -4541,13 +4541,13 @@
   "i": 360,
   "label": "q, gd on a thread in no other: says so",
   "scroll": "362",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nGroceries\nBlog renamed\nFresh\nkid\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nitem 1\n\nGroceries\n\nitem 2\n\nGroceries\na thought \nno thread\nNORMAL\nA thread of its own, in no other:\ngoes in\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nGroceries\nBlog renamed\nFresh\nkid\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\n14m\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\ncap loose note two, with a link\n\nedited\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue today\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nitem 1\n\nGroceries\n\nitem 2\n\nGroceries\na thought \nno thread\nNORMAL\nA thread of its own, in no other:\ngoes in\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id5>"
   ],
   "calls": [],
-  "dom": "d2a69c9c713e"
+  "dom": "8b94d6f777c9"
  },
  {
   "i": 361,
@@ -4856,13 +4856,13 @@
   "i": 385,
   "label": "' again: Today's sections",
   "scroll": "34",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nJob apps\nBlog renamed\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nYesterday 11:20\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\na thought \nno thread\nNORMAL\nFilter cleared\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n2\nUnsorted\n3\nPins due\n1\nLog\n23\nJob apps\nBlog renamed\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nYesterday 11:20\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n11m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nBrand new\nlately\n1\n14m\nUnsorted\n\nthe whole point of all this\n\npinned\n\ndrafteditrootless entry\n\na thought \nno thread\nNORMAL\nFilter cleared\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "reci"
   ],
   "calls": [],
-  "dom": "90a1d185bbd2"
+  "dom": "6cabf3216eaf"
  },
  {
   "i": 386,
@@ -5069,7 +5069,7 @@
   "i": 402,
   "label": "q; another device: threads from yesterday in Recent; from a month ago, By area; the summer's, quiet",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n6\nUnsorted\n3\nPins due\n1\nLog\n23\nBlog renamed\nJob apps\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\n08:41\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n12m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\npin\nlately\n0\nnow\nBrand new\nlately\n1\n15m\nCooking\nlately\n0\n22h\nLetters\nlately\n0\n22h\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n6\nUnsorted\n3\nPins due\n1\nLog\n23\nBlog renamed\nJob apps\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\n08:41\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n12m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\npin\nlately\n0\nnow\nBrand new\nlately\n1\n15m\nCooking\nlately\n0\n22h\nLetters\nlately\n0\n22h\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
@@ -5077,19 +5077,19 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "cc3732ac058a"
+  "dom": "ea0d0f90d97f"
  },
  {
   "i": 403,
   "label": "another device: a receipt written in Receipts; into Recent, naming Home and Work",
   "scroll": "24",
-  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n6\nUnsorted\n3\nPins due\n1\nLog\n24\nBlog renamed\nJob apps\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\n08:41\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n12m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\npin\nlately\n0\nnow\nBrand new\nlately\n1\n15m\nReceipts\nlately\n1\n25m\nCooking\nlately\n0\n22h\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Oct 3\n3 of 6 done\nFrom yesterday\n1\nPlan\n6\nAlso\n1\nSuggested\n6\nUnsorted\n3\nPins due\n1\nLog\n24\nBlog renamed\nJob apps\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nFrom yesterday\nGroceries\nyesterday\n13\nnow\neggs\n+1\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\n08:41\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nPlan\n46m planned, 12h45 of the day left\n\nwaiting on Sam\n\nJob apps\nNewthing\n1\n12m\nnew entry #x\nkid\n1\nnow\nasked about the lease\n\nasked about the lease\n\nMorning\nRecipes\n2 of 1m\n2\n14m\nscreenshot\npinned\nFresh\n45m\n3\nnow\noutline the first two parts\ndrafted section one\nBlog renamed\n10\nnow\nsteady now\n+6\nAlso\nJob apps\n20m\n4\nnow\nwaiting on Sam\n+3\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\npin\nlately\n0\nnow\nBrand new\nlately\n1\n15m\nReceipts\nlately\n1\n25m\nCooking\nlately\n0\n22h\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Blog renamed,\n-\nto go back\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "groc"
   ],
   "calls": [],
-  "dom": "86da445572b8"
+  "dom": "a44b208b9863"
  },
  {
   "i": 404,
@@ -6489,7 +6489,7 @@
  },
  {
   "i": 508,
-  "label": ":commit 14h on Write the report: past the end of the day, on a line of its own, in amber",
+  "label": ":commit 14h on Write the report: more planned than the day has left, so the Plan's heading says so, in amber",
   "scroll": "940",
   "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nA longer thought\n\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 14h, u to undo\n8 in no thread\nAX off\ndocked\n?",
   "focus": "div",
@@ -6501,5 +6501,19 @@
    "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088711960}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
   "dom": "ba57c68e3173"
+ },
+ {
+  "i": 509,
+  "label": "What's left of Morning run said elsewhere: 10m left (of 30m)",
+  "scroll": "964",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n3\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\n08:18\n\nLunch with Ana\n\nA longer thought\n\n08:18\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–now,\n08:17 1m, 08:16 1m, check on l 0s\n08:16, 1m\n08:17, 1m\ncheck on l\n08:18, 0s so far\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nOn today's plan, 14h, u to undo\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "report"
+  ],
+  "calls": [
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088712220}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "b820a8f86cd2"
  }
 ]

@@ -34,7 +34,19 @@ S(
   cmd("commit 30m afternoon"),
 );
 S(
-  ":commit 14h on Write the report: past the end of the day, on a line of its own, in amber",
+  ":commit 14h on Write the report: more planned than the day has left, so the Plan's heading says so, in amber",
   row("Write the report"),
   cmd("commit 14h"),
 );
+
+/** What's left of Morning run, said from another device (the phone, after a stop). */
+const estimated = js(`(() => {
+  const d = new Date(Date.now() - 4 * 3600e3);
+  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const at = new Date().toISOString();
+  window.__test.emit("store:events", [
+    { id: "dp7", type: "estimate", v: 1, at, actor: "you", device: "other", data: { entry: "run", day, left: 10, at: "00:00" } },
+  ]);
+})()`);
+
+S("What's left of Morning run said elsewhere: 10m left (of 30m)", estimated);

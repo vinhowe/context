@@ -1,10 +1,14 @@
 // The Plan at Today, in time: the day laid out as the phone lays it out ($shared/daytime.ts,
 // $shared/dayrows.ts), so the Plan shows what the phone's list does: each row's times, in time
-// order, what runs into what in amber, where the day moves into the afternoon or evening, and
-// where now is. Today and later days; a day gone by is a record and reads as one (plantext.ts).
+// order, what a time runs into in amber, where the day moves into the afternoon or evening, and
+// where now is; and the day as a budget ($shared/working.ts): what's planned against what's left
+// of the day, beside the Plan's heading, and above a time with more planned before it than there's
+// time for, in amber; what's running, and what's left of a row worked on. Today and later days; a
+// day gone by is a record and reads as one (plantext.ts).
 import type { DayItem } from "$shared/plan";
-import { clock, duration, laidOut, type DayRow, type Laid, type Part } from "$shared/daytime";
+import { budget, clock, duration, laidOut, type DayRow, type Laid, type Part } from "$shared/daytime";
 import { dayRows, minuteOn } from "$shared/dayrows";
+import { credits, isRunning, leftOf, type Budget } from "$shared/working";
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
@@ -14,13 +18,24 @@ export interface DayInTime {
   laid: Laid;
   parts: Part[];
   now: number;
+  budget: Budget;
+  /** What each row's been credited while it ran (working.ts). */
+  credit: ReadonlyMap<Id, number>;
 }
 
 /** The day laid out at the time it is (a later day: from its start). */
 export function dayInTime(m: Model, day: string, nowMs: number): DayInTime {
   const now = minuteOn(new Date(nowMs).toISOString(), day);
   const { rows, parts } = dayRows(m, day, now);
-  return { laid: laidOut(rows, now, parts), parts, now };
+  return { laid: laidOut(rows, now, parts), parts, now, budget: budget(rows, now, parts), credit: credits(rows, now) };
+}
+
+/** Beside the Plan's heading: "6h planned, 4h of the day left", amber when that's more. */
+export function budgetNote(t: DayInTime): Detail | undefined {
+  const { planned, left } = t.budget;
+  if (planned === 0) return undefined;
+  const day = left > 0 ? `${duration(left)} of the day left` : "none of the day left";
+  return { text: `${duration(planned)} planned, ${day}`, warn: planned > left };
 }
 
 /** The plan in the order on screen (time order); what's skipped, after. */
@@ -50,7 +65,7 @@ export function timesOf(entry: Id, t: DayInTime, fill?: Detail): Detail[] {
   const passed = rows.some((r) => t.laid.slots.get(r.id)?.status === "muted");
   return [
     ...whenOf(first),
-    ...lengthOf(rows, fill),
+    ...lengthOf(rows, t, fill),
     ...(passed ? [{ text: "passed", title: "its time passed, not done" }] : []),
   ];
 }
@@ -70,12 +85,40 @@ function whenOf(r: DayRow): Detail[] {
   return out;
 }
 
-/** How long (all its parts), or how far a limit has filled; nothing once it's done. */
-function lengthOf(rows: readonly DayRow[], fill: Detail | undefined): Detail[] {
+/** How long (all its parts), or how far a limit has filled; worked on, what's left of it, and
+ *  whether it's running; nothing once it's done. */
+function lengthOf(rows: readonly DayRow[], t: DayInTime, fill: Detail | undefined): Detail[] {
+  const first = rows[0];
   const length = rows.reduce((n, r) => n + r.length, 0);
-  if (rows[0]?.done !== undefined) return [];
+  if (!first || first.done !== undefined) return [];
+  if (first.ran || first.estimate) return workOf(first, length, t);
   if (fill) return [fill];
   return length > 0 ? [{ text: duration(length) }] : [];
+}
+
+/** "running", "1h left (of 4h)", "20m over (of 4h)": what's left is said or run, never just
+ *  measured (working.ts). */
+function workOf(r: DayRow, length: number, t: DayInTime): Detail[] {
+  const left = leftOf(r, t.credit);
+  const ran = t.credit.get(r.id) ?? 0;
+  const said = r.estimate?.left ?? length;
+  const of = length > 0 ? ` (of ${duration(length)})` : "";
+  const over = Math.round(ran - said);
+  const text = over > 0 ? `${duration(over)} over${of}` : `${left > 0 ? duration(left) : "nothing"} left${of}`;
+  return [...(isRunning(r, t.now) ? [{ text: "running" }] : []), { text, warn: over > 0 }];
+}
+
+/** Above a time still ahead with more planned before it than there's time for (W5), in amber:
+ *  "Before Lunch: 3h planned, 1h until 12:00". */
+function overOf(t: DayInTime): Map<Id, string> {
+  const out = new Map<Id, string>();
+  for (const b of t.budget.over) {
+    const r = t.laid.order.find((x) => x.id === b.id);
+    if (r?.pin === undefined) continue;
+    const until = `${duration(b.until)} until ${clock(r.pin)}`;
+    out.set(r.partOf ?? r.id, `Before ${r.title}: ${duration(b.planned)} planned, ${until}`);
+  }
+  return out;
 }
 
 /** What goes above each row: where the day moves into another part (what's left only), and the
@@ -97,18 +140,21 @@ function aboveOf(t: DayInTime): Map<Id, { part?: string; now?: boolean }> {
 }
 
 /** The Plan's marks added to Today's (outline.ts buildRootLayout): before a row, a heading where the
- *  day moves into another part, then the line where now is. */
+ *  day moves into another part, then the line where now is, then too much before its time. */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;
   const above = aboveOf(t);
+  const over = overOf(t);
   const before = new Map(layout.before);
   rows.forEach((r, i) => {
-    const a = isRow(r) && r.depth === 0 && r.section === "plan" ? above.get(r.entry.id) : undefined;
-    if (!a || !isRow(r)) return;
+    if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;
+    const a = above.get(r.entry.id) ?? {};
+    const too = over.get(r.entry.id);
     const marks: RootMark[] = [];
     if (a.part) marks.push({ key: `part:${r.entry.id}`, part: a.part });
     if (a.now) marks.push({ key: "now", now: true });
-    before.set(i, [...(before.get(i) ?? []), ...marks]);
+    if (too) marks.push({ key: `over:${r.entry.id}`, over: too });
+    if (marks.length) before.set(i, [...(before.get(i) ?? []), ...marks]);
   });
   return { ...layout, before };
 }

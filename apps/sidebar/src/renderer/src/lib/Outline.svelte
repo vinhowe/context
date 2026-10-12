@@ -8,16 +8,7 @@
   import { compose } from "./compose.svelte";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import {
-    arrivalKey,
-    isDaySection,
-    isPinSection,
-    isRow,
-    openAndEmpty,
-    type Line,
-    type RootMark,
-    type Row,
-  } from "./outline";
+  import { arrivalKey, isDaySection, isPinSection, isRow, openAndEmpty, type Line, type Row } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
   import { keepShown, outline, setOpen, showFewer, showMore } from "./selection.svelte";
@@ -33,11 +24,12 @@
   import FocusMark from "./FocusMark.svelte";
   import TaskFold from "./TaskFold.svelte";
   import SectionHeading from "./SectionHeading.svelte";
+  import RootMarkLine from "./RootMarkLine.svelte";
   import MoreRow from "./MoreRow.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import Keys from "./Keys.svelte";
-  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import { budgetNote } from "./dayplan";
 
   // Follow the tail: switching threads selects the newest row (arriving at Today, or at another
   // day, the first row that asks for something, if any; in the pins view, the first row), and a
@@ -107,27 +99,6 @@
 
 <!-- A heading is closer to the top of the log than to rows above it. (In a long log each row
      sits in its own box, so the first heading is said, not found with first:.) -->
-{#snippet rootMark(m: RootMark)}
-  {#if "empty" in m}
-    <div class="flex items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
-      Nothing planned yet: <Keys keys="c" class="h-3.5" /> on a row puts it on {view.kind === "today"
-        ? "today's"
-        : "this day's"} plan
-    </div>
-  {:else if "part" in m}
-    <div class="px-1.5 pt-1 text-[0.625rem] text-muted-foreground/70">{m.part[0]?.toUpperCase()}{m.part.slice(1)}</div>
-  {:else if "now" in m}
-    <div class="mx-1.5 my-px flex items-center gap-1" title="Now">
-      <div class="size-1.5 rounded-full bg-red-500/80"></div>
-      <div class="h-px flex-1 bg-red-500/50"></div>
-    </div>
-  {:else}
-    <div class="flex items-center gap-1.5 px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
-      <CalendarClock class="size-3 shrink-0" />{m.waiting} waiting for later days
-    </div>
-  {/if}
-{/snippet}
-
 {#snippet entryEditor()}
   {#if ui.editing?.kind === "entry"}
     <Editor
@@ -152,7 +123,7 @@
     <FocusMark mark={m} now={ui.now} />
   {/each}
   {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
-    {@render rootMark(m)}
+    <RootMarkLine mark={m} />
   {/each}
   {#if isRow(line)}
     {@render entryRow(line, i)}
@@ -161,6 +132,7 @@
       <SectionHeading
         heading={line.heading}
         folded={line.folded}
+        note={line.heading === "plan" && view.day.time ? budgetNote(view.day.time) : undefined}
         selected={line.key === outline.selLine?.key}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
         top={i === 0}
@@ -318,6 +290,6 @@
     <FocusMark mark={m} now={ui.now} />
   {/each}
   {#each outline.rootLayout.after as m (m.key)}
-    {@render rootMark(m)}
+    <RootMarkLine mark={m} />
   {/each}
 </main>
