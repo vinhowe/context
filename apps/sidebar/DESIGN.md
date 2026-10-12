@@ -530,12 +530,15 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   stance, task names), and keeps every fact whole, the ones it doesn't know too.
 - **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
   day's menu, with "Dev" beside the day's name (and the threads') while it's dev.
-- **Two places, the day and the threads,** switched at the bottom, where the thumb is, beside undo
-  and the +. The day is planning it, in order and in time (the timeline or the list, the drawer
-  of what's for today); its name, menu and how far through it is sit at the top. The threads are
-  this sidebar's inbox and threads view for a thumb (`Sorting/ThreadsScreen.swift`): Unsorted
-  first (the same list as Today's Unsorted here, less what's on the day), then the threads most
-  recently active. The switch says how many captures wait in Unsorted.
+- **Two places, the day and the threads,** as tabs in iOS's glass tab bar, where the thumb is, with
+  the + (capture) set apart at its end, where iOS sets search apart; undo is a glass button at the
+  top of each (held, redo), and what's running rides above the bar while it runs, as Music shows
+  what's playing (Stop, Done; a tap goes into it). The day is planning it, in order and in time
+  (the timeline or the list, the drawer of what's for today); its name, menu and budget sit at the
+  top. The threads are this sidebar's inbox and threads view for a thumb
+  (`Sorting/ThreadsScreen.swift`): Unsorted first (the same list as Today's Unsorted here, less
+  what's on the day), then the threads most recently active. The tab's badge says how many
+  captures wait in Unsorted.
 - **Capture, finished when it's sent.** The + captures a thought: words, photos and sketches (white
   on black, five colours) together in one entry, sent as it is by one big button (or Return, or
   the sketch pad's own), with nothing to choose. It's an entry in no thread, so it waits in
@@ -571,9 +574,16 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   Done, which reach the app's planner in its own process. The day's end takes what's still
   running as stopped when its evening ended (W8); the day in review shows it, to say when it
   really stopped (`StillRunning.swift`), and the Live Activity goes stale at 4am.
-- **Next:** a thread on the phone (its pins, what was written in it, a box to write in, planning
-  it), Recent and By area as the threads view has them, finding a thread or anything written,
-  Pins due; then voice (hold the +; Whisper on neutron).
+- **A thread, opened** (`Sorting/ThreadScreen.swift`), from Recent, a thread it's in or inside it,
+  or a selected block on the day (its corner's arrow: what it's for, and why): where it's filed;
+  how it stands today ("Running, 1h left (of 4h)", "On today's plan", "Put off until Friday",
+  "Finished") and what to do with it (Today, Start or Stop, Pin overall, Later: tomorrow, the
+  weekend, next week; Finish or Open again, for a pursuit); its pins; the threads in it; then
+  what was written in it, day by day, oldest first, the latest by a box at the bottom for words,
+  photos and sketches, an entry filed there. Touch and hold something written to pin it there,
+  write it out or drop it. Each is one step to undo, as facts the sidebar reads.
+- **Next:** Recent and By area as the threads view has them, finding a thread or anything
+  written, Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
 
