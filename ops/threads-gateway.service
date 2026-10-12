@@ -1,0 +1,14 @@
+[Unit]
+Description=threads gateway: the Claude Code thread hook's way in to the hub (127.0.0.1:9432, Funnel on 443)
+After=network-online.target note-hub.service
+
+[Service]
+WorkingDirectory=/home/user/dev/note-agent/apps/sidebar
+Environment=PATH=/home/user/.local/share/pnpm:/home/user/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=GATEWAY_URL=https://neutron.tailnet.ts.net
+ExecStart=/usr/bin/env node --import ./src/report/resolve.ts src/gateway/main.ts
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

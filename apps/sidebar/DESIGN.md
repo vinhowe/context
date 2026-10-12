@@ -434,6 +434,21 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   hub's log of its own, and switching (`:dev`, `:prod`; the phone's day menu) changes which world
   you're in: nothing moves between them. Never hidden: the mode line says "dev", the phone shows
   a Dev chip. The choice is each device's, not a fact (it decides which log facts go in).
+- **Claude Code, from any machine** (`src/gateway/`): a hook (`client/hook.ts`, a
+  UserPromptSubmit hook in `~/.claude/settings.json`) holds back a session's messages until it's
+  in a thread, and then says each one is time there: a `focus` from device `claude-<machine>`,
+  only when you weren't already in it. A message starting `#name` goes to a thread (found as the
+  finder finds one but stricter, each word's start, `#"two words"` for a whole title; a name that
+  finds nothing makes one, opened), `#parent/name` inside another, `#/name` inside the session's
+  own; on its own, nothing else is sent. Scripts (`claude -p`, the SDK) and what the app sends by
+  itself (a background task's news) are left alone; `CLAUDE_THREAD=off` turns it off. It talks to
+  the **threads gateway** on neutron (127.0.0.1:9432, `ops/threads-gateway.service`), the one part
+  of the system on the open internet (Tailscale Funnel), so it does only that: with a machine's
+  token (`pnpm gateway token <machine>`, kept only as a hash; `revoke` takes it back) it finds or
+  makes a thread and focuses it, and answers with titles and ids, never anything written. A leaked
+  token shows thread names and can add focuses and threads; the hub itself stays on the tailnet,
+  and the hook's machines never hold the log. Offline, a focus is kept with its time and sent
+  later. Installed with `curl -fsSL <gateway>/install.sh | sh` (Node 22.6+).
 - **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
   log is started again, as the sandbox is on purpose (empty, or as a copy of prod): a device on
   dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never
@@ -685,6 +700,9 @@ apps/sidebar/
                           what's hidden where; how it looks (as the rows do)
   src/report/             `pnpm usage` on neutron: the usage report (Node runs it from the source)
   tests/perf/             `pnpm test:perf`: generated year-long logs, timed in Node and headless Chrome
+  src/gateway/            the threads gateway (find.ts, go.ts: names to threads, as facts; log.ts:
+                          its copy of the hub's log; server.ts, tokens.ts) and client/, the
+                          Claude Code hook it serves (standalone files Node runs as TypeScript)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user units on neutron (note-hub-dev.service: the sandbox)

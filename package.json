@@ -20,7 +20,8 @@
     "knip": "knip --no-progress",
     "test": "pnpm -r test",
     "test:behavior": "pnpm --filter @note-agent/sidebar test:behavior",
-    "usage": "pnpm -s --filter @note-agent/sidebar usage"
+    "usage": "pnpm -s --filter @note-agent/sidebar usage",
+    "gateway": "pnpm -s --filter @note-agent/sidebar gateway"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

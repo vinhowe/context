@@ -23,8 +23,9 @@ const config: KnipConfig = {
       entry: ["src/mcp-bridge.ts", "src/scheduler/smoke.ts"],
     },
     "apps/sidebar": {
-      // The long-log check, run by path (tests/perf/check.ts says how).
-      entry: ["tests/perf/check.ts"],
+      // The long-log check, run by path (tests/perf/check.ts says how); the hook the threads
+      // gateway serves, run on other machines from the files themselves.
+      entry: ["tests/perf/check.ts", "src/gateway/client/{hook,setup}.ts"],
     },
     "packages/widget-host": {
       // The widget host finds vault apps (apps/*/view.svelte) itself, and inlines base.css.
