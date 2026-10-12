@@ -1,7 +1,7 @@
 // The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
 // part of the day; then time for an app, said here (:break), moved and taken off. Last, each
-// thread's own draft in the entry box.
+// thread's own draft in the entry box, and the sidebar following the task.
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
@@ -111,3 +111,40 @@ S("Space, Groceries: the box is empty there, Today's draft put aside", k("Space"
 S("A draft in Groceries", toBox, t("oat milk"), toOutline);
 S("q: Today's draft is back", k("q"));
 S("Groceries again: its own draft is back", k("Space"), t("groceries"), k("Enter"));
+
+const away = js(`window.dispatchEvent(new Event("blur"))`);
+const back = js(`window.dispatchEvent(new Event("focus"))`);
+
+S(
+  "Away from the sidebar, F13: a new task, unnamed, so the sidebar goes to Today; the box makes its thread",
+  toOutline,
+  away,
+  emit("pedal", "new"),
+  { clock: 600 },
+);
+S(
+  "Writing there, ⌘↵: the task is named by its first words, its thread made with the entry in it, and the sidebar goes in",
+  toBox,
+  k("Meta+a"),
+  t("sketch the onboarding flow, rough"),
+  k("Meta+Enter"),
+);
+S(
+  "F16, Recipes (never yet a task): a task in it, and the sidebar goes there",
+  away,
+  emit("box:answer", { kind: "pick", task: "reci" }),
+);
+S(
+  "In Groceries instead: the task's thread, Recipes, offered under the box",
+  toOutline,
+  k("Space"),
+  t("groceries"),
+  k("Enter"),
+);
+S("A click on it: also into Recipes", { click: 'button[title="Also into the task\'s thread"]' });
+S(
+  "Using the sidebar, F16, Home: the task changes, the sidebar waits",
+  back,
+  emit("box:answer", { kind: "pick", task: "home" }),
+);
+S("Leaving it: it catches up, into Home", away);

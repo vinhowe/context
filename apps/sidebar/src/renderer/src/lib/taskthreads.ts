@@ -23,16 +23,17 @@ export function threadOf(m: Model, t: Task): Entry | undefined {
   return e && !e.deleted && isThread(e) ? e : undefined;
 }
 
-/** The facts that name `task` `name`: the thread called that, or a new one. */
-export function naming(m: Model, task: Id, name: string): Draft[] {
+/** The facts that name `task` `name`, and its thread: the one called that, or a new one. */
+export function naming(m: Model, task: Id, name: string): { thread: Id; drafts: Draft[] } {
   const there = threadNamed(m, name);
-  if (there) return [{ type: "name", data: { task, entry: there.id } }];
+  if (there) return { thread: there.id, drafts: [{ type: "name", data: { task, entry: there.id } }] };
   const entry = newId();
-  return [
+  const drafts: Draft[] = [
     { type: "create", data: { entry, text: name } },
     { type: "open", data: { entry } },
     { type: "name", data: { task, entry } },
   ];
+  return { thread: entry, drafts };
 }
 
 /** Going back to a task named before names were threads: the facts that make its name one. */

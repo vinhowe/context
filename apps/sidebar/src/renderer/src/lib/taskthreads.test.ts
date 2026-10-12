@@ -24,10 +24,10 @@ describe("a named task is a thread", () => {
     const m = new Model();
     thread(m, "blog", "Blog post");
     const a = task(m);
-    apply(m, ...naming(m, a, "blog POST"));
+    apply(m, ...naming(m, a, "blog POST").drafts);
     expect(threadOf(m, m.tasks.get(a) ?? fail())?.id).toBe("blog");
     const b = task(m);
-    apply(m, ...naming(m, b, "printer"));
+    apply(m, ...naming(m, b, "printer").drafts);
     const made = threadOf(m, m.tasks.get(b) ?? fail());
     expect(made?.text).toBe("printer");
     expect(made && isThread(made)).toBe(true);
@@ -38,7 +38,7 @@ describe("a named task is a thread", () => {
     thread(m, "old", "printer");
     apply(m, { type: "resolve", data: { entry: "old", outcome: "done" } });
     const a = task(m);
-    apply(m, ...naming(m, a, "printer"));
+    apply(m, ...naming(m, a, "printer").drafts);
     expect(threadOf(m, m.tasks.get(a) ?? fail())?.id).not.toBe("old");
   });
 

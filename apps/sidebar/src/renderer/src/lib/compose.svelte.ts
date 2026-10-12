@@ -3,8 +3,11 @@
 // claim you make; nothing is added or dropped for you. Writing at a stance into a thread, the
 // stance preview shows what the other self said there. Each place (a thread, or no thread) has
 // a draft of its own: going to another thread puts this one aside, and coming back brings it
-// back (drafts.ts).
-import { titleOf, type Id, type Stance } from "$shared/model";
+// back (drafts.ts). With a task current and no thread on screen, an entry goes into the task's
+// thread; an unnamed task's first entry names it by its first words, and makes its thread
+// (taskthreads.ts). In another thread, the task's thread is offered.
+import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
+import type { EditorView } from "@codemirror/view";
 import { parseTerm } from "$shared/when";
 import * as act from "./actions";
 import { boxOf, keepBoxText, type ComposeDraft } from "./drafts";
@@ -16,6 +19,8 @@ import { track } from "./track";
 import { flash, ui } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
+import { naming, threadOf } from "./taskthreads";
+import { firstWords } from "./threadname";
 
 /** The place of the entry box's draft in no thread (at Today, or another day). */
 const NOWHERE = "none";
@@ -30,13 +35,33 @@ class Compose {
   pin = $state<string | null>(null);
   /** Whose draft the box holds: a thread's id, or NOWHERE. */
   place = NOWHERE;
+  /** Not into the current task's thread this time (its chip taken off). */
+  offTask = $state(false);
+  /** The current task: its thread, or null while it's unnamed (none: no task). */
+  task = $derived.by((): { thread: Id | null } | undefined => {
+    track(store.rev);
+    const t = store.model.tasks.current;
+    return t ? { thread: threadOf(store.model, t)?.id ?? null } : undefined;
+  });
+  /** The task's thread, where an entry goes when no thread is on screen. */
+  private taskThread = $derived(!view.current && !this.offTask ? (this.task?.thread ?? null) : null);
   dests = $derived.by(() => {
     const c = view.current;
-    return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;
+    if (c) return [c.id, ...this.extra.filter((d) => d !== c.id)];
+    const t = this.taskThread;
+    return t ? [t, ...this.extra.filter((d) => d !== t)] : this.extra;
+  });
+  /** An unnamed task, no thread on screen: what's sent names it, by its first words. */
+  naming = $derived(!view.current && !this.offTask && this.task?.thread === null);
+  /** In another thread: the task's, offered (a click adds it). */
+  offer = $derived.by(() => {
+    const t = this.task?.thread;
+    return t && view.current && t !== view.current.id && !this.extra.includes(t) ? t : null;
   });
   chips = $derived.by(() => {
     track(store.rev);
-    return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: this.extra.includes(id) }));
+    const off = (id: Id): boolean => this.extra.includes(id) || id === this.taskThread;
+    return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: off(id) }));
   });
   /** The stance preview's thread (the one written into) and the stances it shows from there. */
   other = $derived.by(() => {
@@ -78,6 +103,7 @@ export function addDest(id: Id): void {
 }
 
 export function removeDest(id: Id): void {
+  if (id === compose.task?.thread && !view.current) compose.offTask = true;
   compose.extra = compose.extra.filter((d) => d !== id);
 }
 
@@ -99,6 +125,28 @@ function pinToMake(): { until: string | null } | undefined {
   return term && !("error" in term) ? term : undefined;
 }
 
+/** The current task, unnamed, named by an entry's first words: the facts, and its thread. */
+function namedBy(text: string): ReturnType<typeof naming> | undefined {
+  const task = store.model.tasks.current;
+  const name = firstWords(text.split("\n")[0] ?? "") || text.slice(0, 40).trim();
+  return task && name ? naming(store.model, task.id, name) : undefined;
+}
+
+/** Where an entry of `text` goes, and the facts that come first (an unnamed task's thread). */
+function whereTo(text: string): { to: Id[]; before: Draft[] } {
+  const named = compose.naming ? namedBy(text) : undefined;
+  return { to: [...(named ? [named.thread] : []), ...$state.snapshot(compose.dests)], before: named?.drafts ?? [] };
+}
+
+/** Sent: the box empty, its choices gone. */
+function cleared(editor: EditorView): void {
+  setDoc(editor, "");
+  compose.stance = null;
+  compose.pin = null;
+  compose.extra = [];
+  compose.offTask = false;
+}
+
 /** ⌘↵ or :w in the entry box: a new entry, filed into each destination (and pinned, with #pin). */
 export async function submitComposer(): Promise<void> {
   const editor = ui.composer;
@@ -106,14 +154,11 @@ export async function submitComposer(): Promise<void> {
   const text = editor.state.doc.toString().trim();
   if (!text) return;
   used("write.send");
-  const to = $state.snapshot(compose.dests);
+  const { to, before } = whereTo(text);
   const pin = pinToMake();
   const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: !!pin };
   const hidden = hiddenHere(seen, to.length > 0);
-  await act.addEntry(text, to, compose.stance, pin);
-  setDoc(editor, "");
-  compose.stance = null;
-  compose.pin = null;
-  compose.extra = [];
+  await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), before });
+  cleared(editor);
   flash([addedTo(to), ...(pin ? ["pinned"] : []), ...(hidden ? ["hidden by the filter"] : [])].join(", "));
 }

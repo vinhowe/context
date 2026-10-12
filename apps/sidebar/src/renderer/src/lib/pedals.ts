@@ -105,7 +105,8 @@ async function newNamedTask(text: string): Promise<void> {
   flash(`New task: ${text}`);
 }
 
-const nameTask = (task: string, text: string): Promise<string[]> => store.append(naming(store.model, task, text));
+const nameTask = (task: string, text: string): Promise<string[]> =>
+  store.append(naming(store.model, task, text).drafts);
 
 /** A thread picked that's never been a task: the task just begun is named by it, or (from the
  *  picker) a task begins in it. */

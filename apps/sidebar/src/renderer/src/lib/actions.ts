@@ -34,15 +34,19 @@ export function focusThread(thread: Id): Promise<string[]> {
 }
 
 /** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),
- *  and a pin (#pin) in the first (the thread you're in), in the same batch. */
+ *  and a pin (#pin) in the first (the thread you're in), in the same batch, after `before` (a
+ *  thread it's the first thing in: one undo). */
 export async function addEntry(
   text: string,
   dests: Id[],
-  stance: Stance | null,
-  pin?: { until: string | null },
+  {
+    stance = null,
+    pin,
+    before = [],
+  }: { stance?: Stance | null; pin?: { until: string | null }; before?: Draft[] } = {},
 ): Promise<Id> {
   const entry = newId();
-  const drafts: Draft[] = [{ type: "create", data: { entry, text } }];
+  const drafts: Draft[] = [...before, { type: "create", data: { entry, text } }];
   for (const thread of dests) drafts.push({ type: "file", data: { entry, thread } });
   if (stance) drafts.push({ type: "feel", data: { entry, stance } });
   if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall

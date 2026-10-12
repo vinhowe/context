@@ -25,7 +25,7 @@ export async function writeComposer(): Promise<void> {
   const editor = ui.composer;
   if (!editor) return;
   const text = editor.state.doc.toString();
-  const id = await act.addEntry(text, [...compose.dests], compose.stance);
+  const id = await act.addEntry(text, [...compose.dests], { stance: compose.stance });
   setDoc(editor, "");
   compose.stance = null;
   compose.extra = [];

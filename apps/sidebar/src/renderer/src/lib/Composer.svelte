@@ -10,7 +10,16 @@
   import { onListItem } from "./listindent";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
-  import { choicesOf, compose, openBox, placeOf, removeDest, submitComposer, switchBox } from "./compose.svelte";
+  import {
+    addDest,
+    choicesOf,
+    compose,
+    openBox,
+    placeOf,
+    removeDest,
+    submitComposer,
+    switchBox,
+  } from "./compose.svelte";
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
   import { stanceLine } from "./filter";
   import { setFilter } from "./filters.svelte";
@@ -28,6 +37,7 @@
   import StancePreview from "./StancePreview.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import X from "@lucide/svelte/icons/x";
+  import Plus from "@lucide/svelte/icons/plus";
 
   let el: HTMLDivElement;
 
@@ -134,6 +144,13 @@
   <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
     <ArrowRight class="size-3 text-muted-foreground/70" />
+    {#if compose.naming}
+      <span
+        class="truncate rounded-sm bg-secondary px-1 text-primary"
+        title="The task has no name yet: what you send names it by its first words, and starts its thread"
+        >a new thread for this task</span
+      >
+    {/if}
     {#each compose.chips as d, i (d.id)}
       {#if d.extra}
         <button
@@ -151,8 +168,19 @@
         >
       {/if}
     {:else}
-      <span class="italic">no thread</span>
+      {#if !compose.naming}<span class="italic">no thread</span>{/if}
     {/each}
+    {#if compose.offer}
+      {@const offer = compose.offer}
+      <button
+        class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm py-px pr-1 pl-0.5 text-muted-foreground/80 hover:bg-muted hover:text-foreground"
+        title="Also into the task's thread"
+        use:tally={"write.task-thread"}
+        onclick={() => addDest(offer)}
+        ><Plus class="size-3 shrink-0 opacity-70" /><span class="truncate">{titleOf(store.model.get(offer))}</span
+        ></button
+      >
+    {/if}
     {#if ui.composerFocused}
       <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
         ><Keys keys="#" class="h-3.5" />thread or stance</span
