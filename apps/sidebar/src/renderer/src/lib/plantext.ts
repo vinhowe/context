@@ -44,6 +44,9 @@ export interface RowPlan {
   wrote?: { title: string; more: number };
   /** What it runs into (in time, dayplan.ts), each a line of its own, in amber. */
   clashes?: string[];
+  /** Time for an app (a break): a pause, not work, drawn as one slim line (BreakLine.svelte):
+   *  called by its app, its why if it has one, and how far into its task. */
+  pause?: { name: string; why?: string; into?: number };
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */

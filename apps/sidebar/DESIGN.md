@@ -233,7 +233,9 @@ The original brief asked for:
   {from, morning, afternoon, evening, end}` says where the parts of the day start, from that day
   on, so a change never moves an earlier day. A commit can say its `part` of the day, and `app`
   for time for a limited app (a break: its own entry, its why or the app's name, filed in the
-  app's thread); `into` puts a break that many minutes into the task before it (the task shows in
+  app's thread; in the Plan it's drawn as a pause, one slim line: the app, its why, how long,
+  indented under its task with how far in when it's inside one, no circle, stance or chip:
+  `BreakLine.svelte`); `into` puts a break that many minutes into the task before it (the task shows in
   parts around it, worked out, never stored). `mark`'s `at` is when it was done and `early` that
   it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
   off). `c` here keeps what its line can't say (part, app, into).

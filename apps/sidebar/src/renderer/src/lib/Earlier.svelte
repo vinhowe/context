@@ -1,0 +1,20 @@
+<script lang="ts">
+  // Under an open fold that shows only its newest entries: how many earlier ones it leaves out, and
+  // ↵ to go in and see them all.
+  import type { Row } from "./outline";
+  import { tally } from "./tally";
+  import { switchTo } from "./view.svelte";
+  import Keys from "./Keys.svelte";
+
+  const { row }: { row: Row } = $props();
+</script>
+
+<div class="flex px-1.5 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+  <button
+    class="flex items-center gap-1 hover:text-foreground"
+    style:padding-left="{(row.depth + 1) * 12}px"
+    title="Go in to see them all"
+    use:tally={"fold.earlier"}
+    onclick={() => switchTo(row.entry.id)}>{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
+  >
+</div>

@@ -64,6 +64,7 @@ const aBreak = js(`(() => {
 })()`);
 
 S("Time for an app planned on the phone: no circle, and not counted among what's to get done", aBreak);
+S("gg: in the Plan, the break is one slim line, called by its app, with how long", k("g", "g"));
 S("x on it: it's the phone's, nothing to do or plan, and says so", row("Instagram"), k("x"));
 
 S("r on Morning run: running, in the strip under the header, until when it would end", row("Morning run"), k("r"));

@@ -45,7 +45,7 @@ export function minuteOn(iso: string, day: string): number {
 }
 
 /** A break: its app, called by the app's thread its why is filed in (else its own words). */
-function breakOf(m: Model, e: Entry | undefined, app: string): Pick<DayRow, "app" | "title" | "why"> {
+export function breakOf(m: Model, e: Entry | undefined, app: string): Pick<DayRow, "app" | "title" | "why"> {
   const thread = [...(e?.filings.keys() ?? [])].map((t) => m.get(t)).find((t) => t !== undefined);
   const title = thread ? titleOf(thread) : e?.text ? titleOf(e) : app;
   return { app, title, ...(e?.text && e.text !== title ? { why: e.text } : {}) };

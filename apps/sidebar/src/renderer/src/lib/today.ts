@@ -6,6 +6,7 @@
 // threads by attention (Recent), then by structure (By area, areas.ts), then the entries in no
 // thread.
 import { aimText } from "$shared/aim";
+import { breakOf } from "$shared/dayrows";
 import { isThread, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
 import {
@@ -170,6 +171,14 @@ export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
   };
 }
 
+/** A break (time for an app) as a pause: called by its app, its why, where in its task. */
+function withPause(m: Model, i: DayItem, row: RowPlan): RowPlan {
+  if (!i.app) return row;
+  const b = breakOf(m, m.get(i.entry), i.app);
+  const pause = { name: b.title, ...(b.why ? { why: b.why } : {}) };
+  return { ...row, pause: i.into !== undefined ? { ...pause, into: i.into } : pause };
+}
+
 /** Under a row: that day's aim, and the latest thing written in it that day. */
 function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote"> {
   const aim = aimText(m, entry, day);
@@ -181,7 +190,8 @@ function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote
 /** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
  *  is about the day it was carried from: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
-  const planned = (i: DayItem): RowPlan => {
+  const planned = (i: DayItem): RowPlan => withPause(m, i, plannedIn(i));
+  const plannedIn = (i: DayItem): RowPlan => {
     const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
     if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);
     const row = plannedRow(i, spent);

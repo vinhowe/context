@@ -17,12 +17,13 @@
   import { pinEditing } from "./pinkeys";
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
-  import { tally } from "./tally";
   import EntryView from "./Entry.svelte";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
   import TaskFold from "./TaskFold.svelte";
+  import BreakLine from "./BreakLine.svelte";
+  import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
   import RootMarkLine from "./RootMarkLine.svelte";
   import MoreRow from "./MoreRow.svelte";
@@ -204,43 +205,45 @@
       time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
     />
   {/if}
+  {@const plan = row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
   <div data-row={row.key}>
-    <EntryView
-      entry={row.entry}
-      rev={store.rev}
-      context={row.context}
-      depth={row.depth}
-      threadRow={row.thread}
-      expanded={row.expanded}
-      plan={row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
-      term={termOfRow(row)}
-      named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
-      inAreas={row.inAreas}
-      mirror={row.mirror}
-      today={view.today}
-      selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
-      timed={outline.timeBreak(i)}
-      focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
-      onselect={() => {
-        if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
-        outline.selectedKey = row.key;
-        focusRoot();
-      }}
-      ontoggle={() => setOpen(row.key, !row.expanded)}
-      onjump={switchTo}
-      editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
-    />
-    {#if row.expanded && row.earlier}
-      <div class="flex px-1.5 pb-0.5 text-[0.625rem] text-muted-foreground/70">
-        <button
-          class="flex items-center gap-1 hover:text-foreground"
-          style:padding-left="{(row.depth + 1) * 12}px"
-          title="Go in to see them all"
-          use:tally={"fold.earlier"}
-          onclick={() => switchTo(row.entry.id)}>{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
-        >
-      </div>
-    {/if}
+    {#if plan?.pause}
+      <BreakLine
+        pause={plan.pause}
+        details={plan.details}
+        selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
+        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        onselect={() => {
+          outline.selectedKey = row.key;
+          focusRoot();
+        }}
+      />
+    {:else}<EntryView
+        entry={row.entry}
+        rev={store.rev}
+        context={row.context}
+        depth={row.depth}
+        threadRow={row.thread}
+        expanded={row.expanded}
+        {plan}
+        term={termOfRow(row)}
+        named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
+        inAreas={row.inAreas}
+        mirror={row.mirror}
+        today={view.today}
+        selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
+        timed={outline.timeBreak(i)}
+        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        onselect={() => {
+          if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
+          outline.selectedKey = row.key;
+          focusRoot();
+        }}
+        ontoggle={() => setOpen(row.key, !row.expanded)}
+        onjump={switchTo}
+        editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
+      />{/if}
+    {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
         <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * 12}px">
