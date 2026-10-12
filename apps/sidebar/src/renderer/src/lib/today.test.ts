@@ -69,7 +69,9 @@ describe("any day", () => {
     expect(ids(top.sections)).toEqual([
       ["carried", ["A"]],
       // (The threads view: every thread by attention, whatever the day shows.)
-      ["recent", ["A", "B", "C"]],
+      // A had your attention today; B and C were each come back to one day, and C was written in
+      // last (an hour in B yesterday doesn't hold it).
+      ["recent", ["A", "C", "B"]],
       ["areas", ["A", "B", "C"]],
       ["unfiled", ["D"]],
     ]);

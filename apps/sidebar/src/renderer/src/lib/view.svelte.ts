@@ -141,7 +141,7 @@ class View {
   day = $derived.by(() => {
     track(store.rev);
     // Suggested offers a few of Recent's threads too, so choosing doesn't need the threads view.
-    const recent = recentOf(this.topThreads, this.areas.activity, this.at.now, Infinity);
+    const recent = recentOf(this.topThreads, this.areas, this.at.now);
     return dayParts(store.model, this.at, recent, this.shown("suggested"));
   });
   /** The threads' structure and when each last had your attention (areas.ts), once per fact. */

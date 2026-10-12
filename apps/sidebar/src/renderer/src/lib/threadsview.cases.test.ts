@@ -11,6 +11,8 @@ import { threadsTop } from "./today";
 
 interface Out {
   activity: Record<string, string>;
+  /** Until when each is held, by how often you came back to it (held.ts). */
+  held: Record<string, string>;
   recent: string[];
   under: Record<string, string[]>;
   areas: string[];
@@ -70,6 +72,7 @@ function read(facts: Ev[]): Out {
     Object.fromEntries(live.map((e): [string, string[]] => [e.id, [...f(e.id)]]).filter(([, v]) => v.length > 0));
   return {
     activity: Object.fromEntries([...areas.activity].sort()),
+    held: Object.fromEntries([...areas.held].sort()),
     ...sectionsOf(t.model, areas),
     areasOf: of((id) => areas.areasOf(id)),
     inside: of((id) => ids(areas.inside(id))),
@@ -81,7 +84,7 @@ function scenarios(): Omit<Case, "out">[] {
   const at = { today: TODAY, now: NOW };
   return [
     {
-      name: "Recent: the latest attention first; at least five, at most the week's fifteen; By area quiets after 60 days",
+      name: "Recent: today's attention first, then the longest held; at least five, at most fifteen; By area quiets after 60 days",
       ...at,
       facts: [
         ...thread("A", 0.2),
@@ -92,6 +95,25 @@ function scenarios(): Omit<Case, "out">[] {
         ...thread("F", 20),
         ...thread("G", 30),
         ...thread("H", 70),
+      ],
+    },
+    {
+      name: "Held: a one-off fades the next day; one written in on many days holds through a quiet spell; being in it holds it only that day",
+      ...at,
+      facts: [
+        ...thread("Blog", 20),
+        ...[18, 15, 12, 10, 8].flatMap((d) => [
+          create(`blog ${String(d)}`, ago(d)),
+          file(`blog ${String(d)}`, "Blog", ago(d)),
+        ]),
+        ...thread("Printer", 3),
+        ...thread("Twitter", 30),
+        ...[10, 6, 1].flatMap((d) => [
+          fact("focus", ago(d), { thread: "Twitter" }),
+          fact("unfocus", ago(d, -1), { thread: "Twitter", reason: "idle", since: ago(d, -1) }),
+        ]),
+        ...thread("Fresh", 0.1),
+        ...["Old1", "Old2", "Old3"].flatMap((id) => thread(id, 40)),
       ],
     },
     {
@@ -114,13 +136,13 @@ function scenarios(): Omit<Case, "out">[] {
       name: "Recent's shape: one parent in Recent nests under it; two parents, or a loop, stay at the top",
       ...at,
       facts: [
-        ...["Work", "Writing", "Jobs", "Blog", "Draft", "L1", "L2"].flatMap((id, i) => thread(id, 1 + i / 4)),
-        file("Jobs", "Work", ago(1)),
-        file("Blog", "Work", ago(1)),
-        file("Blog", "Writing", ago(1)),
-        file("Draft", "Blog", ago(1)),
-        file("L1", "L2", ago(1)),
-        file("L2", "L1", ago(1)),
+        ...["Work", "Writing", "Jobs", "Blog", "Draft", "L1", "L2"].flatMap((id, i) => thread(id, 0.3 + i / 20)),
+        file("Jobs", "Work", ago(0.2)),
+        file("Blog", "Work", ago(0.2)),
+        file("Blog", "Writing", ago(0.2)),
+        file("Draft", "Blog", ago(0.2)),
+        file("L1", "L2", ago(0.2)),
+        file("L2", "L1", ago(0.2)),
       ],
     },
     {

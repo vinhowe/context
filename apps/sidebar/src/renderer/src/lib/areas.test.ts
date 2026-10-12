@@ -3,6 +3,7 @@ import { newId } from "$shared/ids";
 import { Model, type Draft, type Entry } from "$shared/model";
 import { areasIn } from "./areas";
 import { buildRows, isRow, type Line } from "./outline";
+import { heldOf, holdOf } from "./held";
 import { activityOf, RECENT_MAX, RECENT_MIN, recentOf } from "./recency";
 import { threadsTop, type DayAt } from "./today";
 
@@ -52,19 +53,54 @@ describe("when a thread last had your attention", () => {
     expect(a.has("done")).toBe(false);
   });
 
-  it("Recent: the last week's, at least a few and at most a handful", () => {
+  it("Recent: today's first, then what's still held, at least a few and at most a handful", () => {
     const m = new Model();
     const many = Array.from({ length: 20 }, (_, i) => `t${String(i).padStart(2, "0")}`);
     daysAgo(40);
     apply(m, ...threads(...many));
     const all = () => m.threads().slice();
-    daysAgo(1);
-    apply(m, ...many.slice(0, 2).map(focus));
-    const two = recentOf(all(), activityOf(m, SAT), NOW);
-    expect(two.length).toBe(RECENT_MIN);
-    expect(idsOf(two).slice(0, 2)).toEqual(["t01", "t00"]);
+    daysAgo(0.5);
+    apply(m, create("n1"), file("n1", "t05"));
+    daysAgo(0);
+    apply(m, focus("t07"));
+    const some = recentOf(all(), areasIn(m, SAT), NOW);
+    expect(some.length).toBe(RECENT_MIN);
+    expect(idsOf(some).slice(0, 2)).toEqual(["t07", "t05"]); // today's, then the one held
     apply(m, ...many.map(focus));
-    expect(recentOf(all(), activityOf(m, SAT), NOW).length).toBe(RECENT_MAX);
+    expect(recentOf(all(), areasIn(m, SAT), NOW).length).toBe(RECENT_MAX);
+  });
+});
+
+describe("how long a thread is held", () => {
+  it("by the days you came back to it: a day for one, weeks for many", () => {
+    expect([1, 2, 3, 8, 30].map(holdOf)).toEqual([1, 3, 5, 15, 21]);
+  });
+
+  it("a one-off fades the next day; one you keep coming back to holds through a quiet week", () => {
+    const m = new Model();
+    daysAgo(20);
+    apply(m, ...threads("blog"));
+    for (const d of [18, 15, 12, 10, 8]) {
+      daysAgo(d);
+      apply(m, create(`b${String(d)}`), file(`b${String(d)}`, "blog"));
+    }
+    daysAgo(3);
+    apply(m, ...threads("printer"), create("p1"), file("p1", "printer"));
+    const held = heldOf(m, SAT, ["blog", "printer"]);
+    const iso = new Date(NOW).toISOString();
+    expect((held.get("printer") ?? "") < iso).toBe(true);
+    expect((held.get("blog") ?? "") > iso).toBe(true);
+  });
+
+  it("being in it doesn't hold it", () => {
+    const m = new Model();
+    daysAgo(30);
+    apply(m, ...threads("x"));
+    for (const d of [10, 6, 3]) {
+      daysAgo(d);
+      apply(m, focus("x"), { type: "unfocus", data: { thread: "x" } });
+    }
+    expect((heldOf(m, SAT, ["x"]).get("x") ?? "") < new Date(NOW).toISOString()).toBe(true);
   });
 });
 
@@ -78,7 +114,7 @@ function world(): Model {
   apply(m, file("G", "F"), { type: "resolve", data: { entry: "F", outcome: "done" } });
   apply(m, create("note"), file("note", "A"));
   daysAgo(1);
-  apply(m, focus("Y"), { type: "unfocus", data: { thread: "Y" } });
+  apply(m, create("y1"), file("y1", "Y"));
   return m;
 }
 

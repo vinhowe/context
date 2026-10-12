@@ -88,9 +88,11 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const taken = new Set([...carried, ...plan].map((i) => i.entry));
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
-  const active = kind === "past" ? [] : lately(m, day, recent, taken);
+  const due = kind === "today" ? pinsDue(m, day) : [];
+  // (A thread whose pin is due shows there, saying so, not as one active lately.)
+  const active = kind === "past" ? [] : lately(m, day, recent, new Set([...taken, ...due.map((p) => p.entry)]));
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
-  const pins = kind === "today" ? once(pinsDue(m, day), taken) : [];
+  const pins = once(due, taken);
   return { carried, plan, also, suggested, pins, rest: restOf(active.length, shown), ...(time ? { time } : {}) };
 }
 
@@ -136,7 +138,7 @@ interface Top {
  *  the structure, whole: every area, whatever shows above it too, by the latest activity within
  *  it, the quiet ones (none for QUIET_DAYS) behind one line. */
 function threadSections(threads: readonly Entry[], areas: Areas, now: number): TopSection[] {
-  const { tops: recent, under } = nestRecent(recentOf(threads, areas.activity, now), (id) => areas.parents(id));
+  const { tops: recent, under } = nestRecent(recentOf(threads, areas, now), (id) => areas.parents(id));
   const tops = areas.tops;
   const since = daysBefore(now, QUIET_DAYS);
   const quiet = (t: Entry): boolean => areas.within(t.id) < since;

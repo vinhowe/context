@@ -1,15 +1,16 @@
 // When each thread last had your attention, worked out from facts the log already keeps (no fact
 // of its own): you were focused in it, wrote or edited an entry in it (or the thread itself), it
-// was on a day's plan, or something was pinned there. Today's Recent is the threads with the
-// latest of it, ignoring structure; By area orders and quiets areas by it (areas.ts).
+// was on a day's plan, or something was pinned there. By area orders and quiets areas by it
+// (areas.ts). And how long each stays in view: making a thread costs nothing, and it holds its
+// place by how often you come back to it (held.ts). Today's Recent is what had your attention
+// today, then what's still held, ignoring structure.
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import { pinsAll } from "$shared/pins";
-import { dayStart } from "$shared/plan";
+import { dayOf, dayStart } from "$shared/plan";
 
-/** Recent: the threads with activity in the last RECENT_DAYS days, most recent first; at least
- *  RECENT_MIN (topped up with the most recently active), at most RECENT_MAX (the rest stay in By
- *  area). */
-const RECENT_DAYS = 7;
+/** Recent: what had your attention today, then the threads still held, longest held first; at
+ *  least RECENT_MIN (topped up with those that faded last), at most RECENT_MAX (the rest stay in
+ *  By area). */
 export const RECENT_MIN = 5;
 export const RECENT_MAX = 15;
 /** An area with no activity, in it or anywhere inside it, for this many days is quiet: it folds
@@ -91,19 +92,22 @@ export const newestFirst =
     return x < y ? 1 : x > y ? -1 : a.id < b.id ? -1 : 1;
   };
 
-/** Today's Recent, of the `threads` it may show: by attention, ignoring structure (`most`: as many
- *  as that, the most recently active first, whenever they were). */
+/** Today's Recent, of the `threads` it may show: what had your attention today, the latest first,
+ *  then the rest by how long they're held (`most`: as many as that, whether held or faded). */
 export function recentOf(
   threads: readonly Entry[],
-  activity: ReadonlyMap<Id, string>,
+  { activity, held }: { activity: ReadonlyMap<Id, string>; held: ReadonlyMap<Id, string> },
   now: number,
   most?: number,
 ): Entry[] {
   const latest = (id: Id): string => activity.get(id) ?? "";
-  const sorted = [...threads].sort(newestFirst(latest));
-  const since = daysBefore(now, RECENT_DAYS);
-  const lately = sorted.filter((t) => latest(t.id) >= since).length;
-  return sorted.slice(0, most ?? Math.max(RECENT_MIN, Math.min(RECENT_MAX, lately)));
+  const until = (id: Id): string => held.get(id) ?? "";
+  const dayBegan = dayStart(dayOf(now)).toISOString();
+  const today = threads.filter((t) => latest(t.id) >= dayBegan).sort(newestFirst(latest));
+  const rest = threads.filter((t) => latest(t.id) < dayBegan).sort(newestFirst(until));
+  const moment = new Date(now).toISOString();
+  const shown = today.length + rest.filter((t) => until(t.id) >= moment).length;
+  return [...today, ...rest].slice(0, most ?? Math.max(RECENT_MIN, Math.min(RECENT_MAX, shown)));
 }
 
 /** Recent's shape: a thread with one parent, itself in Recent, shows under it (and that one under

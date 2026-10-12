@@ -24,9 +24,11 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Today** is the top view: what's carried over from earlier days (unsettled commitments from
   the last week), today's plan (`2 of 4 done`), what else got time today (Also: threads with 10
   minutes or more of focus, not on the plan), what's suggested (things put off until today), then
-  the unfinished threads twice over, and the entries in no thread. *Recent* is by attention: the
-  threads with something in the last 7 days (focus, writing or editing in it, a plan, a pin), most
-  recent first, at least 5 and at most 15, each naming the areas it's in (the biggest first, two
+  the unfinished threads twice over, and the entries in no thread. *Recent* is by attention: what had
+  your attention today, then the threads still held, the longest held first, at least 5 and at
+  most 15. A thread holds its place by how often you've come back to it (writing or editing in
+  it, a plan, a pin; not just being in it): a one-off fades the next day, one you've come back to
+  on many days holds for weeks. Nothing needs closing. Each names the areas it's in (the biggest first, two
   at most then "+N"; a click on one goes in). A thread with one parent, also in Recent, shows under
   it instead, and so on up; the parent shows once, where the newest of them is. *By area* is by structure: an area is a thread in no other (or, where
   threads hold each other with nothing above them, each of that loop), and its fold holds the
@@ -122,7 +124,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
-| `q` | leave the thread: the view becomes Today (the day: carried over, the plan, Also, Suggested (what was put off until today, then the five threads most recently active, and a line under them that shows five more: `l`, `↵`, `za` or a click; back to five with `h`, `zM` or its "fewer"), Unsorted (entries in no thread from the last week, the hot ones first, five at a time, the same "more" line), pins due; then the day's log, everything written that day from every thread); from another day, back to today; from the pins or threads view, back to where you were |
+| `q` | leave the thread: the view becomes Today (the day: carried over, the plan, Also, Suggested (what was put off until today, then Recent's first five, and a line under them that shows five more: `l`, `↵`, `za` or a click; back to five with `h`, `zM` or its "fewer"), Unsorted (entries in no thread from the last week, the hot ones first, five at a time, the same "more" line), pins due; then the day's log, everything written that day from every thread); from another day, back to today; from the pins or threads view, back to where you were |
 | `gt` | the threads view: the threads by attention (Recent) and by structure (By area), then entries in no thread (also `:threads`, or "N in no thread"). Over the day you were on, so `c` plans for it; `gt` or `q` goes back. |
 | `}` / `{` | at Today (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
 | headings | each section's heading is a line j/k stop on: `h`, `za` or ↵ (or a click) fold it to its heading and count, `l` opens it (on an open one, steps in); `h` on a row at Today goes to its heading; `zf` folds the section you're in; `zR` opens them all. Folded sections stay folded on this device |

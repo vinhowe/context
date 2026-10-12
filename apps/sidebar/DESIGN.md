@@ -86,8 +86,14 @@ The original brief asked for:
 - **The threads view** (`gt`, `:threads`, or "N in no thread"), over the day you were on (`c`
   there plans for it; `q` or `gt` comes back), has the threads in two ways that keep `in`'s
   many-to-many shape without a tree:
-  - **Recent**, by attention: threads with activity in the last 7 days (been in, written or
-    edited in, planned, pinned), 5 to 15 of them, each naming the *areas* it sits in (an
+  - **Recent**, by attention: what had your attention today (been in, written or edited in,
+    planned, pinned), then the threads still *held*, 5 to 15 of them. Making a thread costs
+    nothing and nothing ever needs closing: each holds its place by how often you've come back
+    to it, a day you made it, wrote or edited in it, filed a thread in it, planned it or pinned
+    there (being in it, and a task's time, put it in view that day only, so an app you spend
+    time in doesn't climb). One come back to on one day is held a day past the last time; on n
+    days, 2n - 1 days, three weeks at most (`held.ts`). The longest held come first; a one-off
+    fades the next day, and a pursuit holds through a quiet spell. Each names the *areas* it sits in (an
     area is a thread filed in no other; a loop nothing else holds counts as one): the biggest
     first, two at most, then "+N". Two names on a row is a bridge between areas, visible at a
     glance. Where a thread has one parent and that parent is in Recent too, it shows under it
@@ -209,8 +215,7 @@ The original brief asked for:
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
   commitments), the *Plan*, *Also* (threads that got real time without being planned),
-  *Suggested* (things put off until a day that has come, then the five threads most recently
-  active, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click, and back to
+  *Suggested* (things put off until a day that has come, then Recent's first five, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click, and back to
   five with `h`, `zM` or its "fewer" (each day starts again at five),
   so choosing what to plan doesn't need the threads view; `lately.ts`), *Unsorted* (what you
   caught and haven't placed: entries in no thread from the last week, the hot ones first, five at

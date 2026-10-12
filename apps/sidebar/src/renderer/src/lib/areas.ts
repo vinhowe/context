@@ -5,6 +5,7 @@
 // from, so a thread in two areas shows under both (a mirror). All of it is worked out from the
 // filings and the activity (recency.ts); nothing here is a fact of its own.
 import type { Entry, Id, Model } from "$shared/model";
+import { heldOf } from "./held";
 import { activityOf, newestFirst } from "./recency";
 
 export interface Areas {
@@ -12,6 +13,8 @@ export interface Areas {
   readonly threads: readonly Entry[];
   /** When each of them last had your attention (recency.ts). */
   readonly activity: ReadonlyMap<Id, string>;
+  /** Until when each of them stays in view, by how often you've come back to it (held.ts). */
+  readonly held: ReadonlyMap<Id, string>;
   /** The areas, the most recent activity within them first. */
   readonly tops: readonly Entry[];
   /** The live, unfinished threads a thread is filed in, in the order it was filed there. */
@@ -103,6 +106,7 @@ export function areasIn(m: Model, today: string): Areas {
   return {
     threads: [...live.values()],
     activity,
+    held: heldOf(m, today, [...live.keys()]),
     tops: entries(tops),
     parents: up,
     inside: (id) => sorted.get(id) ?? sorted.set(id, entries(down(id))).get(id) ?? NONE,
