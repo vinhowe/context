@@ -1,8 +1,8 @@
 # Working on the plan: what's left, and what's running
 
-_Proposed 2026-10-11, not yet agreed. For the user and the desktop sidebar session to look over
-before anything is built. It changes the shared vocabulary and the rules both apps lay the day out
-by (`day-order-cases.md`), so it lands on both together._
+_Proposed 2026-10-11 and agreed the same day, but for how the pedals fit in (the one open
+question, at the end). It changes the shared vocabulary and the rules both apps lay the day out by
+(`day-order-cases.md`), so it lands on both together._
 
 ## Why
 
@@ -36,8 +36,11 @@ Three things were asked for:
   doesn't change it: two 2h rows side by side still take 4h of the day.
 - **W5. Only a time is on the clock.** A row with a time keeps it, and its own amber (into
   another time, past the day's end). A flexible row has its order and its length (or what's left
-  of it), and no time; nothing about it grows as the clock moves, so it has no amber of its own:
-  too much is the heading's to say (W4).
+  of it), and no time; nothing about it grows as the clock moves, so it has no amber of its own.
+  Too much is said by totals instead: the day's (W4), and, when it's over, a small one before each
+  time still ahead, for everything above it in the order: "before Lunch: 3h planned, 1h until
+  12:00", in amber. A part of the day ("afternoon") still makes a row wait for it, but its end is
+  no longer a check.
 - **W6. Where the timeline draws them.** The phone's timeline has to draw every block somewhere:
   what ran is drawn where it ran (side by side where several ran at once); what's running, from
   now to where it would end (W7); what's left after that, in order, as the rules already flow it
@@ -45,6 +48,12 @@ Three things were asked for:
 - **W7. When running rows would end.** With the running rows' work left sorted, l1 to ln: the
   k-th ends l1 + ... + l(k-1) + (n - k + 1) x lk from now. Nothing changes those ends until you
   start, stop, tick or say what's left; so the Live Activity can show them without the app.
+- **W8. The day's end stops what's still running.** Anything running when the day ends (4am) is
+  taken as stopped at the end of its evening, and the day's review shows it, to correct ("I
+  stopped at 6"): the correction is a `stop` with its `at`, and what's left follows.
+- **W9. Kept, not done; and breaks.** A habit is never started (it's kept, not worked on). Time
+  for a limited app keeps working as it does: the app opens when its block comes up on the clock,
+  so a break is never started or stopped either.
 
 ### Examples
 
@@ -62,8 +71,8 @@ Three things were asked for:
 All per entry and day, on a row of that day's plan. Undo appends the facts that put things back.
 
 - **`start {entry, day, at?}`**: running from `at` (said after the fact: "I started at 10"), or
-  from when it was said. Start switches by default: the same batch says `stop` for whatever else
-  is running. Started alongside, it says only `start`.
+  from when it was said. Start switches: the same batch says `stop` for whatever else is running.
+  Started alongside (on the phone, press and hold), it says only `start`.
 - **`stop {entry, day, at?}`**: not running any more. Ticking a running row (`mark done`) says
   `stop` with it, in the same batch.
 - **`estimate {entry, day, left, at?}`**: what's left of it, in minutes, as of `at`. Said when you
@@ -74,8 +83,8 @@ All per entry and day, on a row of that day's plan. Undo appends the facts that 
 
 ## The phone
 
-- **Start, stop.** A row's actions get Start (switching), and, held, Start alongside; a running
-  row gets Stop. A tick stops it too. Running rows show it on the timeline, the list and the day's
+- **Start, stop.** A row's actions get Start (a tap: switching to it), and Start alongside (press
+  and hold: it runs with what's running); a running row gets Stop. A tick stops it too. Running rows show it on the timeline, the list and the day's
   header.
 - **The Live Activity** (Lock Screen and Dynamic Island): what's running, each with the time it
   would end ("Blog until 13:00") and a bar filling toward it, both kept moving by iOS itself (W7);
@@ -90,7 +99,7 @@ All per entry and day, on a row of that day's plan. Undo appends the facts that 
 ## The desktop
 
 - **The Plan's heading** says the budget (W4); flexible rows lose their times and the amber that
-  came from them (W5); a row worked on says "1h left (of 4h)", and a running one says so. A row's
+  came from them, and a total over before a time is a line above that row, in amber (W5); a row worked on says "1h left (of 4h)", and a running one says so. A row's
   details keep their medium weight (67f29eb).
 - **Keys** are the desktop session's call: `c 1h` on a row worked on as the estimate (the brief),
   and something for start, start alongside and stop.
@@ -104,14 +113,8 @@ a stop and a re-estimate, a tick while several run, and what's left flowing afte
 They're recorded from the phone's rules into `daytime.cases.json`, and the desktop is held to
 them, as now.
 
-## Open questions
+## Open question
 
-1. **The pedals' tasks.** A pedal task is one at a time; running rows can be several. Are they
-   separate (attention, on the desktop; work, on the plan), or should a pedal task start a row (and
-   learn to run several)?
-2. **Running at the day's end.** Anything still running when the day ends (4am): stopped at the
-   end of its evening, and the day's review asks whether that's right?
-3. **Start switches, holding starts alongside.** Or the other way round?
-4. **W5 drops flexible rows' amber.** "Runs into Lunch by 15m" said something the budget doesn't:
-   too much before a time, not just in the day. Gone, or kept as a budget before each time?
-5. **Habits** are kept, not done: never started. Breaks (time for an app) keep their time.
+**The pedals' tasks.** A pedal task is one at a time; running rows can be several. Are they
+separate (attention, on the desktop; work, on the plan), or should a pedal task start a row (and
+learn to run several)? Not decided; nothing above depends on it.
