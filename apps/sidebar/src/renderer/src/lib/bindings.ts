@@ -24,6 +24,7 @@ import { fileSelected, moveSelected, openSwitcher } from "./pickers";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
+import { runSelected } from "./runkeys";
 import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
@@ -116,6 +117,8 @@ const BINDINGS: Bindings = {
   x: on("plan.done", () => void toggleDoneSelected()),
   X: on("plan.done-saying", startDone),
   ">": on("plan.defer", startDefer),
+  r: on("plan.run", () => void runSelected(false)),
+  R: on("plan.run", () => void runSelected(true)),
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),

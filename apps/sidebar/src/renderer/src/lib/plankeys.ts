@@ -14,6 +14,7 @@ import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { movePlan } from "./planmove";
 import { notOn, onPlan, planOf } from "./plantext";
+import { startLeft } from "./runkeys";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -44,20 +45,25 @@ function carriedRow(): Carried | undefined {
 }
 
 /** c: the command line on `commit` and what's committed now (that day's, else what's carried
- *  over), so editing the line edits them. Not on a day gone by. */
+ *  over), so editing the line edits them; on a row worked on today, on `left`, what's left of it
+ *  (runkeys.ts). Not on a day gone by. */
 export function startCommit(): void {
   const entry = selectedEntry();
   const day = keyDay();
-  if (!entry || isBreak(entry, day)) return;
-  if (day < view.today) {
-    flash(OVER, "warn");
-    return;
-  }
+  if (!entry || !committing(entry, day)) return;
   const item = store.model.plans.item(day, entry);
   const from = item?.choice === "in" ? { ...item, day } : carriedOf(entry);
   const aim = from ? aimText(store.model, entry, from.day) : "";
   const line = commitLine({ limit: from?.limit, at: from?.at, part: from?.part, aim });
   ui.overlay = { kind: "command", text: `commit ${line}`, entry };
+}
+
+/** Whether c commits it: not time for an app, not a day gone by; on a row worked on today, c says
+ *  what's left of it instead (and that's opened). */
+function committing(entry: Id, day: string): boolean {
+  if (isBreak(entry, day) || (day === view.today && startLeft(entry))) return false;
+  if (day < view.today) flash(OVER, "warn");
+  return day >= view.today;
 }
 
 /** J and K: the selected row of the day's plan down or up (planmove.ts). Only the Plan's rows, on

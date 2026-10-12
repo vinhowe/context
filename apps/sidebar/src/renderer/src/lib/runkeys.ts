@@ -1,0 +1,105 @@
+// Working on the plan from here (docs/working-on-the-plan.md): r starts the selected row of today's
+// plan, and what else is running stops (a switch); on what's running, r stops it; R starts it
+// alongside what's running. :left says what's left of a row worked on (c on one opens it). The
+// facts are planning.ts's; the rules, $shared/working.ts. What's running shows in the strip under
+// the header (RunningStrip.svelte), and on the phone's Lock Screen.
+import { duration, type DayRow } from "$shared/daytime";
+import type { Id } from "$shared/model";
+import { parseCommit } from "$shared/when";
+import { isRunning, leftOf, startable } from "$shared/working";
+import { dayInTime, type DayInTime } from "./dayplan";
+import * as plan from "./planning";
+import { keepSelected, outline } from "./selection.svelte";
+import { store } from "./store.svelte";
+import { flash, ui } from "./ui.svelte";
+import { view } from "./view.svelte";
+
+/** The selected row's entry (in a thread: the thread). */
+const selected = (): Id | undefined => outline.selected?.id ?? view.current?.id;
+
+/** Why it can't run, if it can't: only something on today's plan to get done, with no time of its
+ *  own. */
+function cannotRun(entry: Id): string | undefined {
+  const item = store.model.plans.item(view.today, entry);
+  if (item?.choice !== "in") return "Only what's on today's plan runs: [[c]] plans it";
+  if (item.app) return "That's time for an app, from the phone: nothing to do or plan";
+  if (item.outcome === "done") return "That's done";
+  if (item.at) return "That's at a time: it runs then";
+  return undefined;
+}
+
+/** Today as it's laid out now, and the entry's row in it, if it can run (not a task in parts). */
+function today(entry: Id): { t: DayInTime; row: DayRow } | undefined {
+  const t = dayInTime(store.model, view.today, Date.now());
+  const row = t.laid.order.find((r) => r.id === entry);
+  if (row && startable(row, t.laid.order)) return { t, row };
+  flash("It's in parts around a break, so it can't run", "warn");
+  return undefined;
+}
+
+const leftWords = (n: number): string => (n > 0 ? `${duration(n)} left` : "nothing left");
+
+/** r, and R (alongside): started, switching from what else is running; on what's running, stopped. */
+export async function runSelected(alongside: boolean): Promise<void> {
+  const entry = selected();
+  const why = entry ? cannotRun(entry) : undefined;
+  if (!entry || why) {
+    if (why) flash(why, "warn");
+    return;
+  }
+  const at = today(entry);
+  if (!at) return;
+  if (isRunning(at.row, at.t.now)) await stopRunning(at, alongside);
+  else await startRunning(at, alongside);
+}
+
+async function stopRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside: boolean): Promise<void> {
+  if (alongside) {
+    flash("It's running already: [[r]] stops it", "warn");
+    return;
+  }
+  await keepSelected(() => plan.stop(row.id));
+  flash(`${row.title} stopped, ${leftWords(leftOf(row, t.credit))}, u to undo`);
+}
+
+async function startRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside: boolean): Promise<void> {
+  const others = alongside ? [] : t.laid.order.filter((r) => r.id !== row.id && isRunning(r, t.now));
+  await keepSelected(() =>
+    plan.start(
+      row.id,
+      others.map((r) => r.id),
+    ),
+  );
+  const stopped = others.length ? `; ${others.map((r) => r.title).join(" and ")} stopped` : "";
+  flash(`${row.title} running${alongside ? " alongside" : ""}${stopped}, u to undo`);
+}
+
+/** c on a row worked on today (started, or what's left said): :left, with what's left now. */
+export function startLeft(entry: Id): boolean {
+  if (cannotRun(entry)) return false;
+  const t = dayInTime(store.model, view.today, Date.now());
+  const row = t.laid.order.find((r) => r.id === entry);
+  if (!row || (!row.ran && !row.estimate)) return false;
+  ui.overlay = { kind: "command", text: `left ${duration(leftOf(row, t.credit))}`, entry };
+  return true;
+}
+
+/** What :left's words say: minutes, or (nothing) as planned again. */
+function leftOfWords(arg: string): number | null | { error: string } {
+  if (!arg.trim()) return null;
+  const said = parseCommit(arg);
+  return "error" in said ? said : (said.limit ?? 0);
+}
+
+/** :left [length]: what's left of it, said now; with nothing, as planned again. */
+export async function leftCommand(arg: string, opened?: Id): Promise<void> {
+  const entry = opened ?? selected();
+  const why = entry ? cannotRun(entry) : "Nothing to say it of";
+  const minutes = leftOfWords(arg);
+  if (!entry || why) flash(why ?? "", "warn");
+  else if (minutes !== null && typeof minutes === "object") flash(minutes.error, "warn");
+  else {
+    await keepSelected(() => plan.left(entry, minutes));
+    flash(`${minutes === null ? "As planned again" : leftWords(minutes)}, u to undo`);
+  }
+}

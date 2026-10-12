@@ -266,7 +266,10 @@ The original brief asked for:
   than there's time for, "Before Lunch: 3h planned, 1h until 12:00", in amber; only a time runs
   into anything ("runs into Gym by 15m"). A row started on the phone says "running", and one
   worked on what's left of it, "1h left (of 4h)" (or "20m over"): what's left is said, never just
-  measured. Keys to start and stop here are still to come. A list, not a drawn calendar: the strip is text,
+  measured. Here too: `r` runs the selected row (switching), `R` runs it alongside, `r` on what's
+  running stops it, and `c` on a row worked on opens `:left` (`lib/runkeys.ts`); what's running
+  shows in a strip under the header wherever you are, until when each would end and a bar
+  filling toward it (`RunningStrip.svelte`), as the phone's Live Activity shows it. A list, not a drawn calendar: the strip is text,
   and the phone has the timeline to drag on. `J` and `K` move a row (`arrange`), clearing a time it
   had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
   stays a record.

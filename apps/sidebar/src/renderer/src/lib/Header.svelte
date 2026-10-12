@@ -16,6 +16,7 @@
   import Editor from "./Editor.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
+  import RunningStrip from "./RunningStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
@@ -162,4 +163,5 @@
   </section>
 {/if}
 
+<RunningStrip />
 <PinnedStrip />

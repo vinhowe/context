@@ -65,3 +65,11 @@ const aBreak = js(`(() => {
 
 S("Time for an app planned on the phone: no circle, and not counted among what's to get done", aBreak);
 S("x on it: it's the phone's, nothing to do or plan, and says so", row("Instagram"), k("x"));
+
+S("r on Morning run: running, in the strip under the header, until when it would end", row("Morning run"), k("r"));
+S("R on Write the report: running alongside, both in the strip", row("Write the report"), k("R"));
+S("r on Morning run again: stopped, and what's left of it said", row("Morning run"), k("r"));
+S("c on Morning run, worked on: :left, with what's left of it", row("Morning run"), k("c"));
+S("Esc Esc: the line goes, nothing said", k("Escape", "Escape"));
+S(":left 5m on Morning run: what's left, said", row("Morning run"), cmd("left 5m"));
+S("x on Write the report: done, and stopped: out of the strip", row("Write the report"), k("x"));

@@ -1,6 +1,9 @@
-// Plans, intent → facts: what c, x, dd and > append (each one batch, so one undo). The rules
-// for what Today then shows are in $shared/plan.
+// Plans, intent → facts: what c, x, dd, >, r and :left append (each one batch, so one undo). The
+// rules for what Today then shows are in $shared/plan and $shared/working. What's done, off the
+// plan or put off stops running, in the same batch.
 import { aimDrafts } from "$shared/aim";
+import { hhmm } from "$shared/daytime";
+import { minuteOn } from "$shared/dayrows";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
@@ -10,6 +13,32 @@ import { store } from "./store.svelte";
 
 /** The day it is now (days start at 4am). */
 const today = (): string => dayOf(Date.now());
+
+/** The minute it is on `day`, as facts say a time ("10:05"). */
+const atNow = (day: string): string => hhmm(minuteOn(new Date().toISOString(), day));
+
+/** Stopped now, if it's running (started that day, and not stopped since). */
+function stopping(entry: Id, day: string): Draft[] {
+  const last = store.model.works.ranOn(day, entry).at(-1);
+  return last && last.to === undefined ? [{ type: "stop", data: { entry, day, at: atNow(day) } }] : [];
+}
+
+/** r: running from now, and what else is running (`stop`) stopped now: a switch (none: alongside). */
+export function start(entry: Id, stop: readonly Id[], day = today()): Promise<string[]> {
+  const at = atNow(day);
+  const stops = stop.map((e): Draft => ({ type: "stop", data: { entry: e, day, at } }));
+  return perform("start", [...stops, { type: "start", data: { entry, day, at } }]);
+}
+
+/** r on what's running: stopped now. */
+export function stop(entry: Id, day = today()): Promise<string[]> {
+  return perform("stop", stopping(entry, day));
+}
+
+/** :left: what's left of it, said now, in minutes (null: as planned again). */
+export function left(entry: Id, minutes: number | null, day = today()): Promise<string[]> {
+  return perform("left", [{ type: "estimate", data: { entry, day, left: minutes, at: atNow(day) } }]);
+}
 
 const commitDraft = (entry: Id, day: string, { limit, at, part }: CommitArgs = {}, aim?: Id): Draft => ({
   type: "commit",
@@ -58,7 +87,11 @@ export async function toggleDone(entry: Id, day = today()): Promise<"done" | "no
     await perform("not done", [{ type: "mark", data: { entry, day, outcome: null } }]);
     return "not done";
   }
-  await perform("done", [...onThePlan(entry, day), { type: "mark", data: { entry, day, outcome: "done" } }]);
+  await perform("done", [
+    ...onThePlan(entry, day),
+    ...stopping(entry, day),
+    { type: "mark", data: { entry, day, outcome: "done" } },
+  ]);
   return "done";
 }
 
@@ -76,6 +109,7 @@ export function doneWith(entry: Id, words: string, day = today()): Promise<strin
   return perform("done", [
     ...written,
     ...onThePlan(entry, day),
+    ...stopping(entry, day),
     { type: "mark", data: { entry, day, outcome: "done" } },
   ]);
 }
@@ -83,7 +117,7 @@ export function doneWith(entry: Id, words: string, day = today()): Promise<strin
 /** dd on a day's plan: off it. Time for an app (`gone`) is gone, as on the phone: it was only ever
  *  asked for. */
 export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promise<string[]> {
-  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }];
+  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }, ...stopping(entry, day)];
   if (gone) drafts.push({ type: "delete", data: { entry } });
   return perform("off the plan", drafts);
 }
@@ -108,7 +142,8 @@ export function defer(entry: Id, opens: string, reason = ""): Promise<string[]> 
     drafts.push({ type: "create", data: { entry: note, text: reason } });
     drafts.push({ type: "file", data: { entry: note, thread: entry } });
   }
-  if (store.model.plans.item(day, entry)) drafts.push({ type: "uncommit", data: { entry, day } });
+  if (store.model.plans.item(day, entry))
+    drafts.push({ type: "uncommit", data: { entry, day } }, ...stopping(entry, day));
   drafts.push({ type: "schedule", data: { entry, opens } });
   return perform("defer", drafts);
 }

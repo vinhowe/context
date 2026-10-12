@@ -8,7 +8,7 @@
 import type { DayItem } from "$shared/plan";
 import { budget, clock, duration, laidOut, type DayRow, type Laid, type Part } from "$shared/daytime";
 import { dayRows, minuteOn } from "$shared/dayrows";
-import { credits, isRunning, leftOf, type Budget } from "$shared/working";
+import { credits, isRunning, leftOf, overOf, type Budget } from "$shared/working";
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
@@ -100,17 +100,15 @@ function lengthOf(rows: readonly DayRow[], t: DayInTime, fill: Detail | undefine
  *  measured (working.ts). */
 function workOf(r: DayRow, length: number, t: DayInTime): Detail[] {
   const left = leftOf(r, t.credit);
-  const ran = t.credit.get(r.id) ?? 0;
-  const said = r.estimate?.left ?? length;
+  const over = overOf(r, t.credit);
   const of = length > 0 ? ` (of ${duration(length)})` : "";
-  const over = Math.round(ran - said);
   const text = over > 0 ? `${duration(over)} over${of}` : `${left > 0 ? duration(left) : "nothing"} left${of}`;
   return [...(isRunning(r, t.now) ? [{ text: "running" }] : []), { text, warn: over > 0 }];
 }
 
 /** Above a time still ahead with more planned before it than there's time for (W5), in amber:
  *  "Before Lunch: 3h planned, 1h until 12:00". */
-function overOf(t: DayInTime): Map<Id, string> {
+function beforeOf(t: DayInTime): Map<Id, string> {
   const out = new Map<Id, string>();
   for (const b of t.budget.over) {
     const r = t.laid.order.find((x) => x.id === b.id);
@@ -144,7 +142,7 @@ function aboveOf(t: DayInTime): Map<Id, { part?: string; now?: boolean }> {
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;
   const above = aboveOf(t);
-  const over = overOf(t);
+  const over = beforeOf(t);
   const before = new Map(layout.before);
   rows.forEach((r, i) => {
     if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;

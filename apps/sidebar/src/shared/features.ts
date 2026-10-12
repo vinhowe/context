@@ -95,6 +95,8 @@ export const AREAS = {
     "plan.done": "x",
     "plan.done-saying": "X, :done",
     "plan.defer": ">, :defer",
+    "plan.run": "r: run the selected row of today's plan (what else is running stops), or stop it; R: run it alongside",
+    "plan.left": ":left (c on a row worked on): what's left of it",
     "day.step": "[ ]",
   },
   Pins: {
