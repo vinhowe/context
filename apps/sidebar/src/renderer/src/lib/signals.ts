@@ -144,9 +144,31 @@ export function connect(): () => void {
   window.sidebar.onCaptured(onCaptured);
   void window.sidebar.status().then((s) => (ui.status = s));
   void store.init().then(onLoaded);
-  const clock = setInterval(() => (ui.now = Date.now()), 30_000);
+  const stopClock = startClock();
   return () => {
-    clearInterval(clock);
+    stopClock();
     stopUsage();
+  };
+}
+
+const HALF_MINUTE = 30_000;
+
+/** The clock the views read, on the minute and the half minute: so the minute it is (what's planned
+ *  for it, a start from the phone said for it) is the one shown the moment it comes, not up to half
+ *  a minute later. */
+function startClock(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const next = (): void => {
+    timer = setTimeout(
+      () => {
+        ui.now = Date.now();
+        next();
+      },
+      HALF_MINUTE - (Date.now() % HALF_MINUTE) + 5,
+    );
+  };
+  next();
+  return () => {
+    clearTimeout(timer);
   };
 }
