@@ -34,10 +34,11 @@
           <span
             class="ml-auto shrink-0 tabular-nums font-medium {r.over
               ? 'text-amber-600 dark:text-amber-400'
-              : 'text-foreground/70'}">{r.over ? `${duration(r.over)} over` : `until ${clock(r.end)}`}</span
+              : 'text-foreground/70'}"
+            >{!r.counted ? "running" : r.over ? `${duration(r.over)} over` : `until ${clock(r.end)}`}</span
           >
         </span>
-        {#if !r.over}
+        {#if r.counted && !r.over}
           <span class="h-0.5 w-full overflow-hidden rounded-full bg-muted">
             <span class="block h-full bg-emerald-500/70" style="width: {filled(r)}%"></span>
           </span>

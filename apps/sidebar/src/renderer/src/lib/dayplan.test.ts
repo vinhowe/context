@@ -35,6 +35,11 @@ describe("the Plan as a budget (working on the plan)", () => {
     expect(timesOf("Read", t).map((d) => d.text)).toEqual(["20m left (of 1h)"]);
   });
 
+  it("with nothing to count against (no length, nothing said of what's left), only running", () => {
+    const m = model(...planned("Call Sam", 0), { type: "start", data: { entry: "Call Sam", day: DAY, at: "10:00" } });
+    expect(timesOf("Call Sam", dayInTime(m, DAY, at(11)))).toEqual([{ text: "running" }]);
+  });
+
   it("run past what was said: over, in amber", () => {
     const m = model(...planned("Blog", 60), { type: "start", data: { entry: "Blog", day: DAY, at: "10:00" } });
     expect(timesOf("Blog", dayInTime(m, DAY, at(11, 20)))).toEqual([

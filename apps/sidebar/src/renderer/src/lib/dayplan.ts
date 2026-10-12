@@ -99,11 +99,14 @@ function lengthOf(rows: readonly DayRow[], t: DayInTime, fill: Detail | undefine
 /** "running", "1h left (of 4h)", "20m over (of 4h)": what's left is said or run, never just
  *  measured (working.ts). */
 function workOf(r: DayRow, length: number, t: DayInTime): Detail[] {
+  const running = isRunning(r, t.now) ? [{ text: "running" }] : [];
+  // Nothing to count against (no length, nothing said of what's left): running, no more.
+  if (length === 0 && !r.estimate) return running;
   const left = leftOf(r, t.credit);
   const over = overOf(r, t.credit);
   const of = length > 0 ? ` (of ${duration(length)})` : "";
   const text = over > 0 ? `${duration(over)} over${of}` : `${left > 0 ? duration(left) : "nothing"} left${of}`;
-  return [...(isRunning(r, t.now) ? [{ text: "running" }] : []), { text, warn: over > 0 }];
+  return [...running, { text, warn: over > 0 }];
 }
 
 /** Above a time still ahead with more planned before it than there's time for (W5), in amber:
