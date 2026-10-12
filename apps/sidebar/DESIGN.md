@@ -500,7 +500,10 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   seeing, so localStorage, not the log; the mode line says "plain").
 - **Nothing typed is lost.** The entry box's text and its choices (threads, stance, pin), and an
   edit in place, are kept on this device as they're typed (`drafts.ts`): after a restart or a
-  crash, the box has them back, and an edit left mid-way is saved as written.
+  crash, the box has them back, and an edit left mid-way is saved as written. Each thread (and
+  no thread) has a draft of its own: going to another thread puts the box's draft aside and
+  shows that thread's, and coming back brings it back, so moving around never carries words, a
+  stance or a pin into the wrong place.
 - **Writing at length has a window of its own** (`main/writing.ts`, `lib/writing/`): `gw` on an
   entry, or ⌘⇧↵ in the entry box (what's there becomes an entry first). The same editor, in
   larger type, with the entry's threads and stance above it; it saves as you pause, when it loses

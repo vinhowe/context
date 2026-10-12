@@ -5,7 +5,6 @@
   // entries, day and section headings, and the in-place editor.
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
-  import { compose } from "./compose.svelte";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isDaySection, isPinSection, isRow, openAndEmpty, type Line, type Row } from "./outline";
@@ -56,7 +55,6 @@
       if (at !== lastView) {
         outline.selectedKey = arriveAt(at, arrive);
         lastView = at;
-        compose.extra = [];
         ui.editing = null;
       } else if (outline.selectedKey === null) {
         outline.selectedKey = arrive;

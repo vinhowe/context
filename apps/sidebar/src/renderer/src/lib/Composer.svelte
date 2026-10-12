@@ -1,14 +1,16 @@
 <script lang="ts">
   // The entry box: CodeMirror with vim, where new entries are written. Below it, where the entry
   // will go, its stance and its pin; above it, the # picker while one is open, else with a
-  // stance, what the other self said in the thread (⇥ filters the thread to that).
-  import { onDestroy, onMount } from "svelte";
+  // stance, what the other self said in the thread (⇥ filters the thread to that). Each thread
+  // (and no thread) has its own draft in it: going to another puts this one aside
+  // (compose.svelte.ts).
+  import { onDestroy, onMount, untrack } from "svelte";
   import { writeComposer } from "./writewindow";
-  import { keepCompose, keepComposer, leftOver } from "./drafts";
+  import { keepBoxChoices, keepBoxText } from "./drafts";
   import { onListItem } from "./listindent";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
-  import { compose, removeDest, submitComposer } from "./compose.svelte";
+  import { choicesOf, compose, openBox, placeOf, removeDest, submitComposer, switchBox } from "./compose.svelte";
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
   import { stanceLine } from "./filter";
   import { setFilter } from "./filters.svelte";
@@ -52,7 +54,7 @@
 
   const hooks: EditorHooks = {
     submit: () => void settleMention().then(submitComposer),
-    change: keepComposer,
+    change: (text) => keepBoxText(compose.place, text),
     pin: pinFromEx,
     leave: toOutline,
     discard: () => {
@@ -98,12 +100,18 @@
 
   // Its choices, kept as they change (drafts.ts), so a restart doesn't lose them.
   $effect(() => {
-    keepCompose({ extra: [...compose.extra], stance: compose.stance, pin: compose.pin });
+    keepBoxChoices(compose.place, choicesOf());
+  });
+
+  // Another thread on screen: its own draft in the box.
+  $effect(() => {
+    const place = placeOf();
+    untrack(() => switchBox(place));
   });
 
   onMount(() => {
     // (What was in it last time, if it wasn't sent: drafts.ts.)
-    ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks, doc: leftOver().composer ?? "" });
+    ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks, doc: openBox(placeOf()) });
     // Ahead of vim and CodeMirror: the # picker's keys while it's open, Esc when empty, and ⇥
     // while the stance preview shows.
     el.addEventListener(

@@ -147,7 +147,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes |
 | `e` | edit in normal mode |
-| `o` | write a new entry |
+| `o` | write a new entry (each thread keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
 | `b` | edit the thread's notes |
 | `s` | capture into this thread |
 | `f` | also file into another thread |

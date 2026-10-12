@@ -116,8 +116,8 @@ S(
 
 // ---- j and k in an editor: by the line as shown, so a long entry's wrapped rows are steps
 S(
-  "o, a long entry that wraps; Esc, k, then i and a mark: the mark is one shown row up, mid-line",
-  k("o"),
+  "o, a long entry that wraps (in place of Today's draft); Esc, k, then i and a mark: the mark is one shown row up, mid-line",
+  k("o", "Meta+a"),
   t("a long entry that goes on and on, well past the width of the sidebar, so that it wraps onto rows"),
   k("Escape", "k", "i"),
   t("^"),

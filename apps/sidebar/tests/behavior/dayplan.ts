@@ -1,7 +1,8 @@
 // The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
-// part of the day; then time for an app, said here (:break), moved and taken off.
-import { cmd, js, k, row, S, t } from "./script.ts";
+// part of the day; then time for an app, said here (:break), moved and taken off. Last, each
+// thread's own draft in the entry box.
+import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
 const planned = js(`(() => {
@@ -101,3 +102,12 @@ S(":break 10m tiktok: less than Screen Time can time, and says so", cmd("break 1
 S("J on the youtube break: moved, nothing committed", breakLine("youtube"), k("J"));
 S("dd on it: off the plan", breakLine("youtube"), k("d", "d"));
 S("u: back, as it was", k("u"));
+
+const toBox = emit("win:summon", { kind: "composer" });
+const toOutline = emit("win:summon", { kind: "outline" });
+
+S("A draft at Today, in no thread", toBox, t("half a thought"), toOutline);
+S("Space, Groceries: the box is empty there, Today's draft put aside", k("Space"), t("groceries"), k("Enter"));
+S("A draft in Groceries", toBox, t("oat milk"), toOutline);
+S("q: Today's draft is back", k("q"));
+S("Groceries again: its own draft is back", k("Space"), t("groceries"), k("Enter"));
