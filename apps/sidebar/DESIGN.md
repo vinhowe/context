@@ -603,6 +603,15 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   for it), each a tap onto today; and the + sheet's "A thread", any thread found by its name.
 - **Markdown** as it's rendered here (`Markdown.swift`): what's written, block by block, and
   titles with their bold, italics and links.
+- **The drawer as chips** (`Drawer.swift`, `DrawerChips.swift`): each shelf one line, its name and
+  then its things, each a chip (its name and a word: when, how long, weekly) with ↑ onto today;
+  amber-edged while it asks to be settled. A tap on a name shows under its shelf, in words, what
+  else can be done with it (Did it, Skip, Not today, For longer, Open); a day to review goes over
+  on a tap, ✓ closes it. Swiped up, a chip is lifted onto the day.
+- **Breaks as facts of their own** (`Log/BreakFacts.swift`, as `src/shared/breaks.ts`): the phone
+  says `break` and `unbreak`, its app by the name you call it, which the lock maps to its limited
+  app; earlier breaks (entries with an `app`) read as they did. The day's cases include a break
+  over by itself and one ended early.
 - **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
