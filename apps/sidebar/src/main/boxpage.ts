@@ -2,11 +2,14 @@
 // the tasks' row, so the screen stays in view; its input is at the bottom, so it never moves as
 // the list narrows. The list grows upward from the input, the last task nearest it: ↑ (⌃p) goes
 // further back, ↓ (⌃n) comes forward, ↵ goes back to the one chosen, ⌘⌫ drops it (a mistake).
-// Typing narrows it, slips forgiven ("episem" finds "eipsem"). To name a task just begun, type and
+// Typing narrows and ranks it as the sidebar's finder does (shared/fuzzy.ts: word starts, letters
+// together, a name before a window's title on a tie), slips forgiven last ("episem" finds
+// "eipsem"); ⇧↵ starts one by the name typed, whatever's listed. To name a task just begun, type and
 // ↵ (Esc leaves it unnamed); or go back to an earlier one instead, and the new one goes. The
 // chosen task replays in the middle of the screen (replay.ts), its top windows on a line; the
 // replay changes only when the choice does, once typing pauses. Plain HTML, nothing loaded: it
 // has to be there at once.
+import { fuzzyScore, startsWords } from "../shared/fuzzy";
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
 /** The box's look: the sidebar's (its finder's popover, its grays, light and dark). The picker
@@ -49,7 +52,8 @@ function passesBehind(){const c=$("card").getBoundingClientRect(),r=document.que
 return r.height>0&&r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top}
 const $=(id)=>document.getElementById(id);
 const naming=()=>show.kind==="name";
-const has=(t,q)=>{t=t.toLowerCase();let i=0;for(const c of q.toLowerCase().replace(/\\s+/g,"")){i=t.indexOf(c,i);if(i<0)return false;i++}return true};
+const fuzzyScore=(${fuzzyScore.toString()});
+const startsWords=(${startsWords.toString()});
 /** Edits from one word to the other, a swap of two letters one edit. */
 function edits(a,b){let prev=[],row=Array.from({length:b.length+1},(_,j)=>j);
 for(let i=1;i<=a.length;i++){const two=prev;prev=row;row=[i];
@@ -70,13 +74,22 @@ function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;$("win").classList.remove("stale");
 $("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
 ||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color);behind=passesBehind();wake()})}
-/** The tasks like what's typed: the closest first (one called just that, then the rest that have
- *  its letters in order), then those with a slip or two. Picking, a new one by that name last. */
-function matches(q){const strong=show.items.filter((it)=>!q||has(it.title+" "+it.detail,q));
-const all=[...strong,...(q?show.items.filter((it)=>!strong.includes(it)&&near(it.title,q)):[])];
-const same=all.findIndex((it)=>it.title.toLowerCase()===q.toLowerCase());if(same>0)all.unshift(...all.splice(same,1));
-if(!naming()&&q&&same<0)all.push({create:q,title:"New task “"+q+"”",detail:"",color:""});
-return {all,same:same>=0}}
+/** How well an item matches what's typed (0: not at all): its title, scored as the finder does
+ *  (one called by a name a little ahead on a tie); else with its detail too, far behind; else its
+ *  words with a slip or two, last of all. */
+function score(it,q){const s=fuzzyScore(q,it.title);if(s>0)return s+(it.named?2:0);
+const d=fuzzyScore(q,it.title+" "+it.detail);return d>0?d/10:near(it.title,q)?0.01:0}
+/** The tasks like what's typed, best first (ties: as listed, the most recent first), one called
+ *  just that first of all. Picking, a new one by that name too: one word narrows, so it comes
+ *  last; words are a name, so it comes after the titles whose words they start, before the rest. */
+function matches(q){if(!q)return {all:[...show.items],same:false};const lq=q.toLowerCase();
+const all=show.items.map((it,i)=>({it,i,s:score(it,q)})).filter((x)=>x.s>0).sort((a,b)=>b.s-a.s||a.i-b.i).map((x)=>x.it);
+const same=all.findIndex((it)=>it.title.toLowerCase()===lq);if(same>0)all.unshift(...all.splice(same,1));
+if(naming()||same>=0)return {all,same:same>=0};
+const make={create:q,title:"New task “"+q+"”",detail:"",color:""};
+if(!/\\s/.test(q))return {all:[...all,make],same:false};
+const good=all.filter((it)=>startsWords(q,it.title));
+return {all:[...good,make,...all.filter((it)=>!good.includes(it))],same:false}}
 /** Typing: picking, the first is chosen; naming, the name typed is, unless a task is called that. */
 function retype(){const q=$("in").value.trim();const m=matches(q);sel=naming()&&!m.same?-1:0;draw()}
 function draw(){const list=$("list");list.textContent="";shown=matches($("in").value.trim()).all;
@@ -93,12 +106,13 @@ function drop(){const it=shown[sel];if(!it||it.create)return;box.drop(it.id);sho
 window.box.onShow((s)=>{show=s;previewed=null;const name=naming();rpStop();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
 say[1].textContent=name?"↵ to name it, ↑ to go back to one instead, Esc or the pedal again to leave it unnamed"
-:"↑↓ to choose, ↵ to go back (or start one by its name), ⌘⌫ to drop one, the pedal (or right ⌥) again to leave tasks, Esc to stay";
+:"↑↓ to choose, ↵ to go back (or start one by its name), ⇧↵ to start one by the name typed, ⌘⌫ to drop one, the pedal (or right ⌥) again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
 retype();wake();$("in").focus()});
 $("in").addEventListener("input",retype);
 addEventListener("keydown",(e)=>{if(!show)return;wake();const k=e.key;
 if(k==="Escape"){e.preventDefault();box.answer(null);return}
+if(k==="Enter"&&e.shiftKey){e.preventDefault();const q=$("in").value.trim();if(q){if(naming())box.answer(q);else box.create(q)}return}
 if(k==="Enter"){e.preventDefault();choose(shown[sel]);return}
 if(k==="Backspace"&&e.metaKey){e.preventDefault();drop();return}
 // The list runs upward from the input: up is further back. Naming, below the list is the name.

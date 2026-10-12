@@ -63,6 +63,8 @@ export interface BoxItem {
   color: string;
   /** When it was current: what its preview shows (its shots and windows then). */
   spans: Span[];
+  /** Called by a name (a thread's), not by a window or a time: ahead on a tie. */
+  named?: boolean;
 }
 
 /** A shot of the part of the screen around the pointer, and where on the screen it was (points). */

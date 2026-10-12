@@ -25,13 +25,14 @@ function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem 
   const shown = nameOf(m, t) ? stamp(t.at) : title === when ? null : when;
   const from = t.from ? m.get(t.from) : undefined;
   const detail = [shown, from ? titleOf(from) : null].filter(Boolean).join(", ");
-  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
+  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t), named: !!nameOf(m, t) };
 }
 
 /** A thread not among the tasks listed: in its latest task's color, if it's been one. */
 function threadItem(m: Model, t: Entry): BoxItem {
   const task = latestIn(m, t.id);
-  return { id: t.id, title: titleOf(t), detail: "", color: task ? taskColor(task.color) : NO_TASK, spans: [] };
+  const color = task ? taskColor(task.color) : NO_TASK;
+  return { id: t.id, title: titleOf(t), detail: "", color, spans: [], named: true };
 }
 
 /** Of items called the same (say, two stretches in the same window, or two in one thread), the

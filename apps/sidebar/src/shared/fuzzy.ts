@@ -1,6 +1,8 @@
 // Subsequence fuzzy match: every query char must appear in order. Scores favor contiguous runs,
-// word starts, and an early first hit; 0 means no match.
+// word starts, and an early first hit; 0 means no match. fuzzyScore and startsWords stand alone
+// (nothing outside them), so the pedal box's page carries them as they are (main/boxpage.ts).
 export function fuzzyScore(query: string, text: string): number {
+  const wordStart = (t: string, at: number): boolean => at === 0 || /[\s\-_/.]/.test(t[at - 1] ?? "");
   const q = query.toLowerCase().trim();
   if (!q) return 1;
   const t = text.toLowerCase();
@@ -20,8 +22,6 @@ export function fuzzyScore(query: string, text: string): number {
   if (t.startsWith(q)) score += 10;
   return score + Math.max(0, 8 - first);
 }
-
-const wordStart = (t: string, at: number): boolean => at === 0 || /[\s\-_/.]/.test(t[at - 1] ?? "");
 
 /** The items that match, best first (ties keep their order). `bias` adjusts a match's score
  *  before the cut, so a penalty can drop a weak match entirely; it never makes a match of what
