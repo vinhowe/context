@@ -120,11 +120,17 @@ The original brief asked for:
   pressed again while it's open, it closes and the task stays unnamed. It lists the earlier tasks
   too: going back to one instead drops the new one, and typing a name a task already has chooses
   that task. Both boxes forgive slips ("episem" finds "eipsem"), and ⌘⌫ drops a task that was a
-  mistake. A task left unnamed that counted under ten seconds isn't listed anywhere. The picker
+  mistake. A task left unnamed that counted under ten seconds isn't listed anywhere.
+  **A named task is a thread** (`lib/taskthreads.ts`): naming one finds the live thread called
+  that (case aside) or makes one, so making a thread is as cheap as naming a task, and the hold
+  (`held.ts`) keeps one you never write in from crowding the views. The boxes list each thread
+  once, by its latest time, then the threads never yet a task (picked, a task begins in it). A
+  task named before names were threads becomes one as you go back to it. The picker
   rests mostly see-through a moment after each key when its replay is behind it. No timing
   anywhere: whether a box is open (or on its way) is all a press needs.
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
-  out of tasks), `name` (an entry that names it; such entries aren't in No thread), `drop` (out
+  out of tasks), `name` (the thread that names it; one named before that is an entry, not in No
+  thread), `drop` (out
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
 - **In view while the sidebar is docked** (`main/border.ts`; hidden or undocked, they're put
   away with it, and windows get the room back): the current task's color borders the screen (gray with
