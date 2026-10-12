@@ -224,7 +224,9 @@ The original brief asked for:
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?, part?,
   app?, into?}`, `decline` ("not that day", for a suggestion), `uncommit {off?}`, `mark {outcome:
   done | skipped | null, at?, early?}`, and `schedule {entry, opens}` (put off until a day; null
-  ends the wait). A day is a local date stored as written, so changing time zones can't move a
+  ends the wait). Working on a row: `start` and `stop {entry, day, at}` (each says how it is from
+  its minute on, the later said over the earlier, so a stop at a start's own minute takes it back)
+  and `estimate {entry, day, left, at}` (what's left of it, said; `src/shared/work.ts`). A day is a local date stored as written, so changing time zones can't move a
   plan, and it starts at 4am.
 - **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
   phone lays it out; the Plan here follows it, and what's planned since follows that. `divide
@@ -257,9 +259,14 @@ The original brief asked for:
   rules by the cases it records): in time order, each row with how long it is, and the time it's
   fixed at or the part of the day it waits for, if it has one ("4h"; "15:00", "1h"), not where a
   flexible row would start (only where it lands if you start now: it moves with the clock, and the
-  order says what comes when); what runs into what in amber ("runs into Lunch by 15m", "past the
-  afternoon by 1h44"), a time that passed, a heading where the day moves into the afternoon or
-  evening, and a line where now is. A list, not a drawn calendar: the strip is text,
+  order says what comes when); a time that passed, a heading where the day moves into the
+  afternoon or evening, and a line where now is. It's a budget, not a schedule
+  (`docs/working-on-the-plan.md`, `src/shared/working.ts`): beside the Plan's heading, "6h
+  planned, 4h of the day left", amber when that's more; above a time with more planned before it
+  than there's time for, "Before Lunch: 3h planned, 1h until 12:00", in amber; only a time runs
+  into anything ("runs into Gym by 15m"). A row started on the phone says "running", and one
+  worked on what's left of it, "1h left (of 4h)" (or "20m over"): what's left is said, never just
+  measured. Keys to start and stop here are still to come. A list, not a drawn calendar: the strip is text,
   and the phone has the timeline to drag on. `J` and `K` move a row (`arrange`), clearing a time it
   had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
   stays a record.
@@ -550,6 +557,12 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Habits are the log's too** (*Habits*): taken on, ticked, not today, for longer, reviewed and
   closed on the phone, all as facts; "Reset to the sample" on dev puts today's back as the sample
   has them.
+- **Working on the plan** (`Working.swift`; `docs/working-on-the-plan.md`): a selected block's Start
+  (a tap switches to it, press and hold runs it alongside what's running) and Stop; ticked, it
+  stops. What's running is drawn from when it started to when it would end, side by side with
+  anything running with it; the list says "running, 1h left (of 4h)"; worked on, the length
+  handle picks what's left. The header says the day's budget, "5h30 planned, 13h30 of the day
+  left" (amber when that's more), and the list a total over before a time, above it.
 - **Next:** a thread on the phone (its pins, what was written in it, a box to write in, planning
   it), Recent and By area as the threads view has them, finding a thread or anything written,
   Pins due; then voice (hold the +; Whisper on neutron).
