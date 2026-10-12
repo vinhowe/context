@@ -592,6 +592,11 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   `UPDATE_CASES=1` records them afresh when these rules change, and the phone must then agree).
   Above it all, a search: threads by name, forgiving slips, and anything written by its words, as
   the finder and the filter match (`Sorting/Fuzzy.swift`, from `src/shared/fuzzy.ts`).
+- **Threads onto today, from the day** (`Sorting/ThreadsToday.swift`): the drawer's Lately, as
+  Suggested offers them here (Recent's first five, less what's on the day or chosen or declined
+  for it), each a tap onto today; and the + sheet's "A thread", any thread found by its name.
+- **Markdown** as it's rendered here (`Markdown.swift`): what's written, block by block, and
+  titles with their bold, italics and links.
 - **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
