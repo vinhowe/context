@@ -12,12 +12,18 @@ if [ "$node_ok" != yes ]; then
   exit 1
 fi
 
+echo "Downloading the thread hook into $dir"
 mkdir -p "$dir"
 chmod 700 "$dir"
 for f in hook.ts answer.ts prompt.ts common.ts setup.ts; do
   curl -fsSL "$url/$f" -o "$dir/$f"
 done
 
+if [ -z "${THREAD_TOKEN:-}" ] && ! (: </dev/tty) 2>/dev/null; then
+  echo "There's no terminal here to ask for this machine's token in. Run it in a terminal, or give it:" >&2
+  echo "  curl -fsSL $url/install.sh | THREAD_TOKEN=<token> sh" >&2
+  exit 1
+fi
 if [ -z "${THREAD_TOKEN:-}" ]; then
   printf "This machine's token: " >/dev/tty
   stty -echo </dev/tty
