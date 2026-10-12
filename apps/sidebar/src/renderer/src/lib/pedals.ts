@@ -7,15 +7,14 @@
 // (taskthreads.ts): the boxes list each thread once, by its latest time, then threads never yet
 // a task. The tasks are shown at the bottom of the screen (main/border.ts), what they're called
 // by taskwords.ts; short ones left unnamed aren't listed.
-import type { BoxAnswer, BoxItem, PedalAct } from "$shared/ipc";
-import { titleOf, type Draft, type Entry, type Model } from "$shared/model";
-import { freshColor, type Task } from "$shared/tasks";
+import type { BoxAnswer, PedalAct } from "$shared/ipc";
+import { titleOf, type Draft, type Entry, type Id } from "$shared/model";
+import { freshColor } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
-import { callOf, called, fleeting, nameOf, spansOf, whenOf, type Called } from "./taskwords";
-import { stamp } from "./time";
-import { asThread, naming, threadOf } from "./taskthreads";
-import { recentOf } from "./recency";
+import { callOf, called } from "./taskwords";
+import { asThread, latestIn, naming } from "./taskthreads";
+import { pickable } from "./taskpicker";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
@@ -23,9 +22,6 @@ import { view } from "./view.svelte";
 /** Chance from the moment of the press, well mixed: as good as random to the eye, and the same
  *  again under the behavior record's clock. */
 const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
-
-/** How many tasks the picker lists, the most recent first. */
-const PICKABLE = 30;
 
 async function newTask(): Promise<void> {
   const m = store.model;
@@ -46,44 +42,6 @@ async function untask(): Promise<void> {
   }
   await store.append([{ type: "back", data: {} }]);
   flash("Out of tasks");
-}
-
-/** A task in the picker: what it's called; after it, when it was (unless that's what it's called)
- *  and the thread you were in when it began. */
-function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem {
-  const title = callOf(m, t, names);
-  const when = whenOf(t, names.get(t.id)?.ms);
-  const shown = nameOf(m, t) ? stamp(t.at) : title === when ? null : when;
-  const from = t.from ? m.get(t.from) : undefined;
-  const detail = [shown, from ? titleOf(from) : null].filter(Boolean).join(", ");
-  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
-}
-
-/** Of tasks called the same (say, two stretches in the same window, or two in one thread), the
- *  most recent only. */
-function onceEach<T extends { title: string }>(items: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return items.filter((it) => !seen.has(it.title.toLowerCase()) && Boolean(seen.add(it.title.toLowerCase())));
-}
-
-/** A thread that's never been a task, in the picker: picked, a task begins in it. */
-const threadItem = (t: Entry): BoxItem => ({ id: t.id, title: titleOf(t), detail: "", color: NO_TASK, spans: [] });
-/** A thread's color in the picker before it's been a task (it gets one then). */
-const NO_TASK = "#8a8a8a";
-
-/** The earlier tasks to go back to, the most recently current first (so the last one is chosen),
- *  each thread once; then the threads never yet a task, the longest held first. */
-async function pickable(m: Model): Promise<BoxItem[]> {
-  const current = m.tasks.current;
-  const tasks = m.tasks
-    .recent()
-    .filter((t) => t.id !== current?.id)
-    .slice(0, PICKABLE);
-  const names = await called(m, tasks);
-  const tasked = new Set(m.tasks.list().flatMap((t) => threadOf(m, t)?.id ?? []));
-  const others = recentOf(view.areas.threads, view.areas, Date.now(), Infinity).filter((t) => !tasked.has(t.id));
-  const items = onceEach(tasks.filter((t) => !fleeting(m, t, names)).map((t) => itemOf(m, t, names)));
-  return onceEach([...items, ...others.map(threadItem)]).slice(0, PICKABLE);
 }
 
 export function onPedal(act: PedalAct): void {
@@ -116,13 +74,15 @@ async function intoThread(thread: Entry, instead?: string): Promise<void> {
   flash(`New task: ${titleOf(thread)}`);
 }
 
-/** Back to the task picked (a thread that's never been one: a task in it); from the box naming a
- *  task just begun, that one goes. A task named before names were threads becomes one. */
+/** Back to the task picked (a thread: back to its latest task, or one begun in it); from the box
+ *  naming a task just begun, that one goes. A task named before names were threads becomes one. */
 async function goBack(task: string, instead?: string): Promise<void> {
   const m = store.model;
   const t = m.tasks.get(task);
   if (instead) used("pedal.instead", "box");
   const thread = t ? undefined : m.get(task);
+  const latest = thread && latestIn(m, thread.id);
+  if (latest) return goBack(latest.id, instead);
   if (thread) return intoThread(thread, instead);
   if (!t) return;
   await store.append([
@@ -131,6 +91,13 @@ async function goBack(task: string, instead?: string): Promise<void> {
     ...asThread(m, t),
   ]);
   flash(`Back to ${callOf(m, t, await called(m, [t]))}`);
+}
+
+/** i on a task's line in the log: the box to name it, or name it again (another thread). It lists
+ *  nothing, so nothing is gone back to instead (that would drop the task). */
+export function nameLater(task: Id): void {
+  const t = store.model.tasks.get(task);
+  if (t) window.sidebar.openBox({ kind: "name", task, color: taskColor(t.color), items: [] });
 }
 
 async function dropTask(task: string): Promise<void> {

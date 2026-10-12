@@ -2,7 +2,7 @@
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
 // part of the day; then time for an app, said here (:break), moved and taken off. Last, each
 // thread's own draft in the entry box, the sidebar following the task, and F putting threads in
-// another after the fact.
+// another after the fact; an unnamed task left so, and named later from its line in the log.
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
@@ -168,3 +168,33 @@ S(
 S("F: the finder, to put both in another", k("F"));
 S("groc, ↵: both in Groceries, in one undo", t("groc"), k("Enter"));
 S("u: out again, both", k("u"));
+
+S("q; away, F13: another unnamed task, at Today", k("q"), away, emit("pedal", "new"), { clock: 600 });
+S(
+  "× on “a new thread for this task”, then writing: into no thread, the task left unnamed",
+  { click: 'button[title^="The task has no name yet"]' },
+  toBox,
+  k("Meta+a"),
+  t("a loose thought"),
+  k("Meta+Enter"),
+  toOutline,
+);
+S(
+  "i on a task's line in Today's log: the box to name it, nothing listed to pick instead",
+  back,
+  k("z", "R", "G"),
+  // Up to the nearest task's line.
+  Array.from({ length: 40 }, () => ({
+    keysIf: ["k"],
+    when: `!document.querySelector('[data-entry="task"] > div.absolute')`,
+  })),
+  k("i"),
+);
+S(
+  "Named in the box: the thread called that, the task in it",
+  js(`(() => {
+    const open = window.__test.calls.filter((c) => c.startsWith("openBox")).at(-1);
+    const { task } = JSON.parse(open.slice("openBox ".length));
+    window.__test.emit("box:answer", { kind: "name", task, text: "Recipes" });
+  })()`),
+);

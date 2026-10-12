@@ -145,10 +145,12 @@
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
     <ArrowRight class="size-3 text-muted-foreground/70" />
     {#if compose.naming}
-      <span
-        class="truncate rounded-sm bg-secondary px-1 text-primary"
-        title="The task has no name yet: what you send names it by its first words, and starts its thread"
-        >a new thread for this task</span
+      <button
+        class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-secondary py-px pr-0.5 pl-1 text-primary hover:bg-accent"
+        title="The task has no name yet: what you send names it by its first words, and starts its thread. Remove: send it to no thread, and leave the task unnamed"
+        use:tally={"write.remove-thread"}
+        onclick={() => (compose.offTask = true)}
+        ><span class="truncate">a new thread for this task</span><X class="size-3 shrink-0 opacity-60" /></button
       >
     {/if}
     {#each compose.chips as d, i (d.id)}

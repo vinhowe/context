@@ -1,0 +1,56 @@
+// What the pedals' boxes list: the earlier tasks to go back to, the most recently current first
+// (so the last one is chosen), each thread once (a named task is a thread: taskthreads.ts); then
+// every other live thread, the longest held first (held.ts), so typing finds any of them. Picked,
+// a thread goes back to its latest task, or begins one in it (pedals.ts).
+import type { BoxItem } from "$shared/ipc";
+import { titleOf, type Entry, type Model } from "$shared/model";
+import type { Task } from "$shared/tasks";
+import { recentOf } from "./recency";
+import { taskColor } from "./taskcolors";
+import { latestIn, threadOf } from "./taskthreads";
+import { callOf, called, fleeting, nameOf, spansOf, whenOf, type Called } from "./taskwords";
+import { stamp } from "./time";
+import { view } from "./view.svelte";
+
+/** How many tasks the boxes list, the most recent first (every thread follows them). */
+const TASKS_LISTED = 30;
+/** A thread's color in the boxes before it's been a task (it gets one then). */
+const NO_TASK = "#8a8a8a";
+
+/** A task in the picker: what it's called; after it, when it was (unless that's what it's called)
+ *  and the thread you were in when it began. */
+function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem {
+  const title = callOf(m, t, names);
+  const when = whenOf(t, names.get(t.id)?.ms);
+  const shown = nameOf(m, t) ? stamp(t.at) : title === when ? null : when;
+  const from = t.from ? m.get(t.from) : undefined;
+  const detail = [shown, from ? titleOf(from) : null].filter(Boolean).join(", ");
+  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t) };
+}
+
+/** A thread not among the tasks listed: in its latest task's color, if it's been one. */
+function threadItem(m: Model, t: Entry): BoxItem {
+  const task = latestIn(m, t.id);
+  return { id: t.id, title: titleOf(t), detail: "", color: task ? taskColor(task.color) : NO_TASK, spans: [] };
+}
+
+/** Of items called the same (say, two stretches in the same window, or two in one thread), the
+ *  first only. */
+function onceEach<T extends { title: string }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((it) => !seen.has(it.title.toLowerCase()) && Boolean(seen.add(it.title.toLowerCase())));
+}
+
+export async function pickable(m: Model): Promise<BoxItem[]> {
+  const current = m.tasks.current;
+  const tasks = m.tasks
+    .recent()
+    .filter((t) => t.id !== current?.id)
+    .slice(0, TASKS_LISTED);
+  const names = await called(m, tasks);
+  // (The current task's thread isn't one to go back to: you're in it.)
+  const listed = new Set([...tasks, ...(current ? [current] : [])].flatMap((t) => threadOf(m, t)?.id ?? []));
+  const others = recentOf(view.areas.threads, view.areas, Date.now(), Infinity).filter((t) => !listed.has(t.id));
+  const items = tasks.filter((t) => !fleeting(m, t, names)).map((t) => itemOf(m, t, names));
+  return onceEach([...items, ...others.map((t) => threadItem(m, t))]);
+}

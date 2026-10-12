@@ -5,6 +5,7 @@ import type { Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { isRow } from "./outline";
+import { nameLater } from "./pedals";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry, toggleFold } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -15,7 +16,10 @@ import { switchTo, view } from "./view.svelte";
  *  With nothing to edit, write a new entry instead. */
 export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end"): void {
   const r = outline.selRow;
-  if (!r) focusComposer();
+  const line = outline.selLine;
+  // On a task's line: name it (pedals.ts).
+  if (line && "task" in line) nameLater(line.task.task);
+  else if (!r) focusComposer();
   else if (ui.writing.includes(r.entry.id)) {
     // Being written in its own window: one place edits it at a time.
     window.sidebar.openWriting(r.entry.id);

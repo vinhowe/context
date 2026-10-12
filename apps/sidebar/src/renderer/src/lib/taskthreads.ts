@@ -54,3 +54,7 @@ export function likelyParents(m: Model, thread: Id): Id[] {
   }
   return out;
 }
+
+/** The latest task in a thread (the most recently current). */
+export const latestIn = (m: Model, thread: Id): Task | undefined =>
+  m.tasks.recent().find((t) => threadOf(m, t)?.id === thread);

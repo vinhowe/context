@@ -124,12 +124,15 @@ The original brief asked for:
   **A named task is a thread** (`lib/taskthreads.ts`): naming one finds the live thread called
   that (case aside) or makes one, so making a thread is as cheap as naming a task, and the hold
   (`held.ts`) keeps one you never write in from crowding the views. The boxes list each thread
-  once, by its latest time, then the threads never yet a task (picked, a task begins in it). A
+  once, by its latest time (the 30 latest tasks), then every other thread, so typing reaches any
+  of them (picked, back to its latest task, or a task begins in it); `i` on a task's line in the
+  log names it, or names it again, in the same box with nothing to pick instead. A
   task named before names were threads becomes one as you go back to it. **The sidebar follows
   the task** (`lib/taskfollow.svelte.ts`): to its thread, or to Today while it has no name, and
   out of tasks it stays; while you're using the sidebar it waits, and catches up when you leave
   it, and looking at another thread never changes the task. With no thread on screen an entry
   goes into the task's thread (a chip says so, and × takes it off); an unnamed task's first entry
+  (unless its chip's × sends it to no thread, the task left unnamed)
   names it by its first words and starts its thread; in another thread, the task's is offered
   under the box. **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
   from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`
