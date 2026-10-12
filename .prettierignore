@@ -8,3 +8,4 @@ pnpm-lock.yaml
 **/daytime.cases.json
 # Prose is written by hand; Prettier formats code.
 *.md
+**/threads.cases.json

@@ -582,8 +582,15 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   what was written in it, day by day, oldest first, the latest by a box at the bottom for words,
   photos and sketches, an entry filed there. Touch and hold something written to pin it there,
   write it out or drop it. Each is one step to undo, as facts the sidebar reads.
-- **Next:** Recent and By area as the threads view has them, finding a thread or anything
-  written, Pins due; then voice (hold the +; Whisper on neutron).
+- **Recent and By area, as the threads view has them** (`Log/Attention.swift`): when each thread
+  last had your attention (its activity, visits, edits, plans and pins), Recent (a thread with one
+  parent there under it, each naming its areas), and By area (each area a fold; a thread in two,
+  under each, "also in" the other; the quiet ones folded into one line). The phone is held to
+  cases recorded here (`renderer/src/lib/threadsview.cases.test.ts`, `threads.cases.json`:
+  `UPDATE_CASES=1` records them afresh when these rules change, and the phone must then agree).
+  Above it all, a search: threads by name, forgiving slips, and anything written by its words, as
+  the finder and the filter match (`Sorting/Fuzzy.swift`, from `src/shared/fuzzy.ts`).
+- **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
 

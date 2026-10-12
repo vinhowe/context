@@ -1,0 +1,1602 @@
+[
+  {
+    "name": "Recent: the latest attention first; at least five, at most the week's fifteen; By area quiets after 60 days",
+    "today": "2026-10-10",
+    "now": "2026-10-10T18:00:00.000Z",
+    "facts": [
+      {
+        "id": "f0001",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "A",
+          "text": "A"
+        }
+      },
+      {
+        "id": "f0002",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "A note",
+          "text": "A note"
+        }
+      },
+      {
+        "id": "f0003",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "A note",
+          "thread": "A"
+        }
+      },
+      {
+        "id": "f0004",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "B",
+          "text": "B"
+        }
+      },
+      {
+        "id": "f0005",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "B note",
+          "text": "B note"
+        }
+      },
+      {
+        "id": "f0006",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "B note",
+          "thread": "B"
+        }
+      },
+      {
+        "id": "f0007",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "C",
+          "text": "C"
+        }
+      },
+      {
+        "id": "f0008",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "C note",
+          "text": "C note"
+        }
+      },
+      {
+        "id": "f0009",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "C note",
+          "thread": "C"
+        }
+      },
+      {
+        "id": "f0010",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "D",
+          "text": "D"
+        }
+      },
+      {
+        "id": "f0011",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "D note",
+          "text": "D note"
+        }
+      },
+      {
+        "id": "f0012",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "D note",
+          "thread": "D"
+        }
+      },
+      {
+        "id": "f0013",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-30T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "E",
+          "text": "E"
+        }
+      },
+      {
+        "id": "f0014",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-30T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "E note",
+          "text": "E note"
+        }
+      },
+      {
+        "id": "f0015",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-30T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "E note",
+          "thread": "E"
+        }
+      },
+      {
+        "id": "f0016",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-20T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "F",
+          "text": "F"
+        }
+      },
+      {
+        "id": "f0017",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-20T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "F note",
+          "text": "F note"
+        }
+      },
+      {
+        "id": "f0018",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-20T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "F note",
+          "thread": "F"
+        }
+      },
+      {
+        "id": "f0019",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "G",
+          "text": "G"
+        }
+      },
+      {
+        "id": "f0020",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "G note",
+          "text": "G note"
+        }
+      },
+      {
+        "id": "f0021",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "G note",
+          "thread": "G"
+        }
+      },
+      {
+        "id": "f0022",
+        "type": "create",
+        "v": 1,
+        "at": "2026-08-01T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "H",
+          "text": "H"
+        }
+      },
+      {
+        "id": "f0023",
+        "type": "create",
+        "v": 1,
+        "at": "2026-08-01T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "H note",
+          "text": "H note"
+        }
+      },
+      {
+        "id": "f0024",
+        "type": "file",
+        "v": 1,
+        "at": "2026-08-01T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "H note",
+          "thread": "H"
+        }
+      }
+    ],
+    "out": {
+      "activity": {
+        "A": "2026-10-10T13:12:00.000Z",
+        "B": "2026-10-09T18:00:00.000Z",
+        "C": "2026-10-08T18:00:00.000Z",
+        "D": "2026-10-07T18:00:00.000Z",
+        "E": "2026-09-30T18:00:00.000Z",
+        "F": "2026-09-20T18:00:00.000Z",
+        "G": "2026-09-10T18:00:00.000Z",
+        "H": "2026-08-01T18:00:00.000Z"
+      },
+      "recent": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "under": {},
+      "areas": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G"
+      ],
+      "quiet": [
+        "H"
+      ],
+      "areasOf": {},
+      "inside": {}
+    }
+  },
+  {
+    "name": "Attention: a visit (ended, or still going), an edit, a plan made and its day come, a pin; finished, deleted and put off threads aside",
+    "today": "2026-10-10",
+    "now": "2026-10-10T18:00:00.000Z",
+    "facts": [
+      {
+        "id": "f0025",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "P",
+          "text": "P"
+        }
+      },
+      {
+        "id": "f0026",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "P note",
+          "text": "P note"
+        }
+      },
+      {
+        "id": "f0027",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "P note",
+          "thread": "P"
+        }
+      },
+      {
+        "id": "f0028",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Q",
+          "text": "Q"
+        }
+      },
+      {
+        "id": "f0029",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Q note",
+          "text": "Q note"
+        }
+      },
+      {
+        "id": "f0030",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Q note",
+          "thread": "Q"
+        }
+      },
+      {
+        "id": "f0031",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "R",
+          "text": "R"
+        }
+      },
+      {
+        "id": "f0032",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "R note",
+          "text": "R note"
+        }
+      },
+      {
+        "id": "f0033",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "R note",
+          "thread": "R"
+        }
+      },
+      {
+        "id": "f0034",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "S",
+          "text": "S"
+        }
+      },
+      {
+        "id": "f0035",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "S note",
+          "text": "S note"
+        }
+      },
+      {
+        "id": "f0036",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "S note",
+          "thread": "S"
+        }
+      },
+      {
+        "id": "f0037",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "U",
+          "text": "U"
+        }
+      },
+      {
+        "id": "f0038",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "U note",
+          "text": "U note"
+        }
+      },
+      {
+        "id": "f0039",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "U note",
+          "thread": "U"
+        }
+      },
+      {
+        "id": "f0040",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "V",
+          "text": "V"
+        }
+      },
+      {
+        "id": "f0041",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "V note",
+          "text": "V note"
+        }
+      },
+      {
+        "id": "f0042",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "V note",
+          "thread": "V"
+        }
+      },
+      {
+        "id": "f0043",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "W",
+          "text": "W"
+        }
+      },
+      {
+        "id": "f0044",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "W note",
+          "text": "W note"
+        }
+      },
+      {
+        "id": "f0045",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "W note",
+          "thread": "W"
+        }
+      },
+      {
+        "id": "f0046",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "X",
+          "text": "X"
+        }
+      },
+      {
+        "id": "f0047",
+        "type": "create",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "X note",
+          "text": "X note"
+        }
+      },
+      {
+        "id": "f0048",
+        "type": "file",
+        "v": 1,
+        "at": "2026-09-10T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "X note",
+          "thread": "X"
+        }
+      },
+      {
+        "id": "f0049",
+        "type": "focus",
+        "v": 1,
+        "at": "2026-10-05T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "P"
+        }
+      },
+      {
+        "id": "f0050",
+        "type": "unfocus",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "P",
+          "reason": "idle",
+          "since": "2026-10-06T17:00:00.000Z"
+        }
+      },
+      {
+        "id": "f0051",
+        "type": "edit",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Q note",
+          "text": "Q, again"
+        }
+      },
+      {
+        "id": "f0052",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-09-30T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "R",
+          "day": "2026-10-07"
+        }
+      },
+      {
+        "id": "f0053",
+        "type": "pin",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "S note",
+          "thread": "S",
+          "until": null
+        }
+      },
+      {
+        "id": "f0054",
+        "type": "focus",
+        "v": 1,
+        "at": "2026-10-10T16:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "U"
+        }
+      },
+      {
+        "id": "f0055",
+        "type": "resolve",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "V",
+          "outcome": "done"
+        }
+      },
+      {
+        "id": "f0056",
+        "type": "schedule",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "W",
+          "opens": "2026-10-12"
+        }
+      },
+      {
+        "id": "f0057",
+        "type": "delete",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "X"
+        }
+      }
+    ],
+    "out": {
+      "activity": {
+        "P": "2026-10-06T17:00:00.000Z",
+        "Q": "2026-10-08T18:00:00.000Z",
+        "R": "2026-10-07T10:00:00.000Z",
+        "S": "2026-10-09T18:00:00.000Z",
+        "U": "~",
+        "W": "2026-09-10T18:00:00.000Z"
+      },
+      "recent": [
+        "U",
+        "S",
+        "Q",
+        "R",
+        "P"
+      ],
+      "under": {},
+      "areas": [
+        "U",
+        "S",
+        "Q",
+        "R",
+        "P",
+        "W"
+      ],
+      "quiet": [],
+      "areasOf": {},
+      "inside": {}
+    }
+  },
+  {
+    "name": "Recent's shape: one parent in Recent nests under it; two parents, or a loop, stay at the top",
+    "today": "2026-10-10",
+    "now": "2026-10-10T18:00:00.000Z",
+    "facts": [
+      {
+        "id": "f0058",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Work",
+          "text": "Work"
+        }
+      },
+      {
+        "id": "f0059",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Work note",
+          "text": "Work note"
+        }
+      },
+      {
+        "id": "f0060",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Work note",
+          "thread": "Work"
+        }
+      },
+      {
+        "id": "f0061",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Writing",
+          "text": "Writing"
+        }
+      },
+      {
+        "id": "f0062",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Writing note",
+          "text": "Writing note"
+        }
+      },
+      {
+        "id": "f0063",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Writing note",
+          "thread": "Writing"
+        }
+      },
+      {
+        "id": "f0064",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Jobs",
+          "text": "Jobs"
+        }
+      },
+      {
+        "id": "f0065",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Jobs note",
+          "text": "Jobs note"
+        }
+      },
+      {
+        "id": "f0066",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Jobs note",
+          "thread": "Jobs"
+        }
+      },
+      {
+        "id": "f0067",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T00:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog",
+          "text": "Blog"
+        }
+      },
+      {
+        "id": "f0068",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T00:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog note",
+          "text": "Blog note"
+        }
+      },
+      {
+        "id": "f0069",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T00:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog note",
+          "thread": "Blog"
+        }
+      },
+      {
+        "id": "f0070",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Draft",
+          "text": "Draft"
+        }
+      },
+      {
+        "id": "f0071",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Draft note",
+          "text": "Draft note"
+        }
+      },
+      {
+        "id": "f0072",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Draft note",
+          "thread": "Draft"
+        }
+      },
+      {
+        "id": "f0073",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L1",
+          "text": "L1"
+        }
+      },
+      {
+        "id": "f0074",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L1 note",
+          "text": "L1 note"
+        }
+      },
+      {
+        "id": "f0075",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-08T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L1 note",
+          "thread": "L1"
+        }
+      },
+      {
+        "id": "f0076",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L2",
+          "text": "L2"
+        }
+      },
+      {
+        "id": "f0077",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L2 note",
+          "text": "L2 note"
+        }
+      },
+      {
+        "id": "f0078",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-08T06:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L2 note",
+          "thread": "L2"
+        }
+      },
+      {
+        "id": "f0079",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Jobs",
+          "thread": "Work"
+        }
+      },
+      {
+        "id": "f0080",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog",
+          "thread": "Work"
+        }
+      },
+      {
+        "id": "f0081",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog",
+          "thread": "Writing"
+        }
+      },
+      {
+        "id": "f0082",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Draft",
+          "thread": "Blog"
+        }
+      },
+      {
+        "id": "f0083",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L1",
+          "thread": "L2"
+        }
+      },
+      {
+        "id": "f0084",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L2",
+          "thread": "L1"
+        }
+      }
+    ],
+    "out": {
+      "activity": {
+        "Blog": "2026-10-09T18:00:00.000Z",
+        "Draft": "2026-10-08T18:00:00.000Z",
+        "Jobs": "2026-10-09T06:00:00.000Z",
+        "L1": "2026-10-09T18:00:00.000Z",
+        "L2": "2026-10-09T18:00:00.000Z",
+        "Work": "2026-10-09T18:00:00.000Z",
+        "Writing": "2026-10-09T18:00:00.000Z"
+      },
+      "recent": [
+        "Blog",
+        "L1",
+        "L2",
+        "Work",
+        "Writing"
+      ],
+      "under": {
+        "Work": [
+          "Jobs"
+        ],
+        "Blog": [
+          "Draft"
+        ]
+      },
+      "areas": [
+        "L1",
+        "L2",
+        "Work",
+        "Writing"
+      ],
+      "quiet": [],
+      "areasOf": {
+        "Blog": [
+          "Work",
+          "Writing"
+        ],
+        "Draft": [
+          "Work",
+          "Writing"
+        ],
+        "Jobs": [
+          "Work"
+        ],
+        "L1": [
+          "L2"
+        ],
+        "L2": [
+          "L1"
+        ]
+      },
+      "inside": {
+        "Blog": [
+          "Draft"
+        ],
+        "L1": [
+          "L2"
+        ],
+        "L2": [
+          "L1"
+        ],
+        "Work": [
+          "Blog",
+          "Jobs"
+        ],
+        "Writing": [
+          "Blog"
+        ]
+      }
+    }
+  },
+  {
+    "name": "By area: areas and what's inside them, a thread in two (a mirror), a loop nothing holds, and the quiet",
+    "today": "2026-10-10",
+    "now": "2026-10-10T18:00:00.000Z",
+    "facts": [
+      {
+        "id": "f0085",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Home",
+          "text": "Home"
+        }
+      },
+      {
+        "id": "f0086",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Home note",
+          "text": "Home note"
+        }
+      },
+      {
+        "id": "f0087",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-08T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Home note",
+          "thread": "Home"
+        }
+      },
+      {
+        "id": "f0088",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Kitchen",
+          "text": "Kitchen"
+        }
+      },
+      {
+        "id": "f0089",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Kitchen note",
+          "text": "Kitchen note"
+        }
+      },
+      {
+        "id": "f0090",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-07T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Kitchen note",
+          "thread": "Kitchen"
+        }
+      },
+      {
+        "id": "f0091",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Recipes",
+          "text": "Recipes"
+        }
+      },
+      {
+        "id": "f0092",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Recipes note",
+          "text": "Recipes note"
+        }
+      },
+      {
+        "id": "f0093",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Recipes note",
+          "thread": "Recipes"
+        }
+      },
+      {
+        "id": "f0094",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-05T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Garden",
+          "text": "Garden"
+        }
+      },
+      {
+        "id": "f0095",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-05T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Garden note",
+          "text": "Garden note"
+        }
+      },
+      {
+        "id": "f0096",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-05T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Garden note",
+          "thread": "Garden"
+        }
+      },
+      {
+        "id": "f0097",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-04T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Outdoors",
+          "text": "Outdoors"
+        }
+      },
+      {
+        "id": "f0098",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-04T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Outdoors note",
+          "text": "Outdoors note"
+        }
+      },
+      {
+        "id": "f0099",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-04T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Outdoors note",
+          "thread": "Outdoors"
+        }
+      },
+      {
+        "id": "f0100",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-03T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "La",
+          "text": "La"
+        }
+      },
+      {
+        "id": "f0101",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-03T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "La note",
+          "text": "La note"
+        }
+      },
+      {
+        "id": "f0102",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-03T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "La note",
+          "thread": "La"
+        }
+      },
+      {
+        "id": "f0103",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-02T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Lb",
+          "text": "Lb"
+        }
+      },
+      {
+        "id": "f0104",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-02T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Lb note",
+          "text": "Lb note"
+        }
+      },
+      {
+        "id": "f0105",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-02T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Lb note",
+          "thread": "Lb"
+        }
+      },
+      {
+        "id": "f0106",
+        "type": "create",
+        "v": 1,
+        "at": "2026-07-12T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Old",
+          "text": "Old"
+        }
+      },
+      {
+        "id": "f0107",
+        "type": "create",
+        "v": 1,
+        "at": "2026-07-12T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Old note",
+          "text": "Old note"
+        }
+      },
+      {
+        "id": "f0108",
+        "type": "file",
+        "v": 1,
+        "at": "2026-07-12T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Old note",
+          "thread": "Old"
+        }
+      },
+      {
+        "id": "f0109",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Kitchen",
+          "thread": "Home"
+        }
+      },
+      {
+        "id": "f0110",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Recipes",
+          "thread": "Kitchen"
+        }
+      },
+      {
+        "id": "f0111",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Garden",
+          "thread": "Home"
+        }
+      },
+      {
+        "id": "f0112",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Garden",
+          "thread": "Outdoors"
+        }
+      },
+      {
+        "id": "f0113",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "La",
+          "thread": "Lb"
+        }
+      },
+      {
+        "id": "f0114",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-06T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Lb",
+          "thread": "La"
+        }
+      }
+    ],
+    "out": {
+      "activity": {
+        "Garden": "2026-10-05T18:00:00.000Z",
+        "Home": "2026-10-09T18:00:00.000Z",
+        "Kitchen": "2026-10-09T18:00:00.000Z",
+        "La": "2026-10-06T18:00:00.000Z",
+        "Lb": "2026-10-06T18:00:00.000Z",
+        "Old": "2026-07-12T18:00:00.000Z",
+        "Outdoors": "2026-10-09T18:00:00.000Z",
+        "Recipes": "2026-10-06T18:00:00.000Z"
+      },
+      "recent": [
+        "Home",
+        "Outdoors",
+        "La",
+        "Lb",
+        "Garden"
+      ],
+      "under": {
+        "Home": [
+          "Kitchen"
+        ],
+        "Kitchen": [
+          "Recipes"
+        ]
+      },
+      "areas": [
+        "Home",
+        "Outdoors",
+        "La",
+        "Lb"
+      ],
+      "quiet": [
+        "Old"
+      ],
+      "areasOf": {
+        "Garden": [
+          "Home",
+          "Outdoors"
+        ],
+        "Kitchen": [
+          "Home"
+        ],
+        "La": [
+          "Lb"
+        ],
+        "Lb": [
+          "La"
+        ],
+        "Recipes": [
+          "Home"
+        ]
+      },
+      "inside": {
+        "Home": [
+          "Kitchen",
+          "Garden"
+        ],
+        "Kitchen": [
+          "Recipes"
+        ],
+        "La": [
+          "Lb"
+        ],
+        "Lb": [
+          "La"
+        ],
+        "Outdoors": [
+          "Garden"
+        ]
+      }
+    }
+  }
+]
