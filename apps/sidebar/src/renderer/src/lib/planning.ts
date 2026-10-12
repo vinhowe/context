@@ -80,9 +80,12 @@ export function doneWith(entry: Id, words: string, day = today()): Promise<strin
   ]);
 }
 
-/** dd on a day's plan: off it. */
-export function takeOff(entry: Id, day = today()): Promise<string[]> {
-  return perform("off the plan", [{ type: "uncommit", data: { entry, day } }]);
+/** dd on a day's plan: off it. Time for an app (`gone`) is gone, as on the phone: it was only ever
+ *  asked for. */
+export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promise<string[]> {
+  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }];
+  if (gone) drafts.push({ type: "delete", data: { entry } });
+  return perform("off the plan", drafts);
 }
 
 /** dd on a suggestion: not that day (it's suggested again the next; > puts it off further). */

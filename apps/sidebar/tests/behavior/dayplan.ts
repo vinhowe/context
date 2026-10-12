@@ -50,3 +50,18 @@ const estimated = js(`(() => {
 })()`);
 
 S("What's left of Morning run said elsewhere: 10m left (of 30m)", estimated);
+
+/** Time for an app, planned on the phone (a break: its own entry, its why or the app's name). */
+const aBreak = js(`(() => {
+  const d = new Date(Date.now() - 4 * 3600e3);
+  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const at = new Date().toISOString();
+  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
+  window.__test.emit("store:events", [
+    f("dp8", "create", { entry: "use-1", text: "Instagram" }),
+    f("dp9", "commit", { entry: "use-1", day, limit: 15, app: "instagram" }),
+  ]);
+})()`);
+
+S("Time for an app planned on the phone: no circle, and not counted among what's to get done", aBreak);
+S("x on it: it's the phone's, nothing to do or plan, and says so", row("Instagram"), k("x"));

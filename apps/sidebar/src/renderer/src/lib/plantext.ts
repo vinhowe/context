@@ -35,7 +35,8 @@ export interface Detail {
  *  its details; under its title, the day's aim and what was written in it that day. */
 export interface RowPlan {
   outcome?: DayOutcome;
-  /** Not on the plan (Also): no circle, there's nothing to settle. */
+  /** Not on the plan (Also), or time for an app (the phone's): no circle, there's nothing to
+   *  settle. */
   unplanned?: boolean;
   details: Detail[];
   aim?: string;
@@ -50,13 +51,13 @@ export function plannedRow(item: DayItem, spent: number): RowPlan {
   const details: Detail[] = [];
   if (item.at) details.push({ text: item.at });
   if (item.limit) details.push({ text: spentOf(spent, item.limit), warn: over(item, spent) });
-  return { outcome: item.outcome, details };
+  return { outcome: item.outcome, details, ...(item.app ? { unplanned: true } : {}) };
 }
 
 /** On a day gone by: as planned, and if it never got an outcome, where it went next. */
 export function pastRow(item: DayItem, spent: number, moved: string | undefined, today: string): RowPlan {
   const row = plannedRow(item, spent);
-  if (item.outcome) return row;
+  if (item.outcome || item.app) return row;
   return { ...row, details: [...row.details, { text: moved ? `moved to ${dayName(moved, today)}` : "not done" }] };
 }
 
@@ -84,9 +85,10 @@ export function suggestedRow(s: Suggestion, today: string): RowPlan {
   return { details: [{ text: day, title: `Put off until ${day}` }] };
 }
 
-/** The header at Today: "2 of 4 done". */
+/** The header at Today: "2 of 4 done" (time for an app isn't something to get done). */
 export function progress(plan: DayItem[]): string {
-  return `${plan.filter((i) => i.outcome === "done").length} of ${plan.length} done`;
+  const tasks = plan.filter((i) => !i.app);
+  return `${tasks.filter((i) => i.outcome === "done").length} of ${tasks.length} done`;
 }
 
 /** The chip on a thread's header. */

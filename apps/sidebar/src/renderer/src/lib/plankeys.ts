@@ -2,7 +2,8 @@
 // to that day, x marks it done (or not), dd in the day's sections takes it off the plan, says not
 // that day or skips it, and > puts it off from today until a day. c and > open the command line
 // on a line to edit (:commit, :defer), so the keys teach the commands. The facts each one
-// appends are in planning.ts.
+// appends are in planning.ts. Time for an app (a break, the phone's) is never done, planned or
+// put off: it opens the app while it lasts; off the plan, it's gone, as on the phone.
 import { aimText } from "$shared/aim";
 import type { Id } from "$shared/model";
 import type { Carried } from "$shared/plan";
@@ -26,6 +27,14 @@ const keyDay = (): string => (view.current ? view.today : view.date);
 
 const OVER = "That day's over: [[x]] logs what you did";
 
+/** Time for an app (the phone's: it opens the app while it lasts), which these keys leave alone,
+ *  saying why. */
+function isBreak(entry: Id, day: string): boolean {
+  if (!store.model.plans.item(day, entry)?.app) return false;
+  flash("That's time for an app, from the phone: nothing to do or plan", "warn");
+  return true;
+}
+
 const carriedOf = (entry: Id): Carried | undefined => view.day.carried.find((c) => c.entry === entry);
 
 /** The selected row, if it's one of Today's carried-over commitments. */
@@ -39,7 +48,7 @@ function carriedRow(): Carried | undefined {
 export function startCommit(): void {
   const entry = selectedEntry();
   const day = keyDay();
-  if (!entry) return;
+  if (!entry || isBreak(entry, day)) return;
   if (day < view.today) {
     flash(OVER, "warn");
     return;
@@ -71,7 +80,7 @@ export async function movePlanSelected(by: 1 | -1): Promise<void> {
 /** >: the command line on `defer `, to say until when (and why). */
 export function startDefer(): void {
   const entry = selectedEntry();
-  if (entry) ui.overlay = { kind: "command", text: "defer ", entry };
+  if (entry && !isBreak(entry, view.today)) ui.overlay = { kind: "command", text: "defer ", entry };
 }
 
 /** :commit and :defer act on what c or > opened them for; typed, on the thread on screen, or at
@@ -85,6 +94,7 @@ export async function commitCommand(arg: string, opened?: Id): Promise<void> {
   const day = keyDay();
   if ("error" in args) flash(args.error, "warn");
   else if (!entry) flash("Nothing to commit", "warn");
+  else if (isBreak(entry, day)) return;
   else if (day < view.today) flash(OVER, "warn");
   else {
     await keepSelected(() => plan.commit(entry, args, day));
@@ -109,7 +119,7 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
 export async function toggleDoneSelected(): Promise<void> {
   const entry = selectedEntry();
   const day = markDay();
-  if (!entry || !day) return;
+  if (!entry || !day || isBreak(entry, day)) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));
   flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
 }
@@ -117,14 +127,14 @@ export async function toggleDoneSelected(): Promise<void> {
 /** X: the command line on `done `, to say what happened. */
 export function startDone(): void {
   const entry = selectedEntry();
-  if (entry) ui.overlay = { kind: "command", text: "done ", entry };
+  if (entry && !isBreak(entry, keyDay())) ui.overlay = { kind: "command", text: "done ", entry };
 }
 
 /** :done [what happened]: done that day, with the words written into it (planning.doneWith). */
 export async function doneCommand(arg: string, opened?: Id): Promise<void> {
   const entry = commandTarget(opened);
   const day = markDay();
-  if (!entry || !day) return;
+  if (!entry || !day || isBreak(entry, day)) return;
   await keepSelected(() => plan.doneWith(entry, arg, day));
   flash(`Done${dayWord(day)}, u to undo`);
 }
@@ -143,7 +153,10 @@ const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName
 /** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
  *  spent, so there's nothing to take back. */
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
-  plan: (entry, day) => settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day)),
+  plan: (entry, day) =>
+    store.model.plans.item(day, entry)?.app
+      ? settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }))
+      : settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day)),
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   also: () => {
     flash("Not on the plan: that's time you spent", "warn");
