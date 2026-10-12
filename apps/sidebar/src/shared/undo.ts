@@ -6,6 +6,7 @@
 //
 // Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
 import { HABIT_UNDO } from "./habitundo";
+import { WORK_UNDO } from "./work";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
 import type { DayItem } from "./plan";
@@ -94,6 +95,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
   ...HABIT_UNDO,
+  ...WORK_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
   ],

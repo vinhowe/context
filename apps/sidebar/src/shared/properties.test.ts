@@ -54,6 +54,19 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, from: day, until: fc.option(day, { nil: null }) }),
   }),
   fc.record({ type: fc.constant("withdraw"), data: fc.record({ entry: id, from: day }) }),
+  fc.record({
+    type: fc.constantFrom("start", "stop"),
+    data: fc.record({ entry: id, day, at: fc.constantFrom("09:00", "10:30", "10:30", "12:00") }),
+  }),
+  fc.record({
+    type: fc.constant("estimate"),
+    data: fc.record({
+      entry: id,
+      day,
+      left: fc.option(fc.constantFrom(30, 90), { nil: null }),
+      at: fc.constant("11:00"),
+    }),
+  }),
   fc.record({ type: fc.constant("close"), data: fc.record({ day, on: fc.boolean() }, { requiredKeys: ["day"] }) }),
   fc.record({
     type: fc.constant("divide"),
@@ -166,7 +179,8 @@ function content(m: Model) {
   const pins = pinsAll(m)
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
-  return { entries: entries(m), days, waiting, pins, arranged: arranged(m) };
+  const work = m.works.all().filter(([k]) => visible(k.split(" ")[1] ?? ""));
+  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work };
 }
 
 /** Each day's order and where its parts start; each habit's rhythm and standing, and what's closed. */

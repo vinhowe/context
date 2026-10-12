@@ -90,6 +90,18 @@ export interface EventData {
    *  says otherwise: an earlier day keeps its own (arrange.ts). */
   divide: { from: string; morning: string; afternoon: string; evening: string; end: string };
 
+  // ---- working on the plan (work.ts, working.ts, docs/working-on-the-plan.md): a row started and
+  // stopped, several at once, and what's left of it, said. `at` is "HH:MM" of that day. Each start
+  // or stop says how it is from its minute on, the later said over the earlier.
+
+  /** Running from `at`. */
+  start: { entry: Id; day: string; at: string };
+  /** Not running from `at`. */
+  stop: { entry: Id; day: string; at: string };
+  /** What's left of it, in minutes of work, as of `at`; null: as planned again (its length, less
+   *  what it's run). */
+  estimate: { entry: Id; day: string; left: number | null; at: string };
+
   // ---- pins. An entry held up as part of what a thread means to you now (as filed there), or
   // with no thread, overall: above any one pursuit. Pins ask to be looked at again rather than
   // lasting by default: at the end of their term they're due (still pinned) until renewed,

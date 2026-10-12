@@ -1,8 +1,10 @@
 // The day in time: each row's start and end, its status, and what it runs into, by the rules in
-// docs/day-order-cases.md (O1 to O4, T1 to T6, M3). The phone lays its day out by the same rules
-// (Day.times, Day.layout in day-proto); both are held to the same cases, recorded from the phone
-// (daytime.cases.json, daytime.test.ts). Times are minutes since midnight.
+// docs/day-order-cases.md (O1 to O4, T1 to T6, M3) and docs/working-on-the-plan.md (W1 to W9:
+// what's running, what's left, the budget; working.ts). The phone lays its day out by the same
+// rules (Day.times, Day.layout in day-proto); both are held to the same cases, recorded from the
+// phone (daytime.cases.json, daytime.test.ts). Times are minutes since midnight.
 import type { Id } from "./events";
+import { budgetOf, credits, isRunning, leftOf, runningEnds, type Budget, type Estimate, type Stretch } from "./working";
 
 export const MIDNIGHT = 24 * 60;
 
@@ -29,6 +31,10 @@ export interface DayRow {
   why?: string;
   /** A part of another row's task (around a break in it). */
   partOf?: Id;
+  /** Worked on (working.ts): the stretches it ran (the last, with no end, still running), and
+   *  what's left of it as last said. */
+  ran?: Stretch[];
+  estimate?: Estimate;
 }
 
 type Status = "done" | "muted" | "current" | "planned";
@@ -53,6 +59,16 @@ export interface Part {
   from?: number;
   to?: number;
 }
+
+/** "09:30" as minutes since midnight (past midnight, until 4am, still the day before: "25:10"). */
+export function minuteOf(text: string): number | undefined {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
+}
+
+/** Minutes as "09:30", as the facts say a time. */
+export const hhmm = (m: number): string =>
+  `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** A time of day; past midnight is the next day's clock. */
 export function clock(m: number): string {
@@ -94,80 +110,97 @@ function doneSlots(order: readonly DayRow[], slots: Map<Id, Slot>): void {
       slots.set(r.id, { start: d, end: d, status: "planned" });
       continue;
     }
-    const s =
-      r.pin !== undefined
-        ? { start: r.pin, end: Math.min(d, r.pin + r.length) }
-        : { start: Math.max(d - r.length, doneEnd), end: d };
+    const s = doneSlot(r, d, doneEnd);
     slots.set(r.id, { ...s, status: "planned" });
     doneEnd = Math.max(doneEnd, s.end);
   }
 }
 
+/** Where something done ran: a pin from its time; something started from when it was first
+ *  started (W6); anything else for its length before it was done. */
+function doneSlot(r: DayRow, d: number, doneEnd: number): { start: number; end: number } {
+  if (r.pin !== undefined) return { start: r.pin, end: Math.min(d, r.pin + r.length) };
+  const first = r.ran?.[0];
+  return first && first.from <= d ? { start: first.from, end: d } : { start: Math.max(d - r.length, doneEnd), end: d };
+}
+
 /** O4: a row that can't start before a pin still to come below it goes after it (and the next). */
-function pastPins(start: number, r: DayRow, below: readonly DayRow[], now: number): number {
+function pastPins(start: number, length: number, below: readonly DayRow[], now: number): number {
   let s = start;
   for (const next of below) {
     if (next.pin === undefined || next.pin <= now) continue;
-    if (s < next.pin || (r.length === 0 && s === next.pin)) break; // taking no time, it fits at the pin
+    if (s < next.pin || (length === 0 && s === next.pin)) break; // taking no time, it fits at the pin
     s = Math.max(s, next.pin + next.length);
   }
   return s;
 }
 
 /** T1, T3, T5, O1, O4, T6: what's left flows from now (or the day's start, or a pin under way's end)
- *  around its pins; one that can't start before midnight has no time today. */
-function leftSlots(order: readonly DayRow[], now: number, parts: readonly Part[], slots: Map<Id, Slot>): void {
+ *  around its pins; one that can't start before midnight has no time today. W6, W7: what's running,
+ *  from when it was started to when it would end, and what's left after it; each as long as what's
+ *  left of it (W1). */
+function leftSlots(order: readonly DayRow[], rows: readonly DayRow[], now: number, parts: readonly Part[]) {
+  const slots = new Map<Id, Slot>();
   const left = order.filter((r) => r.done === undefined);
-  let at = Math.max(now, dayStart(parts));
+  const credit = credits(rows, now);
+  const ends = runningEnds(order, now, credit);
+  let at = Math.max(now, dayStart(parts), ...ends.values());
   for (const r of left)
     if (r.pin !== undefined && r.pin <= now && now < r.pin + r.length) at = Math.max(at, r.pin + r.length);
   left.forEach((r, i) => {
-    if (r.pin !== undefined) {
+    const end = ends.get(r.id);
+    if (end !== undefined) slots.set(r.id, { start: r.ran?.[0]?.from ?? now, end, status: "planned" });
+    else if (r.pin !== undefined) {
       slots.set(r.id, { start: r.pin, end: r.pin + r.length, status: "planned" });
       if (r.pin > now) at = Math.max(at, r.pin + r.length);
-      return;
+    } else {
+      const length = leftOf(r, credit);
+      const start = pastPins(Math.max(at, r.window?.from ?? -1), length, left.slice(i + 1), now);
+      slots.set(r.id, start < MIDNIGHT ? { start, end: start + length, status: "planned" } : { status: "planned" });
+      at = start + length;
     }
-    const start = pastPins(Math.max(at, r.window?.from ?? -1), r, left.slice(i + 1), now);
-    slots.set(r.id, start < MIDNIGHT ? { start, end: start + r.length, status: "planned" } : { status: "planned" });
-    at = start + r.length;
   });
+  return slots;
 }
 
 /** Each row's start and end, in the order on screen (O3: in time order; no time today, after). */
 export function times(rows: readonly DayRow[], now: number, parts: readonly Part[]): Laid {
   const order = displayOrder(rows);
-  const slots = new Map<Id, Slot>();
+  const slots = leftSlots(order, rows, now, parts);
   doneSlots(order, slots);
-  leftSlots(order, now, parts, slots);
   const keyed = order.map((r, i) => ({ start: slots.get(r.id)?.start ?? Infinity, i, r }));
   keyed.sort((a, b) => a.start - b.start || a.i - b.i);
   return { order: keyed.map((k) => k.r), slots };
 }
 
-function statusOf(r: DayRow, s: Slot, now: number): Status {
+/** T4: only a time can be missed. */
+const missed = (r: DayRow, start: number, end: number, now: number): boolean =>
+  r.pin !== undefined && (r.length > 0 ? end <= now : start < now);
+
+/** Under way: what's running (W6); else what's left, where it flows from now (T1), unless
+ *  something's been started (`started`): a time under way is, whatever's running. */
+function statusOf(r: DayRow, s: Slot, now: number, started: boolean): Status {
   if (r.done !== undefined) return "done";
+  if (isRunning(r, now)) return "current";
   const { start, end } = s;
   if (start === undefined || end === undefined) return "planned";
-  // T4: only a time can be missed.
-  if (r.pin !== undefined && (r.length > 0 ? end <= now : start < now)) return "muted";
-  return start <= now && now < end ? "current" : "planned";
+  if (missed(r, start, end, now)) return "muted";
+  const flows = r.pin !== undefined || !started;
+  return flows && start <= now && now < end ? "current" : "planned";
 }
 
-/** M3: what a row still to come runs into, in amber: a pin, the end of its window, the day's end. */
+/** M3, W5: what a row with a time still to come runs into, in amber: a pin, the day's end. Only a
+ *  time is on the clock: a flexible row's too much is the budget's to say. */
 function clashOf(r: DayRow, s: Slot, next: DayRow | undefined, parts: readonly Part[]): string | undefined {
   const end = s.end;
-  if (end === undefined) return s.status === "planned" && s.start === undefined ? "doesn't fit today" : undefined;
-  return intoPin(end, next) ?? pastWindow(end, r.window) ?? pastEnd(end, dayEnd(parts));
+  if (r.pin === undefined || end === undefined) return undefined;
+  return intoPin(end, next) ?? pastEnd(end, dayEnd(parts));
 }
 
 function intoPin(end: number, next: DayRow | undefined): string | undefined {
   return next?.pin !== undefined && end > next.pin
     ? `runs into ${next.title} by ${duration(end - next.pin)}`
     : undefined;
-}
-
-function pastWindow(end: number, w: Window | undefined): string | undefined {
-  return w?.to !== undefined && end > w.to ? `past the ${w.label} by ${duration(end - w.to)}` : undefined;
 }
 
 function pastEnd(end: number, dayEnds: number): string | undefined {
@@ -178,10 +211,11 @@ function pastEnd(end: number, dayEnds: number): string | undefined {
 export function laidOut(rows: readonly DayRow[], now: number, parts: readonly Part[]): Laid {
   const t = times(rows, now, parts);
   const timed = t.order.filter((r) => t.slots.get(r.id)?.start !== undefined);
+  const started = rows.some((r) => isRunning(r, now));
   for (const r of t.order) {
     const was = t.slots.get(r.id);
     if (!was) continue;
-    const s: Slot = { ...was, status: statusOf(r, was, now) };
+    const s: Slot = { ...was, status: statusOf(r, was, now, started) };
     if (s.status === "planned" || s.status === "current") {
       const i = timed.findIndex((x) => x.id === r.id);
       const clash = clashOf(r, s, i >= 0 ? timed[i + 1] : undefined, parts);
@@ -198,4 +232,9 @@ export function indexForTime(rows: readonly DayRow[], now: number, parts: readon
   const before = t.order.filter((r) => (t.slots.get(r.id)?.start ?? Infinity) < at);
   const last = before[before.length - 1];
   return last ? rows.findIndex((r) => r.id === last.id) + 1 : 0;
+}
+
+/** W4, W5: the day as a budget (working.ts), over the rows in the order on screen. */
+export function budget(rows: readonly DayRow[], now: number, parts: readonly Part[]): Budget {
+  return budgetOf(displayOrder(rows), rows, now, { start: dayStart(parts), end: dayEnd(parts) });
 }

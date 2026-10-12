@@ -4,8 +4,8 @@
 // couldn't keep where it is now.
 import type { DayItem } from "$shared/plan";
 import { planFor } from "$shared/plan";
-import { clock, times, type DayRow, type Part } from "$shared/daytime";
-import { dayRows, minuteOf } from "$shared/dayrows";
+import { clock, minuteOf, times, type DayRow, type Part } from "$shared/daytime";
+import { dayRows } from "$shared/dayrows";
 import type { Draft, Id } from "$shared/model";
 import { dayInTime, inTime } from "./dayplan";
 import { perform } from "./history";

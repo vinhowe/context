@@ -2,7 +2,9 @@
 
 _Proposed 2026-10-05, revised 2026-10-07 (what's left flows from now, so nothing without a time can
 be missed, T1 to T5; a row that can't start before a pin goes after it rather than losing its time,
-O4; today stops at midnight, T6), and agreed. The phone lays its day out by these rules (day-proto:
+O4; today stops at midnight, T6), and agreed; amended 2026-10-11 by `working-on-the-plan.md` (W1
+to W9: rows started and stopped, several at once, what's left of each, and the day as a budget, in
+place of a flexible row's amber), whose cases are recorded here too. The phone lays its day out by these rules (day-proto:
 `Day.times`, `Day.layout`), and so does the sidebar's Plan (`src/shared/daytime.ts`, its rows from
 the log in `src/shared/dayrows.ts`). The cases are recorded from the phone's rules into
 `src/shared/daytime.cases.json` (day-proto: `DayTimeCases`), and both are held to them: change a
@@ -19,7 +21,7 @@ written next to it.
   row starts when the row above it ends, or now, if that's later (T1). After a pin, that's when the
   pin ends, or when what ran into it does, if that's later.
 - **O2.** A window ("afternoon", "after 14:00") never moves a row; the row just won't start before
-  the window opens. A window's end, or "by 15:00", is only a check.
+  the window opens. A window's end is no longer a check (W5).
 - **O3.** Nothing on screen is ever timed before a row above it: what's done shows in the order you
   did it, then what's left. Pinned rows always appear in time order, whatever the list says.
 - **O4.** A row that can't start before the next pin below it (the rows above it run too long, or
@@ -31,7 +33,9 @@ written next to it.
 
 - **T1.** Behind now is what you did; ahead of now is what's left. The clock never moves what's
   done or a pinned time, but what's left flows from now: it moves on as the clock does, in
-  five-minute steps, and never while you're dragging something.
+  five-minute steps, and never while you're dragging something. What's been started is where you
+  are (W6): it runs from when it was started to when it would end (W7), and what's left flows after
+  it; each row as long as what's left of it (W1).
 - **T2.** Ticking the row under way puts it behind now: it ran until you ticked it, for its length
   before that, or from when it came up (when what was done before it ended), if that's later; a
   pinned row from its time. Ticking a row ahead of its time says it's done, not when: it took none
@@ -41,22 +45,27 @@ written next to it.
   before now. A row dropped above now lands at the front of what's left.
 - **T4.** Only a time can be missed. A pinned row whose time passes without a tick is muted, not
   done, at its time, and shows no clashes. Anything else that's left just keeps flowing: running
-  behind shows as what's left not fitting, in amber (into a pin, past its window, past the day's
-  end), never as something missed.
+  behind shows in the budget (W4, W5: more planned than the day has left, or than there's time for
+  before a time), never as something missed.
 - **T5.** A pin under way is where you are: what's left waits for it to end, even what's above it
   in the list.
 - **T6.** The day's end (where evening ends; move it with its own knob) is only a check: past it is
   amber (M3). Midnight is where today stops. A row that can't start before midnight has no time
   today: it shows under midnight, "doesn't fit today", in amber, still in its order, until something
-  makes room for it. One that starts before midnight keeps its time, even running past it.
+  makes room for it. One that starts before midnight keeps its time, even running past it. (Since
+  W5, "doesn't fit today" is the budget's to say, not the row's.)
 
 **Changes**
 
 - **M1.** What you just did wins. A move that breaks the moved row's own time or window clears
   it, and the message says so ("No longer afternoon, u to undo"). One undo puts it all back.
 - **M2.** A move moves only what you moved.
-- **M3.** Everything else a change causes is shown in amber, never fixed: a row running into a
-  pin, past its window, or past the day's end.
+- **M3.** Everything else a change causes is shown in amber, never fixed: a row with a time running
+  into another, or past the day's end; and for flexible rows, the budget's totals (W5), never the
+  row's own.
+
+Where the cases below say a flexible row runs into something, in amber, since W5 the budget says
+so instead: the total before that time, or the day's.
 
 ## The base day
 

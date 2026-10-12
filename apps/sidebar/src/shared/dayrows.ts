@@ -6,16 +6,11 @@ import type { Id } from "./events";
 import type { Entry, Model } from "./model";
 import { titleOf } from "./titles";
 import { dayOf, planFor, type DayItem } from "./plan";
-import { indexForTime, MIDNIGHT, type DayRow, type Part, type Window } from "./daytime";
+import { indexForTime, MIDNIGHT, minuteOf, type DayRow, type Part, type Window } from "./daytime";
+import { closedAt } from "./working";
 import type { Division } from "./arrange";
 
 const PART_NAMES = ["morning", "afternoon", "evening"] as const;
-
-/** "09:30" as minutes since midnight. */
-export function minuteOf(hhmm: string): number | undefined {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : undefined;
-}
 
 /** Where the parts start (each ends where the next starts; the last where the day ends). */
 function partsOf(d: Division): Part[] {
@@ -75,7 +70,14 @@ function rowOf(m: Model, item: DayItem, parts: readonly Part[], day: string): Da
   const r: DayRow = { id: item.entry, title: titleOf(e), length: item.limit ?? 0, ...timingOf(item, parts) };
   if (item.outcome === "done") Object.assign(r, doneOf(item, day));
   if (item.app) Object.assign(r, breakOf(m, e, item.app));
-  return r;
+  return Object.assign(r, workOf(m, item.entry, day, r.done));
+}
+
+/** Worked on that day (working.ts): what's done stopped when it was done. */
+function workOf(m: Model, entry: Id, day: string, done: number | undefined): Pick<DayRow, "ran" | "estimate"> {
+  const ran = closedAt(m.works.ranOn(day, entry), done);
+  const estimate = m.works.estimateOn(day, entry);
+  return { ...(ran.length > 0 ? { ran } : {}), ...(estimate ? { estimate } : {}) };
 }
 
 /** A task with breaks `into` it (minutes from its start), in parts around them. */
@@ -97,7 +99,9 @@ function partsAround(task: DayRow, breaks: DayRow[], into: ReadonlyMap<Id, numbe
   const cuts = [...new Set(breaks.map((b) => into.get(b.id) ?? 0))]
     .filter((c) => c > 0 && c < task.length)
     .sort((a, b) => a - b);
-  if (task.app !== undefined || task.done !== undefined || cuts.length === 0) return [task, ...breaks];
+  // (A task worked on, started or said what's left of it, stays whole: working.ts.)
+  const worked = task.ran !== undefined || task.estimate !== undefined;
+  if (task.app !== undefined || task.done !== undefined || worked || cuts.length === 0) return [task, ...breaks];
   const out: DayRow[] = [];
   let from = 0;
   [...cuts, task.length].forEach((cut, k) => {

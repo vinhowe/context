@@ -15,6 +15,7 @@ import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
 import { Habits, HABIT_APPLY } from "./habits";
+import { Works, WORK_APPLY } from "./work";
 import { focus, unfocus, type Visit } from "./visits";
 
 export type * from "./events";
@@ -67,6 +68,9 @@ const LISTLESS = new Set<string>([
   "schedule",
   "arrange",
   "divide",
+  "start",
+  "stop",
+  "estimate",
   "stand",
   "withdraw",
   "close",
@@ -158,6 +162,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
   ...HABIT_APPLY,
+  ...WORK_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
@@ -180,6 +185,8 @@ export class Model {
   readonly arrangement = new Arrangement();
   /** Habits: how often each asks from a day on, what stands, which days are closed (habits.ts). */
   readonly habits = new Habits();
+  /** What's said about working on each day's rows: started, stopped, what's left (work.ts). */
+  readonly works = new Works();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
   /** The pedals' tasks, and which are under way (tasks.ts). */
