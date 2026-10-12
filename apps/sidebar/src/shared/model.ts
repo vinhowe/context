@@ -61,7 +61,6 @@ const LISTLESS = new Set<string>([
   "restance",
   "unfocus",
   "track",
-  "commit",
   "decline",
   "uncommit",
   "mark",
@@ -275,14 +274,20 @@ export class Model {
     });
   }
 
-  /** Entries filed into a thread, in the order they were written. */
+  /** A break's own entry (time for an app, the phone's): it stands for time in the plan, so it's
+   *  in no thread's log and not in No thread (a commit can make one: lists aren't kept across it). */
+  private isBreak(id: Id): boolean {
+    return [...this.plans.daysOf(id).values()].some((i) => !!i.app);
+  }
+
+  /** Entries filed into a thread, in the order they were written (not breaks). */
   members(thread: Id): readonly Entry[] {
     return this.keep(`members ${thread}`, () => {
       const t = this.entries.get(thread);
       if (!t) return [];
       return [...t.members]
         .map((id) => this.entries.get(id))
-        .filter((e): e is Entry => e !== undefined && !e.deleted)
+        .filter((e): e is Entry => e !== undefined && !e.deleted && !this.isBreak(e.id))
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt) || cmpAsc(a.id, b.id));
     });
   }
@@ -291,7 +296,7 @@ export class Model {
   unfiled(): readonly Entry[] {
     return this.keep("unfiled", () =>
       this.live()
-        .filter((e) => !isThread(e) && !this.hasLiveParent(e) && !this.tasks.isName(e.id))
+        .filter((e) => !isThread(e) && !this.hasLiveParent(e) && !this.tasks.isName(e.id) && !this.isBreak(e.id))
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
     );
   }
