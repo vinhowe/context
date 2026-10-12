@@ -15,7 +15,7 @@ export interface CommitArgs {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** 60m, 1h, 1h30m (minutes, more than none). */
-function parseLimit(tok: string): number | undefined {
+export function parseLimit(tok: string): number | undefined {
   const m = /^(?:(\d+)h)?(?:(\d+)m)?$/.exec(tok);
   if (!m || (!m[1] && !m[2])) return undefined;
   const minutes = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);

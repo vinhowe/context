@@ -13,6 +13,7 @@ import { isDaySection, isPinSection, type DaySection } from "./outline";
 import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { movePlan } from "./planmove";
+import { unbreak } from "./breakkeys";
 import { notOn, onPlan, planOf } from "./plantext";
 import { startLeft } from "./runkeys";
 import { keepSelected, outline } from "./selection.svelte";
@@ -32,7 +33,7 @@ const OVER = "That day's over: [[x]] logs what you did";
  *  saying why. */
 function isBreak(entry: Id, day: string): boolean {
   if (!store.model.plans.item(day, entry)?.app) return false;
-  flash("That's time for an app, from the phone: nothing to do or plan", "warn");
+  flash("That's time for an app: nothing to do or plan ([[dd]] takes it off)", "warn");
   return true;
 }
 
@@ -159,10 +160,15 @@ const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName
 /** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
  *  spent, so there's nothing to take back. */
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
-  plan: (entry, day) =>
-    store.model.plans.item(day, entry)?.app
-      ? settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }))
-      : settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day)),
+  plan: (entry, day) => {
+    const { plans } = store.model;
+    // (A break from an earlier log is an entry, gone with it.)
+    if (plans.breaks.get(entry)) return settle("Time for an app off", () => unbreak(entry));
+    if (plans.item(day, entry)?.app) {
+      return settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }));
+    }
+    return settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day));
+  },
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   also: () => {
     flash("Not on the plan: that's time you spent", "warn");

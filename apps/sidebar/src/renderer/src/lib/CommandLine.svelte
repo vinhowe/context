@@ -5,10 +5,15 @@
   // on; / and g/ start on the place's filter, and ↵ makes it look where the line says). ↵ runs
   // the line (commands.ts, filters.svelte.ts) from either mode; Esc goes to normal mode, and Esc
   // again (or ⌫ on an empty line) closes it. The / line walks through past filters as vim's /
-  // line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode.
+  // line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode. While :break's app is typed, the names
+  // earlier breaks used are offered beside it, newest first, and ⇥ takes the first.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
+  import { appsFor } from "$shared/breakline";
+  import { appNames } from "./breakkeys";
   import { runCommand } from "./commands";
+  import { store } from "./store.svelte";
+  import Keys from "./Keys.svelte";
   import { createEditor, setDoc, vimIdle } from "./editor";
   import { HistoryWalk } from "./filter";
   import { applyFilter, filters, keptAt } from "./filters.svelte";
@@ -24,6 +29,18 @@
   const keyed = command?.text?.trim().split(/\s+/)[0];
   let el: HTMLDivElement;
   let view: EditorView | undefined;
+
+  /** The names earlier breaks called their apps, and those that fit what's typed. */
+  const known = command ? appNames(store.model) : [];
+  let apps = $state<{ name: string; line: string }[]>(command ? appsFor(start, known) : []);
+
+  function completeApp(): boolean {
+    const first = apps[0];
+    if (!view || !first) return false;
+    used("plan.break", "⇥");
+    setDoc(view, first.line);
+    return true;
+  }
 
   function run(): boolean {
     const line = view?.state.doc.toString() ?? "";
@@ -86,7 +103,11 @@
         leave: cancel,
         discard: cancel,
         cursor: forget,
-        keys: [{ key: "Backspace", run: closeIfEmpty }],
+        change: (text) => (apps = known.length ? appsFor(text, known) : []),
+        keys: [
+          { key: "Backspace", run: closeIfEmpty },
+          { key: "Tab", run: completeApp },
+        ],
       },
     });
     view = v;
@@ -111,3 +132,11 @@
 
 <span class="text-foreground">{filtering ? (filtering.deep ? "/" : "g/") : ":"}</span>
 <div bind:this={el} data-command-line class="min-w-0 flex-1"></div>
+{#if apps.length}
+  <span class="flex min-w-0 shrink items-center gap-1 truncate text-muted-foreground"
+    >{apps
+      .slice(0, 3)
+      .map((a) => a.name)
+      .join(", ")}<Keys keys="⇥" class="h-3.5" /></span
+  >
+{/if}

@@ -1,8 +1,8 @@
 <script lang="ts">
-  // Time for an app (a break, the phone's) in the Plan: a pause, not a piece of work, so one slim
-  // line rather than an entry's row: the app, its why if it has one, and, placed inside a task,
-  // indented under it with how far in; how long, at the right, as the Plan says it. No circle, no stance, no chip for its thread (the
-  // thread is the app). Still a row j/k stop on: dd takes it off.
+  // Time for an app (a break, said here or on the phone) in the Plan: a pause, not a piece of
+  // work, so one slim line rather than an entry's row: the app, its why if it has one, and, placed
+  // inside a task, indented under it with how far in; how long, at the right, as the Plan says it.
+  // No circle, no stance, no chip for a thread. Still a row j/k stop on: dd takes it off.
   import Coffee from "@lucide/svelte/icons/coffee";
   import type { Detail, RowPlan } from "./plantext";
   import { duration } from "./time";

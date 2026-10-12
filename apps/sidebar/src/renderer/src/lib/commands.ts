@@ -10,6 +10,7 @@ import { openSwitcher } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { leftCommand } from "./runkeys";
+import { breakCommand } from "./breakkeys";
 import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, useServer } from "./ui.svelte";
 import { store } from "./store.svelte";
@@ -147,6 +148,7 @@ const COMMANDS: Command[] = [
   { f: "plan.defer", names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
   { f: "plan.done-saying", names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
   { f: "plan.left", names: ["left"], run: (arg, _name, { entry }) => leftCommand(arg, entry) },
+  { f: "plan.break", names: ["break"], run: (arg) => breakCommand(arg) },
   { f: "pin.pin", names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
   { f: "pin.unpin", names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
   {

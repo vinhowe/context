@@ -97,6 +97,7 @@ export const AREAS = {
     "plan.defer": ">, :defer",
     "plan.run": "r: run the selected row of today's plan (what else is running stops), or stop it; R: run it alongside",
     "plan.left": ":left (c on a row worked on): what's left of it",
+    "plan.break": ":break 20m instagram (1h in, why): time for an app, on the day's plan",
     "day.step": "[ ]",
   },
   Pins: {

@@ -231,12 +231,18 @@ The original brief asked for:
 - **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
   phone lays it out; the Plan here follows it, and what's planned since follows that. `divide
   {from, morning, afternoon, evening, end}` says where the parts of the day start, from that day
-  on, so a change never moves an earlier day. A commit can say its `part` of the day, and `app`
-  for time for a limited app (a break: its own entry, its why or the app's name, filed in the
-  app's thread; in the Plan it's drawn as a pause, one slim line: the app, its why, how long,
-  indented under its task with how far in when it's inside one, no circle, stance or chip:
-  `BreakLine.svelte`); `into` puts a break that many minutes into the task before it (the task shows in
-  parts around it, worked out, never stored). `mark`'s `at` is when it was done and `early` that
+  on, so a change never moves an earlier day. A commit can say its `part` of the day. Time for a
+  limited app (a break) is a fact of its own, `break {id, day, app, minutes, at, into, why,
+  ended}` (the latest for its id stands) and `unbreak {id}` (`src/shared/breaks.ts`), with no
+  entry and no thread, in its day's order by its own id; earlier logs said it as a commit with
+  an `app`, an entry of its own in no thread's log. `:break 20m instagram` makes one here, `1h in`
+  after the app puts it that far into the plan's row selected, and the rest is its why; the app is
+  whatever you call it, and the names earlier breaks used are offered as you type
+  (`lib/breakkeys.ts`, `src/shared/breakline.ts`); `dd` takes it off. In the Plan it's drawn as
+  a pause, one slim line: the app, its why, how long, indented under its task with how far in
+  when it's inside one, no circle, stance or chip (`BreakLine.svelte`); `into` puts a break that
+  many minutes into the task before it (the task shows in parts around it, worked out, never
+  stored). `mark`'s `at` is when it was done and `early` that
   it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
   off). `c` here keeps what its line can't say (part, app, into).
 - **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent

@@ -26,7 +26,8 @@ export async function movePlan(entry: Id, by: 1 | -1, day: string, nowMs: number
 
 function cleared(entry: Id, day: string, order: readonly Id[], now: number): { said: string; drafts: Draft[] } {
   const item = store.model.plans.item(day, entry);
-  if (item?.choice !== "in") return { said: "Moved", drafts: [] };
+  // A break is no plan's row to commit again; one started stays where it ran.
+  if (item?.choice !== "in" || store.model.plans.breaks.get(entry)) return { said: "Moved", drafts: [] };
   if (item.at) return { said: `No longer at ${clock(minuteOf(item.at) ?? 0)}`, drafts: [without(item, day, "at")] };
   if (item.part && !partKept(rowsIn(day, order, now), entry, now)) {
     return { said: `No longer ${item.part}`, drafts: [without(item, day, "part")] };

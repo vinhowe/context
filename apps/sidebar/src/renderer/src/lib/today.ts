@@ -104,6 +104,25 @@ function planIn(m: Model, day: string, kind: DayKind, now: number): { plan: DayI
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
   items.map((i) => m.get(i.entry)).filter((e): e is Entry => !!e);
 
+/** A break said as a fact of its own, as the Plan's row for it: there's no entry, so one stands
+ *  in, never stored and in no thread (BreakLine draws it from the plan). */
+const standIn = (i: DayItem): Entry => ({
+  id: i.entry,
+  text: i.app ?? "",
+  attachments: [],
+  createdAt: i.since,
+  createdBy: "",
+  versions: 0,
+  filings: new Map(),
+  members: new Set(),
+  state: "none",
+  activeAt: i.since,
+});
+
+/** The plan's rows: a break said as a fact of its own has no entry, so it stands in for one. */
+const planEntries = (m: Model, plan: readonly DayItem[]): Entry[] =>
+  plan.map((i) => m.get(i.entry) ?? (i.app ? standIn(i) : undefined)).filter((e): e is Entry => !!e);
+
 interface Top {
   sections: TopSection[];
   /** What's left out of the lists that show five at a time (lately.ts). */
@@ -150,7 +169,7 @@ export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0):
   const { carried, plan, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
-    { section: "plan", entries: entriesOf(m, plan) },
+    { section: "plan", entries: planEntries(m, plan) },
     { section: "also", entries: entriesOf(m, also) },
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];

@@ -6544,15 +6544,15 @@
  },
  {
   "i": 512,
-  "label": "x on it: it's the phone's, nothing to do or plan, and says so",
+  "label": "x on it: time for an app, nothing to do or plan, and says so",
   "scroll": "4",
-  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n4\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n15h10 planned, 13h42 of the day left\nAfternoon\n\nMorning run\n\nafternoon\n10m left (of 30m)\n\nWrite the report\n\n14h\nBefore Lunch with Ana: 14h10 planned, 4h12 until 12:30\n\nLunch with Ana\n\n12:30\n45m\nDoesn't fit today\nInstagram\n15m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nThat's time for an app, from the phone: nothing to do or plan\n8 in no thread\nAX off\ndocked\n?",
+  "text": "Today, Sat Dec 12\n0 of 3 done\nPlan\n4\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n15h10 planned, 13h42 of the day left\nAfternoon\n\nMorning run\n\nafternoon\n10m left (of 30m)\n\nWrite the report\n\n14h\nBefore Lunch with Ana: 14h10 planned, 4h12 until 12:30\n\nLunch with Ana\n\n12:30\n45m\nDoesn't fit today\nInstagram\n15m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nThat's time for an app: nothing to do or plan (\ndd\ntakes it off)\n8 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "break"
   ],
   "calls": [],
-  "dom": "60bffb3bed65"
+  "dom": "39ffab5bc8d3"
  },
  {
   "i": 513,
@@ -6653,5 +6653,105 @@
    "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088715840}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
   ],
   "dom": "9eedb3c2c4ad"
+ },
+ {
+  "i": 520,
+  "label": ":break 20m inst: the name an earlier break used is offered beside the line, and ⇥ takes it",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n4\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h05 planned, 13h42 of the day left\n\nWrite the report\n\n08:18\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nInstagram\n15m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\n:\nbreak 20m instagram ",
+  "focus": "div in cm",
+  "input": "break 20m instagram ",
+  "selected": [
+   "report"
+  ],
+  "calls": [],
+  "dom": "64920f22024a"
+ },
+ {
+  "i": 521,
+  "label": "↵: 20m for instagram, a break of its own, a slim line in the Plan",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n5\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h25 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n20m for instagram, u to undo\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [
+   "append [{\"type\":\"break\",\"data\":{\"id\":\"<id28>\",\"day\":\"2026-12-12\",\"minutes\":20,\"app\":\"instagram\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088716480}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "d74e146d7e5a"
+ },
+ {
+  "i": 522,
+  "label": ":break 30m youtube 15m in a breather on Morning run: right after it, 15m into it",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n6\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h55 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\nyoutube\n15m in\na breather\nyoutube\n30m\n\nLunch with Ana\n\n12:30\n45m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n30m for youtube, 15m into Morning run, u to undo\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [
+   "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"<id29>\",\"ana\",\"use-1\",\"<id28>\"]}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088716980}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "80b88cb1dcfd"
+ },
+ {
+  "i": 523,
+  "label": ":break 10m tiktok: less than Screen Time can time, and says so",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n6\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h55 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\nyoutube\n15m in\na breather\nyoutube\n30m\n\nLunch with Ana\n\n12:30\n45m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAt least 15m: Screen Time can't time less\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [],
+  "dom": "24152b3a5fe9"
+ },
+ {
+  "i": 524,
+  "label": "J on the youtube break: moved, nothing committed",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n6\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h55 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\nyoutube\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nMoved, u to undo\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [
+   "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088717680}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "2be1c61fffc9"
+ },
+ {
+  "i": 525,
+  "label": "dd on it: off the plan",
+  "scroll": "125",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n5\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h25 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nA longer thought\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nTime for an app off, u to undo\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [
+   "append [{\"type\":\"unbreak\",\"data\":{\"id\":\"<id29>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088718060}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "cef09b80465f"
+ },
+ {
+  "i": 526,
+  "label": "u: back, as it was",
+  "scroll": "146",
+  "text": "Today, Sat Dec 12\n1 of 3 done\nPlan\n6\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n7\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n1h55 planned, 13h42 of the day left\n\nWrite the report\n\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\nyoutube\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n5\nnow\nGarden\n0\n13w\nTaxes\n1\n13w\nErrands\n0\n22h\nfirst note again\n2\nnow\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nWork\nlately\n2\n22h\nTaxes\n1\n13w\nErrands\n0\n22h\nReading\nlately\n1\n22h\nErrands\n0\n22h\nOld hobby\nlately\n1\n22h\nErrands\n0\n22h\n5 more active lately, of 16\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nA longer thought\n\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nUndid break off\n8 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "break"
+  ],
+  "calls": [
+   "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000228\",\"color\":\"#9d6a0e\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687340},{\"from\":1797088687920,\"to\":1797088718320}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#017fa1\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625400,\"to\":1797088685980}]},{\"id\":\"ID000224\",\"color\":\"#7264d7\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565080,\"to\":1797088625400},{\"from\":1797088685980,\"to\":1797088686240}]}]}"
+  ],
+  "dom": "93f0a590884b"
  }
 ]

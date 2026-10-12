@@ -34,6 +34,11 @@ export class Breaks {
     if (b) b.off = true;
   }
 
+  /** Every break said, taken off or not (what they called their apps is offered as you type one). */
+  all(): Iterable<Break> {
+    return this.byId.values();
+  }
+
   /** The break as last said, if it's on its day. */
   get(id: Id): Break | undefined {
     const b = this.byId.get(id);

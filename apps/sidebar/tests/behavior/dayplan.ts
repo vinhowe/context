@@ -1,7 +1,7 @@
 // The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
-// part of the day.
-import { cmd, js, k, row, S } from "./script.ts";
+// part of the day; then time for an app, said here (:break), moved and taken off.
+import { cmd, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
 const planned = js(`(() => {
@@ -66,7 +66,7 @@ const aBreak = js(`(() => {
 S("Time for an app planned on the phone: no circle, and not counted among what's to get done", aBreak);
 S("gg: in the Plan, the break is one slim line, called by its app, with how long", k("g", "g"));
 S(
-  "x on it: it's the phone's, nothing to do or plan, and says so",
+  "x on it: time for an app, nothing to do or plan, and says so",
   js(`document.querySelector('[data-entry="break"] button').click()`),
   k("x"),
 );
@@ -78,3 +78,26 @@ S("c on Morning run, worked on: :left, with what's left of it", row("Morning run
 S("Esc Esc: the line goes, nothing said", k("Escape", "Escape"));
 S(":left 5m on Morning run: what's left, said", row("Morning run"), cmd("left 5m"));
 S("x on Write the report: done, and stopped: out of the strip", row("Write the report"), k("x"));
+
+/** The break line whose app is `app`, clicked. */
+const breakLine = (app: string) =>
+  js(
+    `[...document.querySelectorAll('[data-entry="break"] button')].find((b) => b.textContent.includes(${JSON.stringify(app)})).click()`,
+  );
+
+S(
+  ":break 20m inst: the name an earlier break used is offered beside the line, and ⇥ takes it",
+  k(":"),
+  t("break 20m inst"),
+  k("Tab"),
+);
+S("↵: 20m for instagram, a break of its own, a slim line in the Plan", k("Enter"));
+S(
+  ":break 30m youtube 15m in a breather on Morning run: right after it, 15m into it",
+  row("Morning run"),
+  cmd("break 30m youtube 15m in a breather"),
+);
+S(":break 10m tiktok: less than Screen Time can time, and says so", cmd("break 10m tiktok"));
+S("J on the youtube break: moved, nothing committed", breakLine("youtube"), k("J"));
+S("dd on it: off the plan", breakLine("youtube"), k("d", "d"));
+S("u: back, as it was", k("u"));
