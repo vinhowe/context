@@ -56,13 +56,12 @@ export interface Entry {
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 
 /** Facts that change no list the model keeps (which entries are threads, in what order, what's
- *  in each, what's in no thread): the lists are kept across them. */
+ *  in each, what's in no thread): the lists are kept across them. (Not a choice for a day: it can
+ *  make or unmake an earlier log's break, which no list shows.) */
 const LISTLESS = new Set<string>([
   "restance",
   "unfocus",
   "track",
-  "decline",
-  "uncommit",
   "mark",
   "schedule",
   "arrange",
