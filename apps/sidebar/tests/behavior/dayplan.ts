@@ -1,7 +1,8 @@
 // The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
 // part of the day; then time for an app, said here (:break), moved and taken off. Last, each
-// thread's own draft in the entry box, and the sidebar following the task.
+// thread's own draft in the entry box, the sidebar following the task, and F putting threads in
+// another after the fact.
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
@@ -148,3 +149,22 @@ S(
   emit("box:answer", { kind: "pick", task: "home" }),
 );
 S("Leaving it: it catches up, into Home", away);
+
+S(
+  "In the onboarding thread, F: where its task began (check on l) is offered first",
+  back,
+  k("Space"),
+  t("sketch the onboarding"),
+  k("Enter"),
+  k("F"),
+);
+S("↵: it's in check on l now", k("Enter"));
+S(
+  "gt, Reading in By area, V and j: a run of two threads, Reading and Old hobby",
+  k("g", "t"),
+  js(`document.querySelector('[data-row="areas/read"] [data-entry]').click()`),
+  k("V", "j"),
+);
+S("F: the finder, to put both in another", k("F"));
+S("groc, ↵: both in Groceries, in one undo", t("groc"), k("Enter"));
+S("u: out again, both", k("u"));

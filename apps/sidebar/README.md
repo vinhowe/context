@@ -118,10 +118,10 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `⌃6` | previous thread |
 | `N` | new thread inside this one (also `:sub name`) |
 | `S` | split the selected entry off into a thread of its own, and go in: named by its first words (like Discord's threads; edit the title like any thread's), filed where it was (the thread it's shown in; at Today, the one thread it's in), and it moves in. With a run chosen by `V`, all of them, named by the first. One undo. |
-| `V` | start a run of entries for `S` at the selected one: `j`/`k` stretch it, `Esc` (or any other key) lets it go. The mode line says VISUAL. |
+| `V` | start a run of rows for `S` (entries) or `F` (threads) at the selected one: `j`/`k` stretch it, `Esc` (or any other key) lets it go. The mode line says VISUAL. |
 | `-` | back to where you were (repeat to keep going back; with nothing left, Today) |
 | `_` | up to a thread this one is in (if it's in several, pick one; if none, Today) |
-| `F` | put the thread you're in into another thread (also `:in <thread>`); the ones it's already in come first, and picking one takes it out |
+| `F` | put a thread into another (also `:in <thread>`): the thread you're in; at Today or in the threads view, the thread row selected; with a run chosen by `V`, every thread in it, in one undo. The ones it's already in come first (picking one takes it out), then where its tasks began, the likeliest parents |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
 | `q` | leave the thread: the view becomes Today (the day: carried over, the plan, Also, Suggested (what was put off until today, then Recent's first five, and a line under them that shows five more: `l`, `↵`, `za` or a click; back to five with `h`, `zM` or its "fewer"), Unsorted (entries in no thread from the last week, the hot ones first, five at a time, the same "more" line), pins due; then the day's log, everything written that day from every thread); from another day, back to today; from the pins or threads view, back to where you were |

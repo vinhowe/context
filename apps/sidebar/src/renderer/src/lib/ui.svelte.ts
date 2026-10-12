@@ -9,7 +9,9 @@ import { enterInsert, type VimMode } from "./editor";
 
 /** What the thread finder is open for (pickers.ts says what each one lists and does). */
 export type Switch =
-  | { purpose: "go" | "dest" | "child" | "in" | "up" }
+  | { purpose: "go" | "dest" | "child" | "up" }
+  /** F: these threads put in another. */
+  | { purpose: "in"; threads: Id[] }
   | { purpose: "file"; entry: Id }
   | { purpose: "move"; entry: Id; from: Id };
 

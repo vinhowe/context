@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { isThread, Model, type Draft } from "$shared/model";
-import { asThread, naming, threadOf } from "./taskthreads";
+import { asThread, likelyParents, naming, threadOf } from "./taskthreads";
 
 let clock = Date.parse("2026-10-12T15:00:00.000Z");
 /** Applied in order; the id of the last fact. */
@@ -59,6 +59,21 @@ describe("a named task is a thread", () => {
     apply(m, { type: "create", data: { entry: "n1", text: "blog" } }, { type: "name", data: { task: a, entry: "n1" } });
     apply(m, ...asThread(m, m.tasks.get(a) ?? fail()));
     expect(threadOf(m, m.tasks.get(a) ?? fail())?.id).toBe("blog");
+  });
+});
+
+describe("where a thread likely belongs", () => {
+  it("the threads you were in when its tasks began, the latest first, each once", () => {
+    const m = new Model();
+    thread(m, "work", "Work");
+    thread(m, "home", "Home");
+    const begin = (from: string): string => apply(m, { type: "task", data: { color: 0, from } });
+    const a = begin("home");
+    apply(m, ...naming(m, a, "taxes").drafts);
+    const taxes = threadOf(m, m.tasks.get(a) ?? fail())?.id ?? fail();
+    apply(m, ...naming(m, begin("work"), "taxes").drafts);
+    apply(m, ...naming(m, begin("work"), "taxes").drafts);
+    expect(likelyParents(m, taxes)).toEqual(["work", "home"]);
   });
 });
 

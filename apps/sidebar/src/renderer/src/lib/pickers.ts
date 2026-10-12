@@ -9,7 +9,8 @@ import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
 import { used } from "./usage";
-import { createAndGo, switchTo, toggleIn, view } from "./view.svelte";
+import { createAndGo, switchTo, view } from "./view.svelte";
+import { inAll, inItemsFor, threadsForIn, toggleInAll } from "./parents";
 
 export interface Picker {
   items: readonly Entry[];
@@ -32,11 +33,18 @@ export interface Picker {
 
 /** Open the finder (⌘T from the entry box returns there when it closes). */
 export function openSwitcher(sw: Switch): void {
-  if ((sw.purpose === "child" || sw.purpose === "in") && !view.current) {
+  if (sw.purpose === "child" && !view.current) {
     flash("Open a thread first", "warn");
     return;
   }
   ui.overlay = { kind: "switcher", ...sw, back: sw.purpose === "dest" ? "composer" : "root" };
+}
+
+/** F (and :in with no name): the finder, to put the threads F acts on in another (parents.ts). */
+export function openIn(): void {
+  const threads = threadsForIn();
+  if (threads.length) openSwitcher({ purpose: "in", threads });
+  else flash("[[F]] puts a thread in another: select one, or go into it", "warn");
 }
 
 /** f: also file the selected entry into another thread. */
@@ -111,7 +119,7 @@ function basePicker(sw: Switch): Picker {
     case "child":
       return childPicker();
     case "in":
-      return inPicker();
+      return inPicker(sw.threads);
     case "up":
       return upPicker();
   }
@@ -205,18 +213,18 @@ function childPicker(): Picker {
   };
 }
 
-/** F: put the thread on screen into another (picking one it's already in takes it out). */
-function inPicker(): Picker {
-  const c = view.current;
+/** F: put threads into another (parents.ts; picking one they're all in takes them out). */
+function inPicker(threads: Id[]): Picker {
+  const m = store.model;
+  const what = threads.length === 1 ? titleOf(m.get(threads[0] ?? "")) : `${String(threads.length)} threads`;
   return {
-    items: view.inItems,
-    prompt: "Put this thread in…",
-    createLabel: (name) => `New thread “${name}”, and put this in it`,
-    marked: c ? new Set(c.filings.keys()) : undefined,
-    choose: toggleIn,
+    items: inItemsFor(m, threads),
+    prompt: `Put ${what} in…`,
+    createLabel: (name) => `New thread “${name}”, and put ${threads.length === 1 ? "it" : "them"} in it`,
+    marked: inAll(m, threads),
+    choose: (id) => toggleInAll(threads, id),
     create: async (name) => {
-      const id = await act.newThread(name);
-      if (c) await act.fileInto(c.id, id);
+      await toggleInAll(threads, await act.newThread(name));
       created(name);
     },
   };

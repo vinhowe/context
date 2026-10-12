@@ -20,7 +20,7 @@ import {
   outline,
   toggleFold,
 } from "./selection.svelte";
-import { fileSelected, moveSelected, openSwitcher } from "./pickers";
+import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
@@ -91,7 +91,7 @@ const BINDINGS: Bindings = {
   V: on("range.start", startRange),
   "-": on("nav.back", () => void back()),
   _: on("nav.up", goUp),
-  F: on("thread.in", () => openSwitcher({ purpose: "in" })),
+  F: on("thread.in", openIn),
   t: on("focus.record", () => void recordFocus()),
   T: on("focus.tracking", () => void toggleTracking()),
   H: on("window.hide", () => void setLayout({ hidden: true })),
@@ -141,6 +141,7 @@ const KEEPS_RANGE = new Set<Feature>([
   "move.section",
   "range.start",
   "thread.split-off",
+  "thread.in",
   "escape",
 ]);
 

@@ -44,3 +44,13 @@ export function asThread(m: Model, t: Task): Draft[] {
   if (there) return [{ type: "name", data: { task: t.id, entry: there.id } }];
   return [{ type: "open", data: { entry: name.id } }];
 }
+
+/** Where a thread likely belongs: the threads you were in when its tasks began, the most recent
+ *  first. */
+export function likelyParents(m: Model, thread: Id): Id[] {
+  const out: Id[] = [];
+  for (const t of m.tasks.recent()) {
+    if (t.from && t.from !== thread && !out.includes(t.from) && threadOf(m, t)?.id === thread) out.push(t.from);
+  }
+  return out;
+}

@@ -6,7 +6,7 @@ import { exactMatch } from "$shared/fuzzy";
 import { commandWord } from "$shared/usage";
 import * as act from "./actions";
 import { capture } from "./changes";
-import { openSwitcher } from "./pickers";
+import { openIn } from "./pickers";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { leftCommand } from "./runkeys";
@@ -15,7 +15,8 @@ import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, useServer } from "./ui.svelte";
 import { store } from "./store.svelte";
 import { used } from "./usage";
-import { createAndGo, leave, switchTo, toggleIn, view } from "./view.svelte";
+import { createAndGo, leave, switchTo, view } from "./view.svelte";
+import { threadsForIn, toggleInAll } from "./parents";
 
 /** What the line was opened for: c, >, X and P open it on a line about an entry (P: as filed in
  *  a thread), `keyed` the command they opened it on (the key already counted as its use). */
@@ -64,18 +65,15 @@ async function subThread(arg: string): Promise<void> {
   else await createAndGo(arg, parent.id);
 }
 
-/** :in <thread> toggles like F; plain :in opens F's finder. */
+/** :in <thread> toggles like F, for what F acts on; plain :in opens F's finder. */
 async function putIn(arg: string): Promise<void> {
-  if (!view.current) {
-    flash("Open a thread first", "warn");
-    return;
-  }
-  if (!arg) {
-    openSwitcher({ purpose: "in" });
+  const threads = threadsForIn();
+  if (!arg || !threads.length) {
+    openIn();
     return;
   }
   const hit = exactMatch(arg, view.threads, titleOf);
-  if (hit) await toggleIn(hit.id);
+  if (hit) await toggleInAll(threads, hit.id);
   else flash(`No thread “${arg}”`, "warn");
 }
 

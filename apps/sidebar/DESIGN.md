@@ -131,7 +131,10 @@ The original brief asked for:
   it, and looking at another thread never changes the task. With no thread on screen an entry
   goes into the task's thread (a chip says so, and × takes it off); an unnamed task's first entry
   names it by its first words and starts its thread; in another thread, the task's is offered
-  under the box. The picker
+  under the box. **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
+  from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`
+  run, in one undo), and lists first what it's in, then where its tasks began, the likeliest
+  parents. The picker
   rests mostly see-through a moment after each key when its replay is behind it. No timing
   anywhere: whether a box is open (or on its way) is all a press needs.
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,

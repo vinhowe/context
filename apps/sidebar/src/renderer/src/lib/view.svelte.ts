@@ -214,13 +214,6 @@ class View {
     return c ? this.threads.filter((t) => c.filings.has(t.id)) : [];
   });
   /** For F: the threads this one is already in (picking removes), then everything else. */
-  inItems = $derived.by(() => {
-    track(store.rev);
-    const c = this.current;
-    if (!c) return [];
-    const isIn = (t: Entry) => c.filings.has(t.id);
-    return [...this.threads.filter(isIn), ...this.threads.filter((t) => t.id !== c.id && !isIn(t))];
-  });
 }
 
 export const view = new View();
@@ -373,18 +366,4 @@ export function alternate(): void {
   const prev = view.stack.find((t) => t.id !== view.current?.id);
   if (prev) switchTo(prev.id);
   else flash("No previous thread");
-}
-
-/** F / :in: put the thread on screen into another, or take it out if it's already there. */
-export async function toggleIn(id: Id): Promise<void> {
-  const c = view.current;
-  if (!c) return;
-  const t = titleOf(store.model.get(id));
-  if (c.filings.has(id)) {
-    await act.unfile(c.id, id);
-    flash(`No longer in ${t}`);
-  } else {
-    await act.fileInto(c.id, id);
-    flash(`Now in ${t}`);
-  }
 }
