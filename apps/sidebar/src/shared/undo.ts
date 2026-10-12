@@ -140,7 +140,7 @@ function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
 
 /** A commit with everything the item says. */
 function commitAsWas(item: DayItem, day: string): Extract<Draft, { type: "commit" }>["data"] {
-  const { entry, limit, at, aim, part, app, into, habit } = item;
+  const { entry, limit, at, aim, part, app, into, with: alongside, habit } = item;
   return {
     entry,
     day,
@@ -150,6 +150,7 @@ function commitAsWas(item: DayItem, day: string): Extract<Draft, { type: "commit
     ...(part ? { part } : {}),
     ...(app ? { app } : {}),
     ...(into === undefined ? {} : { into }),
+    ...(alongside ? { with: alongside } : {}),
     ...(habit ? { habit } : {}),
   };
 }

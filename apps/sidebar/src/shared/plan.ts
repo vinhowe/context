@@ -30,6 +30,8 @@ export interface DayItem {
   /** Minutes into the item before it (a break in a task), and a break's why (breaks.ts). */
   into?: number;
   why?: string;
+  /** The item it's planned alongside (together.ts, W10). */
+  with?: Id;
   /** Taken on as a habit (habits.ts): kept rather than done. */
   habit?: boolean;
   /** Done: when ("HH:MM", if said), whether ahead of its time, and when that was said. */
@@ -83,13 +85,14 @@ export class Plans {
     item.part = data.part;
     item.app = data.app;
     item.into = data.into;
+    item.with = data.with;
     item.habit = data.habit;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = item.part = item.app = item.into = item.habit = undefined;
+    item.limit = item.at = item.aim = item.part = item.app = item.into = item.with = item.habit = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {

@@ -89,14 +89,18 @@ export function overOf(r: DayRow, credit: ReadonlyMap<Id, number>): number {
 /** W7: when each running row would end, from now: with their work left sorted, l1 to ln, the k-th
  *  ends l1 + ... + l(k-1) + (n - k + 1) x lk from now. */
 export function runningEnds(order: readonly DayRow[], now: number, credit: ReadonlyMap<Id, number>): Map<Id, number> {
-  const running = order
-    .filter((r) => isRunning(r, now))
-    .map((r, i) => ({ id: r.id, left: leftOf(r, credit), i }))
-    .sort((a, b) => a.left - b.left || a.i - b.i);
+  const running = order.filter((r) => isRunning(r, now)).map((r) => ({ id: r.id, left: leftOf(r, credit) }));
+  return new Map([...shared(running)].map(([id, end]) => [id, now + end]));
+}
+
+/** W7: rows sharing the clock evenly from one start, each with its work left: when each ends, from
+ *  that start (their work left sorted, l1 to ln, the k-th after l1 + ... + l(k-1) + (n - k + 1) x lk). */
+export function shared(rows: readonly { id: Id; left: number }[]): Map<Id, number> {
+  const sorted = rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.left - b.left || a.i - b.i);
   const ends = new Map<Id, number>();
   let before = 0;
-  running.forEach(({ id, left }, k) => {
-    ends.set(id, now + before + (running.length - k) * left);
+  sorted.forEach(({ id, left }, k) => {
+    ends.set(id, before + (sorted.length - k) * left);
     before += left;
   });
   return ends;

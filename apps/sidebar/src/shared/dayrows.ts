@@ -74,7 +74,13 @@ function doneOf(item: DayItem, day: string): Pick<DayRow, "done" | "early"> {
 /** An item on the plan as a row: its entry's words, as long as planned, when, in which part, done. */
 function rowOf(m: Model, item: DayItem, parts: readonly Part[], day: string): DayRow {
   const e = m.get(item.entry);
-  const r: DayRow = { id: item.entry, title: titleOf(e), length: item.limit ?? 0, ...timingOf(item, parts) };
+  const r: DayRow = {
+    id: item.entry,
+    title: titleOf(e),
+    length: item.limit ?? 0,
+    ...timingOf(item, parts),
+    ...(item.with ? { with: item.with } : {}),
+  };
   if (item.outcome === "done") Object.assign(r, doneOf(item, day));
   if (item.app) Object.assign(r, breakOf(m, e, item.app, item.why));
   return Object.assign(r, workOf(m, item.entry, day, r.done));

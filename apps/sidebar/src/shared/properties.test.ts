@@ -36,6 +36,7 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
         part: fc.constantFrom("morning", "evening"),
         app: fc.constantFrom("instagram"),
         into: fc.constantFrom(15, 45),
+        with: id,
         habit: fc.constant(true),
       },
       { requiredKeys: ["entry", "day"] },

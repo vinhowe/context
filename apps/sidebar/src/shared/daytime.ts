@@ -4,7 +4,18 @@
 // rules (Day.times, Day.layout in day-proto); both are held to the same cases, recorded from the
 // phone (daytime.cases.json, daytime.test.ts). Times are minutes since midnight.
 import type { Id } from "./events";
-import { budgetOf, credits, isRunning, leftOf, runningEnds, type Budget, type Estimate, type Stretch } from "./working";
+import {
+  budgetOf,
+  credits,
+  isRunning,
+  leftOf,
+  runningEnds,
+  shared,
+  type Budget,
+  type Estimate,
+  type Stretch,
+} from "./working";
+import { together } from "./together";
 
 export const MIDNIGHT = 24 * 60;
 
@@ -35,6 +46,8 @@ export interface DayRow {
    *  what's left of it as last said. */
   ran?: Stretch[];
   estimate?: Estimate;
+  /** Planned alongside another row (its id): laid out with it (together.ts, W10). */
+  with?: Id;
 }
 
 type Status = "done" | "muted" | "current" | "planned";
@@ -135,30 +148,54 @@ function pastPins(start: number, length: number, below: readonly DayRow[], now: 
   return s;
 }
 
+/** Each of a row and what's planned alongside it (W10), from one start: when each ends. */
+function placed(slots: Map<Id, Slot>, ends: ReadonlyMap<Id, number>, start: number | undefined): void {
+  for (const [id, end] of ends)
+    slots.set(id, start === undefined ? { status: "planned" } : { start, end: start + end, status: "planned" });
+}
+
+interface Flow {
+  slots: Map<Id, Slot>;
+  left: readonly DayRow[];
+  credit: ReadonlyMap<Id, number>;
+  groups: ReadonlyMap<Id, DayRow[]>;
+  now: number;
+}
+
+/** A row still to do (and what's planned alongside it, as long as they take together, W10): at its
+ *  time (O1), or flowing from `at` around the pins below it (O4); where what follows starts. */
+function placeRow(f: Flow, r: DayRow, i: number, at: number): number {
+  const each = shared((f.groups.get(r.id) ?? [r]).map((x) => ({ id: x.id, left: leftOf(x, f.credit) })));
+  const length = Math.max(0, ...each.values());
+  if (r.pin !== undefined) {
+    placed(f.slots, each, r.pin);
+    return r.pin > f.now ? Math.max(at, r.pin + length) : at;
+  }
+  const start = pastPins(Math.max(at, r.window?.from ?? -1), length, f.left.slice(i + 1), f.now);
+  placed(f.slots, each, start < MIDNIGHT ? start : undefined);
+  return start + length;
+}
+
 /** T1, T3, T5, O1, O4, T6: what's left flows from now (or the day's start, or a pin under way's end)
  *  around its pins; one that can't start before midnight has no time today. W6, W7: what's running,
  *  from when it was started to when it would end, and what's left after it; each as long as what's
- *  left of it (W1). */
+ *  left of it (W1). W10: what's planned alongside a row is laid out with it, not where it is in the
+ *  order. */
 function leftSlots(order: readonly DayRow[], rows: readonly DayRow[], now: number, parts: readonly Part[]) {
   const slots = new Map<Id, Slot>();
   const left = order.filter((r) => r.done === undefined);
   const credit = credits(rows, now);
   const ends = runningEnds(order, now, credit);
+  const groups = together(rows, now);
+  const alongside = new Set([...groups.values()].flatMap((g) => g.slice(1).map((r) => r.id)));
+  const flow: Flow = { slots, left, credit, groups, now };
   let at = Math.max(now, dayStart(parts), ...ends.values());
   for (const r of left)
     if (r.pin !== undefined && r.pin <= now && now < r.pin + r.length) at = Math.max(at, r.pin + r.length);
   left.forEach((r, i) => {
     const end = ends.get(r.id);
     if (end !== undefined) slots.set(r.id, { start: r.ran?.[0]?.from ?? now, end, status: "planned" });
-    else if (r.pin !== undefined) {
-      slots.set(r.id, { start: r.pin, end: r.pin + r.length, status: "planned" });
-      if (r.pin > now) at = Math.max(at, r.pin + r.length);
-    } else {
-      const length = leftOf(r, credit);
-      const start = pastPins(Math.max(at, r.window?.from ?? -1), length, left.slice(i + 1), now);
-      slots.set(r.id, start < MIDNIGHT ? { start, end: start + length, status: "planned" } : { status: "planned" });
-      at = start + length;
-    }
+    else if (!alongside.has(r.id)) at = placeRow(flow, r, i, at);
   });
   return slots;
 }

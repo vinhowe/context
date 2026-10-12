@@ -58,7 +58,9 @@ export interface EventData {
    *  "evening": where they start is `divide`'s); `app`: from earlier logs, a break (now a fact
    *  of its own: `break`), whose entry was the break's own, its why or else the app's name;
    *  `into`: minutes into the item before it in the day's order (a break in the middle of a task:
-   *  the phone shows the task in parts around it). Committing again updates them. */
+   *  the phone shows the task in parts around it); `with`: the item it's planned alongside (W10,
+   *  together.ts: laid out with it, sharing the clock, and started with it). Committing again
+   *  updates them. */
   commit: {
     entry: Id;
     day: string;
@@ -68,6 +70,7 @@ export interface EventData {
     part?: string;
     app?: string;
     into?: number;
+    with?: Id;
     /** Taken on as a habit (habits.ts): kept rather than done, never a row in the day's order. */
     habit?: boolean;
   };
