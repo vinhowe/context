@@ -76,13 +76,11 @@ export function clashesOf(entry: Id, t: DayInTime): string[] {
   return rowsOf(entry, t).flatMap((r) => t.laid.slots.get(r.id)?.clash ?? []);
 }
 
-/** A break's app, then its time, else the part of the day it waits for. */
+/** Its time, else the part of the day it waits for. (A break's app and why are its line's own:
+ *  BreakLine.svelte.) */
 function whenOf(r: DayRow): Detail[] {
-  const out: Detail[] = [];
-  if (r.app && r.why) out.push({ text: r.title });
-  if (r.pin !== undefined) out.push({ text: clock(r.pin) });
-  else if (r.window) out.push({ text: r.window.label });
-  return out;
+  if (r.pin !== undefined) return [{ text: clock(r.pin) }];
+  return r.window ? [{ text: r.window.label }] : [];
 }
 
 /** How long (all its parts), or how far a limit has filled; worked on, what's left of it, and
