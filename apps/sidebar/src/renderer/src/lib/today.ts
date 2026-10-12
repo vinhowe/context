@@ -18,6 +18,7 @@ import {
   type Carried,
   type DayItem,
   type Suggestion,
+  isBreak,
 } from "$shared/plan";
 import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
@@ -126,11 +127,19 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
   ];
 }
 
-/** Everything written that day (not threads, nor the names of tasks), from every thread and none,
+/** Everything written that day (not threads, nor the names of tasks, nor breaks), from every
+ *  thread and none,
  *  in the order it was written: the day's log. */
 function logOf(m: Model, day: string): Entry[] {
   return [...m.entries.values()]
-    .filter((e) => !e.deleted && !isThread(e) && !m.tasks.isName(e.id) && dayOf(Date.parse(e.createdAt)) === day)
+    .filter(
+      (e) =>
+        !e.deleted &&
+        !isThread(e) &&
+        !m.tasks.isName(e.id) &&
+        !isBreak(m, e.id) &&
+        dayOf(Date.parse(e.createdAt)) === day,
+    )
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 }
 

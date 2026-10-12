@@ -222,3 +222,7 @@ export function waitingUntil(m: Model, entry: Id, today: string): string | undef
   const opens = m.plans.waiting.get(entry);
   return opens && opens > today ? opens : undefined;
 }
+
+/** Is this entry a break's (time for an app, the phone's)? It stands for time in the plan, not
+ *  something written: it isn't in the day's log, nor Unsorted. */
+export const isBreak = (m: Model, entry: Id): boolean => [...m.plans.daysOf(entry).values()].some((i) => !!i.app);

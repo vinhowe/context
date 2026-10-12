@@ -4,6 +4,7 @@
 // (the threads view): a missed week never piles up. Each row sorts with the usual keys: f files
 // it, S makes it a thread of its own, P pins it, 1–5 says how hot, D drops it.
 import { stanceOf, type Entry, type Model } from "$shared/model";
+import { isBreak } from "$shared/plan";
 import { daysBefore } from "./recency";
 
 /** How long an entry in no thread stays in Unsorted. */
@@ -20,6 +21,7 @@ export function unsortedOf(m: Model, now: number): Entry[] {
   const habitDay = (e: Entry): boolean => [...m.plans.daysOf(e.id).values()].some((i) => i.habit === true);
   return m
     .unfiled()
+    .filter((e) => !isBreak(m, e.id)) // (a break stands for time in the plan, not a capture)
     .filter((e) => e.createdAt >= since && !habitDay(e))
     .sort((a, b) => hot(b) - hot(a) || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 }
