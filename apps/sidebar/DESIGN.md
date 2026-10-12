@@ -562,7 +562,12 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   stops. What's running is drawn from when it started to when it would end, side by side with
   anything running with it; the list says "running, 1h left (of 4h)"; worked on, the length
   handle picks what's left. The header says the day's budget, "5h30 planned, 13h30 of the day
-  left" (amber when that's more), and the list a total over before a time, above it.
+  left" (amber when that's more), and the list a total over before a time, above it. What's
+  running is a Live Activity (`Intents/WorkActivity.swift`, `LiveWork.swift`): on the Lock Screen
+  and in the Dynamic Island, until when each would end and a bar filling toward it, with Stop and
+  Done, which reach the app's planner in its own process. The day's end takes what's still
+  running as stopped when its evening ended (W8); the day in review shows it, to say when it
+  really stopped (`StillRunning.swift`), and the Live Activity goes stale at 4am.
 - **Next:** a thread on the phone (its pins, what was written in it, a box to write in, planning
   it), Recent and By area as the threads view has them, finding a thread or anything written,
   Pins due; then voice (hold the +; Whisper on neutron).
