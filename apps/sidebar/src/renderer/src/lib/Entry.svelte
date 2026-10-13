@@ -8,7 +8,6 @@
   // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
   import type { Snippet } from "svelte";
-  import { assetName } from "@note-agent/hub/protocol";
   import { stanceOf, titleOf, type Entry, type Id } from "$shared/model";
   import { pinnedHere } from "./pinmark";
   import { store } from "./store.svelte";
@@ -32,6 +31,8 @@
   import AreaNames from "./AreaNames.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
+  import PictureName from "./PictureName.svelte";
+  import Pictures from "./Pictures.svelte";
   import { ui } from "./ui.svelte";
   import WritingMark from "./WritingMark.svelte";
   import DayLines from "./DayLines.svelte";
@@ -139,6 +140,9 @@
       via: entry.createdBy !== "you" ? entry.createdBy : null,
     };
   });
+
+  /** No words, only pictures: in the Plan, a small picture and its name (PictureName.svelte). */
+  const pictured = $derived(!meta.hasText && meta.attachments.length > 0);
 
   /** The row's background: its stance's color here (red to green), else the plain selection. */
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
@@ -267,22 +271,16 @@
     {:else if plan && !plan.unplanned}
       <div class="flex items-start gap-1 {done ? 'text-muted-foreground' : ''}">
         <PlanIcon class="mt-1 size-3 shrink-0 text-muted-foreground" />
-        <div class="min-w-0 flex-1">{@render prose()}</div>
+        <div class="min-w-0 flex-1">
+          {#if pictured}<PictureName attachments={meta.attachments} name={meta.title} />{:else}{@render prose()}{/if}
+        </div>
       </div>
     {:else}
       {@render prose()}
     {/if}
     <!-- Under the title, past the chevron or circle in front of it. -->
     {#if plan && !editor}<div class="pl-4"><DayLines {plan} /></div>{/if}
-    {#each meta.attachments as a (a.sha)}
-      <img
-        src="asset://{assetName(a)}"
-        alt=""
-        class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
-        use:tally={["open.image", "dblclick"]}
-        ondblclick={() => window.sidebar.openAsset(assetName(a))}
-      />
-    {/each}
+    {#if !(plan && pictured)}<Pictures attachments={meta.attachments} />{/if}
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
         {#if pinThread && "none" in pinThread}
