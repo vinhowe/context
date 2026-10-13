@@ -629,9 +629,11 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   (a tap switches to it, press and hold runs it alongside what's running) and Stop; ticked, it
   stops, and its task with it if it ran alongside (the one you're in goes on, W12). They're tasks' facts (W11 to W14, `Log/TaskFacts.swift`): a row runs while a task named by
   it is current, so a thread you're in on the desktop that's on today's plan runs here too, and one
-  off the plan shows in the bar and the Live Activity by its thread's name, with Stop. What's
-  running is drawn from when this run started to when it would end, side by side with
-  anything running with it; the list says "running, 1h left (of 4h)"; worked on, the length
+  off the plan shows in the bar and the Live Activity by its thread's name, with Stop. Before
+  now, the timeline is a record of what happened (`Record.swift`, W6): a line in each thread's
+  colour with its name and times, grey for what wasn't planned, a row done with its check;
+  what's running is a block from now to when it would end, side by side with anything running
+  with it; the list says "running, 1h left (of 4h)"; worked on, the length
   handle picks what's left. The header says the day's budget, "5h30 planned, 13h30 of the day
   left" (amber when that's more), and the list a total over before a time, above it. What's
   running is a Live Activity (`Intents/WorkActivity.swift`, `LiveWork.swift`): on the Lock Screen

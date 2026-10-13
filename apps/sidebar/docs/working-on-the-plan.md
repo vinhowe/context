@@ -41,10 +41,15 @@ Three things were asked for:
   time still ahead, for everything above it in the order: "before Lunch: 3h planned, 1h until
   12:00", in amber. A part of the day ("afternoon") still makes a row wait for it, but its end is
   no longer a check.
-- **W6. Where the timeline draws them.** The phone's timeline has to draw every block somewhere:
-  what ran is drawn where it ran (side by side where several ran at once); what's running, from
-  now to where it would end (W7); what's left after that, in order, as the rules already flow it
-  (T1). It's a picture of one way the day could go, not a promise.
+- **W6. Where the timeline draws them** (rewritten for `the-model.md`). Before now, the phone's
+  timeline is a record of what happened: where attention was counted (W11), a line in each
+  thread's colour with its name and times (grey for a thread not on the plan, or a task not named
+  yet), side by side where several shared the clock; a look at a thread not on the plan under
+  five minutes isn't drawn (the record keeps it). A row done is the line where it last ran, with
+  its check (never started, its length before the tick: your word for it); a time missed stays
+  where it was planned. After now, the plan, as it's always been drawn: what's running, from now
+  to where it would end (W7), cut at the now line; what's left after that, in order, as the rules
+  already flow it (T1). It's a picture of one way the day could go, not a promise.
 - **W7. When running rows would end.** With the running rows' work left sorted, l1 to ln: the
   k-th ends l1 + ... + l(k-1) + (n - k + 1) x lk from now. Nothing changes those ends until you
   start, stop, tick or say what's left; so the Live Activity can show them without the app.
