@@ -115,21 +115,22 @@ them, as now.
 
 ## Planned alongside
 
-_Asked for 2026-10-12, drawn as lanes (the first of three mockups). The shared rules and the phone
-are built; the desktop's Plan is next._
+_Asked for 2026-10-12, drawn as lanes (the first of three mockups), and built on both the same
+day: the phone's More, With…; the desktop's `:with`._
 
 Running together (W3, W7) only happens once things are started. Planned, rows can say it ahead:
 
 - **W10. A row can be planned alongside another.** Its commit says `with`, naming that row, and
   others can say the same: several, together (one with a row that's with another is with that
   one). They're laid out as if started together where that row would start (its time, else where
-  the order flows it), each ending by W7 over their lengths, wherever they are in the order. Blog 2h with Read 1h, from 10:00: Read ends at
-  12:00, Blog at 13:00: two hours of both, then one of Blog alone. No second block is needed for
-  the hour alone; that's what the lengths say.
+  the order flows it), each ending by W7 over their lengths, wherever they are in the order. Blog
+  2h with Read 1h, from 10:00: Read ends at 12:00, Blog at 13:00: two hours of both, then one of
+  Blog alone. No second block is needed for the hour alone; that's what the lengths say.
 - **Drawn as lanes,** side by side, as rows running together are, each to its own end; nothing
   moves when they're started. The list says it in words: "Read, with Blog".
-- **Starting one starts them all,** alongside. From then on they're what's running, and W3 and W7
-  hold as they do now; `with` stays as it was said.
+- **Starting one starts them all,** a tap stopping what else is running, alongside keeping it
+  going. From then on they're what's running, and W3 and W7 hold as they do now; `with` stays as
+  it was said.
 - **Only the first has a time or a part of the day;** the ones with it go where it goes, and move
   with it. Moved apart from it (a drag, J or K), or given a time or a part of the day of its own, a
   row is no longer with it, as a time it couldn't keep goes.
