@@ -5,6 +5,7 @@ import { windowWords, type Span } from "$shared/attention";
 import type { Bubble, TaskStrip } from "$shared/ipc";
 import { titleOf, type Model } from "$shared/model";
 import { timeIn, type Task } from "$shared/tasks";
+import { threadOf } from "$shared/taskthreads";
 import { taskColor } from "./taskcolors";
 import { duration, stamp } from "./time";
 
@@ -32,6 +33,27 @@ export interface Called {
 export function spansOf(m: Model, t: Task): Span[] {
   const since = m.tasks.current?.id === t.id ? m.tasks.currentSince : undefined;
   return since === undefined ? t.spans : [...t.spans, { from: since, to: Date.now() }];
+}
+
+/** What replaying a task shows: all your attention to its thread (docs/the-model.md), every
+ *  task's stretches in it and every visit to it, merged; an unnamed task, its own stretches. */
+export function replaySpans(m: Model, t: Task): Span[] {
+  const thread = threadOf(m, t)?.id;
+  if (!thread) return spansOf(m, t);
+  const now = Date.now();
+  const all = [
+    ...m.tasks.namedBy(thread).flatMap((x) => spansOf(m, x)),
+    ...m.visits
+      .filter((v) => v.thread === thread)
+      .map((v) => ({ from: Date.parse(v.start), to: v.end ? Date.parse(v.end) : now })),
+  ].sort((a, b) => a.from - b.from);
+  const out: Span[] = [];
+  for (const s of all) {
+    const last = out.at(-1);
+    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to);
+    else out.push({ ...s });
+  }
+  return out;
 }
 
 /** For each of `tasks`: what it's called without a name (its top window, else when it was), and
@@ -74,7 +96,7 @@ export async function taskStrip(m: Model): Promise<TaskStrip | null> {
     color: taskColor(t.color),
     label: callOf(m, t, names),
     named: nameOf(m, t) !== null,
-    spans: spansOf(m, t),
+    spans: replaySpans(m, t),
   });
   const now = current ? bubble(current) : null;
   const seen = new Set(now ? [now.label] : []);

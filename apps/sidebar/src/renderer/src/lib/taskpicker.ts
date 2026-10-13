@@ -8,7 +8,7 @@ import type { Task } from "$shared/tasks";
 import { recentOf } from "./recency";
 import { taskColor } from "./taskcolors";
 import { latestIn, threadOf } from "$shared/taskthreads";
-import { callOf, called, fleeting, nameOf, spansOf, whenOf, type Called } from "./taskwords";
+import { callOf, called, fleeting, nameOf, replaySpans, whenOf, type Called } from "./taskwords";
 import { stamp } from "./time";
 import { view } from "./view.svelte";
 
@@ -25,7 +25,7 @@ function itemOf(m: Model, t: Task, names: ReadonlyMap<string, Called>): BoxItem 
   const shown = nameOf(m, t) ? stamp(t.at) : title === when ? null : when;
   const from = t.from ? m.get(t.from) : undefined;
   const detail = [shown, from ? titleOf(from) : null].filter(Boolean).join(", ");
-  return { id: t.id, title, detail, color: taskColor(t.color), spans: spansOf(m, t), named: !!nameOf(m, t) };
+  return { id: t.id, title, detail, color: taskColor(t.color), spans: replaySpans(m, t), named: !!nameOf(m, t) };
 }
 
 /** A thread not among the tasks listed: in its latest task's color, if it's been one. */

@@ -11,7 +11,7 @@ import { dayOf } from "$shared/plan";
 import type { Task } from "$shared/tasks";
 import { isRow, type Line, type Section } from "./outline";
 import { taskColor } from "./taskcolors";
-import { spansOf } from "./taskwords";
+import { replaySpans, spansOf } from "./taskwords";
 
 /** A stretch shorter than this (ms) isn't shown. */
 const SHORT_MS = 10_000;
@@ -29,7 +29,7 @@ export interface TaskMark {
   current: boolean;
   /** A CSS color. */
   color: string;
-  /** The task's stretches, all of them: what hovering replays. */
+  /** What hovering replays: all its thread's attention (taskwords.ts: replaySpans). */
   spans: Span[];
 }
 
@@ -42,6 +42,7 @@ export function taskMarks(m: Model, day: string): TaskMark[] {
   return tasksOn(m, day)
     .flatMap((t) => {
       const spans = spansOf(m, t);
+      const replay = replaySpans(m, t); // (hovering replays all the thread's attention)
       return spans
         .filter((s) => dayOf(s.from) === day && s.to - s.from >= SHORT_MS)
         .map((s) => ({
@@ -53,7 +54,7 @@ export function taskMarks(m: Model, day: string): TaskMark[] {
           now: t.id === current && s === spans.at(-1),
           current: t.id === current,
           color: taskColor(t.color),
-          spans,
+          spans: replay,
         }));
     })
     .sort((a, b) => a.from - b.from);
