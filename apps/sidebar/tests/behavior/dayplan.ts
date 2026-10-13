@@ -280,3 +280,10 @@ S(
   row("Read the paper"),
   k("x"),
 );
+S(
+  ":today with a long name, then r on it: a thread named by its first words, its words whole inside",
+  cmd("today write the intro and fix the examples in the second section 30m"),
+  k("g", "g"),
+  row("write the intro and fix the examples in the second section"),
+  k("r"),
+);

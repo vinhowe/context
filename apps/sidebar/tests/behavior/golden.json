@@ -7469,5 +7469,22 @@
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}"
   ],
   "dom": "a3a86598bfaf"
+ },
+ {
+  "i": 571,
+  "label": ":today with a long name, then r on it: a thread named by its first words, its words whole inside",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n10\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n10\nHome\nGroceries\nsketch the onboarding flow, rough\nRecipes\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h55 planned, 13h41 of the day left\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nMorning\nwrite the intro and fix the\nrunning\n30m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h left (of 2h)\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nAfternoon\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nNORMAL\nwrite the intro and fix the examples in the second section running, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id36>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id36>\",\"text\":\"write the intro and fix the examples in the second section\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id36>\",\"day\":\"2026-12-12\",\"limit\":30}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id37>\",\"text\":\"write the intro and fix the examples in the second section\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id37>\",\"thread\":\"<id36>\"}},{\"type\":\"edit\",\"data\":{\"entry\":\"<id36>\",\"text\":\"write the intro and fix the\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id36>\"}}]",
+   "append [{\"type\":\"task\",\"data\":{\"color\":9,\"from\":null,\"at\":\"2026-12-12T15:19:01.601Z\",\"name\":\"<id36>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088741602}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}"
+  ],
+  "dom": "5434fe0021ad"
  }
 ]
