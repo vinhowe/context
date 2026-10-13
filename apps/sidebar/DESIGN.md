@@ -228,8 +228,10 @@ The original brief asked for:
 - **Visits** (spans of time in a thread) are derived from focus events and shown in that thread's
   log ("Focused for 38m, then Exercise").
 - **Away rule.** After 30+ minutes idle, asleep or locked, or with the app not running (detected
-  by a heartbeat), you leave the thread, stamped with when you actually went away. A machine
-  sitting idle only ends a focus that started on *that* machine.
+  by a heartbeat), you leave the thread and the task you were on (back to none), both stamped
+  with when you actually went away; nothing restarts them, the next pedal, focus or start does.
+  A machine sitting idle only ends a focus, or a task, that *that* machine began
+  (`main/leaving.ts`): a task started on the phone runs on while the laptop is shut.
 
 ### Plans: the day is a view, not a container
 
