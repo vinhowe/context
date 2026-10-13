@@ -37,10 +37,10 @@ const world = model([
 ]);
 
 describe("going to a thread by name", () => {
-  it("finds a whole title, any case, and focuses it", () => {
+  it("finds a whole title, any case, and switches to it (a task, as a pedal begins one)", () => {
     const r = ran(world, ["sidebar"]);
     expect(where(r)).toBe("SIDEBAR");
-    expect(types(r)).toEqual(["focus"]);
+    expect(types(r)).toEqual(["task"]);
   });
 
   it("finds a thread by the starts of its words, finished ones only when nothing else does", () => {
@@ -60,19 +60,19 @@ describe("going to a thread by name", () => {
 
   it("makes a thread a name finds nothing for, opened, and goes there", () => {
     const r = ran(world, ["Taxes"]);
-    expect(types(r)).toEqual(["create", "open", "focus"]);
+    expect(types(r)).toEqual(["create", "open", "task"]);
     expect("title" in r && r.title).toBe("Taxes");
   });
 
   it("quoted, a name finds only a whole title, else it's made", () => {
-    expect(types(ran(world, ["Skill"], null, true))).toEqual(["create", "open", "focus"]);
+    expect(types(ran(world, ["Skill"], null, true))).toEqual(["create", "open", "task"]);
     expect(where(ran(world, ["Skill practice"], null, true))).toBe("SKILL");
   });
 
   it("walks a path, each name inside the one before, making what isn't there", () => {
     expect(where(ran(world, ["side", "claude"]))).toBe("HOOK");
     const r = ran(world, ["sidebar", "pedals", "f13"]);
-    expect(types(r)).toEqual(["create", "file", "open", "create", "file", "open", "focus"]);
+    expect(types(r)).toEqual(["create", "file", "open", "create", "file", "open", "task"]);
     expect("created" in r && r.created).toEqual(["pedals", "f13"]);
   });
 
@@ -83,7 +83,7 @@ describe("going to a thread by name", () => {
   });
 
   it("says nothing new when you're already there", () => {
-    const m = model([...thread("A", "Alpha"), { type: "focus", data: { thread: "A" } }]);
+    const m = model([...thread("A", "Alpha"), { type: "task", data: { color: 0, from: null, name: "A" } }]);
     expect(types(ran(m, ["alpha"]))).toEqual([]);
   });
 });

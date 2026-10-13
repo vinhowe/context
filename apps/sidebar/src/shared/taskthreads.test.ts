@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { isThread, Model, type Draft } from "$shared/model";
+import { newId } from "./ids";
+import { isThread, Model, type Draft } from "./model";
 import { asThread, likelyParents, naming, threadOf } from "./taskthreads";
 
 let clock = Date.parse("2026-10-12T15:00:00.000Z");

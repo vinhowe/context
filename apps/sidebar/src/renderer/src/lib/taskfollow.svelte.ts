@@ -11,8 +11,7 @@ import { untrack } from "svelte";
 import type { Id } from "$shared/model";
 import { compose } from "./compose.svelte";
 import { store } from "./store.svelte";
-import { threadOf } from "./taskthreads";
-import { taskFor } from "./pedals";
+import { threadOf } from "$shared/taskthreads";
 import { track } from "./track";
 import { ui } from "./ui.svelte";
 import { leave, switchTo, view } from "./view.svelte";
@@ -35,6 +34,13 @@ function go(place: Place): void {
   view.over = null;
   if (place !== null) switchTo(place);
   else if (view.current) void leave();
+}
+
+/** To what's started (the sidebar given up: seen.ts): its thread, or Today while it's unnamed;
+ *  out of tasks, where it is. */
+export function toStarted(): void {
+  const now = placeNow();
+  if (now && (now.place ?? null) !== (view.current?.id ?? null)) go(now.place);
 }
 
 /** Start following (once the log is loaded); the returned function stops. */
@@ -62,18 +68,6 @@ export function followTask(): () => void {
           const later = placeNow();
           if (later?.task === now.task && later.place === null) toward(null);
         }, NAMING_MS);
-      });
-    });
-    // A focus, from anywhere: the task becomes that thread's. (The sidebar following the task makes
-    // a focus too: it's the task's own thread, so nothing changes.)
-    let was: Id | null | undefined;
-    $effect(() => {
-      track(store.rev);
-      const now = store.model.current?.id ?? null;
-      untrack(() => {
-        const before = was;
-        was = now;
-        if (before !== undefined && now !== null && now !== before) void taskFor(now, before);
       });
     });
     // Leaving the sidebar: it catches up with the task.

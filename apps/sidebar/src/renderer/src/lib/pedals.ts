@@ -13,7 +13,7 @@ import { freshColor } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
 import { callOf, called } from "./taskwords";
-import { asThread, latestIn, naming, pressChance, taskDraftsFor } from "./taskthreads";
+import { asThread, latestIn, naming, pressChance } from "$shared/taskthreads";
 import { pickable } from "./taskpicker";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
@@ -94,14 +94,6 @@ async function goBack(task: string, instead?: string): Promise<void> {
 export function nameLater(task: Id): void {
   const t = store.model.tasks.get(task);
   if (t) window.sidebar.openBox({ kind: "name", task, color: taskColor(t.color), items: [] });
-}
-
-/** Being in a thread (the sidebar going into one with focus tracking on, Claude's hook, ⌥Tab):
- *  starting there, as a pedal and a pick would: back to the thread's latest task, or a task begun
- *  in it and named by it. `from`: the thread you were in before. Nothing, if it's the task's own. */
-export async function taskFor(thread: Id, from: Id | null): Promise<void> {
-  const drafts = taskDraftsFor(store.model, thread, from);
-  if (drafts.length) await store.append(drafts);
 }
 
 async function dropTask(task: string): Promise<void> {

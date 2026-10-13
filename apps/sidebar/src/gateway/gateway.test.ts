@@ -54,7 +54,7 @@ describe("a session's messages", () => {
     const out = await say("#Taxes");
     expect(out).toMatchObject({ decision: "block", reason: "A new thread: Taxes. Nothing else was sent." });
     const evs = await hubEvents();
-    expect(evs.map((e) => e.type)).toEqual(["create", "open", "focus"]);
+    expect(evs.map((e) => e.type)).toEqual(["create", "open", "task"]);
     expect(evs.every((e) => e.device === "claude-laptop")).toBe(true);
   });
 
@@ -67,15 +67,15 @@ describe("a session's messages", () => {
     const out = await say("#/receipts sort these");
     expect(out).toEqual({ systemMessage: "A new thread: receipts" });
     const evs = await hubEvents();
-    expect(evs.map((e) => e.type).slice(3)).toEqual(["create", "file", "open", "focus"]);
+    expect(evs.map((e) => e.type).slice(3)).toEqual(["create", "file", "open", "task"]);
   });
 
-  it("another session's message moves you back into its thread", async () => {
+  it("another session's message switches you back to its thread's task", async () => {
     await say("#taxes", "S2");
     const before = (await hubEvents()).length;
     await say("and this?", "S1");
     const last = (await hubEvents()).slice(before);
-    expect(last.map((e) => e.type)).toEqual(["focus"]);
+    expect(last.map((e) => e.type)).toEqual(["back"]);
   });
 
   it("a wrong token is refused, and the gateway serves the hook's files", async () => {
@@ -85,7 +85,7 @@ describe("a session's messages", () => {
     expect((await fetch(`${url}/tokens.json`)).status).toBe(404);
   });
 
-  it("keeps a focus when the gateway can't be reached, and sends it later", async () => {
+  it("keeps a switch when the gateway can't be reached, and sends it later", async () => {
     const { CONFIG } = await import("./client/common.ts");
     await say("over here", "S2"); // you're in taxes
     const good = readFileSync(CONFIG, "utf8");
@@ -96,8 +96,8 @@ describe("a session's messages", () => {
     const before = (await hubEvents()).length;
     await say("back", "S2");
     const sent = (await hubEvents()).slice(before);
-    // The kept focus first (S1's, as of when it was), then S2's own.
-    expect(sent.map((e) => e.type)).toEqual(["focus", "focus"]);
-    expect(sent[0]?.data.thread).not.toBe(sent[1]?.data.thread);
+    // The kept switch first (S1's, as of when it was), then S2's own: back to each one's task.
+    expect(sent.map((e) => e.type)).toEqual(["back", "back"]);
+    expect(sent[0]?.data.task).not.toBe(sent[1]?.data.task);
   });
 });

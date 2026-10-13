@@ -4,9 +4,9 @@
 // entry of its own and not a thread, becomes one when you go back to it: the thread called the
 // same, if there is one, else its name made a thread. Nothing earlier is rewritten; it's said as
 // you go. An unnamed task is only time, until something's written in it.
-import { newId } from "$shared/ids";
-import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "$shared/model";
-import { freshColor, type Task } from "$shared/tasks";
+import { newId } from "./ids";
+import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "./model";
+import { freshColor, type Task } from "./tasks";
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -63,9 +63,9 @@ export const latestIn = (m: Model, thread: Id): Task | undefined =>
  *  under the behavior record's clock (a new task's color). */
 export const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
 
-/** Being in `thread` is starting there (every focus switches the task): the facts that make it the
- *  task, its latest back, else one begun in it and named by it, in one; none if it's the task's
- *  own already. `from`: the thread you were in. */
+/** A switch to `thread` (a message to Claude, the gateway's): the facts that make it the task,
+ *  its latest back, else one begun in it and named by it, in one; none if it's the task's own
+ *  already. `from`: the thread you were in. */
 export function taskDraftsFor(m: Model, thread: Id, from: Id | null): Draft[] {
   const current = m.tasks.current;
   if (current && threadOf(m, current)?.id === thread) return [];

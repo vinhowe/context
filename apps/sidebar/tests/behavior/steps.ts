@@ -173,7 +173,18 @@ S("cycle cancel", emit("win:cycle", { phase: "cancel" }));
 S("summon composer in thread", emit("win:summon", { kind: "composer" }));
 S("type, yielding", t("draft"), emit("win:yielding", null));
 S("finder then yielding", k("Space"), emit("win:yielding", null));
-S("editing then summon", k("G", "i"), t("edit "), emit("win:summon", { kind: "composer" }));
+S(
+  "editing then summon",
+  k("G"),
+  // (Up past threads' rows: it's an entry that's edited.)
+  Array.from({ length: 10 }, () => ({
+    keysIf: ["k"],
+    when: `!!document.querySelector('[data-entry] > div.absolute')?.parentElement?.querySelector('button[title="l / h to open and fold"]')`,
+  })),
+  k("i"),
+  t("edit "),
+  emit("win:summon", { kind: "composer" }),
+);
 S("Esc out", k("Escape"), k("Escape"));
 S("click row", js(`document.querySelector("main [data-entry]")?.click()`));
 S("help button", { click: "button[title='Keys (?)']" });

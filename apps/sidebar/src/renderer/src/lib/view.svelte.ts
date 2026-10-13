@@ -10,6 +10,7 @@ import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/pla
 import { focusMinutes } from "$shared/record";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
+import { visit } from "./seen";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
@@ -218,7 +219,8 @@ export function followFocus(): void {
     const f = view.focused?.id ?? null;
     const on = view.tracking;
     untrack(() => {
-      if (on) view.id = f;
+      // (Into a thread; a visit ending doesn't move the view: q goes to Today itself.)
+      if (on && f) view.id = f;
     });
   });
 }
@@ -228,13 +230,13 @@ export function followFocus(): void {
 // navigation records where it came from; going back doesn't.
 const visited: (Id | null)[] = [];
 
-/** Go somewhere (null = Today). Tracking on: that's a recorded focus or unfocus.
- *  Off: only the view changes. */
+/** Go somewhere (null = Today). Tracking on, with the keyboard here: a visit (seen.ts), or out of
+ *  it. Otherwise only the view changes. */
 async function goTo(id: Id | null): Promise<void> {
-  if (!view.tracking) view.id = id;
-  else if (id) await act.focusThread(id);
-  else if (view.focused) await act.leaveThread(view.focused.id);
-  else view.id = null;
+  view.id = id;
+  if (!view.tracking) return;
+  if (id && ui.windowFocused) await visit(id);
+  else if (!id && view.focused) await act.leaveThread(view.focused.id);
 }
 
 export function switchTo(id: Id): void {
@@ -254,8 +256,8 @@ export async function goInto(id: Id): Promise<void> {
 export async function createAndGo(name: string, parent?: Id): Promise<void> {
   view.pins = false;
   visited.push(view.current?.id ?? null);
-  const id = await act.newThread(name, { parent, focus: view.tracking });
-  if (!view.tracking) view.id = id;
+  const id = await act.newThread(name, { parent });
+  await goTo(id);
 }
 
 /** g': every pin, from every thread; g' again (or q, -) goes back to where you were. */

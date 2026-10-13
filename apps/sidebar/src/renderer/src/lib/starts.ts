@@ -6,7 +6,7 @@
 import { freshColor } from "$shared/tasks";
 import { isThread, type Draft, type Id } from "$shared/model";
 import { perform } from "./history";
-import { pressChance } from "./taskthreads";
+import { pressChance } from "$shared/taskthreads";
 import { store } from "./store.svelte";
 
 /** The fact that makes `entry`'s task current at `at`, alongside those current or not. */

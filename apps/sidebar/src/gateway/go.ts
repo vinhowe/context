@@ -3,6 +3,7 @@
 // thread the session is already in. Facts only; the gateway stamps and sends them (log.ts).
 import { newId } from "../shared/ids";
 import { titleOf, type Draft, type Id, type Model } from "../shared/model";
+import { taskDraftsFor } from "../shared/taskthreads";
 import { findThread } from "./find";
 
 export interface Stamped {
@@ -13,10 +14,11 @@ export interface Stamped {
 export type GoResult =
   { thread: Id; title: string; created: string[]; facts: Stamped[] } | { ambiguous: string[]; name: string };
 
-/** In `thread`, unless you already are. */
+/** A message to Claude in `thread`: a switch to it, vouched for like a pedal (docs/the-model.md):
+ *  its latest task back, else a task begun in it and named by it; nothing if you're on it already.
+ *  Not a visit: only the sidebar, while it has the keyboard, is seen. */
 export function focusFacts(m: Model, thread: Id, at: number): Stamped[] {
-  if (m.current?.id === thread) return [];
-  return [{ id: newId(at), draft: { type: "focus", data: { thread } } }];
+  return taskDraftsFor(m, thread, m.current?.id ?? null).map((draft) => ({ id: newId(at), draft }));
 }
 
 /** A new thread, as the finder makes one: opened as a pursuit, inside `parent` if there is one. */

@@ -130,11 +130,12 @@ The original brief asked for:
   task named before names were threads becomes one as you go back to it. **The sidebar follows
   the task** (`lib/taskfollow.svelte.ts`): to its thread, or to Today while it has no name, and
   out of tasks it stays; while you're using the sidebar it waits, and catches up when you leave
-  it. **And the task follows focus:** the task and where you are are one thing, so every focus
-  (going into a thread with focus tracking on, Claude's hook, ⌥Tab, `t`) is starting there, and
-  the task becomes that thread's latest, or one begun in it, with the facts a pedal would write;
-  with tracking off, looking is only looking, and going to Today doesn't end the task (an unnamed
-  one goes there). Since the task's thread is usually the one on screen, what you write goes there;
+  it. **Seen and vouched for** (`docs/the-model.md`): a visit is the thread open in the sidebar
+  while it has the keyboard, and no longer (`lib/seen.ts`: giving the keyboard up is an
+  `unfocus` said as a `yield`, and the sidebar goes back to what's started); a start, a pedal, the
+  box and a message to Claude (the gateway writes it as a task switch) are vouched for and last
+  until the next switch or going away. A visit has the clock alone while it lasts. Since the
+  task's thread is usually the one on screen, what you write goes there;
   anywhere else (Today too) the task's thread is offered under the box. At Today an unnamed task's
   first entry names it by its first words and starts its thread (unless its chip's × sends it to
   no thread, the task left unnamed). **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
@@ -220,8 +221,10 @@ The original brief asked for:
 ### Focus belongs to the person
 
 - **`focus` and `unfocus` record which thread you're in.** A focus from any device moves *you*.
-- **Viewing and being in are different.** With focus tracking on, going to a thread records a
-  focus. With it off, browsing only changes the view, and `t` records a focus by hand.
+- **Viewing and being in are different.** With focus tracking on, going to a thread while the
+  sidebar has the keyboard records a focus (a visit), and giving the keyboard up ends it. With it
+  off, browsing only changes the view, and `t` records a focus by hand. ⌥Tab and `-` walk the
+  threads looked at on this device (`viewed.svelte.ts`), not the log's focus stack.
 - **Tracking is itself an event** (`track`), so it's on or off on every device at once.
 - **Visits** (spans of time in a thread) are derived from focus events and shown in that thread's
   log ("Focused for 38m, then Exercise").

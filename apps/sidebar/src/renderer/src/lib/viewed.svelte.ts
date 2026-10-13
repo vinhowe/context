@@ -1,8 +1,8 @@
 // The threads looked at on this device, most recent first: what ⌥Tab walks (and - and the stack in
-// the header) while focus tracking is off. Then going into a thread records nothing in the log, so
-// the log's focus stack stands still, but it's still the last thing you looked at. (With tracking
-// on, the log's stack is what you've looked at, everywhere, and undo takes a focus back.) Kept
-// across restarts, on this device only; the log's stack follows it.
+// the header). Going into a thread is recorded in the log only as a visit while the sidebar has the
+// keyboard (seen.ts), and not at all with focus tracking off, so the log's focus stack isn't what
+// you've looked at; this is. Kept across restarts, on this device only; the log's stack follows it
+// (threads looked at elsewhere).
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
 
 const KEY = "sidebar.viewed";
@@ -30,9 +30,8 @@ export function sawThread(id: Id): void {
   }
 }
 
-/** The stack: with tracking on, the log's; off, threads looked at here, then the log's. */
+/** The stack: threads looked at here, then the log's. */
 export function viewedStack(m: Model): readonly Entry[] {
-  if (m.tracking) return m.stack();
   const ids = [...viewed.ids, ...m.stack().map((e) => e.id)];
   return ids
     .filter((id, i) => ids.indexOf(id) === i)

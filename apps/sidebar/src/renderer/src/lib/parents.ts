@@ -8,7 +8,7 @@ import { perform } from "./history";
 import { isRow } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { likelyParents } from "./taskthreads";
+import { likelyParents } from "$shared/taskthreads";
 import { endRange } from "./threadof";
 import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";

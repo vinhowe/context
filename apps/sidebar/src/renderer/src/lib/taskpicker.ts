@@ -7,7 +7,7 @@ import { titleOf, type Entry, type Model } from "$shared/model";
 import type { Task } from "$shared/tasks";
 import { recentOf } from "./recency";
 import { taskColor } from "./taskcolors";
-import { latestIn, threadOf } from "./taskthreads";
+import { latestIn, threadOf } from "$shared/taskthreads";
 import { callOf, called, fleeting, nameOf, spansOf, whenOf, type Called } from "./taskwords";
 import { stamp } from "./time";
 import { view } from "./view.svelte";

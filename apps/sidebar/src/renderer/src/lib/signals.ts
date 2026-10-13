@@ -6,6 +6,7 @@ import * as act from "./actions";
 import { keepEdit, leftOver } from "./drafts";
 import { unfileBreaks } from "./breaks";
 import { followTask } from "./taskfollow.svelte";
+import { keyboard } from "./seen";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { recordCapture } from "./changes";
@@ -97,6 +98,7 @@ function watchFocus(): void {
   const setFocus = (f: boolean) => {
     ui.windowFocused = f;
     window.sidebar.reportFocus(f);
+    void keyboard(f); // (a visit is seen only while the sidebar has the keyboard: seen.ts)
   };
   window.addEventListener("focus", () => setFocus(true));
   window.addEventListener("blur", () => setFocus(false));

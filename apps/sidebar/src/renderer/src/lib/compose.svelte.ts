@@ -20,7 +20,7 @@ import { track } from "./track";
 import { flash, ui } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
-import { naming, threadOf } from "./taskthreads";
+import { naming, threadOf } from "$shared/taskthreads";
 import { firstWords } from "./threadname";
 
 /** The place of the entry box's draft in no thread (at Today, or another day). */

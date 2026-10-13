@@ -2,25 +2,16 @@
 import { newId } from "$shared/ids";
 import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
-import { taskDraftsFor } from "./taskthreads";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
 
-/** A new thread, opened as a pursuit. `parent`: filed inside that thread. `focus`: you're going
- *  there, so it records that you're in it (with tracking off, nothing is recorded). */
-export async function newThread(
-  name: string,
-  { parent, focus = false }: { parent?: Id; focus?: boolean } = {},
-): Promise<Id> {
+/** A new thread, opened as a pursuit. `parent`: filed inside that thread. (Going there is a visit
+ *  of its own: view.svelte.ts.) */
+export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
-  if (focus)
-    drafts.push(
-      { type: "focus", data: { thread: id } },
-      ...taskDraftsFor(store.model, id, store.model.current?.id ?? null),
-    );
   await perform(`new thread “${name}”`, drafts);
   return id;
 }
@@ -34,10 +25,9 @@ export function leaveThread(thread: Id): Promise<string[]> {
   return store.append([{ type: "unfocus", data: { thread } }]);
 }
 
-/** Being in a thread, and (every focus switches the task) that thread's task, in one batch. */
+/** In a thread: a visit (seen, while the sidebar has the keyboard: docs/the-model.md). */
 export function focusThread(thread: Id): Promise<string[]> {
-  const drafts = taskDraftsFor(store.model, thread, store.model.current?.id ?? null);
-  return store.append([{ type: "focus", data: { thread } }, ...drafts]);
+  return store.append([{ type: "focus", data: { thread } }]);
 }
 
 /** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),
