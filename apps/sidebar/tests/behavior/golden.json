@@ -2842,7 +2842,7 @@
   "i": 220,
   "label": "two minutes in: past the limit",
   "scroll": "0",
-  "text": "Recipes\ntoday, 2 of 1m\n2\nin\nGroceries\n_\nkid\nBrand new\nJob apps\nBlog renamed\nYESTERDAY\n13:00\n\npasta recipe\n\nboil water\n\nTODAY\n06:30\n\nscreenshot\n\nGroceries\n09:00\nFocused, 3m so far\nWrite an entry…\n\nRecipes\nNORMAL\nPast your 1m on Recipes\nAX off\n2",
+  "text": "Recipes\ntoday, 2 of 1m\n2\nin\nGroceries\n_\nkid\nBrand new\nJob apps\nBlog renamed\nYESTERDAY\n13:00\n\npasta recipe\n\nboil water\n\nTODAY\n06:30\n\nscreenshot\n\nGroceries\n09:00\nFocused, 3m so far\nWrite an entry…\n\nRecipes\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "e9"
@@ -2857,7 +2857,7 @@
    "showTask {\"current\":{\"id\":\"ID000063\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1791039627780,\"to\":1791039630460},{\"from\":1791039630900,\"to\":1791039631160},{\"from\":1791039672360,\"to\":1791039800000}]},\"recent\":[{\"id\":\"ID000033\",\"color\":\"#128460\",\"label\":\"Job apps\",\"named\":true,\"spans\":[{\"from\":1791039622340,\"to\":1791039622600},{\"from\":1791039622860,\"to\":1791039623120},{\"from\":1791039623500,\"to\":1791039623560},{\"from\":1791039625720,\"to\":1791039627140},{\"from\":1791039635600,\"to\":1791039635980}]},{\"id\":\"ID000097\",\"color\":\"#7d7609\",\"label\":\"Fresh\",\"named\":true,\"spans\":[{\"from\":1791039636360,\"to\":1791039646160}]},{\"id\":\"ID000092\",\"color\":\"#2b860c\",\"label\":\"Brand new\",\"named\":true,\"spans\":[{\"from\":1791039635980,\"to\":1791039636360},{\"from\":1791039646160,\"to\":1791039650680}]},{\"id\":\"ID000085\",\"color\":\"#9f55be\",\"label\":\"kid\",\"named\":true,\"spans\":[{\"from\":1791039634840,\"to\":1791039635600},{\"from\":1791039650680,\"to\":1791039672360}]}]}",
    "showTask {\"current\":{\"id\":\"ID000063\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1791039627780,\"to\":1791039630460},{\"from\":1791039630900,\"to\":1791039631160},{\"from\":1791039672360,\"to\":1791039820000}]},\"recent\":[{\"id\":\"ID000033\",\"color\":\"#128460\",\"label\":\"Job apps\",\"named\":true,\"spans\":[{\"from\":1791039622340,\"to\":1791039622600},{\"from\":1791039622860,\"to\":1791039623120},{\"from\":1791039623500,\"to\":1791039623560},{\"from\":1791039625720,\"to\":1791039627140},{\"from\":1791039635600,\"to\":1791039635980}]},{\"id\":\"ID000097\",\"color\":\"#7d7609\",\"label\":\"Fresh\",\"named\":true,\"spans\":[{\"from\":1791039636360,\"to\":1791039646160}]},{\"id\":\"ID000092\",\"color\":\"#2b860c\",\"label\":\"Brand new\",\"named\":true,\"spans\":[{\"from\":1791039635980,\"to\":1791039636360},{\"from\":1791039646160,\"to\":1791039650680}]},{\"id\":\"ID000085\",\"color\":\"#9f55be\",\"label\":\"kid\",\"named\":true,\"spans\":[{\"from\":1791039634840,\"to\":1791039635600},{\"from\":1791039650680,\"to\":1791039672360}]}]}"
   ],
-  "dom": "2242a97f9480"
+  "dom": "635af907abf9"
  },
  {
   "i": 221,

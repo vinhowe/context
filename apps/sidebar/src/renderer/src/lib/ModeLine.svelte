@@ -50,8 +50,8 @@
         : "bg-accent text-primary",
   );
   const sync = $derived(store.sync);
-  /** A message (or the limit's note) is showing: what's routine steps aside for it. */
-  const saying = $derived(!!ui.message || !!view.overLimit);
+  /** A message is showing: what's routine steps aside for it. */
+  const saying = $derived(!!ui.message);
 </script>
 
 <!-- One line; a message that doesn't fit wraps onto a second rather than being cut off, and while
@@ -88,11 +88,10 @@
       >
     {/if}
     <span
-      class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn' ||
-      (!ui.message && view.overLimit)
+      class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn'
         ? 'text-amber-600 dark:text-amber-400'
         : 'text-foreground/80'}"
-      >{#if ui.message}<Rich text={ui.message.text} />{:else if view.overLimit}{view.overLimit}{/if}</span
+      >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && !view.threadsView && !saying}

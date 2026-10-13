@@ -276,7 +276,8 @@ The original brief asked for:
   `mark`'s `at` is when it was done and `early` that it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
   off). `c` here keeps what its line can't say (part, app, into).
 - **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent
-  focused in the thread that day; past it, a quiet amber note, nothing blocked. This is where
+  focused in the thread that day; past it, the thread's chip and its row in the Plan turn amber, nothing
+  blocked. This is where
   focus tracking first pays off without any new habit.
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
   off until a day, with the reason written into it as an entry. Carry-over asks for each

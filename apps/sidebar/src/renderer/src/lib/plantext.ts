@@ -111,11 +111,6 @@ export function todayChip(item: DayItem, spent: number): Chip {
   return { text: `today${at}${limit}`, warn: over(item, spent) };
 }
 
-/** The mode line's note while you're in a thread past its limit. */
-export function pastLimit(limit: number, title: string): string {
-  return `Past your ${minutes(limit)} on ${title}`;
-}
-
 /** A commitment's details in words, for c's flash: "1h at 15:00", "45m", "at 9:00", "". */
 export function commitWords({ limit, at, part }: CommitArgs): string {
   return [limit ? minutes(limit) : "", at ? `at ${at}` : "", part ? `in the ${part}` : ""].filter(Boolean).join(" ");

@@ -17,7 +17,7 @@ import { MORE_STEP, type MoreSection } from "./lately";
 
 const FIVE_EACH: Record<MoreSection, number> = { suggested: MORE_STEP, unsorted: MORE_STEP };
 import { recentOf } from "./recency";
-import { dateOf, pastLimit, todayChip, type Chip } from "./plantext";
+import { dateOf, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
 import { dayParts, kindOf, rowPlansOf, threadsTop, topSections, type DayAt } from "./today";
 import { track } from "./track";
@@ -181,14 +181,6 @@ class View {
     if (item?.choice === "in") return todayChip(item, spentOn(store.model, item, this.today));
     const until = c && waitingUntil(store.model, c.id, this.today);
     return until ? { text: `until ${dayName(until, this.today)}`, warn: false } : null;
-  });
-  /** Said quietly in the mode line: the thread you're in is past the limit you gave it today. */
-  overLimit = $derived.by(() => {
-    track(store.rev);
-    const f = this.focused;
-    const item = f && store.model.plans.item(this.today, f.id);
-    if (item?.choice !== "in" || !item.limit || item.outcome === "done") return null;
-    return spentOn(store.model, item, this.today) >= item.limit ? pastLimit(item.limit, titleOf(f)) : null;
   });
   /** For the finder: threads on today's plan, and ones put off until a later day. */
   dayTags = $derived.by(() => {

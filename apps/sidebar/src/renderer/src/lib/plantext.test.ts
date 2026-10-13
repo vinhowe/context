@@ -7,7 +7,6 @@ import {
   dayTitle,
   notOn,
   onPlan,
-  pastLimit,
   pastRow,
   plannedRow,
   progress,
@@ -95,8 +94,7 @@ describe("a thread's chip", () => {
 });
 
 describe("words", () => {
-  it("for the mode line and c's flash", () => {
-    expect(pastLimit(60, "Blog outline")).toBe("Past your 1h on Blog outline");
+  it("for c's flash", () => {
     expect(commitWords({})).toBe("");
     expect(commitWords({ limit: 60, at: "15:00" })).toBe("1h at 15:00");
     expect(commitWords({ at: "09:00" })).toBe("at 09:00");
