@@ -266,3 +266,17 @@ S(
 );
 S("↵: filed in Recipes there and then, the #recip gone from its words", k("Enter"));
 S("Esc Esc: saved; u: out of Recipes again", k("Escape", "Escape", "u"));
+S(
+  "q; r on Blog post, R on Read the paper: both running, Read the paper alongside",
+  k("q", "g", "g"),
+  row("Blog post"),
+  k("r", "g", "g"),
+  row("Read the paper"),
+  k("R"),
+);
+S(
+  "x on Read the paper: done, and its task leaves, as it ran alongside; Blog post runs on",
+  k("g", "g"),
+  row("Read the paper"),
+  k("x"),
+);

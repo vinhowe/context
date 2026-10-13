@@ -92,6 +92,11 @@ export function commit(entry: Id, args: CommitArgs, day = today()): Promise<stri
 const onThePlan = (entry: Id, day: string): Draft[] =>
   store.model.plans.item(day, entry)?.choice === "in" ? [] : [commitDraft(entry, day), ...stopWaiting(entry, day)];
 
+/** Done, off the plan or put off, today: its tasks alongside others leave now, and the one you're
+ *  in goes on (W12, tasks.finished). */
+const finishing = (entry: Id, day: string): Draft[] =>
+  day === today() ? store.model.tasks.finished(entry, new Date().toISOString()) : [];
+
 /** x: done that day, or not done any more. */
 export async function toggleDone(entry: Id, day = today()): Promise<"done" | "not done"> {
   const item = store.model.plans.item(day, entry);
@@ -99,7 +104,11 @@ export async function toggleDone(entry: Id, day = today()): Promise<"done" | "no
     await perform("not done", [{ type: "mark", data: { entry, day, outcome: null } }]);
     return "not done";
   }
-  await perform("done", [...onThePlan(entry, day), { type: "mark", data: { entry, day, outcome: "done" } }]);
+  await perform("done", [
+    ...onThePlan(entry, day),
+    { type: "mark", data: { entry, day, outcome: "done" } },
+    ...finishing(entry, day),
+  ]);
   return "done";
 }
 
@@ -118,20 +127,21 @@ export function doneWith(entry: Id, words: string, day = today()): Promise<strin
     ...written,
     ...onThePlan(entry, day),
     { type: "mark", data: { entry, day, outcome: "done" } },
+    ...finishing(entry, day),
   ]);
 }
 
 /** dd on a day's plan: off it. Time for an app (`gone`) is gone, as on the phone: it was only ever
  *  asked for. */
 export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promise<string[]> {
-  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }];
+  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }, ...finishing(entry, day)];
   if (gone) drafts.push({ type: "delete", data: { entry } });
   return perform("off the plan", drafts);
 }
 
 /** dd on a suggestion: not that day (it's suggested again the next; > puts it off further). */
 export function notToday(entry: Id, day = today()): Promise<string[]> {
-  return perform("not today", [{ type: "decline", data: { entry, day } }]);
+  return perform("not today", [{ type: "decline", data: { entry, day } }, ...finishing(entry, day)]);
 }
 
 /** dd on something carried over: settled, as skipped, on the day it was for. */
@@ -149,7 +159,8 @@ export function defer(entry: Id, opens: string, reason = ""): Promise<string[]> 
     drafts.push({ type: "create", data: { entry: note, text: reason } });
     drafts.push({ type: "file", data: { entry: note, thread: entry } });
   }
-  if (store.model.plans.item(day, entry)) drafts.push({ type: "uncommit", data: { entry, day } });
+  if (store.model.plans.item(day, entry))
+    drafts.push({ type: "uncommit", data: { entry, day } }, ...finishing(entry, day));
   drafts.push({ type: "schedule", data: { entry, opens } });
   return perform("defer", drafts);
 }
