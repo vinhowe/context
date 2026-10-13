@@ -7286,5 +7286,23 @@
    "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088735700}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}"
   ],
   "dom": "f61cf938cdfd"
+ },
+ {
+  "i": 562,
+  "label": "Into Groceries; o, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
+  "scroll": "104",
+  "text": "Groceries\n14\nsketch the onboarding flow, rough\nHome\nRecipes\ncheck on l\nBlog post\nuntil 11:18\nRead the paper\nuntil 10:18\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n3\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused now\n\ncheck the pantry first\n\npinned\nRecipes\n08:18\nSelection deleted\nWrite an entry…\n\nGroceries\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\n10 in no thread\nAX off\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id33>"
+  ],
+  "calls": [
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736140}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id33>\",\"text\":\"check the pantry first \"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"reci\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"groc\",\"until\":\"2026-12-19\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736500}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}",
+   "openWriting \"<id33>\""
+  ],
+  "dom": "3444e1566b12"
  }
 ]

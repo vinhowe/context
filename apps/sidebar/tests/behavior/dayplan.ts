@@ -238,3 +238,13 @@ S(
 );
 S("u: on its own again", k("u"));
 S("gg, Blog post, V and j, r: both started together", k("g", "g"), row("Blog post"), k("V", "j", "r"));
+S(
+  "Into Groceries; o, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
+  k("Escape"),
+  k("Space"),
+  t("groceries"),
+  k("Enter", "o", "Meta+a"),
+  t("check the pantry first #pin"),
+  t(" 1w"),
+  k("Enter", "Meta+Shift+Enter"),
+);

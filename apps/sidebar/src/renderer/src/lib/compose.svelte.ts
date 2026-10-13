@@ -147,18 +147,24 @@ function cleared(editor: EditorView): void {
   compose.offTask = false;
 }
 
-/** ⌘↵ or :w in the entry box: a new entry, filed into each destination (and pinned, with #pin). */
-export async function submitComposer(): Promise<void> {
-  const editor = ui.composer;
-  if (!editor) return;
-  const text = editor.state.doc.toString().trim();
-  if (!text) return;
-  used("write.send");
+/** What's in the box (`text`), sent as an entry: filed, felt and pinned as the box says (an
+ *  unnamed task's first entry naming it), and the box emptied. Both ways of sending go through
+ *  here: ⌘↵, and ⌘⇧↵ into a writing window (writewindow.ts). */
+export async function sendBox(text: string): Promise<{ id: Id; to: Id[]; pinned: boolean }> {
   const { to, before } = whereTo(text);
   const pin = pinToMake();
-  const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: !!pin };
+  const id = await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), before });
+  if (ui.composer) cleared(ui.composer);
+  return { id, to, pinned: !!pin };
+}
+
+/** ⌘↵ or :w in the entry box: a new entry, filed into each destination (and pinned, with #pin). */
+export async function submitComposer(): Promise<void> {
+  const text = ui.composer?.state.doc.toString().trim();
+  if (!text) return;
+  used("write.send");
+  const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: compose.pin !== null };
+  const { to, pinned } = await sendBox(text);
   const hidden = hiddenHere(seen, to.length > 0);
-  await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), before });
-  cleared(editor);
-  flash([addedTo(to), ...(pin ? ["pinned"] : []), ...(hidden ? ["hidden by the filter"] : [])].join(", "));
+  flash([addedTo(to), ...(pinned ? ["pinned"] : []), ...(hidden ? ["hidden by the filter"] : [])].join(", "));
 }
