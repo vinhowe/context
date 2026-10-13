@@ -2,6 +2,7 @@
 import { newId } from "$shared/ids";
 import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
+import { taskDraftsFor } from "./taskthreads";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
 
@@ -15,7 +16,11 @@ export async function newThread(
   const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
-  if (focus) drafts.push({ type: "focus", data: { thread: id } });
+  if (focus)
+    drafts.push(
+      { type: "focus", data: { thread: id } },
+      ...taskDraftsFor(store.model, id, store.model.current?.id ?? null),
+    );
   await perform(`new thread “${name}”`, drafts);
   return id;
 }
@@ -29,8 +34,10 @@ export function leaveThread(thread: Id): Promise<string[]> {
   return store.append([{ type: "unfocus", data: { thread } }]);
 }
 
+/** Being in a thread, and (every focus switches the task) that thread's task, in one batch. */
 export function focusThread(thread: Id): Promise<string[]> {
-  return store.append([{ type: "focus", data: { thread } }]);
+  const drafts = taskDraftsFor(store.model, thread, store.model.current?.id ?? null);
+  return store.append([{ type: "focus", data: { thread } }, ...drafts]);
 }
 
 /** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),

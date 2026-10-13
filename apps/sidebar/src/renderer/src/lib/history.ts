@@ -20,11 +20,13 @@ function push(stack: Step[], step: Step): void {
   if (stack.length > LIMIT) stack.shift();
 }
 
-/** Append an action, remembering how to take it back. */
-export async function perform(label: string, drafts: Draft[]): Promise<string[]> {
-  const inverse = isUndoable(drafts) ? inverseOf(drafts, store.model) : [];
+/** Append an action, remembering how to take it back. `tasks`: its task facts are a row started or
+ *  stopped (W14), so undo takes them back; otherwise they're moving around, and aren't. */
+export async function perform(label: string, drafts: Draft[], { tasks = false } = {}): Promise<string[]> {
+  const undoable = isUndoable(drafts, { tasks });
+  const inverse = undoable ? inverseOf(drafts, store.model) : [];
   const ids = await store.append(drafts);
-  if (isUndoable(drafts)) {
+  if (undoable) {
     push(undoStack, { label, applied: drafts, inverse });
     redoStack.length = 0;
   }

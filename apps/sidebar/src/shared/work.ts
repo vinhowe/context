@@ -114,12 +114,9 @@ function merged(sorted: readonly Within[]): { from: number; to?: number }[] {
   return out;
 }
 
-type WorkType = "start" | "stop" | "estimate";
+type WorkType = "estimate";
 
 export const WORK_APPLY: { [K in WorkType]: (m: Model, ev: Envelope<K>) => void } = {
-  // (From before W11: a row's running is its tasks' now, and these aren't read.)
-  start: () => undefined,
-  stop: () => undefined,
   estimate: (m, { data }) => {
     const at = minuteOf(data.at);
     if (at === undefined || !m.entries.has(data.entry)) return;
@@ -133,8 +130,6 @@ interface Ctx {
 }
 
 export const WORK_UNDO = {
-  start: (): Draft[] => [],
-  stop: (): Draft[] => [],
   estimate: ({ data }: { data: Envelope<"estimate">["data"] }, { model, isNew }: Ctx): Draft[] => {
     if (isNew(data.entry)) return [];
     const e = model.works.estimateOn(data.day, data.entry);

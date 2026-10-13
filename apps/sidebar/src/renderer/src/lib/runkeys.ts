@@ -1,6 +1,6 @@
 // Working on the plan from here (docs/working-on-the-plan.md): r starts the selected row of today's
-// plan, and what else is running stops (a switch); on what's running, r stops it; R starts it
-// alongside what's running. :left says what's left of a row worked on (c on one opens it). The
+// plan, a switch to its task, so what else was current stops (starts.ts: tasks are the only
+// tracking, W11); on what's running, r stops it; R starts it alongside what's running. :left says what's left of a row worked on (c on one opens it). The
 // facts are planning.ts's; the rules, $shared/working.ts. What's running shows in the strip under
 // the header (RunningStrip.svelte), and on the phone's Lock Screen. r on a row planned alongside
 // others starts them all, together (W10), and R starts them all alongside what's running.
@@ -13,6 +13,7 @@ import { groupsOf } from "./alongside";
 import { endRange } from "./threadof";
 import { chosenRows } from "./withkeys";
 import * as plan from "./planning";
+import * as run from "./starts";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -74,7 +75,7 @@ async function stopRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside:
     flash("It's running already: [[r]] stops it", "warn");
     return;
   }
-  await keepSelected(() => plan.stop(row.id));
+  await keepSelected(() => run.stop(row.id));
   flash(`${row.title} stopped, ${leftWords(leftOf(row, t.credit))}, u to undo`);
 }
 
@@ -87,12 +88,7 @@ const groupOf = (t: DayInTime, row: DayRow): DayRow[] | undefined =>
 async function startGroup(t: DayInTime, group: readonly DayRow[], alongside: boolean): Promise<void> {
   const ids = new Set(group.map((r) => r.id));
   const others = alongside ? [] : t.laid.order.filter((r) => !ids.has(r.id) && isRunning(r, t.now));
-  await keepSelected(() =>
-    plan.startAll(
-      [...ids],
-      others.map((r) => r.id),
-    ),
-  );
+  await keepSelected(() => run.start([...ids], alongside));
   const stopped = others.length ? `; ${others.map((r) => r.title).join(" and ")} stopped` : "";
   const titles = group.map((r) => r.title).join(" and ");
   flash(`${titles} started together${alongside ? ", alongside" : stopped}, u to undo`);
@@ -102,12 +98,7 @@ async function startRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside
   const group = groupOf(t, row);
   if (group) return startGroup(t, group, alongside);
   const others = alongside ? [] : t.laid.order.filter((r) => r.id !== row.id && isRunning(r, t.now));
-  await keepSelected(() =>
-    plan.start(
-      row.id,
-      others.map((r) => r.id),
-    ),
-  );
+  await keepSelected(() => run.start([row.id], alongside));
   const stopped = others.length ? `; ${others.map((r) => r.title).join(" and ")} stopped` : "";
   flash(`${row.title} running${alongside ? " alongside" : ""}${stopped}, u to undo`);
 }

@@ -13,15 +13,11 @@ import { freshColor } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
 import { callOf, called } from "./taskwords";
-import { asThread, latestIn, naming, threadOf } from "./taskthreads";
+import { asThread, latestIn, naming, pressChance, taskDraftsFor } from "./taskthreads";
 import { pickable } from "./taskpicker";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
 import { view } from "./view.svelte";
-
-/** Chance from the moment of the press, well mixed: as good as random to the eye, and the same
- *  again under the behavior record's clock. */
-const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
 
 async function newTask(): Promise<void> {
   const m = store.model;
@@ -104,16 +100,8 @@ export function nameLater(task: Id): void {
  *  starting there, as a pedal and a pick would: back to the thread's latest task, or a task begun
  *  in it and named by it. `from`: the thread you were in before. Nothing, if it's the task's own. */
 export async function taskFor(thread: Id, from: Id | null): Promise<void> {
-  const m = store.model;
-  const current = m.tasks.current;
-  if (current && threadOf(m, current)?.id === thread) return;
-  const latest = latestIn(m, thread);
-  if (latest) {
-    await store.append([{ type: "back", data: { task: latest.id } }, ...asThread(m, latest)]);
-    return;
-  }
-  const task = (await store.append([{ type: "task", data: { color: freshColor(m.tasks, pressChance), from } }])).at(-1);
-  if (task) await store.append([{ type: "name", data: { task, entry: thread } }]);
+  const drafts = taskDraftsFor(store.model, thread, from);
+  if (drafts.length) await store.append(drafts);
 }
 
 async function dropTask(task: string): Promise<void> {

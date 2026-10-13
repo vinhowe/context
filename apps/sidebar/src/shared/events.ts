@@ -119,10 +119,6 @@ export interface EventData {
   // ---- working on the plan (work.ts, working.ts, docs/working-on-the-plan.md): what's left of a
   // row, said. (A row runs while a task named by it is current: the tasks' facts, below, W11.)
 
-  /** From before W11, no longer read: a row's running is its tasks' now. (Kept until no device
-   *  writes them.) */
-  start: { entry: Id; day: string; at: string };
-  stop: { entry: Id; day: string; at: string };
   /** What's left of it, in minutes of work, as of `at` ("HH:MM" of that day); null: as planned
    *  again (its length, less what it's run). */
   estimate: { entry: Id; day: string; left: number | null; at: string };
@@ -144,8 +140,9 @@ export interface EventData {
 
   /** Starting something else: a new task, the only current one from `at` (`alongside`: it joins
    *  those current instead). `color`: its place in the task palette; `from`: the thread you were
-   *  in, if any. */
-  task: { color: number; from: Id | null; at?: string; alongside?: boolean };
+   *  in, if any; `name`: the entry that names it, said with it (a row started that had no task:
+   *  one fact, so one undo). */
+  task: { color: number; from: Id | null; at?: string; alongside?: boolean; name?: Id };
   /** Back to a task, the only current one from `at` (with none: out of tasks altogether);
    *  `alongside`: it joins those current instead. */
   back: { task?: Id; at?: string; alongside?: boolean };

@@ -250,9 +250,10 @@ The original brief asked for:
 - **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?, part?,
   app?, into?}`, `decline` ("not that day", for a suggestion), `uncommit {off?}`, `mark {outcome:
   done | skipped | null, at?, early?}`, and `schedule {entry, opens}` (put off until a day; null
-  ends the wait). Working on a row: `start` and `stop {entry, day, at}` (each says how it is from
-  its minute on, the later said over the earlier, so a stop at a start's own minute takes it back)
-  and `estimate {entry, day, left, at}` (what's left of it, said; `src/shared/work.ts`). A day is a local date stored as written, so changing time zones can't move a
+  ends the wait). Working on a row: it runs while a task named by it is current (W11, tasks are
+  the only tracking: `task`, `back {alongside?}` and `leave`, each with an `at`; `r` and `R` in
+  `lib/starts.ts`), and `estimate {entry, day, left, at}` says what's left of it
+  (`src/shared/work.ts`). A day is a local date stored as written, so changing time zones can't move a
   plan, and it starts at 4am.
 - **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
   phone lays it out; the Plan here follows it, and what's planned since follows that. `divide

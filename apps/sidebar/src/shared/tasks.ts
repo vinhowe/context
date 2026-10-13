@@ -147,7 +147,15 @@ export class Tasks {
   }
 
   start({ id, at, data }: Envelope<"task">): void {
-    this.byId.set(id, { id, at, color: data.color, from: data.from, spans: [] });
+    this.byId.set(id, {
+      id,
+      at,
+      color: data.color,
+      from: data.from,
+      spans: [],
+      ...(data.name ? { name: data.name } : {}),
+    });
+    if (data.name) this.names.add(data.name);
     this.become(id, Date.parse(data.at ?? at), data.alongside === true);
   }
 
