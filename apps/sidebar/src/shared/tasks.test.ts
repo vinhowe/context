@@ -138,4 +138,21 @@ describe("one way of tracking (W11 to W14)", () => {
     expect(ids(m.tasks.currents)).toEqual([b]);
     expect(timeIn(m.tasks.get(a ?? "")!)).toBe(30 * 60_000); // 9:00 to 9:30, and nothing since
   });
+
+  it("a row finished leaves its task alongside; the one you're in goes on (W12)", () => {
+    const m = new Model();
+    apply(
+      m,
+      { type: "create", data: { entry: "Blog", text: "Blog" } },
+      { type: "create", data: { entry: "Mail", text: "Mail" } },
+    );
+    const [blog] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10), name: "Blog" } });
+    const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11), name: "Mail", alongside: true } });
+    expect(m.tasks.finished("Blog", T(12))).toEqual([]);
+    const left = m.tasks.finished("Mail", T(12));
+    expect(left).toEqual([{ type: "leave", data: { task: mail, at: T(12) } }]);
+    apply(m, ...left);
+    expect(ids(m.tasks.currents)).toEqual([blog]);
+    expect(ranOf(m, DAY, "Mail")).toEqual([{ from: 660, to: 720, share: 2 }]);
+  });
 });

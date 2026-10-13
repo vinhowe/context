@@ -193,6 +193,16 @@ export class Tasks {
       })),
     ];
   }
+
+  /** W12: what finishing a row leaves (ticked done, off the plan, put off), from `at` (ISO): its
+   *  tasks alongside. The one you're in goes on: you're still in its thread, and the time is the
+   *  thread's, not the finished row's (done, a row ran until then). */
+  finished(entry: Id, at: string): Extract<Draft, { type: "leave" }>[] {
+    const first = this.current?.id;
+    return this.namedBy(entry)
+      .filter((t) => t.id !== first && this.on.has(t.id))
+      .map((t) => ({ type: "leave", data: { task: t.id, at } }));
+  }
 }
 
 /** A color for a new task: at random, from those the last few tasks haven't got. */

@@ -158,7 +158,9 @@ keep reading (the user asked for no backward compatibility)._
   that thread's latest, or one begun in it. So attention moving is the row stopping: going into
   another thread stops crediting the row you were on. Started alongside (`R`, press and hold), a
   task joins those current instead of replacing them. Stopping a row (`r` on it, the phone's
-  Stop) takes its task out of those current.
+  Stop) takes its task out of those current. Finishing one (ticked done, taken off the plan, put
+  off) takes its task out if it's alongside; the one you're in goes on, since you're still in its
+  thread: that time is the thread's, not the row's (done, a row ran until then).
 - **W13. When is said, after the fact too.** Each of these facts takes an `at` ("I stopped at 4",
   "I started at 10"); the day's end (W8) takes whatever is still current as left at the end of
   its evening, and the review corrects it the same way.

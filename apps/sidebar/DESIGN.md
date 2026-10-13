@@ -623,7 +623,7 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   has them.
 - **Working on the plan** (`Working.swift`; `docs/working-on-the-plan.md`): a selected block's Start
   (a tap switches to it, press and hold runs it alongside what's running) and Stop; ticked, it
-  stops. They're tasks' facts (W11 to W14, `Log/TaskFacts.swift`): a row runs while a task named by
+  stops, and its task with it if it ran alongside (the one you're in goes on, W12). They're tasks' facts (W11 to W14, `Log/TaskFacts.swift`): a row runs while a task named by
   it is current, so a thread you're in on the desktop that's on today's plan runs here too, and one
   off the plan shows in the bar and the Live Activity by its thread's name, with Stop. What's
   running is drawn from when this run started to when it would end, side by side with
