@@ -134,8 +134,16 @@ function doneSlots(order: readonly DayRow[], slots: Map<Id, Slot>): void {
  *  since); anything else for its length before it was done. */
 function doneSlot(r: DayRow, d: number, doneEnd: number): { start: number; end: number } {
   if (r.pin !== undefined) return { start: r.pin, end: Math.min(d, r.pin + r.length) };
-  const last = r.ran?.filter((s) => s.from <= d).at(-1);
-  return last ? { start: last.from, end: d } : { start: Math.max(d - r.length, doneEnd), end: d };
+  const from = runFrom(r.ran?.filter((s) => s.from <= d) ?? []);
+  return from !== undefined ? { start: from, end: d } : { start: Math.max(d - r.length, doneEnd), end: d };
+}
+
+/** Where its last run began: its last stretch, and those before it with nothing between (a stretch
+ *  cut where how many share the clock changed is one run all the same). */
+function runFrom(ran: readonly Stretch[]): number | undefined {
+  let i = ran.length - 1;
+  while (i > 0 && ran[i - 1]?.to === ran[i]?.from) i--;
+  return ran[i]?.from;
 }
 
 /** O4: a row that can't start before a pin still to come below it goes after it (and the next). */
@@ -195,7 +203,7 @@ function leftSlots(order: readonly DayRow[], rows: readonly DayRow[], now: numbe
     if (r.pin !== undefined && r.pin <= now && now < r.pin + r.length) at = Math.max(at, r.pin + r.length);
   left.forEach((r, i) => {
     const end = ends.get(r.id);
-    if (end !== undefined) slots.set(r.id, { start: r.ran?.at(-1)?.from ?? now, end, status: "planned" });
+    if (end !== undefined) slots.set(r.id, { start: runFrom(r.ran ?? []) ?? now, end, status: "planned" });
     else if (!alongside.has(r.id)) at = placeRow(flow, r, i, at);
   });
   return slots;

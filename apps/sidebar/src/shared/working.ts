@@ -6,10 +6,12 @@
 import type { Id } from "./events";
 import type { DayRow } from "./daytime";
 
-/** A stretch a row ran, in minutes of its day; with no end, it's still running. */
+/** A stretch a row ran, in minutes of its day; with no end, it's still running. `share`: how many
+ *  tasks were current then (W11: they share the clock, the row's among them), if said. */
 export interface Stretch {
   from: number;
   to?: number;
+  share?: number;
 }
 
 /** What's left of a row (minutes of work), as said at a minute of its day. */
@@ -58,8 +60,15 @@ function cutsOf(worked: readonly DayRow[], now: number): number[] {
   return [...cuts].sort((a, b) => a - b);
 }
 
+/** How many share the clock with a row from minute `a` (its stretch's share; at least those running). */
+const sharing = (on: readonly DayRow[], a: number): number =>
+  Math.max(
+    on.length,
+    ...on.map((r) => r.ran?.find((s) => s.from <= a && (s.to === undefined || a < s.to))?.share ?? 0),
+  );
+
 /** W3: what each row's been credited by now, since what was last said of what's left of it: while
- *  n rows run, each is credited 1/n of the time that passes. */
+ *  n tasks are current, each is credited 1/n of the time that passes (W11). */
 export function credits(rows: readonly DayRow[], now: number): Map<Id, number> {
   const worked = rows.filter((r) => (r.ran ?? []).length > 0);
   const at = cutsOf(worked, now);
@@ -67,8 +76,8 @@ export function credits(rows: readonly DayRow[], now: number): Map<Id, number> {
   at.slice(1).forEach((b, i) => {
     const a = at[i] ?? b;
     const on = worked.filter((r) => (r.ran ?? []).some((s) => s.from <= a && b <= Math.min(s.to ?? now, now)));
-    for (const r of on)
-      if (a >= (r.estimate?.at ?? -Infinity)) credit.set(r.id, (credit.get(r.id) ?? 0) + (b - a) / on.length);
+    const n = sharing(on, a);
+    for (const r of on) if (a >= (r.estimate?.at ?? -Infinity)) credit.set(r.id, (credit.get(r.id) ?? 0) + (b - a) / n);
   });
   return credit;
 }
@@ -89,18 +98,20 @@ export function overOf(r: DayRow, credit: ReadonlyMap<Id, number>): number {
 /** W7: when each running row would end, from now: with their work left sorted, l1 to ln, the k-th
  *  ends l1 + ... + l(k-1) + (n - k + 1) x lk from now. */
 export function runningEnds(order: readonly DayRow[], now: number, credit: ReadonlyMap<Id, number>): Map<Id, number> {
-  const running = order.filter((r) => isRunning(r, now)).map((r) => ({ id: r.id, left: leftOf(r, credit) }));
-  return new Map([...shared(running)].map(([id, end]) => [id, now + end]));
+  const on = order.filter((r) => isRunning(r, now));
+  const running = on.map((r) => ({ id: r.id, left: leftOf(r, credit) }));
+  return new Map([...shared(running, sharing(on, now))].map(([id, end]) => [id, now + end]));
 }
 
 /** W7: rows sharing the clock evenly from one start, each with its work left: when each ends, from
- *  that start (their work left sorted, l1 to ln, the k-th after l1 + ... + l(k-1) + (n - k + 1) x lk). */
-export function shared(rows: readonly { id: Id; left: number }[]): Map<Id, number> {
+ *  that start (their work left sorted, l1 to ln, the k-th after l1 + ... + l(k-1) + (n - k + 1) x lk;
+ *  `n`, how many share it: more than the rows, when tasks off the plan are current too, W11). */
+export function shared(rows: readonly { id: Id; left: number }[], n = rows.length): Map<Id, number> {
   const sorted = rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.left - b.left || a.i - b.i);
   const ends = new Map<Id, number>();
   let before = 0;
   sorted.forEach(({ id, left }, k) => {
-    ends.set(id, before + (sorted.length - k) * left);
+    ends.set(id, before + (Math.max(n, sorted.length) - k) * left);
     before += left;
   });
   return ends;
@@ -140,5 +151,5 @@ export function budgetOf(
 /** What's done stopped when it was done. */
 export function closedAt(ran: readonly Stretch[], done: number | undefined): Stretch[] {
   if (done === undefined) return [...ran];
-  return ran.filter((s) => s.from < done).map((s) => ({ from: s.from, to: Math.min(s.to ?? done, done) }));
+  return ran.filter((s) => s.from < done).map((s) => ({ ...s, to: Math.min(s.to ?? done, done) }));
 }

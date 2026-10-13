@@ -8,6 +8,7 @@ import { titleOf } from "./titles";
 import { dayOf, planFor, type DayItem } from "./plan";
 import { indexForTime, MIDNIGHT, minuteOf, type DayRow, type Part, type Window } from "./daytime";
 import { closedAt } from "./working";
+import { ranOf } from "./work";
 import type { Division } from "./arrange";
 
 const PART_NAMES = ["morning", "afternoon", "evening"] as const;
@@ -72,7 +73,14 @@ function doneOf(item: DayItem, day: string): Pick<DayRow, "done" | "early"> {
 }
 
 /** An item on the plan as a row: its entry's words, as long as planned, when, in which part, done. */
-function rowOf(m: Model, item: DayItem, parts: readonly Part[], day: string): DayRow {
+/** The day a row is on: which, where its parts start, and whether it has ended (W8). */
+interface On {
+  day: string;
+  parts: readonly Part[];
+  over: boolean;
+}
+
+function rowOf(m: Model, item: DayItem, { day, parts, over }: On): DayRow {
   const e = m.get(item.entry);
   const r: DayRow = {
     id: item.entry,
@@ -83,7 +91,7 @@ function rowOf(m: Model, item: DayItem, parts: readonly Part[], day: string): Da
   };
   if (item.outcome === "done") Object.assign(r, doneOf(item, day));
   if (item.app) Object.assign(r, breakOf(m, e, item.app, item.why));
-  return Object.assign(r, workOf(m, item.entry, day, r.done));
+  return Object.assign(r, workOf(m, item.entry, r.done, { day, parts, over }));
 }
 
 /** A break that's started is over at its end, by itself. */
@@ -92,9 +100,10 @@ function overOf(r: DayRow, now: number): DayRow {
   return { ...r, done: r.pin + r.length };
 }
 
-/** Worked on that day (working.ts): what's done stopped when it was done. */
-function workOf(m: Model, entry: Id, day: string, done: number | undefined): Pick<DayRow, "ran" | "estimate"> {
-  const ran = closedAt(m.works.ranOn(day, entry), done);
+/** Worked on that day (working.ts): what's done stopped when it was done; the day over, what was
+ *  still running stopped at the end of its evening (W8). */
+function workOf(m: Model, entry: Id, done: number | undefined, { day, over }: On): Pick<DayRow, "ran" | "estimate"> {
+  const ran = closedAt(ranOf(m, day, entry, over), done);
   const estimate = m.works.estimateOn(day, entry);
   return { ...(ran.length > 0 ? { ran } : {}), ...(estimate ? { estimate } : {}) };
 }
@@ -141,15 +150,16 @@ function partsAround(task: DayRow, breaks: DayRow[], into: ReadonlyMap<Id, numbe
   return [...out, ...breaks.filter((b) => !cuts.includes(into.get(b.id) ?? -1))];
 }
 
-/** A day's rows, as the phone lays them out from the log, and where its parts start. */
-export function dayRows(m: Model, day: string, now: number): { rows: DayRow[]; parts: Part[] } {
+/** A day's rows, as the phone lays them out from the log, and where its parts start (`over`: the day
+ *  has ended, W8). */
+export function dayRows(m: Model, day: string, now: number, over = false): { rows: DayRow[]; parts: Part[] } {
   const parts = partsOf(m.arrangement.divisionOn(day));
   const arranged = new Set(m.arrangement.orderOf(day) ?? []);
   const rows: DayRow[] = [];
   const into = new Map<Id, number>();
   for (const item of planFor(m, day)) {
     if (item.outcome === "skipped") continue;
-    const r = overOf(rowOf(m, item, parts, day), now);
+    const r = overOf(rowOf(m, item, { day, parts, over }), now);
     if (item.into !== undefined) into.set(r.id, item.into);
     // Planned since it was arranged: where its time puts it, else at the end.
     if (!arranged.has(r.id) && r.pin !== undefined) rows.splice(indexForTime(rows, now, parts, r.pin), 0, r);

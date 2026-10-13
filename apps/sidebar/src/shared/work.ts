@@ -1,56 +1,21 @@
-// What's said about working on each day's rows (docs/working-on-the-plan.md): starts and stops, and
-// what's left of each. Each start or stop says how a row is from its minute on, the later said over
-// the earlier: a stop at a start's own minute takes it back, and "I stopped at 6" corrects. The
-// stretches and what they add up to are working.ts's.
+// Working on each day's rows (docs/working-on-the-plan.md): a row runs while a task named by it is
+// current (W11: tasks are the only tracking, tasks.ts), and what's left of it is said. The
+// stretches here are the tasks', in minutes of the row's day, each with how many tasks were
+// current then (they share the clock, W3); what they add up to is working.ts's.
 import type { Envelope, Id } from "./events";
 import type { Draft, Model } from "./model";
 import { hhmm, minuteOf } from "./daytime";
+import { addDays, dayStart } from "./plan";
 import type { Estimate, Stretch } from "./working";
-
-/** From a minute of the day on, running or not. */
-interface Mark {
-  at: number;
-  on: boolean;
-}
-
-/** How it is from each mark on, once another is said: anything said for that minute or later
- *  is said over. */
-function sayOver(marks: readonly Mark[], m: Mark): Mark[] {
-  const out = marks.filter((x) => x.at < m.at);
-  if ((out[out.length - 1]?.on ?? false) !== m.on) out.push(m);
-  return out;
-}
 
 const keyOf = (day: string, entry: Id) => `${day} ${entry}`;
 
 export class Works {
-  private readonly marks = new Map<string, Mark[]>();
   private readonly estimates = new Map<string, Estimate>();
-
-  said(day: string, entry: Id, m: Mark): void {
-    const marks = sayOver(this.marksOf(day, entry), m);
-    if (marks.length > 0) this.marks.set(keyOf(day, entry), marks);
-    else this.marks.delete(keyOf(day, entry));
-  }
 
   estimate(day: string, entry: Id, e: Estimate | undefined): void {
     if (e) this.estimates.set(keyOf(day, entry), e);
     else this.estimates.delete(keyOf(day, entry));
-  }
-
-  marksOf(day: string, entry: Id): readonly Mark[] {
-    return this.marks.get(keyOf(day, entry)) ?? [];
-  }
-
-  /** The stretches it ran that day (the last, with no end, still running). */
-  ranOn(day: string, entry: Id): Stretch[] {
-    const out: Stretch[] = [];
-    for (const m of this.marksOf(day, entry)) {
-      const last = out[out.length - 1];
-      if (m.on) out.push({ from: m.at });
-      else if (last) last.to = m.at;
-    }
-    return out;
   }
 
   estimateOn(day: string, entry: Id): Estimate | undefined {
@@ -58,23 +23,103 @@ export class Works {
   }
 
   /** Everything said, for the property tests. */
-  all(): [string, readonly Mark[], Estimate | undefined][] {
-    const keys = [...new Set([...this.marks.keys(), ...this.estimates.keys()])].sort();
-    return keys.map((k) => [k, this.marks.get(k) ?? [], this.estimates.get(k)]);
+  all(): [string, Estimate][] {
+    return [...this.estimates].sort(([a], [b]) => (a < b ? -1 : 1));
   }
+}
+
+/** A task's stretches within a day, in minutes of it (an open one, still current). */
+interface Within {
+  task: Id;
+  from: number;
+  to?: number;
+}
+
+/** A day's bounds (ms), its midnight, where its evening ends (a minute of it), and whether it's over. */
+interface Bounds {
+  begin: number;
+  end: number;
+  midnight: number;
+  evening: number;
+  over: boolean;
+}
+
+/** A minute of the day a moment (ms) is. */
+const minuteIn = (t: number, b: Bounds): number => Math.floor((t - b.midnight) / 60_000);
+
+/** Where a stretch that's on a day ends there (a minute; none: still going). W8: when the day is
+ *  `over`, one still current is left at the end of its evening. */
+function endIn(to: number | undefined, from: number, b: Bounds): number | undefined {
+  if (to !== undefined) return minuteIn(Math.min(to, b.end), b);
+  return b.over ? Math.max(from, b.evening) : undefined;
+}
+
+/** A task's stretch (ms) within a day, in minutes of it, if it's on it at all. W8: one still current
+ *  from an earlier day was left at the end of that day's evening, so it's not on this one. */
+function clipped(task: Id, s: { from: number; to?: number }, b: Bounds): Within[] {
+  if (s.to === undefined && s.from < b.begin) return [];
+  const from = Math.max(s.from, b.begin);
+  if (from >= b.end || (s.to !== undefined && s.to <= from)) return [];
+  const a = minuteIn(from, b);
+  const z = endIn(s.to, a, b);
+  return z !== undefined && z <= a ? [] : [{ task, from: a, ...(z === undefined ? {} : { to: z }) }];
+}
+
+/** Every task's stretches on a day, in minutes of it (from its midnight; past midnight, more). */
+function within(m: Model, day: string, over: boolean): Within[] {
+  const b: Bounds = {
+    begin: dayStart(day).getTime(),
+    end: dayStart(addDays(day, 1)).getTime(),
+    midnight: new Date(dayStart(day)).setHours(0, 0, 0, 0),
+    evening: minuteOf(m.arrangement.divisionOn(day).end) ?? 22 * 60,
+    over,
+  };
+  return m.tasks.list().flatMap((t) => m.tasks.stretchesOf(t.id).flatMap((s) => clipped(t.id, s, b)));
+}
+
+/** How many of the stretches are current at minute `at`. */
+const currentAt = (all: readonly Within[], at: number): number =>
+  all.filter((s) => s.from <= at && (s.to === undefined || at < s.to)).length;
+
+/** W11: a row's stretches on a day, from the tasks named by it: when one was current, each piece
+ *  with how many tasks were current then, if more than one (W3: they share the clock). `over`: the
+ *  day has ended (W8). */
+export function ranOf(m: Model, day: string, entry: Id, over = false): Stretch[] {
+  const mine = new Set(m.tasks.namedBy(entry).map((t) => t.id));
+  if (mine.size === 0) return [];
+  const all = within(m, day, over);
+  const own = all.filter((s) => mine.has(s.task)).sort((a, b) => a.from - b.from);
+  const cuts = [...new Set(all.flatMap((s) => (s.to === undefined ? [s.from] : [s.from, s.to])))].sort((a, b) => a - b);
+  const out: Stretch[] = [];
+  for (const s of merged(own)) {
+    const inside = cuts.filter((c) => c > s.from && (s.to === undefined || c < s.to));
+    [s.from, ...inside].forEach((from, i) => {
+      const to = inside[i] ?? s.to;
+      const n = currentAt(all, from);
+      out.push({ from, ...(to === undefined ? {} : { to }), ...(n > 1 ? { share: n } : {}) });
+    });
+  }
+  return out;
+}
+
+/** Stretches that overlap or touch, as one. */
+function merged(sorted: readonly Within[]): { from: number; to?: number }[] {
+  const out: { from: number; to?: number }[] = [];
+  for (const s of sorted) {
+    const last = out.at(-1);
+    if (last && (last.to === undefined || s.from <= last.to)) {
+      if (last.to !== undefined) last.to = s.to === undefined ? undefined : Math.max(last.to, s.to);
+    } else out.push({ from: s.from, ...(s.to === undefined ? {} : { to: s.to }) });
+  }
+  return out;
 }
 
 type WorkType = "start" | "stop" | "estimate";
 
-/** A start or stop, when its time can be read and its entry is known. */
-function saidOf(m: Model, { type, data }: Envelope<"start" | "stop">): void {
-  const at = minuteOf(data.at);
-  if (at !== undefined && m.entries.has(data.entry)) m.works.said(data.day, data.entry, { at, on: type === "start" });
-}
-
 export const WORK_APPLY: { [K in WorkType]: (m: Model, ev: Envelope<K>) => void } = {
-  start: saidOf,
-  stop: saidOf,
+  // (From before W11: a row's running is its tasks' now, and these aren't read.)
+  start: () => undefined,
+  stop: () => undefined,
   estimate: (m, { data }) => {
     const at = minuteOf(data.at);
     if (at === undefined || !m.entries.has(data.entry)) return;
@@ -87,21 +132,9 @@ interface Ctx {
   isNew: (id: Id) => boolean;
 }
 
-/** What puts back how it was from that minute on: as it was then, and each change after. */
-function fromThenAsWas(model: Model, entry: Id, day: string, at: string): Draft[] {
-  const t = minuteOf(at);
-  if (t === undefined) return [];
-  const marks = model.works.marksOf(day, entry);
-  const on = marks.filter((m) => m.at <= t).at(-1)?.on ?? false;
-  const said = (m: Mark): Draft => ({ type: m.on ? "start" : "stop", data: { entry, day, at: hhmm(m.at) } });
-  return [said({ at: t, on }), ...marks.filter((m) => m.at > t).map(said)];
-}
-
 export const WORK_UNDO = {
-  start: ({ data }: { data: Envelope<"start">["data"] }, { model, isNew }: Ctx): Draft[] =>
-    isNew(data.entry) ? [] : fromThenAsWas(model, data.entry, data.day, data.at),
-  stop: ({ data }: { data: Envelope<"stop">["data"] }, { model, isNew }: Ctx): Draft[] =>
-    isNew(data.entry) ? [] : fromThenAsWas(model, data.entry, data.day, data.at),
+  start: (): Draft[] => [],
+  stop: (): Draft[] => [],
   estimate: ({ data }: { data: Envelope<"estimate">["data"] }, { model, isNew }: Ctx): Draft[] => {
     if (isNew(data.entry)) return [];
     const e = model.works.estimateOn(data.day, data.entry);

@@ -116,16 +116,15 @@ export interface EventData {
   /** A break taken off its day (a `break` for it again puts it back). */
   unbreak: { id: Id };
 
-  // ---- working on the plan (work.ts, working.ts, docs/working-on-the-plan.md): a row started and
-  // stopped, several at once, and what's left of it, said. `at` is "HH:MM" of that day. Each start
-  // or stop says how it is from its minute on, the later said over the earlier.
+  // ---- working on the plan (work.ts, working.ts, docs/working-on-the-plan.md): what's left of a
+  // row, said. (A row runs while a task named by it is current: the tasks' facts, below, W11.)
 
-  /** Running from `at`. */
+  /** From before W11, no longer read: a row's running is its tasks' now. (Kept until no device
+   *  writes them.) */
   start: { entry: Id; day: string; at: string };
-  /** Not running from `at`. */
   stop: { entry: Id; day: string; at: string };
-  /** What's left of it, in minutes of work, as of `at`; null: as planned again (its length, less
-   *  what it's run). */
+  /** What's left of it, in minutes of work, as of `at` ("HH:MM" of that day); null: as planned
+   *  again (its length, less what it's run). */
   estimate: { entry: Id; day: string; left: number | null; at: string };
 
   // ---- pins. An entry held up as part of what a thread means to you now (as filed there), or
@@ -138,13 +137,20 @@ export interface EventData {
   pin: { entry: Id; thread: Id | null; until: string | null };
   unpin: { entry: Id; thread: Id | null };
 
-  // ---- tasks (tasks.ts): what the pedals mark, stretches of attention, one current or none.
+  // ---- tasks (tasks.ts): the only tracking (W11 to W14). Stretches of attention, several current
+  // at once or none; a row of the day's plan runs while a task named by it is current. Each says
+  // when (`at`, an ISO time; else when it was said): how a task is from then on, the later said
+  // over the earlier, so it can be said after the fact ("I stopped at 4").
 
-  /** Starting something else (F13): a new task, current from now. `color`: its place in the task
-   *  palette; `from`: the thread you were in, if any. */
-  task: { color: number; from: Id | null };
-  /** Back to an earlier task (F16, picked), or with none, out of tasks altogether (F16 twice). */
-  back: { task?: Id };
+  /** Starting something else: a new task, the only current one from `at` (`alongside`: it joins
+   *  those current instead). `color`: its place in the task palette; `from`: the thread you were
+   *  in, if any. */
+  task: { color: number; from: Id | null; at?: string; alongside?: boolean };
+  /** Back to a task, the only current one from `at` (with none: out of tasks altogether);
+   *  `alongside`: it joins those current instead. */
+  back: { task?: Id; at?: string; alongside?: boolean };
+  /** That task is no longer current from `at`; the others stay. */
+  leave: { task: Id; at?: string };
   /** A task's name: an entry written for it. */
   name: { task: Id; entry: Id };
   /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */

@@ -22,7 +22,10 @@ type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
 /** The drafts that reverse one draft, or null when it can't be reversed. */
 type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
 
-const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "drop"]);
+const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop"]);
+/** Tasks' facts: moving around (a pedal, the box, a focus), unless a batch is a row's Start or Stop
+ *  (W14: `isUndoable(batch, { tasks: true })`). */
+const TASKS = new Set<EventType>(["task", "back", "leave"]);
 const nothing = (): Draft[] => [];
 
 const INVERT: { [K in EventType]: Inverter<K> } = {
@@ -86,9 +89,11 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     isNew(data.entry) || (data.thread !== null && isNew(data.thread)) ? [] : pinAsWas(model, data.entry, data.thread),
   unpin: ({ data }, { model }) =>
     model.pins.get(data.thread, data.entry) ? pinAsWas(model, data.entry, data.thread) : [],
-  // The pedals are where you are, not changes (navigation); a name's entry goes with its create.
-  task: nothing,
-  back: nothing,
+  // The tasks as they were from that moment (W14: undone when a row's Start or Stop said them;
+  // otherwise they're moving around, and not undone). A name's entry goes with its create.
+  task: ({ data }, { model }) => model.tasks.asNow(data.at ?? new Date().toISOString()),
+  back: ({ data }, { model }) => model.tasks.asNow(data.at ?? new Date().toISOString()),
+  leave: ({ data }, { model }) => model.tasks.asNow(data.at ?? new Date().toISOString()),
   name: nothing,
   drop: nothing,
   feel: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
@@ -170,7 +175,8 @@ export function inverseOf(batch: Draft[], model: Model): Draft[] | null {
   return groups.reverse().flat();
 }
 
-/** Does this batch change anything undo cares about (i.e. more than navigation)? */
-export function isUndoable(batch: Draft[]): boolean {
-  return batch.some((d) => !NAVIGATION.has(d.type));
+/** Does this batch change anything undo cares about (i.e. more than navigation)? `tasks`: its tasks'
+ *  facts count (a row started or stopped, W14). */
+export function isUndoable(batch: Draft[], { tasks = false }: { tasks?: boolean } = {}): boolean {
+  return batch.some((d) => !NAVIGATION.has(d.type) || (tasks && TASKS.has(d.type)));
 }

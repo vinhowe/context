@@ -7,6 +7,7 @@ import { minuteOn } from "$shared/dayrows";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
+import { ranOf } from "$shared/work";
 import type { CommitArgs } from "$shared/when";
 import { perform } from "./history";
 import { store } from "./store.svelte";
@@ -19,7 +20,7 @@ const atNow = (day: string): string => hhmm(minuteOn(new Date().toISOString(), d
 
 /** Stopped now, if it's running (started that day, and not stopped since). */
 function stopping(entry: Id, day: string): Draft[] {
-  const last = store.model.works.ranOn(day, entry).at(-1);
+  const last = ranOf(store.model, day, entry).at(-1);
   return last && last.to === undefined ? [{ type: "stop", data: { entry, day, at: atNow(day) } }] : [];
 }
 

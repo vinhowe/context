@@ -5,7 +5,7 @@
 // of the day, beside the Plan's heading, and above a time with more planned before it than there's
 // time for, in amber; what's running, and what's left of a row worked on. Today and later days; a
 // day gone by is a record and reads as one (plantext.ts).
-import type { DayItem } from "$shared/plan";
+import { dayOf, type DayItem } from "$shared/plan";
 import { budget, clock, duration, laidOut, type DayRow, type Laid, type Part } from "$shared/daytime";
 import { dayRows, minuteOn } from "$shared/dayrows";
 import { credits, isRunning, leftOf, overOf, type Budget } from "$shared/working";
@@ -26,7 +26,7 @@ export interface DayInTime {
 /** The day laid out at the time it is (a later day: from its start). */
 export function dayInTime(m: Model, day: string, nowMs: number): DayInTime {
   const now = minuteOn(new Date(nowMs).toISOString(), day);
-  const { rows, parts } = dayRows(m, day, now);
+  const { rows, parts } = dayRows(m, day, now, dayOf(nowMs) > day);
   return { laid: laidOut(rows, now, parts), parts, now, budget: budget(rows, now, parts), credit: credits(rows, now) };
 }
 

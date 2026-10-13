@@ -79,10 +79,6 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   }),
   fc.record({ type: fc.constant("withdraw"), data: fc.record({ entry: id, from: day }) }),
   fc.record({
-    type: fc.constantFrom("start", "stop"),
-    data: fc.record({ entry: id, day, at: fc.constantFrom("09:00", "10:30", "10:30", "12:00") }),
-  }),
-  fc.record({
     type: fc.constant("estimate"),
     data: fc.record({
       entry: id,
