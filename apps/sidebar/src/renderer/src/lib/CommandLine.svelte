@@ -37,7 +37,7 @@
    *  the day's rows. */
   const breaks = command ? appNames(store.model) : [];
   const rows = command ? rowNames() : [];
-  const isWith = (text: string): boolean => /^\s*:?with\s/i.test(text);
+  const isWith = (text: string): boolean => /^\s*:?(today\s.*\s)?with\s/i.test(text);
   const offersFor = (text: string) => (!command ? [] : isWith(text) ? rowsFor(text, rows) : appsFor(text, breaks));
   let apps = $state<{ name: string; line: string }[]>(offersFor(start));
 

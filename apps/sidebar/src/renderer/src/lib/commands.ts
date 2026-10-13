@@ -12,6 +12,7 @@ import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { leftCommand } from "./runkeys";
 import { breakCommand } from "./breakkeys";
 import { withCommand } from "./withkeys";
+import { todayCommand } from "./todaykeys";
 import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, useServer } from "./ui.svelte";
 import { store } from "./store.svelte";
@@ -149,6 +150,7 @@ const COMMANDS: Command[] = [
   { f: "plan.left", names: ["left"], run: (arg, _name, { entry }) => leftCommand(arg, entry) },
   { f: "plan.break", names: ["break"], run: (arg) => breakCommand(arg) },
   { f: "plan.with", names: ["with"], run: (arg, _name, { entry }) => withCommand(arg, entry) },
+  { f: "plan.today", names: ["today"], run: (arg) => todayCommand(arg) },
   { f: "pin.pin", names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
   { f: "pin.unpin", names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
   {

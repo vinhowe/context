@@ -7651,5 +7651,52 @@
    "openWriting \"<id33>\""
   ],
   "dom": "a11e0fd6482f"
+ },
+ {
+  "i": 563,
+  "label": ":today make partner breakfast 20m 8am: on today's plan at 8, in one go",
+  "scroll": "24",
+  "text": "Today, Sat Dec 12\n1 of 6 done\nPlan\n9\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n13\nGroceries\nsketch the onboarding flow, rough\nHome\nRecipes\nBlog post\nuntil 11:18\nRead the paper\nuntil 10:18\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h57 planned, 13h42 of the day left\n\nWrite the report\n\nMorning\n\nmake partner breakfast\n\n8:00\n20m\n\nBlog post\n\nrunning\n2h left (of 2h)\n\nRead the paper\n\nrunning\n1h left (of 1h)\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nGroceries\nlately\n15\nnow\n5 earlier,\nto go in\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nsketch the onboarding flow, rough\n1\nnow\n\ncheck the pantry first\n\npinned\nHome\nSelection deleted\nWrite an entry…\n\nno thread\nGroceries\nNORMAL\nmake partner breakfast on today's plan, 20m at 08:00, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id34>"
+  ],
+  "calls": [
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000060\",\"color\":\"#cb4644\",\"label\":\"Groceries\",\"named\":true,\"spans\":[{\"from\":1791039627140,\"to\":1791039627780},{\"from\":1791040530600,\"to\":1791040533360},{\"from\":1797088719400,\"to\":1797088720800},{\"from\":1797088722660,\"to\":1797088722980},{\"from\":1797088736140,\"to\":1797088736820}]},\"recent\":[{\"id\":\"ID000311\",\"color\":\"#bc5806\",\"label\":\"first note again\",\"named\":true,\"spans\":[{\"from\":1797088691622,\"to\":1797088691880}]},{\"id\":\"ID000263\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088560840,\"to\":1797088565400},{\"from\":1797088690540,\"to\":1797088690662},{\"from\":1797088691180,\"to\":1797088691622},{\"from\":1797088691880,\"to\":1797088719400},{\"from\":1797088722980,\"to\":1797088723940}]},{\"id\":\"ID000345\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220},{\"from\":1797088723940,\"to\":1797088725980}]},{\"id\":\"ID000366\",\"color\":\"#138282\",\"label\":\"08:18, 10s\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736140}]}]}",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id34>\",\"text\":\"make partner breakfast\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"limit\":20,\"at\":\"08:00\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000060\",\"color\":\"#cb4644\",\"label\":\"Groceries\",\"named\":true,\"spans\":[{\"from\":1791039627140,\"to\":1791039627780},{\"from\":1791040530600,\"to\":1791040533360},{\"from\":1797088719400,\"to\":1797088720800},{\"from\":1797088722660,\"to\":1797088722980},{\"from\":1797088736140,\"to\":1797088737000}]},\"recent\":[{\"id\":\"ID000311\",\"color\":\"#bc5806\",\"label\":\"first note again\",\"named\":true,\"spans\":[{\"from\":1797088691622,\"to\":1797088691880}]},{\"id\":\"ID000263\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088560840,\"to\":1797088565400},{\"from\":1797088690540,\"to\":1797088690662},{\"from\":1797088691180,\"to\":1797088691622},{\"from\":1797088691880,\"to\":1797088719400},{\"from\":1797088722980,\"to\":1797088723940}]},{\"id\":\"ID000345\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220},{\"from\":1797088723940,\"to\":1797088725980}]},{\"id\":\"ID000366\",\"color\":\"#138282\",\"label\":\"08:18, 10s\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736140}]}]}"
+  ],
+  "dom": "5caae42f547b"
+ },
+ {
+  "i": 564,
+  "label": "u: gone again, one undo",
+  "scroll": "1972",
+  "text": "Today, Sat Dec 12\n1 of 5 done\nPlan\n8\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n12\nGroceries\nsketch the onboarding flow, rough\nHome\nRecipes\nBlog post\nuntil 11:18\nRead the paper\nuntil 10:18\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 28s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 28s\n\nA longer thought\n\nMorning run\n\nWrite the report\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n08:18, 10s\n\na loose thought\n\nBlog post\n\nRead the paper\n\ncheck the pantry first\n\nGroceries\nHome\n08:18\nSelection deleted\nWrite an entry…\n\nno thread\nGroceries\nNORMAL\nUndid today\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id33>"
+  ],
+  "calls": [
+   "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id34>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000060\",\"color\":\"#cb4644\",\"label\":\"Groceries\",\"named\":true,\"spans\":[{\"from\":1791039627140,\"to\":1791039627780},{\"from\":1791040530600,\"to\":1791040533360},{\"from\":1797088719400,\"to\":1797088720800},{\"from\":1797088722660,\"to\":1797088722980},{\"from\":1797088736140,\"to\":1797088737260}]},\"recent\":[{\"id\":\"ID000311\",\"color\":\"#bc5806\",\"label\":\"first note again\",\"named\":true,\"spans\":[{\"from\":1797088691622,\"to\":1797088691880}]},{\"id\":\"ID000263\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088560840,\"to\":1797088565400},{\"from\":1797088690540,\"to\":1797088690662},{\"from\":1797088691180,\"to\":1797088691622},{\"from\":1797088691880,\"to\":1797088719400},{\"from\":1797088722980,\"to\":1797088723940}]},{\"id\":\"ID000345\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220},{\"from\":1797088723940,\"to\":1797088725980}]},{\"id\":\"ID000366\",\"color\":\"#138282\",\"label\":\"08:18, 10s\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736140}]}]}"
+  ],
+  "dom": "8fd7dbefd797"
+ },
+ {
+  "i": 565,
+  "label": ":today Notes 30m with blog post: on the plan, alongside Blog post",
+  "scroll": "125",
+  "text": "Today, Sat Dec 12\n1 of 6 done\nPlan\n9\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n13\nGroceries\nsketch the onboarding flow, rough\nHome\nRecipes\nBlog post\nuntil 11:18\nRead the paper\nuntil 10:18\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n5h25 planned, 13h42 of the day left\n\nWrite the report\n\nMorning\n\nBlog post\n\nrunning\n2h left (of 2h)\n\nRead the paper\n\nrunning\n1h left (of 1h)\n\nNotes\n\n30m\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nGroceries\nlately\n15\nnow\n5 earlier,\nto go in\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nsketch the onboarding flow, rough\n1\nnow\n\ncheck the pantry first\n\npinned\nHome\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nSelection deleted\nWrite an entry…\n\nno thread\nGroceries\nNORMAL\nNotes on today's plan, 30m, with Blog post, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id35>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"Notes\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id35>\",\"day\":\"2026-12-12\",\"limit\":30,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"blogpost\",\"<id35>\",\"paper\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]",
+   "showTask {\"current\":{\"id\":\"ID000060\",\"color\":\"#cb4644\",\"label\":\"Groceries\",\"named\":true,\"spans\":[{\"from\":1791039627140,\"to\":1791039627780},{\"from\":1791040530600,\"to\":1791040533360},{\"from\":1797088719400,\"to\":1797088720800},{\"from\":1797088722660,\"to\":1797088722980},{\"from\":1797088736140,\"to\":1797088737640}]},\"recent\":[{\"id\":\"ID000311\",\"color\":\"#bc5806\",\"label\":\"first note again\",\"named\":true,\"spans\":[{\"from\":1797088691622,\"to\":1797088691880}]},{\"id\":\"ID000263\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088560840,\"to\":1797088565400},{\"from\":1797088690540,\"to\":1797088690662},{\"from\":1797088691180,\"to\":1797088691622},{\"from\":1797088691880,\"to\":1797088719400},{\"from\":1797088722980,\"to\":1797088723940}]},{\"id\":\"ID000345\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220},{\"from\":1797088723940,\"to\":1797088725980}]},{\"id\":\"ID000366\",\"color\":\"#138282\",\"label\":\"08:18, 10s\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088736140}]}]}"
+  ],
+  "dom": "47f5db55702b"
  }
 ]

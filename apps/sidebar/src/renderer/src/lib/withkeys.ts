@@ -20,7 +20,7 @@ import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 
 /** The day the keys are about: the one on screen at Today; in a thread, today. */
-const keyDay = (): string => (view.current ? view.today : view.date);
+export const keyDay = (): string => (view.current ? view.today : view.date);
 
 /** The day's rows that can be planned alongside (not breaks, not a task's parts after its first). */
 const rowsOf = (t: DayInTime): DayRow[] => t.laid.order.filter((r) => !r.app && r.partOf === undefined);
@@ -50,7 +50,7 @@ export function chosenRows(day: string, opened?: Id): Id[] {
 
 /** The row :with names: called just that, else the closest; as its group's lead, so groups stay
  *  one deep. */
-function leadNamed(arg: string, besides: readonly Id[], t: DayInTime): DayRow | undefined {
+export function leadNamed(arg: string, besides: readonly Id[], t: DayInTime): DayRow | undefined {
   const rows = rowsOf(t).filter((r) => !besides.includes(r.id));
   const picked = exactMatch(arg, rows, (r) => r.title) ?? fuzzyRank(arg, rows, (r) => r.title)[0];
   const byId = new Map(t.laid.order.map((r) => [r.id, r]));

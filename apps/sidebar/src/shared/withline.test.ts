@@ -8,6 +8,9 @@ describe(":with's line", () => {
     expect(rowsFor("with bl", ROWS).map((r) => r.name)).toEqual(["Blog outline"]);
     expect(rowsFor("with ", ROWS).map((r) => r.name)).toEqual(ROWS);
     expect(rowsFor("with read", ROWS)).toEqual([{ name: "Read the paper", line: "with Read the paper" }]);
+    expect(rowsFor("today Notes 30m with bl", ROWS)).toEqual([
+      { name: "Blog outline", line: "today Notes 30m with Blog outline" },
+    ]);
   });
 
   it("offers nothing before a space, for other commands, or once a row's name is typed in full", () => {

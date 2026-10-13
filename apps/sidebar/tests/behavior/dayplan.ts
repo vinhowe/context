@@ -248,3 +248,10 @@ S(
   t(" 1w"),
   k("Enter", "Meta+Shift+Enter"),
 );
+S(
+  ":today make partner breakfast 20m 8am: on today's plan at 8, in one go",
+  k("Escape", "q"),
+  cmd("today make partner breakfast 20m 8am"),
+);
+S("u: gone again, one undo", k("u"));
+S(":today Notes 30m with blog post: on the plan, alongside Blog post", cmd("today Notes 30m with blog post"));
