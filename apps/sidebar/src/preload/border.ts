@@ -24,12 +24,6 @@ contextBridge.exposeInMainWorld("border", {
       cb(up);
     });
   },
-  /** Another window came to the front: flash the border. */
-  onFlash: (cb: () => void) => {
-    ipcRenderer.on("border:flash", () => {
-      cb();
-    });
-  },
   hover: (over: boolean) => {
     ipcRenderer.send("border:hover", over);
   },

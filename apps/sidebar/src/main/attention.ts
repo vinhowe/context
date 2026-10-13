@@ -9,8 +9,6 @@ import { inFront, type InFront, type Seen, type Span } from "$shared/attention";
 import { report } from "./diag.js";
 
 const SAMPLE_MS = 2000;
-/** The sidebar's own windows, as macOS names the app in front. */
-const OURS = "Electron";
 const IDLE_S = 120;
 const KEEP_DAYS = 90;
 const DAY_MS = 24 * 60 * 60_000;
@@ -36,8 +34,6 @@ export class WindowHistory {
   constructor(
     private readonly dir: string,
     private readonly front: () => Promise<{ app: string; title: string } | null>,
-    /** Something else came to the front (another window, or a new title): not away, not ours. */
-    private readonly changed: () => void = () => undefined,
   ) {
     mkdirSync(dir, { recursive: true });
     this.prune();
@@ -84,7 +80,6 @@ export class WindowHistory {
     if (key === this.last) return;
     this.last = key;
     const at = Date.now();
-    if (f.app && f.app !== OURS) this.changed();
     try {
       appendFileSync(join(this.dir, `${dayOf(at)}.jsonl`), JSON.stringify({ at, ...f }) + "\n");
     } catch (e) {

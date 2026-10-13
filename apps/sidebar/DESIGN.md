@@ -148,16 +148,14 @@ The original brief asked for:
   thread), `drop` (out
   of every view). Navigation, so undo leaves them alone (`tasks.ts`).
 - **In view while the sidebar is docked** (`main/border.ts`; hidden or undocked, they're put
-  away with it, and windows get the room back): the current task's color borders the screen (gray with
-  none); along the bottom, the last four tasks in bubbles, then the current one ("No task" with
+  away with it, and windows get the room back): along the bottom, the last four tasks in bubbles, then the current one ("No task" with
   none): dark glass pills with each task's color as a dot, the current one filled and glowing.
   Hovering a bubble replays the task in the middle of the screen (whichever display it was on),
   framed in the task's color, each shot sliding in the way the pointer went, with its top windows
   in a card above; clicking an
   earlier one goes back to it, and right-clicking one names it. When a task stops being current,
   its card rises from its bubble for 4s: how long it counted, its top windows, and (unnamed) how
-  to name it. When another window comes to the front (or its title changes),
-  the border flashes once (down to a quarter for a moment, no easing), at most every 20s: is this still the task? The replay fades from shot to shot at the shots' own
+  to name it. (No border around the screen any more: the user dropped it.) The replay fades from shot to shot at the shots' own
   pace, six times as fast (`main/replay.ts`). While the Dock is up, the bubbles step aside,
   keeping their room (`main/dock.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was

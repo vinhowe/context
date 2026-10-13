@@ -1,5 +1,4 @@
-// The tasks' row's page (main/border.ts shows it): the current task's color around the screen
-// (neutral gray with none), and along the bottom, centred in the room kept for it, the last few
+// The tasks' row's page (main/border.ts shows it): along the bottom, centred in the room kept for it, the last few
 // tasks then the current one ("No task" with none): dark glass pills with each task's color as a
 // dot, the current one filled with its color and glowing. Hovering a bubble replays the task over
 // the desktop: each shot around the pointer where it was taken, framed in the task's color, with
@@ -12,8 +11,6 @@ import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 export const BORDER_PAGE = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;
 -webkit-font-smoothing:antialiased}
-#b{position:fixed;inset:0;border:3px solid transparent;box-sizing:border-box;pointer-events:none}
-#b.none{border-color:rgb(163 163 163/.7)}
 #row{position:fixed;left:0;right:0;bottom:3px;height:37px;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none}
 #row{transition:opacity .15s,visibility .15s}#row.away{opacity:0;visibility:hidden}
 .t{pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:230px;height:22px;padding:0 11px 0 9px;
@@ -33,7 +30,7 @@ ${REPLAY_CSS}
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
 #card .w{font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
 #card .h{font-size:12px;font-weight:600;color:#f4f4f5;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-</style><div id="b"></div><div class="rpf"><img><img></div><div id="row"></div><div id="card"></div><script>
+</style><div class="rpf"><img><img></div><div id="row"></div><div id="card"></div><script>
 ${REPLAY_JS}
 let asked=0,was=null,summaryTimer=0;
 /** A summary of a task just left, over its bubble, for a few seconds. */
@@ -71,11 +68,7 @@ el.dataset.id=t.id||"";return el}
 border.onReplay((near,color)=>{hide();if(near.length)rpPlay(near,color)});
 /** The Dock is up: the row steps aside (its room kept), and any card or replay with it. */
 border.onDock((up)=>{$("row").classList.toggle("away",up);if(up)hide()});
-/** Another window came to the front: the border drops to a quarter for a moment, then back, no
- *  easing either way. */
-border.onFlash(()=>{$("b").animate([{opacity:.25},{opacity:.25}],{duration:250})});
-border.onShow((s)=>{$("b").className=s.current?"":"none";$("b").style.borderColor=s.current?s.current.color:"";
-const row=$("row");row.textContent="";hide();
+border.onShow((s)=>{const row=$("row");row.textContent="";hide();
 for(const t of s.recent)row.append(bubble(t,"past"));
 row.append(s.current?bubble(s.current,"now"):bubble({label:"No task"},"empty"));
 const now=s.current?s.current.id:null;const left=was&&was!==now?s.recent.find((t)=>t.id===was):null;was=now;
