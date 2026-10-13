@@ -147,20 +147,23 @@ _Agreed 2026-10-13. It settles the open question that was here (are the pedals' 
 from running rows?): they're one thing. It replaces `start` and `stop`; no earlier log needs to
 keep reading (the user asked for no backward compatibility)._
 
-- **W11. Tasks are the only tracking.** A task is a thread you're on; a row of the day's plan is
-  running while its thread is a current task (a row's entry is its thread: starting a plain row
-  makes it one, named by it). Several tasks can be current at once: the first is where you are
-  (the desktop's border, the bubbles), the others alongside; while n are current, each is
-  credited 1/n of the time (W3). What's left stays said (W1): the credit is only the suggestion
-  you correct when it stops.
-- **W12. Every way of starting is a task switch.** A pedal, the box, a focus (going into a thread
-  with focus tracking on, Claude's hook, ⌥Tab), `r` on a row, the phone's Start: the task becomes
-  that thread's latest, or one begun in it. So attention moving is the row stopping: going into
-  another thread stops crediting the row you were on. Started alongside (`R`, press and hold), a
-  task joins those current instead of replacing them. Stopping a row (`r` on it, the phone's
-  Stop) takes its task out of those current. Finishing one (ticked done, taken off the plan, put
-  off) takes its task out if it's alongside; the one you're in goes on, since you're still in its
-  thread: that time is the thread's, not the row's (done, a row ran until then).
+- **W11. Seen beats vouched for** (rewritten for `the-model.md`). A task is a thread you've said
+  you're on: started (`r`, `R`, the phone's Start), a pedal, the box, a message to Claude. A visit
+  is a thread open in the sidebar while it has the keyboard. Where attention is counted, at each
+  moment: the visit, if there is one, alone; else the current tasks, sharing the clock (W3), a
+  task with no name among them. A row of the day's plan ran while attention was counted on its
+  thread (a row's entry is its thread: starting a plain row makes it one, named by it). What's
+  left stays said (W1): the credit is only the suggestion you correct when it stops. (Visits count
+  from the first time the log says the sidebar gave up the keyboard: before it, a visit lasted
+  until the next focus, and the focus was a task switch besides, so the tasks say where you were.)
+- **W12. Starting is a switch; a visit isn't.** A pedal, the box, a message to Claude, `r` on a
+  row, the phone's Start: the task becomes that thread's latest, or one begun in it, the only
+  current one; started alongside (`R`, press and hold), it joins those current. Going into a
+  thread in the sidebar writes no task: it's counted while the sidebar has the keyboard, and when
+  that ends, attention is counted on what's started again, with nothing to restart. Stopping a row
+  (`r` on it, the phone's Stop) takes its task out of those current; so does finishing it (ticked
+  done, taken off the plan, put off): it was started for that row. A visit to its thread goes on
+  until it ends, and that time is the thread's, not the row's (done, a row ran until then).
 - **W13. When is said, after the fact too.** Each of these facts takes an `at` ("I stopped at 4",
   "I started at 10"); the day's end (W8) takes whatever is still current as left at the end of
   its evening, and the review corrects it the same way.
@@ -173,6 +176,8 @@ keep reading (the user asked for no backward compatibility)._
 - **`back {task?, at?, alongside?}`**: back to a task, the only current one (none: out of tasks);
   `alongside`: it joins those current.
 - **`leave {task, at?}`**: that task is no longer current; the others stay.
+- **`unfocus {thread, reason: "yield"}`**: the sidebar gave up the keyboard, so the visit is over
+  (`focus` again when it's summoned onto a thread).
 - **`name {task, entry}`**: as now (a named task is a thread).
 - **`estimate`** stays. **`start` and `stop` go**: the phone and the desktop write task facts.
 

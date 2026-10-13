@@ -151,7 +151,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   unfocus: (m, { at, data }) => {
     // Going idle is stamped when it's noticed; the visit really ended when you went away.
     const idle = data.reason === "idle";
-    unfocus(m, { at: idle ? (data.since ?? at) : at, thread: data.thread, how: idle ? "idle" : "leave" });
+    unfocus(m, { at: idle ? (data.since ?? at) : at, thread: data.thread, how: data.reason ?? "leave" });
   },
   track: (m, { data }) => {
     m.tracking = data.on;

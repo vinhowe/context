@@ -10,8 +10,9 @@ export interface Visit {
   start: string;
   /** Unset while you're still in it. */
   end?: string;
-  /** What ended it: another thread ("switch", with `to`), leaving for no thread, or going away. */
-  how?: "switch" | "leave" | "idle";
+  /** What ended it: another thread ("switch", with `to`), leaving for no thread, going away, or
+   *  the sidebar giving up the keyboard ("yield"). */
+  how?: "switch" | "leave" | "idle" | "yield";
   to?: Id;
   /** The device the focus came from. */
   device?: string;
@@ -45,7 +46,10 @@ export function focus(m: Model, { at, device, data }: Envelope<"focus">): void {
 }
 
 /** Out of `thread` (if you're in it), as of `at`. */
-export function unfocus(m: Model, { at, thread, how }: { at: string; thread: Id; how: "leave" | "idle" }): void {
+export function unfocus(
+  m: Model,
+  { at, thread, how }: { at: string; thread: Id; how: "leave" | "idle" | "yield" },
+): void {
   if (m.openVisit()?.thread === thread) endVisit(m, at, how);
   if (m.mru[0] === thread) m.inThread = false;
 }

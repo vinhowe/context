@@ -37,8 +37,9 @@ export interface EventData {
    *  Focus is the person's, not the device's: a focus from any device moves you. */
   focus: { thread: Id };
   /** Leaving a thread without entering another: you're in no thread until the next focus.
-   *  `reason: "idle"` when the machine sat idle/asleep/locked; `since` is when you actually left. */
-  unfocus: { thread: Id; reason?: "idle"; since?: string };
+   *  `reason: "idle"` when the machine sat idle/asleep/locked; `since` is when you actually left.
+   *  `reason: "yield"` when the sidebar gave up the keyboard (the visit is over: the-model.md). */
+  unfocus: { thread: Id; reason?: "idle" | "yield"; since?: string };
   /** Take an entry out of every view (its facts stay in the log); `restore` brings it back.
    *  This is how creating something is undone. */
   delete: { entry: Id };

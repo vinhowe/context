@@ -3,7 +3,7 @@ import type { Draft } from "./events";
 import { Model } from "./model";
 import { freshColor, TASK_COLORS, timeIn, type Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
-import { ranOf } from "./work";
+import { ranOf } from "./counted";
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {
@@ -139,7 +139,7 @@ describe("one way of tracking (W11 to W14)", () => {
     expect(timeIn(m.tasks.get(a ?? "")!)).toBe(30 * 60_000); // 9:00 to 9:30, and nothing since
   });
 
-  it("a row finished leaves its task alongside; the one you're in goes on (W12)", () => {
+  it("a row finished leaves what was started for it, alongside or not (W12)", () => {
     const m = new Model();
     apply(
       m,
@@ -148,7 +148,7 @@ describe("one way of tracking (W11 to W14)", () => {
     );
     const [blog] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10), name: "Blog" } });
     const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11), name: "Mail", alongside: true } });
-    expect(m.tasks.finished("Blog", T(12))).toEqual([]);
+    expect(m.tasks.finished("Blog", T(12))).toEqual([{ type: "leave", data: { task: blog, at: T(12) } }]);
     const left = m.tasks.finished("Mail", T(12));
     expect(left).toEqual([{ type: "leave", data: { task: mail, at: T(12) } }]);
     apply(m, ...left);
