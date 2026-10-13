@@ -1,14 +1,18 @@
-// The sidebar follows the task: when the current task changes (a pedal, a name, back to an
-// earlier one), it goes to the task's thread, or to Today while the task has no name (what you
-// write there names it: compose.svelte.ts). Out of tasks, it stays. While you're using the
-// sidebar it waits, and catches up when you leave it, so nothing moves under your hands; looking
-// at another thread never changes the task. Each thread keeps its own draft (drafts.ts), so
-// moving never takes words with it.
+// The task and where you are are one thing, kept so both ways. The sidebar follows the task: when
+// the current task changes (a pedal, a name, back to an earlier one), it goes to the task's
+// thread, or to Today while the task has no name (what you write there names it:
+// compose.svelte.ts). Out of tasks, it stays. While you're using the sidebar it waits, and catches
+// up when you leave it, so nothing moves under your hands. And the task follows focus: every focus
+// (going into a thread with focus tracking on, Claude's hook, ⌥Tab, t) is starting there, so the
+// task becomes that thread's (pedals.ts: taskFor), as a pedal would make it; with tracking off,
+// looking is only looking. Going to Today doesn't end the task (an unnamed one goes there). Each
+// thread keeps its own draft (drafts.ts), so moving never takes words with it.
 import { untrack } from "svelte";
 import type { Id } from "$shared/model";
 import { compose } from "./compose.svelte";
 import { store } from "./store.svelte";
 import { threadOf } from "./taskthreads";
+import { taskFor } from "./pedals";
 import { track } from "./track";
 import { ui } from "./ui.svelte";
 import { leave, switchTo, view } from "./view.svelte";
@@ -58,6 +62,18 @@ export function followTask(): () => void {
           const later = placeNow();
           if (later?.task === now.task && later.place === null) toward(null);
         }, NAMING_MS);
+      });
+    });
+    // A focus, from anywhere: the task becomes that thread's. (The sidebar following the task makes
+    // a focus too: it's the task's own thread, so nothing changes.)
+    let was: Id | null | undefined;
+    $effect(() => {
+      track(store.rev);
+      const now = store.model.current?.id ?? null;
+      untrack(() => {
+        const before = was;
+        was = now;
+        if (before !== undefined && now !== null && now !== before) void taskFor(now, before);
       });
     });
     // Leaving the sidebar: it catches up with the task.

@@ -137,29 +137,29 @@ S(
   emit("box:answer", { kind: "pick", task: "reci" }),
 );
 S(
-  "In Groceries instead: the task's thread, Recipes, offered under the box",
+  "In Groceries: being in a thread is starting there, so the task is Groceries' own now",
   toOutline,
   k("Space"),
   t("groceries"),
   k("Enter"),
 );
-S("A click on it: also into Recipes", { click: 'button[title="Also into the task\'s thread"]' });
 S(
-  "Using the sidebar, F16, Home: the task changes, the sidebar waits",
+  "Using the sidebar, F16, Home: the task changes, the sidebar waits; Home offered under the box",
   back,
   emit("box:answer", { kind: "pick", task: "home" }),
 );
+S("A click on it: also into Home", { click: 'button[title="Also into the task\'s thread"]' });
 S("Leaving it: it catches up, into Home", away);
 
 S(
-  "In the onboarding thread, F: where its task began (check on l) is offered first",
+  "In the onboarding thread, F: where its latest task began is offered first",
   back,
   k("Space"),
   t("sketch the onboarding"),
   k("Enter"),
   k("F"),
 );
-S("↵: it's in check on l now", k("Enter"));
+S("↵: it's in that thread now", k("Enter"));
 S(
   "gt, Reading in By area, V and j: a run of two threads, Reading and Old hobby",
   k("g", "t"),

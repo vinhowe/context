@@ -130,11 +130,14 @@ The original brief asked for:
   task named before names were threads becomes one as you go back to it. **The sidebar follows
   the task** (`lib/taskfollow.svelte.ts`): to its thread, or to Today while it has no name, and
   out of tasks it stays; while you're using the sidebar it waits, and catches up when you leave
-  it, and looking at another thread never changes the task. With no thread on screen an entry
-  goes into the task's thread (a chip says so, and × takes it off); an unnamed task's first entry
-  (unless its chip's × sends it to no thread, the task left unnamed)
-  names it by its first words and starts its thread; in another thread, the task's is offered
-  under the box. **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
+  it. **And the task follows focus:** the task and where you are are one thing, so every focus
+  (going into a thread with focus tracking on, Claude's hook, ⌥Tab, `t`) is starting there, and
+  the task becomes that thread's latest, or one begun in it, with the facts a pedal would write;
+  with tracking off, looking is only looking, and going to Today doesn't end the task (an unnamed
+  one goes there). Since the task's thread is usually the one on screen, what you write goes there;
+  anywhere else (Today too) the task's thread is offered under the box. At Today an unnamed task's
+  first entry names it by its first words and starts its thread (unless its chip's × sends it to
+  no thread, the task left unnamed). **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
   from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`
   run, in one undo), and lists first what it's in, then where its tasks began, the likeliest
   parents. The picker

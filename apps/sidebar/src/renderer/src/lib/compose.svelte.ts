@@ -3,9 +3,10 @@
 // claim you make; nothing is added or dropped for you. Writing at a stance into a thread, the
 // stance preview shows what the other self said there. Each place (a thread, or no thread) has
 // a draft of its own: going to another thread puts this one aside, and coming back brings it
-// back (drafts.ts). With a task current and no thread on screen, an entry goes into the task's
-// thread; an unnamed task's first entry names it by its first words, and makes its thread
-// (taskthreads.ts). In another thread, the task's thread is offered.
+// back (drafts.ts). The sidebar follows the task, so its thread is usually the one on screen;
+// anywhere else (another thread, or Today), the task's thread is offered under the box. With no
+// thread on screen, an unnamed task's first entry names it by its first words, and makes its
+// thread (taskthreads.ts).
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import type { EditorView } from "@codemirror/view";
 import { parseTerm } from "$shared/when";
@@ -35,7 +36,7 @@ class Compose {
   pin = $state<string | null>(null);
   /** Whose draft the box holds: a thread's id, or NOWHERE. */
   place = NOWHERE;
-  /** Not into the current task's thread this time (its chip taken off). */
+  /** An unnamed task's naming chip taken off: this entry names nothing, and goes to no thread. */
   offTask = $state(false);
   /** The current task: its thread, or null while it's unnamed (none: no task). */
   task = $derived.by((): { thread: Id | null } | undefined => {
@@ -43,25 +44,20 @@ class Compose {
     const t = store.model.tasks.current;
     return t ? { thread: threadOf(store.model, t)?.id ?? null } : undefined;
   });
-  /** The task's thread, where an entry goes when no thread is on screen. */
-  private taskThread = $derived(!view.current && !this.offTask ? (this.task?.thread ?? null) : null);
   dests = $derived.by(() => {
     const c = view.current;
-    if (c) return [c.id, ...this.extra.filter((d) => d !== c.id)];
-    const t = this.taskThread;
-    return t ? [t, ...this.extra.filter((d) => d !== t)] : this.extra;
+    return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;
   });
   /** An unnamed task, no thread on screen: what's sent names it, by its first words. */
   naming = $derived(!view.current && !this.offTask && this.task?.thread === null);
-  /** In another thread: the task's, offered (a click adds it). */
+  /** Not on screen: the task's thread, offered (a click adds it). */
   offer = $derived.by(() => {
     const t = this.task?.thread;
-    return t && view.current && t !== view.current.id && !this.extra.includes(t) ? t : null;
+    return t && t !== view.current?.id && !this.extra.includes(t) ? t : null;
   });
   chips = $derived.by(() => {
     track(store.rev);
-    const off = (id: Id): boolean => this.extra.includes(id) || id === this.taskThread;
-    return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: off(id) }));
+    return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: this.extra.includes(id) }));
   });
   /** The stance preview's thread (the one written into) and the stances it shows from there. */
   other = $derived.by(() => {
@@ -103,7 +99,6 @@ export function addDest(id: Id): void {
 }
 
 export function removeDest(id: Id): void {
-  if (id === compose.task?.thread && !view.current) compose.offTask = true;
   compose.extra = compose.extra.filter((d) => d !== id);
 }
 

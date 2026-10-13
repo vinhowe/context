@@ -80,6 +80,10 @@
     keys,
   };
 
+  /** A chip clicked keeps the box's focus: you go on typing, and the row doesn't move under the
+   *  pointer (the box's hints go when it loses focus). */
+  const keepTyping = (e: MouseEvent): void => e.preventDefault();
+
   const plain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 
   /** Esc in an empty entry box goes straight to the outline (nothing to edit in normal mode). */
@@ -146,6 +150,7 @@
     <ArrowRight class="size-3 text-muted-foreground/70" />
     {#if compose.naming}
       <button
+        onmousedown={keepTyping}
         class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-secondary py-px pr-0.5 pl-1 text-primary hover:bg-accent"
         title="The task has no name yet: what you send names it by its first words, and starts its thread. Remove: send it to no thread, and leave the task unnamed"
         use:tally={"write.remove-thread"}
@@ -156,6 +161,7 @@
     {#each compose.chips as d, i (d.id)}
       {#if d.extra}
         <button
+          onmousedown={keepTyping}
           class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
           title="Remove"
           use:tally={"write.remove-thread"}
@@ -175,6 +181,7 @@
     {#if compose.offer}
       {@const offer = compose.offer}
       <button
+        onmousedown={keepTyping}
         class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm py-px pr-1 pl-0.5 text-muted-foreground/80 hover:bg-muted hover:text-foreground"
         title="Also into the task's thread"
         use:tally={"write.task-thread"}
@@ -191,6 +198,7 @@
     <span class="flex-1"></span>
     {#if compose.stance}
       <button
+        onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[
           compose.stance
         ]}"
@@ -202,6 +210,7 @@
     {#if compose.pin !== null}
       <!-- With no thread to write into, it's pinned overall, and says so. -->
       <button
+        onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title="Don't pin it"
         use:tally={"write.unpin"}
