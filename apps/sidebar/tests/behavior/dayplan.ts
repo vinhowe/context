@@ -228,3 +228,13 @@ S("J on Read the paper: out of the group, on its own after it", k("g", "g"), row
 S(":with blog post on it again, then r: both started together", cmd("with Blog post"), k("r"));
 S("u, u: not started, and on its own again", k("u", "u"));
 S("R on Read the paper, with Blog post again: both started together, alongside", cmd("with Blog post"), k("R"));
+S("u, u: not started, and on its own again", k("u", "u"));
+S(
+  "gg, Blog post, V and j: a run of it and Read the paper; :with, ↵: Read the paper with Blog post",
+  k("g", "g"),
+  row("Blog post"),
+  k("V", "j"),
+  cmd("with"),
+);
+S("u: on its own again", k("u"));
+S("gg, Blog post, V and j, r: both started together", k("g", "g"), row("Blog post"), k("V", "j", "r"));

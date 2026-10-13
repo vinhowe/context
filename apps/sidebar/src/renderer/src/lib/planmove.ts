@@ -43,7 +43,7 @@ async function moveOut(
   const g = was.findIndex((u) => u.includes(entry));
   const units = was.map((u) => u.filter((id) => id !== entry));
   units.splice(by > 0 ? g + 1 : g, 0, [entry]);
-  await alongside(entry, null, day, units.flat());
+  await alongside([entry], null, day, units.flat());
   return `On its own, ${by > 0 ? "after" : "before"} ${lead}`;
 }
 

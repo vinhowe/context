@@ -64,14 +64,18 @@ function kept(entry: Id, day: string, together = true): { app?: string; into?: n
   return { ...(app ? { app } : {}), ...(into === undefined ? {} : { into }), ...(lead ? { with: lead } : {}) };
 }
 
-/** :with: planned alongside `lead` (null: on its own again), as it's planned otherwise, but for
- *  a time or a part of the day of its own (only the lead has those); `order`, the day's order with
- *  it beside its lead. */
-export function alongside(entry: Id, lead: Id | null, day: string, order?: readonly Id[]): Promise<string[]> {
-  const was = store.model.plans.item(day, entry);
-  const { limit, aim, app, into } = was ?? {};
-  const drafts: Draft[] = [
-    {
+/** :with: each of `entries` planned alongside `lead` (null: on its own again), as it's planned
+ *  otherwise, but for a time or a part of the day of its own (only the lead has those); `order`,
+ *  the day's order with them beside their lead. One batch. */
+export function alongside(
+  entries: readonly Id[],
+  lead: Id | null,
+  day: string,
+  order?: readonly Id[],
+): Promise<string[]> {
+  const drafts = entries.map((entry): Draft => {
+    const { limit, aim, app, into } = store.model.plans.item(day, entry) ?? {};
+    return {
       type: "commit",
       data: {
         entry,
@@ -82,8 +86,8 @@ export function alongside(entry: Id, lead: Id | null, day: string, order?: reado
         ...(into === undefined ? {} : { into }),
         ...(lead ? { with: lead } : {}),
       },
-    },
-  ];
+    };
+  });
   if (order) drafts.push({ type: "arrange", data: { day, order: [...order] } });
   return perform(lead ? "with" : "on its own", drafts);
 }

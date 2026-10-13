@@ -30,16 +30,17 @@ export function unitsOf(order: readonly Id[], groups: ReadonlyMap<Id, readonly D
   return out;
 }
 
-/** `entry` put right after `lead` and the rows already with it. */
+/** `entries` put right after `lead` and the rows already with it, in the order given. */
 export function orderAfter(
   order: readonly Id[],
-  entry: Id,
+  entries: readonly Id[],
   lead: Id,
   groups: ReadonlyMap<Id, readonly DayRow[]>,
 ): Id[] {
-  const rest = order.filter((id) => id !== entry);
-  const members = new Set((groups.get(lead) ?? []).map((r) => r.id).filter((id) => id !== entry));
+  const moving = new Set(entries);
+  const rest = order.filter((id) => !moving.has(id));
+  const members = new Set((groups.get(lead) ?? []).map((r) => r.id).filter((id) => !moving.has(id)));
   members.add(lead);
   const last = rest.reduce((at, id, i) => (members.has(id) ? i : at), -1);
-  return last < 0 ? [...rest, entry] : [...rest.slice(0, last + 1), entry, ...rest.slice(last + 1)];
+  return last < 0 ? [...rest, ...entries] : [...rest.slice(0, last + 1), ...entries, ...rest.slice(last + 1)];
 }

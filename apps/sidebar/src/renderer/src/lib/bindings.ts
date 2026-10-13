@@ -142,6 +142,8 @@ const KEEPS_RANGE = new Set<Feature>([
   "range.start",
   "thread.split-off",
   "thread.in",
+  "line.command",
+  "plan.run",
   "escape",
 ]);
 

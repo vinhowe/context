@@ -10,6 +10,8 @@ import { parseCommit } from "$shared/when";
 import { isRunning, leftOf, startable } from "$shared/working";
 import { dayInTime, type DayInTime } from "./dayplan";
 import { groupsOf } from "./alongside";
+import { endRange } from "./threadof";
+import { chosenRows } from "./withkeys";
 import * as plan from "./planning";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -41,8 +43,20 @@ function today(entry: Id): { t: DayInTime; row: DayRow } | undefined {
 
 const leftWords = (n: number): string => (n > 0 ? `${duration(n)} left` : "nothing left");
 
-/** r, and R (alongside): started, switching from what else is running; on what's running, stopped. */
+/** r or R on a V run of the plan's rows: those that can run start together. */
+async function runRun(ids: readonly Id[], alongside: boolean): Promise<void> {
+  const t = dayInTime(store.model, view.today, Date.now());
+  const rows = t.laid.order.filter((r) => ids.includes(r.id) && !cannotRun(r.id) && !isRunning(r, t.now));
+  if (rows.length) await startGroup(t, rows, alongside);
+  else flash("None of those can start: only today's rows to do, not at a time or running", "warn");
+}
+
+/** r, and R (alongside): started, switching from what else is running; on what's running, stopped.
+ *  On a V run of the plan's rows, they all start together. */
 export async function runSelected(alongside: boolean): Promise<void> {
+  const run = view.current ? [] : chosenRows(view.today);
+  endRange();
+  if (run.length > 1) return runRun(run, alongside);
   const entry = selected();
   const why = entry ? cannotRun(entry) : undefined;
   if (!entry || why) {
