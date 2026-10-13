@@ -6,11 +6,14 @@
   // the line (commands.ts, filters.svelte.ts) from either mode; Esc goes to normal mode, and Esc
   // again (or ⌫ on an empty line) closes it. The / line walks through past filters as vim's /
   // line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode. While :break's app is typed, the names
-  // earlier breaks used are offered beside it, newest first, and ⇥ takes the first.
+  // earlier breaks used are offered beside it, newest first; while :with's row is, the day's rows,
+  // the closest first; ⇥ takes the first.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { appsFor } from "$shared/breakline";
+  import { rowsFor } from "$shared/withline";
   import { appNames } from "./breakkeys";
+  import { rowNames } from "./withkeys";
   import { runCommand } from "./commands";
   import { store } from "./store.svelte";
   import Keys from "./Keys.svelte";
@@ -30,14 +33,18 @@
   let el: HTMLDivElement;
   let view: EditorView | undefined;
 
-  /** The names earlier breaks called their apps, and those that fit what's typed. */
-  const known = command ? appNames(store.model) : [];
-  let apps = $state<{ name: string; line: string }[]>(command ? appsFor(start, known) : []);
+  /** Names offered as they're typed: after :break, the apps earlier breaks called; after :with,
+   *  the day's rows. */
+  const breaks = command ? appNames(store.model) : [];
+  const rows = command ? rowNames() : [];
+  const isWith = (text: string): boolean => /^\s*:?with\s/i.test(text);
+  const offersFor = (text: string) => (!command ? [] : isWith(text) ? rowsFor(text, rows) : appsFor(text, breaks));
+  let apps = $state<{ name: string; line: string }[]>(offersFor(start));
 
   function completeApp(): boolean {
     const first = apps[0];
     if (!view || !first) return false;
-    used("plan.break", "⇥");
+    used(isWith(view.state.doc.toString()) ? "plan.with" : "plan.break", "⇥");
     setDoc(view, first.line);
     return true;
   }
@@ -103,7 +110,7 @@
         leave: cancel,
         discard: cancel,
         cursor: forget,
-        change: (text) => (apps = known.length ? appsFor(text, known) : []),
+        change: (text) => (apps = offersFor(text)),
         keys: [
           { key: "Backspace", run: closeIfEmpty },
           { key: "Tab", run: completeApp },

@@ -231,7 +231,7 @@
       class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
     ></div>
   {/if}
-  <div class="min-w-0 flex-1" style:padding-left="{depth * 12}px">
+  <div class="min-w-0 flex-1" style:padding-left="{(depth + (plan?.alongside ? 1 : 0)) * 12}px">
     {#if threadRow && !editor}
       <div class="relative flex min-w-0 items-baseline gap-1">
         <button

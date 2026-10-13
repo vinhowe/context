@@ -47,6 +47,8 @@ export interface RowPlan {
   /** Time for an app (a break): a pause, not work, drawn as one slim line (BreakLine.svelte):
    *  called by its app, its why if it has one, and how far into its task. */
   pause?: { name: string; why?: string; into?: number };
+  /** Planned alongside the row above it (W10, alongside.ts): indented under it. */
+  alongside?: boolean;
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */

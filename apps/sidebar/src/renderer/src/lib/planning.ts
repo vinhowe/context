@@ -49,17 +49,54 @@ const commitDraft = (entry: Id, day: string, { limit, at, part }: CommitArgs = {
     ...(at ? { at } : {}),
     ...(aim ? { aim } : {}),
     ...(part ? { part } : {}),
-    ...kept(entry, day),
+    ...kept(entry, day, !at && !part),
   },
 });
 
 /** What c's line can't say, kept as it was: time for an app, a break's place in a task (the
- *  phone's, arrange.ts). */
-function kept(entry: Id, day: string): { app?: string; into?: number } {
+ *  phone's, arrange.ts), and the row it's planned alongside (W10), unless it's given a time or a
+ *  part of the day of its own (`together` false). */
+function kept(entry: Id, day: string, together = true): { app?: string; into?: number; with?: Id } {
   const was = store.model.plans.item(day, entry);
   if (was?.choice !== "in") return {};
   const { app, into } = was;
-  return { ...(app ? { app } : {}), ...(into === undefined ? {} : { into }) };
+  const lead = together ? was.with : undefined;
+  return { ...(app ? { app } : {}), ...(into === undefined ? {} : { into }), ...(lead ? { with: lead } : {}) };
+}
+
+/** :with: planned alongside `lead` (null: on its own again), as it's planned otherwise, but for
+ *  a time or a part of the day of its own (only the lead has those); `order`, the day's order with
+ *  it beside its lead. */
+export function alongside(entry: Id, lead: Id | null, day: string, order?: readonly Id[]): Promise<string[]> {
+  const was = store.model.plans.item(day, entry);
+  const { limit, aim, app, into } = was ?? {};
+  const drafts: Draft[] = [
+    {
+      type: "commit",
+      data: {
+        entry,
+        day,
+        ...(limit ? { limit } : {}),
+        ...(aim ? { aim } : {}),
+        ...(app ? { app } : {}),
+        ...(into === undefined ? {} : { into }),
+        ...(lead ? { with: lead } : {}),
+      },
+    },
+  ];
+  if (order) drafts.push({ type: "arrange", data: { day, order: [...order] } });
+  return perform(lead ? "with" : "on its own", drafts);
+}
+
+/** r on a row planned alongside others: they all start now, together, and what else is running
+ *  stops. */
+export function startAll(entries: readonly Id[], stop: readonly Id[], day = today()): Promise<string[]> {
+  const at = atNow(day);
+  const stops = stop.map((e): Draft => ({ type: "stop", data: { entry: e, day, at } }));
+  return perform("start together", [
+    ...stops,
+    ...entries.map((e): Draft => ({ type: "start", data: { entry: e, day, at } })),
+  ]);
 }
 
 /** Chosen before the day it was put off until: it's not waiting any more. */

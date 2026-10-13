@@ -2,12 +2,14 @@
 // plan, and what else is running stops (a switch); on what's running, r stops it; R starts it
 // alongside what's running. :left says what's left of a row worked on (c on one opens it). The
 // facts are planning.ts's; the rules, $shared/working.ts. What's running shows in the strip under
-// the header (RunningStrip.svelte), and on the phone's Lock Screen.
+// the header (RunningStrip.svelte), and on the phone's Lock Screen. r on a row planned alongside
+// others starts them all, together (W10).
 import { duration, type DayRow } from "$shared/daytime";
 import type { Id } from "$shared/model";
 import { parseCommit } from "$shared/when";
 import { isRunning, leftOf, startable } from "$shared/working";
 import { dayInTime, type DayInTime } from "./dayplan";
+import { groupsOf } from "./alongside";
 import * as plan from "./planning";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -62,7 +64,27 @@ async function stopRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside:
   flash(`${row.title} stopped, ${leftWords(leftOf(row, t.credit))}, u to undo`);
 }
 
+/** The rows planned alongside `row` (W10), it among them, if it's in a group. */
+const groupOf = (t: DayInTime, row: DayRow): DayRow[] | undefined =>
+  [...groupsOf(t).values()].find((g) => g.some((r) => r.id === row.id));
+
+/** r on a row planned alongside others: they all start, together; what else is running stops. */
+async function startGroup(t: DayInTime, group: readonly DayRow[]): Promise<void> {
+  const ids = new Set(group.map((r) => r.id));
+  const others = t.laid.order.filter((r) => !ids.has(r.id) && isRunning(r, t.now));
+  await keepSelected(() =>
+    plan.startAll(
+      [...ids],
+      others.map((r) => r.id),
+    ),
+  );
+  const stopped = others.length ? `; ${others.map((r) => r.title).join(" and ")} stopped` : "";
+  flash(`${group.map((r) => r.title).join(" and ")} started together${stopped}, u to undo`);
+}
+
 async function startRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside: boolean): Promise<void> {
+  const group = alongside ? undefined : groupOf(t, row);
+  if (group) return startGroup(t, group);
   const others = alongside ? [] : t.laid.order.filter((r) => r.id !== row.id && isRunning(r, t.now));
   await keepSelected(() =>
     plan.start(

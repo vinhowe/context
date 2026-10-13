@@ -2,7 +2,8 @@
 // planned today from another device (one at a time of day), then J and K move rows, and c says a
 // part of the day; then time for an app, said here (:break), moved and taken off. Last, each
 // thread's own draft in the entry box, the sidebar following the task, and F putting threads in
-// another after the fact; an unnamed task left so, and named later from its line in the log.
+// another after the fact; an unnamed task left so, and named later from its line in the log; and
+// rows planned alongside (W10).
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
@@ -198,3 +199,31 @@ S(
     window.__test.emit("box:answer", { kind: "name", task, text: "Recipes" });
   })()`),
 );
+
+/** Two more rows on today's plan, from another device: Blog post 2h, Read the paper 1h. */
+const twoMore = js(`(() => {
+  const d = new Date(Date.now() - 4 * 3600e3);
+  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const at = new Date().toISOString();
+  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
+  window.__test.emit("store:events", [
+    f("w10a", "create", { entry: "blogpost", text: "Blog post" }),
+    f("w10b", "create", { entry: "paper", text: "Read the paper" }),
+    f("w10c", "commit", { entry: "blogpost", day, limit: 120 }),
+    f("w10d", "commit", { entry: "paper", day, limit: 60 }),
+  ]);
+})()`);
+
+S("q, and two more rows on today's plan from another device: Blog post 2h, Read the paper 1h", k("q"), twoMore);
+S(
+  ":with on Read the paper, typing blo: Blog post offered beside the line",
+  k("g", "g"),
+  row("Read the paper"),
+  k(":"),
+  t("with blo"),
+);
+S("⇥, ↵: Read the paper is with Blog post, indented under it, saying so", k("Tab", "Enter"));
+S("K on Blog post: up, Read the paper with it", k("g", "g"), row("Blog post"), k("K"));
+S("J on Read the paper: out of the group, on its own after it", k("g", "g"), row("Read the paper"), k("J"));
+S(":with blog post on it again, then r: both started together", cmd("with Blog post"), k("r"));
+S("u, u: not started, and on its own again", k("u", "u"));

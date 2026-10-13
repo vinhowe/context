@@ -265,8 +265,12 @@ The original brief asked for:
   a pause, one slim line: the app, its why, how long, indented under its task with how far in
   when it's inside one, no circle, stance or chip (`BreakLine.svelte`); `into` puts a break that
   many minutes into the task before it (the task shows in parts around it, worked out, never
-  stored). `mark`'s `at` is when it was done and `early` that
-  it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
+  stored). Rows planned alongside (W10, `docs/working-on-the-plan.md`): a commit's `with` names
+  the row it's with, and they're laid out together where it starts, sharing the clock
+  (`src/shared/together.ts`); in the Plan each shows indented under it, "with Blog" in its
+  details, no time of its own. `:with <row>` makes it (`lib/withkeys.ts`), `J`/`K` on the first
+  move the group and on another take it out, and `r` on any starts them all (`lib/alongside.ts`).
+  `mark`'s `at` is when it was done and `early` that it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
   off). `c` here keeps what its line can't say (part, app, into).
 - **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent
   focused in the thread that day; past it, a quiet amber note, nothing blocked. This is where

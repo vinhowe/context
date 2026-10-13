@@ -29,6 +29,8 @@ import { unsortedOf } from "./unsorted";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 import { clashesOf, dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
+import { leadsOf } from "./alongside";
+import type { DayRow } from "$shared/daytime";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -209,6 +211,10 @@ function withPause(m: Model, i: DayItem, row: RowPlan): RowPlan {
   return { ...row, pause: i.into !== undefined ? { ...pause, into: i.into } : pause };
 }
 
+/** Planned alongside another (W10): indented under it, and saying so first. */
+const withLead = (lead: DayRow | undefined, row: RowPlan): RowPlan =>
+  lead ? { ...row, alongside: true, details: [{ text: `with ${lead.title}` }, ...row.details] } : row;
+
 /** Under a row: that day's aim, and the latest thing written in it that day. */
 function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote"> {
   const aim = aimText(m, entry, day);
@@ -220,7 +226,8 @@ function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote
 /** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
  *  is about the day it was carried from: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
-  const planned = (i: DayItem): RowPlan => withPause(m, i, plannedIn(i));
+  const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
+  const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), withPause(m, i, plannedIn(i)));
   const plannedIn = (i: DayItem): RowPlan => {
     const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
     if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);
