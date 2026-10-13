@@ -7207,5 +7207,22 @@
    "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088733320}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}"
   ],
   "dom": "a26bfcd99e85"
+ },
+ {
+  "i": 557,
+  "label": "R on Read the paper, with Blog post again: both started together, alongside",
+  "scroll": "4",
+  "text": "Today, Sat Dec 12\n1 of 5 done\nPlan\n8\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n11\nsketch the onboarding flow, rough\nHome\nGroceries\nRecipes\nBlog post\nuntil 11:18\nRead the paper\nuntil 10:18\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h55 planned, 13h42 of the day left\n\nWrite the report\n\nMorning\n\nBlog post\n\nrunning\n2h left (of 2h)\n\nRead the paper\n\nrunning\n1h left (of 1h)\nAfternoon\n\nMorning run\n\nafternoon\n5m left (of 30m)\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nnew entry #x\n\n3\nBlog renamed\nNewthing\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nGroceries\nlately\n13\nnow\n3 earlier,\nto go in\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nSelection deleted\nWrite an entry…\n\na new thread for this task\nNORMAL\nBlog post and Read the paper started together, alongside, u to undo\n10 in no thread\nAX off\ndocked\n?",
+  "focus": "div",
+  "selected": [
+   "paper"
+  ],
+  "calls": [
+   "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
+   "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088733700}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}",
+   "append [{\"type\":\"start\",\"data\":{\"entry\":\"blogpost\",\"day\":\"2026-12-12\",\"at\":\"08:18\"}},{\"type\":\"start\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"at\":\"08:18\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000313\",\"color\":\"#138282\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725980,\"to\":1797088733760}]},\"recent\":[{\"id\":\"ID000223\",\"color\":\"#017fa1\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088565400,\"to\":1797088625720},{\"from\":1797088686300,\"to\":1797088686560}]},{\"id\":\"ID000292\",\"color\":\"#bc5806\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088720800,\"to\":1797088722220}]},{\"id\":\"ID000300\",\"color\":\"#1c75d6\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722220,\"to\":1797088723240}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723240,\"to\":1797088725980}]}]}"
+  ],
+  "dom": "20c4420ac993"
  }
 ]

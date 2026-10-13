@@ -227,3 +227,4 @@ S("K on Blog post: up, Read the paper with it", k("g", "g"), row("Blog post"), k
 S("J on Read the paper: out of the group, on its own after it", k("g", "g"), row("Read the paper"), k("J"));
 S(":with blog post on it again, then r: both started together", cmd("with Blog post"), k("r"));
 S("u, u: not started, and on its own again", k("u", "u"));
+S("R on Read the paper, with Blog post again: both started together, alongside", cmd("with Blog post"), k("R"));
