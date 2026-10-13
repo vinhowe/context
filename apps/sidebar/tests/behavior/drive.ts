@@ -176,7 +176,11 @@ export async function drive(o: DriveOptions): Promise<Trace> {
     await page.waitForTimeout(50);
     const seen = await page.evaluate(look);
     const shot = o.shots ? sha(await page.screenshot()) : undefined;
-    const calls = seen.calls.slice(callsSeen).map(norm);
+    // (The renderer's own stall reports depend on how busy the machine is, not on the step.)
+    const calls = seen.calls
+      .slice(callsSeen)
+      .filter((c) => !c.startsWith('report {"level":"warn","message":"stall:'))
+      .map(norm);
     callsSeen = seen.calls.length;
     steps.push({
       i,
