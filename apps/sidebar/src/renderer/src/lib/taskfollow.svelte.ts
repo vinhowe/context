@@ -36,11 +36,13 @@ function go(place: Place): void {
   else if (view.current) void leave();
 }
 
-/** To what's started (the sidebar given up: seen.ts): its thread, or Today while it's unnamed;
- *  out of tasks, where it is. */
+/** The sidebar given up while looking into another thread (seen.ts): back to what's started, its
+ *  thread, or Today while it's unnamed. At Today, or in the started thread, it stays: those are
+ *  places you chose, not a look elsewhere. Out of tasks, it stays too. */
 export function toStarted(): void {
   const now = placeNow();
-  if (now && (now.place ?? null) !== (view.current?.id ?? null)) go(now.place);
+  const here = view.current?.id;
+  if (now && here !== undefined && now.place !== here) go(now.place);
 }
 
 /** Start following (once the log is loaded); the returned function stops. */

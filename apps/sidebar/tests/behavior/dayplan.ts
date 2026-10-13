@@ -287,3 +287,12 @@ S(
   row("write the intro and fix the examples in the second section"),
   k("r"),
 );
+S(
+  "back, Space into Groceries, then away: a look elsewhere, so back to what's started",
+  back,
+  k("Space"),
+  t("groceries"),
+  k("Enter"),
+  away,
+);
+S("back, q to Today, then away: Today is a place you chose, so it stays", back, k("q"), away);

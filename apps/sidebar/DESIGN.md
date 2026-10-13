@@ -132,7 +132,8 @@ The original brief asked for:
   out of tasks it stays; while you're using the sidebar it waits, and catches up when you leave
   it. **Seen and vouched for** (`docs/the-model.md`): a visit is the thread open in the sidebar
   while it has the keyboard, and no longer (`lib/seen.ts`: giving the keyboard up is an
-  `unfocus` said as a `yield`, and the sidebar goes back to what's started); a start, a pedal, the
+  `unfocus` said as a `yield`, and after a look into another thread the sidebar goes back to what's
+  started, while left at Today it stays); a start, a pedal, the
   box and a message to Claude (the gateway writes it as a task switch) are vouched for and last
   until the next switch or going away. A visit has the clock alone while it lasts. Since the
   task's thread is usually the one on screen, what you write goes there;

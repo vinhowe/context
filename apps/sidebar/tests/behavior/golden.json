@@ -7486,5 +7486,39 @@
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088741602}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}"
   ],
   "dom": "5434fe0021ad"
+ },
+ {
+  "i": 572,
+  "label": "back, Space into Groceries, then away: a look elsewhere, so back to what's started",
+  "scroll": "0",
+  "text": "write the intro and fix the\ntoday, 30m\n1\nGroceries\nHome\nsketch the onboarding flow, rough\nRecipes\nwrite the intro and fix the\nuntil 8:49\nTODAY\n08:19\n\nwrite the intro and fix the examples in the second section\n\nSelection deleted\nWrite an entry…\n\nwrite the intro and fix the\nright\nto come here\nwrite the intro and fix the examples in the second section running, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id37>"
+  ],
+  "calls": [
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088742040}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}",
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\",\"reason\":\"yield\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088742100}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}"
+  ],
+  "dom": "0c658ae19da8"
+ },
+ {
+  "i": 573,
+  "label": "back, q to Today, then away: Today is a place you chose, so it stays",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n10\nSuggested\n8\nUnsorted\n5\nPins due\n7\nLog\n10\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h55 planned, 13h41 of the day left\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nMorning\nwrite the intro and fix the\nrunning\n30m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h left (of 2h)\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nAfternoon\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nGroceries\nlately\n14\nnow\n4 earlier,\nto go in\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nLeft write the intro and fix the,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [
+   "report"
+  ],
+  "calls": [
+   "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id36>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088742360}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}",
+   "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id36>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088741601,\"to\":1797088742420}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#128460\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088722820,\"to\":1797088723580}]},{\"id\":\"ID000303\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088723580,\"to\":1797088726580}]},{\"id\":\"ID000326\",\"color\":\"#1c75d6\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740120}]},{\"id\":\"ID000327\",\"color\":\"#1c75d6\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088736300,\"to\":1797088740920}]}]}"
+  ],
+  "dom": "c2409a0ac67e"
  }
 ]
