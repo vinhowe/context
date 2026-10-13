@@ -141,8 +141,44 @@ Running together (W3, W7) only happens once things are started. Planned, rows ca
 Facts: `commit` gains `with: <id>`. Shared rules: `together.ts` (the phone's `Together.swift`),
 held to cases recorded from the phone (`daytime.cases.json`: W10).
 
-## Open question
+## One way of tracking
 
-**The pedals' tasks.** A pedal task is one at a time; running rows can be several. Are they
-separate (attention, on the desktop; work, on the plan), or should a pedal task start a row (and
-learn to run several)? Not decided; nothing above depends on it.
+_Agreed 2026-10-13. It settles the open question that was here (are the pedals' tasks separate
+from running rows?): they're one thing. It replaces `start` and `stop`; no earlier log needs to
+keep reading (the user asked for no backward compatibility)._
+
+- **W11. Tasks are the only tracking.** A task is a thread you're on; a row of the day's plan is
+  running while its thread is a current task (a row's entry is its thread: starting a plain row
+  makes it one, named by it). Several tasks can be current at once: the first is where you are
+  (the desktop's border, the bubbles), the others alongside; while n are current, each is
+  credited 1/n of the time (W3). What's left stays said (W1): the credit is only the suggestion
+  you correct when it stops.
+- **W12. Every way of starting is a task switch.** A pedal, the box, a focus (going into a thread
+  with focus tracking on, Claude's hook, ⌥Tab), `r` on a row, the phone's Start: the task becomes
+  that thread's latest, or one begun in it. So attention moving is the row stopping: going into
+  another thread stops crediting the row you were on. Started alongside (`R`, press and hold), a
+  task joins those current instead of replacing them. Stopping a row (`r` on it, the phone's
+  Stop) takes its task out of those current.
+- **W13. When is said, after the fact too.** Each of these facts takes an `at` ("I stopped at 4",
+  "I started at 10"); the day's end (W8) takes whatever is still current as left at the end of
+  its evening, and the review corrects it the same way.
+- **W14. Undo.** Starting and stopping a row are undoable (undo appends what puts the tasks back
+  as they were); a pedal, the box and a focus are moving around, and aren't.
+
+### Facts
+
+- **`task {color, from, at?}`**: a new task, the only current one from `at` (else now).
+- **`back {task?, at?, alongside?}`**: back to a task, the only current one (none: out of tasks);
+  `alongside`: it joins those current.
+- **`leave {task, at?}`**: that task is no longer current; the others stay.
+- **`name {task, entry}`**: as now (a named task is a thread).
+- **`estimate`** stays. **`start` and `stop` go**: the phone and the desktop write task facts.
+
+### The apps
+
+- **The phone** has no pedals: its Start and Stop write task facts, and it shows the current
+  task (and those alongside), not only running rows. The Live Activity is what's current.
+- **The desktop**: `r` is a task switch to the row's thread (and `R` alongside), undoable;
+  `r` on a running row leaves its task. The running strip is what's current.
+- **Shared**: `tasks.ts` keeps a set of current tasks; `working.ts` credits rows from tasks'
+  stretches (W3, W7, W8 as now, over tasks); cases recorded from the phone again.
