@@ -1,12 +1,17 @@
 <script lang="ts">
   // In-place CodeMirror/vim editor for one entry's text. It saves and closes on ⌘↵, :w, or Esc
   // from normal mode; :q! discards. j/k past the first/last line save and hand off to the
-  // neighboring entry, so a thread edits like one buffer.
+  // neighboring entry, so a thread edits like one buffer. # files it into a thread there and then
+  // (mention.svelte.ts), as in the entry box.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
+  import type { Id } from "$shared/model";
   import { createEditor, type VimMode } from "./editor";
+  import { mention, mentionKey, watchMention } from "./mention.svelte";
+  import MentionPicker from "./MentionPicker.svelte";
 
   const {
+    entry,
     doc,
     placeholder = "",
     insert = "end",
@@ -19,6 +24,8 @@
     hasneighbor,
     ondraft,
   }: {
+    /** The entry edited (for # to file it). */
+    entry?: Id;
     doc: string;
     placeholder?: string;
     insert?: "start" | "end" | false;
@@ -70,6 +77,12 @@
           if (!done && view && onpin?.(term, view.state.doc.toString())) done = true;
         },
         mode: (m) => onmode?.(m),
+        cursor: (v) => {
+          if (entry) watchMention(v, entry);
+        },
+        focus: (f) => {
+          if (!f && mention.target?.editor === view) mention.at = null;
+        },
         change: (t) => ondraft?.(t),
         boundary: onboundary
           ? (dir) => {
@@ -81,10 +94,23 @@
           : undefined,
       },
     });
+    // The # picker's keys, ahead of vim while it's open here.
+    el.addEventListener(
+      "keydown",
+      (e) => {
+        if (mention.target?.editor !== view || !mentionKey(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      { capture: true },
+    );
     onmode?.(insert ? "insert" : "normal");
     view.focus();
   });
   onDestroy(() => view?.destroy());
 </script>
 
-<div bind:this={el}></div>
+<div class="relative">
+  {#if view}<MentionPicker editor={view} />{/if}
+  <div bind:this={el}></div>
+</div>

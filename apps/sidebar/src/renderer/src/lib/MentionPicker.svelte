@@ -1,5 +1,7 @@
 <script lang="ts">
-  // The # picker, anchored above the entry box (its state and keys: mention.svelte.ts).
+  // The # picker, anchored above the entry box, or above an entry edited in place (`editor`: its
+  // editor; shown only for the # typed there). Its state and keys: mention.svelte.ts.
+  import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
@@ -7,9 +9,12 @@
   import Pin from "@lucide/svelte/icons/pin";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
+
+  const { editor }: { editor?: EditorView } = $props();
+  const here = $derived(editor ? mention.target?.editor === editor : !mention.target);
 </script>
 
-{#if mention.at && mention.shown}
+{#if here && mention.at && mention.shown}
   <div
     class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >

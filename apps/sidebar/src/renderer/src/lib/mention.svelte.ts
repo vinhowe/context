@@ -1,4 +1,5 @@
-// # in the entry box: pick threads to file into, inline. "#" (not "# ", a heading) opens a
+// # in the entry box, or in an entry edited in place (where picking files it at once, or takes it
+// out, and #1–#5 set its stance; :pin pins there): pick threads to file into, inline. "#" (not "# ", a heading) opens a
 // picker on the text after it. Picking adds the thread as a destination and removes the
 // "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance, and
 // "#pin" (or "#pin 2w", "#pin always") pins it in the thread it's written into, once it's sent.
@@ -9,7 +10,7 @@
 // goes.
 import type { EditorView } from "@codemirror/view";
 import { CHILD_BIAS, childrenFirst } from "./kin";
-import { titleOf, type Entry, type Id, type Stance } from "$shared/model";
+import { stanceOf, titleOf, type Entry, type Id, type Stance } from "$shared/model";
 import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
@@ -39,8 +40,27 @@ function addedFirst(pool: Entry[], added: Id[]): Entry[] {
   return [...mine, ...pool.filter((t) => !added.includes(t.id))];
 }
 
+/** Where the # is typed: an entry edited in place (its editor), or the entry box (null). */
+type Target = { entry: Id; editor: EditorView } | null;
+
+/** The entry edited in place the # is in, if it's one. */
+const editedEntry = (): Entry | undefined => (mention.target ? store.model.get(mention.target.entry) : undefined);
+
+/** The threads it's going into already: the entry's own, or the box's choices. */
+function addedNow(): Id[] {
+  const e = editedEntry();
+  return e ? [...e.filings.keys()] : compose.extra;
+}
+
+/** Its stance now. */
+const stanceNow = (): Stance | null => {
+  const e = editedEntry();
+  return e ? (stanceOf(e) ?? null) : compose.stance;
+};
+
 /** "#pin [term]": offered when the term reads as one; in the thread written into, or overall. */
 function pinItem(query: string): MentionItem | undefined {
+  if (mention.target) return undefined; // (editing in place, :pin pins)
   const typed = /^pin(?:\s+(.*))?$/i.exec(query);
   if (!typed) return undefined;
   const term = (typed[1] ?? "").trim().toLowerCase() || termLine(undefined, view.today);
@@ -65,7 +85,7 @@ function itemsFor(query: string): MentionItem[] {
   const q = query.trim();
   const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
   // "#3": stance for this entry, offered first (and nothing to create).
-  if (stance) return [{ kind: "stance", value: stance, current: compose.stance === stance }, ...ranked(q)];
+  if (stance) return [{ kind: "stance", value: stance, current: stanceNow() === stance }, ...ranked(q)];
   const rest = threadsFor(q);
   return pin ? [pin, ...rest] : rest;
 }
@@ -82,8 +102,9 @@ function threadsFor(q: string, quoted = false): MentionItem[] {
 /** The threads a name matches: fuzzily, or (`words`, typed unquoted with spaces) word by word. */
 function ranked(q: string, words = false): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
-  const pool = view.threads.filter((t) => t.id !== view.current?.id && t.state !== "resolved");
-  const added = compose.extra;
+  const self = mention.target?.entry;
+  const pool = view.threads.filter((t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved");
+  const added = addedNow();
   const exact = q ? exactMatch(q, pool, titleOf) : undefined;
   // Threads inside the one you're in first (kin.ts).
   const kids = view.children;
@@ -103,6 +124,8 @@ class Mention {
   /** The "#query" before the cursor while the picker is open. */
   at = $state<{ from: number; to: number; query: string } | null>(null);
   sel = $state(0);
+  /** Where it's typed (the entry box: null). */
+  target = $state.raw<Target>(null);
   items = $derived.by((): MentionItem[] => {
     track(store.rev);
     return this.at ? itemsFor(this.at.query) : [];
@@ -115,14 +138,21 @@ export const mention = new Mention();
 
 let dismissed = -1; // Esc closes the picker for that "#" until the text changes
 
-/** The composer's text or cursor moved: open, follow or close the picker. */
-export function watchMention(editor: EditorView): void {
-  const { head } = editor.state.selection.main;
+/** The "#query" just before the cursor, if there's one. (A pin's term can take a word or two after
+ *  it: "#pin oct 31"; a quoted name, any words.) */
+function queryAt(editor: EditorView, head: number): string | undefined {
   const line = editor.state.doc.lineAt(head);
-  // (A pin's term can take a word or two after it: "#pin oct 31"; a quoted name, any words.)
-  const query = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(
+  return /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(
     line.text.slice(0, head - line.from),
   )?.[2];
+}
+
+/** The text or cursor moved in the entry box (or in `entry`, edited in place): open, follow or
+ *  close the picker. */
+export function watchMention(editor: EditorView, entry?: Id): void {
+  mention.target = entry ? { entry, editor } : null;
+  const { head } = editor.state.selection.main;
+  const query = queryAt(editor, head);
   if (query === undefined || !editor.hasFocus) {
     mention.at = null;
     if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
@@ -150,15 +180,44 @@ const PICKED = {
 /** Pick an item (by ↵, ⇥ or a click: `via`). */
 export async function acceptMention(item: MentionItem | undefined, via: string): Promise<void> {
   const at = mention.at;
-  const editor = ui.composer;
+  const target = mention.target;
+  const editor = target?.editor ?? ui.composer;
   if (!at || !item || !editor) return;
   used(PICKED[item.kind], at.query.startsWith('"') ? '"' : via);
-  editor.dispatch({ changes: { from: at.from, to: at.to, insert: "" } });
+  editor.dispatch({ changes: { from: spaceBefore(editor, at), to: at.to, insert: "" } });
   mention.at = null;
+  await (target ? onEntry(item, target.entry) : onBox(item));
+}
+
+/** Where the "#query" taken out starts: with the space before it too when it ends its line, so
+ *  nothing's left trailing ("first note #recip" is "first note" again). */
+function spaceBefore(editor: EditorView, at: { from: number; to: number }): number {
+  const { doc } = editor.state;
+  const last = at.to >= doc.lineAt(at.to).to;
+  const spaced = at.from > doc.lineAt(at.from).from && doc.sliceString(at.from - 1, at.from) === " ";
+  return last && spaced ? at.from - 1 : at.from;
+}
+
+/** Picked in the entry box: its choices for the entry it'll send. */
+async function onBox(item: MentionItem): Promise<void> {
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;
   else if (item.kind === "pin") compose.pin = item.term;
   else if (item.kind === "create") addDest(await act.newThread(item.name));
   else toggleDest(item.entry.id);
+}
+
+/** Picked in an entry edited in place: it's filed (or taken out, or felt) at once. */
+async function onEntry(item: MentionItem, entry: Id): Promise<void> {
+  if (item.kind === "stance") {
+    await act.setStance(entry, item.current ? null : item.value);
+    flash(item.current ? "Stance cleared" : `Stance ${String(item.value)}`);
+  } else if (item.kind === "create") {
+    await act.fileInto(entry, await act.newThread(item.name));
+    flash(`Now also in ${item.name}`);
+  } else if (item.kind === "thread") {
+    await (item.added ? act.unfile(entry, item.entry.id) : act.fileInto(entry, item.entry.id));
+    flash(`${item.added ? "No longer in" : "Now also in"} ${titleOf(item.entry)}`);
+  }
 }
 
 /** Sending with the picker still open on a stance or a pin ("#3", "#pin 2w"): that's what was

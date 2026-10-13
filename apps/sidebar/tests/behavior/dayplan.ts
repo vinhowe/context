@@ -255,3 +255,14 @@ S(
 );
 S("u: gone again, one undo", k("u"));
 S(":today Notes 30m with blog post: on the plan, alongside Blog post", cmd("today Notes 30m with blog post"));
+S(
+  "Into Home; a on an entry, #recip: the threads offered over the editor",
+  k("Escape", "Space"),
+  t("home"),
+  k("Enter"),
+  row("first note again"),
+  k("a"),
+  t(" #recip"),
+);
+S("↵: filed in Recipes there and then, the #recip gone from its words", k("Enter"));
+S("Esc Esc: saved; u: out of Recipes again", k("Escape", "Escape", "u"));

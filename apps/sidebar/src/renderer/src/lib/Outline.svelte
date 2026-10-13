@@ -102,6 +102,7 @@
   {#if ui.editing?.kind === "entry"}
     <Editor
       bind:this={ui.editor}
+      entry={ui.editing.id}
       doc={store.model.get(ui.editing.id)?.text ?? ""}
       insert={ui.editing.insert}
       cursor={ui.editing.cursor}
