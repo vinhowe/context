@@ -5,7 +5,7 @@
 // to compare). The pair to ask next by the sidebar's shared rules (ranking.ts nextPair), a page of
 // that list as it ranks now (ranked), and the choices, gathered into one `compare` fact per list a
 // sitting (docs/compare.md): written when it ends (the feed left or let through, the panel closed)
-// or every 25 choices, never one a choice.
+// or every 25 choices, never one a choice; until then, what's asked and the top count them.
 import { isThread, titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
@@ -89,7 +89,7 @@ async function carded(e: Entry): Promise<ReturnType<typeof shown> & Preview> {
 
 /** The next pair, as the off-ramp shows it (null: too few to compare). */
 async function pairAfter(thread: Entry, last: [Id, Id] | undefined): Promise<unknown> {
-  const pair = nextPair(store.model, thread.id, last);
+  const pair = nextPair(store.model, thread.id, last, sitting.get(thread.id));
   if (!pair) return null;
   const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
   return { thread: thread.id, list: titleOf(thread), a, b };
@@ -100,7 +100,7 @@ const PAGE = 5;
 
 /** A page of the list, best first: the off-ramp's "top so far". */
 function topPage(thread: Entry, page: number): unknown {
-  const all = ranked(store.model, thread.id);
+  const all = ranked(store.model, thread.id, sitting.get(thread.id));
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
   const at = Math.min(Math.max(0, page), pages - 1);
   const items = all

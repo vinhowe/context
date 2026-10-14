@@ -15,7 +15,9 @@ score worked out from every choice, the best first; nothing has to be settled ab
 - **What's asked next:** among the entries that could still be in the top three, the pair whose
   answer would teach the most: a close choice between ones it's unsure of (TrueSkill's match
   quality, times how unsure both are). Not the pair just asked. A new entry is unsure, so it's
-  asked about early, until it's clear whether it's near the top.
+  asked about early, until it's clear whether it's near the top. The sitting's choices so far count,
+  though they aren't written yet (`nextPair`'s `going`): without them it asked the same two pairs
+  by turns until the sitting was written.
 - **How fast:** answered consistently, the top three of 10 come right in about 18 choices, of 20 in
   about 47, of 40 in about 115 (a simulation, 40 random orders each). With one answer in ten going
   the other way, 20 take about 69. As an activity, more choices are no cost: they keep sharpening

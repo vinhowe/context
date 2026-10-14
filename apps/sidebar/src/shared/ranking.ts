@@ -46,6 +46,26 @@ function chose(won: Score, lost: Score): [Score, Score] {
   return [after(won, 1), after(lost, -1)];
 }
 
+/** A sitting's choices, as its `compare` fact has them: each pair of picks the winner, then the
+ *  loser, by place in `items`. */
+export interface Sitting {
+  items: readonly Id[];
+  picks: readonly number[];
+}
+
+/** The scores, with a sitting's choices added on. */
+function replay(scores: Map<Id, Score>, { items, picks }: Sitting): void {
+  const of = (id: Id): Score => scores.get(id) ?? { mu: MU, sigma: SIGMA };
+  for (let i = 0; i + 1 < picks.length; i += 2) {
+    const won = items[picks[i] ?? -1];
+    const lost = items[picks[i + 1] ?? -1];
+    if (won === undefined || lost === undefined || won === lost) continue;
+    const [w, l] = chose(of(won), of(lost));
+    scores.set(won, w);
+    scores.set(lost, l);
+  }
+}
+
 /** Every thread's scores, as its sittings' choices add up. */
 export class Rankings {
   private readonly scores = new Map<Id, Map<Id, Score>>();
@@ -53,21 +73,16 @@ export class Rankings {
   say({ data }: Envelope<"compare">): void {
     let in_ = this.scores.get(data.thread);
     if (!in_) this.scores.set(data.thread, (in_ = new Map<Id, Score>()));
-    const scores = in_;
-    const of = (id: Id): Score => scores.get(id) ?? { mu: MU, sigma: SIGMA };
-    for (let i = 0; i + 1 < data.picks.length; i += 2) {
-      const won = data.items[data.picks[i] ?? -1];
-      const lost = data.items[data.picks[i + 1] ?? -1];
-      if (won === undefined || lost === undefined || won === lost) continue;
-      const [w, l] = chose(of(won), of(lost));
-      scores.set(won, w);
-      scores.set(lost, l);
-    }
+    replay(in_, data);
   }
 
-  /** An entry's score in a thread (never compared: a new one's). */
-  of(thread: Id, entry: Id): Score {
-    return this.scores.get(thread)?.get(entry) ?? { mu: MU, sigma: SIGMA };
+  /** A thread's scores (never compared: a new one's), with a sitting still going, not yet a fact,
+   *  added on (to a copy: the log's stay as they are). */
+  in(thread: Id, going?: Sitting): (entry: Id) => Score {
+    const logged = this.scores.get(thread);
+    const scores = going ? new Map(logged) : logged;
+    if (going && scores) replay(scores, going);
+    return (entry) => scores?.get(entry) ?? { mu: MU, sigma: SIGMA };
   }
 }
 
@@ -83,10 +98,12 @@ const comparable = (m: Model, thread: Id): Entry[] =>
 
 const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** A thread's entries by score, the best first (the mean; ties, by id). */
-export function ranked(m: Model, thread: Id): { entry: Entry; score: Score }[] {
+/** A thread's entries by score, the best first (the mean; ties, by id); with a sitting still going,
+ *  its choices count too. */
+export function ranked(m: Model, thread: Id, going?: Sitting): { entry: Entry; score: Score }[] {
+  const of = m.rankings.in(thread, going);
   return comparable(m, thread)
-    .map((entry) => ({ entry, score: m.rankings.of(thread, entry.id) }))
+    .map((entry) => ({ entry, score: of(entry.id) }))
     .sort((a, b) => b.score.mu - a.score.mu || byId(a.entry, b.entry));
 }
 
@@ -128,10 +145,11 @@ function bestPair(all: Ranked, pool: number[], last?: readonly [Id, Id]): [Entry
 }
 
 /** What to ask next: of the pairs among those that could still be in the top few, the one whose
- *  answer would teach the most (not the pair just asked, unless it's the only one). None: fewer
- *  than two to compare. */
-export function nextPair(m: Model, thread: Id, last?: readonly [Id, Id]): [Entry, Entry] | undefined {
-  const all = ranked(m, thread);
+ *  answer would teach the most (not the pair just asked, unless it's the only one), counting the
+ *  choices of a sitting still going (else it asks the same few again until it's written). None:
+ *  fewer than two to compare. */
+export function nextPair(m: Model, thread: Id, last?: readonly [Id, Id], going?: Sitting): [Entry, Entry] | undefined {
+  const all = ranked(m, thread, going);
   if (all.length < 2) return undefined;
   const could = couldTop(all);
   return bestPair(all, could.length >= 2 ? could : all.map((_, i) => i), last);

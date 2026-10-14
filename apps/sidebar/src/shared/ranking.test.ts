@@ -115,3 +115,37 @@ describe("how fast the top comes right", () => {
     console.log(`top three of twenty right after ${String(asked)} choices`);
   });
 });
+
+describe("a sitting still going, its choices not yet a fact", () => {
+  /** Twelve choices among eight, answered by id, kept as the sitting (counted, or not): how many
+   *  different pairs were asked. */
+  const asked = (counted: boolean): number => {
+    const ids = Array.from({ length: 8 }, (_, i) => `i${String(i)}`);
+    const m = new Model();
+    for (const f of list(...ids)) m.apply(f);
+    const going = { items: ids, picks: [] as number[] };
+    const seen = new Set<string>();
+    let last: [string, string] | undefined;
+    for (let i = 0; i < 12; i++) {
+      const pair = nextPair(m, "L", last, counted ? going : undefined);
+      if (!pair) break;
+      const [a, b] = pair.map((e) => e.id).sort() as [string, string];
+      going.picks.push(ids.indexOf(a), ids.indexOf(b));
+      seen.add(`${a}${b}`);
+      last = [a, b];
+    }
+    return seen.size;
+  };
+
+  it("counts them in what it asks next, rather than the same two pairs by turns", () => {
+    expect(asked(false)).toBe(2);
+    expect(asked(true)).toBeGreaterThanOrEqual(8);
+  });
+
+  it("counts them in the order, and leaves the log's scores as they were", () => {
+    const m = new Model();
+    for (const f of list("a", "b")) m.apply(f);
+    expect(ranked(m, "L", { items: ["b", "a"], picks: [0, 1] }).map((r) => r.entry.id)).toEqual(["b", "a"]);
+    expect(ranked(m, "L").map((r) => r.entry.id)).toEqual(["a", "b"]);
+  });
+});
