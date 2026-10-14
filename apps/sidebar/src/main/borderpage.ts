@@ -6,8 +6,9 @@
 // right-clicking one names it. When a task stops being current, its card rises from its bubble
 // for a few seconds: how long it counted, its top windows, and (unnamed) how to name it. Between
 // them, the tasks Claude waits on you in (shared/waits.ts): pills like the rest, bouncing until
-// you go, with how long it's waited (and Lucide's message-circle-question when Claude asks you
-// something); clicking one goes to it (the current one, waited on, bounces too). Plain HTML,
+// you go (in a still slot, so where the mouse finds it doesn't move), with how long it's waited
+// (and Lucide's message-circle-question when Claude asks you something); clicking one goes to it
+// (the current one, waited on, bounces too). Plain HTML,
 // nothing loaded.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
@@ -29,7 +30,8 @@ box-shadow:0 0 0 1px rgb(0 0 0/.15),0 0 16px var(--c),0 2px 10px rgb(0 0 0/.35)}
 transition:background .12s,border-color .12s}.t.empty:hover{background:rgb(52 52 56/.95);border-color:rgb(255 255 255/.7)}
 .t.empty svg{flex:none;width:12px;height:12px;margin-right:-1px}
 .t.wait b{flex:none;font-weight:500;color:rgb(244 244 245/.5);font-variant-numeric:tabular-nums}.t.now.wait b{color:rgb(255 255 255/.75)}
-.t.wait{cursor:pointer;animation:hop 2.2s cubic-bezier(.3,.7,.4,1) infinite}.t svg.q{flex:none;width:12px;height:12px}
+.slot{pointer-events:auto;display:flex;cursor:pointer}.slot>.t{pointer-events:none}.slot:hover>.t.past{background:rgb(39 39 42/.95);border-color:var(--c)}
+.t.wait{animation:hop 2.2s cubic-bezier(.3,.7,.4,1) infinite}.t svg.q{flex:none;width:12px;height:12px}
 @keyframes hop{0%,35%,100%{transform:translateY(0)}10%{transform:translateY(-12px)}18%{transform:translateY(0)}24%{transform:translateY(-4px)}}
 ${REPLAY_CSS}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
@@ -81,7 +83,12 @@ if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()
 // (The window lets the mouse through but over a bubble: this one has no replay to start that.)
 el.onmouseenter=()=>border.hover(true);el.onmouseleave=()=>border.hover(false)}
 if(t.id)el.oncontextmenu=(e)=>{e.preventDefault();hide();border.name(t.id,t.color)};
-el.dataset.id=t.id||"";return el}
+el.dataset.id=t.id||"";return t.waiting?still(el):el}
+/** A bouncing bubble in a slot that stays put, where the mouse finds it: the slot takes its
+ *  hover, click and right-click. */
+function still(el){const slot=document.createElement("div");slot.className="slot";slot.dataset.id=el.dataset.id;
+for(const k of["onmouseenter","onmouseleave","onclick","oncontextmenu"]){slot[k]=el[k];el[k]=null}
+slot.append(el);return slot}
 /** A task's mark in the sidebar's log hovered: its replay (none: stop). */
 border.onReplay((near,color)=>{hide();if(near.length)rpPlay(near,color)});
 /** The Dock is up: the row steps aside (its room kept), and any card or replay with it. */
