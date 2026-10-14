@@ -5,8 +5,8 @@
 // X today". The layers are in a shadow root of their own so the site's styles can't reach them (nor
 // they the site's), never in the way of a click; in fullscreen it all steps aside.
 
-/** The whole page, fried: contrast and color pushed past sense. */
-const FRY = "contrast(1.9) saturate(3.4) brightness(1.08)";
+/** The whole page, fried: contrast and color pushed past sense, and dimmed (it glared). */
+const FRY = "contrast(1.9) saturate(3.4) brightness(0.6)";
 
 const CSS = `:host{all:initial}
 .layer{position:fixed;inset:0;pointer-events:none}
