@@ -10,13 +10,14 @@
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
 import { Privacy, PRIVACY_APPLY } from "./privacy";
-import { feel, FEEL_APPLY, type Felt } from "./feel";
+import { FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
 import { Habits, HABIT_APPLY } from "./habits";
 import { Works, WORK_APPLY } from "./work";
 import { focus, unfocus, type Visit } from "./visits";
+import { ENTRY_APPLY } from "./entryapply";
 import { Canvas, CANVAS_APPLY } from "./canvas";
 import { Dues, DUE_APPLY } from "./due";
 import { LISTLESS } from "./listless";
@@ -63,69 +64,7 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 
 /** How each fact changes the picture. */
 const APPLY: { [K in EventType]: Applier<K> } = {
-  create: (m, { at, actor, data }) => {
-    if (m.entries.has(data.entry)) return;
-    m.entries.set(data.entry, {
-      id: data.entry,
-      text: data.text,
-      attachments: data.attachments ?? [],
-      createdAt: at,
-      createdBy: actor,
-      versions: 1,
-      filings: new Map(),
-      members: new Set(),
-      state: "none",
-      activeAt: at,
-    });
-  },
-  edit: (m, { at, data }) => {
-    const e = m.entries.get(data.entry);
-    if (!e) return;
-    e.text = data.text;
-    e.versions++;
-    e.activeAt = at;
-  },
-  file: (m, { at, data }) => {
-    const e = m.entries.get(data.entry);
-    const t = m.entries.get(data.thread);
-    if (!e || !t || e.id === t.id) return;
-    if (!e.filings.has(t.id)) {
-      e.filings.set(t.id, { thread: t.id, at, ...(data.day ? { day: data.day } : {}) });
-      // (Earlier logs said a stance as an entry was filed: it's the entry's, feel.ts.)
-      if (data.stance) feel(e, data.stance);
-    }
-    t.members.add(e.id);
-    t.activeAt = at;
-  },
-  unfile: (m, { data }) => {
-    m.entries.get(data.entry)?.filings.delete(data.thread);
-    m.entries.get(data.thread)?.members.delete(data.entry);
-  },
-  open: (m, { at, data }) => {
-    const e = m.entries.get(data.entry);
-    if (!e) return;
-    e.state = data.on === false ? "closed" : "open";
-    e.outcome = undefined;
-    e.activeAt = at;
-  },
-  resolve: (m, { at, data }) => {
-    const e = m.entries.get(data.entry);
-    if (!e) return;
-    e.state = "resolved";
-    e.outcome = data.outcome;
-    e.activeAt = at;
-  },
-  delete: (m, { at, data }) => {
-    const e = m.entries.get(data.entry);
-    if (!e) return;
-    e.deleted = true;
-    if (m.mru[0] === e.id) unfocus(m, { at, thread: e.id, how: "leave" });
-    m.mru = m.mru.filter((id) => id !== e.id);
-  },
-  restore: (m, { data }) => {
-    const e = m.entries.get(data.entry);
-    if (e) e.deleted = false;
-  },
+  ...ENTRY_APPLY,
   focus: (m, ev) => {
     focus(m, ev);
   },
