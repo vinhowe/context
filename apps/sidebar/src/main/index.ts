@@ -104,7 +104,9 @@ function pointerNow(): Pointer {
 /** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
  *  the window history. */
 function startAttention(data: string): { shots: Screenshots; history: WindowHistory | null; holds: Holds } {
-  const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow);
+  const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow, () =>
+    powerMonitor.getSystemIdleTime(),
+  );
   const front = native?.frontWindow.bind(native);
   const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
   history?.start();

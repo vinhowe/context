@@ -37,6 +37,10 @@ const QUALITY = 60;
 const WIDTH = 1600;
 const NEAR = { width: 1000, height: 640 };
 const NEAR_WIDTH = 640;
+/** What screencapture says when a part of the screen can't be shot: the display is off. */
+const DARK = /could not create image from rect/i;
+/** Input this recent (seconds) after the display went off: it's on again. */
+const WAKE_S = 5;
 /** A shot this near a stretch's edge is the stretch's (the press shot comes just after it ends). */
 const EDGE_MS = 3000;
 
@@ -65,10 +69,11 @@ const listed = async (folder: string): Promise<string[]> =>
   (await readdir(folder).catch(() => [])).map((f) => join(folder, f));
 const atOf = (file: string): number => Number(basename(file).split(/[-.]/)[0]);
 
-const run = (cmd: string, args: string[]): Promise<boolean> =>
+/** Run a tool: nothing when it worked, else what went wrong (its name, and what it said). */
+const run = (cmd: string, args: string[]): Promise<string | null> =>
   new Promise((resolve) => {
-    execFile(cmd, args, (err) => {
-      resolve(!err);
+    execFile(cmd, args, (err, _out, said) => {
+      resolve(err ? `${basename(cmd)}: ${(said.trim() || err.message).slice(0, 200)}` : null);
     });
   });
 
@@ -80,10 +85,14 @@ export class Screenshots {
   private readonly taking = new Set<Kind>();
   /** The pedal box is open: its moments aren't shot. */
   private held = false;
+  /** The display is off (a part of it can't be shot): nothing is, until there's input again. */
+  private dark = false;
 
   constructor(
     private readonly dir: string,
     private readonly pointer: () => Pointer,
+    /** Seconds since the last input (keys, pointer). */
+    private readonly idle: () => number = () => 0,
   ) {
     mkdirSync(dir, { recursive: true });
     this.prune();
@@ -131,8 +140,14 @@ export class Screenshots {
     }, secs * 1000);
   }
 
+  /** Still dark: no input since the display went off. */
+  private stillDark(): boolean {
+    if (this.dark && this.idle() < WAKE_S) this.dark = false;
+    return this.dark;
+  }
+
   private async take(kind: Kind): Promise<void> {
-    if (this.taking.has(kind) || this.held) return;
+    if (this.taking.has(kind) || this.held || this.stillDark()) return;
     this.taking.add(kind);
     const now = new Date();
     const folder = join(this.dir, dayOf(now));
@@ -143,14 +158,26 @@ export class Screenshots {
     // -x no sound, -C with the pointer, -R a part of the screen (points) or -m the main display.
     const where = kind === "near" ? ["-R", region.join(",")] : ["-m"];
     const width = String(kind === "near" ? NEAR_WIDTH : WIDTH);
-    const ok =
-      (await run("/usr/sbin/screencapture", ["-x", "-C", ...where, "-t", "jpg", file])) &&
+    const failed =
+      (await run("/usr/sbin/screencapture", ["-x", "-C", ...where, "-t", "jpg", file])) ??
       (await run("/usr/bin/sips", ["-Z", width, "-s", "formatOptions", String(QUALITY), file]));
-    if (!ok) {
+    if (failed) {
       rmSync(file, { force: true });
-      report({ source: "main", level: "warn", message: `screenshot (${kind}): couldn't take or shrink it` });
+      this.failed(kind, region, failed);
     }
     this.taking.delete(kind);
+  }
+
+  /** A shot that didn't come: a part of the screen that can't be shot means the display is off
+   *  (said once, and nothing is shot until there's input); anything else is said as it was. */
+  private failed(kind: Kind, region: readonly number[], why: string): void {
+    if (DARK.test(why)) {
+      this.dark = true;
+      report({ source: "main", level: "warn", message: "screenshots paused: the display is off, until there's input" });
+      return;
+    }
+    const at = kind === "near" ? ` at ${region.join(",")}` : "";
+    report({ source: "main", level: "warn", message: `screenshot (${kind}${at}): ${why}` });
   }
 
   /** The shots over `spans` (and their edges), oldest first: the near ones (with where they were
