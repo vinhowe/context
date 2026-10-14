@@ -1,10 +1,10 @@
 <script lang="ts">
-  // What sits between Today's lines (outline.ts RootMark): how to fill an empty Plan, where the day
+  // What sits between Today's lines (rootlayout.ts RootMark): how to fill an empty Plan, where the day
   // moves into another part, too much planned before a time (in amber), where now is, and how many
   // of a section's entries wait for later days.
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import type { RootMark } from "./outline";
+  import type { RootMark } from "./rootlayout";
   import { view } from "./view.svelte";
   import Keys from "./Keys.svelte";
 

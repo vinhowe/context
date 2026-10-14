@@ -13,7 +13,6 @@ import { store } from "./store.svelte";
 import {
   arrivalKey,
   buildLayout,
-  buildRootLayout,
   buildRows,
   closedUnder,
   filingRows,
@@ -25,6 +24,7 @@ import {
   type Line,
   type Section,
 } from "./outline";
+import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
 import { flash, focusRoot } from "./ui.svelte";

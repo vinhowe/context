@@ -12,7 +12,7 @@ import { credits, isRunning, leftOf, overOf, type Budget } from "$shared/working
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
-import type { RootLayout, RootMark } from "./outline";
+import type { RootLayout, RootMark } from "./rootlayout";
 
 export interface DayInTime {
   laid: Laid;
@@ -138,7 +138,7 @@ function aboveOf(t: DayInTime): Map<Id, { part?: string; now?: boolean }> {
   return out;
 }
 
-/** The Plan's marks added to Today's (outline.ts buildRootLayout): before a row, a heading where the
+/** The Plan's marks added to Today's (rootlayout.ts): before a row, a heading where the
  *  day moves into another part, then the line where now is, then too much before its time. */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;

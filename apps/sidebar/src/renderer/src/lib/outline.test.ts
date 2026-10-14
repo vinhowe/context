@@ -4,7 +4,6 @@ import { Model, type Entry, type Visit } from "$shared/model";
 import {
   arrivalKey,
   buildLayout,
-  buildRootLayout,
   buildRows,
   closedUnder,
   filingRows,
@@ -15,6 +14,7 @@ import {
   type Section,
   type TopSection,
 } from "./outline";
+import { buildRootLayout } from "./rootlayout";
 
 /** Entries written at the given times. */
 function modelAt(written: [string, string][]): Model {

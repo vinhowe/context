@@ -4,7 +4,8 @@
 // j/k work as if every row were there. Short logs render whole, exactly as they always have.
 // The selected row is always rendered: selecting one elsewhere moves the rendered rows to it.
 import { untrack } from "svelte";
-import { rootDayBreak, rootTimeBreak, type Layout, type Line, type RootLayout } from "./outline";
+import { rootDayBreak, rootTimeBreak, type Layout, type Line } from "./outline";
+import type { RootLayout } from "./rootlayout";
 import { onResize } from "./resize";
 import { outline } from "./selection.svelte";
 import { guess, offsetOf, spanOf, type Span } from "./span";
