@@ -98,8 +98,9 @@ All per entry and day, on a row of that day's plan. Undo appends the facts that 
 - **The timeline** draws what ran, side by side where things overlapped (new: it's one column
   today), and what's running from now to its end (W6).
 - **The header** says the budget under the day's name, beside how much is done.
-- **Later, as it is now,** becomes the same thing: the rest of a row to the end of the day is a
-  stop with what's left suggested, and the row's part so far stays where it ran.
+- **Later** moves a row to the end of today, itself: running, it stops first, and what's left
+  goes with it; what it did so far stays in the record, where it ran (W6). Nothing is ticked,
+  and no "more" row stands for the rest (`the-model.md`).
 
 ## The desktop
 
