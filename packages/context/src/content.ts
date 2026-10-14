@@ -1,10 +1,9 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
-// today's time on the app shows over the page, fried (overlay.ts), scrolling stutters: the screen
-// lurches and snaps back (lurch.ts), the page is hidden while the pointer moves (shield.ts), and
-// it's all covered until Context's side panel is open (gate.ts); a video or a post has a pre-flight:
-// stash it for later, or wait ten seconds (preflight.ts).
+// today's time on the app shows at the bottom of the page (overlay.ts); it's all covered until
+// Context's side panel is open (gate.ts); and a video or a post has a pre-flight: stash it for
+// later, or wait ten seconds (preflight.ts).
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:
 // it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
@@ -13,8 +12,6 @@ import { preflight } from "./preflight";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
 import { gate } from "./gate";
-import { shield } from "./shield";
-import { lurch, Lurches } from "./lurch";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
 const ASK_MS = 15_000;
@@ -69,23 +66,6 @@ class Link {
   }
 }
 
-/** The keys that move a feed, and whether down (X's j and k among them). */
-const MOVES: Partial<Record<string, boolean>> = {
-  " ": true,
-  PageDown: true,
-  PageUp: false,
-  ArrowDown: true,
-  ArrowUp: false,
-  j: true,
-  k: false,
-};
-
-/** A key pressed while writing (a reply, a search): not moving the feed. */
-const writing = (e: Event): boolean =>
-  e instanceof KeyboardEvent &&
-  e.target instanceof HTMLElement &&
-  (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
-
 function watch(app: string): void {
   const link = new Link();
   const looker = new Looker(
@@ -114,7 +94,6 @@ function watch(app: string): void {
     (ms, fn) => link.every(ms, fn),
     link.listening.signal,
   );
-  link.whenStopped(shield(link.listening.signal));
   const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
   link.whenStopped(g.remove);
   link.every(1000, () => {
@@ -122,21 +101,6 @@ function watch(app: string): void {
       g.show(open === false);
     });
   });
-  const lurches = new Lurches();
-  const scrolled = (down: boolean) => (e: Event) => {
-    if (!seen() || writing(e)) return;
-    const l = lurches.due(Date.now());
-    if (l) lurch(l, down);
-  };
-  addEventListener("wheel", (e) => scrolled(e.deltaY > 0)(e), on);
-  addEventListener(
-    "keydown",
-    (e) => {
-      const down = MOVES[e.key];
-      if (down !== undefined) scrolled(e.key === " " ? !e.shiftKey : down)(e);
-    },
-    on,
-  );
 }
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this
