@@ -42,3 +42,21 @@ export function sawPage(msg: unknown, sender: chrome.runtime.MessageSender): boo
   chrome.runtime.sendMessage({ type: "saw", url: msg.url, title: msg.title, windowId }).catch(() => undefined);
   return true;
 }
+
+/** A page to stash (preflight.ts), passed to the panel in its tab's window, whose Stash pane keeps
+ *  it (pane/keep.ts); once it's kept, the tab is closed. Answered whether it was. True if it was one. */
+export function stashPage(msg: unknown, sender: chrome.runtime.MessageSender, respond: (v: unknown) => void): boolean {
+  const tab = sender.tab;
+  if (!isRecord(msg) || msg.type !== "stash" || tab?.id === undefined) return false;
+  const { url, title } = msg;
+  if (typeof url !== "string" || typeof title !== "string") return false;
+  const tabId = tab.id;
+  chrome.runtime.sendMessage({ type: "stash", url, title, windowId: tab.windowId }).then(
+    (kept: unknown) => {
+      respond(kept === true);
+      if (kept === true) void chrome.tabs.remove(tabId);
+    },
+    () => respond(false),
+  );
+  return true;
+}

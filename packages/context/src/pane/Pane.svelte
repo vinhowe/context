@@ -14,6 +14,7 @@
   import ModeLine from "$lib/ModeLine.svelte";
   import Outline from "$lib/Outline.svelte";
   import Overlays from "$lib/Overlays.svelte";
+  import { place } from "./place.svelte";
 
   const { name, writes }: { name: string; writes: boolean } = $props();
 
@@ -28,8 +29,12 @@
   class="relative flex h-screen flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none"
 >
   <div class="shrink-0 px-2 pt-1.5 pb-1 text-sm font-semibold">{name}</div>
-  <FilterBar />
-  <Outline />
+  {#if place.missing}
+    <div class="min-h-0 flex-1 border-t border-border px-2 py-2 text-muted-foreground">Nothing in it yet</div>
+  {:else}
+    <FilterBar />
+    <Outline />
+  {/if}
   {#if writes}<Composer />{/if}
   {#if ui.windowFocused || ui.message !== null || ui.overlay?.kind === "command"}<ModeLine />{/if}
   <Overlays />
