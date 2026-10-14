@@ -646,14 +646,19 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   what's playing (Stop, Done; a tap goes into it). The day is planning it, in order and in time
   (the timeline or the list, the drawer of what's for today); its name, menu and budget sit at the
   top. The threads are this sidebar's inbox and threads view for a thumb
-  (`Sorting/ThreadsScreen.swift`): Unsorted first (the same list as Today's Unsorted here, less
-  what's on the day), then the threads most recently active. The tab's badge says how many
-  captures wait in Unsorted.
+  (`Sorting/ThreadsScreen.swift`): what's waiting on you first (`wait`: a session done or stuck,
+  a watched page changed; the tab's badge counts them), then Unsorted (the same list as Today's
+  Unsorted here, less what's on the day), then the threads most recently active; + makes a
+  thread.
 - **Capture, finished when it's sent.** The + captures a thought: words, photos and sketches (white
   on black, five colours) together in one entry, sent as it is by one big button (or Return, or
-  the sketch pad's own), with nothing to choose. It's an entry in no thread, so it waits in
-  Unsorted, on the phone and here, until it's sorted. Images are kept by their bytes' hash and go
-  up before the fact that brings them.
+  the sketch pad's own). It goes into Unsorted, on the phone and here, until it's sorted, or
+  straight into a thread chosen above it ("Into": a recent one, or one found by its name; opened
+  in a thread, that one). What's typed is kept if it's left (the + swiped away, a thread's write
+  box gone back from: `Drafts.swift`). Images are kept by their bytes' hash and go up before the
+  fact that brings them; one that doesn't get there is sent again when the hub's back. Planning
+  a thread for today is the day's: the line at its end offers what was planned in the last two
+  weeks and the threads as you type, each at its last length (`Log/Offers.swift`, as C does).
 - **Sorting a capture** (`Sorting/SortSheet.swift`): a tap on it in Unsorted shows it whole, to
   put on today, pin overall (a week), write out, drop, or give a stance (1 to 5); and the threads
   to file it in, as many as it belongs in (most recently active first, found by its words; a new
@@ -691,12 +696,17 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   really stopped (`StillRunning.swift`), and the Live Activity goes stale at 4am.
 - **A thread, opened** (`Sorting/ThreadScreen.swift`), from Recent, a thread it's in or inside it,
   or a selected block on the day (its corner's arrow: what it's for, and why): where it's filed;
-  how it stands today ("Running, 1h left (of 4h)", "On today's plan", "Put off until Friday",
-  "Finished") and what to do with it (Today, Start or Stop, Pin overall, Later: tomorrow, the
-  weekend, next week; Finish or Open again, for a pursuit); its pins; the threads in it; then
-  what was written in it, day by day, oldest first, the latest by a box at the bottom for words,
-  photos and sketches, an entry filed there. Touch and hold something written to pin it there,
-  write it out or drop it. Each is one step to undo, as facts the sidebar reads.
+  its notes (what it says after its name); what's waiting in it; how it stands today ("Running,
+  1h left (of 4h)", "On today's plan", "Current", "Due Thursday", "Put off until Friday",
+  "Finished") and what to do with it (Today, Start or Stop, Done, Later today or off today; Name,
+  Notes, Due, File in another thread, a new thread in it, for planning or not, Pin overall,
+  Later: tomorrow, the weekend, next week; Finish or Open again); its pins; the threads in it;
+  what's crossed off, folded ("N closed"); then what was written in it, day by day, oldest
+  first, the latest by a box at the bottom for words, photos and sketches, an entry filed there.
+  Swipe something written right to cross it off; touch and hold to pin it there, write it out,
+  take it out of the thread or drop it everywhere; a photo opens full screen. Private wins: a
+  private thread, or an entry also filed in one, shows only inside it. Each is one step to
+  undo, as facts the sidebar reads.
 - **Recent and By area, as the threads view has them** (`Log/Attention.swift`): when each thread
   last had your attention (its activity, visits, edits, plans and pins), Recent (a thread with one
   parent there under it, each naming its areas), and By area (each area a fold; a thread in two,
