@@ -1,21 +1,20 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
-// today's time on the app shows over the page (overlay.ts), and scrolling stutters (stutter.ts). Once the extension is reloaded or
+// today's time on the app shows over the page (overlay.ts), and past its first minute scrolling
+// stutters: the screen lurches and snaps back (lurch.ts). Once the extension is reloaded or
 // updated, a page that was already open can't reach it any more: it stops, quietly, and takes its
 // pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
-import { freeze, Stutters } from "./stutter";
+import { lurch, Lurches } from "./lurch";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
 const ASK_MS = 15_000;
 const INPUT = ["scroll", "wheel", "keydown", "pointermove", "pointerdown", "touchstart"];
 const TICK_MS = 5000;
-/** What moves the feed along: where the stutters come (stutter.ts). */
-const SCROLLING = ["wheel", "keydown", "touchmove"];
 
 const seen = (): boolean => document.visibilityState === "visible" && document.hasFocus();
 const playing = (): boolean =>
@@ -65,6 +64,17 @@ class Link {
   }
 }
 
+/** The keys that move a feed, and whether down (X's j and k among them). */
+const MOVES: Partial<Record<string, boolean>> = {
+  " ": true,
+  PageDown: true,
+  PageUp: false,
+  ArrowDown: true,
+  ArrowUp: false,
+  j: true,
+  k: false,
+};
+
 /** A key pressed while writing (a reply, a search): not moving the feed. */
 const writing = (e: Event): boolean =>
   e instanceof KeyboardEvent &&
@@ -94,22 +104,21 @@ function watch(app: string): void {
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
   const pill = showToday(app, looker, link);
-  const stutters = new Stutters();
-  // Not passive: Chrome then waits for this before it scrolls, so a freeze stops the scroll too.
-  const scrolled = (e: Event): void => {
+  const lurches = new Lurches();
+  const scrolled = (down: boolean) => (e: Event) => {
     if (!seen() || writing(e)) return;
-    const now = performance.now();
-    if (stutters.swallowed(e.timeStamp)) {
-      e.preventDefault();
-      return;
-    }
-    const ms = stutters.due(now, pill.gone());
-    if (ms) {
-      freeze(ms);
-      e.preventDefault();
-    }
+    const l = lurches.due(Date.now(), pill.gone());
+    if (l) lurch(l, down);
   };
-  for (const ev of SCROLLING) addEventListener(ev, scrolled, { ...on, passive: false });
+  addEventListener("wheel", (e) => scrolled(e.deltaY > 0)(e), on);
+  addEventListener(
+    "keydown",
+    (e) => {
+      const down = MOVES[e.key];
+      if (down !== undefined) scrolled(e.key === " " ? !e.shiftKey : down)(e);
+    },
+    on,
+  );
 }
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this
