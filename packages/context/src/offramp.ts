@@ -1,7 +1,7 @@
 // The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
-// is covered with "this or that?" from the reading list, two entries side by side; left arrow or 1
-// for the left, right arrow or 2 for the right, down when you can't say (nothing recorded), and an
-// entry's title opens
+// is covered with "this or that?" from the reading list, two entries side by side; left arrow or h
+// for the left, right arrow or l for the right, down or j when you can't say (nothing recorded), and
+// an entry's title opens
 // it. Under it, the top so far, a page at a time ([ and ] turn it: toplist.ts). The panel's Reading
 // pane picks each pair and writes the sitting's choices as one fact
 // (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
@@ -16,6 +16,11 @@ interface Shown {
   id: string;
   title: string;
   url: string | null;
+  /** From the link's preview (the hub's): its picture and icon as data URLs. */
+  description?: string;
+  site?: string;
+  image?: string;
+  icon?: string;
 }
 interface Pair {
   list: string;
@@ -25,6 +30,7 @@ interface Pair {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isShown = (v: unknown): v is Shown => isRecord(v) && typeof v.id === "string" && typeof v.title === "string";
+const dataUrl = (v: unknown): v is string => typeof v === "string" && v.startsWith("data:image/");
 const pairOf = (v: unknown): Pair | null =>
   isRecord(v) && typeof v.list === "string" && isShown(v.a) && isShown(v.b) ? { list: v.list, a: v.a, b: v.b } : null;
 
@@ -39,6 +45,9 @@ gap:18px;padding:24px;background:#fff;color:#18181b;font:500 15px/1.4 -apple-sys
 .card:hover{border-color:currentColor}
 .title{font-size:16px;font-weight:600}.title a{color:inherit;text-decoration:none}.title a:hover{text-decoration:underline}
 .where,kbd{font-size:12px;opacity:.55}kbd{font:inherit}
+.where{display:flex;align-items:center;gap:6px}.where img{width:14px;height:14px;border-radius:3px}
+.pic{width:100%;aspect-ratio:1.91;object-fit:cover;border-radius:8px;margin-bottom:2px}
+.about{font-size:13px;opacity:.75;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .row{display:flex;gap:10px}
 button.plain{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit}
 button:disabled{opacity:.45;cursor:default}
@@ -71,7 +80,7 @@ function build(turn: (by: number) => void): {
   cards.className = "cards";
   const skip = document.createElement("button");
   skip.className = "plain";
-  skip.append("Can't say ", keys("arrow-down"));
+  skip.append("Can't say ", keys("arrow-down", " or j"));
   const go = document.createElement("button");
   go.className = "quiet";
   const row = document.createElement("div");
@@ -84,10 +93,18 @@ function build(turn: (by: number) => void): {
   return { host, ramp, ask, cards, skip, go, top };
 }
 
-/** One side of the choice: its title (a link, when it has one), where it's from, and its keys. */
+/** One side of the choice, as a card: its picture, title (a link, when it has one), a little of
+ *  what it's about, where it's from with the site's icon, and its keys. */
 function card(s: Shown, key: HTMLElement, choose: () => void): HTMLElement {
   const c = document.createElement("div");
   c.className = "card";
+  if (dataUrl(s.image)) {
+    const img = document.createElement("img");
+    img.className = "pic";
+    img.src = s.image;
+    img.alt = "";
+    c.append(img);
+  }
   const title = document.createElement("div");
   title.className = "title";
   if (s.url) {
@@ -97,12 +114,30 @@ function card(s: Shown, key: HTMLElement, choose: () => void): HTMLElement {
     a.addEventListener("click", (e) => e.stopPropagation());
     title.append(a);
   } else title.textContent = s.title;
-  const where = document.createElement("div");
-  where.className = "where";
-  where.textContent = s.url ? new URL(s.url).hostname.replace(/^www\./, "") : "";
-  c.append(title, where, key);
+  c.append(title);
+  if (s.description) {
+    const d = document.createElement("div");
+    d.className = "about";
+    d.textContent = s.description;
+    c.append(d);
+  }
+  c.append(whereFrom(s), key);
   c.addEventListener("click", choose);
   return c;
+}
+
+/** Where it's from: the site's icon and its name (or its address's host). */
+function whereFrom(s: Shown): HTMLElement {
+  const where = document.createElement("div");
+  where.className = "where";
+  if (dataUrl(s.icon)) {
+    const icon = document.createElement("img");
+    icon.src = s.icon;
+    icon.alt = "";
+    where.append(icon);
+  }
+  where.append(s.site ?? (s.url ? new URL(s.url).hostname.replace(/^www\./, "") : ""));
+  return where;
 }
 
 class OffRamp {
@@ -173,10 +208,10 @@ class OffRamp {
     this.ui.cards.replaceChildren(
       ...(p
         ? [
-            card(p.a, keys("arrow-left", " or 1"), () => {
+            card(p.a, keys("arrow-left", " or h"), () => {
               this.choose("a");
             }),
-            card(p.b, keys("arrow-right", " or 2"), () => {
+            card(p.b, keys("arrow-right", " or l"), () => {
               this.choose("b");
             }),
           ]
@@ -237,16 +272,17 @@ class OffRamp {
     ArrowLeft: () => {
       this.choose("a");
     },
-    "1": () => {
+    h: () => {
       this.choose("a");
     },
     ArrowRight: () => {
       this.choose("b");
     },
-    "2": () => {
+    l: () => {
       this.choose("b");
     },
     ArrowDown: () => void this.ask(),
+    j: () => void this.ask(),
     Enter: () => {
       this.goThrough();
     },

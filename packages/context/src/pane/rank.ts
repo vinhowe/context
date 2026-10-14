@@ -7,6 +7,7 @@ import { titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
 import { threadNamed } from "./place.svelte";
+import { previewOf, type Preview } from "./preview";
 
 /** The list the off-ramp ranks. */
 const LIST = "research reading";
@@ -49,10 +50,19 @@ function lastOf(v: unknown): [Id, Id] | undefined {
   return typeof a === "string" && typeof b === "string" ? [a, b] : undefined;
 }
 
+/** An entry as a card: as shown, with its link's preview (picture, description, site, icon). */
+async function carded(e: Entry): Promise<ReturnType<typeof shown> & Preview> {
+  const s = shown(e);
+  const p = s.url ? await previewOf(s.url) : {};
+  return { ...p, ...s };
+}
+
 /** The next pair, as the off-ramp shows it (null: too few to compare). */
-function pairAfter(thread: Entry, last: [Id, Id] | undefined): unknown {
+async function pairAfter(thread: Entry, last: [Id, Id] | undefined): Promise<unknown> {
   const pair = nextPair(store.model, thread.id, last);
-  return pair ? { list: titleOf(thread), a: shown(pair[0]), b: shown(pair[1]) } : null;
+  if (!pair) return null;
+  const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
+  return { list: titleOf(thread), a, b };
 }
 
 /** How many of the ranked list a page of the off-ramp's "top so far" shows. */
@@ -92,9 +102,9 @@ export async function rankFor(hold: string): Promise<void> {
     if (!isRecord(msg) || msg.windowId !== w || !["pair?", "top?", "pick", "sitting over"].includes(String(msg.type))) {
       return false;
     }
-    void loaded().then(() => {
-      respond(answer(msg));
-    });
+    void loaded()
+      .then(() => answer(msg))
+      .then(respond);
     return true; // answered once the log's in
   });
   addEventListener("pagehide", () => void write());

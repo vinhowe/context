@@ -15,6 +15,18 @@ void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
+/** What a page said of the post you kept (said.ts), handed to the hub's preview of it: it can't
+ *  fetch X or Instagram itself. Nothing said: nothing sent. */
+function tellHub(url: string, title: string, said: unknown): void {
+  if (!isRecord(said) || (typeof said.description !== "string" && typeof said.image !== "string")) return;
+  const body = { url, title, description: said.description, image: said.image };
+  fetch("http://neutron:9330/preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => undefined);
+}
+
 /** A page asking whether the panel's open in its window, or to open it. True if it was one of these. */
 export function panelAsked(msg: unknown, sender: chrome.runtime.MessageSender, respond: (v: unknown) => void): boolean {
   const w = sender.tab?.windowId;
@@ -39,6 +51,7 @@ export function sawPage(msg: unknown, sender: chrome.runtime.MessageSender): boo
   const windowId = sender.tab?.windowId;
   if (!isRecord(msg) || msg.type !== "saw" || windowId === undefined) return false;
   if (typeof msg.url !== "string" || typeof msg.title !== "string") return true;
+  tellHub(msg.url, msg.title, msg.said);
   chrome.runtime.sendMessage({ type: "saw", url: msg.url, title: msg.title, windowId }).catch(() => undefined);
   return true;
 }
@@ -51,6 +64,7 @@ export function stashPage(msg: unknown, sender: chrome.runtime.MessageSender, re
   const { url, title } = msg;
   if (typeof url !== "string" || typeof title !== "string") return false;
   const tabId = tab.id;
+  tellHub(url, title, msg.said);
   const stay = msg.stay === true; // (a link stashed from Hacker News: the tab is HN, and stays)
   chrome.runtime.sendMessage({ type: "stash", url, title, windowId: tab.windowId }).then(
     (kept: unknown) => {

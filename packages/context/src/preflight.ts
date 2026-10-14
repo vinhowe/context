@@ -8,6 +8,7 @@
 import { cover, KEYS, WAIT_MS, type Cover } from "./cover";
 import { pageName } from "./pagename";
 import { keptTitle, keptUrl } from "./pages";
+import { saidOn } from "./said";
 
 /** An earlier page on this site in the tab's history (the Navigation API lists only this site's;
  *  the DOM typings don't have it yet, hence asking what's there). */
@@ -57,7 +58,7 @@ class PreFlight {
   /** Stashed, with its name: the page's own, once it says it (a moment at most), else one found. */
   private stashed(p: Page): void {
     p.stashing = null;
-    void this.tell({ type: "stash", url: p.url, title: p.title ?? pageName(p.url) }).then((ok) => {
+    void this.tell({ type: "stash", url: p.url, title: p.title ?? pageName(p.url), said: saidOn(p.url) }).then((ok) => {
       if (ok !== true) this.cover.note("Couldn't stash it: is Context's side panel open?");
     });
   }
@@ -91,7 +92,7 @@ class PreFlight {
   /** Through: the page shows, kept in Scrolling as one you looked at. */
   private through(p: Page): void {
     this.cover.hide();
-    void this.tell({ type: "saw", url: p.url, title: p.title ?? pageName(p.url) });
+    void this.tell({ type: "saw", url: p.url, title: p.title ?? pageName(p.url), said: saidOn(p.url) });
     this.page = null;
   }
 
