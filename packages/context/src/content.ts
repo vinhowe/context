@@ -1,14 +1,15 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
-// today's time on the app shows over the page, fried (overlay.ts), and scrolling stutters: the
-// screen lurches and snaps back (lurch.ts). Once the extension is reloaded or
-// updated, a page that was already open can't reach it any more: it stops, quietly, and takes its
-// pill off (the page's next load runs the new one).
+// today's time on the app shows over the page, fried (overlay.ts), scrolling stutters: the screen
+// lurches and snaps back (lurch.ts), and the page is hidden while the pointer moves (shield.ts).
+// Once the extension is reloaded or updated, a page that was already open can't reach it any more:
+// it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
+import { shield } from "./shield";
 import { lurch, Lurches } from "./lurch";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
@@ -104,6 +105,7 @@ function watch(app: string): void {
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
   showToday(app, looker, link);
+  link.whenStopped(shield(link.listening.signal));
   const lurches = new Lurches();
   const scrolled = (down: boolean) => (e: Event) => {
     if (!seen() || writing(e)) return;
