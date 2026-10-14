@@ -261,7 +261,8 @@ The original brief asked for:
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
   commitments), the *Plan* (what's still to do), *Time to start* (what's due and asking, its start
   day come: docs/due.md), then the choosing line, *Done* (folded until it's opened), pins due, then
-  the day's log, where what else got time shows where it happened. The choosing line says what
+  the day's log as a timeline: what was written, the stretches of attention (what else got time
+  among them), and what of the plan was done, and time for an app, where it happened (`happened.ts`). The choosing line says what
   there is to choose from, in a line ("8 to plan (context app, cs452, episim), 2 need a start, 1
   unsorted") and opens C's finder on it: what needs a start, what's due soon, what's up today,
   what's been planned lately, what's unsorted (entries in no thread from the last week, the hot

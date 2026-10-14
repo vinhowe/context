@@ -11,7 +11,18 @@ export type RootMark =
   /** Too much planned before a time (dayplan.ts), in amber. */
   | { key: string; over: string }
   /** After the Plan (and Time to start): what C's finder holds, in a line (ChoosingLine.svelte). */
-  | { key: string; choose: true };
+  | { key: string; choose: true }
+  /** In the log, where it happened (happened.ts): a row of the plan done, or time for an app over. */
+  | { key: string; happened: Happened };
+
+export interface Happened {
+  title: string;
+  /** Minutes into the day. */
+  minute: number;
+  /** Time for an app: which, and how long. */
+  app?: string;
+  length?: number;
+}
 
 export interface RootLayout {
   /** Marks shown before a row, by row index. */

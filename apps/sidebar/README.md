@@ -26,7 +26,7 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   asking under *Time to start*, a line saying what there is to choose from (`C` or a click opens
   the finder on it: what needs a start, what's due soon, what's up today, what's been planned
   lately, what's unsorted, then the threads), what's done of the plan under *Done*, folded until
-  it's opened, pins due, then the day's log. The threads view (`gt`) has
+  it's opened, pins due, then the day's log as a timeline: what was written, the stretches of attention, and what was done of the plan and time for an app, where each happened (`Breakfast done 9:40`). The threads view (`gt`) has
   the unfinished threads twice over, and the entries in no thread. *Recent* is by attention: what had
   your attention today, then the threads still held, the longest held first, at least 5 and at
   most 15. A thread holds its place by how often you've come back to it (writing or editing in

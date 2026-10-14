@@ -11,9 +11,11 @@ import { credits, isRunning, leftOf, overOf, type Budget } from "$shared/working
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
+import { withHappened } from "./happened";
 import type { RootLayout } from "./rootlayout";
 
 export interface DayInTime {
+  day: string;
   laid: Laid;
   parts: Part[];
   now: number;
@@ -26,7 +28,8 @@ export interface DayInTime {
 export function dayInTime(m: Model, day: string, nowMs: number): DayInTime {
   const now = minuteOn(new Date(nowMs).toISOString(), day);
   const { rows, parts } = dayRows(m, day, now, dayOf(nowMs) > day);
-  return { laid: laidOut(rows, now, parts), parts, now, budget: budget(rows, now, parts), credit: credits(rows, now) };
+  const laid = laidOut(rows, now, parts);
+  return { day, laid, parts, now, budget: budget(rows, now, parts), credit: credits(rows, now) };
 }
 
 /** Beside the Plan's heading: "6h planned, 4h of the day left", amber when that's more. */
@@ -150,5 +153,5 @@ export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | u
     const too = over.get(r.entry.id);
     if (too) before.set(i, [...(before.get(i) ?? []), { key: `over:${r.entry.id}`, over: too }]);
   });
-  return { ...choosingAt(rows, layout), before };
+  return withHappened({ ...choosingAt(rows, layout), before }, rows, t);
 }
