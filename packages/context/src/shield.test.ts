@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { Drift } from "./shield";
+import { Agitation } from "./shield";
 
-describe("the pointer moving", () => {
-  it("is a move past a few pixels, and not trackpad jitter", () => {
-    const d = new Drift();
-    expect(d.moved(100, 100)).toBe(true);
-    expect(d.moved(102, 101)).toBe(false);
-    expect(d.moved(103, 102)).toBe(false);
-    expect(d.moved(130, 100)).toBe(true);
+describe("how much the pointer's been moving", () => {
+  it("a nudge is faint, a sweep covers, and it adds up", () => {
+    const a = new Agitation();
+    a.move(25, 0);
+    expect(a.now(0)).toBeCloseTo(0.1);
+    a.move(400, 0);
+    expect(a.now(0)).toBe(1);
+  });
+
+  it("melts away while still: most of it gone in a second, nearly clear in two", () => {
+    const a = new Agitation();
+    a.move(400, 0);
+    expect(a.now(1000)).toBeLessThan(0.25);
+    expect(a.now(2000)).toBeLessThan(0.08);
   });
 });

@@ -1,54 +1,37 @@
-// The page hidden while the pointer moves (the user's word): a solid cover over it whenever the
-// pointer's moved in the last 2 seconds, so you aim blind and find out where you landed once it
-// lifts. Covered, a click lands on the cover and does nothing; lifted, the page is as it was until
-// the pointer moves again. A ring at the pointer fills over the 2 seconds. Scrolling doesn't move
+// The page hidden while the pointer moves (the user's word): a solid cover whose opacity is how much
+// the pointer's been moving lately. Each bit of motion adds to it and it fades on its own, so a
+// nudge is a faint veil, a sweep across the screen covers the page, and held still it melts away
+// over about 2 seconds rather than snapping (you aim half blind, and can be wrong about where you
+// landed). Clicks land on the cover, and do nothing, until it's nearly clear. Scrolling doesn't move
 // the pointer, so you can scroll and read while still.
 
-/** How long still before the cover lifts, and how far the pointer may drift and be still. */
-const STILL_MS = 2000;
-const DRIFT_PX = 4;
+/** This much motion (px) covers the page entirely. */
+const FULL_PX = 250;
+/** How fast it fades (ms): from covered to nearly clear in about 2 seconds still. */
+const FADE_MS = 650;
+/** Under this, it's clear enough to click through. */
+const CLICKABLE = 0.08;
 
-/** Whether the pointer moved, a little drift (trackpad jitter) aside. */
-export class Drift {
-  private anchor = { x: Number.NaN, y: Number.NaN };
+/** How much the pointer's been moving lately, from 0 to 1. */
+export class Agitation {
+  private level = 0;
+  private at = 0;
 
-  /** The pointer's at (x, y): true if that's a move. */
-  moved(x: number, y: number): boolean {
-    if (Math.hypot(x - this.anchor.x, y - this.anchor.y) <= DRIFT_PX) return false;
-    this.anchor = { x, y };
-    return true;
+  /** The pointer moved `px` at `now`. */
+  move(px: number, now: number): void {
+    this.level = Math.min(1, this.now(now) + px / FULL_PX);
+    this.at = now;
+  }
+
+  /** How much at `now`, faded since the last move. */
+  now(now: number): number {
+    return this.level * Math.exp(-(now - this.at) / FADE_MS);
   }
 }
 
 const CSS = `:host{all:initial}
-.cover{position:fixed;inset:0;z-index:2147483644;background:rgb(96 84 18);cursor:default}
-.cover.lifted{display:none}
-svg{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:2147483647;pointer-events:none;
-transform:translate(var(--x),var(--y))}
-circle{fill:none;stroke-width:4}
-.track{stroke:rgb(30 24 4/.5)}
-.fill{stroke:rgb(173 178 52);stroke-dasharray:88;stroke-dashoffset:88;transform:rotate(-90deg);transform-origin:17px 17px}
-svg.go .fill{animation:fill ${String(STILL_MS)}ms linear forwards}
-svg.done{display:none}
-@keyframes fill{to{stroke-dashoffset:0}}`;
-
-function ringSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 34 34");
-  for (const k of ["track", "fill"]) {
-    const c = document.createElementNS(ns, "circle");
-    for (const [a, v] of [
-      ["class", k],
-      ["cx", "17"],
-      ["cy", "17"],
-      ["r", "14"],
-    ])
-      c.setAttribute(a ?? "", v ?? "");
-    svg.append(c);
-  }
-  return svg;
-}
+.cover{position:fixed;inset:0;z-index:2147483644;background:rgb(96 84 18);cursor:default;opacity:0;pointer-events:none}
+.cover.blocks{pointer-events:auto}`;
 
 /** The cover, until `signal` aborts (the extension's gone); returns its removal. */
 export function shield(signal: AbortSignal): () => void {
@@ -58,34 +41,29 @@ export function shield(signal: AbortSignal): () => void {
   style.textContent = CSS;
   const cover = document.createElement("div");
   cover.className = "cover";
-  const ring = ringSvg();
-  root.append(style, cover, ring);
+  root.append(style, cover);
   document.documentElement.append(host);
-  const drift = new Drift();
-  let lift: ReturnType<typeof setTimeout> | undefined;
-  const hide = (): void => {
-    cover.classList.remove("lifted");
-    ring.classList.remove("go", "done");
-    void ring.getBoundingClientRect(); // (so the fill starts over)
-    ring.classList.add("go");
-    clearTimeout(lift);
-    lift = setTimeout(() => {
-      cover.classList.add("lifted");
-      ring.classList.add("done");
-    }, STILL_MS);
+  const agitation = new Agitation();
+  let last: { x: number; y: number } | null = null;
+  let frame = 0;
+  const draw = (): void => {
+    const a = agitation.now(performance.now());
+    cover.style.opacity = String(a);
+    cover.classList.toggle("blocks", a >= CLICKABLE);
+    frame = a > 0.002 ? requestAnimationFrame(draw) : 0; // (until it's gone)
   };
   addEventListener(
     "pointermove",
     (e) => {
-      ring.style.setProperty("--x", `${String(e.clientX)}px`);
-      ring.style.setProperty("--y", `${String(e.clientY)}px`);
-      if (drift.moved(e.clientX, e.clientY)) hide();
+      const px = last ? Math.hypot(e.clientX - last.x, e.clientY - last.y) : 0;
+      last = { x: e.clientX, y: e.clientY };
+      agitation.move(px, performance.now());
+      if (!frame) frame = requestAnimationFrame(draw);
     },
     { capture: true, passive: true, signal },
   );
-  hide();
   return () => {
-    clearTimeout(lift);
+    cancelAnimationFrame(frame);
     host.remove();
   };
 }
