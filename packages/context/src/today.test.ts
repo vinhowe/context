@@ -32,7 +32,7 @@ describe("today's time on an app", () => {
     ]);
   });
 
-  it("gets worse with the day's time: none for five minutes, the worst from an hour", () => {
-    expect([4, 5, 32.5, 60, 90].map((m) => gone(m * 60_000))).toEqual([0, 0, 0.5, 1, 1]);
+  it("gets worse with the day's time: none for a minute, the worst from 20", () => {
+    expect([0.5, 1, 10.5, 20, 90].map((m) => gone(m * 60_000))).toEqual([0, 0, 0.5, 1, 1]);
   });
 });
