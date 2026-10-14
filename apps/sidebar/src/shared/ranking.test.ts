@@ -52,6 +52,15 @@ const SAID: [string, Ev[]][] = [
     [...list("a", "b", "c"), sitting("a>b", "b>c"), fact("cross", { entry: "a", on: true })],
   ],
   [
+    "done or let go: out of the list and the asking",
+    [
+      ...list("a", "b", "c", "d"),
+      sitting("a>b", "b>c"),
+      fact("resolve", { entry: "a", outcome: "done" }),
+      fact("resolve", { entry: "d", outcome: "let_go" }),
+    ],
+  ],
+  [
     "a pick that names nothing in items is passed over",
     [...list("a", "b"), fact("compare", { thread: "L", items: ["a", "b"], picks: [0, 1, 5, 0, 1] })],
   ],
@@ -140,6 +149,22 @@ describe("a sitting still going, its choices not yet a fact", () => {
   it("counts them in what it asks next, rather than the same two pairs by turns", () => {
     expect(asked(false)).toBe(2);
     expect(asked(true)).toBeGreaterThanOrEqual(8);
+  });
+
+  it("never asks a pair twice in it, until every pair has been", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const m = new Model();
+    for (const f of list(...ids)) m.apply(f);
+    const going = { items: ids, picks: [] as number[] };
+    const seen: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      const [a, b] = (nextPair(m, "L", undefined, going) ?? []).map((e) => e.id).sort();
+      if (a === undefined || b === undefined) break;
+      seen.push(`${a}${b}`);
+      going.picks.push(ids.indexOf(a), ids.indexOf(b));
+    }
+    expect(new Set(seen.slice(0, 10)).size).toBe(10);
+    expect(seen).toHaveLength(11);
   });
 
   it("counts them in the order, and leaves the log's scores as they were", () => {

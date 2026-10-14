@@ -92,9 +92,10 @@ export const RANK_APPLY: { compare: (m: Model, ev: Envelope<"compare">) => void 
   },
 };
 
-/** What a thread's comparing is about: its entries still in it, not crossed off, not threads. */
+/** What a thread's comparing is about: its entries still in it, not crossed off, not done or let
+ *  go, not threads. */
 const comparable = (m: Model, thread: Id): Entry[] =>
-  m.members(thread).filter((e) => !e.crossed && e.members.size === 0);
+  m.members(thread).filter((e) => !e.crossed && e.state !== "resolved" && e.members.size === 0);
 
 const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -113,8 +114,20 @@ function quality(a: Score, b: Score): number {
   return Math.sqrt((2 * BETA * BETA) / c2) * Math.exp(-((a.mu - b.mu) ** 2) / (2 * c2));
 }
 
-const sameAs = (pair: readonly [Id, Id] | undefined, a: Id, b: Id): boolean =>
-  !!pair && ((pair[0] === a && pair[1] === b) || (pair[0] === b && pair[1] === a));
+const key = (a: Id, b: Id): string => (a < b ? `${a} ${b}` : `${b} ${a}`);
+
+/** The pairs not to ask again: the sitting's so far, and the one just asked. */
+function askedIn(going: Sitting | undefined, last: readonly [Id, Id] | undefined): Set<string> {
+  const out = new Set<string>();
+  const { items = [], picks = [] } = going ?? {};
+  for (let i = 0; i + 1 < picks.length; i += 2) {
+    const a = items[picks[i] ?? -1];
+    const b = items[picks[i + 1] ?? -1];
+    if (a !== undefined && b !== undefined) out.add(key(a, b));
+  }
+  if (last) out.add(key(...last));
+  return out;
+}
 
 /** Of those that could still be in the top few (their mean plus twice their spread reaching the
  *  few's least, less twice theirs). */
@@ -129,15 +142,15 @@ type Ranked = { entry: Entry; score: Score }[];
 /** How much an answer between these two would teach: a close choice, between ones it's unsure of. */
 const teaches = (a: Score, b: Score): number => quality(a, b) * (a.sigma ** 2 + b.sigma ** 2);
 
-/** Of the pairs among `pool` (positions in `all`), the one that teaches most, not `last`. */
-function bestPair(all: Ranked, pool: number[], last?: readonly [Id, Id]): [Entry, Entry] | undefined {
+/** Of the pairs among `pool` (positions in `all`), the one that teaches most, not one `asked`. */
+function bestPair(all: Ranked, pool: number[], asked: Set<string>): [Entry, Entry] | undefined {
   let best: [Entry, Entry] | undefined;
   let most = -1;
   for (const [n, i] of pool.entries())
     for (const j of pool.slice(n + 1)) {
       const a = all[i];
       const b = all[j];
-      if (!a || !b || (all.length > 2 && sameAs(last, a.entry.id, b.entry.id))) continue;
+      if (!a || !b || asked.has(key(a.entry.id, b.entry.id))) continue;
       const t = teaches(a.score, b.score);
       if (t > most) [most, best] = [t, [a.entry, b.entry]];
     }
@@ -145,12 +158,21 @@ function bestPair(all: Ranked, pool: number[], last?: readonly [Id, Id]): [Entry
 }
 
 /** What to ask next: of the pairs among those that could still be in the top few, the one whose
- *  answer would teach the most (not the pair just asked, unless it's the only one), counting the
- *  choices of a sitting still going (else it asks the same few again until it's written). None:
- *  fewer than two to compare. */
+ *  answer would teach the most, counting the choices of a sitting still going (else it asks the
+ *  same few again until it's written). Never a pair the sitting has asked, nor the one just asked:
+ *  past the top few's, the rest of the list's; all asked, any but the last; with only one, it.
+ *  None: fewer than two to compare. */
 export function nextPair(m: Model, thread: Id, last?: readonly [Id, Id], going?: Sitting): [Entry, Entry] | undefined {
   const all = ranked(m, thread, going);
   if (all.length < 2) return undefined;
   const could = couldTop(all);
-  return bestPair(all, could.length >= 2 ? could : all.map((_, i) => i), last);
+  const every = all.map((_, i) => i);
+  const asked = askedIn(going, last);
+  const notLast = last ? new Set([key(...last)]) : new Set<string>();
+  return (
+    (could.length >= 2 ? bestPair(all, could, asked) : undefined) ??
+    bestPair(all, every, asked) ??
+    bestPair(all, every, notLast) ??
+    bestPair(all, every, new Set())
+  );
 }

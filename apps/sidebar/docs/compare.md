@@ -11,10 +11,12 @@ scrolling: an activity, which is why it should stay interesting as the list grow
 score worked out from every choice, the best first; nothing has to be settled about the whole list.
 
 - **Scores are a thread's.** The same entry ranks for one list's purpose, not for all.
-- **What's compared:** the thread's entries, not crossed off, not threads themselves.
+- **What's compared:** the thread's entries, not crossed off, not done or let go, not threads
+  themselves.
 - **What's asked next:** among the entries that could still be in the top three, the pair whose
   answer would teach the most: a close choice between ones it's unsure of (TrueSkill's match
-  quality, times how unsure both are). Not the pair just asked. A new entry is unsure, so it's
+  quality, times how unsure both are). Never a pair the sitting has asked already (past the top
+  three's, the rest of the list's), until every pair has been. A new entry is unsure, so it's
   asked about early, until it's clear whether it's near the top. The sitting's choices so far count,
   though they aren't written yet (`nextPair`'s `going`): without them it asked the same two pairs
   by turns until the sitting was written.

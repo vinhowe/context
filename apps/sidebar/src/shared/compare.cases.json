@@ -678,7 +678,7 @@
     "next": ["b", "c"]
   },
   {
-    "name": "a pick that names nothing in items is passed over",
+    "name": "done or let go: out of the list and the asking",
     "facts": [
       {
         "id": "c0052",
@@ -742,9 +742,165 @@
       },
       {
         "id": "c0057",
-        "type": "compare",
+        "type": "create",
         "v": 1,
         "at": "2026-10-14T12:00:57.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0058",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:58.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0059",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:59.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "d",
+          "text": "d"
+        }
+      },
+      {
+        "id": "c0060",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "d",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0061",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:01.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b", "c"],
+          "picks": [0, 1, 1, 2]
+        }
+      },
+      {
+        "id": "c0062",
+        "type": "resolve",
+        "v": 1,
+        "at": "2026-10-14T12:00:02.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "outcome": "done"
+        }
+      },
+      {
+        "id": "c0063",
+        "type": "resolve",
+        "v": 1,
+        "at": "2026-10-14T12:00:03.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "d",
+          "outcome": "let_go"
+        }
+      }
+    ],
+    "scores": {
+      "b": [25.039021, 6.298545],
+      "c": [19.305723, 6.905376]
+    },
+    "ranked": ["b", "c"],
+    "next": ["b", "c"]
+  },
+  {
+    "name": "a pick that names nothing in items is passed over",
+    "facts": [
+      {
+        "id": "c0064",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:04.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0065",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:05.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0066",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:06.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0067",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:07.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0068",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:08.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0069",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:09.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -765,10 +921,10 @@
     "name": "one in the list: nothing to ask",
     "facts": [
       {
-        "id": "c0058",
+        "id": "c0070",
         "type": "create",
         "v": 1,
-        "at": "2026-10-14T12:00:58.000Z",
+        "at": "2026-10-14T12:00:10.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -777,10 +933,10 @@
         }
       },
       {
-        "id": "c0059",
+        "id": "c0071",
         "type": "create",
         "v": 1,
-        "at": "2026-10-14T12:00:59.000Z",
+        "at": "2026-10-14T12:00:11.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -789,10 +945,10 @@
         }
       },
       {
-        "id": "c0060",
+        "id": "c0072",
         "type": "file",
         "v": 1,
-        "at": "2026-10-14T12:00:00.000Z",
+        "at": "2026-10-14T12:00:12.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
