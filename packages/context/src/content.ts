@@ -15,7 +15,7 @@ const ASK_MS = 15_000;
 const INPUT = ["scroll", "wheel", "keydown", "pointermove", "pointerdown", "touchstart"];
 const TICK_MS = 5000;
 /** What moves the feed along: where the stutters come (stutter.ts). */
-const SCROLLING = ["wheel", "scroll", "keydown", "touchmove"];
+const SCROLLING = ["wheel", "keydown", "touchmove"];
 
 const seen = (): boolean => document.visibilityState === "visible" && document.hasFocus();
 const playing = (): boolean =>
@@ -95,10 +95,21 @@ function watch(app: string): void {
   addEventListener("pagehide", away, on);
   const pill = showToday(app, looker, link);
   const stutters = new Stutters();
+  // Not passive: Chrome then waits for this before it scrolls, so a freeze stops the scroll too.
   const scrolled = (e: Event): void => {
-    if (seen() && !writing(e)) freeze(stutters.due(Date.now(), pill.gone()));
+    if (!seen() || writing(e)) return;
+    const now = performance.now();
+    if (stutters.swallowed(e.timeStamp)) {
+      e.preventDefault();
+      return;
+    }
+    const ms = stutters.due(now, pill.gone());
+    if (ms) {
+      freeze(ms);
+      e.preventDefault();
+    }
   };
-  for (const ev of SCROLLING) addEventListener(ev, scrolled, on);
+  for (const ev of SCROLLING) addEventListener(ev, scrolled, { ...on, passive: false });
 }
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this

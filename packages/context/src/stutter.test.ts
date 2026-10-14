@@ -28,4 +28,11 @@ describe("stutters", () => {
     expect(frozen.length).toBeLessThanOrEqual(6);
     expect(frozen.every((ms) => ms < 300)).toBe(true);
   });
+
+  it("input that came during a freeze is lost", () => {
+    const s = new Stutters(() => 0.5);
+    let at = 0;
+    while (!s.due(at, 1)) at += 100;
+    expect([s.swallowed(at + 10), s.swallowed(at + 5000), s.swallowed(at - 10)]).toEqual([true, false, false]);
+  });
 });
