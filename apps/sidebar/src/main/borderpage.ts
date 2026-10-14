@@ -5,10 +5,10 @@
 // its top windows in a card above the bubble; clicking an earlier one goes back to it, and
 // right-clicking one names it. When a task stops being current, its card rises from its bubble
 // for a few seconds: how long it counted, its top windows, and (unnamed) how to name it. Between
-// them, the tasks Claude waits on you in (shared/waits.ts), ringed in their color with how long
-// it's waited: each bounces three times when Claude finishes and again every few minutes, or
-// without stopping while Claude is stuck on an answer; clicking one goes to it (the current one,
-// waited on, says so too). Plain HTML, nothing loaded.
+// them, the tasks Claude waits on you in (shared/waits.ts): pills like the rest, bouncing until
+// you go, with how long it's waited (and Lucide's message-circle-question when Claude asks you
+// something); clicking one goes to it (the current one, waited on, bounces too). Plain HTML,
+// nothing loaded.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
 export const BORDER_PAGE = `<!doctype html><meta charset="utf-8"><style>
@@ -28,13 +28,9 @@ box-shadow:0 0 0 1px rgb(0 0 0/.15),0 0 16px var(--c),0 2px 10px rgb(0 0 0/.35)}
 .t.empty{background:rgb(39 39 42/.82);color:rgb(212 212 216);border:1px dashed rgb(255 255 255/.45);cursor:pointer;
 transition:background .12s,border-color .12s}.t.empty:hover{background:rgb(52 52 56/.95);border-color:rgb(255 255 255/.7)}
 .t.empty svg{flex:none;width:12px;height:12px;margin-right:-1px}
-.t.past.wait{max-width:300px;background:rgb(24 24 27/.94);border:1.5px solid var(--c);font-weight:650;cursor:pointer;
-box-shadow:0 0 0 1px rgb(0 0 0/.2),0 0 14px var(--c),0 2px 10px rgb(0 0 0/.35)}.t.past.wait:hover{background:rgb(39 39 42/.96)}
-.t.now.wait{cursor:pointer}
-.t b{flex:none;font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}.t svg.q{flex:none;width:12px;height:12px}
-@keyframes hop{0%,100%{transform:translateY(0)}28%{transform:translateY(-12px)}52%{transform:translateY(0)}68%{transform:translateY(-4px)}84%{transform:translateY(0)}}
-@keyframes hopping{0%,35%,100%{transform:translateY(0)}10%{transform:translateY(-12px)}18%{transform:translateY(0)}24%{transform:translateY(-4px)}}
-.t.hop{animation:hop .75s cubic-bezier(.3,.7,.4,1) 3}.t.ask{animation:hopping 2.2s cubic-bezier(.3,.7,.4,1) infinite}
+.t.wait b{flex:none;font-weight:500;color:rgb(244 244 245/.5);font-variant-numeric:tabular-nums}.t.now.wait b{color:rgb(255 255 255/.75)}
+.t.wait{cursor:pointer;animation:hop 2.2s cubic-bezier(.3,.7,.4,1) infinite}.t svg.q{flex:none;width:12px;height:12px}
+@keyframes hop{0%,35%,100%{transform:translateY(0)}10%{transform:translateY(-12px)}18%{transform:translateY(0)}24%{transform:translateY(-4px)}}
 ${REPLAY_CSS}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
@@ -61,20 +57,13 @@ summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMAR
 function hover(el,t,replay){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
 card(el,"",[...windowLines(p),...(!replay||p.near.length?[]:["No shots of this one to replay"])]);if(replay)rpPlay(p.near,t.color)})}
-/** What each bubble waited on was last bounced for: its wait's start, and the few minutes since. */
-const hopped=new Map();const AGAIN_MS=300000;
 // Lucide's message-circle-question: Claude asks you something.
 const ASKS='<svg class="q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 const waited=(w)=>{const m=Math.floor((Date.now()-w.since)/60000);return m<1?"now":m<60?m+"m":Math.floor(m/60)+"h"};
-/** A bubble waited on: how long, and a bounce when it's new or a few more minutes have gone. */
-function waits(el,t){const w=t.waiting;el.classList.add("wait");
+/** A bubble waited on: it bounces, and says how long (and if Claude asks you something). */
+function waits(el,w){el.classList.add("wait");el.style.animationDelay=-(Date.now()%2200)+"ms"; // (the row's drawn again: in step)
 if(w.for==="answer")el.insertAdjacentHTML("beforeend",ASKS);
-const b=document.createElement("b");b.textContent=waited(w);el.append(b);
-if(w.for==="answer")el.classList.add("ask");else hopIfDue(el,t)}
-/** Three bounces, when it's newly waited on and every few minutes after. */
-function hopIfDue(el,t){const n=Math.floor((Date.now()-t.waiting.since)/AGAIN_MS),was=hopped.get(t.id);
-if(was&&was.since===t.waiting.since&&was.n===n)return;hopped.set(t.id,{since:t.waiting.since,n});
-el.classList.add("hop");el.onanimationend=()=>el.classList.remove("hop")}
+const b=document.createElement("b");b.textContent=waited(w);el.append(b)}
 const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;
 const dot=document.createElement("i");const label=document.createElement("span");label.textContent=t.label;el.append(dot,label);
@@ -82,7 +71,7 @@ if(t.color)el.style.setProperty("--c",t.color);
 // The current task's card says its windows, but doesn't replay it: you're in it.
 if(t.spans){el.onmouseenter=()=>hover(el,t,kind!=="now");el.onmouseleave=hide}
 if(kind==="past"||t.waiting)el.onclick=()=>{hide();border.pick(t.id)};
-if(t.waiting)waits(el,t);
+if(t.waiting)waits(el,t.waiting);
 // No task: a click opens the picker, as F16 does (Lucide's plus says it can).
 if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()};
 // (The window lets the mouse through but over a bubble: this one has no replay to start that.)
@@ -100,8 +89,7 @@ for(const t of s.waiting)row.append(bubble(t,"past"));
 row.append(s.current?bubble(s.current,"now"):bubble({label:"No task"},"empty"));
 const now=s.current?s.current.id:null;const left=was&&was!==now?s.recent.find((t)=>t.id===was):null;was=now;
 const el=left&&row.querySelector('[data-id="'+left.id+'"]');if(el)summary(el,left)});
-// How long each has waited, said again (and a bounce, every few minutes) while it waits.
+// How long each has waited, said again while it waits.
 setInterval(()=>{if(!shown)return;for(const t of[...shown.waiting,shown.current]){if(!t||!t.waiting)continue;
-const el=$("row").querySelector('[data-id="'+t.id+'"]');const b=el&&el.querySelector("b");if(!b)continue;
-b.textContent=waited(t.waiting);if(t.waiting.for==="reply"&&!el.classList.contains("hop"))hopIfDue(el,t)}},30000);
+const b=$("row").querySelector('[data-id="'+t.id+'"] b');if(b)b.textContent=waited(t.waiting)}},30000);
 </script>`;

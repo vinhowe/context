@@ -168,9 +168,9 @@ The original brief asked for:
   {session, thread, for: reply | answer | null}`, the latest per session standing. A message in
   the session answers it; going to its thread (a visit, or a switch to one of its tasks) ends it,
   and half a day lapses it. Its thread's latest task moves next to the current one in the bubbles,
-  ringed in its color with how long it's waited, and bounces three times, again every 5 minutes;
-  stuck on an answer, it bounces until you go (Lucide's message-circle-question says so). Waited
-  on itself, the current bubble bounces in place. Clicking one goes to it, and the pedals' picker
+  a pill like the rest that bounces until you go, with how long it's waited, muted ("4m"), and
+  Lucide's message-circle-question when Claude asks you something (the user's word: the bounce is
+  the emphasis, nothing more). Waited on itself, the current bubble bounces in place. Clicking one goes to it, and the pedals' picker
   lists the waiting first (chosen, so F16 then Enter goes there), "Claude waiting 4m" or "Claude
   asks you". It counts no time and moves no task by itself.
 - **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
