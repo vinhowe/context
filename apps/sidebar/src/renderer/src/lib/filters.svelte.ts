@@ -106,15 +106,29 @@ export function appliedAt(place: Id | null): Applied | undefined {
   return k && f && !("error" in f) ? { ...k, place, filter: f } : undefined;
 }
 
+/** As it's typed (the / bar, FilterBar.svelte): the place's filter, live, without remembering it
+ *  among the filters used; a line that doesn't read yet ("#>") leaves what shows. */
+export function previewFilter(place: Id | null, deep: boolean, typed: string): void {
+  const line = typed.trim();
+  const f = line ? parseFilter(line) : undefined;
+  if (!(f && "error" in f)) setFilter(place, line, deep, false);
+}
+
+/** The bar's ×: no filter here. */
+export function clearFilter(place: Id | null): void {
+  used("filter.clear", "×");
+  setFilter(place, "", true, false);
+}
+
 /** Set a place's filter ("" clears it). A filter used is remembered for the / line. */
-export function setFilter(place: Id | null, line: string, deep: boolean): void {
+export function setFilter(place: Id | null, line: string, deep: boolean, keep = true): void {
   const kept = line ? { line, deep } : undefined;
   if (!place) filters.today = kept;
   else {
     const rest = Object.entries(filters.threads).filter(([id]) => id !== place);
     filters.threads = Object.fromEntries(kept ? [...rest, [place, kept]] : rest);
   }
-  filters.past = remember(filters.past, line);
+  if (keep) filters.past = remember(filters.past, line);
   save();
 }
 

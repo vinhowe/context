@@ -26,7 +26,7 @@ S("3 on that row: its stance, so it leaves #<=2 everywhere", row("bridge entry")
 S("u", k("u"));
 S("g/: the line on the same filter, only this thread's own", k("g", "/"));
 S("↵: g/#<=2, only Blog renamed's own (bridge entry is a 5 here)", k("Enter"));
-S("clicking the filter: the g/ line", js('document.querySelector("button[title^=Filtered]")?.click()'));
+S("clicking the filter: the g/ line", js("document.querySelector(\"button[title^='Change it']\")?.click()"));
 S("Esc Esc: as it was", k("Escape", "Escape"));
 
 // ---- ' and ": what matters, and pins

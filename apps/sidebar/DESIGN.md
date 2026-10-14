@@ -205,9 +205,9 @@ The original brief asked for:
     with the entry's stance (filters by stance usually look within a thread because you're
     usually in one, not because stance is the thread's). `'` is everything
     emotionally relevant (`#1-5 #pin`), `"` pins only; `g'` is the grouped pins overview.
-    Each thread (and Today) keeps its own filter until you change it, the mode line always
-    says what's filtered, where and how much, and past filters are one history, walked like
-    vim's. Filters are this device's view, not facts, so they stay out of the log.
+    Each thread (and Today) keeps its own filter until you change it. It's typed in a bar at
+    the top of the log and filters as it's typed; while it's on, the bar says what's filtered,
+    where and how much, with × to clear it. Past filters are one history, walked like vim's. Filters are this device's view, not facts, so they stay out of the log.
 - **At Today, as anywhere,** 1–5 set the entry's stance. An entry in no thread at 4 or 5 is
   hot: first in Unsorted.
 - **Only you write stance.** Agents and extensions never do.

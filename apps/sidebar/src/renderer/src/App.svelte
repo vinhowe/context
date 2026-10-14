@@ -14,6 +14,7 @@
   import { showTasks } from "$lib/taskstrip.svelte";
   import { labelTasks } from "$lib/tasklabels.svelte";
   import Composer from "$lib/Composer.svelte";
+  import FilterBar from "$lib/FilterBar.svelte";
   import Header from "$lib/Header.svelte";
   import Help from "$lib/Help.svelte";
   import ModeLine from "$lib/ModeLine.svelte";
@@ -56,6 +57,7 @@
     {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
   <Header />
+  <FilterBar />
   <Outline />
   <Composer />
   <ModeLine />

@@ -138,8 +138,9 @@ function look() {
   };
   const app = document.getElementById("app");
   const active = document.activeElement;
-  // The command line is a one-line editor, not an input: its text, while it has the keyboard.
-  const line = active?.closest("[data-command-line]")?.querySelector(".cm-content")?.textContent;
+  // The : line and the / bar's line are one-line editors, not inputs: the text, while it has the
+  // keyboard.
+  const line = active?.closest("[data-command-line], [data-filter-line]")?.querySelector(".cm-content")?.textContent;
   return {
     scroll: [...document.querySelectorAll("main, .scroll-quiet")].map((el) => Math.round(el.scrollTop)).join(","),
     text: app?.innerText ?? "",

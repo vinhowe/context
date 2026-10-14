@@ -120,11 +120,11 @@ export const AREAS = {
     // name stays with that meaning, and / inside threads is a new name.)
     "filter.open": "g/: the line on this thread's own entries only (at Today, those in no thread)",
     "filter.deep": "/: the line on this thread and everything inside it (at Today, everything)",
-    "filter.edit": "clicking the filter in the mode line to change it",
+    "filter.edit": "clicking the filter in the bar at the top to change it",
     "filter.relevant": "': everything emotionally relevant here and inside, #1-5 #pin (again: none)",
     "filter.pins": '": pins only, here and inside, #pin (again: none)',
     "filter.set": "↵ on the / line",
-    "filter.clear": "↵ on an empty / line",
+    "filter.clear": "↵ on an empty / line, or the bar's ×",
     "filter.invalid": "a / line that isn't a filter",
     "filter.history": "↑ ↓ on the / line",
   },
