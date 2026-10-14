@@ -3,6 +3,8 @@
 // names, since manifest.json (in public/, copied as is) refers to them. They share no code, so each
 // builds to one self-contained file. build.txt says when it was built (background.ts reloads on it).
 import { defineConfig, type Plugin } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "node:path";
 
 const here = (p: string) => resolve(import.meta.dirname, p);
@@ -25,12 +27,23 @@ const ownScope: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [stamp, ownScope],
+  plugins: [svelte(), tailwindcss(), stamp, ownScope],
+  resolve: {
+    alias: {
+      $shared: here("../../apps/sidebar/src/shared"),
+      $lib: here("../../apps/sidebar/src/renderer/src/lib"),
+    },
+  },
   build: {
     outDir: "dist",
     rollupOptions: {
-      input: { background: here("src/background.ts"), content: here("src/content.ts"), watch: here("src/watch.ts") },
-      output: { entryFileNames: "[name].js" },
+      input: {
+        background: here("src/background.ts"),
+        content: here("src/content.ts"),
+        watch: here("src/watch.ts"),
+        panel: here("panel.html"),
+      },
+      output: { entryFileNames: (c) => (c.name === "panel" ? "assets/[name]-[hash].js" : "[name].js") },
     },
   },
 });

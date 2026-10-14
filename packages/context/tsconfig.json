@@ -4,9 +4,14 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["chrome", "node"],
+    "types": ["chrome", "node", "svelte"],
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "$shared/*": ["../../apps/sidebar/src/shared/*"],
+      "$lib/*": ["../../apps/sidebar/src/renderer/src/lib/*"]
+    }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts", "../../apps/sidebar/src/renderer/src/lib/global.d.ts"]
 }

@@ -1,0 +1,8 @@
+/* The sidebar's own stylesheet and theme (apps/sidebar), so the panel looks as the sidebar does;
+   and its stance classes, written out in a file this build wouldn't otherwise read. */
+@import "../../../../apps/sidebar/src/renderer/src/app.css";
+@source "../../../../apps/sidebar/src/renderer/src/lib/stance.ts";
+
+#panel {
+  height: 100%;
+}

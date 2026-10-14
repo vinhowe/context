@@ -2,11 +2,13 @@
 // facts (apps/sidebar/src/shared/looks.ts), over the tailnet. While the hub can't be reached they're
 // kept, in order, and sent with the next; a minute's alarm tries again (the worker sleeps between
 // events, so no timers of its own). It keeps today's too, for the pages' totals (today.ts), and
-// reloads itself when a redeploy lands (fresh.ts). And, for now, it watches a page or two for a
+// reloads itself when a redeploy lands (fresh.ts), and knows where the side panel's open
+// (panelstate.ts). And, for now, it watches a page or two for a
 // change (watching.ts).
 import { newId } from "../../../apps/sidebar/src/shared/ids";
 import type { Draft, Ev } from "../../../apps/sidebar/src/shared/events";
 import { intoOpenTabs, reloadIfRebuilt } from "./fresh";
+import { panelAsked } from "./panelstate";
 import type { Said } from "./looking";
 import { totalOf, withLook, type Today } from "./today";
 import { onWatched, RELOAD_MINUTES, reloadWatched } from "./watching";
@@ -95,7 +97,8 @@ function sendAll(drafts: Draft[]): void {
   for (const d of drafts) void send(stamped(d));
 }
 
-chrome.runtime.onMessage.addListener((msg: unknown, _sender, respond) => {
+chrome.runtime.onMessage.addListener((msg: unknown, sender, respond) => {
+  if (panelAsked(msg, sender, respond)) return true; // answered later
   void onWatched(msg, sendAll);
   const look = lookOf(msg);
   if (look) {

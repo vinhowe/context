@@ -2,13 +2,15 @@
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
 // today's time on the app shows over the page, fried (overlay.ts), scrolling stutters: the screen
-// lurches and snaps back (lurch.ts), and the page is hidden while the pointer moves (shield.ts).
+// lurches and snaps back (lurch.ts), the page is hidden while the pointer moves (shield.ts), and
+// it's all covered until Context's side panel is open (gate.ts).
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:
 // it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
+import { gate } from "./gate";
 import { shield } from "./shield";
 import { lurch, Lurches } from "./lurch";
 
@@ -106,6 +108,13 @@ function watch(app: string): void {
   addEventListener("pagehide", away, on);
   showToday(app, looker, link);
   link.whenStopped(shield(link.listening.signal));
+  const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
+  link.whenStopped(g.remove);
+  link.every(1000, () => {
+    void link.tell({ type: "panel?" }).then((open) => {
+      g.show(open === false);
+    });
+  });
   const lurches = new Lurches();
   const scrolled = (down: boolean) => (e: Event) => {
     if (!seen() || writing(e)) return;
