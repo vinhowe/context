@@ -1,4 +1,5 @@
-// The page hidden while the pointer moves (the user's word): a solid cover whose opacity is how much
+// The page hidden while the pointer moves (the user's word): a cover, over the fried page and its
+// colors (overlay.ts), plain black, or white in a light system theme, whose opacity is how much
 // the pointer's been moving lately. Each bit of motion adds to it and it fades on its own, so a
 // nudge is a faint veil, a sweep across the screen covers the page, and held still it melts away
 // over about 2 seconds rather than snapping (you aim half blind, and can be wrong about where you
@@ -30,7 +31,8 @@ export class Agitation {
 }
 
 const CSS = `:host{all:initial}
-.cover{position:fixed;inset:0;z-index:2147483644;background:rgb(96 84 18);cursor:default;opacity:0;pointer-events:none}
+.cover{position:fixed;inset:0;z-index:2147483646;background:#fff;cursor:default;opacity:0;pointer-events:none}
+@media (prefers-color-scheme:dark){.cover{background:#000}}
 .cover.blocks{pointer-events:auto}`;
 
 /** The cover, until `signal` aborts (the extension's gone); returns its removal. */

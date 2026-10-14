@@ -1,17 +1,19 @@
 // The day's time on the app, over the page, and the page made unpleasant on purpose, all of it at
-// once, from the first second (the user: gross, fried, no slow boil): the whole page filtered to
-// blown-out contrast and color (on the root, where a filter leaves fixed sidebars where they are),
-// then piss-yellow and burnt orange blended over it, and a bile-colored pill at the bottom, "23m on
-// X today". The layers are in a shadow root of their own so the site's styles can't reach them (nor
-// they the site's), never in the way of a click; in fullscreen it all steps aside.
+// once, from the first second (the user: gross, fried, no slow boil): piss-yellow and burnt orange
+// blended over the page, and the lot filtered to blown-out contrast and color (a layer over them
+// that filters what's behind, so what's above it, the cover (shield.ts) and the pill, stay their own
+// colors), and a bile-colored pill at the bottom, "23m on X today". The layers are in a shadow root
+// of their own so the site's styles can't reach them (nor they the site's), never in the way of a
+// click; in fullscreen it all steps aside.
 
 /** The whole page, fried: contrast and color pushed past sense, and dimmed (it glared). */
 const FRY = "contrast(1.9) saturate(3.4) brightness(0.6)";
 
 const CSS = `:host{all:initial}
 .layer{position:fixed;inset:0;pointer-events:none}
-.piss{z-index:2147483645;mix-blend-mode:multiply;background:rgb(255 214 40);opacity:.8}
-.burn{z-index:2147483646;mix-blend-mode:overlay;background:rgb(255 96 0);opacity:.55}
+.piss{z-index:2147483643;mix-blend-mode:multiply;background:rgb(255 214 40);opacity:.8}
+.burn{z-index:2147483644;mix-blend-mode:overlay;background:rgb(255 96 0);opacity:.55}
+.fry{z-index:2147483645;backdrop-filter:${FRY}}
 .pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) scale(1.6);transform-origin:50% 100%;
 z-index:2147483647;pointer-events:none;padding:7px 16px;border-radius:999px;
 background:rgb(173 178 52);color:rgb(58 44 12);border:2px solid rgb(104 86 26);
@@ -34,7 +36,7 @@ export function overlay(app: string): { say: (ms: number) => void; remove: () =>
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = CSS;
-  const layers = ["piss", "burn"].map((k) => {
+  const layers = ["fry", "piss", "burn"].map((k) => {
     const el = document.createElement("div");
     el.className = `layer ${k}`;
     return el;
@@ -43,17 +45,14 @@ export function overlay(app: string): { say: (ms: number) => void; remove: () =>
   pill.className = "pill";
   root.append(style, ...layers, pill);
   document.documentElement.append(host);
-  const page = document.documentElement.style;
   return {
     say: (ms) => {
       const away = document.fullscreenElement !== null;
       host.hidden = away;
-      page.filter = away ? "" : FRY;
       pill.textContent = `${spent(ms)} on ${app} today`;
     },
     remove: () => {
       host.remove();
-      page.filter = "";
     },
   };
 }
