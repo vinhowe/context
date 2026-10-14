@@ -28,8 +28,14 @@ class Link {
   private readonly timers: ReturnType<typeof setInterval>[] = [];
   private readonly onStop: (() => void)[] = [];
 
+  /** `fn` every so often, while the extension's there (gone, this page's copy stops at once). */
   every(ms: number, fn: () => void): void {
-    this.timers.push(setInterval(fn, ms));
+    this.timers.push(
+      setInterval(() => {
+        if (extensionId() === undefined) this.stop();
+        else fn();
+      }, ms),
+    );
   }
 
   whenStopped(fn: () => void): void {
