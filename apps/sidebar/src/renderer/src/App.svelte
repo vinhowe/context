@@ -4,10 +4,7 @@
   // out and connects the window to main.
   import { onMount } from "svelte";
   import { onKeydown } from "$lib/bindings";
-  import { cancelFinder, cyclePicker, pickerFor } from "$lib/pickers";
   import { connect } from "$lib/signals";
-  import { store } from "$lib/store.svelte";
-  import { track } from "$lib/track";
   import { ui } from "$lib/ui.svelte";
   import { followFocus, view } from "$lib/view.svelte";
   import { sawThread } from "$lib/viewed.svelte";
@@ -16,10 +13,9 @@
   import Composer from "$lib/Composer.svelte";
   import FilterBar from "$lib/FilterBar.svelte";
   import Header from "$lib/Header.svelte";
-  import Help from "$lib/Help.svelte";
   import ModeLine from "$lib/ModeLine.svelte";
   import Outline from "$lib/Outline.svelte";
-  import Switcher from "$lib/Switcher.svelte";
+  import Overlays from "$lib/Overlays.svelte";
 
   followFocus();
   onMount(connect);
@@ -37,14 +33,6 @@
   $effect.pre(() => {
     if (view.id) sawThread(view.id);
   });
-
-  const picker = $derived.by(() => {
-    track(store.rev);
-    const o = ui.overlay;
-    if (o?.kind === "cycle") return cyclePicker();
-    return o?.kind === "switcher" ? pickerFor(o) : null;
-  });
-  const cycleIndex = $derived(ui.overlay?.kind === "cycle" ? ui.overlay.index : undefined);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -63,20 +51,5 @@
   <ModeLine />
 
   <!-- overlays sit over the log -->
-  {#if picker}
-    <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col">
-      <Switcher
-        {picker}
-        cycle={cycleIndex}
-        currentId={view.current?.id}
-        now={ui.now}
-        tags={view.dayTags}
-        onclose={cancelFinder}
-      />
-    </div>
-  {:else if ui.overlay?.kind === "help"}
-    <div class="absolute inset-x-1.5 top-9 bottom-7 z-10">
-      <Help />
-    </div>
-  {/if}
+  <Overlays />
 </div>

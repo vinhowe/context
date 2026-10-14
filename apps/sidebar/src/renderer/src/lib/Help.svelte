@@ -1,10 +1,11 @@
 <script lang="ts">
   // ? : every key, by group, with a search box that has the keyboard: type to keep only the rows
   // whose keys, words or group match (every word typed, fuzzily as the / filter does, or =word
-  // exactly; case aside). Esc closes; so does ? while the box is empty, so ? ? still toggles.
+  // exactly; case aside). Esc closes; so does ? while the box is empty, so ? ? still toggles. In a
+  // pane of Context's side panel, only the keys that work there.
   import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
-  import { closeOverlay } from "./ui.svelte";
+  import { closeOverlay, ui } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
 
@@ -130,13 +131,26 @@
     ],
   ];
 
+  /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
+   *  keys that would take the pane somewhere else. */
+  const NOT_IN_A_PANE = new Set(["Anywhere", "Today", "Window"]);
+  const GOES_ELSEWHERE = new Set(["Space", "⌃6", "-", "_", "T", "t", ":e name", "gp", "gd", "g'", "gt"]);
+  const here = ui.bare
+    ? groups
+        .filter(([name]) => !NOT_IN_A_PANE.has(name))
+        .map(([name, rows]): (typeof groups)[number] => [
+          name,
+          rows.filter(([keys]) => !GOES_ELSEWHERE.has(keys[0] ?? "")),
+        ])
+    : groups;
+
   let query = $state("");
   let input = $state<HTMLInputElement>();
   let searched = false;
 
   const words = $derived(readWords(query.split(/\s+/)));
   const shown = $derived(
-    groups
+    here
       .map(([name, rows]): (typeof groups)[number] => [
         name,
         rows.filter(([keys, what]) => hasWords(words, `${name} ${keys.join(" ")} ${what}`.toLowerCase())),
