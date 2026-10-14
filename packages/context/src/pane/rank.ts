@@ -65,6 +65,11 @@ function answer(msg: Record<string, unknown>): unknown {
   return true;
 }
 
+/** Once the log is in: a feed can ask the moment the panel opens, before it is. */
+async function loaded(): Promise<void> {
+  for (let i = 0; i < 100 && !store.ready; i++) await new Promise((r) => setTimeout(r, 100));
+}
+
 /** In the Reading pane: answers this window's feeds, and writes what's gathered if the panel goes. */
 export async function rankFor(hold: string): Promise<void> {
   if (hold !== "reading") return;
@@ -73,8 +78,10 @@ export async function rankFor(hold: string): Promise<void> {
     if (!isRecord(msg) || msg.windowId !== w || !["pair?", "pick", "sitting over"].includes(String(msg.type))) {
       return false;
     }
-    respond(answer(msg));
-    return false;
+    void loaded().then(() => {
+      respond(answer(msg));
+    });
+    return true; // answered once the log's in
   });
   addEventListener("pagehide", () => void write());
 }

@@ -118,10 +118,17 @@ class OffRamp {
     });
   }
 
+  /** When it last asked, with nothing to show: it asks again every couple of seconds. */
+  private asked = 0;
+  private asking = false;
+
   /** The next pair from the panel (after `last`, so it isn't asked again at once). */
   private async ask(): Promise<void> {
     const last = this.pair ? [this.pair.a.id, this.pair.b.id] : undefined;
+    this.asked = Date.now();
+    this.asking = true;
     this.pair = pairOf(await this.tell({ type: "pair?", last }));
+    this.asking = false;
     this.draw();
   }
 
@@ -135,7 +142,7 @@ class OffRamp {
 
   private draw(): void {
     const p = this.pair;
-    this.ui.ask.textContent = p ? `Which would you rather read? From ${p.list}` : "Nothing in the list to compare yet";
+    this.ui.ask.textContent = p ? `Which would you rather read? From ${p.list}` : "Loading the list…";
     this.ui.cards.replaceChildren(
       ...(p
         ? [
@@ -180,6 +187,7 @@ class OffRamp {
       } else if (!this.open && !this.through) this.show();
     }
     if (!this.open) return;
+    if (!this.pair && !this.asking && Date.now() - this.asked > 2000) void this.ask();
     const left = WAIT_MS - (Date.now() - this.since);
     this.ui.go.disabled = left > 0;
     this.ui.go.textContent =
