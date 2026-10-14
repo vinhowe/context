@@ -14,14 +14,27 @@
   import ModeLine from "$lib/ModeLine.svelte";
   import Outline from "$lib/Outline.svelte";
   import Overlays from "$lib/Overlays.svelte";
+  import { afterKeys, crossed, takeKeyboard } from "./cross";
   import { place } from "./place.svelte";
 
   const { name, writes }: { name: string; writes: boolean } = $props();
 
   onMount(connect);
+  takeKeyboard();
+
+  /** The pane's keys, but for j and k off its ends (and gg, G after), which go on to its neighbours. */
+  function onkeydown(e: KeyboardEvent): void {
+    if (crossed(e)) {
+      e.preventDefault();
+      return;
+    }
+    const pending = ui.pending;
+    onKeydown(e);
+    afterKeys(e, pending);
+  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window {onkeydown} />
 
 <div
   bind:this={ui.root}
