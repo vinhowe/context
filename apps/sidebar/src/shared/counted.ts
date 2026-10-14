@@ -1,7 +1,8 @@
 // Where attention was counted on a day, moment by moment (docs/the-model.md; W11, W12): seen
 // beats vouched for. While a visit is open (the thread in the sidebar, while it has the keyboard)
-// it has the clock alone; otherwise the current tasks (started, a pedal, the box, a message to
-// Claude) share it (W3). A row's stretches are where its thread was counted (ranOf).
+// it has the clock alone, and so does a look (time on an app, looks.ts; a visit wins over one);
+// otherwise the current tasks (started, a pedal, the box, a message to Claude) share it (W3). A
+// row's stretches are where its thread was counted (ranOf).
 import type { Id } from "./events";
 import type { Model } from "./model";
 import { minuteOf } from "./daytime";
@@ -10,17 +11,19 @@ import type { Stretch } from "./working";
 
 /** A stretch of a day, in minutes of it (an open one, still going), and where attention was
  *  counted then: the threads (a task's name, or the visit's), and how many shared the clock (a task
- *  with no name shares it too, with no thread). */
+ *  with no name shares it too, with no thread); or an app looked at (no thread: an app isn't one). */
 export interface Piece {
   from: number;
   to?: number;
   threads: Id[];
   n: number;
+  app?: string;
 }
 
-/** A task's or a visit's stretch within a day, in minutes of it. */
+/** A task's, a visit's or a look's stretch within a day, in minutes of it. */
 interface Within {
   thread?: Id;
+  app?: string;
   from: number;
   to?: number;
 }
@@ -82,6 +85,15 @@ function seenVisits(m: Model, b: Bounds): Within[] {
     });
 }
 
+/** Looks on a day (time on an app, seen); one still going is open. */
+function seenLooks(m: Model, b: Bounds): Within[] {
+  return m.looks
+    .all()
+    .flatMap((l) =>
+      clipped(undefined, { from: l.from, ...(l.going ? {} : { to: l.to }) }, b).map((w) => ({ ...w, app: l.app })),
+    );
+}
+
 /** Every task's stretches on a day, each with its name (none: not named yet). */
 function taskStretches(m: Model, b: Bounds): Within[] {
   return m.tasks.list().flatMap((t) => m.tasks.stretchesOf(t.id).flatMap((s) => clipped(t.name, s, b)));
@@ -92,18 +104,19 @@ const covers = (s: Within, at: number): boolean => s.from <= at && (s.to === und
 /** Where attention was counted on a day, piece by piece, in order (`over`: the day has ended, W8). */
 export function counted(m: Model, day: string, over = false): Piece[] {
   const b = boundsOf(m, day, over);
-  const seen = seenVisits(m, b);
+  const seen = [...seenVisits(m, b), ...seenLooks(m, b)]; // (a visit first: it wins over a look)
   const tasks = taskStretches(m, b);
   const all = [...seen, ...tasks];
   const cuts = [...new Set(all.flatMap((s) => (s.to === undefined ? [s.from] : [s.from, s.to])))].sort((x, y) => x - y);
   const out: Piece[] = [];
   cuts.forEach((from, i) => {
-    const visit = seen.find((s) => covers(s, from));
-    const on = visit ? [visit] : tasks.filter((s) => covers(s, from));
+    const looking = seen.find((s) => covers(s, from)); // a visit, or a look
+    const on = looking ? [looking] : tasks.filter((s) => covers(s, from));
     if (on.length === 0) return;
     const to = cuts[i + 1]; // (none: only what's still going covers the last cut)
     const threads = on.flatMap((s) => (s.thread === undefined ? [] : [s.thread]));
-    out.push({ from, ...(to === undefined ? {} : { to }), threads, n: on.length });
+    const app = looking?.app;
+    out.push({ from, ...(to === undefined ? {} : { to }), threads, n: on.length, ...(app ? { app } : {}) });
   });
   return out;
 }

@@ -63,6 +63,17 @@ describe("seen beats vouched for (the-model.md)", () => {
     expect(counted(m, DAY).find((p) => p.from === 690)).toEqual({ from: 690, to: 710, threads: ["Mail"], n: 1 });
   });
 
+  it("a look at an app has the clock alone, and never a thread; a visit wins over one", () => {
+    const m = blogStarted();
+    const look = (id: string, from: string, to: string): Draft => ({ type: "look", data: { id, app: "X", from, to } });
+    say(m, [T(9), focus("Mail")], [T(9, 5), yieldFrom("Mail")]);
+    say(m, [T(10, 20), look("L1", T(10, 20), T(10, 20))], [T(10, 23), look("L1", T(10, 20), T(10, 23))]);
+    expect(ranOf(m, DAY, "Blog")).toEqual([{ from: 600, to: 620 }, { from: 623 }]);
+    expect(counted(m, DAY).find((p) => p.from === 620)).toEqual({ from: 620, to: 623, threads: [], n: 1, app: "X" });
+    say(m, [T(10, 40), focus("Mail")], [T(10, 50), yieldFrom("Mail")], [T(10, 50), look("L2", T(10, 45), T(10, 50))]);
+    expect(ranOf(m, DAY, "Mail")).toEqual([{ from: 640, to: 650 }]);
+  });
+
   it("a day over leaves what's still going at the end of its evening (W8)", () => {
     const m = blogStarted();
     expect(ranOf(m, DAY, "Blog", true)).toEqual([{ from: 600, to: 22 * 60 }]);
