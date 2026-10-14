@@ -66,7 +66,7 @@ const waited=(w)=>{const m=Math.floor((Date.now()-w.since)/60000);return m<1?"no
 function waits(el,w,id){el.classList.add("wait");
 // Each to its own beat: a pace of its own (by its id), from when it began waiting, so they don't
 // jump together, and each keeps its step when the row's drawn again.
-let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const pace=1900+(h%7)*100;
+let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const pace=1900+(h%601);
 el.style.animationDuration=pace+"ms";el.style.animationDelay=-((Date.now()-w.since)%pace)+"ms";
 if(w.for==="answer")el.insertAdjacentHTML("beforeend",ASKS);
 const b=document.createElement("b");b.textContent=waited(w);el.append(b)}
