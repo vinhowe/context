@@ -22,11 +22,19 @@
   import TimerOff from "@lucide/svelte/icons/timer-off";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import { toggleOpen } from "./openkeys";
+  import CircleDot from "@lucide/svelte/icons/circle-dot";
+  import { planningOf, toggleOpen } from "./openkeys";
+  import { store } from "./store.svelte";
+  import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
 
   const threadCount = $derived(view.topThreads.length);
   const save = (text: string): void => void saveEdit(text);
+  /** The thread on screen: for planning or kept out (read again at each change to the log). */
+  const planning = $derived.by(() => {
+    track(store.rev);
+    return view.current ? planningOf(view.current) : undefined;
+  });
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -41,11 +49,15 @@
           >{view.head.outcome === "done" ? "finished" : "let go"}</span
         >
       {/if}
-      {#if view.current && view.head.state === "closed"}
+      {#if planning}
+        {@const out = planning === "out"}
         <button
-          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
-          title="Kept out of planning: + puts it back"
-          onclick={() => void toggleOpen()}><CircleDashed class="size-3" />not for planning</button
+          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-[0.625rem] whitespace-nowrap {out
+            ? 'bg-muted text-muted-foreground hover:text-foreground'
+            : 'bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:bg-sky-500/20 dark:text-sky-300'}"
+          title={out ? "Kept out of planning: + puts it back" : "Can be suggested for planning: + keeps it out"}
+          onclick={() => void toggleOpen()}
+          >{#if out}<CircleDashed class="size-3" />not for planning{:else}<CircleDot class="size-3" />for planning{/if}</button
         >
       {/if}
       {#if view.secret}

@@ -14,6 +14,8 @@
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
+  import CircleDot from "@lucide/svelte/icons/circle-dot";
+  import { planningOf } from "./openkeys";
 
   const {
     picker,
@@ -152,8 +154,10 @@
 </script>
 
 {#snippet thread(e: Entry)}
-  {#if e.state === "closed"}<span class="flex shrink-0 text-muted-foreground/60" title="Not for planning"
+  {#if planningOf(e) === "out"}<span class="flex shrink-0 text-muted-foreground/60" title="Not for planning"
       ><CircleDashed class="size-3" /></span
+    >{:else if planningOf(e) === "for"}<span class="flex shrink-0 text-sky-600 dark:text-sky-400" title="For planning"
+      ><CircleDot class="size-3" /></span
     >{/if}
   <span
     class="min-w-0 flex-1 truncate {e.state === 'resolved'

@@ -10,6 +10,13 @@ import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 
+/** Which way a thread stands: "for" planning (it can be suggested), "out" of it (+), or neither
+ *  (finished, a habit, or not a thread). */
+export function planningOf(e: Entry): "for" | "out" | undefined {
+  if (!isThread(e) || e.habit || e.state === "resolved") return undefined;
+  return e.state === "closed" ? "out" : "for";
+}
+
 /** The thread + acts on: the selected row if it's a thread, else the thread you're in. */
 function threadHere(): Entry | undefined {
   const r = outline.selected;
