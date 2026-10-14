@@ -25,4 +25,5 @@ export const LISTLESS = new Set<string>([
   "canvas",
   "take",
   "mute",
+  "wait",
 ]);

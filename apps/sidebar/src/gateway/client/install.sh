@@ -15,7 +15,7 @@ fi
 echo "Downloading the thread hook into $dir"
 mkdir -p "$dir"
 chmod 700 "$dir"
-for f in hook.ts answer.ts prompt.ts common.ts setup.ts; do
+for f in hook.ts answer.ts wait.ts prompt.ts common.ts setup.ts; do
   curl -fsSL "$url/$f" -o "$dir/$f"
 done
 

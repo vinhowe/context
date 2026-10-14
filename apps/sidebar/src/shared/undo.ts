@@ -22,7 +22,7 @@ type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
 /** The drafts that reverse one draft, or null when it can't be reversed. */
 type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
 
-const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop"]);
+const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop", "wait"]);
 /** Tasks' facts: moving around (a pedal, the box, a focus), unless a batch is a row's Start or Stop
  *  (W14: `isUndoable(batch, { tasks: true })`). */
 const TASKS = new Set<EventType>(["task", "back", "leave"]);
@@ -96,6 +96,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   leave: ({ data }, { model }) => model.tasks.asNow(data.at ?? new Date().toISOString()),
   name: nothing,
   drop: nothing,
+  wait: nothing,
   feel: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },

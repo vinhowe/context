@@ -1,7 +1,7 @@
 // What the thread hook (hook.ts) answers a prompt with. A session has no thread until a message
 // starts with #name (found or made; prompt.ts reads it), and until then nothing is sent; after
-// that, each message says you're in its thread (a `focus`, from device "claude-<machine>"),
-// through the threads gateway on neutron. When the gateway can't be reached, the focus is kept
+// that, each message says you're in its thread (a switch to it, from device "claude-<machine>")
+// and answers Claude if it was waiting on you (wait.ts), through the threads gateway on neutron. When the gateway can't be reached, the focus is kept
 // here, as of when it was, and sent with the next message that gets through. Scripts (-p, the
 // SDK) and what the app itself sends are left alone.
 import { join } from "node:path";
@@ -29,7 +29,8 @@ interface Out {
 const isHeld = (v: unknown): v is Held =>
   isRecord(v) && typeof v.thread === "string" && typeof v.title === "string" && typeof v.at === "string";
 
-function sessions(): Record<string, Held> {
+/** Each session's thread, as last gone to. */
+export function sessions(): Record<string, Held> {
   const v = readJson(SESSIONS);
   return isRecord(v) ? Object.fromEntries(Object.entries(v).filter((kv): kv is [string, Held] => isHeld(kv[1]))) : {};
 }
@@ -69,7 +70,7 @@ async function goTo(c: Config, session: string, ask: GoAsk): Promise<Out> {
   if (ask.relative && !under) return block(`This session has no thread to start one inside yet. ${HOW}`);
   await flush(c);
   const at = new Date().toISOString();
-  const r = await call(c, "/go", { path: ask.path, under, exact: ask.exact, at });
+  const r = await call(c, "/go", { path: ask.path, under, exact: ask.exact, at, session });
   if (!r) return block(`Couldn't reach the threads gateway (${c.url}); this session's thread is as it was.`);
   const went = wentTo(r);
   if (typeof went === "string") return block(went);
@@ -93,7 +94,7 @@ async function stayIn(c: Config, session: string): Promise<Out> {
   if (!held) return block(`This session isn't in a thread yet, so nothing was sent. ${HOW}`);
   await flush(c);
   const at = new Date().toISOString();
-  const r = await call(c, "/focus", { thread: held.thread, at });
+  const r = await call(c, "/focus", { thread: held.thread, at, session });
   if (!r) keep({ ...held, at });
   else if (r.gone === true) {
     hold(session, null);

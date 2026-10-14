@@ -154,6 +154,15 @@ export interface EventData {
   /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */
   drop: { task: Id };
 
+  // ---- Claude waiting on you (waits.ts): said by the threads gateway, from a Claude Code
+  // session's hooks.
+
+  /** A Claude Code session in that thread waiting on you from `at` (ISO; else when it was said):
+   *  `for` "reply" (it finished its turn) or "answer" (it's stuck mid-turn until you answer it: a
+   *  permission, a question); null: not any more (you answered it). The latest for its `session` (Claude Code's id for it) stands; going to the
+   *  thread ends it too. */
+  wait: { session: string; thread: Id; for: "reply" | "answer" | null; at?: string };
+
   // ---- privacy (privacy.ts)
 
   /** A thread said to be private (or not any more): out of sight from everywhere but itself. */
