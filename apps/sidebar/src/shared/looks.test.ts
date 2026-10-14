@@ -6,7 +6,7 @@ let n = 0;
 /** A look said, its times in minutes past 20:00. */
 function look(m: Model, id: string, [from, to]: [number, number], app = "X"): void {
   const data = { id, app, from: at(from), to: at(to) };
-  m.apply({ id: `E${String(n++)}`, v: 1, at: at(to), actor: "threshold", device: "arc", type: "look", data });
+  m.apply({ id: `E${String(n++)}`, v: 1, at: at(to), actor: "context", device: "chrome", type: "look", data });
 }
 
 describe("looks", () => {

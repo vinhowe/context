@@ -1,5 +1,5 @@
-// The apps Threshold watches, by the sites they're on, named as the phone's breaks name them (so X
-// in Arc and on the phone are one app). The manifest's content_scripts match the same sites.
+// The apps Context watches, by the sites they're on, named as the phone's breaks name them (so X
+// in Chrome and on the phone are one app). The manifest's content_scripts match the same sites.
 const SITES: { app: string; hosts: string[] }[] = [
   { app: "X", hosts: ["x.com", "twitter.com"] },
   { app: "YouTube", hosts: ["youtube.com"] },

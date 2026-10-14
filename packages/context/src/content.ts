@@ -1,5 +1,5 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
-// in front (visible, its window the key one) with something happening, scrolling, typing, pointing,
+// in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on.
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";

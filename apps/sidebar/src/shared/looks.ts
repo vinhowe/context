@@ -1,4 +1,4 @@
-// Looks: time spent on an app, seen (Threshold, the browser extension, watching its tab), never
+// Looks: time spent on an app, seen (Context, the Chrome extension, watching its tab), never
 // planned (that's a break: breaks.ts) and never a thread: an app is named as breaks name them
 // ("X", "YouTube"). Each `look` says all of it and the latest for its id stands; one still going
 // is said again every minute, so one not said again within two minutes ended at its `to`.

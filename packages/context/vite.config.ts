@@ -1,4 +1,4 @@
-// Builds the extension into dist/, which IS the unpacked extension you load in Arc: the MV3
+// Builds the extension into dist/, which IS the unpacked extension you load in Chrome: the MV3
 // service worker and content script (src/background.ts, src/content.ts) as plain scripts at fixed
 // names, since manifest.json (in public/, copied as is) refers to them. They share no code, so each
 // builds to one self-contained file.

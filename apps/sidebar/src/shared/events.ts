@@ -165,7 +165,7 @@ export interface EventData {
 
   // ---- looks (looks.ts): time spent on an app, seen, not planned (a break is planned).
 
-  /** Time spent on an app (a site, on a computer: Threshold, the browser extension, sees it while
+  /** Time spent on an app (a site, on a computer: Context, the Chrome extension, sees it while
    *  its tab is in front and something's happening), from `from` to `to` (ISO). Said when it
    *  starts, again every minute while it goes on, and when it ends: the latest for its `id` stands,
    *  and one not said again within two minutes ended at its `to`. `app`: as breaks name apps ("X",

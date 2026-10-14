@@ -1,9 +1,9 @@
 {
-  "name": "@note-agent/threshold",
+  "name": "@note-agent/context",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Browser extension (Arc/Chromium): time spent on the sites that pull you in, recorded as looks in the threads log.",
+  "description": "Context, the Chrome extension: time spent on the sites that pull you in, recorded as looks in the threads log.",
   "scripts": {
     "build": "vite build",
     "test": "vitest run",

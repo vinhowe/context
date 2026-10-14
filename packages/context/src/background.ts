@@ -1,4 +1,4 @@
-// Threshold's service worker: the looks its pages see (content.ts) go to the threads hub as `look`
+// Context's service worker: the looks its pages see (content.ts) go to the threads hub as `look`
 // facts (apps/sidebar/src/shared/looks.ts), over the tailnet. While the hub can't be reached they're
 // kept, in order, and sent with the next; a minute's alarm tries again (the worker sleeps between
 // events, so no timers of its own).
@@ -6,7 +6,7 @@ import { newId } from "../../../apps/sidebar/src/shared/ids";
 import type { Ev } from "../../../apps/sidebar/src/shared/events";
 
 const HUB = "http://neutron:9330";
-const DEVICE = "threshold";
+const DEVICE = "chrome";
 const MAX_KEPT = 5000;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -19,7 +19,7 @@ function lookOf(v: unknown): Ev | null {
     return null;
   }
   const data = { id, app, from: new Date(from).toISOString(), to: new Date(to).toISOString() };
-  return { id: newId(), v: 1, at: new Date().toISOString(), actor: "threshold", device: DEVICE, type: "look", data };
+  return { id: newId(), v: 1, at: new Date().toISOString(), actor: "context", device: DEVICE, type: "look", data };
 }
 
 async function kept(): Promise<Ev[]> {
