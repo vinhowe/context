@@ -264,22 +264,22 @@ S("its whole name: there it is", t("e"));
 S("↵: in it, everything as before", k("Enter"));
 S(":private again: not private any more", k(":"), t("private"), k("Enter"));
 
-// ---- Suggested's threads active lately: five, then a line that shows five more each time.
+// ---- Choosing what to plan: no Suggested at Today, a line under the Plan that opens C's finder.
+S("q: no Suggested at Today; the choosing line under the Plan says what there is to plan", k("q"));
 S(
-  "q: Suggested has five threads active lately, then a line for the rest; a click on it shows five more",
-  k("q"),
-  js(`document.querySelector('[data-row="suggested/more"] button').click()`),
+  "a click on it: C's finder, up today, planned lately, unsorted, then the threads",
+  js(`document.querySelector('button[title="Choose what to plan (C)"]').click()`),
 );
-S("↵ on it: five more again", k("Enter"));
-S("k, then j back onto it, l: five more", k("k"), k("j"), k("l"));
-S("h on it: back to five", k("h"));
-S("l twice, zM: back to five again", k("l"), k("l"), k("z", "M"));
+S("Esc: closed; C: the same finder", k("Escape"), k("C"));
+S("Esc: closed again", k("Escape"));
+S("zM: every fold at Today closed", k("z", "M"));
 
-// ---- Stance at Today: the entry's, as anywhere (a 4 or 5 in no thread is hot in Unsorted).
+// ---- Stance at Today: the entry's, as anywhere (a 4 or 5 in no thread is hot: first of what's
+// unsorted, in C's finder).
 S("on second note and more, 4: its stance, the row tinted", row("second note and more"), k("4"));
 S("0: cleared", k("0"));
 S(
-  "on a long entry in no thread, 4: its stance, and it's first in Unsorted (hot)",
+  "on a long entry in no thread, 4: its stance, so it's hot",
   row("a long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows"),
   k("4"),
 );
@@ -300,7 +300,7 @@ S(
   ),
   k("z", "R"),
 );
-S("on its heading, h: Unsorted folded; l: open again; j: into it", k("}", "h"), k("l"), k("j"));
+S("on the next heading, h: folded; l: open again; j: into it", k("}", "h"), k("l"), k("j"));
 S(
   "i, typing, then right ⌘⌘ (from another app): back in the edit, not the entry box",
   k("i"),

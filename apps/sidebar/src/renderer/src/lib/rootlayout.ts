@@ -9,7 +9,9 @@ export type RootMark =
   | { key: string; waiting: number }
   | { key: string; empty: Section }
   /** Too much planned before a time (dayplan.ts), in amber. */
-  | { key: string; over: string };
+  | { key: string; over: string }
+  /** After the Plan (and Time to start): what C's finder holds, in a line (ChoosingLine.svelte). */
+  | { key: string; choose: true };
 
 export interface RootLayout {
   /** Marks shown before a row, by row index. */

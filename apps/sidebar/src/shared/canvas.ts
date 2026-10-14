@@ -1,18 +1,16 @@
 // Canvas (docs/canvas.md): what the school's Canvas says of your items, in its own words (the
 // `canvas` facts, written by the Canvas sync alone), which of them you've taken up as entries of
 // your own (`take`), and which courses are muted. Canvas's word informs and never plans: nothing
-// here puts anything on a day, puts it off or says it's done. What's coming up is worked out when
-// asked; when a taken item is due, and a plan that no longer fits it, are due.ts's.
+// here puts anything on a day, puts it off or says it's done. When an item is due, what asks, and a
+// plan that no longer fits it, are due.ts's (and duesoon.ts's, at Today and in C).
 import type { Envelope, EventData, Id } from "./events";
 import type { Entry, Model } from "./model";
-import { canvasDay } from "./due";
-import { addDays } from "./plan";
+
+/** How far ahead the Canvas sync reads: the same for every course. */
+export const LEAD_DAYS = 14;
 
 /** What Canvas says of an item, as of its latest fact. */
 export type CanvasItem = EventData["canvas"];
-
-/** How far ahead what's coming up looks: the same for every course. */
-export const LEAD_DAYS = 14;
 
 export class Canvas {
   /** Every item, as Canvas last said it. */
@@ -61,6 +59,13 @@ export class Canvas {
     return item === undefined ? undefined : this.items.get(item);
   }
 
+  /** The course an entry is from: an item's, or a course's own thread's. */
+  courseOf(entry: Id): string | undefined {
+    const item = this.takenAs.get(entry);
+    if (item?.startsWith("course-")) return item.slice("course-".length);
+    return item === undefined ? undefined : this.items.get(item)?.course;
+  }
+
   isMuted(course: string): boolean {
     return this.muted.has(course);
   }
@@ -86,35 +91,4 @@ export const CANVAS_APPLY: {
 export function courseShort(i: CanvasItem): string {
   const code = i.courseName.split(":")[0]?.trim() ?? "";
   return code.length > 0 ? code : i.courseName;
-}
-
-/** One course's items coming up. */
-export interface Coming {
-  course: string;
-  items: CanvasItem[];
-}
-
-/** Still yours to do: on Canvas, not submitted, and not done here. */
-const open = (m: Model, i: CanvasItem): boolean => {
-  if (i.gone || i.submitted) return false;
-  const e = m.canvas.entryOf(m, i.item);
-  if (!e) return true;
-  // (Done on any day is done: an item is one piece of work, not a habit.)
-  return e.state !== "resolved" && ![...m.plans.daysOf(e.id).values()].some((d) => d.outcome === "done");
-};
-
-/** What's due from `today` through the next LEAD_DAYS, by course (courses muted aside), each
- *  course's items by when they're due, the soonest course first. */
-export function comingUp(m: Model, today: string): Coming[] {
-  const last = addDays(today, LEAD_DAYS);
-  const byCourse = new Map<string, CanvasItem[]>();
-  for (const i of m.canvas.items.values()) {
-    const day = canvasDay(i);
-    if (!day || day < today || day > last || !open(m, i) || m.canvas.isMuted(i.course)) continue;
-    byCourse.set(i.course, [...(byCourse.get(i.course) ?? []), i]);
-  }
-  const soonest = (items: CanvasItem[]): string => items[0]?.due ?? "";
-  return [...byCourse]
-    .map(([course, items]) => ({ course, items: items.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "")) }))
-    .sort((a, b) => soonest(a.items).localeCompare(soonest(b.items)));
 }

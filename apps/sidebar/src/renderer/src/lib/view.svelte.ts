@@ -12,7 +12,7 @@ import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { visit } from "./seen";
 import { areasIn } from "./areas";
-import { comingPlans, withDue } from "./canvasview";
+import { withDue } from "./canvasview";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
 import { MORE_STEP, type MoreSection } from "./lately";
@@ -176,11 +176,6 @@ class View {
   rowPlans = $derived.by(() => {
     track(store.rev);
     return withDue(store.model, rowPlansOf(store.model, this.day, this.at), this.today);
-  });
-  /** How Coming up's rows read: each course's line, and its items (canvasview.ts). */
-  comingPlans = $derived.by(() => {
-    track(store.rev);
-    return comingPlans(store.model, this.today);
   });
   /** The thread on screen as today sees it: on the plan, and how it's going; or put off. */
   chip = $derived.by((): Chip | null => {

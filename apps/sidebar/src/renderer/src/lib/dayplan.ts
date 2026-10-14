@@ -126,16 +126,29 @@ function beforeOf(t: DayInTime): Map<Id, string> {
   return out;
 }
 
+/** Where the choosing line goes: after the Plan and Time to start, before what follows them. */
+function choosingAt(rows: Line[], layout: RootLayout): RootLayout {
+  const last = rows.findLastIndex((r) => r.depth === 0 && (r.section === "plan" || r.section === "starting"));
+  const mark = { key: "choose", choose: true } as const;
+  if (last < 0) return layout;
+  // (After what the Plan's own marks say there: that it's empty, or all done.)
+  if (last + 1 >= rows.length) return { ...layout, after: [...layout.after, mark] };
+  const before = new Map(layout.before);
+  before.set(last + 1, [...(before.get(last + 1) ?? []), mark]);
+  return { ...layout, before };
+}
+
 /** The Plan's marks added to Today's (rootlayout.ts): before a row, too much planned before its
- *  time. (No headings for the parts of the day, nor a line for now: the user's Today, B.) */
+ *  time; and after the Plan, the choosing line. (No headings for the parts of the day, nor a line
+ *  for now: the user's Today, B.) */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;
   const over = beforeOf(t);
-  const before = new Map(layout.before);
+  const before = new Map(choosingAt(rows, layout).before);
   rows.forEach((r, i) => {
     if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;
     const too = over.get(r.entry.id);
     if (too) before.set(i, [...(before.get(i) ?? []), { key: `over:${r.entry.id}`, over: too }]);
   });
-  return { ...layout, before };
+  return { ...choosingAt(rows, layout), before };
 }

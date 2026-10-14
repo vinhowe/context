@@ -1,11 +1,11 @@
-// Keys on Coming up's rows (docs/canvas.md). An item there is Canvas's until you act on it: then
-// it's taken up, one undo: an entry of yours named by it (its title, and a link to it on Canvas),
-// in a thread for its course (made the first time), and that's said with a `take`. What you
-// pressed then acts on that entry, as on any row: c plans it, > puts it off until the day you'll
-// start, r starts it, x says it's done, F, f or m files it with others (editing it, a stance or a
-// pin needs it taken up first: it isn't yours to write in yet). On a course's line, l, h and ↵ open
-// and close it, and dd mutes the course (one undo). ↵ on an item opens it on Canvas. Moving about
-// is as anywhere; anything else says what does work here.
+// Keys on a row standing in for a Canvas item (docs/canvas.md, docs/due.md: under Time to start,
+// and in C's finder). It's Canvas's until you act on it: then it's taken up, one undo: an entry of
+// yours named by it (its title, and a link to it on Canvas), in a thread for its course (made the
+// first time), and that's said with a `take`. What you pressed then acts on that entry, as on any
+// row: c plans it, > puts it off until the day you'll start, r starts it, x says it's done, dd is
+// not today, F, f or m files it with others (editing it, a stance or a pin needs it taken up first:
+// it isn't yours to write in yet). ↵ opens it on Canvas. :mute mutes its course. Moving about is as
+// anywhere; anything else says what does work here.
 import { newId } from "$shared/ids";
 import type { Feature } from "$shared/features";
 import type { Draft, Id } from "$shared/model";
@@ -13,7 +13,7 @@ import { courseItem, standingFor } from "./canvasview";
 import { perform } from "./history";
 import type { Binding, Bindings } from "./keys";
 import { isRow } from "./outline";
-import { outline, toggleFold } from "./selection.svelte";
+import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
 
@@ -24,6 +24,7 @@ const TAKES = new Set<Feature>([
   "plan.run",
   "plan.done",
   "plan.done-saying",
+  "row.remove",
   "thread.in",
   "file.also",
   "file.move",
@@ -81,15 +82,8 @@ async function takeThen(item: string, run: () => void): Promise<void> {
   run();
 }
 
-const HINT = "From Canvas: c, >, r, x or :due takes it up";
+const HINT = "From Canvas: c, >, r, x, dd or :due takes it up; :mute mutes its course";
 const COURSE = "course-";
-
-/** A key on a course's line: ↵ opens or closes it, dd mutes the course. */
-function onCourse(b: Binding, course: string): void {
-  if (b.f === "row.enter") toggleFold();
-  else if (b.f === "row.remove") void perform("mute course", [{ type: "mute", data: { course, on: true } }]);
-  else flash("A course from Canvas: l opens it, dd mutes it");
-}
 
 /** A key on an item: ↵ opens it on Canvas; acting on it takes it up first. */
 function onItem(b: Binding, item: string): void {
@@ -99,8 +93,9 @@ function onItem(b: Binding, item: string): void {
   else flash(HINT);
 }
 
-const onStanding = (b: Binding, item: string): void =>
-  item.startsWith(COURSE) ? onCourse(b, item.slice(COURSE.length)) : onItem(b, item);
+const onStanding = (b: Binding, item: string): void => {
+  if (!item.startsWith(COURSE)) onItem(b, item);
+};
 
 /** The keys, as they are on a row that stands in for something on Canvas. */
 export function onCanvas(bindings: Bindings): Bindings {
@@ -110,4 +105,19 @@ export function onCanvas(bindings: Bindings): Bindings {
   for (const [keys, b] of Object.entries(bindings))
     out[keys] = free(b.f) ? b : { f: b.f, run: () => onStanding(b, item) };
   return out;
+}
+
+/** :mute on a row from Canvas (or its course's thread): nothing from its course shows; again, back. */
+export async function muteCommand(opened?: Id): Promise<void> {
+  const m = store.model;
+  const id = opened ?? outline.selected?.id;
+  const item = id === undefined ? undefined : standingFor(id);
+  const course = item ? m.canvas.items.get(item)?.course : id ? m.canvas.courseOf(id) : undefined;
+  if (!course) {
+    flash("Only something from Canvas has a course to mute", "warn");
+    return;
+  }
+  const on = !m.canvas.isMuted(course);
+  await perform(on ? "mute course" : "unmute course", [{ type: "mute", data: { course, on } }]);
+  flash(on ? "Its course is muted: :mute again brings it back, u to undo" : "Its course is back, u to undo");
 }

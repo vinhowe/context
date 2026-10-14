@@ -29,7 +29,7 @@ function commitOf(entry: Id, day: string, { limit, at, part }: TodayArgs, lead?:
 /** The facts for `said` on `day`: the entry, its plan, and (with a row) the day's order with it
  *  beside that row; or why not. */
 function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; lead?: string } | { error: string } {
-  const known = exactMatch(said.name, plannable(day, { onDay: true }), titleOf)?.id;
+  const known = exactMatch(said.name, plannable(day, { onDay: true }).entries, titleOf)?.id;
   const entry = known ?? newId();
   const t = dayInTime(store.model, day, Date.now());
   const lead = said.with === undefined ? undefined : leadNamed(said.with, [], t);

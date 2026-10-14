@@ -20,9 +20,8 @@ export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
 /** Today's sections, in the order they're shown (any day shows some of them; pins that are due,
  *  only today), then the pins view's groups. */
-/** Today's sections, then the threads view's and the pins view's. "coming": what Canvas says is due
- *  soon, a line per course (canvasview.ts). */
-export type Section = DaySection | "coming" | "unsorted" | "pins" | "log" | "recent" | "areas" | "unfiled" | PinGroup;
+/** Today's sections, then the threads view's and the pins view's. */
+export type Section = DaySection | "unsorted" | "pins" | "log" | "recent" | "areas" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
   "overall",
@@ -41,7 +40,6 @@ export const SECTIONS: Section[] = [
   "done",
   "also",
   "suggested",
-  "coming",
   "unsorted",
   "pins",
   "log",
@@ -60,7 +58,6 @@ export const SECTION_NAMES: Record<Section, string> = {
   done: "Done",
   also: "Also",
   suggested: "Suggested",
-  coming: "Coming up",
   unsorted: "Unsorted",
   pins: "Pins due",
   log: "Log",
@@ -101,15 +98,6 @@ export interface TopSection {
   quiet?: Entry[];
   /** Recent: the threads shown under each thread (recency.ts nestRecent). */
   under?: ReadonlyMap<Id, readonly Entry[]>;
-  /** Coming up: what each row's fold holds (a course's items), in place of what's filed in it,
-   *  and the thread they're shown under (the course's, once there is one). */
-  holds?: ReadonlyMap<Id, Held>;
-}
-
-/** What a fold holds in place of what's filed in it, and the thread it's shown under. */
-export interface Held {
-  rows: readonly Entry[];
-  context: Id | null;
 }
 
 export interface Row {
@@ -170,7 +158,6 @@ const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
   log: "log",
   unsorted: "unsorted",
-  coming: "coming",
 };
 
 /** What rows are made from: the model's threads' entries, and what's out of sight (private
@@ -186,8 +173,6 @@ class Rows {
   areas: Areas | undefined;
   /** Recent: the threads shown under each thread, rather than at the top. */
   under: ReadonlyMap<Id, readonly Entry[]> | undefined;
-  /** Coming up: what each course's fold holds. */
-  holds: ReadonlyMap<Id, Held> | undefined;
   private readonly model: Seen;
   private readonly open: Set<string>;
 
@@ -200,9 +185,9 @@ class Rows {
     return this.section === "areas" ? this.areas : undefined;
   }
 
-  /** It opens like a thread: a thread, or a course coming up (its items). */
+  /** It opens like a thread. */
   private folds(e: Entry): boolean {
-    return isThread(e) || this.holds?.has(e.id) === true;
+    return isThread(e);
   }
 
   add(entries: readonly Entry[], depth: number, context: Id | null, path: string): void {
@@ -244,8 +229,6 @@ class Rows {
    *  already shown under it (Recent). */
   private inside(row: Row, nested: readonly Entry[]): void {
     const by = this.byArea;
-    const held = this.holds?.get(row.entry.id);
-    if (held) return this.add(held.rows, row.depth + 1, held.context, row.key);
     const all = (by ? by.inside(row.entry.id) : this.model.members(row.entry.id)).filter((e) => !nested.includes(e));
     if (all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
     this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
@@ -270,7 +253,6 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
       rows.section = s.section;
       rows.areas = s.areas;
       rows.under = s.under;
-      rows.holds = s.holds;
       // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
       // can be pinned in two threads, so its key says which; at Today, each entry shows once,
       // except in By area (keyed apart), which is the structure whatever shows above.

@@ -30,6 +30,8 @@ export interface Picker {
   startBehind?: boolean;
   /** What some rows say in place of their entries and age (C's: how each was planned lately). */
   detail?: Map<Id, string>;
+  /** ⌥↵ on a row: something else to do with it (C's: set the start of something due). */
+  alt?: { hint: string; run: (id: Id) => Promise<void> };
   choose: (id: Id) => Promise<void> | void;
   create: (name: string) => Promise<void>;
 }
@@ -84,6 +86,16 @@ export function pickerFor(sw: Switch): Picker {
       await p.choose(id);
       closeOverlay();
     },
+    ...(p.alt && {
+      alt: {
+        hint: p.alt.hint,
+        // (It may open the : line in the finder's place, so the finder closes first.)
+        run: async (id: Id) => {
+          closeOverlay();
+          await p.alt?.run(id);
+        },
+      },
+    }),
     create: async (name) => {
       used(`finder.${sw.purpose}.create`);
       await p.create(name);

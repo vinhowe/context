@@ -105,6 +105,18 @@
     else if (rows.length) choose(sel);
   }
 
+  /** ⌥↵: the picker's other action, on the highlighted row. */
+  function alt(): void {
+    const row = rows[sel];
+    if (row?.kind === "thread") void picker.alt?.run(row.entry.id);
+  }
+
+  /** What ↵ does, with what's held: ⌥ the other action, ⇧ or ⌘ make a thread. */
+  function onEnter(e: KeyboardEvent): void {
+    if (e.altKey && picker.alt) alt();
+    else enter(e.metaKey || e.shiftKey);
+  }
+
   function onkeydown(e: KeyboardEvent): void {
     e.stopPropagation();
     const step = listStep(e);
@@ -114,7 +126,7 @@
       if (n) sel = (sel + step + n) % n;
     } else if (e.key === "Enter") {
       e.preventDefault();
-      enter(e.metaKey || e.shiftKey);
+      onEnter(e);
     } else if (e.key === "Escape" || (e.ctrlKey && e.key === "c")) {
       e.preventDefault();
       onclose();
@@ -191,4 +203,9 @@
     {/each}
     {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
   </div>
+  {#if picker.alt}
+    <div class="flex items-center gap-1 border-t border-border px-2 py-0.5 text-[0.625rem] text-muted-foreground/70">
+      <Keys keys="⌥↵" class="h-3.5" />{picker.alt.hint}
+    </div>
+  {/if}
 </div>

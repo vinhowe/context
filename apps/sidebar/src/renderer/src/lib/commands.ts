@@ -14,6 +14,7 @@ import { breakCommand } from "./breakkeys";
 import { withCommand } from "./withkeys";
 import { todayCommand } from "./todaykeys";
 import { dueCommand } from "./duekeys";
+import { muteCommand } from "./canvaskeys";
 import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, useServer } from "./ui.svelte";
 import { store } from "./store.svelte";
@@ -155,6 +156,7 @@ const COMMANDS: Command[] = [
   { f: "plan.with", names: ["with"], run: (arg, _name, { entry }) => withCommand(arg, entry) },
   { f: "plan.today", names: ["today"], run: (arg) => todayCommand(arg) },
   { f: "plan.due", names: ["due"], run: (arg, _name, { entry }) => dueCommand(arg, entry) },
+  { f: "plan.mute", names: ["mute"], run: (_arg, _name, { entry }) => muteCommand(entry) },
   { f: "pin.pin", names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
   { f: "pin.unpin", names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
   {

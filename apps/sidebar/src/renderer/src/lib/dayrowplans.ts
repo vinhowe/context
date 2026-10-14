@@ -62,6 +62,10 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
     ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
     ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),
+    ...parts.canvasStarting.map((r): [Id, RowPlan] => [
+      r.entry.id,
+      startingRow({ entry: r.entry.id, due: r.due, start: r.start, canvas: true }, today),
+    ]),
     ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
     ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, "lately" in s ? latelyRow : suggestedRow(s, today)]),
   ]);

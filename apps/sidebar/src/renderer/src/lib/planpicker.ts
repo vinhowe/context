@@ -1,14 +1,16 @@
 // C: the finder, to put something on the day's plan (the day on screen at Today; in a thread,
-// today): what's been planned in the last two weeks first, then the threads (plannable.ts). Each
-// says what helps choose: the length it last had, the last day it was planned and how that went,
-// how many days lately, and its thread (a thread not planned lately says what the finder always
-// does). Picking one plans it at that length (c on its row changes it); something new is planned
-// as :today's words say ("call the bank 10m").
+// today), in plannable.ts's order: what needs a start, what's due soon, what's up today, what's
+// been planned lately, what's unsorted, then the threads. Each says what helps choose: why it's
+// there, and for what's been planned, the length it last had, the last day and how that went, how
+// many days lately, and its thread. Picking one plans it at that length (c on its row changes it;
+// from Canvas, taken up first); ⌥↵ on something due opens :due on it, to set its start; something
+// new is planned as :today's words say ("call the bank 10m").
 import type { DayItem } from "$shared/plan";
 import type { Entry, Id, Model } from "$shared/model";
 import { titleOf } from "$shared/model";
 import { addDays } from "$shared/plan";
 import { dayName } from "$shared/when";
+import { ownEntry } from "./canvaskeys";
 import { perform } from "./history";
 import type { Picker } from "./pickers";
 import { plannable } from "./plannable";
@@ -16,7 +18,7 @@ import { commitWords, planOf } from "./plantext";
 import { selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { todayCommand } from "./todaykeys";
-import { flash } from "./ui.svelte";
+import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { keyDay } from "./withkeys";
 
@@ -62,21 +64,37 @@ function summary(m: Model, e: Entry, day: string): string | undefined {
     .join(", ");
 }
 
+/** ⌥↵ on something due: :due on it, its due day as the line starts, for its lead time. */
+async function setStart(id: Id, due: string | undefined): Promise<void> {
+  const entry = await ownEntry(id);
+  if (!entry || !due) {
+    flash("Only something due has a start to set", "warn");
+    return;
+  }
+  const d = new Date(`${due}T12:00:00`);
+  const when = `${d.toLocaleString("en-US", { month: "short" }).toLowerCase()} ${String(d.getDate())}`;
+  ui.overlay = { kind: "command", text: `due ${when} `, entry };
+}
+
 export function planPicker(): Picker {
   const day = keyDay();
-  const items = plannable(day);
+  const pool = plannable(day);
   const detail = new Map<Id, string>();
-  for (const e of items) {
-    const said = summary(store.model, e, day);
+  for (const e of pool.entries) {
+    const said = [pool.why.get(e.id), summary(store.model, e, day)].filter(Boolean).join(", ");
     if (said) detail.set(e.id, said);
   }
   return {
-    items,
+    items: pool.entries,
     detail,
     prompt: `Put on ${planOf(day, view.today)}…`,
     createLabel: (name) => `New “${name}”, on ${planOf(day, view.today)}`,
-    choose: (id) => plan(id, day),
+    choose: async (id) => {
+      const entry = await ownEntry(id);
+      if (entry) await plan(entry, day);
+    },
     create: (name) => todayCommand(name),
+    alt: { hint: "sets its start", run: (id) => setStart(id, pool.due.get(id)) },
   };
 }
 

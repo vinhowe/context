@@ -45,23 +45,22 @@ It runs beside the hub on neutron (`ops/canvas-sync.service`, `pnpm canvas`), on
   write each fact once (the hub keeps the first of an id). Stopping the sync leaves its facts as
   a record of what Canvas said; nothing depends on it running.
 
-## Coming up
+## At Today (was Coming up)
 
-At Today, under Suggested: what's due in the next two weeks (`LEAD_DAYS`, the same for every
-course), one line per course: its code, how many, and the next day something's due (and how many
-then). `l` opens it onto its items, soonest first, each with `due Thu`.
+Coming up, a line per course at Today, gave way to due.md (agreed with the user on 2026-10-13):
+Canvas's items are due like anything else. What's within three days of being due is under Time
+to start; what's due within the week with no start of yours needs one (C's finder, and a count on
+Today's choosing line), so a longer lead can be set in time; the rest is quiet.
 
 - An item you haven't acted on has no entry: a row stands in for it, never stored. It's Canvas's,
   so editing it, a stance or a pin say what does work instead.
-- `c`, `>`, `r`, `x`, and filing (`F` `f` `m`) take it up first, one undo: an entry of yours (its
-  title, and a link to it on Canvas) in a thread for its course (made the first time), and the
-  `take`. Then what you pressed acts on that entry as on any row. So the workflow is: glance at the
-  line, `c` what's for today, `>` the bigger things to the day you'll start them (they come back in
-  Suggested that day, like anything put off).
-- `↵` on an item opens it on Canvas. `dd` on a course's line mutes the course.
-- A taken item shows where it is in your days (`planned today`, `from Mon`). Your rows from Canvas
-  say when they're due wherever they show, in amber once the plan no longer fits: planned for a
-  day after it's due, or put off past it. Nothing of yours is changed when a due date moves.
+- `c`, `>`, `r`, `x`, `dd` (not today), `:due` and filing (`F` `f` `m`) take it up first, one undo:
+  an entry of yours (its title, and a link to it on Canvas) in a thread for its course (made the
+  first time), and the `take`. Then what you pressed acts on that entry as on any row.
+- `↵` on an item opens it on Canvas. `:mute` on one mutes its course; again, it's back.
+- Your rows from Canvas say when they're due wherever they show, in amber once the plan no longer
+  fits: planned for a day after it's due, or put off past it. Nothing of yours is changed when a
+  due date moves.
 - An item leaves when it's submitted, gone, or done here (`x` on any day, or finished).
 
 ## Left for later

@@ -23,8 +23,7 @@ import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { restOf, type MoreSection, type Rest } from "./lately";
 import { pinSection } from "./pinview";
-import { unsortedOf } from "./unsorted";
-import { comingSection } from "./canvasview";
+import { canvasStarting as canvasStartingOn, type DueRow } from "./duesoon";
 import { asking, type Asking } from "$shared/due";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 import { dayInTime, doneIn, inTime, type DayInTime } from "./dayplan";
@@ -53,6 +52,8 @@ export interface DayParts {
   done: DayItem[];
   /** Today: what's due and asking to be planned, its start day come (due.ts). */
   starting: Asking[];
+  /** Today: Canvas's items not taken up whose start day has come (duesoon.ts), standing in. */
+  canvasStarting: DueRow[];
   also: Also[];
   suggested: Suggested[];
   pins: Pin[];
@@ -87,23 +88,35 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
  *  not already in the day. */
 export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
-  const carried = kind === "today" ? carryOver(m, day) : [];
+  const { carried, due } = kind === "today" ? { carried: carryOver(m, day), due: pinsDue(m, day) } : NONE_ASKING;
   const { plan: all, time } = planIn(m, day, kind, now);
-  const isDone = (i: DayItem): boolean => kind === "today" && !!time && doneIn(i, time);
-  const plan = all.filter((i) => !isDone(i));
-  const done = all.filter(isDone);
+  const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
   const taken = new Set([...carried, ...all].map((i) => i.entry));
-  const starting = kind === "today" ? once(asking(m, day), taken) : [];
+  const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
-  const due = kind === "today" ? pinsDue(m, day) : [];
   // (A thread whose pin is due shows there, saying so, not as one active lately.)
   const active = kind === "past" ? [] : lately(m, day, recent, new Set([...taken, ...due.map((p) => p.entry)]));
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = once(due, taken);
   const rest = restOf(active.length, shown);
-  return { carried, plan, done, starting, also, suggested, pins, rest, ...(time ? { time } : {}) };
+  return { carried, plan, done, starting, canvasStarting, also, suggested, pins, rest, ...(time ? { time } : {}) };
 }
+
+/** Today: what's done of the plan, apart from what's still to do. */
+function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "plan" | "done"> {
+  const isDone = (i: DayItem): boolean => !!time && doneIn(i, time);
+  return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
+}
+
+const NONE_ASKING: { carried: Carried[]; due: Pin[] } = { carried: [], due: [] };
+const NONE_STARTING: Pick<DayParts, "starting" | "canvasStarting"> = { starting: [], canvasStarting: [] };
+
+/** Today: what's due and asking, and Canvas's items whose start day has come. */
+const startingOn = (m: Model, day: string, taken: Set<Id>): Pick<DayParts, "starting" | "canvasStarting"> => ({
+  starting: once(asking(m, day), taken),
+  canvasStarting: canvasStartingOn(m, day),
+});
 
 /** The day's plan: in time on today and later days (as the phone has it), else as planned. */
 function planIn(m: Model, day: string, kind: DayKind, now: number): { plan: DayItem[]; time?: DayInTime } {
@@ -179,21 +192,20 @@ function logOf(m: Model, day: string): Entry[] {
  *  log, everything written that day. The threads are in their own view (threadsTop). */
 export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
   const { carried, plan, done, starting, also, suggested, pins } = parts;
+  const isToday = kindOf(at.day, at.today) === "today";
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
     { section: "plan", entries: planEntries(m, plan) },
-    { section: "starting", entries: entriesOf(m, starting) },
+    { section: "starting", entries: [...entriesOf(m, starting), ...parts.canvasStarting.map((r) => r.entry)] },
     { section: "done", entries: planEntries(m, done) },
-    { section: "also", entries: entriesOf(m, also) },
-    { section: "suggested", entries: entriesOf(m, suggested) },
   ];
-  const isToday = kindOf(at.day, at.today) === "today";
-  if (isToday) sections.push(comingSection(m, at.today));
-  const loose = isToday ? unsortedOf(m, at.now) : [];
-  sections.push({ section: "unsorted", entries: loose.slice(0, unsorted) });
+  // Today, what else got time is in the log, and what's to choose from is behind the choosing line
+  // (C's finder): Also, Suggested, Coming up and Unsorted are a day gone by's or a later day's.
+  if (!isToday) sections.push({ section: "also", entries: entriesOf(m, also) });
+  if (!isToday) sections.push({ section: "suggested", entries: entriesOf(m, suggested) });
   if (kindOf(at.day, at.today) !== "past") sections.push(pinSection(m, "pins", pins));
   sections.push({ section: "log", entries: logOf(m, at.day) });
-  return { sections, rests: { suggested: parts.rest, unsorted: restOf(loose.length, unsorted) }, waiting: {} };
+  return { sections, rests: { suggested: parts.rest, unsorted: restOf(0, unsorted) }, waiting: {} };
 }
 
 /** The threads view: the unfinished threads in Recent and By area (from `areas`), and the entries

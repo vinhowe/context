@@ -259,13 +259,15 @@ The original brief asked for:
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *From yesterday* (unsettled
-  commitments), the *Plan*, *Also* (threads that got real time without being planned),
-  *Suggested* (things put off until a day that has come, then Recent's first five, "lately", and a line that shows five more each time it's opened, `l`, `↵` or a click, and back to
-  five with `h`, `zM` or its "fewer" (each day starts again at five),
-  so choosing what to plan doesn't need the threads view; `lately.ts`), *Unsorted* (what you
-  caught and haven't placed: entries in no thread from the last week, the hot ones first, five at
-  a time; after a week one fades from here on its own, still in No thread, so a missed week never
-  piles up; `unsorted.ts`), pins due, then the day's log.
+  commitments), the *Plan* (what's still to do), *Time to start* (what's due and asking, its start
+  day come: docs/due.md), then the choosing line, *Done* (folded until it's opened), pins due, then
+  the day's log, where what else got time shows where it happened. The choosing line says what
+  there is to choose from, in a line ("8 to plan (context app, cs452, episim), 2 need a start, 1
+  unsorted") and opens C's finder on it: what needs a start, what's due soon, what's up today,
+  what's been planned lately, what's unsorted (entries in no thread from the last week, the hot
+  ones first), then the threads, each saying why it's there (`plannable.ts`). The user chose this
+  over sections to choose from (Also, Suggested, Coming up, Unsorted): Today was cluttered, and
+  showed the same thread three ways. A day gone by keeps Also, a later day Suggested.
 - **Nothing is buried:** under Today's title, a summary line names each section and how much is
   in it (a click goes there). Each heading is a line j/k stop on (`headings.ts`); `}` and `{` go
   from heading to heading; on a heading `h`, `za` or ↵ fold the section to its heading and count
@@ -429,11 +431,13 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   words (`canvas {item, course, …, due, submitted}`), and nothing else: the hub refuses `canvas`
   facts from anyone else and anything else from it. It reads Canvas with GETs to your planner
   only.
-- **Coming up, at Today:** what's due in the next two weeks, a line per course that opens onto its
-  items. An item is Canvas's until you act on it (`c`, `>`, `r`, `x`, filing); then it's taken up
-  (`take {item, entry}`) as an entry of yours in a thread for its course, and the key acts on it.
-  `dd` on a course mutes it (`mute`). Your rows from Canvas say when they're due, in amber once
-  your plan no longer fits; a moved due date changes nothing of yours.
+- **At Today, as anything due (docs/due.md):** what's within three days of being due is under
+  Time to start; what's due within the week and has no start of yours needs one (C's finder, and
+  the choosing line's count). An item is Canvas's until you act on it (`c`, `>`, `r`, `x`, `dd`,
+  `:due`, filing); then it's taken up (`take {item, entry}`) as an entry of yours in a thread for
+  its course, and the key acts on it. `:mute` on one mutes its course (`mute`). Your rows from
+  Canvas say when they're due, in amber once your plan no longer fits; a moved due date changes
+  nothing of yours.
 
 ### No hidden state
 

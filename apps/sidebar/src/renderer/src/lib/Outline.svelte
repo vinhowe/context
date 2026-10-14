@@ -205,12 +205,7 @@
       time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
     />
   {/if}
-  {@const plan =
-    row.section === "coming"
-      ? view.comingPlans.get(row.entry.id)
-      : row.depth === 0 && isDaySection(row.section)
-        ? view.rowPlans.get(row.entry.id)
-        : undefined}
+  {@const plan = row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
   <div data-row={row.key}>
     {#if plan?.pause}
       <BreakLine

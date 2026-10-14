@@ -10,7 +10,7 @@ import type { Draft, Model } from "./model";
 import { addDays, dayOf } from "./plan";
 
 /** Days before it's due you start, unless you've said. */
-const DEFAULT_LEAD = 3;
+export const DEFAULT_LEAD = 3;
 
 interface Said {
   day: string;
@@ -68,7 +68,7 @@ interface Due {
 }
 
 /** When it's due: as you said, else as Canvas says of the item it's taken up from. */
-function dueOf(m: Model, entry: Id): Due | undefined {
+export function dueOf(m: Model, entry: Id): Due | undefined {
   const mine = m.dues.get(entry);
   if (mine) return { entry, ...mine };
   const item = m.canvas.itemOf(entry);
@@ -77,11 +77,12 @@ function dueOf(m: Model, entry: Id): Due | undefined {
 }
 
 /** When it starts: the day it's put off until, else its due day less its lead time. */
-const startOf = (m: Model, d: Due): string => m.plans.waiting.get(d.entry) ?? addDays(d.day, -(d.lead ?? DEFAULT_LEAD));
+export const startOf = (m: Model, d: Due): string =>
+  m.plans.waiting.get(d.entry) ?? addDays(d.day, -(d.lead ?? DEFAULT_LEAD));
 
 /** Still yours to do: there, not finished, done on no day, and (from Canvas) not submitted nor
  *  gone. (Done on any day is done: it's one piece of work, not a habit.) */
-function stillToDo(m: Model, entry: Id): boolean {
+export function stillToDo(m: Model, entry: Id): boolean {
   const e = m.get(entry);
   if (!e || e.deleted || e.state === "resolved") return false;
   const item = m.canvas.itemOf(entry);

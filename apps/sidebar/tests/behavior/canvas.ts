@@ -1,8 +1,8 @@
-// The end of the script: Canvas (docs/canvas.md). The Canvas sync says what's due; Today's Coming
-// up shows a line per course that opens onto its items. They're Canvas's until acted on: c takes
-// one up and plans it, > puts another off, dd mutes a course; and a due date moved before the day
-// something was put off until shows in amber.
-import { js, k, row, S, t } from "./script.ts";
+// Canvas (docs/canvas.md, docs/due.md). The Canvas sync says what's due. What's within three days
+// is under Time to start; what's due within the week needs a start, in C's finder (⌥↵ sets it with
+// :due). They're Canvas's until acted on: c takes one up and plans it, > puts another off, x says
+// it's done; :mute mutes a course.
+import { cmd, js, k, row, S, t } from "./script.ts";
 
 /** What the Canvas sync would write: `canvas` facts, due `n` days from today at 11:59pm. */
 const canvas = (facts: string): ReturnType<typeof js> =>
@@ -16,7 +16,7 @@ const canvas = (facts: string): ReturnType<typeof js> =>
 })()`);
 
 S(
-  "Esc Esc, q, and Canvas says what's due: Coming up, a line per course, how much and when next",
+  "Esc Esc, q, and Canvas says what's due: within three days, under Time to start; Learning log needs a start",
   k("Escape", "Escape", "q"),
   canvas(`[
     item("cv1", 2, "Assignment 08"),
@@ -27,32 +27,29 @@ S(
     item("cv6", 3, "Problem set 4", { course: "522", courseName: "CS 502: Machine Learning" }),
   ]`),
 );
-/** Coming up's chip under the title: a click goes there. */
-const toComing = js(
-  `[...document.querySelectorAll("button")].find((b) => b.innerText.startsWith("Coming up")).click()`,
+S("C: the finder, Learning log first: needs a start, when it's due, its course", k("C"));
+S(
+  "⌥↵ on it, 5d ↵: taken up, a start five days before it's due, so it's time to start",
+  k("Alt+Enter"),
+  t("5d"),
+  k("Enter"),
 );
-
-S("Coming up's chip: there", toComing);
-S("l on CS 401: its items, each with when it's due", row("CS 401"), k("l"));
 S("i on Assignment 08: Canvas's, not yours to write in yet, so a hint", row("Assignment 08"), k("i"));
 S("↵: opens it on Canvas", k("Enter"));
 S("c: taken up, in a thread for its course, and :commit opens", k("c"));
-S("45m ↵: on today's plan, saying when it's due; and planned today in Coming up", t("45m"), k("Enter"));
+S("45m ↵: on today's plan, saying when it's due", t("45m"), k("Enter"));
 S(
-  "> on Learning log, then mon ↵: taken up and put off until Monday",
-  row("Learning log"),
+  "> on Review the projects, then mon ↵: taken up and put off until Monday, out of Time to start",
+  row("Review the projects"),
   k(">"),
   t("mon"),
   k("Enter"),
 );
 S(
-  "Canvas moves Learning log's due date to tomorrow: before Monday, so it's due in amber",
-  canvas(`[{ ...item("cv3", 1, "Learning log"), id: "cv3b" }]`),
+  "Canvas moves Review the projects' due date to tomorrow; C: due soon, starting Monday",
+  canvas(`[{ ...item("cv2", 1, "Review the projects"), id: "cv2b" }]`),
+  k("C"),
 );
-S(
-  "x on Review the projects: taken up and done, so out of Coming up and done on the plan",
-  row("Review the projects"),
-  k("x"),
-);
-S("dd on CS 502: the course muted, out of Coming up", toComing, row("CS 502"), k("d", "d"));
+S("Esc; x on Problem set 4: taken up and done, under Done", k("Escape", "g", "g"), row("Problem set 4"), k("x"));
+S(":mute on it: CS 502 muted", cmd("mute"));
 S("u: back", k("u"));

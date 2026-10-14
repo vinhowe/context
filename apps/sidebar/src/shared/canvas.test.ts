@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comingUp, courseShort, type CanvasItem } from "./canvas";
+import { courseShort, type CanvasItem } from "./canvas";
 import { pastDue } from "./due";
 import { newId } from "./ids";
 import { Model, type Draft } from "./model";
@@ -33,41 +33,8 @@ const item = (n: number, due: string | null, more: Partial<CanvasItem> = {}): Dr
   data: data(n, due, more),
 });
 
-describe("what's coming up from Canvas", () => {
-  it("is what's due in the next two weeks, by course, soonest first; nothing submitted, gone or muted", () => {
-    const m = log(
-      item(1, "2026-10-16T05:59:59Z"), // Thu 15, 11:59pm
-      item(2, "2026-10-14T05:59:59Z"),
-      item(3, "2026-10-30T05:59:59Z"), // past the two weeks
-      item(4, "2026-10-12T05:59:59Z"), // gone by
-      item(5, "2026-10-15T05:59:59Z", { submitted: true }),
-      item(6, "2026-10-15T05:59:59Z", { gone: true }),
-      item(7, "2026-10-15T05:59:59Z", { course: "522", courseName: "CS 502" }),
-      item(8, null),
-    );
-    expect(comingUp(m, TODAY).map((c) => [c.course, c.items.map((i) => i.item)])).toEqual([
-      ["452", ["assignment-2", "assignment-1"]],
-      ["522", ["assignment-7"]],
-    ]);
-    add(m, { type: "mute", data: { course: "522", on: true } });
-    expect(comingUp(m, TODAY).map((c) => c.course)).toEqual(["452"]);
-  });
-
-  it("drops an item done here, and follows Canvas when it moves a due date", () => {
-    const m = log(
-      item(1, "2026-10-16T05:59:59Z"),
-      { type: "create", data: { entry: "e1", text: "Assignment 1" } },
-      { type: "take", data: { item: "assignment-1", entry: "e1" } },
-      item(1, "2026-11-20T06:59:59Z"),
-    );
-    expect(comingUp(m, TODAY)).toEqual([]);
-    add(m, item(1, "2026-10-16T05:59:59Z"));
-    expect(comingUp(m, TODAY)[0]?.items.length).toBe(1);
-    add(m, { type: "resolve", data: { entry: "e1", outcome: "done" } });
-    expect(comingUp(m, TODAY)).toEqual([]);
-  });
-
-  it("calls a course by its code", () => {
+describe("a course", () => {
+  it("is called by its code", () => {
     expect(courseShort(data(1, null))).toBe("CS 401");
   });
 });
