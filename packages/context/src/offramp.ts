@@ -1,10 +1,12 @@
 // The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
-// is covered with "this or that?" from the reading list, two entries side by side; ← or 1 for the
-// left, → or 2 for the right, ↓ when you can't say (nothing recorded), and an entry's title opens
+// is covered with "this or that?" from the reading list, two entries side by side; left arrow or 1
+// for the left, right arrow or 2 for the right, down when you can't say (nothing recorded), and an
+// entry's title opens
 // it. Under it, the top so far, a page at a time ([ and ] turn it: toplist.ts). The panel's Reading
 // pane picks each pair and writes the sitting's choices as one fact
 // (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
-// a click (or ↵). Leaving the feed, or going through, ends the sitting.
+// a click (or return), quietly, at the side. Leaving the feed, or going through, ends the sitting.
+import { icon, keys } from "./icons";
 import { isFeed } from "./pages";
 import { pageOf, TOP_CSS, topList } from "./toplist";
 
@@ -40,6 +42,10 @@ gap:18px;padding:24px;background:#fff;color:#18181b;font:500 15px/1.4 -apple-sys
 .row{display:flex;gap:10px}
 button.plain{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit}
 button:disabled{opacity:.45;cursor:default}
+.row{align-items:center}
+button.quiet{font:500 12px/1 -apple-system,system-ui,sans-serif;padding:4px 6px;border:0;background:transparent;color:inherit;opacity:.45;cursor:pointer}
+button.quiet:hover:not(:disabled){opacity:.8;text-decoration:underline}
+button.quiet:disabled{opacity:.3}
 ${TOP_CSS}`;
 
 /** The cover's parts, built once. */
@@ -65,9 +71,9 @@ function build(turn: (by: number) => void): {
   cards.className = "cards";
   const skip = document.createElement("button");
   skip.className = "plain";
-  skip.innerHTML = "Can't say <kbd>↓</kbd>";
+  skip.append("Can't say ", keys("arrow-down"));
   const go = document.createElement("button");
-  go.className = "plain";
+  go.className = "quiet";
   const row = document.createElement("div");
   row.className = "row";
   row.append(skip, go);
@@ -79,7 +85,7 @@ function build(turn: (by: number) => void): {
 }
 
 /** One side of the choice: its title (a link, when it has one), where it's from, and its keys. */
-function card(s: Shown, keys: string, choose: () => void): HTMLElement {
+function card(s: Shown, key: HTMLElement, choose: () => void): HTMLElement {
   const c = document.createElement("div");
   c.className = "card";
   const title = document.createElement("div");
@@ -94,9 +100,7 @@ function card(s: Shown, keys: string, choose: () => void): HTMLElement {
   const where = document.createElement("div");
   where.className = "where";
   where.textContent = s.url ? new URL(s.url).hostname.replace(/^www\./, "") : "";
-  const k = document.createElement("kbd");
-  k.textContent = keys;
-  c.append(title, where, k);
+  c.append(title, where, key);
   c.addEventListener("click", choose);
   return c;
 }
@@ -169,10 +173,10 @@ class OffRamp {
     this.ui.cards.replaceChildren(
       ...(p
         ? [
-            card(p.a, "← or 1", () => {
+            card(p.a, keys("arrow-left", " or 1"), () => {
               this.choose("a");
             }),
-            card(p.b, "→ or 2", () => {
+            card(p.b, keys("arrow-right", " or 2"), () => {
               this.choose("b");
             }),
           ]
@@ -213,8 +217,11 @@ class OffRamp {
     if (!this.pair && !this.asking && Date.now() - this.asked > 2000) void this.ask();
     const left = WAIT_MS - (Date.now() - this.since);
     this.ui.go.disabled = left > 0;
-    this.ui.go.textContent =
-      left > 0 ? `Go to ${this.app}, in ${String(Math.ceil(left / 1000))}` : `Go to ${this.app} ↵`;
+    this.ui.go.replaceChildren(
+      ...(left > 0
+        ? [`Go to ${this.app}, in ${String(Math.ceil(left / 1000))}`]
+        : [`Go to ${this.app} `, icon("corner-down-left")]),
+    );
   }
 
   /** A key while it's up: its own, never the feed's. */

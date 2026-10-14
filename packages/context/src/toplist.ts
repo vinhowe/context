@@ -1,10 +1,12 @@
 // The off-ramp's "top so far": the reading list as your choices rank it now, a page at a time
-// (pane/rank.ts gives the page), numbered, each title opening it; ‹ › or [ ] turn the page.
+// (pane/rank.ts gives the page), numbered, each title opening it; its chevrons or [ ] turn the page.
 
 interface Item {
   title: string;
   url: string | null;
 }
+import { icon } from "./icons";
+
 export interface Page {
   items: Item[];
   page: number;
@@ -39,12 +41,14 @@ export function topList(turn: (by: number) => void): { el: HTMLElement; show: (p
   head.className = "tophead";
   const words = document.createElement("span");
   const prev = document.createElement("button");
-  prev.textContent = "‹ [";
+  prev.append(icon("chevron-left"));
+  prev.title = "Earlier ([)";
   prev.addEventListener("click", () => {
     turn(-1);
   });
   const next = document.createElement("button");
-  next.textContent = "] ›";
+  next.append(icon("chevron-right"));
+  next.title = "Later (])";
   next.addEventListener("click", () => {
     turn(1);
   });
