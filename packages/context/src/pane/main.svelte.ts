@@ -1,18 +1,21 @@
-// One pane of Context's side panel: the sidebar itself (apps/sidebar's App), on the hub through the
-// panel's stand-in for its window onto main (api.ts), held where the pane is for (?hold=): a thread
-// by its name ("reading", "scrolling"), or every pin ("pins"). Whatever moves the view (a key, a
-// link, a visit from another device), it goes back, so the pane can't be left; all else works as in
-// the sidebar: the log, the composer with vim, stances, # and the rest.
+// One pane of Context's side panel: the sidebar's own parts (Pane.svelte), bare (ui.bare: no Mac
+// window to summon or dock, no time lines), on the hub through the panel's stand-in for its window
+// onto main (api.ts), held where the pane is for (?hold=): a thread by its name ("reading",
+// "scrolling"), or every pin ("pins"). Whatever moves the view (a key, a link, a visit from another
+// device), it goes back, so the pane can't be left; all else works as in the sidebar: the log, the
+// entry box with vim, stances, # and the rest.
 import { mount } from "svelte";
 import "./pane.css";
-import App from "../../../../apps/sidebar/src/renderer/src/App.svelte";
 import { titleOf, type Id } from "$shared/model";
 import { store } from "$lib/store.svelte";
+import { ui } from "$lib/ui.svelte";
 import { track } from "$lib/track";
 import { view } from "$lib/view.svelte";
 import { panelApi } from "./api";
+import Pane from "./Pane.svelte";
 
 window.sidebar = panelApi;
+ui.bare = true;
 
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
 const syncTheme = (): void => void document.documentElement.classList.toggle("dark", dark.matches);
@@ -20,6 +23,7 @@ syncTheme();
 dark.addEventListener("change", syncTheme);
 
 const hold = new URLSearchParams(location.search).get("hold") ?? "scrolling";
+const NAMES: Partial<Record<string, string>> = { reading: "Reading", scrolling: "Scrolling", pins: "Pinned" };
 
 /** The thread this pane is held on, by its name (the one most lately active, if names repeat). */
 function held(): Id | null {
@@ -38,7 +42,12 @@ $effect.root(() => {
     if (id && view.id !== id) view.id = id;
     if (view.over) view.over = null;
   });
+  // An overlay the pane has no room for (the finder, the switcher, help, the / line) would take
+  // the keys unseen: it's closed as it opens. The : line stays: the mode line shows it.
+  $effect.pre(() => {
+    if (ui.overlay && ui.overlay.kind !== "command") ui.overlay = null;
+  });
 });
 
 const target = document.getElementById("app");
-if (target) mount(App, { target });
+if (target) mount(Pane, { target, props: { name: NAMES[hold] ?? hold, writes: hold === "scrolling" } });
