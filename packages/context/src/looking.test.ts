@@ -47,4 +47,14 @@ describe("a page's looks", () => {
       ["L1", 100, 100],
     ]);
   });
+
+  it("counts on live while something's happening, held at the last thing once quiet", () => {
+    const { l } = looker();
+    l.active(0);
+    l.active(10 * S);
+    expect(l.current(12 * S)).toEqual({ id: "L0", ms: 12 * S });
+    expect(l.current(20 * S)).toEqual({ id: "L0", ms: 10 * S });
+    l.away(21 * S);
+    expect(l.current(21 * S)).toBeNull();
+  });
 });

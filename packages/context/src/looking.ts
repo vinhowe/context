@@ -14,6 +14,8 @@ export interface Said {
 
 /** Nothing happening for this long, the look is over. */
 const IDLE_MS = 30_000;
+/** Something happened within this long: the count runs on to now. */
+const LIVE_MS = 5000;
 /** A look going on is said again this often. */
 const AGAIN_MS = 60_000;
 
@@ -38,6 +40,15 @@ export class Looker {
     }
     this.look = { id: this.newId(), app: this.app, from: now, to: now, said: now, over: false };
     this.tell(now);
+  }
+
+  /** The look going on, if any: its id and how long it's been, counting on to now while
+   *  something happened in the last few seconds (held at the last thing, once it's quiet, so the
+   *  count never runs on into time that won't be counted). */
+  current(now: number): { id: string; ms: number } | null {
+    const l = this.look;
+    if (!l || l.over) return null;
+    return { id: l.id, ms: (now - l.to < LIVE_MS ? now : l.to) - l.from };
   }
 
   /** A few seconds on: said again each minute, and over 30s after the last thing that happened. */
