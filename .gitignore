@@ -26,3 +26,4 @@ build/
 # Claude Code: local state stays out; the shared project settings (hooks) are committed.
 .claude/*
 !.claude/settings.json
+.env
