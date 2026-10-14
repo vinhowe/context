@@ -27,10 +27,12 @@ changed into facts. You edit text; the log gets facts.
 - **Indenting** (`>>`) files an entry under the one above, making that one a thread; outdenting
   (`<<`) unfiles it. Sub-things are threads inside threads, as they are now.
 - **Order** is yours: a block stays where you put it.
-- **Capture lands at the bottom.** Anything written in or `#`-filed into the thread from elsewhere
-  comes in at the end, in time order, until you move it: the bottom is the thread's inbox, the top
-  the shape you've given it. Entries in no thread are Unsorted, the global inbox. Capture becomes
-  plan by moving a block up, never by rewriting it.
+- **Two parts: what's placed, and what's captured.** The placed blocks are the thread's stable
+  notes, its shape: in your order, nested as you indented them. Entries filed into the thread but
+  not placed (written there, or `#`-filed from elsewhere) are its capture: below a quiet line, in
+  the order they came in, until you place one (move it above the line, or write it there), keep it
+  as history, or cross it off. Capture becomes plan by placing a block, never by rewriting it.
+  (Entries in no thread are Unsorted, the global inbox.)
 - **Notes become the outline's first blocks**: one place for words, not two. The title stays the
   header.
 - **History** isn't lost: Today's log is everything by time, and a toggle can show the thread so.
@@ -50,9 +52,9 @@ A line with none of these is a concept: words, until you give it a marker or a d
 
 Everything existing: `create`, `edit`, `file`/`unfile` (indenting), `cross`, `due`, `delete`. New:
 
-- **`order {thread, entries}`**: a thread's arrangement, as `arrange` is a day's. Written once per
-  save that moves something, not per keystroke. Entries the order doesn't name follow it, in time
-  order (so new capture lands at the bottom without a fact).
+- **`order {thread, entries}`**: a thread's placed blocks, in order, as `arrange` is a day's plan.
+  Written once per save that moves something, not per keystroke. Entries it doesn't name are the
+  capture below the line, in time order (so new capture needs no fact).
 
 ## Views (computed, as now)
 
