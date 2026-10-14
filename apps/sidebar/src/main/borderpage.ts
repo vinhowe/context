@@ -61,7 +61,11 @@ card(el,"",[...windowLines(p),...(!replay||p.near.length?[]:["No shots of this o
 const ASKS='<svg class="q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 const waited=(w)=>{const m=Math.floor((Date.now()-w.since)/60000);return m<1?"now":m<60?m+"m":Math.floor(m/60)+"h"};
 /** A bubble waited on: it bounces, and says how long (and if Claude asks you something). */
-function waits(el,w){el.classList.add("wait");el.style.animationDelay=-(Date.now()%2200)+"ms"; // (the row's drawn again: in step)
+function waits(el,w,id){el.classList.add("wait");
+// Each to its own beat: a pace of its own (by its id), from when it began waiting, so they don't
+// jump together, and each keeps its step when the row's drawn again.
+let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const pace=1900+(h%7)*100;
+el.style.animationDuration=pace+"ms";el.style.animationDelay=-((Date.now()-w.since)%pace)+"ms";
 if(w.for==="answer")el.insertAdjacentHTML("beforeend",ASKS);
 const b=document.createElement("b");b.textContent=waited(w);el.append(b)}
 const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
@@ -71,7 +75,7 @@ if(t.color)el.style.setProperty("--c",t.color);
 // The current task's card says its windows, but doesn't replay it: you're in it.
 if(t.spans){el.onmouseenter=()=>hover(el,t,kind!=="now");el.onmouseleave=hide}
 if(kind==="past"||t.waiting)el.onclick=()=>{hide();border.pick(t.id)};
-if(t.waiting)waits(el,t.waiting);
+if(t.waiting)waits(el,t.waiting,t.id);
 // No task: a click opens the picker, as F16 does (Lucide's plus says it can).
 if(kind==="empty"){dot.outerHTML=PLUS;el.onclick=()=>{hide();border.openPicker()};
 // (The window lets the mouse through but over a bubble: this one has no replay to start that.)
