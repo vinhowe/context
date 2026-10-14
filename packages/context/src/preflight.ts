@@ -1,8 +1,10 @@
 // A pre-flight before a video or a post (pages.ts says which pages): the page covered as it opens,
 // any video paused underneath, its title, and a choice. Stash (S) keeps it in Stash for later and
 // closes the tab; Now (N) is ten seconds' wait, then the page, and it's kept in Scrolling as one you
-// looked at. These sites change pages without loading one, so the address is looked at every
-// quarter second; a new page's title comes a moment after its address.
+// looked at; Back (B, Esc) goes back where you came from, keeping nothing (with nowhere to go back
+// to, a post opened in a tab of its own, the tab closes). These sites change pages without loading
+// one, so the address is looked at every quarter second; a new page's title comes a moment after
+// its address.
 import { keptTitle, keptUrl } from "./pages";
 
 const WAIT_MS = 10_000;
@@ -27,7 +29,7 @@ interface Cover {
   up: () => boolean;
 }
 
-function cover(onStash: () => void, onNow: () => void): Cover {
+function cover(onStash: () => void, onNow: () => void, onBack: () => void): Cover {
   const host = document.createElement("context-preflight");
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -41,21 +43,25 @@ function cover(onStash: () => void, onNow: () => void): Cover {
   stash.className = "first";
   stash.innerHTML = "<span>Stash for later<kbd>S</kbd></span>";
   const now = document.createElement("button");
+  const back = document.createElement("button");
+  back.innerHTML = "<span>Back<kbd>B</kbd></span>";
   const hint = document.createElement("small");
   const row = document.createElement("div");
   row.className = "row";
-  row.append(stash, now);
+  row.append(stash, now, back);
   div.append(title, row, hint);
   root.append(style, div);
   document.documentElement.append(host);
   stash.addEventListener("click", onStash);
   now.addEventListener("click", onNow);
+  back.addEventListener("click", onBack);
   return {
     show: (t, waiting) => {
       div.hidden = false;
       title.textContent = t;
       now.disabled = waiting !== null;
-      now.textContent = waiting === null ? "Now (N): in 10 seconds" : `Now, in ${String(Math.ceil(waiting / 1000))}`;
+      if (waiting === null) now.innerHTML = "<span>Now, after 10 seconds<kbd>N</kbd></span>";
+      else now.textContent = `Now, in ${String(Math.ceil(waiting / 1000))}`;
     },
     hide: () => {
       div.hidden = true;
@@ -66,6 +72,13 @@ function cover(onStash: () => void, onNow: () => void): Cover {
     },
     up: () => !div.hidden,
   };
+}
+
+/** An earlier page on this site in the tab's history (the Navigation API lists only this site's;
+ *  the DOM typings don't have it yet, hence asking what's there). */
+function cameFromHere(): boolean {
+  const nav = (window as { navigation?: { currentEntry?: { index: number } | null } }).navigation;
+  return (nav?.currentEntry?.index ?? 0) > 0;
 }
 
 const pauseVideos = (): void => {
@@ -101,7 +114,13 @@ export function preflight(
   const now = (): void => {
     if (page?.until === null) page.until = Date.now() + WAIT_MS;
   };
-  const c = cover(stash, now);
+  /** Back where you came from on the site, keeping nothing; come from somewhere else (a new tab,
+   *  another site), the tab closes. */
+  const back = (): void => {
+    if (cameFromHere()) history.back();
+    else void tell({ type: "close tab" });
+  };
+  const c = cover(stash, now, back);
   /** A new address: a page for a pre-flight, or not. */
   const arrived = (): void => {
     was = location.href;
@@ -132,6 +151,7 @@ export function preflight(
       e.stopImmediatePropagation();
       if (e.key === "s" || e.key === "S") stash();
       if (e.key === "n" || e.key === "N") now();
+      if (e.key === "b" || e.key === "B" || e.key === "Escape") back();
     },
     { capture: true, signal },
   );

@@ -8,7 +8,7 @@
 import { newId } from "../../../apps/sidebar/src/shared/ids";
 import type { Draft, Ev } from "../../../apps/sidebar/src/shared/events";
 import { intoOpenTabs, reloadIfRebuilt } from "./fresh";
-import { panelAsked, sawPage, stashPage } from "./panelstate";
+import { closeAsked, panelAsked, sawPage, stashPage } from "./panelstate";
 import type { Said } from "./looking";
 import { totalOf, withLook, type Today } from "./today";
 import { onWatched, RELOAD_MINUTES, reloadWatched } from "./watching";
@@ -99,7 +99,7 @@ function sendAll(drafts: Draft[]): void {
 
 chrome.runtime.onMessage.addListener((msg: unknown, sender, respond) => {
   if (panelAsked(msg, sender, respond)) return true; // answered later
-  if (sawPage(msg, sender)) return false;
+  if (sawPage(msg, sender) || closeAsked(msg, sender)) return false;
   if (stashPage(msg, sender, respond)) return true; // answered once kept
   void onWatched(msg, sendAll);
   const look = lookOf(msg);

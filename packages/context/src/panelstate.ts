@@ -60,3 +60,11 @@ export function stashPage(msg: unknown, sender: chrome.runtime.MessageSender, re
   );
   return true;
 }
+
+/** A pre-flight's Back with nowhere to go back to: its tab closes. True if it was that. */
+export function closeAsked(msg: unknown, sender: chrome.runtime.MessageSender): boolean {
+  const tab = sender.tab?.id;
+  if (!isRecord(msg) || msg.type !== "close tab" || tab === undefined) return false;
+  void chrome.tabs.remove(tab);
+  return true;
+}
