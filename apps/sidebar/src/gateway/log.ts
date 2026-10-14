@@ -32,9 +32,12 @@ export class HubLog {
   private seq = 0;
   private hub: string | undefined;
   private readonly url: string;
+  /** Who its facts say wrote them: Claude Code's hook, or the Canvas sync (src/canvas). */
+  private readonly actor: string;
 
-  constructor(url: string) {
+  constructor(url: string, actor = "claude-code") {
     this.url = url;
+    this.actor = actor;
   }
 
   get model() {
@@ -59,7 +62,7 @@ export class HubLog {
   /** Stamp `facts` as this device's and send them; they're in the model at once. */
   async send(facts: Stamped[], device: string, at: string): Promise<void> {
     if (!facts.length) return;
-    const events = facts.map(({ id, draft }) => envelope(id, draft, device, at));
+    const events = facts.map(({ id, draft }) => envelope(id, draft, { actor: this.actor, device }, at));
     await hubJson(`${this.url}/events`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -69,6 +72,6 @@ export class HubLog {
   }
 }
 
-function envelope(id: string, draft: Draft, device: string, at: string): Ev {
-  return { id, v: 1, at, actor: "claude-code", device, ...draft };
+function envelope(id: string, draft: Draft, by: { actor: string; device: string }, at: string): Ev {
+  return { id, v: 1, at, actor: by.actor, device: by.device, ...draft };
 }

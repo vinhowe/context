@@ -17,6 +17,8 @@ import { Arrangement, ARRANGE_APPLY } from "./arrange";
 import { Habits, HABIT_APPLY } from "./habits";
 import { Works, WORK_APPLY } from "./work";
 import { focus, unfocus, type Visit } from "./visits";
+import { Canvas, CANVAS_APPLY } from "./canvas";
+import { LISTLESS } from "./listless";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -54,31 +56,6 @@ export interface Entry {
 }
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
-
-/** Facts that change no list the model keeps (which entries are threads, in what order, what's
- *  in each, what's in no thread): the lists are kept across them. (Not a choice for a day: it can
- *  make or unmake an earlier log's break, which no list shows.) */
-const LISTLESS = new Set<string>([
-  "restance",
-  "unfocus",
-  "track",
-  "mark",
-  "schedule",
-  "arrange",
-  "divide",
-  "leave",
-  "estimate",
-  "stand",
-  "withdraw",
-  "close",
-  "pin",
-  "unpin",
-  "task",
-  "back",
-  "drop",
-  "private",
-  "feel",
-]);
 
 /** How each fact changes the picture. */
 const APPLY: { [K in EventType]: Applier<K> } = {
@@ -164,6 +141,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
   ...FEEL_APPLY,
+  ...CANVAS_APPLY,
 };
 
 export class Model {
@@ -190,6 +168,8 @@ export class Model {
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
   readonly privacy = new Privacy();
+  /** What Canvas says of your items, and which you've taken up (canvas.ts). */
+  readonly canvas = new Canvas();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

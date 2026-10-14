@@ -176,6 +176,28 @@ export interface EventData {
   /** A day reviewed (a habit taken on and not marked was kept, and you said so); on false, not
    *  after all. */
   close: { day: string; on?: boolean };
+
+  // ---- Canvas (canvas.ts, docs/canvas.md): what the school's Canvas says, in its own words, and
+  // what you make of it.
+
+  /** What Canvas says of one of your items now (written only by the Canvas sync, actor "canvas":
+   *  the hub refuses it from anyone else). `item`: Canvas's kind and id ("assignment-1472697");
+   *  `due`: your due time there (ISO), if it has one; `gone`: no longer on Canvas. */
+  canvas: {
+    item: string;
+    course: string;
+    courseName: string;
+    title: string;
+    due: string | null;
+    url: string;
+    submitted: boolean;
+    gone?: true;
+  };
+  /** That entry is yours for that Canvas item ("course-35462": for that course), taken up when you
+   *  first acted on it. */
+  take: { item: string; entry: Id };
+  /** A course's items out of sight (on false: back). */
+  mute: { course: string; on: boolean };
 }
 
 /** For a habit, done is kept; slipped is not kept (skipped, on purpose, isn't a slip). */
