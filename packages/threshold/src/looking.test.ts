@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { Looker, type Said } from "./looking";
+
+const S = 1000;
+function looker(): { l: Looker; said: Said[] } {
+  const said: Said[] = [];
+  let n = 0;
+  return {
+    l: new Looker(
+      "X",
+      (s) => said.push(s),
+      () => `L${String(n++)}`,
+    ),
+    said,
+  };
+}
+const span = (s: Said) => [s.id, s.from / S, s.to / S];
+
+describe("a page's looks", () => {
+  it("starts with something happening, says it again each minute, and ends 30s after the last", () => {
+    const { l, said } = looker();
+    for (let t = 0; t <= 90; t += 5) {
+      l.active(t * S);
+      l.tick(t * S);
+    }
+    l.tick(125 * S);
+    expect(said.map(span)).toEqual([
+      ["L0", 0, 0],
+      ["L0", 0, 60],
+      ["L0", 0, 90],
+    ]);
+  });
+
+  it("out of sight, it's over at the last thing that happened; back within 30s, the same look goes on", () => {
+    const { l, said } = looker();
+    l.active(0);
+    l.active(10 * S);
+    l.away(12 * S);
+    l.active(30 * S);
+    l.away(31 * S);
+    l.active(100 * S);
+    expect(said.map(span)).toEqual([
+      ["L0", 0, 0],
+      ["L0", 0, 10],
+      ["L0", 0, 30],
+      ["L0", 0, 30],
+      ["L1", 100, 100],
+    ]);
+  });
+});

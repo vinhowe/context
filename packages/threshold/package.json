@@ -3,21 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Browser gate extension (Arc/Chromium): warrant + state taps at the threshold of gated sites, wired to the note-agent server's /gate API.",
+  "description": "Browser extension (Arc/Chromium): time spent on the sites that pull you in, recorded as looks in the threads log.",
   "scripts": {
     "build": "vite build",
-    "dev": "vite",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^4.0.4",
-    "@tailwindcss/vite": "^4.0.0",
     "@types/chrome": "^0.3.4",
     "@types/node": "^22.10.0",
-    "svelte": "^5.16.0",
-    "svelte-check": "^4.7.6",
-    "tailwindcss": "^4.3.3",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
   }
 }

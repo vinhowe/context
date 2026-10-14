@@ -1,55 +1,42 @@
-// Injects the gate iframe: at page load when the background says this host is gated with
-// no open episode, and on demand when the background sends a check-in (a committed time
-// bound expired). Runs on every page (gates are playbook-driven — which hosts are gated
-// is decided by gates/playbook.md via the server, not by this manifest); on ungated hosts
-// it costs one message round-trip and exits. All server talk lives in the service worker;
-// the overlay UI lives in gate.html (extension origin, so page CSS/scripts can't touch it).
-//
+// Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
+// in front (visible, its window the key one) with something happening, scrolling, typing, pointing,
+// or a video playing (looking.ts). What it sees goes to the service worker, which sends it on.
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
-import type { InjectMessage, Message } from "./messages";
+import { Looker } from "./looking";
+import { appOf } from "./sites";
 
-let iframe: HTMLIFrameElement | null = null;
-/** No <body> yet at document_start (this script's run_at), though lib.dom types it as always there. */
-const pageBody = (): HTMLElement | null => document.body;
+const INPUT = ["scroll", "wheel", "keydown", "pointermove", "pointerdown", "touchstart"];
+const TICK_MS = 5000;
 
-function inject(query: string): void {
-  if (iframe) return; // one gate at a time
-  const frame = document.createElement("iframe");
-  iframe = frame;
-  frame.src = chrome.runtime.getURL("gate.html") + query;
-  Object.assign(frame.style, {
-    position: "fixed",
-    inset: "0",
-    width: "100vw",
-    height: "100vh",
-    border: "0",
-    zIndex: "2147483647",
-    background: "transparent",
+const seen = (): boolean => document.visibilityState === "visible" && document.hasFocus();
+const playing = (): boolean =>
+  [...document.querySelectorAll("video")].some((v) => !v.paused && !v.ended && v.readyState > 2);
+
+function watch(app: string): void {
+  const looker = new Looker(
+    app,
+    (s) => {
+      chrome.runtime.sendMessage({ type: "look", ...s }).catch(() => undefined); // reloading: lost
+    },
+    () => crypto.randomUUID(),
+  );
+  const poke = (): void => {
+    if (seen()) looker.active(Date.now());
+  };
+  for (const ev of INPUT) addEventListener(ev, poke, { capture: true, passive: true });
+  setInterval(() => {
+    if (seen() && playing()) looker.active(Date.now());
+    looker.tick(Date.now());
+  }, TICK_MS);
+  const away = (): void => {
+    looker.away(Date.now());
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!seen()) away();
   });
-  const attach = () => (pageBody() ?? document.documentElement).appendChild(frame);
-  if (pageBody()) attach();
-  else document.addEventListener("DOMContentLoaded", attach, { once: true });
+  addEventListener("blur", away);
+  addEventListener("pagehide", away);
 }
 
-window.addEventListener("message", (e: MessageEvent<{ type?: string } | null>) => {
-  if (e.data?.type === "threshold.done" && iframe) {
-    iframe.remove();
-    iframe = null;
-  }
-});
-
-chrome.runtime.onMessage.addListener((msg: InjectMessage | undefined) => {
-  if (msg?.type === "gate.inject") inject(msg.query);
-});
-
-async function check(): Promise<void> {
-  const ask: Message = { type: "gate.check", host: location.hostname };
-  let res: { gate: string | null } | null;
-  try {
-    res = await chrome.runtime.sendMessage(ask);
-  } catch {
-    return; // extension reloading etc — degrade open
-  }
-  if (res?.gate) inject("?gate=" + encodeURIComponent(res.gate));
-}
-void check();
+const app = appOf(location.hostname);
+if (app) watch(app);

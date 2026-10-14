@@ -173,6 +173,14 @@ The original brief asked for:
   the emphasis, nothing more). Waited on itself, the current bubble bounces in place. Clicking one goes to it, and the pedals' picker
   lists the waiting first (chosen, so F16 then Enter goes there), "Claude waiting 4m" or "Claude
   asks you". It counts no time and moves no task by itself.
+- **Looks** (`src/shared/looks.ts`; `packages/threshold`, the Arc extension): time spent on X,
+  YouTube, Instagram, LinkedIn and Hacker News, seen without asking: the tab in front (visible,
+  Arc the key window) with something happening, input or a video playing; 30s of nothing, or out
+  of sight, ends it, and back within 30s it goes on. `look {id, app, from, to}`, said as it
+  starts, every minute and as it ends, straight to the hub; apps named as the phone's breaks name
+  them, never threads. A break is time planned for an app, a look time spent (the user's breaks
+  are seconds long and never planned). Counted as seen, like a visit (counted.ts, the mobile
+  session's). The gate's questions went: they'd become the same taps every time.
 - **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
   among what was written (under ten seconds left out; one task's stretches one after another are
   one line). Several together fold into one line, "12 tasks 14:12–16:21, desktop sidebar 36m,
