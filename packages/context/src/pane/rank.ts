@@ -11,6 +11,7 @@ import { nextPair, ranked } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
 import { threadNamed } from "./place.svelte";
 import { previewOf, type Preview } from "./preview";
+import { firstLink, ownWords, pieces } from "./words";
 
 /** The thread whose lists the off-ramp ranks (it and every thread in it). */
 const OFFERED = "reading";
@@ -18,13 +19,13 @@ const EVERY = 25;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** An entry as the off-ramp shows it: its words, and the address it links to, if any. */
-function shown(e: Entry): { id: Id; title: string; url: string | null } {
-  const md = /\[((?:\\.|[^\]\\])+)\]\((https?:\/\/[^\s)]+)\)/.exec(e.text);
-  const bare = /https?:\/\/[^\s)]+/.exec(e.text);
-  const title = md?.[1]?.replace(/\\(.)/g, "$1") ?? titleOf(e);
-  return { id: e.id, title, url: md?.[2] ?? bare?.[0] ?? null };
-}
+/** An entry as the off-ramp shows it: its words as written, cut at their links, and the first
+ *  address they link to. */
+const shown = (e: Entry): { id: Id; words: ReturnType<typeof pieces>; url: string | null } => ({
+  id: e.id,
+  words: pieces(e.text),
+  url: firstLink(e.text),
+});
 
 /** The lists under OFFERED with two or more to compare, each with how many (nothing private). */
 function lists(): { thread: Entry; size: number }[] {
@@ -78,11 +79,12 @@ function lastOf(v: unknown): [Id, Id] | undefined {
   return typeof a === "string" && typeof b === "string" ? [a, b] : undefined;
 }
 
-/** An entry as a card: as shown, with its link's preview (picture, description, site, icon). */
+/** An entry as a card: as shown, with its first link's preview (picture, site, icon), and the
+ *  page's description only when the entry has no words of its own. */
 async function carded(e: Entry): Promise<ReturnType<typeof shown> & Preview> {
   const s = shown(e);
-  const p = s.url ? await previewOf(s.url) : {};
-  return { ...p, ...s };
+  const { description, ...p } = s.url ? await previewOf(s.url) : {};
+  return { ...p, ...s, ...(description && !ownWords(e.text) ? { description } : {}) };
 }
 
 /** The next pair, as the off-ramp shows it (null: too few to compare). */
@@ -101,7 +103,9 @@ function topPage(thread: Entry, page: number): unknown {
   const all = ranked(store.model, thread.id);
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
   const at = Math.min(Math.max(0, page), pages - 1);
-  const items = all.slice(at * PAGE, at * PAGE + PAGE).map((r) => shown(r.entry));
+  const items = all
+    .slice(at * PAGE, at * PAGE + PAGE)
+    .map((r) => ({ words: pieces(r.entry.text.split("\n")[0] ?? "") }));
   return { items, page: at, pages, first: at * PAGE + 1, list: titleOf(thread) };
 }
 
