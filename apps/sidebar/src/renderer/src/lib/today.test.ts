@@ -2,15 +2,8 @@ import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
-import {
-  dayParts,
-  kindOf,
-  rowPlansOf,
-  threadsTop,
-  topSections as sectionsOf,
-  type DayAt,
-  type DayParts,
-} from "./today";
+import { rowPlansOf } from "./dayrowplans";
+import { dayParts, kindOf, threadsTop, topSections as sectionsOf, type DayAt, type DayParts } from "./today";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";

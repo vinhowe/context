@@ -21,7 +21,8 @@ const FIVE_EACH: Record<MoreSection, number> = { suggested: MORE_STEP, unsorted:
 import { recentOf } from "./recency";
 import { dateOf, todayChip, type Chip } from "./plantext";
 import { store } from "./store.svelte";
-import { dayParts, kindOf, rowPlansOf, threadsTop, topSections, type DayAt } from "./today";
+import { dayParts, kindOf, threadsTop, topSections, type DayAt } from "./today";
+import { rowPlansOf } from "./dayrowplans";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";

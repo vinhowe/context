@@ -1,13 +1,11 @@
 // What Today shows for any day, worked out from the model: the day's lists (each entry once,
-// earlier sections winning), the sections the rows go in, and how each row about the day reads.
+// earlier sections winning) and the sections the rows go in (how each row reads: dayrowplans.ts).
 // A day gone by is a record (its plan with outcomes, and what else got time); today and later
 // days are plans in the making, and today also asks after the pins that are due. Then the day's
 // log: everything written that day, from every thread. The threads view (gt) has the rest: the
 // threads by attention (Recent), then by structure (By area, areas.ts), then the entries in no
 // thread.
-import { aimText } from "$shared/aim";
-import { breakOf } from "$shared/dayrows";
-import { isThread, titleOf, type Entry, type Id, type Model } from "$shared/model";
+import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
 import {
   carryOver,
@@ -20,28 +18,16 @@ import {
   type Suggestion,
   isBreak,
 } from "$shared/plan";
-import { alsoOn, focusMinutes, movedTo, wroteOn, type Also } from "$shared/record";
+import { alsoOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { restOf, type MoreSection, type Rest } from "./lately";
 import { pinSection } from "./pinview";
 import { unsortedOf } from "./unsorted";
 import { comingSection } from "./canvasview";
-import {
-  alsoRow,
-  carriedRow,
-  latelyRow,
-  pastRow,
-  plannedRow,
-  startingRow,
-  suggestedRow,
-  type RowPlan,
-} from "./plantext";
 import { asking, type Asking } from "$shared/due";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
-import { clashesOf, dayInTime, doneIn, inTime, timesOf, type DayInTime } from "./dayplan";
-import { leadsOf } from "./alongside";
-import type { DayRow } from "$shared/daytime";
+import { dayInTime, doneIn, inTime, type DayInTime } from "./dayplan";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -227,49 +213,4 @@ export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
     rests: {},
     waiting: { recent: areas.threads.filter(later).length, unfiled: unfiled.filter(later).length },
   };
-}
-
-/** A break (time for an app) as a pause: called by its app, its why, where in its task. */
-function withPause(m: Model, i: DayItem, row: RowPlan): RowPlan {
-  if (!i.app) return row;
-  const b = breakOf(m, m.get(i.entry), i.app, i.why);
-  const pause = { name: b.title, ...(b.why ? { why: b.why } : {}) };
-  return { ...row, pause: i.into !== undefined ? { ...pause, into: i.into } : pause };
-}
-
-/** Planned alongside another (W10): indented under it, and saying so first. */
-const withLead = (lead: DayRow | undefined, row: RowPlan): RowPlan =>
-  lead ? { ...row, alongside: true, details: [{ text: `with ${lead.title}` }, ...row.details] } : row;
-
-/** Under a row: that day's aim, and the latest thing written in it that day. */
-function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote"> {
-  const aim = aimText(m, entry, day);
-  const wrote = wroteOn(m, entry, day);
-  const last = wrote.at(-1);
-  return { ...(aim ? { aim } : {}), ...(last ? { wrote: { title: titleOf(last), more: wrote.length - 1 } } : {}) };
-}
-
-/** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
- *  is about the day it was carried from: its aim and what was written then. */
-export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
-  const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
-  const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), withPause(m, i, plannedIn(i)));
-  const plannedIn = (i: DayItem): RowPlan => {
-    const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
-    if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);
-    const row = plannedRow(i, spent);
-    if (!parts.time) return row;
-    // In time: when it's fixed, and how long; a limit filling with focus says how far, in its place.
-    const fill = spent > 0 ? row.details.find((d) => d.text !== i.at) : undefined;
-    const clashes = clashesOf(i.entry, parts.time);
-    return { ...row, details: timesOf(i.entry, parts.time, fill), ...(clashes.length ? { clashes } : {}) };
-  };
-  const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
-  return new Map<Id, RowPlan>([
-    ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
-    ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
-    ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),
-    ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
-    ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, "lately" in s ? latelyRow : suggestedRow(s, today)]),
-  ]);
 }

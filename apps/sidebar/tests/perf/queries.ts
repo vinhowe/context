@@ -9,7 +9,8 @@ import { Timeline } from "../../src/shared/timeline.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
-import { dayParts, rowPlansOf, threadsTop, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
+import { dayParts, threadsTop, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
+import { rowPlansOf } from "../../src/renderer/src/lib/dayrowplans.ts";
 import { stat, time, type Stat } from "./stats.ts";
 
 function replayed(evs: Ev[]): Timeline {
