@@ -114,9 +114,9 @@ export function previewFilter(place: Id | null, deep: boolean, typed: string): v
   if (!(f && "error" in f)) setFilter(place, line, deep, false);
 }
 
-/** The bar's ×: no filter here. */
-export function clearFilter(place: Id | null): void {
-  used("filter.clear", "×");
+/** No filter here: the bar's × or Esc, or Esc in the log while one is on. */
+export function clearFilter(place: Id | null, how = "×"): void {
+  used("filter.clear", how);
   setFilter(place, "", true, false);
 }
 

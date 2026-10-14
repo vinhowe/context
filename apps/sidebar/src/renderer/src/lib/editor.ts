@@ -91,7 +91,7 @@ function vimState(view: EditorView): VimState | null | undefined {
 }
 
 /** Vim in normal mode with nothing pending: no operator, count or half-typed command. */
-export function vimIdle(view: EditorView): boolean {
+function vimIdle(view: EditorView): boolean {
   const v = vimState(view);
   if (!v || v.insertMode || v.visualMode) return false;
   const input = v.inputState;

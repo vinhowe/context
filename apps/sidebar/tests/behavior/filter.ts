@@ -6,12 +6,7 @@
 import { js, k, row, S, t, type Action } from "./script.ts";
 
 /** The / (or g/) line on a fresh line: open it, clear what it opened on, type, ↵. */
-const filter = (keys: string[], line: string): Action[] => [
-  ...k(...keys),
-  ...k("Escape", "c", "c"),
-  t(line),
-  ...k("Enter"),
-];
+const filter = (keys: string[], line: string): Action[] => [...k(...keys), ...k("Meta+a"), t(line), ...k("Enter")];
 
 // ---- / in a thread: it and everything inside it (Blog renamed holds Job apps)
 S(
@@ -27,7 +22,7 @@ S("u", k("u"));
 S("g/: the line on the same filter, only this thread's own", k("g", "/"));
 S("↵: g/#<=2, only Blog renamed's own (bridge entry is a 5 here)", k("Enter"));
 S("clicking the filter: the g/ line", js("document.querySelector(\"button[title^='Change it']\")?.click()"));
-S("Esc Esc: as it was", k("Escape", "Escape"));
+S("↵: kept, as it was", k("Enter"));
 
 // ---- ' and ": what matters, and pins
 S("': #1-5 #pin, here and inside", k("'"));
@@ -51,7 +46,7 @@ S("j k G gg: moving in the results", k("j", "k", "G"), k("g", "g"));
 S("' again: Today's sections", k("'"));
 S("g/loose: only what's in no thread", filter(["g", "/"], "loose"));
 S("gd on one: in no thread, at Today", row("cap loose note two, with a link"), k("g", "d"));
-S("/ ↵ on an empty line: no filter", k("/"), k("Escape", "c", "c"), k("Enter"));
+S("/ ↵ on an empty line: no filter", k("/"), k("Meta+a", "Backspace"), k("Enter"));
 
 // ---- ? matches fuzzily too
 S("? fltr: fuzzy", k("?"), t("fltr"));
@@ -67,4 +62,4 @@ S(
   filter(["/"], "bridge"),
   { click: "button[title='Filed in Job apps']" },
 );
-S("- back, and the filter cleared", k("-"), k("/"), k("Escape", "c", "c"), k("Enter"));
+S("- back, and the filter cleared", k("-"), k("/"), k("Meta+a", "Backspace"), k("Enter"));

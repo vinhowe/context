@@ -7,7 +7,7 @@ import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editBody, editRow, enterSelected } from "./edit";
-import { startFilter, toggleFilter } from "./filters.svelte";
+import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
 import {
   closeAll,
@@ -25,7 +25,7 @@ import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { runSelected } from "./runkeys";
-import { closeOverlay, escape, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
+import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
   alternate,
@@ -131,8 +131,19 @@ const BINDINGS: Bindings = {
   "/": on("filter.deep", () => startFilter(true)),
   "g/": on("filter.open", () => startFilter(false)),
   "?": on("help", toggleHelp),
-  "<Esc>": on("escape", () => (outline.anchor ? endRange() : escape())),
+  "<Esc>": on("escape", escapeOutline),
 };
+
+/** Esc in the log: a run of rows (V) let go, else what's open closed, else a filter that's on
+ *  cleared, else how to go back to your app. */
+function escapeOutline(): void {
+  const a = outline.applied;
+  if (outline.anchor) endRange();
+  else if (!ui.overlay && a) {
+    clearFilter(a.place, "Esc");
+    flash("Filter cleared");
+  } else escape();
+}
 
 /** What a run of rows (V) stays on through: moving, and what acts on it. */
 const KEEPS_RANGE = new Set<Feature>([

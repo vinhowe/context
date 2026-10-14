@@ -124,7 +124,7 @@ export const AREAS = {
     "filter.relevant": "': everything emotionally relevant here and inside, #1-5 #pin (again: none)",
     "filter.pins": '": pins only, here and inside, #pin (again: none)',
     "filter.set": "↵ on the / line",
-    "filter.clear": "↵ on an empty / line, or the bar's ×",
+    "filter.clear": "Esc (in the / bar, or in the log while one is on), the bar's ×, or ↵ on an empty / line",
     "filter.invalid": "a / line that isn't a filter",
     "filter.history": "↑ ↓ on the / line",
   },
