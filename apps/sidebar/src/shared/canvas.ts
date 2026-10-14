@@ -1,11 +1,12 @@
 // Canvas (docs/canvas.md): what the school's Canvas says of your items, in its own words (the
 // `canvas` facts, written by the Canvas sync alone), which of them you've taken up as entries of
 // your own (`take`), and which courses are muted. Canvas's word informs and never plans: nothing
-// here puts anything on a day, puts it off or says it's done. What's coming up, and a plan that
-// no longer fits a due date, are worked out when asked.
+// here puts anything on a day, puts it off or says it's done. What's coming up is worked out when
+// asked; when a taken item is due, and a plan that no longer fits it, are due.ts's.
 import type { Envelope, EventData, Id } from "./events";
 import type { Entry, Model } from "./model";
-import { addDays, dayOf, waitingUntil } from "./plan";
+import { canvasDay } from "./due";
+import { addDays } from "./plan";
 
 /** What Canvas says of an item, as of its latest fact. */
 export type CanvasItem = EventData["canvas"];
@@ -49,6 +50,11 @@ export class Canvas {
     return e && !e.deleted ? e : undefined;
   }
 
+  /** Every entry taken up from an item (not a course's thread). */
+  takenEntries(): Id[] {
+    return [...this.takenAs].filter(([, item]) => !item.startsWith("course-")).map(([entry]) => entry);
+  }
+
   /** The Canvas item this entry stands for. */
   itemOf(entry: Id): CanvasItem | undefined {
     const item = this.takenAs.get(entry);
@@ -75,9 +81,6 @@ export const CANVAS_APPLY: {
     m.canvas.mute(ev);
   },
 };
-
-/** The day an item is due (a day starts at 4am, so 11:59pm is that day). */
-const dueDay = (i: CanvasItem): string | undefined => (i.due ? dayOf(Date.parse(i.due)) : undefined);
 
 /** A course as the line for it calls it: its code ("CS 401"), not its whole name. */
 export function courseShort(i: CanvasItem): string {
@@ -106,7 +109,7 @@ export function comingUp(m: Model, today: string): Coming[] {
   const last = addDays(today, LEAD_DAYS);
   const byCourse = new Map<string, CanvasItem[]>();
   for (const i of m.canvas.items.values()) {
-    const day = dueDay(i);
+    const day = canvasDay(i);
     if (!day || day < today || day > last || !open(m, i) || m.canvas.isMuted(i.course)) continue;
     byCourse.set(i.course, [...(byCourse.get(i.course) ?? []), i]);
   }
@@ -114,15 +117,4 @@ export function comingUp(m: Model, today: string): Coming[] {
   return [...byCourse]
     .map(([course, items]) => ({ course, items: items.sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "")) }))
     .sort((a, b) => soonest(a.items).localeCompare(soonest(b.items)));
-}
-
-/** An entry taken up from Canvas whose plan no longer fits its due date: planned for a later day
- *  (and not done), or put off until after it. The due day, if so. */
-export function pastDue(m: Model, entry: Id, today: string): string | undefined {
-  const item = m.canvas.itemOf(entry);
-  const due = item && open(m, item) ? dueDay(item) : undefined;
-  if (!due) return undefined;
-  const later = [...m.plans.daysOf(entry)].some(([day, i]) => day > due && i.choice === "in" && !i.outcome);
-  const until = waitingUntil(m, entry, today);
-  return later || (until !== undefined && until > due) ? due : undefined;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { comingUp, courseShort, pastDue, type CanvasItem } from "./canvas";
+import { comingUp, courseShort, type CanvasItem } from "./canvas";
+import { pastDue } from "./due";
 import { newId } from "./ids";
 import { Model, type Draft } from "./model";
 

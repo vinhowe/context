@@ -27,4 +27,5 @@ export const LISTLESS = new Set<string>([
   "mute",
   "wait",
   "look",
+  "due",
 ]);

@@ -3,8 +3,9 @@
 // with when it's due. An item you haven't acted on is Canvas's, not yours: it has no entry, so one
 // stands in (never stored); one you've taken up is your entry, showing where it is in your days.
 // Your rows from Canvas say when they're due wherever they show, in amber once your plan no longer
-// fits (canvas.ts pastDue).
-import { comingUp, courseShort, LEAD_DAYS, pastDue, type CanvasItem, type Coming } from "$shared/canvas";
+// fits (due.ts pastDue).
+import { comingUp, courseShort, LEAD_DAYS, type CanvasItem, type Coming } from "$shared/canvas";
+import { pastDue } from "$shared/due";
 import type { Entry, Id, Model } from "$shared/model";
 import { dayOf, waitingUntil } from "$shared/plan";
 import { dayName } from "$shared/when";

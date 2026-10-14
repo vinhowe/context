@@ -18,6 +18,7 @@ import { Habits, HABIT_APPLY } from "./habits";
 import { Works, WORK_APPLY } from "./work";
 import { focus, unfocus, type Visit } from "./visits";
 import { Canvas, CANVAS_APPLY } from "./canvas";
+import { Dues, DUE_APPLY } from "./due";
 import { LISTLESS } from "./listless";
 import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
@@ -144,6 +145,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...PRIVACY_APPLY,
   ...FEEL_APPLY,
   ...CANVAS_APPLY,
+  ...DUE_APPLY,
   ...WAIT_APPLY,
   ...LOOK_APPLY,
 };
@@ -174,6 +176,8 @@ export class Model {
   readonly privacy = new Privacy();
   /** What Canvas says of your items, and which you've taken up (canvas.ts). */
   readonly canvas = new Canvas();
+  /** What you've said is due, and when you'd start (due.ts). */
+  readonly dues = new Dues();
   /** Claude Code sessions waiting on you, and in which threads (waits.ts). */
   readonly waits = new Waits();
   /** Time spent on apps, seen (looks.ts). */
