@@ -1,5 +1,5 @@
 // Pages worth keeping a link to from Scrolling (the user: a video watched, a post looked at): a
-// YouTube video or short, an X post. Each by its address with only what says which it is (no
+// YouTube video or short, an X post, an Instagram post, reel, video or story. Each by its address with only what says which it is (no
 // timestamps, playlists or trackers), and its title without the site's name and unread count.
 
 /** A YouTube video or short, by its id. */
@@ -21,7 +21,16 @@ function xPost(u: URL): string | null {
   return post ? `https://x.com/${post[1] ?? ""}/status/${post[2] ?? ""}` : null;
 }
 
+/** An Instagram post, reel (from the reels feed too), video or story, by its code. */
+function instagram(u: URL): string | null {
+  const m = /^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/.exec(u.pathname);
+  if (m) return `https://www.instagram.com/${m[1] === "reels" ? "reel" : (m[1] ?? "p")}/${m[2] ?? ""}/`;
+  const story = /^\/stories\/([\w.]+)\/(\d+)/.exec(u.pathname);
+  return story ? `https://www.instagram.com/stories/${story[1] ?? ""}/${story[2] ?? ""}/` : null;
+}
+
 const SITES: Partial<Record<string, (u: URL) => string | null>> = {
+  "instagram.com": instagram,
   "youtube.com": youTube,
   "youtu.be": youTubeShort,
   "x.com": xPost,
@@ -46,6 +55,7 @@ export function keptTitle(title: string): string | null {
     .replace(/^\(\d+\+?\)\s*/, "")
     .replace(/\s+-\s+YouTube$/, "")
     .replace(/\s+\/\s+(X|Twitter)$/, "")
+    .replace(/\s*[•|]\s*Instagram( photos and videos)?$/, "")
     .trim();
-  return t && !/^(YouTube|X|Twitter)$/.test(t) ? t : null;
+  return t && !/^(YouTube|X|Twitter|Instagram)$/.test(t) ? t : null;
 }

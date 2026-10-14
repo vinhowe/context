@@ -31,4 +31,28 @@ describe("pages worth keeping a link to", () => {
     );
     expect([keptTitle("YouTube"), keptTitle("(1) X")]).toEqual([null, null]);
   });
+
+  it("Instagram's posts, reels (the reels feed's too), videos and stories, not its feed or profiles", () => {
+    expect(
+      [
+        "https://www.instagram.com/p/DAbc_12-x/?igsh=xyz",
+        "https://www.instagram.com/reels/C9xYz/",
+        "https://www.instagram.com/natgeo/reel/C9xYz/",
+        "https://www.instagram.com/stories/natgeo/3456789/",
+        "https://www.instagram.com/",
+        "https://www.instagram.com/natgeo/",
+      ].map(keptUrl),
+    ).toEqual([
+      "https://www.instagram.com/p/DAbc_12-x/",
+      "https://www.instagram.com/reel/C9xYz/",
+      "https://www.instagram.com/reel/C9xYz/",
+      "https://www.instagram.com/stories/natgeo/3456789/",
+      null,
+      null,
+    ]);
+    expect([keptTitle('National Geographic on Instagram: "Lions at dawn"'), keptTitle("Instagram")]).toEqual([
+      'National Geographic on Instagram: "Lions at dawn"',
+      null,
+    ]);
+  });
 });
