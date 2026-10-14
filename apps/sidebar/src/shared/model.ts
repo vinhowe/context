@@ -20,6 +20,7 @@ import { focus, unfocus, type Visit } from "./visits";
 import { Canvas, CANVAS_APPLY } from "./canvas";
 import { LISTLESS } from "./listless";
 import { Waits, WAIT_APPLY } from "./waits";
+import { Looks, LOOK_APPLY } from "./looks";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -144,6 +145,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...FEEL_APPLY,
   ...CANVAS_APPLY,
   ...WAIT_APPLY,
+  ...LOOK_APPLY,
 };
 
 export class Model {
@@ -174,6 +176,8 @@ export class Model {
   readonly canvas = new Canvas();
   /** Claude Code sessions waiting on you, and in which threads (waits.ts). */
   readonly waits = new Waits();
+  /** Time spent on apps, seen (looks.ts). */
+  readonly looks = new Looks();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

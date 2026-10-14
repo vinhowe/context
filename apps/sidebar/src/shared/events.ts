@@ -163,6 +163,15 @@ export interface EventData {
    *  thread ends it too. */
   wait: { session: string; thread: Id; for: "reply" | "answer" | null; at?: string };
 
+  // ---- looks (looks.ts): time spent on an app, seen, not planned (a break is planned).
+
+  /** Time spent on an app (a site, on a computer: Threshold, the browser extension, sees it while
+   *  its tab is in front and something's happening), from `from` to `to` (ISO). Said when it
+   *  starts, again every minute while it goes on, and when it ends: the latest for its `id` stands,
+   *  and one not said again within two minutes ended at its `to`. `app`: as breaks name apps ("X",
+   *  "YouTube"). Never a thread. */
+  look: { id: Id; app: string; from: string; to: string };
+
   // ---- privacy (privacy.ts)
 
   /** A thread said to be private (or not any more): out of sight from everywhere but itself. */
