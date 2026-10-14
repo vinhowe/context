@@ -18,8 +18,8 @@ export function spent(ms: number): string {
   return m % 60 ? `${String(Math.floor(m / 60))}h ${String(m % 60)}m` : `${String(m / 60)}h`;
 }
 
-/** The pill: put on the page once, then told what to say. */
-export function overlay(app: string): (ms: number) => void {
+/** The pill: put on the page once, then told what to say, until it's taken off. */
+export function overlay(app: string): { say: (ms: number) => void; remove: () => void } {
   const host = document.createElement("context-today");
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -27,8 +27,13 @@ export function overlay(app: string): (ms: number) => void {
   const pill = document.createElement("div");
   root.append(style, pill);
   document.documentElement.append(host);
-  return (ms) => {
-    pill.hidden = document.fullscreenElement !== null;
-    pill.textContent = `${spent(ms)} on ${app} today`;
+  return {
+    say: (ms) => {
+      pill.hidden = document.fullscreenElement !== null;
+      pill.textContent = `${spent(ms)} on ${app} today`;
+    },
+    remove: () => {
+      host.remove();
+    },
   };
 }
