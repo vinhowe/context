@@ -1,13 +1,31 @@
 // Builds the extension into dist/, which IS the unpacked extension you load in Chrome: the MV3
 // service worker and content script (src/background.ts, src/content.ts) as plain scripts at fixed
 // names, since manifest.json (in public/, copied as is) refers to them. They share no code, so each
-// builds to one self-contained file.
-import { defineConfig } from "vite";
+// builds to one self-contained file. build.txt says when it was built (background.ts reloads on it).
+import { defineConfig, type Plugin } from "vite";
 import { resolve } from "node:path";
 
 const here = (p: string) => resolve(import.meta.dirname, p);
 
+/** build.txt: when it was built, which the service worker watches to reload itself on a redeploy. */
+const stamp: Plugin = {
+  name: "build-stamp",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "build.txt", source: String(Date.now()) });
+  },
+};
+
+/** The content script in a function of its own: put into a page again (fresh.ts), it mustn't
+ *  declare its names twice in the page's extension world. */
+const ownScope: Plugin = {
+  name: "own-scope",
+  renderChunk(code, chunk) {
+    return chunk.name === "content" ? `(() => {\n${code}\n})();\n` : null;
+  },
+};
+
 export default defineConfig({
+  plugins: [stamp, ownScope],
   build: {
     outDir: "dist",
     rollupOptions: {

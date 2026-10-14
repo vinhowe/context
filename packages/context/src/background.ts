@@ -1,9 +1,11 @@
 // Context's service worker: the looks its pages see (content.ts) go to the threads hub as `look`
 // facts (apps/sidebar/src/shared/looks.ts), over the tailnet. While the hub can't be reached they're
 // kept, in order, and sent with the next; a minute's alarm tries again (the worker sleeps between
-// events, so no timers of its own). It keeps today's too, for the pages' totals (today.ts).
+// events, so no timers of its own). It keeps today's too, for the pages' totals (today.ts), and
+// reloads itself when a redeploy lands (fresh.ts).
 import { newId } from "../../../apps/sidebar/src/shared/ids";
 import type { Ev } from "../../../apps/sidebar/src/shared/events";
+import { intoOpenTabs, reloadIfRebuilt } from "./fresh";
 import type { Said } from "./looking";
 import { totalOf, withLook, type Today } from "./today";
 
@@ -93,4 +95,9 @@ chrome.runtime.onMessage.addListener((msg: unknown, _sender, respond) => {
 });
 
 void chrome.alarms.create("send", { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => void send());
+chrome.alarms.onAlarm.addListener(() => {
+  void send();
+  void reloadIfRebuilt();
+});
+void reloadIfRebuilt(); // (notes the build it started with)
+chrome.runtime.onInstalled.addListener(() => void intoOpenTabs());
