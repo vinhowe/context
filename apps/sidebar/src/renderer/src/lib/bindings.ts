@@ -112,6 +112,7 @@ const BINDINGS: Bindings = {
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
+  C: on("plan.today", () => (ui.overlay = { kind: "command", text: "today " })),
   J: on("plan.move", () => void movePlanSelected(1)),
   K: on("plan.move", () => void movePlanSelected(-1)),
   x: on("plan.done", () => void toggleDoneSelected()),

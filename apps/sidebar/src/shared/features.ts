@@ -100,7 +100,8 @@ export const AREAS = {
     "plan.left": ":left (c on a row worked on): what's left of it",
     "plan.break": ":break 20m instagram (1h in, why): time for an app, on the day's plan",
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
-    "plan.today": ":today Breakfast 30m (with <row>): something new on the day's plan in one go",
+    "plan.today":
+      "C, :today Breakfast 30m (with <row>): onto the day's plan in one go, by name what was planned lately or a thread (offered as you type), else something new",
     "day.step": "[ ]",
   },
   Pins: {

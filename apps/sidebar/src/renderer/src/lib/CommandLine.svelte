@@ -7,13 +7,16 @@
   // again (or ⌫ on an empty line) closes it. The / line walks through past filters as vim's /
   // line does: ↑ ↓ or ⌃p ⌃n, and k j in normal mode. While :break's app is typed, the names
   // earlier breaks used are offered beside it, newest first; while :with's row is, the day's rows,
-  // the closest first; ⇥ takes the first.
+  // the closest first; while :today's name is, what's been planned lately and the threads, the
+  // closest first; ⇥ takes the first.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { appsFor } from "$shared/breakline";
+  import { plannableFor } from "$shared/todayoffers";
   import { rowsFor } from "$shared/withline";
   import { appNames } from "./breakkeys";
-  import { rowNames } from "./withkeys";
+  import { plannable } from "./plannable";
+  import { keyDay, rowNames } from "./withkeys";
   import { runCommand } from "./commands";
   import { store } from "./store.svelte";
   import Keys from "./Keys.svelte";
@@ -34,17 +37,27 @@
   let view: EditorView | undefined;
 
   /** Names offered as they're typed: after :break, the apps earlier breaks called; after :with,
-   *  the day's rows. */
+   *  the day's rows; after :today, what can be planned by name. */
   const breaks = command ? appNames(store.model) : [];
   const rows = command ? rowNames() : [];
+  const plans = command ? plannable(keyDay()) : [];
   const isWith = (text: string): boolean => /^\s*:?(today\s.*\s)?with\s/i.test(text);
-  const offersFor = (text: string) => (!command ? [] : isWith(text) ? rowsFor(text, rows) : appsFor(text, breaks));
+  const isToday = (text: string): boolean => /^\s*:?today\s/i.test(text);
+  const offersFor = (text: string) =>
+    !command
+      ? []
+      : isWith(text)
+        ? rowsFor(text, rows)
+        : isToday(text)
+          ? plannableFor(text, plans)
+          : appsFor(text, breaks);
   let apps = $state<{ name: string; line: string }[]>(offersFor(start));
 
   function completeApp(): boolean {
     const first = apps[0];
     if (!view || !first) return false;
-    used(isWith(view.state.doc.toString()) ? "plan.with" : "plan.break", "⇥");
+    const doc = view.state.doc.toString();
+    used(isWith(doc) ? "plan.with" : isToday(doc) ? "plan.today" : "plan.break", "⇥");
     setDoc(view, first.line);
     return true;
   }

@@ -1,7 +1,9 @@
-// :today Breakfast 30m: something new on the day's plan in one go, instead of writing it (o) and
-// then planning it (c): an entry in no thread, planned for the day on screen at Today (in a thread,
-// today), with how long, a time or a part of the day if said, and `with <row>` after them to plan
-// it alongside one of the day's rows (W10). One undo. The words are parsed by $shared/todayline.
+// :today Breakfast 30m (C opens it): onto the day's plan in one go, the day on screen at Today (in
+// a thread, today). Named as something planned lately or a thread is (plannable.ts, offered as it's
+// typed), it's that; otherwise something new, an entry in no thread, instead of writing it (o) and
+// then planning it (c). With how long, a time or a part of the day if said, and `with <row>` after
+// them to plan it alongside one of the day's rows (W10). One undo. The words: $shared/todayline.
+import { exactMatch } from "$shared/fuzzy";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { planFor } from "$shared/plan";
@@ -9,6 +11,7 @@ import { parseToday, type TodayArgs } from "$shared/todayline";
 import { groupsOf, orderAfter } from "./alongside";
 import { dayInTime, inTime } from "./dayplan";
 import { perform } from "./history";
+import { plannable } from "./plannable";
 import { commitWords, planOf } from "./plantext";
 import { selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -26,11 +29,13 @@ function commitOf(entry: Id, day: string, { limit, at, part }: TodayArgs, lead?:
 /** The facts for `said` on `day`: the entry, its plan, and (with a row) the day's order with it
  *  beside that row; or why not. */
 function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; lead?: string } | { error: string } {
-  const entry = newId();
+  const known = exactMatch(said.name, plannable(day, { onDay: true }), (p) => p.name)?.id;
+  const entry = known ?? newId();
   const t = dayInTime(store.model, day, Date.now());
   const lead = said.with === undefined ? undefined : leadNamed(said.with, [], t);
   if (said.with !== undefined && !lead) return { error: `No row today called “${said.with}”` };
-  const drafts: Draft[] = [{ type: "create", data: { entry, text: said.name } }, commitOf(entry, day, said, lead?.id)];
+  const made: Draft[] = known ? [] : [{ type: "create", data: { entry, text: said.name } }];
+  const drafts: Draft[] = [...made, commitOf(entry, day, said, lead?.id)];
   if (!lead) return { entry, drafts };
   const order = orderAfter(
     inTime(planFor(store.model, day), t).map((i) => i.entry),
