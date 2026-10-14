@@ -1,8 +1,8 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
-// today's time on the app shows over the page (overlay.ts), and past its first minute scrolling
-// stutters: the screen lurches and snaps back (lurch.ts). Once the extension is reloaded or
+// today's time on the app shows over the page, fried (overlay.ts), and scrolling stutters: the
+// screen lurches and snaps back (lurch.ts). Once the extension is reloaded or
 // updated, a page that was already open can't reach it any more: it stops, quietly, and takes its
 // pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
@@ -103,11 +103,11 @@ function watch(app: string): void {
   document.addEventListener("visibilitychange", () => seen() || away(), on);
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
-  const pill = showToday(app, looker, link);
+  showToday(app, looker, link);
   const lurches = new Lurches();
   const scrolled = (down: boolean) => (e: Event) => {
     if (!seen() || writing(e)) return;
-    const l = lurches.due(Date.now(), pill.gone());
+    const l = lurches.due(Date.now());
     if (l) lurch(l, down);
   };
   addEventListener("wheel", (e) => scrolled(e.deltaY > 0)(e), on);
@@ -123,7 +123,7 @@ function watch(app: string): void {
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this
  *  page's own as it goes, each second. */
-function showToday(app: string, looker: Looker, link: Link): ReturnType<typeof overlay> {
+function showToday(app: string, looker: Looker, link: Link): void {
   const pill = overlay(app);
   link.whenStopped(pill.remove);
   let rest = 0;
@@ -144,7 +144,6 @@ function showToday(app: string, looker: Looker, link: Link): ReturnType<typeof o
     }
     pill.say(rest + (mine?.ms ?? 0));
   });
-  return pill;
 }
 
 const app = appOf(location.hostname);

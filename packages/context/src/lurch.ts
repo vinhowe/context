@@ -1,34 +1,24 @@
 // Stutters while you scroll a watched site, seen and not felt by the computer: now and then the
 // screen freezes on a snapshot of itself, lurches the way you were scrolling, sidebars and all,
-// holds, and snaps back to the live page, which went on scrolling underneath. A view transition
+// holds, and snaps back to the live page (half the time it lurches the other way), which went on scrolling underneath. A view transition
 // does it (Chrome draws the snapshot and moves it; nothing on the page is held busy, and scrolling
-// stays Chrome's). Like the cast (overlay.ts) they get worse with the day's time on the app: none
-// in the first minute, then one every few seconds of scrolling; at the worst, a long one about
-// every second (the user: often).
+// stays Chrome's). All the time, from the first second (the user: no slow boil): a long one about
+// every second of scrolling.
 
 interface Lurch {
   /** How far the screen lurches (px), and for how long it holds (ms). */
   px: number;
   ms: number;
+  /** The other way from your scrolling (half the time, at random: the user's word). */
+  against: boolean;
 }
 
-type Range = readonly [number, number];
-interface Level {
-  px: Range;
-  ms: Range;
-  every: number;
-}
+/** How far the screen lurches (px), how long it holds (ms), and how often (ms apart). */
+const PX: readonly [number, number] = [120, 260];
+const MS: readonly [number, number] = [250, 550];
+const EVERY = 800;
 
-/** Just past the first minute, and at the worst: how far, how long, and how often (ms apart). */
-const MILDEST: Level = { px: [30, 70], ms: [120, 240], every: 4000 };
-const WORST: Level = { px: [120, 260], ms: [250, 550], every: 1000 };
-
-const between = (a: number, b: number, g: number): number => a + (b - a) * g;
-/** A point `r` (0 to 1) along the range `g` of the way from mildest to worst. */
-const at = (mild: Range, worst: Range, g: number, r: number): number => {
-  const [lo, hi] = [between(mild[0], worst[0], g), between(mild[1], worst[1], g)];
-  return lo + (hi - lo) * r;
-};
+const within = ([lo, hi]: readonly [number, number], r: number): number => lo + (hi - lo) * r;
 
 export class Lurches {
   private next = 0;
@@ -36,14 +26,12 @@ export class Lurches {
   /** `random`: 0 to 1 (Math.random, or a test's). */
   constructor(private readonly random: () => number = Math.random) {}
 
-  /** You scrolled at `now`, `g` gone (0 to 1): a lurch now, if one's due. */
-  due(now: number, g: number): Lurch | null {
-    if (g <= 0) return null;
-    const every = between(MILDEST.every, WORST.every, g);
-    if (this.next === 0) this.next = now + this.random() * every; // the first, somewhere ahead
+  /** You scrolled at `now`: a lurch now, if one's due. */
+  due(now: number): Lurch | null {
+    if (this.next === 0) this.next = now + this.random() * EVERY; // the first, just ahead
     if (now < this.next) return null;
-    this.next = now + every * (0.5 + this.random()); // the next, about `every` on
-    return { px: at(MILDEST.px, WORST.px, g, this.random()), ms: at(MILDEST.ms, WORST.ms, g, this.random()) };
+    this.next = now + EVERY * (0.5 + this.random()); // the next, about `EVERY` on
+    return { px: within(PX, this.random()), ms: within(MS, this.random()), against: this.random() < 0.5 };
   }
 }
 
@@ -63,8 +51,10 @@ function style(): void {
   document.head.append(s);
 }
 
-/** The screen lurches `down` (as when scrolling down: the page goes up) and snaps back. */
-export function lurch({ px, ms }: Lurch, down: boolean): void {
+/** The screen lurches as when scrolling `down` (the page goes up), or the other way if it's to go
+ *  against your scrolling, and snaps back. */
+export function lurch({ px, ms, against }: Lurch, scrollingDown: boolean): void {
+  const down = scrollingDown !== against;
   if (!("startViewTransition" in document)) return;
   style();
   const root = document.documentElement;
