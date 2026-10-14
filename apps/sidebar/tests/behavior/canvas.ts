@@ -1,6 +1,6 @@
 // Canvas (docs/canvas.md, docs/due.md). The Canvas sync says what's due. What's within three days
 // is under Time to start; what's due within the week needs a start, in C's finder (⌥↵ sets it with
-// :due). They're Canvas's until acted on: c takes one up and plans it, > puts another off, x says
+// :lead). They're Canvas's until acted on: c takes one up and plans it, > puts another off, x says
 // it's done; :mute mutes a course.
 import { cmd, js, k, row, S, t } from "./script.ts";
 
@@ -29,8 +29,9 @@ S(
 );
 S("C: the finder, Learning log first: needs a start, when it's due, its course", k("C"));
 S(
-  "⌥↵ on it, 5d ↵: taken up, a start five days before it's due, so it's time to start",
+  "⌥↵ on it: :lead 3d; 5d ↵: taken up, a start five days before it's due, so it's time to start",
   k("Alt+Enter"),
+  k("Backspace", "Backspace"),
   t("5d"),
   k("Enter"),
 );

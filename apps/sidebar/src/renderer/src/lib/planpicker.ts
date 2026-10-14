@@ -3,12 +3,13 @@
 // been planned lately, what's unsorted, then the threads. Each says what helps choose: why it's
 // there, and for what's been planned, the length it last had, the last day and how that went, how
 // many days lately, and its thread. Picking one plans it at that length (c on its row changes it;
-// from Canvas, taken up first); ⌥↵ on something due opens :due on it, to set its start; something
+// from Canvas, taken up first); ⌥↵ on something due opens :lead on it, to set its start; something
 // new is planned as :today's words say ("call the bank 10m").
 import type { DayItem } from "$shared/plan";
 import type { Entry, Id, Model } from "$shared/model";
 import { titleOf } from "$shared/model";
 import { addDays } from "$shared/plan";
+import { DEFAULT_LEAD } from "$shared/due";
 import { dayName } from "$shared/when";
 import { ownEntry } from "./canvaskeys";
 import { perform } from "./history";
@@ -64,16 +65,10 @@ function summary(m: Model, e: Entry, day: string): string | undefined {
     .join(", ");
 }
 
-/** ⌥↵ on something due: :due on it, its due day as the line starts, for its lead time. */
-async function setStart(id: Id, due: string | undefined): Promise<void> {
-  const entry = await ownEntry(id);
-  if (!entry || !due) {
-    flash("Only something due has a start to set", "warn");
-    return;
-  }
-  const d = new Date(`${due}T12:00:00`);
-  const when = `${d.toLocaleString("en-US", { month: "short" }).toLowerCase()} ${String(d.getDate())}`;
-  ui.overlay = { kind: "command", text: `due ${when} `, entry };
+/** ⌥↵ on something due: :lead on it, to say how long before it you'd start. */
+function setStart(id: Id, due: string | undefined): void {
+  if (due) ui.overlay = { kind: "command", text: `lead ${String(DEFAULT_LEAD)}d`, entry: id };
+  else flash("Only something due has a start to set", "warn");
 }
 
 export function planPicker(): Picker {
@@ -94,7 +89,13 @@ export function planPicker(): Picker {
       if (entry) await plan(entry, day);
     },
     create: (name) => todayCommand(name),
-    alt: { hint: "sets its start", run: (id) => setStart(id, pool.due.get(id)) },
+    alt: {
+      hint: "how long before it's due you'd start",
+      run: (id) => {
+        setStart(id, pool.due.get(id));
+        return Promise.resolve();
+      },
+    },
   };
 }
 

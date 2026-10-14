@@ -9,3 +9,10 @@ S("Into Recipes, :due 2d: due in two days, so it's time to start", k("Space"), t
 S("q: Recipes under Time to start, saying when it's due", k("q", "g", "g"), row("Recipes"));
 S("dd on it: not today, so quiet till tomorrow", k("d", "d"));
 S("u; :due none on it: not due any more", k("u"), row("Recipes"), cmd("due none"));
+S(
+  "gg, L on Learning log (from Canvas): :lead on what it is now, 5d",
+  k("Escape", "g", "g"),
+  row("Learning log"),
+  k("L"),
+);
+S("2d ↵: two days before it's due, so not yet: out of Time to start", k("Backspace", "Backspace"), t("2d"), k("Enter"));

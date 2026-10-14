@@ -13,7 +13,8 @@ import { addDays, dayOf } from "./plan";
 export const DEFAULT_LEAD = 3;
 
 interface Said {
-  day: string;
+  /** None: when Canvas says. */
+  day?: string;
   lead?: number;
 }
 
@@ -21,10 +22,11 @@ interface Said {
 export class Dues {
   private readonly said = new Map<Id, Said>();
 
-  /** The latest said stands; a null day: not due any more. */
+  /** The latest said stands whole; a null day: not due any more. */
   say({ data }: Envelope<"due">): void {
-    if (data.day === null) this.said.delete(data.entry);
-    else this.said.set(data.entry, { day: data.day, ...(data.lead === undefined ? {} : { lead: data.lead }) });
+    const { entry, day, lead } = data;
+    if (day === null) this.said.delete(entry);
+    else this.said.set(entry, { ...(day === undefined ? {} : { day }), ...(lead === undefined ? {} : { lead }) });
   }
 
   get(entry: Id): Said | undefined {
@@ -67,13 +69,15 @@ interface Due {
   canvas?: true;
 }
 
-/** When it's due: as you said, else as Canvas says of the item it's taken up from. */
+/** When it's due: as you said, else as Canvas says of the item it's taken up from (with a lead
+ *  you've said, if you have). */
 export function dueOf(m: Model, entry: Id): Due | undefined {
   const mine = m.dues.get(entry);
-  if (mine) return { entry, ...mine };
+  if (mine?.day) return { entry, ...mine, day: mine.day };
   const item = m.canvas.itemOf(entry);
   const day = item ? canvasDay(item) : undefined;
-  return day ? { entry, day, canvas: true } : undefined;
+  const lead = mine?.lead === undefined ? {} : { lead: mine.lead };
+  return day ? { entry, day, canvas: true, ...lead } : undefined;
 }
 
 /** When it starts: the day it's put off until, else its due day less its lead time. */

@@ -221,8 +221,9 @@ export interface EventData {
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 
   /** It's due that day ("YYYY-MM-DD", a plan's day), and you'd start `lead` whole days before
-   *  (three unless said); a null day: not due any more. The latest said stands, over Canvas's. */
-  due: { entry: Id; day: string | null; lead?: number };
+   *  (three unless said); no day: when Canvas says, with that lead (an item taken up from it); a
+   *  null day: not due any more. The latest said stands whole, over Canvas's. */
+  due: { entry: Id; day?: string | null; lead?: number };
 }
 
 /** For a habit, done is kept; slipped is not kept (skipped, on purpose, isn't a slip). */

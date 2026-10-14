@@ -1,12 +1,12 @@
 // What you type after :due (due.ts, docs/due.md): the day it's due ("fri", "oct 20", "3d"), then if
 // you like how long before it you'd start ("5d", "1w"; three days unless said); "none": not due any
-// more.
+// more. After :lead, the lead alone ("5d").
 import { parseDay } from "./when";
 
 export type DueArgs = { day: string; lead?: number } | { day: null };
 
 /** "5d", "1w": whole days. */
-function leadOf(word: string): number | undefined {
+export function leadOf(word: string): number | undefined {
   const m = /^(\d+)([dw])$/i.exec(word);
   if (!m) return undefined;
   return Number(m[1]) * (m[2]?.toLowerCase() === "w" ? 7 : 1);

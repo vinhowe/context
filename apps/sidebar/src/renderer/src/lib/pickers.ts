@@ -89,10 +89,10 @@ export function pickerFor(sw: Switch): Picker {
     ...(p.alt && {
       alt: {
         hint: p.alt.hint,
-        // (It may open the : line in the finder's place, so the finder closes first.)
+        // (It may open the : line in the finder's place; if it didn't, the finder closes.)
         run: async (id: Id) => {
-          closeOverlay();
           await p.alt?.run(id);
+          if (ui.overlay?.kind === "switcher") closeOverlay();
         },
       },
     }),

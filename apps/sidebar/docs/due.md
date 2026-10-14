@@ -22,8 +22,9 @@ day something due stays quiet; from it, it asks to be planned, until it is, or i
 
 ## The facts
 
-- **`due {entry, day, lead?}`**: yours: it's due that day, and (`lead`, in days) you want to start
-  that long before. `day: null`: not due any more. The latest said stands.
+- **`due {entry, day?, lead?}`**: yours: it's due that day, and (`lead`, in days) you want to start
+  that long before. No day: when Canvas says, with that lead (`:lead 5d`, `L`: so a moved Canvas
+  date moves the start). `day: null`: not due any more. The latest said stands whole.
 - **`schedule {entry, opens}`** (`>`, as now): put off until a day, which for something due is its
   start day, whatever its lead time said. So `>` on a Canvas item is how you set its start ("I'll
   start Mon"), and `:due` with a lead time is the other way.

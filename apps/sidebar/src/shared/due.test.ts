@@ -111,6 +111,25 @@ const SAID: [string, Ev[]][] = [
     ],
   ],
   ["a Canvas item not taken up: not an entry, so not asking", [canvasItem("assignment-1", "2026-10-15T05:59:00.000Z")]],
+  [
+    "a Canvas item with a lead of yours (no day): asks that long before Canvas's date",
+    [
+      entry("hw"),
+      canvasItem("assignment-1", "2026-10-21T05:59:00.000Z"),
+      fact("take", { item: "assignment-1", entry: "hw" }),
+      fact("due", { entry: "hw", lead: 7 }),
+    ],
+  ],
+  [
+    "and when Canvas moves its date, the start moves with it",
+    [
+      entry("hw"),
+      canvasItem("assignment-1", "2026-10-21T05:59:00.000Z"),
+      fact("take", { item: "assignment-1", entry: "hw" }),
+      fact("due", { entry: "hw", lead: 7 }),
+      canvasItem("assignment-1", "2026-10-25T05:59:00.000Z"),
+    ],
+  ],
   ["several: soonest due first", [entry("b"), entry("a"), due("b", "2026-10-16"), due("a", "2026-10-15")]],
 ];
 
