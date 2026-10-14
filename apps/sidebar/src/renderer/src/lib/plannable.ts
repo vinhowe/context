@@ -3,7 +3,7 @@
 // today, what's been on the plan in the last two weeks (the latest day first), what's unsorted
 // (in no thread, from the last week), then the threads, most recently in first. Each says why it's
 // there; Today's choosing line counts them. Not what's finished, a break or a habit (a habit asks
-// for itself), nor what's out of sight (private).
+// for itself), nor what's out of sight (private), nor a thread kept out of planning (+).
 import { isBreak, addDays, suggestions } from "$shared/plan";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { dayName } from "$shared/when";
@@ -77,6 +77,8 @@ function groupsOf(m: Model, day: string): Group[] {
  *  to offer. */
 function offerable(m: Model, e: Entry, onDay: boolean): boolean {
   if (standingFor(e.id) !== undefined) return !onDay;
+  // (Kept out of planning, +: not offered, but still planned when named with :today.)
+  if (e.state === "closed" && !onDay) return false;
   return !e.deleted && e.state !== "resolved" && !view.hidden.has(e.id) && !isBreak(m, e.id) && !!titleOf(e).trim();
 }
 

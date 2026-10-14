@@ -22,7 +22,6 @@
   import { pinBorder, STANCE_TONE, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import Circle from "@lucide/svelte/icons/circle";
@@ -37,6 +36,7 @@
   import WritingMark from "./WritingMark.svelte";
   import DayLines from "./DayLines.svelte";
   import Mirror from "./Mirror.svelte";
+  import ThreadTitle from "./ThreadTitle.svelte";
   import Keys from "./Keys.svelte";
 
   const OVERALL = "Pinned overall, above any one thread";
@@ -242,27 +242,16 @@
   <div class="min-w-0 flex-1" style:padding-left="{(depth + (plan?.alongside ? 1 : 0)) * 12}px">
     {#if threadRow && !editor}
       <div class="relative flex min-w-0 items-baseline gap-1">
-        <button
-          class="flex w-3 shrink-0 justify-center self-center text-muted-foreground hover:text-foreground"
-          title="l / h to open and fold"
-          use:tally={"fold.toggle"}
-          onclick={(e) => {
-            e.stopPropagation();
-            ontoggle();
-          }}
-          >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
-        >
-        {#if plan && !plan.unplanned}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
-        <button
-          class="min-w-0 flex-1 truncate text-left font-medium hover:underline {titleTone}"
-          title="Enter to go in"
-          use:tally={["row.enter", "dblclick"]}
-          ondblclick={(e) => {
-            e.stopPropagation();
-            if (standIn) ontoggle();
-            else onjump(entry.id);
-          }}>{meta.title}</button
-        >
+        <ThreadTitle
+          {entry}
+          title={meta.title}
+          {expanded}
+          {standIn}
+          tone={titleTone}
+          PlanIcon={plan && !plan.unplanned ? PlanIcon : undefined}
+          {ontoggle}
+          {onjump}
+        />
         {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
         {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"

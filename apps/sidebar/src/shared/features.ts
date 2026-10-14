@@ -42,7 +42,7 @@ export const AREAS = {
     "range.start": "V: a run of entries for S",
     "thread.in": "F, :in",
     "thread.rename": ":rename",
-    "thread.open": ":open",
+    "thread.open": "+: a thread kept out of planning, or back in (:open: open, a finished one too)",
     "thread.finish": ":finish",
     "thread.let-go": ":letgo :drop",
     "thread.delete": ":delete",

@@ -16,3 +16,7 @@ S(
   k("L"),
 );
 S("2d ↵: two days before it's due, so not yet: out of Time to start", k("Backspace", "Backspace"), t("2d"), k("Enter"));
+S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("brand new"), k("Enter"), k("+"));
+S("+ again: for planning again", k("+"));
+S("q, C, home; ⌘⌫ on Home: kept out of planning, gone from the finder", k("q", "C"), t("home"), k("Meta+Backspace"));
+S("Esc: closed", k("Escape"));

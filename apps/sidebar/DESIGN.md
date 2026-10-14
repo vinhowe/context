@@ -272,6 +272,11 @@ The original brief asked for:
   ones first), then the threads, each saying why it's there (`plannable.ts`). The user chose this
   over sections to choose from (Also, Suggested, Coming up, Unsorted): Today was cluttered, and
   showed the same thread three ways. A day gone by keeps Also, a later day Suggested.
+- **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
+  user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
+  unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
+  said), and C and the choosing line leave it out; `+` again, or :open, puts it back. Shown as "not
+  for planning", with a dashed circle (`openkeys.ts`, `ThreadTitle.svelte`).
 - **Nothing is buried:** under Today's title, a summary line names each section and how much is
   in it (a click goes there). Each heading is a line j/k stop on (`headings.ts`); `}` and `{` go
   from heading to heading; on a heading `h`, `za` or ↵ fold the section to its heading and count

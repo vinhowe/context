@@ -46,7 +46,8 @@ export interface Entry {
   filings: Map<Id, Filing>;
   /** Entries filed into this one (non-empty ⇒ it's a thread). */
   members: Set<Id>;
-  state: "none" | "open" | "resolved";
+  /** A plain entry; a thread you're pursuing; one you're not (no outcome said); one finished. */
+  state: "none" | "open" | "closed" | "resolved";
   outcome?: Outcome;
   focusedAt?: string;
   /** Latest thing that happened in or to it (edit, filing into it, focus). */
@@ -103,7 +104,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   open: (m, { at, data }) => {
     const e = m.entries.get(data.entry);
     if (!e) return;
-    e.state = "open";
+    e.state = data.on === false ? "closed" : "open";
     e.outcome = undefined;
     e.activeAt = at;
   },

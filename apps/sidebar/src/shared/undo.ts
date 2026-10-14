@@ -58,14 +58,16 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   open: ({ data }, { model, isNew }) => {
     if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
-    // There's no fact for "back to not a pursuit", so opening a plain entry can't be undone.
+    // There's no fact for "back to a plain entry", so making a plain entry a thread can't be undone.
     if (!e || e.state === "none") return null;
-    return e.state === "resolved" ? [{ type: "resolve", data: { entry: e.id, outcome: e.outcome ?? "done" } }] : [];
+    if (e.state === "resolved") return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome ?? "done" } }];
+    return [{ type: "open", data: { entry: e.id, ...(e.state === "closed" ? { on: false } : {}) } }];
   },
   resolve: ({ data }, { model, isNew }) => {
     if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
     if (e?.state === "open") return [{ type: "open", data: { entry: e.id } }];
+    if (e?.state === "closed") return [{ type: "open", data: { entry: e.id, on: false } }];
     if (e?.state === "resolved" && e.outcome) return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome } }];
     return null;
   },

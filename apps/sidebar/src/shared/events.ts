@@ -31,7 +31,9 @@ export interface EventData {
   /** From earlier logs: a stance said from a thread, the entry's all the same (feel.ts). New
    *  ones say feel. */
   restance: { entry: Id; thread: Id; stance: Stance | null };
-  open: { entry: Id };
+  /** A thread, for planning (made so, or :open); on false, kept out of planning (`+`), no outcome
+   *  said. Either way it's a thread. */
+  open: { entry: Id; on?: boolean };
   resolve: { entry: Id; outcome: Outcome };
   /** Standard tier: which thread you're in. Sessions and the MRU stack derive from these.
    *  Focus is the person's, not the device's: a focus from any device moves you. */

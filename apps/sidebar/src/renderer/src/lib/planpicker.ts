@@ -12,6 +12,7 @@ import { addDays } from "$shared/plan";
 import { DEFAULT_LEAD } from "$shared/due";
 import { dayName } from "$shared/when";
 import { ownEntry } from "./canvaskeys";
+import { keepOut } from "./openkeys";
 import { perform } from "./history";
 import type { Picker } from "./pickers";
 import { plannable } from "./plannable";
@@ -89,6 +90,7 @@ export function planPicker(): Picker {
       if (entry) await plan(entry, day);
     },
     create: (name) => todayCommand(name),
+    drop: { hint: "keeps it out of planning", run: keepOut },
     alt: {
       hint: "how long before it's due you'd start",
       run: (id) => {

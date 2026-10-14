@@ -27,6 +27,7 @@ import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
 import { runSelected } from "./runkeys";
 import { startLead } from "./duekeys";
+import { toggleOpen } from "./openkeys";
 import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
@@ -115,6 +116,7 @@ const BINDINGS: Bindings = {
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
   C: on("plan.find", openPlanner),
+  "+": on("thread.open", () => void toggleOpen()),
   L: on("plan.lead", startLead),
   J: on("plan.move", () => void movePlanSelected(1)),
   K: on("plan.move", () => void movePlanSelected(-1)),

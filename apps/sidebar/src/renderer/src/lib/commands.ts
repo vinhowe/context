@@ -13,6 +13,7 @@ import { leftCommand } from "./runkeys";
 import { breakCommand } from "./breakkeys";
 import { withCommand } from "./withkeys";
 import { todayCommand } from "./todaykeys";
+import { openCommand } from "./openkeys";
 import { dueCommand, leadCommand } from "./duekeys";
 import { muteCommand } from "./canvaskeys";
 import { togglePlain } from "./mdmode.svelte";
@@ -136,7 +137,7 @@ const COMMANDS: Command[] = [
   { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
   { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
-  { f: "thread.open", names: ["open"], run: mark(act.openPursuit, "Opened as a pursuit") },
+  { f: "thread.open", names: ["open"], run: () => openCommand() },
   { f: "thread.finish", names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
   { f: "thread.let-go", names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
   { f: "window.hide", names: ["hide"], run: () => setLayout({ hidden: true }) },

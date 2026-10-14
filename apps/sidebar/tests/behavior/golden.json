@@ -11,7 +11,7 @@
   "calls": [
    "inPrivate false"
   ],
-  "dom": "2bf1e791452e"
+  "dom": "0a3f05b72135"
  },
  {
   "i": 1,
@@ -23,7 +23,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "2bf1e791452e"
+  "dom": "0a3f05b72135"
  },
  {
   "i": 2,
@@ -35,7 +35,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "1f9a120634f0"
+  "dom": "2894f1d20ab7"
  },
  {
   "i": 3,
@@ -47,7 +47,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "c6b5317c9b79"
+  "dom": "330f524a424f"
  },
  {
   "i": 4,
@@ -59,7 +59,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "2bf1e791452e"
+  "dom": "0a3f05b72135"
  },
  {
   "i": 5,
@@ -71,7 +71,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "c6b5317c9b79"
+  "dom": "330f524a424f"
  },
  {
   "i": 6,
@@ -83,7 +83,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "2bf1e791452e"
+  "dom": "0a3f05b72135"
  },
  {
   "i": 7,
@@ -95,7 +95,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "f5f347ef26d6"
+  "dom": "9227aa5cf016"
  },
  {
   "i": 8,
@@ -107,7 +107,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "342956379773"
+  "dom": "d47cfa4719bb"
  },
  {
   "i": 9,
@@ -119,7 +119,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "76398823916d"
+  "dom": "ccf81ce06c0d"
  },
  {
   "i": 10,
@@ -131,7 +131,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "342956379773"
+  "dom": "d47cfa4719bb"
  },
  {
   "i": 11,
@@ -143,7 +143,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "c6b5317c9b79"
+  "dom": "330f524a424f"
  },
  {
   "i": 12,
@@ -155,7 +155,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "342956379773"
+  "dom": "d47cfa4719bb"
  },
  {
   "i": 13,
@@ -167,7 +167,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "342956379773"
+  "dom": "d47cfa4719bb"
  },
  {
   "i": 14,
@@ -179,7 +179,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "c6b5317c9b79"
+  "dom": "330f524a424f"
  },
  {
   "i": 15,
@@ -191,7 +191,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "c6b5317c9b79"
+  "dom": "330f524a424f"
  },
  {
   "i": 16,
@@ -203,7 +203,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "f800af7e2c90"
+  "dom": "b5984da9ee89"
  },
  {
   "i": 17,
@@ -215,7 +215,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "ea6b3e4ba7b0"
+  "dom": "592fa8f51909"
  },
  {
   "i": 18,
@@ -227,7 +227,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "6867c9ba640a"
+  "dom": "d2976f07503e"
  },
  {
   "i": 19,
@@ -239,7 +239,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "b55b4dac5108"
+  "dom": "07e55edf6b97"
  },
  {
   "i": 20,
@@ -251,7 +251,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "2caddd67c0b4"
+  "dom": "9b7422f49efa"
  },
  {
   "i": 21,
@@ -265,7 +265,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e1\",\"text\":\"First thought about the blog more\"}}]"
   ],
-  "dom": "1bc95f819724"
+  "dom": "8ff84ef707b6"
  },
  {
   "i": 22,
@@ -277,7 +277,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "60ef2d462db3"
+  "dom": "914359174f18"
  },
  {
   "i": 23,
@@ -291,7 +291,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e1\",\"text\":\"X First thought about the blog more\"}}]"
   ],
-  "dom": "a210777e82d2"
+  "dom": "89310c511284"
  },
  {
   "i": 24,
@@ -303,7 +303,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "d8fb94e51de4"
+  "dom": "aec58c0ebdb5"
  },
  {
   "i": 25,
@@ -315,7 +315,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "1d2a6d5aa570"
+  "dom": "a3e1fb9addd2"
  },
  {
   "i": 26,
@@ -327,7 +327,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "18e2e768fff5"
+  "dom": "1a4eae82ccdc"
  },
  {
   "i": 27,
@@ -339,7 +339,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "90f7d55ba74e"
+  "dom": "c6d1dd4af567"
  },
  {
   "i": 28,
@@ -351,7 +351,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "90f7d55ba74e"
+  "dom": "c6d1dd4af567"
  },
  {
   "i": 29,
@@ -363,7 +363,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "45ccba9c97b9"
+  "dom": "f63b237046a0"
  },
  {
   "i": 30,
@@ -377,7 +377,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"blog\",\"text\":\"Blog outline\\n\\nNotes about **the blog** plus\"}}]"
   ],
-  "dom": "725a2e3d8841"
+  "dom": "5479c7ba9248"
  },
  {
   "i": 31,
@@ -389,7 +389,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "fa99a1d44d62"
+  "dom": "aa0901726343"
  },
  {
   "i": 32,
@@ -401,7 +401,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "cd94819dc9bc"
+  "dom": "fe21e65daf21"
  },
  {
   "i": 33,
@@ -413,7 +413,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "9983a4824d6c"
+  "dom": "a4b14bbbb2fe"
  },
  {
   "i": 34,
@@ -425,7 +425,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "9983a4824d6c"
+  "dom": "a4b14bbbb2fe"
  },
  {
   "i": 35,
@@ -437,7 +437,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "6798ffaae087"
+  "dom": "d839cd8b599c"
  },
  {
   "i": 36,
@@ -449,7 +449,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "ece6d0cd3783"
+  "dom": "b2911f68d9b5"
  },
  {
   "i": 37,
@@ -461,7 +461,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "e85c967a327c"
+  "dom": "c9d08a6da138"
  },
  {
   "i": 38,
@@ -473,7 +473,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "962c8d14d3da"
+  "dom": "93ca89f8122a"
  },
  {
   "i": 39,
@@ -485,7 +485,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "d2df350909f6"
+  "dom": "4b3190600ee6"
  },
  {
   "i": 40,
@@ -499,7 +499,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id0>\",\"text\":\"Newthing\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id0>\"}}]"
   ],
-  "dom": "74137c926723"
+  "dom": "5a738b1b26c0"
  },
  {
   "i": 41,
@@ -513,7 +513,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id1>\",\"text\":\"new entry #x\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id1>\",\"thread\":\"blog\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id1>\",\"thread\":\"jobs\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id1>\",\"thread\":\"<id0>\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id1>\",\"stance\":3}}]"
   ],
-  "dom": "4d690b9a619c"
+  "dom": "dc1aaa089a9b"
  },
  {
   "i": 42,
@@ -525,7 +525,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "ef715305213b"
+  "dom": "9aca11338217"
  },
  {
   "i": 43,
@@ -537,7 +537,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "70d1df010daf"
+  "dom": "d1d8a546a979"
  },
  {
   "i": 44,
@@ -550,7 +550,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "a517721ecb49"
+  "dom": "791382046be6"
  },
  {
   "i": 45,
@@ -562,7 +562,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "60f130c95a1e"
+  "dom": "0196cdc723ad"
  },
  {
   "i": 46,
@@ -574,7 +574,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "9d307bda7933"
+  "dom": "cd91c6cc0de2"
  },
  {
   "i": 47,
@@ -586,7 +586,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "60f130c95a1e"
+  "dom": "0196cdc723ad"
  },
  {
   "i": 48,
@@ -598,7 +598,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "60f130c95a1e"
+  "dom": "0196cdc723ad"
  },
  {
   "i": 49,
@@ -610,7 +610,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "017b099d04de"
+  "dom": "0bc3a9972b4f"
  },
  {
   "i": 50,
@@ -622,7 +622,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "ecb3865283c9"
+  "dom": "2fa2e4286e25"
  },
  {
   "i": 51,
@@ -634,7 +634,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6df54fc7dbb4"
+  "dom": "2600df722aa4"
  },
  {
   "i": 52,
@@ -652,7 +652,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":4}}]",
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":5}}]"
   ],
-  "dom": "f96f582353e5"
+  "dom": "61ef002faa13"
  },
  {
   "i": 53,
@@ -666,7 +666,7 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":null}}]"
   ],
-  "dom": "40e0aaec0796"
+  "dom": "bc3d9013bae9"
  },
  {
   "i": 54,
@@ -680,7 +680,7 @@
   "calls": [
    "copy \"screenshot\""
   ],
-  "dom": "8684a6e9e194"
+  "dom": "36ad4ff1de1f"
  },
  {
   "i": 55,
@@ -692,7 +692,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "b10c6207ebb3"
+  "dom": "c28026e8647e"
  },
  {
   "i": 56,
@@ -704,7 +704,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "0ea352d52e50"
+  "dom": "fd486625568d"
  },
  {
   "i": 57,
@@ -718,7 +718,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "4aea32dd53ff"
+  "dom": "899c126dc539"
  },
  {
   "i": 58,
@@ -730,7 +730,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "525e749e2d8d"
+  "dom": "e9e75a5b748d"
  },
  {
   "i": 59,
@@ -744,7 +744,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "b83b0fc97f49"
+  "dom": "f867324c46a8"
  },
  {
   "i": 60,
@@ -758,7 +758,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "9e2bc5387cc7"
+  "dom": "94e17a3dfab7"
  },
  {
   "i": 61,
@@ -772,7 +772,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "f9e9a16d5603"
+  "dom": "bac70f5951c3"
  },
  {
   "i": 62,
@@ -786,7 +786,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "9e2bc5387cc7"
+  "dom": "94e17a3dfab7"
  },
  {
   "i": 63,
@@ -800,7 +800,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "f9e9a16d5603"
+  "dom": "bac70f5951c3"
  },
  {
   "i": 64,
@@ -814,7 +814,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "16b80464a555"
+  "dom": "657a61b0942b"
  },
  {
   "i": 65,
@@ -828,7 +828,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "c8c6a9451ce8"
+  "dom": "698b253e3e84"
  },
  {
   "i": 66,
@@ -842,7 +842,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"e2\"}}]"
   ],
-  "dom": "9e7a2e37e595"
+  "dom": "6f94c08a78d2"
  },
  {
   "i": 67,
@@ -856,7 +856,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"e2\"}}]"
   ],
-  "dom": "f5d175d52012"
+  "dom": "d55e216cf266"
  },
  {
   "i": 68,
@@ -868,7 +868,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "4d5bfb42aa56"
+  "dom": "34b94c1f1a12"
  },
  {
   "i": 69,
@@ -881,7 +881,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "ec2b524cd30f"
+  "dom": "481290f6725d"
  },
  {
   "i": 70,
@@ -894,7 +894,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "be4316e88a67"
+  "dom": "f2be00878bef"
  },
  {
   "i": 71,
@@ -906,7 +906,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "f5d175d52012"
+  "dom": "d55e216cf266"
  },
  {
   "i": 72,
@@ -934,7 +934,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "d24f01a2f680"
+  "dom": "0c74484fb288"
  },
  {
   "i": 74,
@@ -962,7 +962,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "d24f01a2f680"
+  "dom": "0c74484fb288"
  },
  {
   "i": 76,
@@ -977,7 +977,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "597164b6544a"
+  "dom": "cc3b865096be"
  },
  {
   "i": 77,
@@ -989,30 +989,30 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "8bf8d293252a"
+  "dom": "282eb8841591"
  },
  {
   "i": 78,
   "label": "N type + Enter",
   "scroll": "0",
-  "text": "Sub one\n0\nin\nBlog outline\n_\nBlog outline\nJob apps\nGroceries\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nSub one\nNORMAL\nCreated “Sub one”",
+  "text": "Sub one\n0\nin\nBlog outline\n_\nBlog outline\nJob apps\nGroceries\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nSub one\nNORMAL\nCreated “Sub one”:\n+\nkeeps it out of planning",
   "focus": "div",
   "selected": [],
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id2>\",\"text\":\"Sub one\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"blog\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id2>\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id2>\"}}]"
   ],
-  "dom": "10911e90d757"
+  "dom": "9d2ffff43818"
  },
  {
   "i": 79,
   "label": "F in",
   "scroll": "0,0",
-  "text": "Sub one\n0\nin\nBlog outline\n_\nBlog outline\nJob apps\nGroceries\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nSub one\nFIND\nCreated “Sub one”\nBlog outline\nremove\n6\nnow\nJob apps\n2\nnow\nGroceries\n4\nnow\nRecipes\n2\nnow\nNewthing\n1\nnow",
+  "text": "Sub one\n0\nin\nBlog outline\n_\nBlog outline\nJob apps\nGroceries\n\no\n write\nN\n sub-thread\n\nTODAY\n09:00\nFocused now\nWrite an entry…\n\nSub one\nFIND\nCreated “Sub one”:\n+\nkeeps it out of planning\nBlog outline\nremove\n6\nnow\nJob apps\n2\nnow\nGroceries\n4\nnow\nRecipes\n2\nnow\nNewthing\n1\nnow",
   "focus": "input \"Put Sub one in…\"",
   "selected": [],
   "calls": [],
-  "dom": "a12ff06ae387"
+  "dom": "f74d75e1edcc"
  },
  {
   "i": 80,
@@ -1052,7 +1052,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"blog\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "d11fe7345755"
+  "dom": "770919984243"
  },
  {
   "i": 83,
@@ -1064,7 +1064,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "ba29b1fdff77"
+  "dom": "b62825697d09"
  },
  {
   "i": 84,
@@ -1076,7 +1076,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "b631e41ea85a"
+  "dom": "ff03be98e52e"
  },
  {
   "i": 85,
@@ -1090,7 +1090,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "b3c1ebbbf640"
+  "dom": "95fd40cffb92"
  },
  {
   "i": 86,
@@ -1102,7 +1102,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "039b69485a77"
+  "dom": "e47a0bb16786"
  },
  {
   "i": 87,
@@ -1116,7 +1116,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "55f1e8798a47"
+  "dom": "1f21ca639823"
  },
  {
   "i": 88,
@@ -1248,7 +1248,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "f09299cc2452"
+  "dom": "1367d473fed4"
  },
  {
   "i": 98,
@@ -1276,7 +1276,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "7bcad3297a45"
+  "dom": "caee134a332b"
  },
  {
   "i": 100,
@@ -1290,7 +1290,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"blog\",\"text\":\"Blog renamed\\n\\nNotes about **the blog** plus\"}}]"
   ],
-  "dom": "373bbb2422f1"
+  "dom": "849be3ab0547"
  },
  {
   "i": 101,
@@ -1304,13 +1304,13 @@
   "calls": [
    "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"blog\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "c700b12a3a5b"
+  "dom": "9bf7ef898db3"
  },
  {
   "i": 102,
   "label": ":open",
   "scroll": "0",
-  "text": "Blog renamed\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n2\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nYour 1–2 and 4–5 here\n2\nbridge entry\n3h\n4\nX First thought about the blog more\n2d\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nOpened as a pursuit",
+  "text": "Blog renamed\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n2\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nYour 1–2 and 4–5 here\n2\nbridge entry\n3h\n4\nX First thought about the blog more\n2d\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nBlog renamed is open, for planning",
   "focus": "div",
   "selected": [
    "<id1>"
@@ -1318,7 +1318,7 @@
   "calls": [
    "append [{\"type\":\"open\",\"data\":{\"entry\":\"blog\"}}]"
   ],
-  "dom": "1da697d2e8d9"
+  "dom": "44010c3bee1a"
  },
  {
   "i": 103,
@@ -1332,13 +1332,13 @@
   "calls": [
    "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"blog\",\"outcome\":\"let_go\"}}]"
   ],
-  "dom": "ffeaa52386b9"
+  "dom": "25be4c9c6f5b"
  },
  {
   "i": 104,
   "label": ":open again",
   "scroll": "0",
-  "text": "Blog renamed\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n2\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nYour 1–2 and 4–5 here\n2\nbridge entry\n3h\n4\nX First thought about the blog more\n2d\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nOpened as a pursuit",
+  "text": "Blog renamed\n5\nRecipes\nGroceries\nJob apps\nSub one\n\nNotes about the blog plus\n\nWEDNESDAY\nJob apps\n3\nnow\nTHURSDAY\n07:00\n\nX First thought about the blog more\n\n4\nedited\nYESTERDAY\n08:00\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\nTODAY\n05:40\n\nbridge entry\n\n2\nJob apps\n08:00\nFocused for 30m, then\nJob apps\nFocused, 10m so far\n\nnew entry #x\n\n3\nJob apps\nNewthing\n09:00\nYour 1–2 and 4–5 here\n2\nbridge entry\n3h\n4\nX First thought about the blog more\n2d\nWrite an entry…\n\nBlog renamed\nstance 3\nNORMAL\nBlog renamed is open, for planning",
   "focus": "div",
   "selected": [
    "<id1>"
@@ -1346,7 +1346,7 @@
   "calls": [
    "append [{\"type\":\"open\",\"data\":{\"entry\":\"blog\"}}]"
   ],
-  "dom": "1da697d2e8d9"
+  "dom": "44010c3bee1a"
  },
  {
   "i": 105,
@@ -1360,7 +1360,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"blog\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "53fb8543ec8e"
+  "dom": "b24a92333093"
  },
  {
   "i": 106,
@@ -1372,7 +1372,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6fc2e5ca6bef"
+  "dom": "03ac5c08e38e"
  },
  {
   "i": 107,
@@ -1384,7 +1384,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "3ac28ef74f90"
+  "dom": "1bd73db3edcf"
  },
  {
   "i": 108,
@@ -1396,7 +1396,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6fc2e5ca6bef"
+  "dom": "03ac5c08e38e"
  },
  {
   "i": 109,
@@ -1433,7 +1433,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "b9e9312f119f"
+  "dom": "113efea2a601"
  },
  {
   "i": 112,
@@ -1974,7 +1974,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "25874fdeff2e"
+  "dom": "049dd3dfb6bf"
  },
  {
   "i": 158,
@@ -1986,7 +1986,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "9a2d88e3e3eb"
+  "dom": "c85c7d505843"
  },
  {
   "i": 159,
@@ -1998,7 +1998,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "25874fdeff2e"
+  "dom": "049dd3dfb6bf"
  },
  {
   "i": 160,
@@ -2010,7 +2010,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "97857f48a803"
+  "dom": "a1a903bce004"
  },
  {
   "i": 161,
@@ -2022,7 +2022,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "3e5697163423"
+  "dom": "5abfb4db566d"
  },
  {
   "i": 162,
@@ -2034,7 +2034,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "84bc058fff09"
+  "dom": "e6fb381d07fa"
  },
  {
   "i": 163,
@@ -2048,7 +2048,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id1>\",\"text\":\"edit new entry #x\"}}]"
   ],
-  "dom": "d8a801375062"
+  "dom": "1d39b127a8a9"
  },
  {
   "i": 164,
@@ -2060,7 +2060,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "15ef37ef8198"
+  "dom": "963d7ec762c1"
  },
  {
   "i": 165,
@@ -2072,7 +2072,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "1a6a84ee4b5b"
+  "dom": "4946e368ec95"
  },
  {
   "i": 166,
@@ -2084,7 +2084,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "f3d45a381426"
+  "dom": "3ebf4209fb9c"
  },
  {
   "i": 167,
@@ -2096,7 +2096,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "1a6a84ee4b5b"
+  "dom": "4946e368ec95"
  },
  {
   "i": 168,
@@ -2110,7 +2110,7 @@
   "calls": [
    "setLayout {\"pinned\":false}"
   ],
-  "dom": "c9c1350ec7c4"
+  "dom": "52dd42c4b3c0"
  },
  {
   "i": 169,
@@ -2124,7 +2124,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "fca4146545a2"
+  "dom": "39e56b20d61a"
  },
  {
   "i": 170,
@@ -2138,7 +2138,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":true}}]"
   ],
-  "dom": "08e669cb32dd"
+  "dom": "65ffb780502f"
  },
  {
   "i": 171,
@@ -2150,7 +2150,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "4c1753ac0398"
+  "dom": "5be48a1edbdd"
  },
  {
   "i": 172,
@@ -2162,7 +2162,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "5cb4ab2316b7"
+  "dom": "88c553ea7d14"
  },
  {
   "i": 173,
@@ -2174,7 +2174,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "30cf6e4b325d"
+  "dom": "44dd51205b37"
  },
  {
   "i": 174,
@@ -2186,7 +2186,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "30cf6e4b325d"
+  "dom": "44dd51205b37"
  },
  {
   "i": 175,
@@ -2198,7 +2198,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "48df3192bee1"
+  "dom": "211ed86a4aeb"
  },
  {
   "i": 176,
@@ -2302,7 +2302,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "8640f1481c5b"
+  "dom": "58b1a5c9db8f"
  },
  {
   "i": 184,
@@ -2314,7 +2314,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "8640f1481c5b"
+  "dom": "58b1a5c9db8f"
  },
  {
   "i": 185,
@@ -2326,7 +2326,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "8640f1481c5b"
+  "dom": "58b1a5c9db8f"
  },
  {
   "i": 186,
@@ -2338,7 +2338,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "0afdc9b8c531"
+  "dom": "a7fc45e990d5"
  },
  {
   "i": 187,
@@ -2350,7 +2350,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "e9a616e9d039"
+  "dom": "6b4a9f2cd688"
  },
  {
   "i": 188,
@@ -2362,7 +2362,7 @@
    "<id7>"
   ],
   "calls": [],
-  "dom": "da0563276af5"
+  "dom": "ec09ab101f7f"
  },
  {
   "i": 189,
@@ -2437,7 +2437,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "b1d8753748a5"
+  "dom": "f6b999939532"
  },
  {
   "i": 196,
@@ -2451,7 +2451,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "883e5187e16e"
+  "dom": "fbcefaab68e1"
  },
  {
   "i": 197,
@@ -2465,7 +2465,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "67f40e0b950a"
+  "dom": "bc88b385f5b4"
  },
  {
   "i": 198,
@@ -2478,7 +2478,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "f68f54f4e6b3"
+  "dom": "7df8b3925947"
  },
  {
   "i": 199,
@@ -2490,7 +2490,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "67f40e0b950a"
+  "dom": "bc88b385f5b4"
  },
  {
   "i": 200,
@@ -2504,7 +2504,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "df5beb635d62"
+  "dom": "66e6e69408b5"
  },
  {
   "i": 201,
@@ -2518,7 +2518,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "296e8d16ab2b"
+  "dom": "2aead715c733"
  },
  {
   "i": 202,
@@ -2532,7 +2532,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "e6c6b860f7b2"
+  "dom": "e00c4b465273"
  },
  {
   "i": 203,
@@ -2545,7 +2545,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "954590090ed0"
+  "dom": "c82db5e5cc77"
  },
  {
   "i": 204,
@@ -2559,7 +2559,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"jobs\"}},{\"type\":\"uncommit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "0c2a0f903dfa"
+  "dom": "017391c270f0"
  },
  {
   "i": 205,
@@ -2572,7 +2572,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "e61926ab9885"
+  "dom": "d3108711d0c6"
  },
  {
   "i": 206,
@@ -2584,7 +2584,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "7c05fb287963"
+  "dom": "62b71301f355"
  },
  {
   "i": 207,
@@ -2608,7 +2608,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "dbd8f0a8e3fe"
+  "dom": "53d961adc342"
  },
  {
   "i": 209,
@@ -2620,7 +2620,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "19fc4cf46904"
+  "dom": "ffab57bdd3ab"
  },
  {
   "i": 210,
@@ -2632,7 +2632,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "5f747e4c64b6"
+  "dom": "f114ffb3a38e"
  },
  {
   "i": 211,
@@ -2660,7 +2660,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "a073af6a3906"
+  "dom": "50ca700d1652"
  },
  {
   "i": 213,
@@ -2672,7 +2672,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "c15889ce40d9"
+  "dom": "349811a94db6"
  },
  {
   "i": 214,
@@ -2686,7 +2686,7 @@
   "calls": [
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":null}},{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id8>\"}}]"
   ],
-  "dom": "79f87b2a3a20"
+  "dom": "bc8b594d947d"
  },
  {
   "i": 215,
@@ -2700,7 +2700,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "66f05f1195cd"
+  "dom": "c606b5ca4f51"
  },
  {
   "i": 216,
@@ -2714,7 +2714,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-02\",\"outcome\":null}}]"
   ],
-  "dom": "39af76461847"
+  "dom": "76543d991a24"
  },
  {
   "i": 217,
@@ -2728,7 +2728,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "4ebabf65d77e"
+  "dom": "a7ccbd2c68d2"
  },
  {
   "i": 218,
@@ -2783,7 +2783,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "f5c8fd11aeff"
+  "dom": "feaa9417c96d"
  },
  {
   "i": 222,
@@ -2795,7 +2795,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "071c3b8f6f1d"
+  "dom": "fe129158bbbd"
  },
  {
   "i": 223,
@@ -2807,7 +2807,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "abe9713cf442"
+  "dom": "42cf0125f292"
  },
  {
   "i": 224,
@@ -2819,7 +2819,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "6a5f0aba3576"
+  "dom": "39d3995085a4"
  },
  {
   "i": 225,
@@ -2833,7 +2833,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first three sections\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"<id5>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "b6df3618e79d"
+  "dom": "73a21ac0b7fb"
  },
  {
   "i": 226,
@@ -2846,7 +2846,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "bfcc0e2eba90"
+  "dom": "81de707c3792"
  },
  {
   "i": 227,
@@ -2860,7 +2860,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two sections\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "279ee175ba70"
+  "dom": "3b7e312c68b6"
  },
  {
   "i": 228,
@@ -2902,7 +2902,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "195c57933891"
+  "dom": "f446a48ee493"
  },
  {
   "i": 231,
@@ -2930,7 +2930,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id0>\"}}]"
   ],
-  "dom": "4f1bb44abbca"
+  "dom": "594040955690"
  },
  {
   "i": 233,
@@ -2942,7 +2942,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "35dd4a7be02c"
+  "dom": "9a1b2350f2e2"
  },
  {
   "i": 234,
@@ -2956,7 +2956,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "f2613c45ae91"
+  "dom": "990c50c10f5f"
  },
  {
   "i": 235,
@@ -2968,7 +2968,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "f2613c45ae91"
+  "dom": "990c50c10f5f"
  },
  {
   "i": 236,
@@ -2982,7 +2982,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"blog\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "afe50cfb7dc0"
+  "dom": "7a427e42da2a"
  },
  {
   "i": 237,
@@ -2994,7 +2994,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "afe50cfb7dc0"
+  "dom": "7a427e42da2a"
  },
  {
   "i": 238,
@@ -3006,7 +3006,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "afe50cfb7dc0"
+  "dom": "7a427e42da2a"
  },
  {
   "i": 239,
@@ -3018,7 +3018,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "afe50cfb7dc0"
+  "dom": "7a427e42da2a"
  },
  {
   "i": 240,
@@ -3030,7 +3030,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "afe50cfb7dc0"
+  "dom": "7a427e42da2a"
  },
  {
   "i": 241,
@@ -3042,7 +3042,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "bfbb7d52bf79"
+  "dom": "5c0750566d9e"
  },
  {
   "i": 242,
@@ -3056,7 +3056,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "6d044cad0c1b"
+  "dom": "dab4cfa7cde2"
  },
  {
   "i": 243,
@@ -3068,7 +3068,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "8aa245283605"
+  "dom": "c86628a9255e"
  },
  {
   "i": 244,
@@ -3080,7 +3080,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "91795d0b43bb"
+  "dom": "7c72427fcdfa"
  },
  {
   "i": 245,
@@ -3110,7 +3110,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id2>\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "339bd5ae8115"
+  "dom": "8f605802e3e1"
  },
  {
   "i": 247,
@@ -3122,7 +3122,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "c58d69d1d37a"
+  "dom": "50ebe62b43c0"
  },
  {
   "i": 248,
@@ -3134,7 +3134,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "54ceeaa20885"
+  "dom": "8a8ccbd34a18"
  },
  {
   "i": 249,
@@ -3147,7 +3147,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "92cbc5e152e1"
+  "dom": "844358d9fa2e"
  },
  {
   "i": 250,
@@ -3160,7 +3160,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "3a9ec4a27b72"
+  "dom": "02923d5c8a23"
  },
  {
   "i": 251,
@@ -3173,7 +3173,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "9f960e44c91c"
+  "dom": "a0a8a8978c9e"
  },
  {
   "i": 252,
@@ -3187,7 +3187,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two parts\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "2f3e21d1d9c5"
+  "dom": "b36492736e20"
  },
  {
   "i": 253,
@@ -3201,7 +3201,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "2f3e21d1d9c5"
+  "dom": "b36492736e20"
  },
  {
   "i": 254,
@@ -3214,7 +3214,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "93882c453ebf"
+  "dom": "bbe5898f4ec1"
  },
  {
   "i": 255,
@@ -3228,7 +3228,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"got two sections, intro still weak\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id5>\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "24cb871543b0"
+  "dom": "c3f4b813fbdc"
  },
  {
   "i": 256,
@@ -3242,7 +3242,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":null}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id11>\"}}]"
   ],
-  "dom": "213f1246915c"
+  "dom": "36f33a0e961d"
  },
  {
   "i": 257,
@@ -3271,7 +3271,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "54d52086aeff"
+  "dom": "19e6d979050e"
  },
  {
   "i": 259,
@@ -3283,7 +3283,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "44992db1ebe8"
+  "dom": "19b5374fc7f3"
  },
  {
   "i": 260,
@@ -3297,7 +3297,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "46d8de1628a2"
+  "dom": "ece100c94001"
  },
  {
   "i": 261,
@@ -3309,7 +3309,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "bef7d44be0bd"
+  "dom": "5eb2a9069410"
  },
  {
   "i": 262,
@@ -3399,7 +3399,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "6cdaad567423"
+  "dom": "0464aac0752a"
  },
  {
   "i": 269,
@@ -3463,7 +3463,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "c19c48a6a879"
+  "dom": "0241aebf9cac"
  },
  {
   "i": 274,
@@ -3475,7 +3475,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "59f4745776a6"
+  "dom": "1740f006eb0b"
  },
  {
   "i": 275,
@@ -3487,7 +3487,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "a1a0f3dc828d"
+  "dom": "3c6f1edfd687"
  },
  {
   "i": 276,
@@ -3499,7 +3499,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "fed5e5dc89ab"
+  "dom": "5b847a06bd6a"
  },
  {
   "i": 277,
@@ -3511,7 +3511,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "a1a0f3dc828d"
+  "dom": "3c6f1edfd687"
  },
  {
   "i": 278,
@@ -3523,7 +3523,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "cc155826c4ac"
+  "dom": "c86c63160c51"
  },
  {
   "i": 279,
@@ -3535,7 +3535,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "a1a0f3dc828d"
+  "dom": "3c6f1edfd687"
  },
  {
   "i": 280,
@@ -3598,7 +3598,7 @@
    "<id13>"
   ],
   "calls": [],
-  "dom": "9b2ed93d237e"
+  "dom": "5bb5085d90c5"
  },
  {
   "i": 285,
@@ -3611,7 +3611,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "6bc055723517"
+  "dom": "2d7c7e1b2e7f"
  },
  {
   "i": 286,
@@ -3625,7 +3625,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "e9b235d0bfa1"
+  "dom": "380c8fbaab0c"
  },
  {
   "i": 287,
@@ -3638,7 +3638,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "efe160c8d6ae"
+  "dom": "ebc52a25b9f1"
  },
  {
   "i": 288,
@@ -3650,7 +3650,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "e9b235d0bfa1"
+  "dom": "380c8fbaab0c"
  },
  {
   "i": 289,
@@ -3664,7 +3664,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\",\"until\":null}}]"
   ],
-  "dom": "e62c826e4b76"
+  "dom": "50e38a3d15a1"
  },
  {
   "i": 290,
@@ -3676,7 +3676,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "dba3248ed7f6"
+  "dom": "b0493706c990"
  },
  {
   "i": 291,
@@ -3690,7 +3690,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "27c5c1a19f17"
+  "dom": "f2352d023809"
  },
  {
   "i": 292,
@@ -3702,7 +3702,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "deaaac48aec0"
+  "dom": "b37315a68e84"
  },
  {
   "i": 293,
@@ -3716,7 +3716,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\",\"until\":null}}]"
   ],
-  "dom": "52f819d2691b"
+  "dom": "91403b38e9e9"
  },
  {
   "i": 294,
@@ -3728,7 +3728,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "13aa455b962b"
+  "dom": "d86df8ad3ac2"
  },
  {
   "i": 295,
@@ -3740,7 +3740,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "7df2e2303ce9"
+  "dom": "51bbf510e3dd"
  },
  {
   "i": 296,
@@ -3752,7 +3752,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "c1aef349f2ad"
+  "dom": "d749b856516b"
  },
  {
   "i": 297,
@@ -3766,7 +3766,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id14>\",\"text\":\"keep the reader in mind\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id14>\",\"thread\":\"blog\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id14>\",\"thread\":\"blog\",\"until\":\"2026-10-17\"}}]"
   ],
-  "dom": "fc92b320826c"
+  "dom": "d18532ce4653"
  },
  {
   "i": 298,
@@ -3778,7 +3778,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "f4563161d97e"
+  "dom": "65836e56a351"
  },
  {
   "i": 299,
@@ -3792,7 +3792,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id14>\"}}]"
   ],
-  "dom": "107ce8e4e759"
+  "dom": "f56295ba2b2a"
  },
  {
   "i": 300,
@@ -3806,7 +3806,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id14>\"}}]"
   ],
-  "dom": "612a64a40f4e"
+  "dom": "b7cd28a99369"
  },
  {
   "i": 301,
@@ -3859,7 +3859,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "3569ff2fa6df"
+  "dom": "eafa386b096a"
  },
  {
   "i": 305,
@@ -3872,7 +3872,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "2236cc1fb3ac"
+  "dom": "03df22bd7715"
  },
  {
   "i": 306,
@@ -3886,7 +3886,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "53320e89b1c3"
+  "dom": "0e602c3ff18a"
  },
  {
   "i": 307,
@@ -3900,7 +3900,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "82c58b8b1f5c"
+  "dom": "359d445bff01"
  },
  {
   "i": 308,
@@ -3914,7 +3914,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e3\",\"text\":\"milk, oat\"}}]"
   ],
-  "dom": "3cc746cf8757"
+  "dom": "27d92ddab078"
  },
  {
   "i": 309,
@@ -3928,7 +3928,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e3\",\"thread\":\"groc\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "ec59c2c267af"
+  "dom": "e7456ec45778"
  },
  {
   "i": 310,
@@ -3942,7 +3942,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "ad526f51ad65"
+  "dom": "e68f7142c2f7"
  },
  {
   "i": 311,
@@ -3956,7 +3956,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "3c15d1e32353"
+  "dom": "daf5bc5fbf57"
  },
  {
   "i": 312,
@@ -3968,7 +3968,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "1d1b7d158ee1"
+  "dom": "052b1c2d4ce4"
  },
  {
   "i": 313,
@@ -4006,7 +4006,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "c1c3801f4a42"
+  "dom": "e03b33e1e1a1"
  },
  {
   "i": 316,
@@ -4030,7 +4030,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "c1c3801f4a42"
+  "dom": "e03b33e1e1a1"
  },
  {
   "i": 318,
@@ -4083,7 +4083,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "c1c3801f4a42"
+  "dom": "e03b33e1e1a1"
  },
  {
   "i": 322,
@@ -4095,7 +4095,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "a976ea3bd2d2"
+  "dom": "20e60494feb8"
  },
  {
   "i": 323,
@@ -4107,7 +4107,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "f78b61d72080"
+  "dom": "a9ed2bcd615e"
  },
  {
   "i": 324,
@@ -4121,7 +4121,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "ae7071da7a95"
+  "dom": "5ffebbbddec7"
  },
  {
   "i": 325,
@@ -4134,7 +4134,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "c7b3a8b10f1e"
+  "dom": "326d34208462"
  },
  {
   "i": 326,
@@ -4147,7 +4147,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "8b88a6fed7b2"
+  "dom": "9bc036fcf898"
  },
  {
   "i": 327,
@@ -4160,7 +4160,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "15e398cd6873"
+  "dom": "c87ffed3e253"
  },
  {
   "i": 328,
@@ -4172,7 +4172,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "0187b879051a"
+  "dom": "e4efb48881f7"
  },
  {
   "i": 329,
@@ -4184,7 +4184,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "0187b879051a"
+  "dom": "e4efb48881f7"
  },
  {
   "i": 330,
@@ -4198,7 +4198,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "3f4d55da76c6"
+  "dom": "233a0157238b"
  },
  {
   "i": 331,
@@ -4212,7 +4212,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id15>\",\"text\":\"proud of how this reads\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id15>\",\"thread\":\"blog\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id15>\",\"thread\":\"blog\",\"until\":\"2026-10-17\"}}]"
   ],
-  "dom": "51a1694820e1"
+  "dom": "46039a86c519"
  },
  {
   "i": 332,
@@ -4226,7 +4226,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id16>\",\"stance\":3}}]"
   ],
-  "dom": "b471f63970b2"
+  "dom": "39412fe7231b"
  },
  {
   "i": 333,
@@ -4240,7 +4240,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now, still true\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\",\"until\":\"2026-10-17\"}}]"
   ],
-  "dom": "99d2afe03499"
+  "dom": "05e03d06f738"
  },
  {
   "i": 334,
@@ -4254,7 +4254,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\"}},{\"type\":\"edit\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now\"}}]"
   ],
-  "dom": "c80332db0c29"
+  "dom": "b32e683a16f8"
  },
  {
   "i": 335,
@@ -4269,7 +4269,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "4b0c85174c09"
+  "dom": "56d37ebc22d3"
  },
  {
   "i": 336,
@@ -4283,7 +4283,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "c584e2855e1b"
+  "dom": "d3a0aeb1ca1a"
  },
  {
   "i": 337,
@@ -4295,7 +4295,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "4c9457a2b28a"
+  "dom": "1e9699140d6a"
  },
  {
   "i": 338,
@@ -4309,7 +4309,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id17>\",\"text\":\"the whole point of all this\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id17>\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "3870b2757d5e"
+  "dom": "83df4be8561c"
  },
  {
   "i": 339,
@@ -4321,7 +4321,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "1e2e1fb28026"
+  "dom": "40f85dc66042"
  },
  {
   "i": 340,
@@ -4333,7 +4333,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "3870b2757d5e"
+  "dom": "83df4be8561c"
  },
  {
   "i": 341,
@@ -4348,7 +4348,7 @@
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"reci\",\"thread\":null}}]",
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "85c68780ce98"
+  "dom": "a12713667ef5"
  },
  {
   "i": 342,
@@ -4360,7 +4360,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "3f0100f8155c"
+  "dom": "69476b4c3669"
  },
  {
   "i": 343,
@@ -4372,7 +4372,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "72b1f818165b"
+  "dom": "0b15bba3749e"
  },
  {
   "i": 344,
@@ -4384,7 +4384,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "52d89eb13dc8"
+  "dom": "c9335145ceca"
  },
  {
   "i": 345,
@@ -4396,7 +4396,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "3e0cf4bffab6"
+  "dom": "f09acac0572e"
  },
  {
   "i": 346,
@@ -4408,7 +4408,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "abd5cb7aa095"
+  "dom": "38d63637628a"
  },
  {
   "i": 347,
@@ -4420,7 +4420,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "3e0cf4bffab6"
+  "dom": "f09acac0572e"
  },
  {
   "i": 348,
@@ -4434,7 +4434,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "b1c1f1da5a01"
+  "dom": "cbf0158b834f"
  },
  {
   "i": 349,
@@ -4446,7 +4446,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "a0ee8f36c8e4"
+  "dom": "b30e3e73be81"
  },
  {
   "i": 350,
@@ -4458,7 +4458,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "44590dfb3bf1"
+  "dom": "00609998440a"
  },
  {
   "i": 351,
@@ -4472,7 +4472,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "dccc542c0870"
+  "dom": "290c8a9f58e7"
  },
  {
   "i": 352,
@@ -4484,7 +4484,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "8a66be7c6035"
+  "dom": "a2a96ed7dcf6"
  },
  {
   "i": 353,
@@ -4496,7 +4496,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "dccc542c0870"
+  "dom": "290c8a9f58e7"
  },
  {
   "i": 354,
@@ -4508,7 +4508,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "dccc542c0870"
+  "dom": "290c8a9f58e7"
  },
  {
   "i": 355,
@@ -4522,7 +4522,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "a11c3a2ad353"
+  "dom": "dc7bddb2ce7b"
  },
  {
   "i": 356,
@@ -4536,7 +4536,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "315e207c8c38"
+  "dom": "4c2b45af01f7"
  },
  {
   "i": 357,
@@ -4551,7 +4551,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "2cd60500459c"
+  "dom": "253269bce639"
  },
  {
   "i": 358,
@@ -4563,7 +4563,7 @@
    "e4"
   ],
   "calls": [],
-  "dom": "ca26ee78fb83"
+  "dom": "75fe808c26e2"
  },
  {
   "i": 359,
@@ -4578,7 +4578,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "a94727f4899e"
+  "dom": "fb9537f1e20d"
  },
  {
   "i": 360,
@@ -4592,7 +4592,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "d235ffdb2333"
+  "dom": "bb12d66200cf"
  },
  {
   "i": 361,
@@ -4604,7 +4604,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "370fe9dda254"
+  "dom": "bfaa47be4fd3"
  },
  {
   "i": 362,
@@ -4732,7 +4732,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "d06e704b42bc"
+  "dom": "d48251532a1a"
  },
  {
   "i": 372,
@@ -4758,7 +4758,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "296611692215"
+  "dom": "741b3fc6a60a"
  },
  {
   "i": 374,
@@ -4784,7 +4784,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "98fa723a5a7e"
+  "dom": "6b469a541eeb"
  },
  {
   "i": 376,
@@ -4847,7 +4847,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "23b1d38d5e16"
+  "dom": "d5e7143dd039"
  },
  {
   "i": 381,
@@ -4859,7 +4859,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "bdbed65cf27e"
+  "dom": "797b68006557"
  },
  {
   "i": 382,
@@ -4871,7 +4871,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "23b1d38d5e16"
+  "dom": "d5e7143dd039"
  },
  {
   "i": 383,
@@ -4895,7 +4895,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "c10f71d3d933"
+  "dom": "acf5ad9a0fbd"
  },
  {
   "i": 385,
@@ -4907,7 +4907,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "733f6468fd63"
+  "dom": "cc93c297086d"
  },
  {
   "i": 386,
@@ -4919,7 +4919,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "0649948ed4ed"
+  "dom": "355275dbd147"
  },
  {
   "i": 387,
@@ -5008,7 +5008,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "dfc61a23f65e"
+  "dom": "3b1359275d10"
  },
  {
   "i": 394,
@@ -5022,7 +5022,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "c23c43a2f635"
+  "dom": "5126dbdd12e7"
  },
  {
   "i": 395,
@@ -5034,7 +5034,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "4a0a41b88a4b"
+  "dom": "115087e2f338"
  },
  {
   "i": 396,
@@ -5048,7 +5048,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id18>\",\"text\":\"pin\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id18>\"}}]"
   ],
-  "dom": "606caec30e9e"
+  "dom": "f1ab68c74435"
  },
  {
   "i": 397,
@@ -5060,7 +5060,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "221442dddcae"
+  "dom": "5438766c6171"
  },
  {
   "i": 398,
@@ -5072,7 +5072,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "a584a04b50ba"
+  "dom": "d0e2800685db"
  },
  {
   "i": 399,
@@ -5084,7 +5084,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "8426397b84ec"
+  "dom": "ea3c34cb222c"
  },
  {
   "i": 400,
@@ -5096,7 +5096,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "49c9f32c5844"
+  "dom": "656e78615310"
  },
  {
   "i": 401,
@@ -5108,7 +5108,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "86a16ad71fda"
+  "dom": "73dc8b21da3f"
  },
  {
   "i": 402,
@@ -5120,7 +5120,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "84758ac0f7d4"
+  "dom": "34e84ee3e1cd"
  },
  {
   "i": 403,
@@ -5134,7 +5134,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "ca4dcbf95427"
+  "dom": "13f0b6959f69"
  },
  {
   "i": 404,
@@ -5146,7 +5146,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "84b2786a15c1"
+  "dom": "fbb646d8756d"
  },
  {
   "i": 405,
@@ -5158,7 +5158,7 @@
    "home"
   ],
   "calls": [],
-  "dom": "413e543aeb95"
+  "dom": "47bf5f964999"
  },
  {
   "i": 406,
@@ -5170,7 +5170,7 @@
    "work"
   ],
   "calls": [],
-  "dom": "509a1e3094d9"
+  "dom": "18f4e526198f"
  },
  {
   "i": 407,
@@ -5182,7 +5182,7 @@
    "taxs"
   ],
   "calls": [],
-  "dom": "3a73f1096843"
+  "dom": "ac6a8e6caf70"
  },
  {
   "i": 408,
@@ -5196,7 +5196,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "0c5baea40e8f"
+  "dom": "8b302eb4ae42"
  },
  {
   "i": 409,
@@ -5220,7 +5220,7 @@
    "chik"
   ],
   "calls": [],
-  "dom": "3cdf8922d2b6"
+  "dom": "e6f1a3ef50be"
  },
  {
   "i": 411,
@@ -5232,7 +5232,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "c0fd15b4bbc4"
+  "dom": "8662d1aa1826"
  },
  {
   "i": 412,
@@ -5244,7 +5244,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "653a3e9446e4"
+  "dom": "26cf9a10b6ce"
  },
  {
   "i": 413,
@@ -5256,7 +5256,7 @@
    "trip"
   ],
   "calls": [],
-  "dom": "010d992eef5f"
+  "dom": "28773ab035fe"
  },
  {
   "i": 414,
@@ -5268,7 +5268,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "242269d06125"
+  "dom": "7bf378432411"
  },
  {
   "i": 415,
@@ -5280,7 +5280,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "653a3e9446e4"
+  "dom": "26cf9a10b6ce"
  },
  {
   "i": 416,
@@ -5292,7 +5292,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "c0f3a7e798f4"
+  "dom": "4b8a2b5af92a"
  },
  {
   "i": 417,
@@ -5304,7 +5304,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "242269d06125"
+  "dom": "7bf378432411"
  },
  {
   "i": 418,
@@ -5318,7 +5318,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "0c5baea40e8f"
+  "dom": "8b302eb4ae42"
  },
  {
   "i": 419,
@@ -5332,7 +5332,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "413f56bbe38e"
+  "dom": "9b4cd110fdcb"
  },
  {
   "i": 420,
@@ -5344,7 +5344,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "1f7243786b03"
+  "dom": "4f5ac4c65beb"
  },
  {
   "i": 421,
@@ -5356,7 +5356,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "e64a1accfdd4"
+  "dom": "11fa6bbfd966"
  },
  {
   "i": 422,
@@ -5373,7 +5373,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id20>\",\"thread\":\"home\"}}]",
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}}]"
   ],
-  "dom": "aac7bb275ccf"
+  "dom": "55f305da2fe2"
  },
  {
   "i": 423,
@@ -5385,7 +5385,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "c7c73d37efab"
+  "dom": "9e15d456d33f"
  },
  {
   "i": 424,
@@ -5399,7 +5399,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note and more\"}}]"
   ],
-  "dom": "f724b14b557d"
+  "dom": "35147d5f6dc7"
  },
  {
   "i": 425,
@@ -5411,7 +5411,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "a704346fefb4"
+  "dom": "0aea7ec9d26d"
  },
  {
   "i": 426,
@@ -5426,7 +5426,7 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note again\"}}]",
    "takeKeyboard null"
   ],
-  "dom": "aaa033655eff"
+  "dom": "bae8ed0bb2b5"
  },
  {
   "i": 427,
@@ -5440,7 +5440,7 @@
   "calls": [
    "takeKeyboard null"
   ],
-  "dom": "783e28acf76b"
+  "dom": "646c4b76b690"
  },
  {
   "i": 428,
@@ -5452,7 +5452,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "ca902dfcead1"
+  "dom": "2885c8aea752"
  },
  {
   "i": 429,
@@ -5464,7 +5464,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "6d3b005c5049"
+  "dom": "423add9fb7c0"
  },
  {
   "i": 430,
@@ -5476,7 +5476,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "4473a75f6110"
+  "dom": "3b28c3704bdd"
  },
  {
   "i": 431,
@@ -5488,7 +5488,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "e78903ff1b25"
+  "dom": "5a3d4187dc98"
  },
  {
   "i": 432,
@@ -5500,7 +5500,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "7d586485e327"
+  "dom": "317e98146a7a"
  },
  {
   "i": 433,
@@ -5512,7 +5512,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "81482a5fa8ef"
+  "dom": "5690640b5bb3"
  },
  {
   "i": 434,
@@ -5528,7 +5528,7 @@
    "showTask {\"current\":{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16\",\"named\":false,\"spans\":[{\"from\":1797088564500,\"to\":1797088564500}]},\"recent\":[],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000225\",\"color\":\"#2b860c\",\"items\":[{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "cd5930da6954"
+  "dom": "5bc0fb529f91"
  },
  {
   "i": 435,
@@ -5545,7 +5545,7 @@
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088624820}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088564500,\"to\":1797088624820}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000226\",\"color\":\"#bc5806\",\"items\":[{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088564500,\"to\":1797088624820}],\"named\":false},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "9b6967f0ba13"
+  "dom": "c653593abf07"
  },
  {
   "i": 436,
@@ -5560,7 +5560,7 @@
    "showTask {\"current\":{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685080}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088564500,\"to\":1797088624820}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"pick\",\"items\":[{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088564500,\"to\":1797088624820}],\"named\":false},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "a32d8b766870"
+  "dom": "05dc1d9dee9a"
  },
  {
   "i": 437,
@@ -5575,7 +5575,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000225\"}}]",
    "showTask {\"current\":{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685400}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]}],\"waiting\":[]}"
   ],
-  "dom": "8affe280f380"
+  "dom": "7fe18086d384"
  },
  {
   "i": 438,
@@ -5590,7 +5590,7 @@
    "append [{\"type\":\"back\",\"data\":{}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "58e16d578cc8"
+  "dom": "853a6d95b334"
  },
  {
   "i": 439,
@@ -5602,7 +5602,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "03e331f6ea91"
+  "dom": "e34ee5d344f3"
  },
  {
   "i": 440,
@@ -5618,7 +5618,7 @@
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088686180,\"to\":1797088686180}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000229\",\"color\":\"#7264d7\",\"items\":[{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "823ca190ca4d"
+  "dom": "8ac22a184b91"
  },
  {
   "i": 441,
@@ -5633,7 +5633,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id22>\",\"text\":\"check on l\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id22>\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000229\",\"entry\":\"<id22>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088686440}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "5575d43e4d20"
+  "dom": "87ac7eac0b92"
  },
  {
   "i": 442,
@@ -5651,7 +5651,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id23>\",\"text\":\"make tea\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id23>\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000233\",\"entry\":\"<id23>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000233\",\"color\":\"#9d6a0e\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088686762}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088686760}]}],\"waiting\":[]}"
   ],
-  "dom": "54dcf3142ec3"
+  "dom": "fab2586a060e"
  },
  {
   "i": 443,
@@ -5670,7 +5670,7 @@
    "showTask {\"current\":{\"id\":\"ID000238\",\"color\":\"#9f55be\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088687080,\"to\":1797088687080}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088686760}]},{\"id\":\"ID000233\",\"color\":\"#9d6a0e\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687020}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000238\",\"color\":\"#9f55be\",\"items\":[{\"id\":\"ID000233\",\"title\":\"make tea\",\"detail\":\"08:18, Home\",\"color\":\"#9d6a0e\",\"spans\":[{\"from\":1797088686760,\"to\":1797088687020}],\"named\":true},{\"id\":\"ID000229\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686180,\"to\":1797088686760}],\"named\":true},{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "823ca190ca4d"
+  "dom": "8ac22a184b91"
  },
  {
   "i": 444,
@@ -5685,7 +5685,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000229\"}},{\"type\":\"drop\",\"data\":{\"task\":\"ID000238\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088687340}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000233\",\"color\":\"#9d6a0e\",\"label\":\"make tea\",\"named\":true,\"spans\":[{\"from\":1797088686760,\"to\":1797088687020}]}],\"waiting\":[]}"
   ],
-  "dom": "01bac136bc98"
+  "dom": "325603e79513"
  },
  {
   "i": 445,
@@ -5701,7 +5701,7 @@
    "append [{\"type\":\"drop\",\"data\":{\"task\":\"ID000233\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088687660}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "feadc9af1f6c"
+  "dom": "e0463dd3f738"
  },
  {
   "i": 446,
@@ -5716,7 +5716,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088687920}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "2906c6430a4d"
+  "dom": "c8323ab62845"
  },
  {
   "i": 447,
@@ -5728,7 +5728,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "47823fc4459f"
+  "dom": "39192ced7947"
  },
  {
   "i": 448,
@@ -5740,7 +5740,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "7e600c915e07"
+  "dom": "99dc06b05b32"
  },
  {
   "i": 449,
@@ -5754,7 +5754,7 @@
   "calls": [
    "replayTask {\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"color\":\"#bc5806\"}"
   ],
-  "dom": "ecbbe3fbaa64"
+  "dom": "9749222e84cf"
  },
  {
   "i": 450,
@@ -5768,7 +5768,7 @@
   "calls": [
    "replayTask {\"spans\":null,\"color\":\"\"}"
   ],
-  "dom": "3af74ba6596e"
+  "dom": "9cddd1369b76"
  },
  {
   "i": 451,
@@ -5802,7 +5802,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088690020}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "6673b1f5d938"
+  "dom": "ff3cb479eefc"
  },
  {
   "i": 453,
@@ -5818,7 +5818,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088690280}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "1d59d16ba2b0"
+  "dom": "c13647f3bfef"
  },
  {
   "i": 454,
@@ -5850,7 +5850,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088690980}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "81abd2071f00"
+  "dom": "228a1a2e6b1a"
  },
  {
   "i": 456,
@@ -5866,7 +5866,7 @@
    "inPrivate true",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088691660}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "bc531d02d47c"
+  "dom": "6e96af4380c4"
  },
  {
   "i": 457,
@@ -5882,7 +5882,7 @@
    "inPrivate false",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088691920}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "d80455d560bf"
+  "dom": "07995f388dec"
  },
  {
   "i": 458,
@@ -5894,7 +5894,7 @@
    "<id19>"
   ],
   "calls": [],
-  "dom": "c8f50d8c96ea"
+  "dom": "1b3b981cd043"
  },
  {
   "i": 459,
@@ -5907,7 +5907,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "2ed4d286998c"
+  "dom": "b32d458f7b1a"
  },
  {
   "i": 460,
@@ -5920,7 +5920,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "45e976e8c146"
+  "dom": "d9964ebf9060"
  },
  {
   "i": 461,
@@ -5936,7 +5936,7 @@
    "inPrivate true",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088693140}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "5a6802eeedf9"
+  "dom": "4e2f1cdbb8c3"
  },
  {
   "i": 462,
@@ -5952,7 +5952,7 @@
    "inPrivate false",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088693520}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "e21c4e32a6d5"
+  "dom": "5329ee0cbebd"
  },
  {
   "i": 463,
@@ -5967,31 +5967,31 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088693780}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "d37d796544ff"
+  "dom": "fff552e40b3d"
  },
  {
   "i": 464,
   "label": "a click on it: C's finder, up today, planned lately, unsorted, then the threads",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n25 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\ncheck on l\nFIND\nLeft Home,\n-\nto go back\nAX off\n2\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\nHome\n5\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nGroceries\n13\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\n10w\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n25 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\ncheck on l\nFIND\nLeft Home,\n-\nto go back\nAX off\n2\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\nHome\n5\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nGroceries\n13\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\n10w\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "3f9a81d807c9"
+  "dom": "2b9bbf3aea68"
  },
  {
   "i": 465,
   "label": "Esc: closed; C: the same finder",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n25 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\ncheck on l\nFIND\nLeft Home,\n-\nto go back\nAX off\n2\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\nHome\n5\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nGroceries\n13\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\n10w\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n25 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nfirst note again\nWork\nBlog renamed\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nfirst note again\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\ncheck on l\nFIND\nLeft Home,\n-\nto go back\nAX off\n2\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\nHome\n5\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nGroceries\n13\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\n10w\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "3f9a81d807c9"
+  "dom": "2b9bbf3aea68"
  },
  {
   "i": 466,
@@ -6003,7 +6003,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "d37d796544ff"
+  "dom": "fff552e40b3d"
  },
  {
   "i": 467,
@@ -6015,7 +6015,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "1ac4dca35fbb"
+  "dom": "79eeaa341d88"
  },
  {
   "i": 468,
@@ -6030,7 +6030,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":4}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088695320}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "6c96fcf786e9"
+  "dom": "3d4dd59b6f83"
  },
  {
   "i": 469,
@@ -6045,7 +6045,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":null}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088695580}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "da60c3c68d09"
+  "dom": "d3ee98bfe4e8"
  },
  {
   "i": 470,
@@ -6060,7 +6060,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id19>\",\"stance\":4}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088695960}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "29abfd854b23"
+  "dom": "b4d9827337f8"
  },
  {
   "i": 471,
@@ -6072,7 +6072,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "84f212339ff6"
+  "dom": "ae0b2116f68d"
  },
  {
   "i": 472,
@@ -6084,7 +6084,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "802c654ce22e"
+  "dom": "f9e30ad78fd5"
  },
  {
   "i": 473,
@@ -6096,7 +6096,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "802c654ce22e"
+  "dom": "f9e30ad78fd5"
  },
  {
   "i": 474,
@@ -6120,7 +6120,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "55664bf67d05"
+  "dom": "23462acf712f"
  },
  {
   "i": 476,
@@ -6132,7 +6132,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "27d5b28fbb46"
+  "dom": "dbfe07bc2eea"
  },
  {
   "i": 477,
@@ -6144,7 +6144,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "3ae9c514db44"
+  "dom": "8d208ff8cf61"
  },
  {
   "i": 478,
@@ -6158,7 +6158,7 @@
   "calls": [
    "openBox {\"kind\":\"name\",\"task\":\"ID000229\",\"color\":\"#7264d7\",\"items\":[]}"
   ],
-  "dom": "bb90b1b509ae"
+  "dom": "cd79c5cc083c"
  },
  {
   "i": 479,
@@ -6170,7 +6170,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "1a5131b16c2c"
+  "dom": "cc1e9707b42d"
  },
  {
   "i": 480,
@@ -6185,7 +6185,7 @@
    "replayTask {\"spans\":null,\"color\":\"\"}",
    "openWriting \"<id21>\""
   ],
-  "dom": "435c36d27c5f"
+  "dom": "70493e23d46f"
  },
  {
   "i": 481,
@@ -6199,7 +6199,7 @@
   "calls": [
    "openWriting \"<id21>\""
   ],
-  "dom": "c1dcad88669a"
+  "dom": "f57fc95ef882"
  },
  {
   "i": 482,
@@ -6215,7 +6215,7 @@
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088700400}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}",
    "openWriting \"<id26>\""
   ],
-  "dom": "7f382a9f4361"
+  "dom": "1b1c1b2b95a9"
  },
  {
   "i": 483,
@@ -6227,7 +6227,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "ef39fd5aef14"
+  "dom": "34e8541c5e0b"
  },
  {
   "i": 484,
@@ -6239,7 +6239,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "659fe71556fc"
+  "dom": "59f3f6a40229"
  },
  {
   "i": 485,
@@ -6251,7 +6251,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "90eb66947570"
+  "dom": "84e457945a15"
  },
  {
   "i": 486,
@@ -6263,7 +6263,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "492d6168c0d9"
+  "dom": "c9d281059305"
  },
  {
   "i": 487,
@@ -6275,7 +6275,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "75603dcd8f4a"
+  "dom": "a20871205ca0"
  },
  {
   "i": 488,
@@ -6287,7 +6287,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "867482363dd0"
+  "dom": "fde821db3738"
  },
  {
   "i": 489,
@@ -6299,7 +6299,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "251ecf6519b0"
+  "dom": "9293b5472b64"
  },
  {
   "i": 490,
@@ -6314,7 +6314,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id27>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088703080}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "a4d441600331"
+  "dom": "8fa2c3bcf8fc"
  },
  {
   "i": 491,
@@ -6326,7 +6326,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "98c01acba64b"
+  "dom": "d7eaedd087c8"
  },
  {
   "i": 492,
@@ -6338,7 +6338,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "536b8395656c"
+  "dom": "9d0a9a0668e4"
  },
  {
   "i": 493,
@@ -6352,7 +6352,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088705080}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "60ddba294314"
+  "dom": "cefa6df76ce4"
  },
  {
   "i": 494,
@@ -6364,7 +6364,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "c6d2f0c3ff9f"
+  "dom": "2fa4bcb40224"
  },
  {
   "i": 495,
@@ -6376,7 +6376,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "ea14d7b8eba5"
+  "dom": "8af2b07b9061"
  },
  {
   "i": 496,
@@ -6388,7 +6388,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "ea14d7b8eba5"
+  "dom": "8af2b07b9061"
  },
  {
   "i": 497,
@@ -6400,7 +6400,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "ea14d7b8eba5"
+  "dom": "8af2b07b9061"
  },
  {
   "i": 498,
@@ -6412,7 +6412,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "b2d8bd0ccf60"
+  "dom": "adb1fa73763f"
  },
  {
   "i": 499,
@@ -6424,7 +6424,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "fdd8ddaefbc7"
+  "dom": "acb88a74fccc"
  },
  {
   "i": 500,
@@ -6438,7 +6438,7 @@
   "calls": [
    "server \"dev\""
   ],
-  "dom": "ce56e194c7d9"
+  "dom": "bd2c725adab7"
  },
  {
   "i": 501,
@@ -6450,7 +6450,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "de5f54b7cbf6"
+  "dom": "b651287f6e36"
  },
  {
   "i": 502,
@@ -6462,7 +6462,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "a6ba47027734"
+  "dom": "6eb69d19b995"
  },
  {
   "i": 503,
@@ -6476,7 +6476,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088708860}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "d7d4b838a957"
+  "dom": "583992e957d0"
  },
  {
   "i": 504,
@@ -6491,7 +6491,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088709240}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "01610d884ac1"
+  "dom": "fdf9b09ae554"
  },
  {
   "i": 505,
@@ -6506,7 +6506,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"run\",\"report\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088709500}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "ee64fe2778f6"
+  "dom": "97f1de275730"
  },
  {
   "i": 506,
@@ -6521,7 +6521,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"run\",\"ana\",\"report\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"ana\",\"day\":\"2026-12-12\",\"limit\":45}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088709880}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "06e12e88563b"
+  "dom": "f3b22c522f18"
  },
  {
   "i": 507,
@@ -6536,7 +6536,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"ana\",\"day\":\"2026-12-12\",\"limit\":45,\"at\":\"12:30\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"run\",\"report\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088710140}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "528d636f1c0e"
+  "dom": "133d3793b7bd"
  },
  {
   "i": 508,
@@ -6551,7 +6551,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"limit\":30,\"part\":\"afternoon\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088710640}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "530103c07288"
+  "dom": "4b9c9a9f3d49"
  },
  {
   "i": 509,
@@ -6566,7 +6566,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"limit\":840}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711140}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "2cb82e7b72eb"
+  "dom": "ac99da348124"
  },
  {
   "i": 510,
@@ -6580,7 +6580,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711400}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "9222d474d82b"
+  "dom": "a2d6c7b46d91"
  },
  {
   "i": 511,
@@ -6594,7 +6594,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711660}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "6b13bdd9ec25"
+  "dom": "a96445401ef9"
  },
  {
   "i": 512,
@@ -6606,7 +6606,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b01585715b06"
+  "dom": "be6c7f395c45"
  },
  {
   "i": 513,
@@ -6618,7 +6618,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "4ad91a1ed053"
+  "dom": "845d2483bc15"
  },
  {
   "i": 514,
@@ -6635,7 +6635,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":3,\"from\":null,\"at\":\"2026-12-12T15:18:32.681Z\",\"name\":\"run\"}}]",
    "showTask {\"current\":{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088712682}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]}],\"waiting\":[]}"
   ],
-  "dom": "bf5960b87e55"
+  "dom": "07a9276b4695"
  },
  {
   "i": 515,
@@ -6652,7 +6652,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":0,\"from\":null,\"at\":\"2026-12-12T15:18:33.061Z\",\"name\":\"report\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713062}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "e913ff34aeea"
+  "dom": "da8927a594cc"
  },
  {
   "i": 516,
@@ -6667,7 +6667,7 @@
    "append [{\"type\":\"leave\",\"data\":{\"task\":\"ID000281\",\"at\":\"2026-12-12T15:18:33.440Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088713440}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]},{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]}],\"waiting\":[]}"
   ],
-  "dom": "2ea9315826bd"
+  "dom": "71ad01f605ed"
  },
  {
   "i": 517,
@@ -6680,7 +6680,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "71dc9b46b155"
+  "dom": "79e5e271f55d"
  },
  {
   "i": 518,
@@ -6692,7 +6692,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "2ea9315826bd"
+  "dom": "71ad01f605ed"
  },
  {
   "i": 519,
@@ -6707,7 +6707,7 @@
    "append [{\"type\":\"estimate\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"left\":5,\"at\":\"08:18\"}}]",
    "showTask {\"current\":{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088714640}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]},{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]}],\"waiting\":[]}"
   ],
-  "dom": "987deae0ecb8"
+  "dom": "fa84d1465681"
  },
  {
   "i": 520,
@@ -6722,7 +6722,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000283\",\"at\":\"2026-12-12T15:18:35.020Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]},{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]}],\"waiting\":[]}"
   ],
-  "dom": "5a2421057a92"
+  "dom": "1af832ea6b9d"
  },
  {
   "i": 521,
@@ -6735,7 +6735,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "f2a342024d70"
+  "dom": "9b2b5fe1768d"
  },
  {
   "i": 522,
@@ -6749,7 +6749,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id28>\",\"day\":\"2026-12-12\",\"minutes\":20,\"app\":\"instagram\"}}]"
   ],
-  "dom": "845f9ce6dae0"
+  "dom": "91ddd0bbb30c"
  },
  {
   "i": 523,
@@ -6763,7 +6763,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"<id29>\",\"ana\",\"use-1\",\"<id28>\"]}}]"
   ],
-  "dom": "1e58c6b7a98b"
+  "dom": "e72b405ed8db"
  },
  {
   "i": 524,
@@ -6775,7 +6775,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "203c11c07aa9"
+  "dom": "fde7dc7acae7"
  },
  {
   "i": 525,
@@ -6789,7 +6789,7 @@
   "calls": [
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]"
   ],
-  "dom": "74c9931a9b1d"
+  "dom": "a958fdc38a3d"
  },
  {
   "i": 526,
@@ -6803,7 +6803,7 @@
   "calls": [
    "append [{\"type\":\"unbreak\",\"data\":{\"id\":\"<id29>\"}}]"
   ],
-  "dom": "6db74d4b7603"
+  "dom": "a93eeeb18f1d"
  },
  {
   "i": 527,
@@ -6817,7 +6817,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}}]"
   ],
-  "dom": "389eaab26896"
+  "dom": "35eef25d1bca"
  },
  {
   "i": 528,
@@ -6829,7 +6829,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "f2a7ede2c187"
+  "dom": "b8863895e296"
  },
  {
   "i": 529,
@@ -6843,7 +6843,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "670aecb93700"
+  "dom": "206e9361f84b"
  },
  {
   "i": 530,
@@ -6855,7 +6855,7 @@
    "g8"
   ],
   "calls": [],
-  "dom": "881e9fb5f0b0"
+  "dom": "50b2f471eb49"
  },
  {
   "i": 531,
@@ -6869,7 +6869,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "998ac57a90ce"
+  "dom": "efc10fb502d0"
  },
  {
   "i": 532,
@@ -6883,7 +6883,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "eedf5b2d7ff0"
+  "dom": "23f97d010000"
  },
  {
   "i": 533,
@@ -6900,7 +6900,7 @@
    "showTask {\"current\":{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088719660,\"to\":1797088719660}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}]},{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000298\",\"color\":\"#017fa1\",\"items\":[{\"id\":\"ID000283\",\"title\":\"Write the report\",\"detail\":\"08:18\",\"color\":\"#cb4644\",\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}],\"named\":true},{\"id\":\"ID000281\",\"title\":\"Morning run\",\"detail\":\"08:18\",\"color\":\"#7d7609\",\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}],\"named\":true},{\"id\":\"ID000229\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}],\"named\":true},{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id25>\",\"title\":\"first note again\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id23>\",\"title\":\"make tea\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "71d38238e3f2"
+  "dom": "a03444f9bd75"
  },
  {
   "i": 534,
@@ -6944,7 +6944,7 @@
    "g8"
   ],
   "calls": [],
-  "dom": "32a732a3b625"
+  "dom": "9328c6386904"
  },
  {
   "i": 537,
@@ -6963,7 +6963,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000307\",\"entry\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088721842}]},\"recent\":[{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088721080}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]}],\"waiting\":[]}"
   ],
-  "dom": "ba6426ffae9c"
+  "dom": "9d7f83765c69"
  },
  {
   "i": 538,
@@ -6975,7 +6975,7 @@
    "g8"
   ],
   "calls": [],
-  "dom": "117559e7b95a"
+  "dom": "568861901194"
  },
  {
   "i": 539,
@@ -6990,7 +6990,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\",\"reason\":\"yield\"}}]",
    "showTask {\"current\":{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088722360}]},\"recent\":[{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088721080}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]}],\"waiting\":[]}"
   ],
-  "dom": "b724ef4a461b"
+  "dom": "91f55e257c4c"
  },
  {
   "i": 540,
@@ -7035,7 +7035,7 @@
    "hobb"
   ],
   "calls": [],
-  "dom": "2acc62a29f77"
+  "dom": "fb695af256f3"
  },
  {
   "i": 543,
@@ -7048,7 +7048,7 @@
    "hobb"
   ],
   "calls": [],
-  "dom": "4691b9caac84"
+  "dom": "954640d0eb44"
  },
  {
   "i": 544,
@@ -7063,7 +7063,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"hobb\",\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724200}]},\"recent\":[{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724200}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]}],\"waiting\":[]}"
   ],
-  "dom": "7a67523be0ae"
+  "dom": "680215723d18"
  },
  {
   "i": 545,
@@ -7078,7 +7078,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"hobb\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724460}]},\"recent\":[{\"id\":\"ID000281\",\"color\":\"#7d7609\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}]},{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724460}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]}],\"waiting\":[]}"
   ],
-  "dom": "ba536d0b92ac"
+  "dom": "0ebfbfefe25d"
  },
  {
   "i": 546,
@@ -7097,7 +7097,7 @@
    "openBox {\"kind\":\"name\",\"task\":\"ID000318\",\"color\":\"#7264d7\",\"items\":[{\"id\":\"ID000307\",\"title\":\"Home\",\"detail\":\"08:18, Groceries\",\"color\":\"#9f55be\",\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}],\"named\":true},{\"id\":\"ID000304\",\"title\":\"Recipes\",\"detail\":\"08:18, sketch the onboarding flow, rough\",\"color\":\"#9d6a0e\",\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}],\"named\":true},{\"id\":\"ID000298\",\"title\":\"sketch the onboarding flow, rough\",\"detail\":\"08:18, Write the report\",\"color\":\"#017fa1\",\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}],\"named\":true},{\"id\":\"ID000283\",\"title\":\"Write the report\",\"detail\":\"08:18\",\"color\":\"#cb4644\",\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}],\"named\":true},{\"id\":\"ID000281\",\"title\":\"Morning run\",\"detail\":\"08:18\",\"color\":\"#7d7609\",\"spans\":[{\"from\":1797088712681,\"to\":1797088713440}],\"named\":true},{\"id\":\"ID000229\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686180,\"to\":1797088712681}],\"named\":true},{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id25>\",\"title\":\"first note again\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id23>\",\"title\":\"make tea\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088725500}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "04af99897e37"
+  "dom": "4a592a0a50c9"
  },
  {
   "i": 547,
@@ -7112,7 +7112,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id32>\",\"text\":\"a loose thought\"}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088726000}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721080,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "4e20a1b7dc91"
+  "dom": "14eaa4d39eaf"
  },
  {
   "i": 548,
@@ -7127,7 +7127,7 @@
    "replayTask {\"spans\":[{\"from\":1797088687340,\"to\":1797088712681}],\"color\":\"#7264d7\"}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000229\",\"color\":\"#7264d7\",\"items\":[]}"
   ],
-  "dom": "9eb78e7ced1d"
+  "dom": "4a9a5b108377"
  },
  {
   "i": 549,
@@ -7142,7 +7142,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000229\",\"entry\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088729220}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "b3963fdb3e01"
+  "dom": "88a6a9163321"
  },
  {
   "i": 550,
@@ -7156,7 +7156,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088729540}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "b63749c4170a"
+  "dom": "90c06b5ad7b9"
  },
  {
   "i": 551,
@@ -7171,7 +7171,7 @@
   "calls": [
    "replayTask {\"spans\":null,\"color\":\"\"}"
   ],
-  "dom": "d2fa9553fe11"
+  "dom": "8b1ed0af91b2"
  },
  {
   "i": 552,
@@ -7186,7 +7186,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\",\"blogpost\",\"paper\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088730420}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "592a570b2f9e"
+  "dom": "1aadf622fc73"
  },
  {
   "i": 553,
@@ -7201,7 +7201,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088730920}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "861b57622df0"
+  "dom": "9bf198cdf764"
  },
  {
   "i": 554,
@@ -7216,7 +7216,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088731420}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088715020}]},{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]}],\"waiting\":[]}"
   ],
-  "dom": "3922e10857ee"
+  "dom": "6b1e01c84f99"
  },
  {
   "i": 555,
@@ -7235,7 +7235,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":1,\"from\":null,\"at\":\"2026-12-12T15:18:51.861Z\",\"name\":\"blogpost\"}},{\"type\":\"task\",\"data\":{\"color\":1,\"from\":null,\"at\":\"2026-12-12T15:18:51.861Z\",\"name\":\"paper\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731861,\"to\":1797088731862}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "6a25b024071b"
+  "dom": "7fa4847fbe06"
  },
  {
   "i": 556,
@@ -7252,7 +7252,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088732180}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "bb2ad37fe673"
+  "dom": "f669c30918aa"
  },
  {
   "i": 557,
@@ -7269,7 +7269,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:18:52.620Z\",\"alongside\":true}},{\"type\":\"back\",\"data\":{\"task\":\"ID000331\",\"at\":\"2026-12-12T15:18:52.620Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088732620}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "9dc08aacccef"
+  "dom": "3fd34708e0cc"
  },
  {
   "i": 558,
@@ -7286,7 +7286,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088732940}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "bb2ad37fe673"
+  "dom": "f669c30918aa"
  },
  {
   "i": 559,
@@ -7301,7 +7301,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088733680}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "fb94bd24160b"
+  "dom": "133067c1ecec"
  },
  {
   "i": 560,
@@ -7316,7 +7316,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000318\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088724840,\"to\":1797088733940}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "bb2ad37fe673"
+  "dom": "f669c30918aa"
  },
  {
   "i": 561,
@@ -7331,7 +7331,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:18:54.560Z\"}},{\"type\":\"back\",\"data\":{\"task\":\"ID000331\",\"at\":\"2026-12-12T15:18:54.560Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088734560}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "6a25b024071b"
+  "dom": "7fa4847fbe06"
  },
  {
   "i": 562,
@@ -7349,7 +7349,7 @@
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088735360}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}",
    "openWriting \"<id33>\""
   ],
-  "dom": "c1adc7dc5b92"
+  "dom": "123df941ffc2"
  },
  {
   "i": 563,
@@ -7366,7 +7366,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id34>\",\"text\":\"make partner breakfast\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"limit\":20,\"at\":\"08:00\"}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088735860}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "9ea7a1c3b123"
+  "dom": "0eed9cc714f6"
  },
  {
   "i": 564,
@@ -7381,7 +7381,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id34>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088736120}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "8de7258a1507"
+  "dom": "d348cbf1d4ac"
  },
  {
   "i": 565,
@@ -7396,7 +7396,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"Notes\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id35>\",\"day\":\"2026-12-12\",\"limit\":30,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"blogpost\",\"<id35>\",\"paper\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088736500}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088724840}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "25c79739d1c4"
+  "dom": "07546b37afaf"
  },
  {
   "i": 566,
@@ -7411,7 +7411,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088736940}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088736940}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "0fff8433bba0"
+  "dom": "b2c0df02b13e"
  },
  {
   "i": 567,
@@ -7426,7 +7426,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id25>\",\"thread\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088737440}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088737440}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "bd8d90cbcf87"
+  "dom": "ed0af8657232"
  },
  {
   "i": 568,
@@ -7441,7 +7441,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id25>\",\"thread\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088737820}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088737820}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "2ce34f1fa4c3"
+  "dom": "92060845bd1e"
  },
  {
   "i": 569,
@@ -7458,7 +7458,7 @@
    "append [{\"type\":\"leave\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:18:58.380Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},\"recent\":[{\"id\":\"ID000298\",\"color\":\"#017fa1\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719660,\"to\":1797088724780}]},{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]}],\"waiting\":[]}"
   ],
-  "dom": "d6a4900cc722"
+  "dom": "ce04c78f811c"
  },
  {
   "i": 570,
@@ -7473,7 +7473,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000331\",\"at\":\"2026-12-12T15:18:59.180Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "485d149aa97f"
+  "dom": "f24c8f6a8521"
  },
  {
   "i": 571,
@@ -7490,7 +7490,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":4,\"from\":null,\"at\":\"2026-12-12T15:18:59.861Z\",\"name\":\"<id36>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088739862}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "1f10d27d51d2"
+  "dom": "b01a56eac2cc"
  },
  {
   "i": 572,
@@ -7524,32 +7524,32 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id36>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088740680}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "a36421f1ba66"
+  "dom": "54da9666d4fe"
  },
  {
   "i": 574,
   "label": "C: the finder, what can be put on today's plan",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n8\nDone\n2\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h54 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nLeft write the intro and fix the,\n-\nto go back\nAX off\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nGroceries\n14\nnow\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n8\nDone\n2\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h54 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nLeft write the intro and fix the,\n-\nto go back\nAX off\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nGroceries\n14\nnow\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "<id36>"
   ],
   "calls": [],
-  "dom": "dc4730e302e3"
+  "dom": "d851aec19ec0"
  },
  {
   "i": 575,
   "label": "groc: Groceries, the closest",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n8\nDone\n2\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h54 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nLeft write the intro and fix the,\n-\nto go back\nAX off\nGroceries\n14\nnow\nNew “groc”, on today's plan\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n2 of 7 done\nPlan\n8\nDone\n2\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\n4h54 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nLeft write the intro and fix the,\n-\nto go back\nAX off\nGroceries\n14\nnow\nNew “groc”, on today's plan\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "input": "groc",
   "selected": [
    "<id36>"
   ],
   "calls": [],
-  "dom": "3c6005825905"
+  "dom": "893a1adc3493"
  },
  {
   "i": 576,
@@ -7564,7 +7564,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088741520}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "316a8e54a6c1"
+  "dom": "8b3484032d25"
  },
  {
   "i": 577,
@@ -7579,7 +7579,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id38>\",\"text\":\"call the bank\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id38>\",\"day\":\"2026-12-12\",\"limit\":10}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088741900}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "02380e077444"
+  "dom": "ca70773c27b4"
  },
  {
   "i": 578,
@@ -7593,19 +7593,19 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088742160}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "d7cdb8ab055c"
+  "dom": "abecc7cc06a5"
  },
  {
   "i": 579,
   "label": "C: Errands first, saying 25m, yesterday, not done, 2 days, in a thread",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n10\nDone\n2\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h04 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\n3 to plan (cap loose note two, with a, Sub one, Errands), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\ncall the bank on today's plan, 10m, u to undo\nAX off\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n10\nDone\n2\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h04 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\n3 to plan (cap loose note two, with a, Sub one, Errands), 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\ncall the bank on today's plan, 10m, u to undo\nAX off\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "<id38>"
   ],
   "calls": [],
-  "dom": "116a0aef2747"
+  "dom": "06581c8be115"
  },
  {
   "i": 580,
@@ -7617,7 +7617,7 @@
    "<id38>"
   ],
   "calls": [],
-  "dom": "d7cdb8ab055c"
+  "dom": "abecc7cc06a5"
  },
  {
   "i": 581,
@@ -7631,19 +7631,19 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088743120}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "57dc0b2afb5e"
+  "dom": "b43333bc5251"
  },
  {
   "i": 582,
   "label": "C: the finder, Learning log first: needs a start, when it's due, its course",
   "scroll": "0,0",
-  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n10\nTime to start\n3\nDone\n2\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h04 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\nTime to start\n\nAssignment 08\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nProblem set 4\n\ndue Tue\n3 to plan (cap loose note two, with a, Sub one, Errands), 1 needs a start, 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nAlready at Today\nAX off\nLearning log\nneeds a start, due Thu, CS 401\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n10\nTime to start\n3\nDone\n2\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h04 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\nTime to start\n\nAssignment 08\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nProblem set 4\n\ndue Tue\n3 to plan (cap loose note two, with a, Sub one, Errands), 1 needs a start, 4 unsorted\nC\nDone\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nAlready at Today\nAX off\nLearning log\nneeds a start, due Thu, CS 401\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "<id38>"
   ],
   "calls": [],
-  "dom": "cb82be7e2ab5"
+  "dom": "970a88fb8f0f"
  },
  {
   "i": 583,
@@ -7660,7 +7660,7 @@
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"<id40>\",\"lead\":5}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088743882}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "112d2c5fb2f2"
+  "dom": "810b2f05c80a"
  },
  {
   "i": 584,
@@ -7672,7 +7672,7 @@
    "canvas:assignment-assignment-08"
   ],
   "calls": [],
-  "dom": "844213c07daa"
+  "dom": "93e371767008"
  },
  {
   "i": 585,
@@ -7686,7 +7686,7 @@
   "calls": [
    "openExternal \"https://canvas.test/courses/452/assignments/cv1\""
   ],
-  "dom": "844213c07daa"
+  "dom": "93e371767008"
  },
  {
   "i": 586,
@@ -7702,7 +7702,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Assignment 08\\n\\n[On Canvas](https://canvas.test/courses/452/assignments/cv1)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id41>\",\"thread\":\"<id39>\"}},{\"type\":\"take\",\"data\":{\"item\":\"assignment-assignment-08\",\"entry\":\"<id41>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088744780}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "bce8e6b6e374"
+  "dom": "33feacf7db86"
  },
  {
   "i": 587,
@@ -7717,7 +7717,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id41>\",\"day\":\"2026-12-12\",\"limit\":45}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088745100}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "469745719437"
+  "dom": "43a5b687db61"
  },
  {
   "i": 588,
@@ -7741,7 +7741,7 @@
   "i": 589,
   "label": "Canvas moves Review the projects' due date to tomorrow; C: due soon, starting Monday",
   "scroll": "1406,0",
-  "text": "Today, Sat Dec 12\n2 of 10 done\nFrom yesterday\n1\nPlan\n11\nTime to start\n2\nDone\n2\nPins due\n7\nLog\n15\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\n\ncall the bank\n\nLearning log\n\nOn Canvas\n\nCS 401: Database Systems\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n\nReview the projects\n\nOn Canvas\n\nCS 401: Database Systems\n08:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nUntil Mon, u to undo\nAX off\nReview the projects\nuntil Mon\ndue tomorrow, starting Mon\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nCS 401: Database Systems\n3\nnow\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start",
+  "text": "Today, Sat Dec 12\n2 of 10 done\nFrom yesterday\n1\nPlan\n11\nTime to start\n2\nDone\n2\nPins due\n7\nLog\n15\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 25s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 25s\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\nWrite the report\ndone 8:18\nRead the paper\ndone 8:18\n\ncall the bank\n\nLearning log\n\nOn Canvas\n\nCS 401: Database Systems\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n\nReview the projects\n\nOn Canvas\n\nCS 401: Database Systems\n08:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nUntil Mon, u to undo\nAX off\nReview the projects\nuntil Mon\ndue tomorrow, starting Mon\ncap loose note two, with a [link](https://example.com)\nup today\nSub one\nup today\nErrands\n25m, yesterday, not done, 2 days, in Old hobby\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nunsorted\na loose thought\nunsorted\nPlan for the week\nunsorted\nA longer thought\nunsorted\nHome\n6\nnow\nsketch the onboarding flow, rough\n1\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nBlog renamed\n10\n10w\nJob apps\n4\n10w\nkid\n1\n10w\nNewthing\n1\n10w\nRecipes\n2\nnow\nBrand new\n0\n10w\nCS 401: Database Systems\n3\nnow\nmake tea\n0\nnow\ncheck on l\n0\nnow\nReading\n1\n22h\nOld hobby\n1\n22h\npin\n0\n10w\nReceipts\n1\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
   "focus": "input \"Put on today's plan…\"",
   "selected": [
    "<id42>"
@@ -7749,7 +7749,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088745860}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "719cd107838e"
+  "dom": "caf5734e2d98"
  },
  {
   "i": 590,
@@ -7766,7 +7766,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id44>\",\"day\":\"2026-12-12\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id44>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088746482}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "cbd57e755c3a"
+  "dom": "c1c8e82324c3"
  },
  {
   "i": 591,
@@ -7781,7 +7781,7 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088746860}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "065445720141"
+  "dom": "1d009c244d80"
  },
  {
   "i": 592,
@@ -7796,7 +7796,7 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":false}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088747120}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "fad8e6f1e58f"
+  "dom": "65324df97226"
  },
  {
   "i": 593,
@@ -7808,7 +7808,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "fd8977ee970c"
+  "dom": "a73373d8d659"
  },
  {
   "i": 594,
@@ -7823,7 +7823,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":null}},{\"type\":\"back\",\"data\":{\"task\":\"ID000283\",\"at\":\"2026-12-12T15:19:07.880Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000283\",\"color\":\"#cb4644\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713061,\"to\":1797088747880}]},\"recent\":[{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]},{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088747880}]}],\"waiting\":[]}"
   ],
-  "dom": "4c71be74ee72"
+  "dom": "6053100f17e4"
  },
  {
   "i": 595,
@@ -7865,7 +7865,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "8e03296503eb"
+  "dom": "040516260b01"
  },
  {
   "i": 598,
@@ -7880,7 +7880,7 @@
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"reci\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088749520}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "287c6034c2b9"
+  "dom": "fd28231cc666"
  },
  {
   "i": 599,
@@ -7897,7 +7897,7 @@
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"reci\",\"day\":null}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088750080}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "f1ab125bcf34"
+  "dom": "19cc363664f8"
  },
  {
   "i": 600,
@@ -7910,7 +7910,7 @@
    "<id40>"
   ],
   "calls": [],
-  "dom": "ef90daf3b661"
+  "dom": "8a87128c3f69"
  },
  {
   "i": 601,
@@ -7926,5 +7926,59 @@
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088751080}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
   "dom": "61b4acd4a165"
+ },
+ {
+  "i": 602,
+  "label": "Into Brand new; +: kept out of planning, the header says so",
+  "scroll": "0",
+  "text": "Brand new\nnot for planning\n0\nRecipes\nwrite the intro and fix the\nWrite the report\nGroceries\nwrite the intro and fix the\nuntil 8:48\n\no\n write\nN\n sub-thread\n\nSAT, OCT 3\n09:00\nFocused for 0s, then\nFresh\nSelection deleted\nWrite an entry…\n\nBrand new\nwrite the intro and fix the\nright\nto come here\nBrand new is kept out of planning: C won't suggest it, u to undo\nAX off",
+  "focus": "div",
+  "selected": [],
+  "calls": [
+   "append [{\"type\":\"open\",\"data\":{\"entry\":\"<id4>\",\"on\":false}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088751520}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
+  ],
+  "dom": "c91dff7aa3a3"
+ },
+ {
+  "i": 603,
+  "label": "+ again: for planning again",
+  "scroll": "0",
+  "text": "Brand new\n0\nRecipes\nwrite the intro and fix the\nWrite the report\nGroceries\nwrite the intro and fix the\nuntil 8:48\n\no\n write\nN\n sub-thread\n\nSAT, OCT 3\n09:00\nFocused for 0s, then\nFresh\nSelection deleted\nWrite an entry…\n\nBrand new\nwrite the intro and fix the\nright\nto come here\nBrand new is for planning again, u to undo\nAX off",
+  "focus": "div",
+  "selected": [],
+  "calls": [
+   "append [{\"type\":\"open\",\"data\":{\"entry\":\"<id4>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088751780}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
+  ],
+  "dom": "402c3d164c03"
+ },
+ {
+  "i": 604,
+  "label": "q, C, home; ⌘⌫ on Home: kept out of planning, gone from the finder",
+  "scroll": "0,0",
+  "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n11\nDone\n3\nPins due\n7\nLog\n16\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h49 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n45m\ndue Mon\n3 to plan (cap loose note two, with a, Sub one, Errands), 2 due soon, 4 unsorted\nC\nDone\nRead the paper\n0\nnow\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\n\nProblem set 4\n\nOn Canvas\n\nCS 502: Machine Learning\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nWrite the report\ndone 8:19\nProblem set 4\ndone 8:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nHome is kept out of planning: C won't suggest it, u to undo\nAX off\nNew “home”, on today's plan\nhow long before it's due you'd start,\n⌫\nkeeps it out of planning",
+  "focus": "input \"Put on today's plan…\"",
+  "input": "home",
+  "selected": [
+   "errd"
+  ],
+  "calls": [
+   "append [{\"type\":\"open\",\"data\":{\"entry\":\"home\",\"on\":false}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088752220}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
+  ],
+  "dom": "f233b2495e43"
+ },
+ {
+  "i": 605,
+  "label": "Esc: closed",
+  "scroll": "0",
+  "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n11\nDone\n3\nPins due\n7\nLog\n16\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h49 planned, 13h41 of the day left\nwrite the intro and fix the\nrunning\n29m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n\ncall the bank\n\n10m\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n45m\ndue Mon\n3 to plan (cap loose note two, with a, Sub one, Errands), 2 due soon, 4 unsorted\nC\nDone\nRead the paper\n0\nnow\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\n\nProblem set 4\n\nOn Canvas\n\nCS 502: Machine Learning\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nWrite the report\ndone 8:19\nProblem set 4\ndone 8:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nHome is kept out of planning: C won't suggest it, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "errd"
+  ],
+  "calls": [],
+  "dom": "eb30d040140a"
  }
 ]

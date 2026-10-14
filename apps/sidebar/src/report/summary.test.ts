@@ -90,7 +90,7 @@ describe("the report", () => {
   it("leads with what's never used, since it existed, and holds back on what's new", () => {
     expect(text).toContain(`Sidebar usage on photon: ${date(day(1))} to ${date(day(20))}, 20 days in use`);
     expect(text).toMatch(/Never used, since they existed \(\d+\)/);
-    expect(text).toMatch(/thread\.open +20 days +:open/);
+    expect(text).toMatch(/thread\.open +20 days +\+: a thread kept out of planning/);
     expect(text).toMatch(/Too new to say \(under 7 days in use\): pins\.view/);
   });
 

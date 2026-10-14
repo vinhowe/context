@@ -5,8 +5,8 @@ import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
 
-/** A new thread, opened as a pursuit. `parent`: filed inside that thread. (Going there is a visit
- *  of its own: view.svelte.ts.) */
+/** A new thread, open: for planning, unless you say otherwise (+, openkeys.ts). `parent`: filed
+ *  inside that thread. (Going there is a visit of its own: view.svelte.ts.) */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
@@ -101,8 +101,9 @@ export function deleteEntry(entry: Id, label: string): Promise<string[]> {
   return perform(label, [{ type: "delete", data: { entry } }]);
 }
 
-export function openPursuit(entry: Id): Promise<string[]> {
-  return perform("open", [{ type: "open", data: { entry } }]);
+/** A thread for planning (`on`), or kept out of it, with no outcome said. Undoable. */
+export function setOpen(entry: Id, on: boolean): Promise<string[]> {
+  return perform(on ? "open" : "not open", [{ type: "open", data: { entry, ...(on ? {} : { on: false }) } }]);
 }
 
 export function resolve(entry: Id, outcome: Outcome): Promise<string[]> {
