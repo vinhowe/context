@@ -153,6 +153,8 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
         server.close(() => {
           resolve();
         });
+        // (Kept-alive HTTP connections, a panel asking every few seconds, would hold it open.)
+        server.closeAllConnections();
       }),
   };
 }
