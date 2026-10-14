@@ -1,6 +1,7 @@
 // What a web page's HTML says about itself: its title (for [Title](url) when a link is pasted or
 // dropped) and where its icon is (shown before its links). Plain string work, so it runs anywhere
-// and is tested without the network.
+// and is tested without the network. The hub has a superset of this (hub/src/pagemeta.ts: a link's
+// whole preview, for its cache); keep the two in step until the sidebar asks the hub instead.
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
