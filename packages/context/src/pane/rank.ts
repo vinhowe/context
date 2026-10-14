@@ -1,16 +1,19 @@
 // The off-ramp's "this or that?" (offramp.ts on a feed), answered by the Reading pane, which has the
-// log: the pair to ask next from the list (ranking.ts nextPair, the sidebar's shared rules), a page
-// of the list as it ranks now (ranked), and the
-// choices, gathered into one `compare` fact per sitting (docs/compare.md): written when the sitting
-// ends (the feed left or let through, the panel closed) or every 25 choices, never one a choice.
-import { titleOf, type Entry, type Id } from "$shared/model";
+// log. What's filed under "reading" is offered up (the user's word): each of its threads, "reading"
+// itself and every sub-thread at any depth, is a list of its own, its entries compared only with
+// each other; a pair is asked from one of them, picked in proportion to its size (a list needs two
+// to compare). The pair to ask next by the sidebar's shared rules (ranking.ts nextPair), a page of
+// that list as it ranks now (ranked), and the choices, gathered into one `compare` fact per list a
+// sitting (docs/compare.md): written when it ends (the feed left or let through, the panel closed)
+// or every 25 choices, never one a choice.
+import { isThread, titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
 import { threadNamed } from "./place.svelte";
 import { previewOf, type Preview } from "./preview";
 
-/** The list the off-ramp ranks. */
-const LIST = "research reading";
+/** The thread whose lists the off-ramp ranks (it and every thread in it). */
+const OFFERED = "reading";
 const EVERY = 25;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -23,24 +26,49 @@ function shown(e: Entry): { id: Id; title: string; url: string | null } {
   return { id: e.id, title, url: md?.[2] ?? bare?.[0] ?? null };
 }
 
-let sitting: { thread: Id; items: Id[]; picks: number[] } | null = null;
+/** The lists under OFFERED with two or more to compare, each with how many (nothing private). */
+function lists(): { thread: Entry; size: number }[] {
+  const m = store.model;
+  const root = threadNamed(OFFERED);
+  if (!root) return [];
+  const hidden = m.privacy.scope(m);
+  const all: Entry[] = [];
+  const walk = (t: Entry): void => {
+    if (all.includes(t) || hidden.has(t.id)) return;
+    all.push(t);
+    for (const e of m.members(t.id)) if (isThread(e) && !e.deleted) walk(e);
+  };
+  walk(root);
+  return all.map((thread) => ({ thread, size: ranked(m, thread.id).length })).filter((l) => l.size >= 2);
+}
 
-/** The sitting so far, as one fact (and a new one begins). */
+/** A list to ask from, in proportion to its size. */
+function aList(): Entry | undefined {
+  const all = lists();
+  let at = Math.random() * all.reduce((n, l) => n + l.size, 0);
+  return all.find((l) => (at -= l.size) < 0)?.thread ?? all.at(-1)?.thread;
+}
+
+/** This sitting's choices, by list. */
+const sitting = new Map<Id, { items: Id[]; picks: number[] }>();
+
+/** The sitting so far, a fact for each list it chose in (and a new one begins). */
 async function write(): Promise<void> {
-  const s = sitting;
-  sitting = null;
-  if (s?.picks.length) await store.append([{ type: "compare", data: s }]);
+  const facts = [...sitting].map(([thread, s]) => ({ type: "compare" as const, data: { thread, ...s } }));
+  sitting.clear();
+  if (facts.length) await store.append(facts);
 }
 
 function pick(thread: Id, won: Id, lost: Id): void {
-  sitting ??= { thread, items: [], picks: [] };
-  const s = sitting;
+  let s = sitting.get(thread);
+  if (!s) sitting.set(thread, (s = { items: [], picks: [] }));
+  const { items } = s;
   const at = (id: Id): number => {
-    const i = s.items.indexOf(id);
-    return i >= 0 ? i : s.items.push(id) - 1;
+    const i = items.indexOf(id);
+    return i >= 0 ? i : items.push(id) - 1;
   };
   s.picks.push(at(won), at(lost));
-  if (s.picks.length / 2 >= EVERY) void write();
+  if ([...sitting.values()].reduce((n, x) => n + x.picks.length / 2, 0) >= EVERY) void write();
 }
 
 /** The pair just asked, as the feed says it, if it does. */
@@ -62,7 +90,7 @@ async function pairAfter(thread: Entry, last: [Id, Id] | undefined): Promise<unk
   const pair = nextPair(store.model, thread.id, last);
   if (!pair) return null;
   const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
-  return { list: titleOf(thread), a, b };
+  return { thread: thread.id, list: titleOf(thread), a, b };
 }
 
 /** How many of the ranked list a page of the off-ramp's "top so far" shows. */
@@ -74,19 +102,34 @@ function topPage(thread: Entry, page: number): unknown {
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
   const at = Math.min(Math.max(0, page), pages - 1);
   const items = all.slice(at * PAGE, at * PAGE + PAGE).map((r) => shown(r.entry));
-  return { items, page: at, pages, first: at * PAGE + 1 };
+  return { items, page: at, pages, first: at * PAGE + 1, list: titleOf(thread) };
 }
 
-/** What a feed asks: the next pair, a page of the top, a choice, or that the sitting's over. */
+/** A list the feed names (as its pair came), if it's one of them. */
+function listNamed(v: unknown): Entry | undefined {
+  return typeof v === "string" ? lists().find((l) => l.thread.id === v)?.thread : undefined;
+}
+
+/** What a feed asks: the next pair, a page of a list's top, a choice, or that the sitting's over. */
 function answer(msg: Record<string, unknown>): unknown {
-  const thread = threadNamed(LIST);
-  if (!thread) return null;
-  if (msg.type === "pair?") return pairAfter(thread, lastOf(msg.last));
-  if (msg.type === "top?") return topPage(thread, typeof msg.page === "number" ? msg.page : 0);
-  if (msg.type === "pick" && typeof msg.won === "string" && typeof msg.lost === "string")
-    pick(thread.id, msg.won, msg.lost);
-  if (msg.type === "sitting over") void write();
+  if (msg.type === "pair?") {
+    const list = aList();
+    return list ? pairAfter(list, lastOf(msg.last)) : null;
+  }
+  if (msg.type === "sitting over") {
+    void write();
+    return true;
+  }
+  const list = listNamed(msg.thread);
+  if (!list) return null;
+  if (msg.type === "top?") return topPage(list, typeof msg.page === "number" ? msg.page : 0);
+  if (msg.type === "pick") picked(list, msg);
   return true;
+}
+
+/** A choice in `list`, as the feed says it. */
+function picked(list: Entry, msg: Record<string, unknown>): void {
+  if (typeof msg.won === "string" && typeof msg.lost === "string") pick(list.id, msg.won, msg.lost);
 }
 
 /** Once the log is in: a feed can ask the moment the panel opens, before it is. */

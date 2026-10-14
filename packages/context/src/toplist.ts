@@ -13,6 +13,8 @@ export interface Page {
   pages: number;
   /** The number of the page's first. */
   first: number;
+  /** The list's name. */
+  list: string;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -21,9 +23,10 @@ const isItem = (v: unknown): v is Item =>
 
 export function pageOf(v: unknown): Page | null {
   if (!isRecord(v) || !Array.isArray(v.items)) return null;
-  const { page, pages, first } = v;
+  const { page, pages, first, list } = v;
   if (typeof page !== "number" || typeof pages !== "number" || typeof first !== "number") return null;
-  return { items: (v.items as unknown[]).filter(isItem), page, pages, first };
+  if (typeof list !== "string") return null;
+  return { items: (v.items as unknown[]).filter(isItem), page, pages, first, list };
 }
 
 export const TOP_CSS = `.top{width:100%;max-width:820px;margin-top:10px;border-top:1px solid rgb(128 128 128/.25);padding-top:10px}
@@ -60,7 +63,8 @@ export function topList(turn: (by: number) => void): { el: HTMLElement; show: (p
     show: (p) => {
       el.hidden = !p?.items.length;
       if (!p) return;
-      words.textContent = p.pages > 1 ? `Top so far, ${String(p.page + 1)} of ${String(p.pages)}` : "Top so far";
+      const of = p.pages > 1 ? `, ${String(p.page + 1)} of ${String(p.pages)}` : "";
+      words.textContent = `Top of ${p.list} so far${of}`;
       prev.disabled = p.page === 0;
       next.disabled = p.page >= p.pages - 1;
       list.start = p.first;
