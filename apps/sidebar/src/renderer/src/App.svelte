@@ -68,7 +68,7 @@
         cycle={cycleIndex}
         currentId={view.current?.id}
         now={ui.now}
-        tags={picker.tags ?? view.dayTags}
+        tags={view.dayTags}
         onclose={cancelFinder}
       />
     </div>

@@ -1,9 +1,14 @@
 // C: the finder, to put something on the day's plan (the day on screen at Today; in a thread,
-// today): what's been planned in the last two weeks first, then the threads (plannable.ts), each
-// with the length it last had. Picking one plans it at that length (c on its row changes it);
-// something new is planned as :today's words say ("call the bank 10m").
-import type { Id, Model } from "$shared/model";
+// today): what's been planned in the last two weeks first, then the threads (plannable.ts). Each
+// says what helps choose: the length it last had, the last day it was planned and how that went,
+// how many days lately, and its thread (a thread not planned lately says what the finder always
+// does). Picking one plans it at that length (c on its row changes it); something new is planned
+// as :today's words say ("call the bank 10m").
+import type { DayItem } from "$shared/plan";
+import type { Entry, Id, Model } from "$shared/model";
 import { titleOf } from "$shared/model";
+import { addDays } from "$shared/plan";
+import { dayName } from "$shared/when";
 import { perform } from "./history";
 import type { Picker } from "./pickers";
 import { plannable } from "./plannable";
@@ -36,17 +41,38 @@ async function plan(entry: Id, day: string): Promise<void> {
   flash(`${titleOf(m.get(entry))} on ${planOf(day, view.today)}${words ? `, ${words}` : ""}, u to undo`);
 }
 
+/** How it went the last day it was planned. */
+const howItWent = (item: DayItem): string => (item.outcome === "done" ? "done" : (item.outcome ?? "not done"));
+
+/** What a row says, for one planned lately: "20m, yesterday, done, 6 days, in Groceries". */
+function summary(m: Model, e: Entry, day: string): string | undefined {
+  const since = addDays(day, -14);
+  const days = [...m.plans.daysOf(e.id)].filter(([d, i]) => d < day && d >= since && i.choice === "in");
+  const last = days.reduce<[string, DayItem] | undefined>((a, b) => (!a || b[0] > a[0] ? b : a), undefined);
+  if (!last) return undefined;
+  const limit = lastLimit(m, e.id, day);
+  const thread = [...e.filings.keys()].map((t) => m.get(t)).find((t) => t && !t.deleted);
+  return [
+    limit ? commitWords({ limit }) : "",
+    `${dayName(last[0], view.today)}, ${howItWent(last[1])}`,
+    days.length > 1 ? `${String(days.length)} days` : "",
+    thread ? `in ${titleOf(thread)}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 export function planPicker(): Picker {
   const day = keyDay();
   const items = plannable(day);
-  const tags = new Map<Id, string>();
+  const detail = new Map<Id, string>();
   for (const e of items) {
-    const limit = lastLimit(store.model, e.id, day);
-    if (limit) tags.set(e.id, commitWords({ limit }));
+    const said = summary(store.model, e, day);
+    if (said) detail.set(e.id, said);
   }
   return {
     items,
-    tags,
+    detail,
     prompt: `Put on ${planOf(day, view.today)}…`,
     createLabel: (name) => `New “${name}”, on ${planOf(day, view.today)}`,
     choose: (id) => plan(id, day),

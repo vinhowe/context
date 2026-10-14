@@ -28,8 +28,8 @@ export interface Picker {
   exactOnly?: readonly Entry[];
   /** Empty query: like ⌘Tab, start on the thread behind the current one. */
   startBehind?: boolean;
-  /** A word on some rows, in place of the day's (view.dayTags): C's, the length each last had. */
-  tags?: Map<Id, string>;
+  /** What some rows say in place of their entries and age (C's: how each was planned lately). */
+  detail?: Map<Id, string>;
   choose: (id: Id) => Promise<void> | void;
   create: (name: string) => Promise<void>;
 }
