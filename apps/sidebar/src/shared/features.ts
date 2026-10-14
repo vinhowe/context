@@ -91,6 +91,8 @@ export const AREAS = {
   },
   "The day": {
     "plan.commit": "c, :commit",
+    "plan.find":
+      "C: the finder, to put something on the day's plan: what was planned lately, then the threads, each at the length it last had",
     "plan.move":
       "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there)",
     "plan.done": "x",
@@ -101,7 +103,7 @@ export const AREAS = {
     "plan.break": ":break 20m instagram (1h in, why): time for an app, on the day's plan",
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
     "plan.today":
-      "C, :today Breakfast 30m (with <row>): onto the day's plan in one go, by name what was planned lately or a thread (offered as you type), else something new",
+      ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
     "day.step": "[ ]",
   },
   Pins: {
@@ -183,6 +185,7 @@ export const FINDER_PURPOSES = {
   child: "N",
   in: "F",
   up: "_",
+  plan: "C",
 } as const;
 const FINDER_ENDS = { pick: "picked", create: "made a new thread", cancel: "closed without picking" } as const;
 export type FinderPurpose = keyof typeof FINDER_PURPOSES;
