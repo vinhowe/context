@@ -4,7 +4,7 @@
 // is pinned (days are local dates), the platform is a Mac (so Mod is ⌘), and window.sidebar is
 // the stub, so runs are repeatable.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { STEPS, type Action } from "./script.ts";
@@ -99,6 +99,25 @@ async function settle(page: Page, ms: number): Promise<void> {
   await page.waitForTimeout(10);
 }
 
+/** The log's stand-in space for rows out of view (inview.svelte.ts) is guessed from the rows
+ *  measured so far, and the browser measures them on its own time, so wait (real time: the frozen
+ *  clock stays where it is) until that space and the scroll stop changing. */
+async function measured(page: Page): Promise<void> {
+  const space = (): Promise<string> =>
+    page.evaluate(() => {
+      const main = document.querySelector("main");
+      const stands = main ? [...main.querySelectorAll("div[style^='height']")] : [];
+      return `${stands.map((d) => d.getAttribute("style") ?? "").join()} ${String(main?.scrollTop ?? 0)}`;
+    });
+  let last = await space();
+  for (let n = 0; n < 20; n++) {
+    await page.waitForTimeout(16);
+    const now = await space();
+    if (now === last) return;
+    last = now;
+  }
+}
+
 /** Keys pressed only if `when` (code, in the page) holds. */
 async function keysIf(page: Page, a: { keysIf: string[]; when: string }): Promise<void> {
   if (await page.evaluate(a.when)) for (const key of a.keysIf) await page.keyboard.press(key);
@@ -129,12 +148,20 @@ function look() {
     const placeholder = el instanceof HTMLInputElement && el.placeholder ? ` "${el.placeholder}"` : "";
     return `${el.tagName.toLowerCase()}${el.closest(".cm-editor") ? " in cm" : ""}${where ? " @" + where : ""}${placeholder}`;
   };
+  // What only says how things were timed: the space standing in for rows out of view (inview: a
+  // guess from the rows measured so far), and the editor's cursor blink (two names it alternates
+  // between as it restarts).
+  const steady = (el: Element, a: Attr): string => {
+    if (a.name !== "style") return a.value;
+    if (el.childNodes.length === 0 && /^height: [\d.]+px;$/.test(a.value)) return "height: (stand-in)";
+    return a.value.replace("cm-blink2", "cm-blink");
+  };
   const dom = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() ? JSON.stringify(node.textContent) : "";
     if (!(node instanceof Element)) return "";
     const attrs = [...node.attributes]
       .filter((a) => a.name !== "data-row" && a.name !== "data-entry")
-      .map((a) => `${a.name}=${JSON.stringify(a.value)}`);
+      .map((a) => `${a.name}=${JSON.stringify(steady(node, a))}`);
     return `<${node.tagName.toLowerCase()} ${attrs.join(" ")}>${[...node.childNodes].map(dom).join("")}</>`;
   };
   const app = document.getElementById("app");
@@ -177,6 +204,7 @@ export async function drive(o: DriveOptions): Promise<Trace> {
     for (const a of step.do) await act(page, a);
     await settle(page, 200);
     await page.waitForTimeout(50);
+    await measured(page);
     const seen = await page.evaluate(look);
     const shot = o.shots ? sha(await page.screenshot()) : undefined;
     // (The renderer's own stall reports depend on how busy the machine is, not on the step.)
@@ -185,6 +213,8 @@ export async function drive(o: DriveOptions): Promise<Trace> {
       .filter((c) => !c.startsWith('report {"level":"warn","message":"stall:'))
       .map(norm);
     callsSeen = seen.calls.length;
+    // BEHAVIOR_DOM=<dir>: each step's normalized DOM as <dir>/<i>.html (to see what a [dom] is).
+    if (process.env.BEHAVIOR_DOM) writeFileSync(`${process.env.BEHAVIOR_DOM}/${String(i)}.html`, norm(seen.dom));
     steps.push({
       i,
       label: step.label,

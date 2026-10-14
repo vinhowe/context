@@ -239,7 +239,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "b086a342b0af"
+  "dom": "b55b4dac5108"
  },
  {
   "i": 20,
@@ -303,7 +303,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "bb5a03e079ac"
+  "dom": "d8fb94e51de4"
  },
  {
   "i": 25,
@@ -389,7 +389,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "7f417354df9c"
+  "dom": "fa99a1d44d62"
  },
  {
   "i": 32,
@@ -437,7 +437,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "001cf782c6cd"
+  "dom": "6798ffaae087"
  },
  {
   "i": 36,
@@ -449,7 +449,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "2fbf7c3b8419"
+  "dom": "ece6d0cd3783"
  },
  {
   "i": 37,
@@ -461,7 +461,7 @@
    "e2"
   ],
   "calls": [],
-  "dom": "644d7d232e48"
+  "dom": "e85c967a327c"
  },
  {
   "i": 38,
@@ -525,7 +525,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "26bbe55e60c8"
+  "dom": "ef715305213b"
  },
  {
   "i": 43,
@@ -634,7 +634,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "481cd03109fe"
+  "dom": "6df54fc7dbb4"
  },
  {
   "i": 52,
@@ -652,7 +652,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":4}}]",
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":5}}]"
   ],
-  "dom": "ee228464febb"
+  "dom": "f96f582353e5"
  },
  {
   "i": 53,
@@ -666,7 +666,7 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"e9\",\"stance\":null}}]"
   ],
-  "dom": "cf32426cc1d8"
+  "dom": "40e0aaec0796"
  },
  {
   "i": 54,
@@ -680,7 +680,7 @@
   "calls": [
    "copy \"screenshot\""
   ],
-  "dom": "c7fb94342dff"
+  "dom": "8684a6e9e194"
  },
  {
   "i": 55,
@@ -692,7 +692,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "62bf2565690d"
+  "dom": "b10c6207ebb3"
  },
  {
   "i": 56,
@@ -704,7 +704,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "14e24987d268"
+  "dom": "0ea352d52e50"
  },
  {
   "i": 57,
@@ -718,7 +718,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "5a7d6def6446"
+  "dom": "4aea32dd53ff"
  },
  {
   "i": 58,
@@ -730,7 +730,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "216b2c665175"
+  "dom": "525e749e2d8d"
  },
  {
   "i": 59,
@@ -744,7 +744,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "8f29da39d993"
+  "dom": "b83b0fc97f49"
  },
  {
   "i": 60,
@@ -758,7 +758,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "eb0ce0522df5"
+  "dom": "9e2bc5387cc7"
  },
  {
   "i": 61,
@@ -772,7 +772,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "3c57087c17b7"
+  "dom": "f9e9a16d5603"
  },
  {
   "i": 62,
@@ -786,7 +786,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "eb0ce0522df5"
+  "dom": "9e2bc5387cc7"
  },
  {
   "i": 63,
@@ -800,7 +800,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e9\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"e9\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "3c57087c17b7"
+  "dom": "f9e9a16d5603"
  },
  {
   "i": 64,
@@ -814,7 +814,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "a72da9e85f0a"
+  "dom": "16b80464a555"
  },
  {
   "i": 65,
@@ -828,7 +828,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"e1\",\"thread\":\"blog\"}}]"
   ],
-  "dom": "aca2a628d41d"
+  "dom": "c8c6a9451ce8"
  },
  {
   "i": 66,
@@ -842,7 +842,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"e2\"}}]"
   ],
-  "dom": "a9404a8e49f7"
+  "dom": "9e7a2e37e595"
  },
  {
   "i": 67,
@@ -856,7 +856,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"e2\"}}]"
   ],
-  "dom": "7df568b11842"
+  "dom": "f5d175d52012"
  },
  {
   "i": 68,
@@ -868,7 +868,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "4e58606192d5"
+  "dom": "4d5bfb42aa56"
  },
  {
   "i": 69,
@@ -881,7 +881,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "24cf673f1d74"
+  "dom": "ec2b524cd30f"
  },
  {
   "i": 70,
@@ -894,7 +894,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "1409d7ce6f28"
+  "dom": "be4316e88a67"
  },
  {
   "i": 71,
@@ -906,7 +906,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "7df568b11842"
+  "dom": "f5d175d52012"
  },
  {
   "i": 72,
@@ -920,7 +920,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "163861d3c658"
+  "dom": "d851d83aba66"
  },
  {
   "i": 73,
@@ -934,7 +934,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "9c8097f9f5cf"
+  "dom": "d24f01a2f680"
  },
  {
   "i": 74,
@@ -948,7 +948,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "163861d3c658"
+  "dom": "d851d83aba66"
  },
  {
   "i": 75,
@@ -962,7 +962,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "9c8097f9f5cf"
+  "dom": "d24f01a2f680"
  },
  {
   "i": 76,
@@ -977,7 +977,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "58cddcbc5024"
+  "dom": "597164b6544a"
  },
  {
   "i": 77,
@@ -989,7 +989,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "aaca5a119935"
+  "dom": "8bf8d293252a"
  },
  {
   "i": 78,
@@ -1002,7 +1002,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id2>\",\"text\":\"Sub one\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"blog\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id2>\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id2>\"}}]"
   ],
-  "dom": "72bb85adb997"
+  "dom": "10911e90d757"
  },
  {
   "i": 79,
@@ -1012,7 +1012,7 @@
   "focus": "input \"Put Sub one in…\"",
   "selected": [],
   "calls": [],
-  "dom": "56852f7442f4"
+  "dom": "a12ff06ae387"
  },
  {
   "i": 80,
@@ -1024,7 +1024,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "9c6ae43984ca"
+  "dom": "51220cf4db99"
  },
  {
   "i": 81,
@@ -1036,7 +1036,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "2fae23c1ec8d"
+  "dom": "8e3d7fb4e629"
  },
  {
   "i": 82,
@@ -1052,7 +1052,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id2>\",\"thread\":\"blog\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "fc53f72684bc"
+  "dom": "d11fe7345755"
  },
  {
   "i": 83,
@@ -1064,7 +1064,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "442a34d31ca5"
+  "dom": "ba29b1fdff77"
  },
  {
   "i": 84,
@@ -1076,7 +1076,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "33303d31ddb2"
+  "dom": "b631e41ea85a"
  },
  {
   "i": 85,
@@ -1090,7 +1090,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "672bed878195"
+  "dom": "b3c1ebbbf640"
  },
  {
   "i": 86,
@@ -1102,7 +1102,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "a7692201be46"
+  "dom": "039b69485a77"
  },
  {
   "i": 87,
@@ -1116,7 +1116,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "dd26f7c8683a"
+  "dom": "55f1e8798a47"
  },
  {
   "i": 88,
@@ -1128,7 +1128,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "74eb70f381d8"
+  "dom": "d6c77b3165ff"
  },
  {
   "i": 89,
@@ -1143,7 +1143,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"reci\"}}]",
    "append [{\"type\":\"track\",\"data\":{\"on\":true}}]"
   ],
-  "dom": "b93469fb5bd5"
+  "dom": "aa1029a9d0a6"
  },
  {
   "i": 90,
@@ -1157,7 +1157,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "21329cdccd58"
+  "dom": "6b334fb59d61"
  },
  {
   "i": 91,
@@ -1169,7 +1169,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "796c7e19c8c5"
+  "dom": "4af46322c4ea"
  },
  {
   "i": 92,
@@ -1181,7 +1181,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "5a42576bacc5"
+  "dom": "400239da4ba9"
  },
  {
   "i": 93,
@@ -1193,7 +1193,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "5c9771e3c676"
+  "dom": "194c846b2d9c"
  },
  {
   "i": 94,
@@ -1207,7 +1207,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "b449b20be8ee"
+  "dom": "8500d4e63b06"
  },
  {
   "i": 95,
@@ -1221,7 +1221,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "5a97bb48831d"
+  "dom": "b33ee697ba54"
  },
  {
   "i": 96,
@@ -1234,7 +1234,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "4b24a6a7a288"
+  "dom": "2aa6bfbbfbbc"
  },
  {
   "i": 97,
@@ -1248,7 +1248,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "2f39fcce5902"
+  "dom": "f09299cc2452"
  },
  {
   "i": 98,
@@ -1262,7 +1262,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "358b8176f70b"
+  "dom": "2948593a3c47"
  },
  {
   "i": 99,
@@ -1276,7 +1276,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "e9589833f24a"
+  "dom": "7bcad3297a45"
  },
  {
   "i": 100,
@@ -1290,7 +1290,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"blog\",\"text\":\"Blog renamed\\n\\nNotes about **the blog** plus\"}}]"
   ],
-  "dom": "a65c6ada0fba"
+  "dom": "373bbb2422f1"
  },
  {
   "i": 101,
@@ -1304,7 +1304,7 @@
   "calls": [
    "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"blog\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "4b820f2b6679"
+  "dom": "c700b12a3a5b"
  },
  {
   "i": 102,
@@ -1318,7 +1318,7 @@
   "calls": [
    "append [{\"type\":\"open\",\"data\":{\"entry\":\"blog\"}}]"
   ],
-  "dom": "00f32a289c11"
+  "dom": "1da697d2e8d9"
  },
  {
   "i": 103,
@@ -1332,7 +1332,7 @@
   "calls": [
    "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"blog\",\"outcome\":\"let_go\"}}]"
   ],
-  "dom": "88d648ee4f24"
+  "dom": "ffeaa52386b9"
  },
  {
   "i": 104,
@@ -1346,7 +1346,7 @@
   "calls": [
    "append [{\"type\":\"open\",\"data\":{\"entry\":\"blog\"}}]"
   ],
-  "dom": "00f32a289c11"
+  "dom": "1da697d2e8d9"
  },
  {
   "i": 105,
@@ -1360,7 +1360,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"blog\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "c83debdc3b34"
+  "dom": "53fb8543ec8e"
  },
  {
   "i": 106,
@@ -1372,7 +1372,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6ae4f18ccc3d"
+  "dom": "6fc2e5ca6bef"
  },
  {
   "i": 107,
@@ -1384,7 +1384,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6f4bf8c8b38e"
+  "dom": "3ac28ef74f90"
  },
  {
   "i": 108,
@@ -1396,7 +1396,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "6ae4f18ccc3d"
+  "dom": "6fc2e5ca6bef"
  },
  {
   "i": 109,
@@ -1409,7 +1409,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id3>\",\"text\":\"kid\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id3>\",\"thread\":\"blog\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id3>\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "98227e21fdc9"
+  "dom": "b376ae8f5226"
  },
  {
   "i": 110,
@@ -1419,7 +1419,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "47b91c19ce74"
+  "dom": "178f3a8e3b83"
  },
  {
   "i": 111,
@@ -1433,7 +1433,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "17e5b259dc0f"
+  "dom": "b9e9312f119f"
  },
  {
   "i": 112,
@@ -1446,7 +1446,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id4>\",\"text\":\"Brand new\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id4>\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id4>\"}}]"
   ],
-  "dom": "b919e0d0abed"
+  "dom": "56d42d623cd3"
  },
  {
   "i": 113,
@@ -1459,7 +1459,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id5>\",\"text\":\"Fresh\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id5>\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "ad5552ffb7e5"
+  "dom": "a171e86e0657"
  },
  {
   "i": 114,
@@ -1469,7 +1469,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "0f2b0d129329"
+  "dom": "f2e01e784f6e"
  },
  {
   "i": 115,
@@ -1481,7 +1481,7 @@
   "calls": [
    "setLayout {\"pinned\":false}"
   ],
-  "dom": "0f2b0d129329"
+  "dom": "f2e01e784f6e"
  },
  {
   "i": 116,
@@ -1493,7 +1493,7 @@
   "calls": [
    "setLayout {\"pinned\":true}"
   ],
-  "dom": "0f2b0d129329"
+  "dom": "f2e01e784f6e"
  },
  {
   "i": 117,
@@ -1505,7 +1505,7 @@
   "calls": [
    "setLayout {\"side\":\"left\"}"
   ],
-  "dom": "2ef5c666e55f"
+  "dom": "17b37906bc41"
  },
  {
   "i": 118,
@@ -1515,7 +1515,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "c26a571f0d38"
+  "dom": "9a46e8c494b8"
  },
  {
   "i": 119,
@@ -1527,7 +1527,7 @@
   "calls": [
    "setLayout {\"side\":\"right\"}"
   ],
-  "dom": "a9c5bff4da05"
+  "dom": "5e7c3c7244b9"
  },
  {
   "i": 120,
@@ -1537,7 +1537,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "992108fb3898"
+  "dom": "5e1fe2d07852"
  },
  {
   "i": 121,
@@ -1549,7 +1549,7 @@
   "calls": [
    "setLayout {\"width\":300}"
   ],
-  "dom": "992108fb3898"
+  "dom": "5e1fe2d07852"
  },
  {
   "i": 122,
@@ -1559,7 +1559,7 @@
   "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "10ce6acad40e"
+  "dom": "da2b4706f16f"
  },
  {
   "i": 123,
@@ -1569,7 +1569,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "992108fb3898"
+  "dom": "5e1fe2d07852"
  },
  {
   "i": 124,
@@ -1581,7 +1581,7 @@
   "calls": [
    "setLayout {\"hidden\":true}"
   ],
-  "dom": "992108fb3898"
+  "dom": "5e1fe2d07852"
  },
  {
   "i": 125,
@@ -1593,7 +1593,7 @@
   "calls": [
    "capture {\"thread\":\"<id5>\",\"caption\":true}"
   ],
-  "dom": "d76320993a60"
+  "dom": "a822bd0ed56f"
  },
  {
   "i": 126,
@@ -1603,7 +1603,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "94b89bd0b9a1"
+  "dom": "699f1a4f0d2e"
  },
  {
   "i": 127,
@@ -1615,7 +1615,7 @@
   "calls": [
    "yield null"
   ],
-  "dom": "94b89bd0b9a1"
+  "dom": "699f1a4f0d2e"
  },
  {
   "i": 128,
@@ -1625,7 +1625,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "94b89bd0b9a1"
+  "dom": "699f1a4f0d2e"
  },
  {
   "i": 129,
@@ -1635,7 +1635,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "94b89bd0b9a1"
+  "dom": "699f1a4f0d2e"
  },
  {
   "i": 130,
@@ -1650,7 +1650,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "7fe62a528b7e"
+  "dom": "357c526a20e7"
  },
  {
   "i": 131,
@@ -1664,7 +1664,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "00439e180cab"
+  "dom": "04e5740d8d03"
  },
  {
   "i": 132,
@@ -1676,7 +1676,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "98120add35d7"
+  "dom": "14cf9f19da8d"
  },
  {
   "i": 133,
@@ -1688,7 +1688,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "2f3f98e9ca77"
+  "dom": "fbe15fec56a5"
  },
  {
   "i": 134,
@@ -1700,7 +1700,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "2f3f98e9ca77"
+  "dom": "fbe15fec56a5"
  },
  {
   "i": 135,
@@ -1712,7 +1712,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "d735fb16356d"
+  "dom": "77ef5a233109"
  },
  {
   "i": 136,
@@ -1724,7 +1724,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "eb174cc21737"
+  "dom": "46dbe3989eab"
  },
  {
   "i": 137,
@@ -1736,7 +1736,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "d735fb16356d"
+  "dom": "77ef5a233109"
  },
  {
   "i": 138,
@@ -1748,7 +1748,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "1e93ffb56104"
+  "dom": "f86bb22a3719"
  },
  {
   "i": 139,
@@ -1760,7 +1760,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "d735fb16356d"
+  "dom": "77ef5a233109"
  },
  {
   "i": 140,
@@ -1772,7 +1772,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "98120add35d7"
+  "dom": "14cf9f19da8d"
  },
  {
   "i": 141,
@@ -1784,7 +1784,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "e9fad9f1d81f"
+  "dom": "012bf3c044d6"
  },
  {
   "i": 142,
@@ -1794,7 +1794,7 @@
   "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "e8944909c8ed"
+  "dom": "c38fd2003695"
  },
  {
   "i": 143,
@@ -1804,7 +1804,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "e9fad9f1d81f"
+  "dom": "012bf3c044d6"
  },
  {
   "i": 144,
@@ -1814,7 +1814,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "e9fad9f1d81f"
+  "dom": "012bf3c044d6"
  },
  {
   "i": 145,
@@ -1824,7 +1824,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "f00cea804557"
+  "dom": "9641d5a12e4c"
  },
  {
   "i": 146,
@@ -1836,7 +1836,7 @@
   "calls": [
    "capture {\"thread\":\"<id5>\",\"caption\":true}"
   ],
-  "dom": "d76320993a60"
+  "dom": "a822bd0ed56f"
  },
  {
   "i": 147,
@@ -1860,7 +1860,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id6>\",\"text\":\"rootless\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id6>\",\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "89058af8ad82"
+  "dom": "2f74a6789e23"
  },
  {
   "i": 149,
@@ -2010,7 +2010,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "384bd105bf2c"
+  "dom": "97857f48a803"
  },
  {
   "i": 161,
@@ -2060,7 +2060,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "64b107cf3fd3"
+  "dom": "15ef37ef8198"
  },
  {
   "i": 165,
@@ -2072,7 +2072,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "e844c3615ffa"
+  "dom": "1a6a84ee4b5b"
  },
  {
   "i": 166,
@@ -2084,7 +2084,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "b2d62ae47478"
+  "dom": "f3d45a381426"
  },
  {
   "i": 167,
@@ -2096,7 +2096,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "e844c3615ffa"
+  "dom": "1a6a84ee4b5b"
  },
  {
   "i": 168,
@@ -2110,7 +2110,7 @@
   "calls": [
    "setLayout {\"pinned\":false}"
   ],
-  "dom": "babe97cf814c"
+  "dom": "c9c1350ec7c4"
  },
  {
   "i": 169,
@@ -2124,7 +2124,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":false}}]"
   ],
-  "dom": "852297885f5d"
+  "dom": "fca4146545a2"
  },
  {
   "i": 170,
@@ -2138,7 +2138,7 @@
   "calls": [
    "append [{\"type\":\"track\",\"data\":{\"on\":true}}]"
   ],
-  "dom": "d19838b79433"
+  "dom": "08e669cb32dd"
  },
  {
   "i": 171,
@@ -2150,7 +2150,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "f5e3051de47d"
+  "dom": "4c1753ac0398"
  },
  {
   "i": 172,
@@ -2162,7 +2162,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "ce4554a59cd8"
+  "dom": "5cb4ab2316b7"
  },
  {
   "i": 173,
@@ -2174,7 +2174,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "d2e2c921cb61"
+  "dom": "30cf6e4b325d"
  },
  {
   "i": 174,
@@ -2186,7 +2186,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "d2e2c921cb61"
+  "dom": "30cf6e4b325d"
  },
  {
   "i": 175,
@@ -2198,7 +2198,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "72a8f7a330cc"
+  "dom": "48df3192bee1"
  },
  {
   "i": 176,
@@ -2212,7 +2212,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "3b20ea552850"
+  "dom": "a335219e0187"
  },
  {
   "i": 177,
@@ -2226,7 +2226,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"rootless entry\"}}]"
   ],
-  "dom": "10d09d82ccef"
+  "dom": "58f10bbdd271"
  },
  {
   "i": 178,
@@ -2250,7 +2250,7 @@
    "<id7>"
   ],
   "calls": [],
-  "dom": "26711723bbf0"
+  "dom": "ce685898811e"
  },
  {
   "i": 180,
@@ -2262,7 +2262,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "21b3fbe0549a"
+  "dom": "861f84171cf6"
  },
  {
   "i": 181,
@@ -2276,7 +2276,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e7\",\"text\":\"cap loose note two, with a [link](https://example.com)\"}}]"
   ],
-  "dom": "9a1116ec328f"
+  "dom": "db53cf1a3399"
  },
  {
   "i": 182,
@@ -2288,7 +2288,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "403e0e506d7c"
+  "dom": "8257b5c2a649"
  },
  {
   "i": 183,
@@ -2338,7 +2338,7 @@
    "<id2>"
   ],
   "calls": [],
-  "dom": "3d844e6d5973"
+  "dom": "0afdc9b8c531"
  },
  {
   "i": 187,
@@ -2350,7 +2350,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "fbae4479ab93"
+  "dom": "e9a616e9d039"
  },
  {
   "i": 188,
@@ -2372,7 +2372,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "30df0a4eb6dc"
+  "dom": "27ad1648800a"
  },
  {
   "i": 190,
@@ -2382,7 +2382,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "30df0a4eb6dc"
+  "dom": "27ad1648800a"
  },
  {
   "i": 191,
@@ -2392,7 +2392,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "adbaeac11889"
+  "dom": "8c7435a49655"
  },
  {
   "i": 192,
@@ -2402,7 +2402,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "adbaeac11889"
+  "dom": "8c7435a49655"
  },
  {
   "i": 193,
@@ -2412,7 +2412,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "adbaeac11889"
+  "dom": "8c7435a49655"
  },
  {
   "i": 194,
@@ -2584,7 +2584,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "9db05fecf8cc"
+  "dom": "7c05fb287963"
  },
  {
   "i": 207,
@@ -2745,7 +2745,7 @@
    "append [{\"type\":\"track\",\"data\":{\"on\":true}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "5edc03d5823d"
+  "dom": "18359df90767"
  },
  {
   "i": 219,
@@ -2759,7 +2759,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"reci\",\"day\":\"2026-10-03\",\"limit\":1}}]"
   ],
-  "dom": "65f2a1fb088d"
+  "dom": "150a46018d1c"
  },
  {
   "i": 220,
@@ -2771,7 +2771,7 @@
    "e9"
   ],
   "calls": [],
-  "dom": "cbaae5febb5a"
+  "dom": "440a860791da"
  },
  {
   "i": 221,
@@ -2876,7 +2876,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "511c8ef21f38"
+  "dom": "ea8fa441ed9a"
  },
  {
   "i": 229,
@@ -2890,7 +2890,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id10>\",\"text\":\"drafted section one\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id10>\",\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "f7e588620af7"
+  "dom": "37af390b0b18"
  },
  {
   "i": 230,
@@ -2918,7 +2918,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id0>\"}}]"
   ],
-  "dom": "50133b5aea99"
+  "dom": "2c08ea0d824c"
  },
  {
   "i": 232,
@@ -3099,7 +3099,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"resolve\",\"data\":{\"entry\":\"<id5>\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "80d4720f03b9"
+  "dom": "96a0b2ce692c"
  },
  {
   "i": 246,
@@ -3164,7 +3164,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "1b6b65b5494c"
+  "dom": "9afe0755ec1d"
  },
  {
   "i": 251,
@@ -3261,7 +3261,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id3>\"}}]",
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id12>\",\"text\":\"asked about the lease\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id12>\",\"thread\":\"<id3>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "81ceeb700dee"
+  "dom": "039cbf83d584"
  },
  {
   "i": 258,
@@ -3301,7 +3301,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "2457a15c6d09"
+  "dom": "46d8de1628a2"
  },
  {
   "i": 261,
@@ -3313,7 +3313,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "682af86bc0bc"
+  "dom": "bef7d44be0bd"
  },
  {
   "i": 262,
@@ -3325,7 +3325,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "849991a71046"
+  "dom": "a36d077f18f5"
  },
  {
   "i": 263,
@@ -3340,7 +3340,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "7778728a30dc"
+  "dom": "6dd66e340d53"
  },
  {
   "i": 264,
@@ -3353,7 +3353,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "831bde0642be"
+  "dom": "7b3995722f5e"
  },
  {
   "i": 265,
@@ -3365,7 +3365,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "9a4bf20694e1"
+  "dom": "858b398a3e25"
  },
  {
   "i": 266,
@@ -3378,7 +3378,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "ea6ffb29871e"
+  "dom": "7b3995722f5e"
  },
  {
   "i": 267,
@@ -3391,7 +3391,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "42b180e1fefb"
+  "dom": "f857c9b494cb"
  },
  {
   "i": 268,
@@ -3403,7 +3403,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "5deda20bdf43"
+  "dom": "6cdaad567423"
  },
  {
   "i": 269,
@@ -3416,7 +3416,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "831bde0642be"
+  "dom": "7b3995722f5e"
  },
  {
   "i": 270,
@@ -3429,7 +3429,7 @@
    "<id1>"
   ],
   "calls": [],
-  "dom": "8b0b7fc5d3fb"
+  "dom": "ba21fe30daaa"
  },
  {
   "i": 271,
@@ -3442,7 +3442,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "5b88d1c3489f"
+  "dom": "4279e9cab2be"
  },
  {
   "i": 272,
@@ -3455,7 +3455,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "873753ff191c"
+  "dom": "4279e9cab2be"
  },
  {
   "i": 273,
@@ -3467,7 +3467,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "d984161334c6"
+  "dom": "c19c48a6a879"
  },
  {
   "i": 274,
@@ -3479,7 +3479,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "10e671e90739"
+  "dom": "59f4745776a6"
  },
  {
   "i": 275,
@@ -3527,7 +3527,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "0cb009401972"
+  "dom": "cc155826c4ac"
  },
  {
   "i": 279,
@@ -3565,7 +3565,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id13>\",\"text\":\"framing first\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id13>\",\"thread\":\"blog\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id13>\",\"stance\":2}}]"
   ],
-  "dom": "e5a9b77c9216"
+  "dom": "7611b6880117"
  },
  {
   "i": 282,
@@ -3744,7 +3744,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "0ace5a01dbaa"
+  "dom": "7df2e2303ce9"
  },
  {
   "i": 296,
@@ -3782,7 +3782,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "df9728828d79"
+  "dom": "f4563161d97e"
  },
  {
   "i": 299,
@@ -3796,7 +3796,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id14>\"}}]"
   ],
-  "dom": "666938793383"
+  "dom": "107ce8e4e759"
  },
  {
   "i": 300,
@@ -3810,7 +3810,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id14>\"}}]"
   ],
-  "dom": "a62f4f974f8a"
+  "dom": "612a64a40f4e"
  },
  {
   "i": 301,
@@ -3825,7 +3825,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"<id10>\",\"thread\":\"<id5>\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "bb365c6edeb6"
+  "dom": "d54ac242425b"
  },
  {
   "i": 302,
@@ -3837,7 +3837,7 @@
    "<id10>"
   ],
   "calls": [],
-  "dom": "bb365c6edeb6"
+  "dom": "d54ac242425b"
  },
  {
   "i": 303,
@@ -3849,7 +3849,7 @@
    "<id10>"
   ],
   "calls": [],
-  "dom": "bb365c6edeb6"
+  "dom": "d54ac242425b"
  },
  {
   "i": 304,
@@ -4010,7 +4010,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "9464b2ff198f"
+  "dom": "c1c3801f4a42"
  },
  {
   "i": 316,
@@ -4034,7 +4034,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "9464b2ff198f"
+  "dom": "c1c3801f4a42"
  },
  {
   "i": 318,
@@ -4087,7 +4087,7 @@
    "e1"
   ],
   "calls": [],
-  "dom": "9464b2ff198f"
+  "dom": "c1c3801f4a42"
  },
  {
   "i": 322,
@@ -4111,7 +4111,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "48472d678c77"
+  "dom": "f78b61d72080"
  },
  {
   "i": 324,
@@ -4202,7 +4202,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "ab718354d082"
+  "dom": "3f4d55da76c6"
  },
  {
   "i": 331,
@@ -4216,7 +4216,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id15>\",\"text\":\"proud of how this reads\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id15>\",\"thread\":\"blog\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id15>\",\"thread\":\"blog\",\"until\":\"2026-10-17\"}}]"
   ],
-  "dom": "a202b8a6d4c5"
+  "dom": "51a1694820e1"
  },
  {
   "i": 332,
@@ -4230,7 +4230,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id16>\",\"stance\":3}}]"
   ],
-  "dom": "680c3f3c35c4"
+  "dom": "b471f63970b2"
  },
  {
   "i": 333,
@@ -4244,7 +4244,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now, still true\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\",\"until\":\"2026-10-17\"}}]"
   ],
-  "dom": "286f124826ea"
+  "dom": "99d2afe03499"
  },
  {
   "i": 334,
@@ -4258,7 +4258,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"<id16>\",\"thread\":\"blog\"}},{\"type\":\"edit\",\"data\":{\"entry\":\"<id16>\",\"text\":\"steady now\"}}]"
   ],
-  "dom": "2533cbe23b5d"
+  "dom": "c80332db0c29"
  },
  {
   "i": 335,
@@ -4376,7 +4376,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "b1774e106ca0"
+  "dom": "3dad7d48fe8b"
  },
  {
   "i": 344,
@@ -4388,7 +4388,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "c65548f439d0"
+  "dom": "a0a0fa1453e4"
  },
  {
   "i": 345,
@@ -4526,7 +4526,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "79d451e8b511"
+  "dom": "7382a705bd95"
  },
  {
   "i": 356,
@@ -4608,7 +4608,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "c8bc9f158455"
+  "dom": "b8fb772a7e07"
  },
  {
   "i": 362,
@@ -4762,7 +4762,7 @@
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "9891c13acaea"
+  "dom": "739920a32e18"
  },
  {
   "i": 374,
@@ -4887,7 +4887,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "cc87561cd142"
+  "dom": "d50f5b008383"
  },
  {
   "i": 384,
@@ -4923,7 +4923,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "38dd4c3826ad"
+  "dom": "9195b9d37637"
  },
  {
   "i": 387,
@@ -4959,7 +4959,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "f5968fd43abe"
+  "dom": "c48db1db71c1"
  },
  {
   "i": 390,
@@ -4972,7 +4972,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "9d23d758c08f"
+  "dom": "411f9ca1bafb"
  },
  {
   "i": 391,
@@ -4985,7 +4985,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "813cef329ef9"
+  "dom": "dc20120b7d8b"
  },
  {
   "i": 392,
@@ -4997,7 +4997,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "f5968fd43abe"
+  "dom": "c48db1db71c1"
  },
  {
   "i": 393,
@@ -5012,7 +5012,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"blog\"}}]",
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "bd8064b9a5e0"
+  "dom": "5cd453934754"
  },
  {
   "i": 394,
@@ -5052,7 +5052,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id18>\",\"text\":\"pin\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id18>\"}}]"
   ],
-  "dom": "5d6d512154e0"
+  "dom": "606caec30e9e"
  },
  {
   "i": 397,
@@ -5100,7 +5100,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "8af20833788e"
+  "dom": "49c9f32c5844"
  },
  {
   "i": 401,
@@ -5112,7 +5112,7 @@
    "<id16>"
   ],
   "calls": [],
-  "dom": "f02092ecbbbc"
+  "dom": "86a16ad71fda"
  },
  {
   "i": 402,
@@ -5138,7 +5138,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "40691c74aa42"
+  "dom": "62960ab164e5"
  },
  {
   "i": 404,
@@ -5150,7 +5150,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "3bbc39e78162"
+  "dom": "dcaae53bd90c"
  },
  {
   "i": 405,
@@ -5162,7 +5162,7 @@
    "home"
   ],
   "calls": [],
-  "dom": "28db874c2355"
+  "dom": "bb204b594e0d"
  },
  {
   "i": 406,
@@ -5174,7 +5174,7 @@
    "work"
   ],
   "calls": [],
-  "dom": "fe4c914a1d81"
+  "dom": "c6744c51eb61"
  },
  {
   "i": 407,
@@ -5186,7 +5186,7 @@
    "taxs"
   ],
   "calls": [],
-  "dom": "d9e5463c2bf8"
+  "dom": "e96fcb4fdf75"
  },
  {
   "i": 408,
@@ -5212,7 +5212,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "9a62b3e24215"
+  "dom": "a5fddceddb96"
  },
  {
   "i": 410,
@@ -5224,7 +5224,7 @@
    "chik"
   ],
   "calls": [],
-  "dom": "a5005039ab69"
+  "dom": "cb0c2d5e243d"
  },
  {
   "i": 411,
@@ -5296,7 +5296,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "879b66cad5dd"
+  "dom": "05e182c224b9"
  },
  {
   "i": 417,
@@ -5360,7 +5360,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "cd3b26ae18dc"
+  "dom": "5fd87b529c5e"
  },
  {
   "i": 422,
@@ -5377,7 +5377,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id20>\",\"text\":\"first note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id20>\",\"thread\":\"home\"}}]",
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}}]"
   ],
-  "dom": "8f33ea4c289d"
+  "dom": "aac7bb275ccf"
  },
  {
   "i": 423,
@@ -5389,7 +5389,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "21c1a08cbc6f"
+  "dom": "c7c73d37efab"
  },
  {
   "i": 424,
@@ -5403,7 +5403,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id21>\",\"text\":\"second note and more\"}}]"
   ],
-  "dom": "ed2d4e5a20fd"
+  "dom": "f724b14b557d"
  },
  {
   "i": 425,
@@ -5415,7 +5415,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "a34cd7bd359f"
+  "dom": "a704346fefb4"
  },
  {
   "i": 426,
@@ -5468,7 +5468,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "63a28dd38bb8"
+  "dom": "6d3b005c5049"
  },
  {
   "i": 430,
@@ -5480,7 +5480,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "2c1aeb361505"
+  "dom": "4473a75f6110"
  },
  {
   "i": 431,
@@ -5492,7 +5492,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "9dce254c8809"
+  "dom": "e78903ff1b25"
  },
  {
   "i": 432,
@@ -5516,7 +5516,7 @@
    "<id20>"
   ],
   "calls": [],
-  "dom": "244b16ab694b"
+  "dom": "81482a5fa8ef"
  },
  {
   "i": 434,
@@ -5732,7 +5732,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "7f4936b10698"
+  "dom": "5e9f5ba26e65"
  },
  {
   "i": 448,
@@ -6136,7 +6136,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d98b3393926a"
+  "dom": "eef1fd8d75b2"
  },
  {
   "i": 477,
@@ -6148,7 +6148,7 @@
    "<id19>"
   ],
   "calls": [],
-  "dom": "df24d001c0a7"
+  "dom": "771050ea43e3"
  },
  {
   "i": 478,
@@ -6160,7 +6160,7 @@
    "<id19>"
   ],
   "calls": [],
-  "dom": "456daf017fbb"
+  "dom": "d253acaf3ff8"
  },
  {
   "i": 479,
@@ -6175,7 +6175,7 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id19>\",\"text\":\"xa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088699260}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "f51acb264202"
+  "dom": "149cd0b1c599"
  },
  {
   "i": 480,
@@ -6189,7 +6189,7 @@
   "calls": [
    "openWriting \"<id21>\""
   ],
-  "dom": "ad9741a6cd80"
+  "dom": "a2e924266727"
  },
  {
   "i": 481,
@@ -6203,7 +6203,7 @@
   "calls": [
    "openWriting \"<id21>\""
   ],
-  "dom": "e27ea39f4886"
+  "dom": "98b25bdfd83d"
  },
  {
   "i": 482,
@@ -6219,7 +6219,7 @@
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088700640}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}",
    "openWriting \"<id26>\""
   ],
-  "dom": "e3e7cddce6bf"
+  "dom": "9a3cb3763691"
  },
  {
   "i": 483,
@@ -6231,7 +6231,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "32ca0146a6cd"
+  "dom": "044ad8abf035"
  },
  {
   "i": 484,
@@ -6243,7 +6243,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "73e7eee3827f"
+  "dom": "c38bf49d0ed7"
  },
  {
   "i": 485,
@@ -6255,7 +6255,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "851c4f0d0178"
+  "dom": "00aca93998b7"
  },
  {
   "i": 486,
@@ -6267,7 +6267,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "0b0f37bbe1e1"
+  "dom": "da576204378e"
  },
  {
   "i": 487,
@@ -6279,7 +6279,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "c9cfc45ebd34"
+  "dom": "0a829b759681"
  },
  {
   "i": 488,
@@ -6291,7 +6291,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "d66da15dd5aa"
+  "dom": "176eab71a7ea"
  },
  {
   "i": 489,
@@ -6303,7 +6303,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "25035195da17"
+  "dom": "e5eee75926cf"
  },
  {
   "i": 490,
@@ -6318,7 +6318,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id27>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088703320}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "0074802e41f7"
+  "dom": "4aa26bd6d9c7"
  },
  {
   "i": 491,
@@ -6330,7 +6330,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "2c1ab2c5c952"
+  "dom": "82260294cd4f"
  },
  {
   "i": 492,
@@ -6344,7 +6344,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088705080}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "5d9f2beee1f7"
+  "dom": "981d2cfe423d"
  },
  {
   "i": 493,
@@ -6356,7 +6356,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "cee7be01f1e8"
+  "dom": "459acd605be7"
  },
  {
   "i": 494,
@@ -6368,7 +6368,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "8cfc3f5e703f"
+  "dom": "4b15fed1527e"
  },
  {
   "i": 495,
@@ -6380,7 +6380,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "666c1d87c56c"
+  "dom": "c1321ae2a061"
  },
  {
   "i": 496,
@@ -6392,7 +6392,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "40d30d6cb88c"
+  "dom": "c1321ae2a061"
  },
  {
   "i": 497,
@@ -6404,7 +6404,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "666c1d87c56c"
+  "dom": "c1321ae2a061"
  },
  {
   "i": 498,
@@ -6416,7 +6416,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "74dae3aa348f"
+  "dom": "1a53ecef1f4d"
  },
  {
   "i": 499,
@@ -6428,7 +6428,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "be3dad494d9c"
+  "dom": "f8d2e5584c8a"
  },
  {
   "i": 500,
@@ -6442,7 +6442,7 @@
   "calls": [
    "server \"dev\""
   ],
-  "dom": "627fd3620635"
+  "dom": "ffde0403cb8d"
  },
  {
   "i": 501,
@@ -6454,7 +6454,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "4d203bf4bb30"
+  "dom": "519cea59542f"
  },
  {
   "i": 502,
@@ -6466,7 +6466,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "cd39c7617e10"
+  "dom": "a2871bf76c45"
  },
  {
   "i": 503,
@@ -6480,7 +6480,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088709100}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "3d9af62a4ab7"
+  "dom": "bdc4d612d12f"
  },
  {
   "i": 504,
@@ -6492,7 +6492,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "9f098b10142c"
+  "dom": "52b9bc7b77f9"
  },
  {
   "i": 505,
@@ -6504,7 +6504,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "9f098b10142c"
+  "dom": "52b9bc7b77f9"
  },
  {
   "i": 506,
@@ -6516,7 +6516,7 @@
    "ana"
   ],
   "calls": [],
-  "dom": "77f67efb5031"
+  "dom": "6b15ba723820"
  },
  {
   "i": 507,
@@ -6531,7 +6531,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id27>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088710380}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "f3727e6fe7d2"
+  "dom": "9c80969e047c"
  },
  {
   "i": 508,
@@ -6546,7 +6546,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"limit\":30,\"part\":\"afternoon\"}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088710880}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "3a907921a52e"
+  "dom": "d7c83a322572"
  },
  {
   "i": 509,
@@ -6561,7 +6561,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"limit\":840}}]",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711380}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "4831b4deb6ae"
+  "dom": "15e148302615"
  },
  {
   "i": 510,
@@ -6575,7 +6575,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711640}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "7e05f2c8b649"
+  "dom": "15e148302615"
  },
  {
   "i": 511,
@@ -6589,7 +6589,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088711900}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]}],\"waiting\":[]}"
   ],
-  "dom": "a6119ddbad5b"
+  "dom": "b0619b12619d"
  },
  {
   "i": 512,
@@ -6601,7 +6601,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "737a260c9739"
+  "dom": "da619cd6afc9"
  },
  {
   "i": 513,
@@ -6613,7 +6613,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "edde650be9e3"
+  "dom": "a449b08de4ce"
  },
  {
   "i": 514,
@@ -6630,7 +6630,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":6,\"from\":null,\"at\":\"2026-12-12T15:18:32.921Z\",\"name\":\"run\"}}]",
    "showTask {\"current\":{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088712922}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]}],\"waiting\":[]}"
   ],
-  "dom": "bf3d56718777"
+  "dom": "de5ad9cd6a7c"
  },
  {
   "i": 515,
@@ -6647,7 +6647,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":5,\"from\":null,\"at\":\"2026-12-12T15:18:33.301Z\",\"name\":\"report\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713302}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "0c72a7855642"
+  "dom": "e30881ce899e"
  },
  {
   "i": 516,
@@ -6662,7 +6662,7 @@
    "append [{\"type\":\"leave\",\"data\":{\"task\":\"ID000277\",\"at\":\"2026-12-12T15:18:33.680Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088713680}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]}],\"waiting\":[]}"
   ],
-  "dom": "62a23c1aaa44"
+  "dom": "b67d45c02af9"
  },
  {
   "i": 517,
@@ -6675,7 +6675,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "9d7029a0fe74"
+  "dom": "a75384ea9e55"
  },
  {
   "i": 518,
@@ -6687,7 +6687,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "62a23c1aaa44"
+  "dom": "b67d45c02af9"
  },
  {
   "i": 519,
@@ -6702,7 +6702,7 @@
    "append [{\"type\":\"estimate\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"left\":5,\"at\":\"08:18\"}}]",
    "showTask {\"current\":{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088714880}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}]},{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]}],\"waiting\":[]}"
   ],
-  "dom": "5e055d4ffe01"
+  "dom": "5b1647c00bb1"
  },
  {
   "i": 520,
@@ -6717,7 +6717,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000279\",\"at\":\"2026-12-12T15:18:35.260Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]},{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]}],\"waiting\":[]}"
   ],
-  "dom": "0d71724d4562"
+  "dom": "5e9ba9d03f13"
  },
  {
   "i": 521,
@@ -6730,7 +6730,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "41a6798ff012"
+  "dom": "596da9011270"
  },
  {
   "i": 522,
@@ -6744,7 +6744,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id28>\",\"day\":\"2026-12-12\",\"minutes\":20,\"app\":\"instagram\"}}]"
   ],
-  "dom": "8a4293a85d5a"
+  "dom": "218c77782439"
  },
  {
   "i": 523,
@@ -6758,7 +6758,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"<id29>\",\"ana\",\"use-1\",\"<id28>\"]}}]"
   ],
-  "dom": "c8bdf999b9ff"
+  "dom": "f31e8186fabe"
  },
  {
   "i": 524,
@@ -6770,7 +6770,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "d5453a30a28c"
+  "dom": "2bdf918d3901"
  },
  {
   "i": 525,
@@ -6784,7 +6784,7 @@
   "calls": [
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]"
   ],
-  "dom": "cbe6a67c5aef"
+  "dom": "22fd7eb9d747"
  },
  {
   "i": 526,
@@ -6798,7 +6798,7 @@
   "calls": [
    "append [{\"type\":\"unbreak\",\"data\":{\"id\":\"<id29>\"}}]"
   ],
-  "dom": "6f5c77988efe"
+  "dom": "f57b496f1641"
  },
  {
   "i": 527,
@@ -6812,7 +6812,7 @@
   "calls": [
    "append [{\"type\":\"break\",\"data\":{\"id\":\"<id29>\",\"day\":\"2026-12-12\",\"minutes\":30,\"app\":\"youtube\",\"into\":15,\"why\":\"a breather\"}}]"
   ],
-  "dom": "cafed2e66b6b"
+  "dom": "a04d6e6617ab"
  },
  {
   "i": 528,
@@ -6824,7 +6824,7 @@
    "break"
   ],
   "calls": [],
-  "dom": "764753ed9b68"
+  "dom": "81de1aa5f5a9"
  },
  {
   "i": 529,
@@ -6864,7 +6864,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "39387fd94946"
+  "dom": "5ee544d1a94e"
  },
  {
   "i": 532,
@@ -6895,7 +6895,7 @@
    "showTask {\"current\":{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088719900,\"to\":1797088719900}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]},{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000294\",\"color\":\"#9f55be\",\"items\":[{\"id\":\"ID000279\",\"title\":\"Write the report\",\"detail\":\"08:18\",\"color\":\"#128460\",\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}],\"named\":true},{\"id\":\"ID000277\",\"title\":\"Morning run\",\"detail\":\"08:18\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}],\"named\":true},{\"id\":\"ID000229\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}],\"named\":true},{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"home\",\"title\":\"Home\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id25>\",\"title\":\"first note again\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id23>\",\"title\":\"make tea\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"reci\",\"title\":\"Recipes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "250799911139"
+  "dom": "4188a9b120a8"
  },
  {
   "i": 534,
@@ -6910,7 +6910,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id30>\",\"text\":\"sketch the onboarding flow, rough\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id30>\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000294\",\"entry\":\"<id30>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id31>\",\"text\":\"sketch the onboarding flow, rough\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id31>\",\"thread\":\"<id30>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088721000}]},\"recent\":[{\"id\":\"ID000225\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}]},{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]},{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]}],\"waiting\":[]}"
   ],
-  "dom": "c9821b27b489"
+  "dom": "ed9b48164a1b"
  },
  {
   "i": 535,
@@ -6927,7 +6927,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000300\",\"entry\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721320,\"to\":1797088721322}]},\"recent\":[{\"id\":\"ID000229\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}]},{\"id\":\"ID000277\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}]},{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088721320}]}],\"waiting\":[]}"
   ],
-  "dom": "dde578bc6148"
+  "dom": "5237e3c34660"
  },
  {
   "i": 536,
@@ -7092,7 +7092,7 @@
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088725080}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721320,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000314\",\"color\":\"#9d6a0e\",\"items\":[{\"id\":\"ID000303\",\"title\":\"Home\",\"detail\":\"08:18, Groceries\",\"color\":\"#cb4644\",\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}],\"named\":true},{\"id\":\"ID000300\",\"title\":\"Recipes\",\"detail\":\"08:18, sketch the onboarding flow, rough\",\"color\":\"#7d7609\",\"spans\":[{\"from\":1797088721320,\"to\":1797088722080}],\"named\":true},{\"id\":\"ID000294\",\"title\":\"sketch the onboarding flow, rough\",\"detail\":\"08:18, Write the report\",\"color\":\"#9f55be\",\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}],\"named\":true},{\"id\":\"ID000279\",\"title\":\"Write the report\",\"detail\":\"08:18\",\"color\":\"#128460\",\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}],\"named\":true},{\"id\":\"ID000277\",\"title\":\"Morning run\",\"detail\":\"08:18\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088712921,\"to\":1797088713680}],\"named\":true},{\"id\":\"ID000229\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686180,\"to\":1797088712921}],\"named\":true},{\"id\":\"ID000225\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088685400,\"to\":1797088685660}],\"named\":false},{\"id\":\"ID000226\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088624820,\"to\":1797088685400}],\"named\":false},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id25>\",\"title\":\"first note again\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id23>\",\"title\":\"make tea\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "24916fc697e6"
+  "dom": "bcaff6c87716"
  },
  {
   "i": 547,
@@ -7107,7 +7107,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id32>\",\"text\":\"a loose thought\"}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088726240}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088721320,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "5a2ec4713c1a"
+  "dom": "9c6f76703d23"
  },
  {
   "i": 548,
@@ -7122,7 +7122,7 @@
    "replayTask {\"spans\":[{\"from\":1797088687340,\"to\":1797088712921}],\"color\":\"#7264d7\"}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000229\",\"color\":\"#7264d7\",\"items\":[]}"
   ],
-  "dom": "737d93dc932d"
+  "dom": "9080e2f5a564"
  },
  {
   "i": 549,
@@ -7137,7 +7137,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000229\",\"entry\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088729460}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "7df4b8195f05"
+  "dom": "28d8f262b88e"
  },
  {
   "i": 550,
@@ -7151,7 +7151,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088729780}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "07e89f27e9e8"
+  "dom": "6cc7b03bc631"
  },
  {
   "i": 551,
@@ -7166,7 +7166,7 @@
   "calls": [
    "replayTask {\"spans\":null,\"color\":\"\"}"
   ],
-  "dom": "9c42bb7dbcea"
+  "dom": "1f556239ac94"
  },
  {
   "i": 552,
@@ -7181,7 +7181,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\",\"blogpost\",\"paper\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088730660}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "9e4003ba0d1d"
+  "dom": "fa8fbb4123f0"
  },
  {
   "i": 553,
@@ -7196,7 +7196,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088731160}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "c733ff6a0dd9"
+  "dom": "e39872d321c3"
  },
  {
   "i": 554,
@@ -7211,7 +7211,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088731660}]},\"recent\":[{\"id\":\"ID000279\",\"color\":\"#128460\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088713301,\"to\":1797088715260}]},{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]}],\"waiting\":[]}"
   ],
-  "dom": "bf97f0917b98"
+  "dom": "cf06c927a09e"
  },
  {
   "i": 555,
@@ -7230,7 +7230,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":7,\"from\":null,\"at\":\"2026-12-12T15:18:52.101Z\",\"name\":\"blogpost\"}},{\"type\":\"task\",\"data\":{\"color\":7,\"from\":null,\"at\":\"2026-12-12T15:18:52.101Z\",\"name\":\"paper\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088732101,\"to\":1797088732102}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "e1da0a6fe7ec"
+  "dom": "4db350bde889"
  },
  {
   "i": 556,
@@ -7247,7 +7247,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088732420}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "227b6b69fb0c"
+  "dom": "a6dd9bb59696"
  },
  {
   "i": 557,
@@ -7264,7 +7264,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000326\",\"at\":\"2026-12-12T15:18:52.860Z\",\"alongside\":true}},{\"type\":\"back\",\"data\":{\"task\":\"ID000327\",\"at\":\"2026-12-12T15:18:52.860Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088732860}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "84d45767121b"
+  "dom": "5c574b03dafe"
  },
  {
   "i": 558,
@@ -7281,7 +7281,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088733180}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "227b6b69fb0c"
+  "dom": "a6dd9bb59696"
  },
  {
   "i": 559,
@@ -7296,7 +7296,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088733920}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "9fcf55696e3e"
+  "dom": "e8e02dad394b"
  },
  {
   "i": 560,
@@ -7311,7 +7311,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"blogpost\",\"paper\",\"<id28>\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000314\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088725080,\"to\":1797088734180}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "227b6b69fb0c"
+  "dom": "a6dd9bb59696"
  },
  {
   "i": 561,
@@ -7326,7 +7326,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000326\",\"at\":\"2026-12-12T15:18:54.800Z\"}},{\"type\":\"back\",\"data\":{\"task\":\"ID000327\",\"at\":\"2026-12-12T15:18:54.800Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088734800}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "e1da0a6fe7ec"
+  "dom": "4db350bde889"
  },
  {
   "i": 562,
@@ -7361,7 +7361,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id34>\",\"text\":\"make partner breakfast\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"limit\":20,\"at\":\"08:00\"}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088736100}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "beb5163017ee"
+  "dom": "7148770f20c1"
  },
  {
   "i": 564,
@@ -7376,7 +7376,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id34>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088736360}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "3dfdcb214140"
+  "dom": "9fc5fc71fb45"
  },
  {
   "i": 565,
@@ -7391,7 +7391,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"Notes\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id35>\",\"day\":\"2026-12-12\",\"limit\":30,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"blogpost\",\"<id35>\",\"paper\",\"run\",\"ana\",\"<id29>\",\"use-1\",\"<id28>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088736740}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088725080}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "f6762e21513f"
+  "dom": "f6b582e34036"
  },
  {
   "i": 566,
@@ -7406,7 +7406,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088737180}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088737180}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "5599e1e64787"
+  "dom": "0fff8433bba0"
  },
  {
   "i": 567,
@@ -7421,7 +7421,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id25>\",\"thread\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088737680}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088737680}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "14ae5415c8ae"
+  "dom": "bd8d90cbcf87"
  },
  {
   "i": 568,
@@ -7436,7 +7436,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id25>\",\"thread\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738060}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738060}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "07c98875b448"
+  "dom": "2ce34f1fa4c3"
  },
  {
   "i": 569,
@@ -7453,7 +7453,7 @@
    "append [{\"type\":\"leave\",\"data\":{\"task\":\"ID000326\",\"at\":\"2026-12-12T15:18:58.620Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},\"recent\":[{\"id\":\"ID000294\",\"color\":\"#9f55be\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088719900,\"to\":1797088725020}]},{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]}],\"waiting\":[]}"
   ],
-  "dom": "dfcac3993414"
+  "dom": "e9ef18e7ec4c"
  },
  {
   "i": 570,
@@ -7468,7 +7468,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000327\",\"at\":\"2026-12-12T15:18:59.420Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "e623b0c43e14"
+  "dom": "1285f1287a16"
  },
  {
   "i": 571,
@@ -7485,7 +7485,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":9,\"from\":null,\"at\":\"2026-12-12T15:19:00.101Z\",\"name\":\"<id36>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088740102}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "bcb818029880"
+  "dom": "bba919cf55ee"
  },
  {
   "i": 572,
@@ -7502,7 +7502,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\",\"reason\":\"yield\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088740600}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "0c658ae19da8"
+  "dom": "bf8ece27f12a"
  },
  {
   "i": 573,
@@ -7519,7 +7519,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id36>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088740920}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "bcccd8b5ce39"
+  "dom": "72d580e2b217"
  },
  {
   "i": 574,
@@ -7531,7 +7531,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "8aef7d0c32ec"
+  "dom": "910ce3406726"
  },
  {
   "i": 575,
@@ -7544,7 +7544,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "0f5a61624d1a"
+  "dom": "822372b60083"
  },
  {
   "i": 576,
@@ -7559,7 +7559,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088741760}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "b578b7cb9c65"
+  "dom": "e4502367e1fa"
  },
  {
   "i": 577,
@@ -7574,7 +7574,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id38>\",\"text\":\"call the bank\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id38>\",\"day\":\"2026-12-12\",\"limit\":10}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088742140}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "a4589bf122c7"
+  "dom": "9a32586be8d1"
  },
  {
   "i": 578,
@@ -7588,7 +7588,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088742400}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "5f20803da80b"
+  "dom": "d4455dcd9816"
  },
  {
   "i": 579,
@@ -7600,7 +7600,7 @@
    "<id38>"
   ],
   "calls": [],
-  "dom": "bb51f10da7ea"
+  "dom": "13c4291897b7"
  },
  {
   "i": 580,
@@ -7612,7 +7612,7 @@
    "<id38>"
   ],
   "calls": [],
-  "dom": "5f20803da80b"
+  "dom": "d4455dcd9816"
  },
  {
   "i": 581,
@@ -7626,7 +7626,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088743360}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "e0dd81117abd"
+  "dom": "3cb36879eb78"
  },
  {
   "i": 582,
@@ -7638,7 +7638,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d6975c29deaa"
+  "dom": "d0eba413e7ad"
  },
  {
   "i": 583,
@@ -7650,7 +7650,7 @@
    "canvas:course-452"
   ],
   "calls": [],
-  "dom": "579d03dc1e35"
+  "dom": "b1d736c587b4"
  },
  {
   "i": 584,
@@ -7662,7 +7662,7 @@
    "canvas:assignment-assignment-08"
   ],
   "calls": [],
-  "dom": "bfc50013945e"
+  "dom": "5d98efeadca5"
  },
  {
   "i": 585,
@@ -7676,7 +7676,7 @@
   "calls": [
    "openExternal \"https://canvas.test/courses/452/assignments/cv1\""
   ],
-  "dom": "bfc50013945e"
+  "dom": "5d98efeadca5"
  },
  {
   "i": 586,
@@ -7693,7 +7693,7 @@
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088744900}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745080}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "832bf13797aa"
+  "dom": "2be8b00acd34"
  },
  {
   "i": 587,
@@ -7708,7 +7708,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id40>\",\"day\":\"2026-12-12\",\"limit\":45}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745220}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "6280a99c615e"
+  "dom": "762c7096e274"
  },
  {
   "i": 588,
@@ -7725,7 +7725,7 @@
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id41>\",\"opens\":\"2026-12-14\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745720}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "708987920040"
+  "dom": "13f2cb340316"
  },
  {
   "i": 589,
@@ -7739,7 +7739,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745980}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "76ab6ec49406"
+  "dom": "f34c64f4c784"
  },
  {
   "i": 590,
@@ -7756,12 +7756,12 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id42>\",\"day\":\"2026-12-12\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id42>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088746362}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "471d765ff6bf"
+  "dom": "d9b62f231909"
  },
  {
   "i": 591,
   "label": "dd on CS 502: the course muted, out of Coming up",
-  "scroll": "2713",
+  "scroll": "2727",
   "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n14\nSuggested\n8\nComing up\n1\nUnsorted\n5\nPins due\n7\nLog\n14\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 26s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 26s\n\nA longer thought\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\n\ncall the bank\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n\nLearning log\n\nOn Canvas\n\nCS 401: Database Systems\n\nReview the projects\n\nOn Canvas\n\nCS 401: Database Systems\n08:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nDone, u to undo\nAX off",
   "focus": "div",
   "selected": [
@@ -7771,7 +7771,7 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088746860}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "ae5b1f5e8266"
+  "dom": "35bdc8793495"
  },
  {
   "i": 592,
@@ -7786,6 +7786,6 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":false}}]",
    "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088747120}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}],\"waiting\":[]}"
   ],
-  "dom": "dcf2f7fa5262"
+  "dom": "260953a15fe3"
  }
 ]
