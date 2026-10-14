@@ -1,0 +1,214 @@
+// The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
+// is covered with "this or that?" from the reading list, two entries side by side; ← or 1 for the
+// left, → or 2 for the right, ↓ when you can't say (nothing recorded), and an entry's title opens
+// it. The panel's Reading pane picks each pair and writes the sitting's choices as one fact
+// (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
+// a click (or ↵). Leaving the feed, or going through, ends the sitting.
+import { isFeed } from "./pages";
+
+const WAIT_MS = 10_000;
+
+interface Shown {
+  id: string;
+  title: string;
+  url: string | null;
+}
+interface Pair {
+  list: string;
+  a: Shown;
+  b: Shown;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isShown = (v: unknown): v is Shown => isRecord(v) && typeof v.id === "string" && typeof v.title === "string";
+const pairOf = (v: unknown): Pair | null =>
+  isRecord(v) && typeof v.list === "string" && isShown(v.a) && isShown(v.b) ? { list: v.list, a: v.a, b: v.b } : null;
+
+const CSS = `:host{all:initial}
+.ramp{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:18px;padding:24px;background:#fff;color:#18181b;font:500 15px/1.4 -apple-system,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){.ramp{background:#000;color:#f4f4f5}.card{border-color:rgb(255 255 255/.18)}}
+.ramp[hidden]{display:none}
+.ask{font-size:13px;opacity:.6}
+.cards{display:flex;gap:14px;max-width:820px;width:100%}
+.card{flex:1;display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgb(0 0 0/.15);border-radius:12px;cursor:pointer;text-align:left;background:transparent;color:inherit;font:inherit}
+.card:hover{border-color:currentColor}
+.title{font-size:16px;font-weight:600}.title a{color:inherit;text-decoration:none}.title a:hover{text-decoration:underline}
+.where,kbd{font-size:12px;opacity:.55}kbd{font:inherit}
+.row{display:flex;gap:10px}
+button.plain{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit}
+button:disabled{opacity:.45;cursor:default}`;
+
+/** The cover's parts, built once. */
+function build(): {
+  host: HTMLElement;
+  ramp: HTMLElement;
+  ask: HTMLElement;
+  cards: HTMLElement;
+  skip: HTMLButtonElement;
+  go: HTMLButtonElement;
+} {
+  const host = document.createElement("context-offramp");
+  const root = host.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = CSS;
+  const ramp = document.createElement("div");
+  ramp.className = "ramp";
+  ramp.hidden = true;
+  const ask = document.createElement("div");
+  ask.className = "ask";
+  const cards = document.createElement("div");
+  cards.className = "cards";
+  const skip = document.createElement("button");
+  skip.className = "plain";
+  skip.innerHTML = "Can't say <kbd>↓</kbd>";
+  const go = document.createElement("button");
+  go.className = "plain";
+  const row = document.createElement("div");
+  row.className = "row";
+  row.append(skip, go);
+  ramp.append(ask, cards, row);
+  root.append(style, ramp);
+  document.documentElement.append(host);
+  return { host, ramp, ask, cards, skip, go };
+}
+
+/** One side of the choice: its title (a link, when it has one), where it's from, and its keys. */
+function card(s: Shown, keys: string, choose: () => void): HTMLElement {
+  const c = document.createElement("div");
+  c.className = "card";
+  const title = document.createElement("div");
+  title.className = "title";
+  if (s.url) {
+    const a = document.createElement("a");
+    a.href = s.url;
+    a.textContent = s.title;
+    a.addEventListener("click", (e) => e.stopPropagation());
+    title.append(a);
+  } else title.textContent = s.title;
+  const where = document.createElement("div");
+  where.className = "where";
+  where.textContent = s.url ? new URL(s.url).hostname.replace(/^www\./, "") : "";
+  const k = document.createElement("kbd");
+  k.textContent = keys;
+  c.append(title, where, k);
+  c.addEventListener("click", choose);
+  return c;
+}
+
+class OffRamp {
+  private readonly ui: ReturnType<typeof build>;
+  private was = "";
+  private open = false;
+  /** Gone through to the feed: no cover until the feed is left and come back to. */
+  private through = false;
+  private since = 0;
+  private pair: Pair | null = null;
+
+  constructor(
+    private readonly app: string,
+    private readonly tell: (msg: object) => Promise<unknown>,
+  ) {
+    this.ui = build();
+    this.ui.skip.addEventListener("click", () => {
+      void this.ask();
+    });
+    this.ui.go.addEventListener("click", () => {
+      this.goThrough();
+    });
+  }
+
+  /** The next pair from the panel (after `last`, so it isn't asked again at once). */
+  private async ask(): Promise<void> {
+    const last = this.pair ? [this.pair.a.id, this.pair.b.id] : undefined;
+    this.pair = pairOf(await this.tell({ type: "pair?", last }));
+    this.draw();
+  }
+
+  private choose(side: "a" | "b"): void {
+    const p = this.pair;
+    if (!p) return;
+    const [won, lost] = side === "a" ? [p.a, p.b] : [p.b, p.a];
+    void this.tell({ type: "pick", won: won.id, lost: lost.id });
+    void this.ask();
+  }
+
+  private draw(): void {
+    const p = this.pair;
+    this.ui.ask.textContent = p ? `Which would you rather read? From ${p.list}` : "Nothing in the list to compare yet";
+    this.ui.cards.replaceChildren(
+      ...(p
+        ? [
+            card(p.a, "← or 1", () => {
+              this.choose("a");
+            }),
+            card(p.b, "→ or 2", () => {
+              this.choose("b");
+            }),
+          ]
+        : []),
+    );
+  }
+
+  private show(): void {
+    this.open = true;
+    this.since = Date.now();
+    this.ui.ramp.hidden = false;
+    void this.ask();
+  }
+
+  private hide(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.ui.ramp.hidden = true;
+    void this.tell({ type: "sitting over" });
+  }
+
+  private goThrough(): void {
+    if (Date.now() - this.since < WAIT_MS) return;
+    this.through = true;
+    this.hide();
+  }
+
+  /** A quarter second on: on a feed or off it, and the way through's countdown. */
+  tick(): void {
+    if (location.href !== this.was) {
+      this.was = location.href;
+      if (!isFeed(this.was)) {
+        this.through = false;
+        this.hide();
+      } else if (!this.open && !this.through) this.show();
+    }
+    if (!this.open) return;
+    const left = WAIT_MS - (Date.now() - this.since);
+    this.ui.go.disabled = left > 0;
+    this.ui.go.textContent =
+      left > 0 ? `Go to ${this.app}, in ${String(Math.ceil(left / 1000))}` : `Go to ${this.app} ↵`;
+  }
+
+  /** A key while it's up: its own, never the feed's. */
+  key(e: KeyboardEvent): void {
+    if (!this.open) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.key === "ArrowLeft" || e.key === "1") this.choose("a");
+    else if (e.key === "ArrowRight" || e.key === "2") this.choose("b");
+    else if (e.key === "ArrowDown") void this.ask();
+    else if (e.key === "Enter") this.goThrough();
+  }
+}
+
+/** The off-ramp on this site's feeds, for as long as `every` runs and `signal` hasn't aborted. */
+export function offramp(
+  app: string,
+  tell: (msg: object) => Promise<unknown>,
+  every: (ms: number, fn: () => void) => void,
+  signal: AbortSignal,
+): void {
+  const ramp = new OffRamp(app, tell);
+  every(250, () => {
+    ramp.tick();
+  });
+  addEventListener("keydown", (e) => ramp.key(e), { capture: true, signal });
+  addEventListener("pagehide", () => void tell({ type: "sitting over" }), { signal });
+}

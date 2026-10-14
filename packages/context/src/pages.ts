@@ -59,3 +59,19 @@ export function keptTitle(title: string): string | null {
     .trim();
   return t && !/^(YouTube|X|Twitter|Instagram)$/.test(t) ? t : null;
 }
+
+/** The feeds the off-ramp stands in front of (offramp.ts): X's home timeline, YouTube's and
+ *  Instagram's home pages, LinkedIn's feed. */
+export function isFeed(href: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(href);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.replace(/^(www|m|mobile)\./, "");
+  const path = u.pathname.replace(/\/+$/, "") || "/";
+  if (host === "x.com" || host === "twitter.com") return path === "/" || path === "/home";
+  if (host === "linkedin.com") return path === "/" || path === "/feed";
+  return (host === "youtube.com" || host === "instagram.com") && path === "/";
+}

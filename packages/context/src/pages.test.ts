@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keptTitle, keptUrl } from "./pages";
+import { isFeed, keptTitle, keptUrl } from "./pages";
 
 describe("pages worth keeping a link to", () => {
   it("a video or short, a post, by what says which it is", () => {
@@ -54,5 +54,22 @@ describe("pages worth keeping a link to", () => {
       'National Geographic on Instagram: "Lions at dawn"',
       null,
     ]);
+  });
+
+  it("the feeds the off-ramp stands in front of", () => {
+    const feeds = [
+      "https://x.com/home",
+      "https://twitter.com/",
+      "https://www.youtube.com/",
+      "https://www.instagram.com/",
+      "https://www.linkedin.com/feed/",
+    ];
+    const not = [
+      "https://x.com/DarioAmodei",
+      "https://www.youtube.com/watch?v=a",
+      "https://news.ycombinator.com/",
+      "https://www.instagram.com/natgeo/",
+    ];
+    expect([...feeds, ...not].map(isFeed)).toEqual([...feeds.map(() => true), ...not.map(() => false)]);
   });
 });

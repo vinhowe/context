@@ -12,6 +12,7 @@ import { track } from "$lib/track";
 import { view } from "$lib/view.svelte";
 import { panelApi } from "./api";
 import { keepFor } from "./keep";
+import { rankFor } from "./rank";
 import { hold, threadNamed } from "./place.svelte";
 import Pane from "./Pane.svelte";
 
@@ -52,6 +53,7 @@ $effect.root(() => {
 });
 
 void keepFor(hold);
+void rankFor(hold);
 
 const target = document.getElementById("app");
 if (target) mount(Pane, { target, props: { name: NAMES[hold] ?? hold, writes: hold === "scrolling" } });
