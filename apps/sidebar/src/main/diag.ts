@@ -1,6 +1,7 @@
 // Diagnostics: everything that goes wrong lands in one JSONL file, so it can be read without
 // anyone having to notice and copy it. ~/Library/Logs/note-sidebar/errors.jsonl, one problem per
 // line: { at, source, level, message, stack?, where? }. Capped at ~1MB (one rotated file kept).
+import { notAFault } from "$shared/notfaults";
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { app, crashReporter, type WebContents } from "electron";
@@ -69,6 +70,7 @@ export function watchRenderer(wc: WebContents): void {
   wc.on("console-message", (_e, level, message, line, sourceId) => {
     if (level < WARNING) return;
     if (message.startsWith("Uncaught")) return; // already reported, with its stack, by the page
+    if (notAFault(message)) return;
     report({
       source: "renderer",
       level: level >= ERROR ? "error" : "warn",
