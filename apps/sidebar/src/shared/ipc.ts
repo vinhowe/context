@@ -113,13 +113,16 @@ export interface Bubble {
   named: boolean;
   /** When it was current: what hovering it previews. */
   spans: Span[];
+  /** Claude waits on you in its thread (waits.ts): since when (ms), and for what. */
+  waiting?: { since: number; for: "reply" | "answer" };
 }
 
-/** The tasks at the bottom of the screen: the last few, then the current one, whose color also
- *  borders the screen (and the screenshots follow it). */
+/** The tasks at the bottom of the screen: the last few, then those Claude waits on you in (the
+ *  longest waiting first), then the current one. */
 export interface TaskStrip {
   current: Bubble | null;
   recent: Bubble[];
+  waiting: Bubble[];
 }
 
 interface ProblemReport {

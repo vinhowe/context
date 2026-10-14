@@ -162,6 +162,17 @@ The original brief asked for:
   keeping their room (`main/dock.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
+- **Claude waiting on you** (`src/shared/waits.ts`, the-model.md): the thread hook also runs on
+  Claude Code's Stop (it finished its turn), Notification (stuck on a permission or a question)
+  and, only while a session is stuck, PostToolUse (it went on), and the gateway says so: `wait
+  {session, thread, for: reply | answer | null}`, the latest per session standing. A message in
+  the session answers it; going to its thread (a visit, or a switch to one of its tasks) ends it,
+  and half a day lapses it. Its thread's latest task moves next to the current one in the bubbles,
+  ringed in its color with how long it's waited, and bounces three times, again every 5 minutes;
+  stuck on an answer, it bounces until you go (Lucide's message-circle-question says so). Waited
+  on itself, the current bubble bounces in place. Clicking one goes to it, and the pedals' picker
+  lists the waiting first (chosen, so F16 then Enter goes there), "Claude waiting 4m" or "Claude
+  asks you". It counts no time and moves no task by itself.
 - **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
   among what was written (under ten seconds left out; one task's stretches one after another are
   one line). Several together fold into one line, "12 tasks 14:12–16:21, desktop sidebar 36m,

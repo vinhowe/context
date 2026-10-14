@@ -5,7 +5,8 @@ import { windowWords, type Span } from "$shared/attention";
 import type { Bubble, TaskStrip } from "$shared/ipc";
 import { titleOf, type Model } from "$shared/model";
 import { timeIn, type Task } from "$shared/tasks";
-import { threadOf } from "$shared/taskthreads";
+import { latestIn, threadOf } from "$shared/taskthreads";
+import { waiting } from "$shared/waits";
 import { taskColor } from "./taskcolors";
 import { duration, stamp } from "./time";
 
@@ -84,30 +85,50 @@ export const fleeting = (m: Model, t: Task, names: ReadonlyMap<string, Called>):
 export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): string =>
   nameOf(m, t) ?? names.get(t.id)?.label ?? whenOf(t);
 
-/** The row at the bottom of the screen: the last few tasks, then the current one (if any). */
+type Waited = NonNullable<Bubble["waiting"]>;
+
+/** The tasks Claude waits on you in (waits.ts): each waiting thread's latest task, the longest
+ *  waiting first. (A thread never a task isn't shown: Claude's messages make it one.) */
+export function waitedTasks(m: Model): Map<string, Waited> {
+  const out = new Map<string, Waited>();
+  for (const w of waiting(m)) {
+    const t = latestIn(m, w.thread);
+    if (t && !out.has(t.id)) out.set(t.id, { since: w.since, for: w.for });
+  }
+  return out;
+}
+
+/** The row at the bottom of the screen: the last few tasks, then those Claude waits on you in,
+ *  then the current one (if any; waited on itself, it says so). */
 export async function taskStrip(m: Model): Promise<TaskStrip | null> {
   const current = m.tasks.current;
+  const waits = waitedTasks(m);
+  const waited = [...waits.keys()].flatMap((id) => (id === current?.id ? [] : (m.tasks.get(id) ?? [])));
   // A few more than are shown: tasks called the same (the same window) show once, the latest.
   const candidates = m.tasks
     .recent()
-    .filter((t) => t.id !== current?.id)
+    .filter((t) => t.id !== current?.id && !waits.has(t.id))
     .slice(0, RECENT_SHOWN * 3);
-  if (!current && !candidates.length) return null;
-  const names = await called(m, current ? [...candidates, current] : candidates);
-  const bubble = (t: Task): Bubble => ({
-    id: t.id,
-    color: taskColor(t.color),
-    label: callOf(m, t, names),
-    named: nameOf(m, t) !== null,
-    spans: replaySpans(m, t),
-  });
+  if (!current && !candidates.length && !waited.length) return null;
+  const names = await called(m, [...candidates, ...waited, ...(current ? [current] : [])]);
+  const bubble = (t: Task): Bubble => {
+    const w = waits.get(t.id);
+    return {
+      id: t.id,
+      color: taskColor(t.color),
+      label: callOf(m, t, names),
+      named: nameOf(m, t) !== null,
+      spans: replaySpans(m, t),
+      ...(w ? { waiting: w } : {}),
+    };
+  };
   const now = current ? bubble(current) : null;
-  const seen = new Set(now ? [now.label] : []);
+  const seen = new Set([now, ...waited.map(bubble)].flatMap((b) => (b ? [b.label] : [])));
   const recent = candidates
     .filter((t) => !fleeting(m, t, names))
     .map(bubble)
     .filter((b) => !seen.has(b.label) && Boolean(seen.add(b.label)))
     .slice(0, RECENT_SHOWN)
     .reverse();
-  return { current: now, recent };
+  return { current: now, recent, waiting: waited.map(bubble) };
 }

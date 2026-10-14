@@ -13,7 +13,8 @@ import { freshColor } from "$shared/tasks";
 import { store } from "./store.svelte";
 import { taskColor } from "./taskcolors";
 import { callOf, called } from "./taskwords";
-import { asThread, latestIn, naming, pressChance } from "$shared/taskthreads";
+import { asThread, latestIn, naming, pressChance, threadOf } from "$shared/taskthreads";
+import { answeredIn } from "$shared/waits";
 import { pickable } from "./taskpicker";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
@@ -85,6 +86,7 @@ async function goBack(task: string, instead?: string): Promise<void> {
     { type: "back", data: { task: t.id } },
     ...(instead ? [{ type: "drop" as const, data: { task: instead } }] : []),
     ...asThread(m, t),
+    ...answeredIn(m, threadOf(m, t)?.id ?? null),
   ]);
   flash(`Back to ${callOf(m, t, await called(m, [t]))}`);
 }
