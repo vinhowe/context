@@ -1,11 +1,11 @@
 // How the facts about entries themselves change the picture (model.ts applies every fact): made,
-// edited, filed and unfiled, opened and resolved, deleted and restored.
+// edited, filed and unfiled, opened and resolved, crossed off, deleted and restored.
 import type { Envelope } from "./events";
 import { feel } from "./feel";
 import type { Model } from "./model";
 import { unfocus } from "./visits";
 
-type EntryFact = "create" | "edit" | "file" | "unfile" | "open" | "resolve" | "delete" | "restore";
+type EntryFact = "create" | "edit" | "file" | "unfile" | "open" | "resolve" | "cross" | "delete" | "restore";
 
 export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => void } = {
   create: (m, { at, actor, data }) => {
@@ -59,6 +59,12 @@ export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => voi
     e.state = "resolved";
     e.outcome = data.outcome;
     e.activeAt = at;
+  },
+  cross: (m, { data }) => {
+    const e = m.entries.get(data.entry);
+    if (!e) return;
+    if (data.on) e.crossed = true;
+    else delete e.crossed;
   },
   delete: (m, { at, data }) => {
     const e = m.entries.get(data.entry);

@@ -58,6 +58,8 @@ export interface Entry {
   stance?: Felt;
   /** A habit, from some day on (habits.ts): a thread, where its words go. */
   habit?: true;
+  /** Crossed off (`cross`): done as an item, wherever it's filed. */
+  crossed?: true;
 }
 
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;

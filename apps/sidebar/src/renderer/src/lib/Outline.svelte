@@ -185,6 +185,7 @@
     <div data-row={line.key}>
       <QuietRow
         count={line.quiet}
+        words={line.words}
         expanded={line.expanded}
         selected={line.key === outline.selLine?.key}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}

@@ -1,6 +1,7 @@
 <script lang="ts">
-  // By area's quiet areas (nothing in them for a while) as one line, opened like a fold to list
-  // them: l or ↵ on it, or a click. It's no entry, so keys about entries pass it by.
+  // By area's quiet areas (nothing in them for a while), or a thread's crossed-off entries ("3
+  // closed"), as one line, opened like a fold to list them: l or ↵ on it, or a click. It's no entry,
+  // so keys about entries pass it by.
   import { QUIET_DAYS } from "./recency";
   import { tally } from "./tally";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -8,6 +9,7 @@
 
   const {
     count,
+    words,
     expanded,
     selected,
     focused,
@@ -15,6 +17,8 @@
     ontoggle,
   }: {
     count: number;
+    /** What they are (none: quiet threads). */
+    words?: string;
     expanded: boolean;
     selected: boolean;
     focused: boolean;
@@ -39,7 +43,9 @@
   {/if}
   <button
     class="flex w-full items-center gap-1 text-left hover:text-foreground"
-    title="Areas with nothing in them for {QUIET_DAYS} days: l or ↵ opens and folds"
+    title={words
+      ? "Crossed off (x in the thread): l or ↵ opens and folds"
+      : `Areas with nothing in them for ${String(QUIET_DAYS)} days: l or ↵ opens and folds`}
     use:tally={"click.quiet"}
     onclick={() => {
       onselect();
@@ -49,6 +55,7 @@
     <span class="flex w-3 shrink-0 justify-center"
       >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</span
     >
-    {count} quiet thread{count === 1 ? "" : "s"}
+    {count}
+    {words ?? (count === 1 ? "quiet thread" : "quiet threads")}
   </button>
 </div>

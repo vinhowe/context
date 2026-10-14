@@ -71,6 +71,9 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     if (e?.state === "resolved" && e.outcome) return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome } }];
     return null;
   },
+  cross: ({ data }, { model }) => [
+    { type: "cross", data: { entry: data.entry, on: model.get(data.entry)?.crossed === true } },
+  ],
   delete: ({ data }, { model }) => {
     const e = model.get(data.entry);
     return e && !e.deleted ? [{ type: "restore", data: { entry: e.id } }] : [];

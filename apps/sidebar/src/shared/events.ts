@@ -35,6 +35,9 @@ export interface EventData {
    *  said. Either way it's a thread. */
   open: { entry: Id; on?: boolean };
   resolve: { entry: Id; outcome: Outcome };
+  /** Crossed off where it's filed (a list's item got, something on the reading list read): done
+   *  as an item, still an entry, not a thread; on false, not any more. */
+  cross: { entry: Id; on: boolean };
   /** Standard tier: which thread you're in. Sessions and the MRU stack derive from these.
    *  Focus is the person's, not the device's: a focus from any device moves you. */
   focus: { thread: Id };

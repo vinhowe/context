@@ -20,3 +20,13 @@ S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("
 S("+ again: for planning again", k("+"));
 S("q, C, home; ⌘⌫ on Home: kept out of planning, gone from the finder", k("q", "C"), t("home"), k("Meta+Backspace"));
 S("Esc: closed", k("Escape"));
+S(
+  "Into Groceries, G, x: the newest crossed off, under “1 closed” at the top",
+  k("Space"),
+  t("groceries"),
+  k("Enter"),
+  k("G"),
+  k("x"),
+);
+S("gg, l on “1 closed”: open, it struck through inside", k("g", "g"), k("l"));
+S("j, x: not crossed off any more, back among the rest", k("j"), k("x"));

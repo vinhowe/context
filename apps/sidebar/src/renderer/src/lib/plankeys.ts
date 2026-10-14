@@ -14,6 +14,7 @@ import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { movePlan } from "./planmove";
 import { unbreak } from "./breakkeys";
+import { crossesHere, toggleCross } from "./crosskeys";
 import { notOn, onPlan, planOf } from "./plantext";
 import { startLeft } from "./runkeys";
 import { keepSelected, outline } from "./selection.svelte";
@@ -125,6 +126,7 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
  *  a row that isn't planned (Also, Threads), that's logging what you did. */
 export async function toggleDoneSelected(): Promise<void> {
   const entry = selectedEntry();
+  if (entry && crossesHere(entry)) return toggleCross(entry);
   const day = markDay();
   if (!entry || !day || isBreak(entry, day)) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));

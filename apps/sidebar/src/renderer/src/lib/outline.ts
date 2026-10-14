@@ -176,6 +176,15 @@ class Rows {
     this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
   }
 
+  /** In a thread, what's crossed off: one quiet line at the top, "3 closed", opened like a fold. */
+  closed(crossed: readonly Entry[], thread: Id): void {
+    if (!crossed.length) return;
+    const key = `${thread}/closed`;
+    const expanded = this.open.has(key);
+    this.out.push({ key, depth: 0, expanded, section: null, quiet: crossed.length, words: "closed" });
+    if (expanded) this.add(crossed, 1, thread, key);
+  }
+
   /** By area's quiet areas: one line, opened like a fold. */
   quiet(areas: readonly Entry[]): void {
     if (!areas.length || !this.section) return;
@@ -189,8 +198,19 @@ class Rows {
  *  sections' entries, with the `expanded` folds opened. */
 export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
-  if (current) rows.add(model.members(current.id), 0, current.id, current.id);
-  else
+  if (current) {
+    const all = model.members(current.id);
+    rows.closed(
+      all.filter((e) => e.crossed),
+      current.id,
+    );
+    rows.add(
+      all.filter((e) => !e.crossed),
+      0,
+      current.id,
+      current.id,
+    );
+  } else
     for (const s of top) {
       rows.section = s.section;
       rows.areas = s.areas;

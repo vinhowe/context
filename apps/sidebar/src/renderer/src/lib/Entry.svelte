@@ -137,7 +137,7 @@
       title: titleOf(entry),
       count: entry.members.size,
       activeAt: entry.activeAt,
-      resolved: entry.state === "resolved",
+      resolved: entry.state === "resolved" || entry.crossed === true,
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
       edited: entry.versions > 1,
