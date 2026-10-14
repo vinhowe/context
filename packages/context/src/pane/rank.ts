@@ -1,9 +1,10 @@
 // The off-ramp's "this or that?" (offramp.ts on a feed), answered by the Reading pane, which has the
-// log: the pair to ask next from the list (ranking.ts nextPair, the sidebar's shared rules), and the
+// log: the pair to ask next from the list (ranking.ts nextPair, the sidebar's shared rules), a page
+// of the list as it ranks now (ranked), and the
 // choices, gathered into one `compare` fact per sitting (docs/compare.md): written when the sitting
 // ends (the feed left or let through, the panel closed) or every 25 choices, never one a choice.
 import { titleOf, type Entry, type Id } from "$shared/model";
-import { nextPair } from "$shared/ranking";
+import { nextPair, ranked } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
 import { threadNamed } from "./place.svelte";
 
@@ -54,11 +55,24 @@ function pairAfter(thread: Entry, last: [Id, Id] | undefined): unknown {
   return pair ? { list: titleOf(thread), a: shown(pair[0]), b: shown(pair[1]) } : null;
 }
 
-/** What a feed asks: the next pair, a choice, or that the sitting's over. */
+/** How many of the ranked list a page of the off-ramp's "top so far" shows. */
+const PAGE = 5;
+
+/** A page of the list, best first: the off-ramp's "top so far". */
+function topPage(thread: Entry, page: number): unknown {
+  const all = ranked(store.model, thread.id);
+  const pages = Math.max(1, Math.ceil(all.length / PAGE));
+  const at = Math.min(Math.max(0, page), pages - 1);
+  const items = all.slice(at * PAGE, at * PAGE + PAGE).map((r) => shown(r.entry));
+  return { items, page: at, pages, first: at * PAGE + 1 };
+}
+
+/** What a feed asks: the next pair, a page of the top, a choice, or that the sitting's over. */
 function answer(msg: Record<string, unknown>): unknown {
   const thread = threadNamed(LIST);
   if (!thread) return null;
   if (msg.type === "pair?") return pairAfter(thread, lastOf(msg.last));
+  if (msg.type === "top?") return topPage(thread, typeof msg.page === "number" ? msg.page : 0);
   if (msg.type === "pick" && typeof msg.won === "string" && typeof msg.lost === "string")
     pick(thread.id, msg.won, msg.lost);
   if (msg.type === "sitting over") void write();
@@ -75,7 +89,7 @@ export async function rankFor(hold: string): Promise<void> {
   if (hold !== "reading") return;
   const w = (await chrome.windows.getCurrent()).id;
   chrome.runtime.onMessage.addListener((msg: unknown, _sender, respond) => {
-    if (!isRecord(msg) || msg.windowId !== w || !["pair?", "pick", "sitting over"].includes(String(msg.type))) {
+    if (!isRecord(msg) || msg.windowId !== w || !["pair?", "top?", "pick", "sitting over"].includes(String(msg.type))) {
       return false;
     }
     void loaded().then(() => {

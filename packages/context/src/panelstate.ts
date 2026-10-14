@@ -75,11 +75,15 @@ export function tabAsked(msg: unknown, sender: chrome.runtime.MessageSender): bo
   return true;
 }
 
-/** The off-ramp's asks (offramp.ts: the next pair, a choice, the sitting's end), passed to the
+/** The off-ramp's asks (offramp.ts: the next pair, a page of the top, a choice, the sitting's end), passed to the
  *  panel in its tab's window, whose Reading pane answers (pane/rank.ts). True if it was one. */
 export function rankAsked(msg: unknown, sender: chrome.runtime.MessageSender, respond: (v: unknown) => void): boolean {
   const windowId = sender.tab?.windowId;
-  if (!isRecord(msg) || windowId === undefined || !["pair?", "pick", "sitting over"].includes(String(msg.type))) {
+  if (
+    !isRecord(msg) ||
+    windowId === undefined ||
+    !["pair?", "top?", "pick", "sitting over"].includes(String(msg.type))
+  ) {
     return false;
   }
   chrome.runtime.sendMessage({ ...msg, windowId }).then(respond, () => respond(null));

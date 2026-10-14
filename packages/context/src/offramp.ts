@@ -1,10 +1,12 @@
 // The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
 // is covered with "this or that?" from the reading list, two entries side by side; ← or 1 for the
 // left, → or 2 for the right, ↓ when you can't say (nothing recorded), and an entry's title opens
-// it. The panel's Reading pane picks each pair and writes the sitting's choices as one fact
+// it. Under it, the top so far, a page at a time ([ and ] turn it: toplist.ts). The panel's Reading
+// pane picks each pair and writes the sitting's choices as one fact
 // (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
 // a click (or ↵). Leaving the feed, or going through, ends the sitting.
 import { isFeed } from "./pages";
+import { pageOf, TOP_CSS, topList } from "./toplist";
 
 const WAIT_MS = 10_000;
 
@@ -37,16 +39,18 @@ gap:18px;padding:24px;background:#fff;color:#18181b;font:500 15px/1.4 -apple-sys
 .where,kbd{font-size:12px;opacity:.55}kbd{font:inherit}
 .row{display:flex;gap:10px}
 button.plain{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit}
-button:disabled{opacity:.45;cursor:default}`;
+button:disabled{opacity:.45;cursor:default}
+${TOP_CSS}`;
 
 /** The cover's parts, built once. */
-function build(): {
+function build(turn: (by: number) => void): {
   host: HTMLElement;
   ramp: HTMLElement;
   ask: HTMLElement;
   cards: HTMLElement;
   skip: HTMLButtonElement;
   go: HTMLButtonElement;
+  top: ReturnType<typeof topList>;
 } {
   const host = document.createElement("context-offramp");
   const root = host.attachShadow({ mode: "closed" });
@@ -67,10 +71,11 @@ function build(): {
   const row = document.createElement("div");
   row.className = "row";
   row.append(skip, go);
-  ramp.append(ask, cards, row);
+  const top = topList(turn);
+  ramp.append(ask, cards, row, top.el);
   root.append(style, ramp);
   document.documentElement.append(host);
-  return { host, ramp, ask, cards, skip, go };
+  return { host, ramp, ask, cards, skip, go, top };
 }
 
 /** One side of the choice: its title (a link, when it has one), where it's from, and its keys. */
@@ -109,7 +114,9 @@ class OffRamp {
     private readonly app: string,
     private readonly tell: (msg: object) => Promise<unknown>,
   ) {
-    this.ui = build();
+    this.ui = build((by) => {
+      this.turn(by);
+    });
     this.ui.skip.addEventListener("click", () => {
       void this.ask();
     });
@@ -130,13 +137,29 @@ class OffRamp {
     this.pair = pairOf(await this.tell({ type: "pair?", last }));
     this.asking = false;
     this.draw();
+    if (!last) void this.showTop();
+  }
+
+  /** The top's page on screen. */
+  private page = 0;
+
+  /** A page of the top, from the panel. */
+  private async showTop(): Promise<void> {
+    const p = pageOf(await this.tell({ type: "top?", page: this.page }));
+    if (p) this.page = p.page;
+    this.ui.top.show(p);
+  }
+
+  private turn(by: number): void {
+    this.page = Math.max(0, this.page + by);
+    void this.showTop();
   }
 
   private choose(side: "a" | "b"): void {
     const p = this.pair;
     if (!p) return;
     const [won, lost] = side === "a" ? [p.a, p.b] : [p.b, p.a];
-    void this.tell({ type: "pick", won: won.id, lost: lost.id });
+    void this.tell({ type: "pick", won: won.id, lost: lost.id }).then(() => this.showTop());
     void this.ask();
   }
 
@@ -199,11 +222,34 @@ class OffRamp {
     if (!this.open) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.key === "ArrowLeft" || e.key === "1") this.choose("a");
-    else if (e.key === "ArrowRight" || e.key === "2") this.choose("b");
-    else if (e.key === "ArrowDown") void this.ask();
-    else if (e.key === "Enter") this.goThrough();
+    this.keys[e.key]?.();
   }
+
+  /** The cover's keys. */
+  private readonly keys: Partial<Record<string, () => void>> = {
+    ArrowLeft: () => {
+      this.choose("a");
+    },
+    "1": () => {
+      this.choose("a");
+    },
+    ArrowRight: () => {
+      this.choose("b");
+    },
+    "2": () => {
+      this.choose("b");
+    },
+    ArrowDown: () => void this.ask(),
+    Enter: () => {
+      this.goThrough();
+    },
+    "[": () => {
+      this.turn(-1);
+    },
+    "]": () => {
+      this.turn(1);
+    },
+  };
 }
 
 /** The off-ramp on this site's feeds, for as long as `every` runs and `signal` hasn't aborted. */
