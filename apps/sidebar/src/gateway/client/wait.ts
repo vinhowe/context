@@ -1,5 +1,5 @@
 // What the thread hook says when Claude is waiting on you in a session's thread: it finished its
-// turn (Stop), or it's stuck until you answer a permission or a question (Notification); and that
+// turn with nothing left running (Stop), or it's stuck until you answer a permission or a question (Notification); and that
 // it went on again after such an answer (PostToolUse, run only while a session here is stuck:
 // setup.ts). Nothing for a session with no thread, and nothing kept when the gateway can't be
 // reached (a wait said late is no use).
@@ -19,7 +19,10 @@ type For = "reply" | "answer" | null;
 /** What this hook event says about Claude waiting in `session`, if anything. */
 function said(input: Record<string, unknown>, session: string): For | undefined {
   const event = input.hook_event_name;
-  if (event === "Stop") return "reply";
+  // A turn that ends with background work in flight (agents, shells: the hook's `background_tasks`)
+  // isn't Claude done: it wakes again by itself when they report, so it isn't waiting on you.
+  if (event === "Stop")
+    return Array.isArray(input.background_tasks) && input.background_tasks.length > 0 ? null : "reply";
   if (event === "Notification") return ASKS.has(String(input.notification_type)) ? "answer" : undefined;
   if (event === "PostToolUse") return existsSync(join(STUCK, session)) ? null : undefined;
   return undefined;

@@ -110,6 +110,7 @@ describe("a session's messages", () => {
     await waitHook({ hook_event_name: "PostToolUse", session_id: "S2" });
     await waitHook({ hook_event_name: "PostToolUse", session_id: "S2" }); // not stuck: nothing
     await waitHook({ hook_event_name: "Stop", session_id: "S9" }); // no thread: nothing
+    await waitHook({ hook_event_name: "Stop", session_id: "S1", background_tasks: [{ id: "a" }] }); // its agents go on: not waiting
     await say("thanks", "S1");
     const sent = (await hubEvents()).slice(before);
     expect(sent.map((e) => [e.type, e.data.session, e.data.for])).toEqual([
