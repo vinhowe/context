@@ -19,7 +19,8 @@ import "./editing.ts"; // then editing in live preview, and :plain
 import "./servers.ts"; // and which hub
 import "./dayplan.ts"; // and the Plan in time
 import "./planning.ts"; // then planning by name (C)
-import "./canvas.ts"; // and last, what Canvas says is coming up
+import "./canvas.ts"; // and what Canvas says is coming up
+import "./done.ts"; // and last, what's done today, under Done
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */

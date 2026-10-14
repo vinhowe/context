@@ -77,6 +77,21 @@ describe("any day", () => {
     ]);
   });
 
+  it("today: what's done is out of the Plan, under Done; a later day keeps it all in the Plan", () => {
+    const m = history();
+    const done = (entry: string, day: string): Draft => ({ type: "mark", data: { entry, day, outcome: "done" } });
+    apply(m, commit("B", SAT), commit("C", SAT), done("B", SAT), commit("B", SUN), done("B", SUN));
+    const today = dayParts(m, when(SAT));
+    expect([today.plan.map((i) => i.entry), today.done.map((i) => i.entry)]).toEqual([["C"], ["B"]]);
+    const sections = sectionsOf(m, today, when(SAT)).sections;
+    expect(ids(sections).slice(1, 3)).toEqual([
+      ["plan", ["C"]],
+      ["done", ["B"]],
+    ]);
+    const later = dayParts(m, when(SUN));
+    expect([later.plan.map((i) => i.entry), later.done]).toEqual([["B"], []]);
+  });
+
   it("a day gone by: its plan, with where it went, what else got time, and its log", () => {
     const m = history();
     apply(m, commit("A", SAT));

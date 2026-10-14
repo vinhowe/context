@@ -49,11 +49,11 @@ async function asThreads(entries: readonly Id[]): Promise<void> {
 
 /** r: these rows started now, the first a switch (none: alongside), the rest alongside it (a group
  *  started together, W10). */
-export async function start(entries: readonly Id[], alongside = false): Promise<string[]> {
+export async function start(entries: readonly Id[], alongside = false, before: Draft[] = []): Promise<string[]> {
   await asThreads(entries);
   const at = new Date().toISOString();
   const drafts = entries.map((e, i) => startOf(e, alongside || i > 0, at));
-  return perform("start", drafts, { tasks: true });
+  return perform(before.length ? "keep going" : "start", [...before, ...drafts], { tasks: true });
 }
 
 /** r on a running row: its tasks aren't current any more. */

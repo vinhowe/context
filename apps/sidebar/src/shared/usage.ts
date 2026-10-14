@@ -9,7 +9,7 @@ import { isFeature, type Feature } from "./features";
 const VIEWS = ["today", "past", "future", "thread", "pins", "threads"] as const;
 /** The selected row: one of the day's sections, a pin's row (Today's Pins due, or the pins
  *  view), or anywhere else a thread or an entry. */
-const ROWS = ["carried", "plan", "also", "suggested", "pins-due", "pinned", "thread", "entry"] as const;
+const ROWS = ["carried", "plan", "done", "also", "suggested", "pins-due", "pinned", "thread", "entry"] as const;
 export type View = (typeof VIEWS)[number];
 export type Row = (typeof ROWS)[number];
 

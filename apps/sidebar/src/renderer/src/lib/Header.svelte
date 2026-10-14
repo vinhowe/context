@@ -71,10 +71,12 @@
     {:else}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{#if view.day.plan.length}{progress(view.day.plan)}{:else if view.kind === "today"}{threadCount} thread{threadCount ===
-          1
-            ? ""
-            : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}{/if}</span
+        >{#if view.day.plan.length + view.day.done.length}{progress([
+            ...view.day.plan,
+            ...view.day.done,
+          ])}{:else if view.kind === "today"}{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
+            ? `, ${view.unfiledCount} in no thread`
+            : ""}{/if}</span
       >
     {/if}
     <button

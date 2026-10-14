@@ -1,34 +1,52 @@
 // Today's sections (and the threads view's, and the pins view's groups), folded or not: a folded
 // section keeps its heading, with how much is in it, and shows nothing else until it's opened (a
-// click on the heading or its chip, zf in it, zR for all). Kept on this device (a way of seeing,
-// so localStorage, not the log).
+// click on the heading or its chip, zf in it, zR for all). Done starts folded, until it's opened.
+// Kept on this device (a way of seeing, so localStorage, not the log).
 import type { Section, TopSection } from "./outline";
 
 const KEY = "sidebar.foldedSections";
+const OPENED = "sidebar.openedSections";
+/** Folded until they're opened: what's done today (it's out of the way of what's left). */
+const FOLDED_FIRST: readonly Section[] = ["done"];
 
-function load(): Section[] {
+function load(key: string): Section[] {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(v) ? v.filter((s): s is Section => typeof s === "string") : [];
   } catch {
     return [];
   }
 }
 
+function keep(key: string, list: Section[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    /* kept for this session only */
+  }
+}
+
 class Folds {
-  folded = $state<Section[]>(load());
+  private shut = $state<Section[]>(load(KEY));
+  private opened = $state<Section[]>(load(OPENED));
+
+  /** Every folded section. */
+  get folded(): Section[] {
+    return [...this.shut, ...FOLDED_FIRST.filter((s) => !this.opened.includes(s))];
+  }
 
   has(s: Section | null): boolean {
     return s !== null && this.folded.includes(s);
   }
 
   set(s: Section, fold: boolean): void {
-    this.folded = fold ? [...new Set([...this.folded, s])] : this.folded.filter((x) => x !== s);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(this.folded));
-    } catch {
-      /* kept for this session only */
+    if (FOLDED_FIRST.includes(s)) {
+      this.opened = fold ? this.opened.filter((x) => x !== s) : [...new Set([...this.opened, s])];
+      keep(OPENED, this.opened);
+      return;
     }
+    this.shut = fold ? [...new Set([...this.shut, s])] : this.shut.filter((x) => x !== s);
+    keep(KEY, this.shut);
   }
 }
 

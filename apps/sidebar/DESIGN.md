@@ -322,8 +322,10 @@ The original brief asked for:
   rules by the cases it records): in time order, each row with how long it is, and the time it's
   fixed at or the part of the day it waits for, if it has one ("4h"; "15:00", "1h"), not where a
   flexible row would start (only where it lands if you start now: it moves with the clock, and the
-  order says what comes when); a time that passed, a heading where the day moves into the
-  afternoon or evening, and a line where now is. It's a budget, not a schedule
+  order says what comes when), and a time that passed. Today, it's what's still to do: what's
+  done (and time for an app that's over) folds under *Done* below it, folded until it's opened,
+  where `r` keeps a row going (not done after all, and running again). No headings for the parts
+  of the day, nor a line for now: the user found them clutter. It's a budget, not a schedule
   (`docs/working-on-the-plan.md`, `src/shared/working.ts`): beside the Plan's heading, "6h
   planned, 4h of the day left", amber when that's more; above a time with more planned before it
   than there's time for, "Before Lunch: 3h planned, 1h until 12:00", in amber; only a time runs

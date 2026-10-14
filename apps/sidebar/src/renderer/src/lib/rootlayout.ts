@@ -8,9 +8,6 @@ import { SECTIONS, type Line, type Section } from "./outline";
 export type RootMark =
   | { key: string; waiting: number }
   | { key: string; empty: Section }
-  /** In the Plan, in time (dayplan.ts): where the day moves into another part, and where now is. */
-  | { key: string; part: string }
-  | { key: string; now: true }
   /** Too much planned before a time (dayplan.ts), in amber. */
   | { key: string; over: string };
 

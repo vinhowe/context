@@ -3,9 +3,10 @@
 // tracking, W11); on what's running, r stops it; R starts it alongside what's running. :left says what's left of a row worked on (c on one opens it). The
 // facts are planning.ts's; the rules, $shared/working.ts. What's running shows in the strip under
 // the header (RunningStrip.svelte), and on the phone's Lock Screen. r on a row planned alongside
-// others starts them all, together (W10), and R starts them all alongside what's running.
+// others starts them all, together (W10), and R starts them all alongside what's running. r on
+// what's done today keeps it going: not done after all, and running again.
 import { duration, type DayRow } from "$shared/daytime";
-import type { Id } from "$shared/model";
+import { titleOf, type Draft, type Id } from "$shared/model";
 import { parseCommit } from "$shared/when";
 import { isRunning, leftOf, startable } from "$shared/working";
 import { dayInTime, type DayInTime } from "./dayplan";
@@ -59,15 +60,33 @@ export async function runSelected(alongside: boolean): Promise<void> {
   endRange();
   if (run.length > 1) return runRun(run, alongside);
   const entry = selected();
-  const why = entry ? cannotRun(entry) : undefined;
-  if (!entry || why) {
-    if (why) flash(why, "warn");
+  if (entry) await runOne(entry, alongside);
+}
+
+/** Done today (not time for an app): r keeps it going. */
+function doneToday(entry: Id): boolean {
+  const item = store.model.plans.item(view.today, entry);
+  return item?.choice === "in" && item.outcome === "done" && !item.app;
+}
+
+async function runOne(entry: Id, alongside: boolean): Promise<void> {
+  if (doneToday(entry)) return keepGoing(entry, alongside);
+  const why = cannotRun(entry);
+  if (why) {
+    flash(why, "warn");
     return;
   }
   const at = today(entry);
   if (!at) return;
   if (isRunning(at.row, at.t.now)) await stopRunning(at, alongside);
   else await startRunning(at, alongside);
+}
+
+/** r on what's done today: not done after all, and running again (one undo). */
+async function keepGoing(entry: Id, alongside: boolean): Promise<void> {
+  const undone: Draft = { type: "mark", data: { entry, day: view.today, outcome: null } };
+  await keepSelected(() => run.start([entry], alongside, [undone]));
+  flash(`${titleOf(store.model.get(entry))}: going again${alongside ? ", alongside" : ""}, u to undo`);
 }
 
 async function stopRunning({ t, row }: { t: DayInTime; row: DayRow }, alongside: boolean): Promise<void> {

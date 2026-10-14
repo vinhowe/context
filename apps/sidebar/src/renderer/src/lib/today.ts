@@ -29,7 +29,7 @@ import { unsortedOf } from "./unsorted";
 import { comingSection } from "./canvasview";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
-import { clashesOf, dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
+import { clashesOf, dayInTime, doneIn, inTime, timesOf, type DayInTime } from "./dayplan";
 import { leadsOf } from "./alongside";
 import type { DayRow } from "$shared/daytime";
 
@@ -51,7 +51,10 @@ type Suggested = Suggestion | { entry: Id; lately: true };
  *  gone by; pins that are due, only today. */
 export interface DayParts {
   carried: Carried[];
+  /** What's still to do (a later or earlier day: all of it). */
   plan: DayItem[];
+  /** Today: what's done of the plan, under its own folded heading (B in the user's Today). */
+  done: DayItem[];
   also: Also[];
   suggested: Suggested[];
   pins: Pin[];
@@ -87,8 +90,11 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
 export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
   const carried = kind === "today" ? carryOver(m, day) : [];
-  const { plan, time } = planIn(m, day, kind, now);
-  const taken = new Set([...carried, ...plan].map((i) => i.entry));
+  const { plan: all, time } = planIn(m, day, kind, now);
+  const isDone = (i: DayItem): boolean => kind === "today" && !!time && doneIn(i, time);
+  const plan = all.filter((i) => !isDone(i));
+  const done = all.filter(isDone);
+  const taken = new Set([...carried, ...all].map((i) => i.entry));
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
   const due = kind === "today" ? pinsDue(m, day) : [];
@@ -96,7 +102,8 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const active = kind === "past" ? [] : lately(m, day, recent, new Set([...taken, ...due.map((p) => p.entry)]));
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = once(due, taken);
-  return { carried, plan, also, suggested, pins, rest: restOf(active.length, shown), ...(time ? { time } : {}) };
+  const rest = restOf(active.length, shown);
+  return { carried, plan, done, also, suggested, pins, rest, ...(time ? { time } : {}) };
 }
 
 /** The day's plan: in time on today and later days (as the phone has it), else as planned. */
@@ -172,10 +179,11 @@ function logOf(m: Model, day: string): Entry[] {
  *  `unsorted` of it) and the pins that are due, then the
  *  log, everything written that day. The threads are in their own view (threadsTop). */
 export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
-  const { carried, plan, also, suggested, pins } = parts;
+  const { carried, plan, done, also, suggested, pins } = parts;
   const sections: TopSection[] = [
     { section: "carried", entries: entriesOf(m, carried) },
     { section: "plan", entries: planEntries(m, plan) },
+    { section: "done", entries: planEntries(m, done) },
     { section: "also", entries: entriesOf(m, also) },
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];
@@ -245,7 +253,7 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
   const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
   return new Map<Id, RowPlan>([
     ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
-    ...parts.plan.map((i) => row(i.entry, planned(i))),
+    ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
     ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
     ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, "lately" in s ? latelyRow : suggestedRow(s, today)]),
   ]);

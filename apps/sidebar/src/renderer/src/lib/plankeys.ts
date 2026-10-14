@@ -159,16 +159,19 @@ const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName
 
 /** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
  *  spent, so there's nothing to take back. */
+function offThePlan(entry: Id, day: string): Promise<void> {
+  const { plans } = store.model;
+  // (A break from an earlier log is an entry, gone with it.)
+  if (plans.breaks.get(entry)) return settle("Time for an app off", () => unbreak(entry));
+  if (plans.item(day, entry)?.app) {
+    return settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }));
+  }
+  return settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day));
+}
+
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
-  plan: (entry, day) => {
-    const { plans } = store.model;
-    // (A break from an earlier log is an entry, gone with it.)
-    if (plans.breaks.get(entry)) return settle("Time for an app off", () => unbreak(entry));
-    if (plans.item(day, entry)?.app) {
-      return settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }));
-    }
-    return settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day));
-  },
+  plan: offThePlan,
+  done: offThePlan,
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   also: () => {
     flash("Not on the plan: that's time you spent", "warn");

@@ -1,7 +1,6 @@
 // The Plan at Today, in time: the day laid out as the phone lays it out ($shared/daytime.ts,
 // $shared/dayrows.ts), so the Plan shows what the phone's list does: each row's times, in time
-// order, what a time runs into in amber, where the day moves into the afternoon or evening, and
-// where now is; and the day as a budget ($shared/working.ts): what's planned against what's left
+// order, what a time runs into in amber; and the day as a budget ($shared/working.ts): what's planned against what's left
 // of the day, beside the Plan's heading, and above a time with more planned before it than there's
 // time for, in amber; what's running, and what's left of a row worked on. Today and later days; a
 // day gone by is a record and reads as one (plantext.ts).
@@ -12,7 +11,7 @@ import { credits, isRunning, leftOf, overOf, type Budget } from "$shared/working
 import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
-import type { RootLayout, RootMark } from "./rootlayout";
+import type { RootLayout } from "./rootlayout";
 
 export interface DayInTime {
   laid: Laid;
@@ -53,6 +52,13 @@ export function inTime(plan: readonly DayItem[], t: DayInTime): DayItem[] {
 }
 
 const rowsOf = (entry: Id, t: DayInTime): DayRow[] => t.laid.order.filter((r) => (r.partOf ?? r.id) === entry);
+
+/** Done: marked so, or time for an app whose time has passed. */
+export function doneIn(item: DayItem, t: DayInTime): boolean {
+  if (item.outcome === "done") return true;
+  const rows = rowsOf(item.entry, t);
+  return !!item.app && rows.length > 0 && rows.every((r) => t.laid.slots.get(r.id)?.status === "done");
+}
 
 /** How a row reads, beside it: a break's app (when its words are its why), a time it's fixed at,
  *  the part of the day it waits for, how long it is (`fill`, a limit filling with focus, in its
@@ -120,48 +126,16 @@ function beforeOf(t: DayInTime): Map<Id, string> {
   return out;
 }
 
-/** What goes above each row: where the day moves into another part (what's left only), and the
- *  line where now is (above what's under way or next). */
-function aboveOf(t: DayInTime): Map<Id, { part?: string; now?: boolean }> {
-  const out = new Map<Id, { part?: string; now?: boolean }>();
-  const left = t.laid.order.flatMap((r) => {
-    const s = t.laid.slots.get(r.id);
-    return s && s.status !== "done" && s.status !== "muted" ? [{ id: r.partOf ?? r.id, start: s.start }] : [];
-  });
-  let part: string | undefined;
-  left.forEach(({ id, start }, i) => {
-    const here = start === undefined ? "doesn't fit today" : partAt(start, t.parts);
-    const above = out.get(id) ?? (i === 0 ? { now: true } : {});
-    if (here !== part) above.part = part = here;
-    if (!out.has(id)) out.set(id, above);
-  });
-  return out;
-}
-
-/** The Plan's marks added to Today's (rootlayout.ts): before a row, a heading where the
- *  day moves into another part, then the line where now is, then too much before its time. */
+/** The Plan's marks added to Today's (rootlayout.ts): before a row, too much planned before its
+ *  time. (No headings for the parts of the day, nor a line for now: the user's Today, B.) */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;
-  const above = aboveOf(t);
   const over = beforeOf(t);
   const before = new Map(layout.before);
   rows.forEach((r, i) => {
     if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;
-    const a = above.get(r.entry.id) ?? {};
     const too = over.get(r.entry.id);
-    const marks: RootMark[] = [];
-    if (a.part) marks.push({ key: `part:${r.entry.id}`, part: a.part });
-    if (a.now) marks.push({ key: "now", now: true });
-    if (too) marks.push({ key: `over:${r.entry.id}`, over: too });
-    if (marks.length) before.set(i, [...(before.get(i) ?? []), ...marks]);
+    if (too) before.set(i, [...(before.get(i) ?? []), { key: `over:${r.entry.id}`, over: too }]);
   });
   return { ...layout, before };
-}
-
-/** The part of the day a moment is in (before the day starts, the first; after it ends, "after
- *  the day"). */
-function partAt(m: number, parts: readonly Part[]): string {
-  const p = parts.find((x) => (x.from ?? -1) <= m && m < (x.to ?? Infinity));
-  if (p) return p.label;
-  return m < (parts[0]?.from ?? 0) ? (parts[0]?.label ?? "morning") : "after the day";
 }
