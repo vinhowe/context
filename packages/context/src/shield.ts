@@ -5,7 +5,7 @@
 // the pointer, so you can scroll and read while still.
 
 /** How long still before the cover lifts, and how far the pointer may drift and be still. */
-export const STILL_MS = 2000;
+const STILL_MS = 2000;
 const DRIFT_PX = 4;
 
 /** Whether the pointer moved, a little drift (trackpad jitter) aside. */
