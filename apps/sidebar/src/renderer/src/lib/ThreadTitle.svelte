@@ -13,6 +13,7 @@
   import { planningOf } from "./openkeys";
   import { store } from "./store.svelte";
   import { track } from "./track";
+  import { ui } from "./ui.svelte";
 
   const {
     entry,
@@ -37,7 +38,8 @@
   // (The entry is the model's, changed in place: read again at each change to the log.)
   const planning = $derived.by(() => {
     track(store.rev);
-    return standIn ? undefined : planningOf(entry);
+    // (Bare, as in Context's panel, nothing is planned from here.)
+    return standIn || ui.bare ? undefined : planningOf(entry);
   });
   const shut = $derived(planning === "out");
 </script>

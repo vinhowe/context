@@ -178,7 +178,7 @@
     {:else}
       {#if !compose.naming}<span class="italic">no thread</span>{/if}
     {/each}
-    {#if compose.offer}
+    {#if compose.offer && !ui.bare}
       {@const offer = compose.offer}
       <button
         onmousedown={keepTyping}
