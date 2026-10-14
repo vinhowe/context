@@ -1,0 +1,51 @@
+// Pages worth keeping a link to from Scrolling (the user: a video watched, a post looked at): a
+// YouTube video or short, an X post. Each by its address with only what says which it is (no
+// timestamps, playlists or trackers), and its title without the site's name and unread count.
+
+/** A YouTube video or short, by its id. */
+function youTube(u: URL): string | null {
+  const v = u.pathname === "/watch" ? u.searchParams.get("v") : null;
+  if (v) return `https://www.youtube.com/watch?v=${v}`;
+  const short = /^\/shorts\/([\w-]+)/.exec(u.pathname)?.[1];
+  return short ? `https://www.youtube.com/shorts/${short}` : null;
+}
+
+function youTubeShort(u: URL): string | null {
+  const v = /^\/([\w-]+)/.exec(u.pathname)?.[1];
+  return v ? `https://www.youtube.com/watch?v=${v}` : null;
+}
+
+/** An X post, by its author and number. */
+function xPost(u: URL): string | null {
+  const post = /^\/(\w+)\/status\/(\d+)/.exec(u.pathname);
+  return post ? `https://x.com/${post[1] ?? ""}/status/${post[2] ?? ""}` : null;
+}
+
+const SITES: Partial<Record<string, (u: URL) => string | null>> = {
+  "youtube.com": youTube,
+  "youtu.be": youTubeShort,
+  "x.com": xPost,
+  "twitter.com": xPost,
+};
+
+/** The page `href` is, if it's one worth keeping: its address, cleaned. */
+export function keptUrl(href: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(href);
+  } catch {
+    return null;
+  }
+  return SITES[u.hostname.replace(/^(www|m|mobile)\./, "")]?.(u) ?? null;
+}
+
+/** A page's title without "(3) " in front and " - YouTube" or " / X" behind; null if that leaves
+ *  only the site's name (the page hasn't said its own yet). */
+export function keptTitle(title: string): string | null {
+  const t = title
+    .replace(/^\(\d+\+?\)\s*/, "")
+    .replace(/\s+-\s+YouTube$/, "")
+    .replace(/\s+\/\s+(X|Twitter)$/, "")
+    .trim();
+  return t && !/^(YouTube|X|Twitter)$/.test(t) ? t : null;
+}

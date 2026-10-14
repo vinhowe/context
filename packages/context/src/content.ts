@@ -8,6 +8,7 @@
 // it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
+import { keptTitle, keptUrl } from "./pages";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
 import { gate } from "./gate";
@@ -107,6 +108,7 @@ function watch(app: string): void {
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
   showToday(app, looker, link);
+  keepPages(link);
   link.whenStopped(shield(link.listening.signal));
   const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
   link.whenStopped(g.remove);
@@ -130,6 +132,30 @@ function watch(app: string): void {
     },
     on,
   );
+}
+
+/** A video or a post on screen (pages.ts) is told to the panel, which keeps a link to it in
+ *  Scrolling. These sites change pages without loading one, so the address is looked at every
+ *  second; a new page's title comes a moment after its address, so that's waited for (a few
+ *  seconds at most: then the address is its title). */
+function keepPages(link: Link): void {
+  let was = "";
+  let waiting: { url: string; title: string; since: number } | null = null;
+  let first = true;
+  link.every(1000, () => {
+    const now = Date.now();
+    if (location.href !== was) {
+      was = location.href;
+      const url = keptUrl(was);
+      waiting = url ? { url, title: first ? "" : document.title, since: now } : null;
+    }
+    first = false;
+    if (!waiting) return;
+    const title = document.title !== waiting.title ? keptTitle(document.title) : null;
+    if (!title && now - waiting.since < 5000) return;
+    void link.tell({ type: "saw", url: waiting.url, title: title ?? waiting.url });
+    waiting = null;
+  });
 }
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this

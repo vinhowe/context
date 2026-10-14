@@ -12,6 +12,7 @@ import { ui } from "$lib/ui.svelte";
 import { track } from "$lib/track";
 import { view } from "$lib/view.svelte";
 import { panelApi } from "./api";
+import { keepPages } from "./keep";
 import Pane from "./Pane.svelte";
 
 window.sidebar = panelApi;
@@ -42,12 +43,17 @@ $effect.root(() => {
     if (id && view.id !== id) view.id = id;
     if (view.over) view.over = null;
   });
-  // An overlay the pane has no room for (the finder, the switcher, help, the / line) would take
-  // the keys unseen: it's closed as it opens. The : line stays: the mode line shows it.
+  // Keys that would take the pane to another thread (Space to go, _ up, ⌥Tab) do nothing: their
+  // finder closes as it opens. Every other key works as in the sidebar.
   $effect.pre(() => {
-    if (ui.overlay && ui.overlay.kind !== "command") ui.overlay = null;
+    const o = ui.overlay;
+    if (o?.kind === "cycle" || (o?.kind === "switcher" && (o.purpose === "go" || o.purpose === "up"))) {
+      ui.overlay = null;
+    }
   });
 });
+
+if (hold === "scrolling") void keepPages();
 
 const target = document.getElementById("app");
 if (target) mount(Pane, { target, props: { name: NAMES[hold] ?? hold, writes: hold === "scrolling" } });
