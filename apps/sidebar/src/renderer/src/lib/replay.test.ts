@@ -17,7 +17,7 @@ function at(m: Model, minutes: number, ...drafts: Draft[]): string {
 const MIN = 60_000;
 
 describe("replaying a task", () => {
-  it("shows all the thread's attention: its tasks' stretches and its visits, merged", () => {
+  it("shows the last visit to its thread, from when you came back to it", () => {
     const m = new Model();
     at(
       m,
@@ -25,15 +25,14 @@ describe("replaying a task", () => {
       { type: "create", data: { entry: "c", text: "compartmentalization" } },
       { type: "open", data: { entry: "c" } },
     );
-    const start = clock;
     const task = at(m, 0, { type: "task", data: { color: 0, from: null, name: "c" } }); // on it 10m
     at(m, 10, { type: "back", data: {} });
-    at(m, 20, { type: "focus", data: { thread: "c" } }); // a look into it, 5m
+    const back = clock + 20 * MIN;
+    at(m, 20, { type: "focus", data: { thread: "c" } }); // back in it 5m, a minute away, 5m more
+    at(m, 5, { type: "unfocus", data: { thread: "c", reason: "yield" } });
+    at(m, 1, { type: "focus", data: { thread: "c" } });
     at(m, 5, { type: "unfocus", data: { thread: "c", reason: "yield" } });
     const t = m.tasks.get(task);
-    expect(t && replaySpans(m, t)).toEqual([
-      { from: start, to: start + 10 * MIN },
-      { from: start + 30 * MIN, to: start + 35 * MIN },
-    ]);
+    expect(t && replaySpans(m, t)).toEqual([{ from: back, to: back + 11 * MIN }]);
   });
 });

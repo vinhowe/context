@@ -35,11 +35,15 @@ export function spansOf(m: Model, t: Task): Span[] {
   return since === undefined ? t.spans : [...t.spans, { from: since, to: Date.now() }];
 }
 
-/** What replaying a task shows: all your attention to its thread (docs/the-model.md), every
- *  task's stretches in it and every visit to it, merged; an unnamed task, its own stretches. */
+/** Attention to a thread that comes back within this long (a quick look elsewhere) is one visit. */
+const RESUME_MS = 120_000;
+
+/** What replaying a task shows: your last visit to its thread (docs/the-model.md), from when you
+ *  came to it, through any of its tasks or a look into it, to when you left (a quick look elsewhere
+ *  and back is the same visit); an unnamed task, its own last stretch. */
 export function replaySpans(m: Model, t: Task): Span[] {
   const thread = threadOf(m, t)?.id;
-  if (!thread) return spansOf(m, t);
+  if (!thread) return spansOf(m, t).slice(-1);
   const now = Date.now();
   const all = [
     ...m.tasks.namedBy(thread).flatMap((x) => spansOf(m, x)),
@@ -47,13 +51,12 @@ export function replaySpans(m: Model, t: Task): Span[] {
       .filter((v) => v.thread === thread)
       .map((v) => ({ from: Date.parse(v.start), to: v.end ? Date.parse(v.end) : now })),
   ].sort((a, b) => a.from - b.from);
-  const out: Span[] = [];
+  let last: Span | undefined;
   for (const s of all) {
-    const last = out.at(-1);
-    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to);
-    else out.push({ ...s });
+    if (last && s.from <= last.to + RESUME_MS) last.to = Math.max(last.to, s.to);
+    else last = { ...s };
   }
-  return out;
+  return last ? [last] : [];
 }
 
 /** For each of `tasks`: what it's called without a name (its top window, else when it was), and
