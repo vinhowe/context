@@ -43,7 +43,7 @@ export function gone(ms: number): number {
 
 /** The pill and the cast: put on the page once, then told the day's time, until taken off. "Show
  *  worst" (for now, while it's tuned) shows the cast at its worst until pressed again. */
-export function overlay(app: string): { say: (ms: number) => void; remove: () => void } {
+export function overlay(app: string): { say: (ms: number) => void; gone: () => number; remove: () => void } {
   const host = document.createElement("context-today");
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -77,6 +77,8 @@ export function overlay(app: string): { say: (ms: number) => void; remove: () =>
   });
   return {
     say,
+    /** How far gone it shows now (at the worst while "Show worst" is on). */
+    gone: () => (showWorst ? 1 : gone(last)),
     remove: () => {
       host.remove();
     },

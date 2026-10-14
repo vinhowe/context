@@ -1,18 +1,21 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same): a look is time this page is
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
-// today's time on the app shows over the page (overlay.ts). Once the extension is reloaded or
+// today's time on the app shows over the page (overlay.ts), and scrolling stutters (stutter.ts). Once the extension is reloaded or
 // updated, a page that was already open can't reach it any more: it stops, quietly, and takes its
 // pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
+import { freeze, Stutters } from "./stutter";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
 const ASK_MS = 15_000;
 const INPUT = ["scroll", "wheel", "keydown", "pointermove", "pointerdown", "touchstart"];
 const TICK_MS = 5000;
+/** What moves the feed along: where the stutters come (stutter.ts). */
+const SCROLLING = ["wheel", "scroll", "keydown", "touchmove"];
 
 const seen = (): boolean => document.visibilityState === "visible" && document.hasFocus();
 const playing = (): boolean =>
@@ -62,6 +65,12 @@ class Link {
   }
 }
 
+/** A key pressed while writing (a reply, a search): not moving the feed. */
+const writing = (e: Event): boolean =>
+  e instanceof KeyboardEvent &&
+  e.target instanceof HTMLElement &&
+  (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+
 function watch(app: string): void {
   const link = new Link();
   const looker = new Looker(
@@ -84,12 +93,17 @@ function watch(app: string): void {
   document.addEventListener("visibilitychange", () => seen() || away(), on);
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
-  showToday(app, looker, link);
+  const pill = showToday(app, looker, link);
+  const stutters = new Stutters();
+  const scrolled = (e: Event): void => {
+    if (seen() && !writing(e)) freeze(stutters.due(Date.now(), pill.gone()));
+  };
+  for (const ev of SCROLLING) addEventListener(ev, scrolled, on);
 }
 
 /** Today's time on the app over the page: every tab's looks, kept by the service worker, and this
  *  page's own as it goes, each second. */
-function showToday(app: string, looker: Looker, link: Link): void {
+function showToday(app: string, looker: Looker, link: Link): ReturnType<typeof overlay> {
   const pill = overlay(app);
   link.whenStopped(pill.remove);
   let rest = 0;
@@ -110,6 +124,7 @@ function showToday(app: string, looker: Looker, link: Link): void {
     }
     pill.say(rest + (mine?.ms ?? 0));
   });
+  return pill;
 }
 
 const app = appOf(location.hostname);
