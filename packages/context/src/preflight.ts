@@ -5,6 +5,7 @@
 // to, a post opened in a tab of its own, the tab closes). These sites change pages without loading
 // one, so the address is looked at every quarter second; a new page's title comes a moment after
 // its address.
+import { pageName } from "./pagename";
 import { keptTitle, keptUrl } from "./pages";
 
 const WAIT_MS = 10_000;
@@ -92,6 +93,112 @@ interface Page {
   oldTitle: string;
   /** When Now lets it through (null: not chosen yet). */
   until: number | null;
+  /** When Stash was chosen, if it's waiting for the page's name (null: not chosen). */
+  stashing: number | null;
+}
+
+/** How long a stash waits for the page to say its name. */
+const NAME_MS = 3000;
+
+/** The keys the cover takes, and what each does. */
+const KEYS: Partial<Record<string, "stash" | "now" | "back">> = {
+  s: "stash",
+  S: "stash",
+  n: "now",
+  N: "now",
+  b: "back",
+  B: "back",
+  Escape: "back",
+};
+
+class PreFlight {
+  private was = "";
+  private page: Page | null = null;
+  private first = true;
+  private readonly cover: Cover;
+
+  constructor(private readonly tell: (msg: object) => Promise<unknown>) {
+    this.cover = cover(
+      () => {
+        this.stash();
+      },
+      () => {
+        this.now();
+      },
+      () => {
+        this.back();
+      },
+    );
+  }
+
+  /** Stashed, with its name: the page's own, once it says it (a moment at most), else one found. */
+  private stashed(p: Page): void {
+    p.stashing = null;
+    void this.tell({ type: "stash", url: p.url, title: p.title ?? pageName(p.url) }).then((ok) => {
+      if (ok !== true) this.cover.note("Couldn't stash it: is Context's side panel open?");
+    });
+  }
+
+  stash(): void {
+    if (!this.page) return;
+    if (this.page.title) this.stashed(this.page);
+    else this.page.stashing ??= Date.now();
+  }
+
+  now(): void {
+    if (this.page?.until === null) this.page.until = Date.now() + WAIT_MS;
+  }
+
+  /** Back where you came from on the site, keeping nothing; come from somewhere else (a new tab,
+   *  another site), the tab closes. */
+  back(): void {
+    if (cameFromHere()) history.back();
+    else void this.tell({ type: "close tab" });
+  }
+
+  /** A new address: a page for a pre-flight, or not. */
+  private arrived(): void {
+    this.was = location.href;
+    const url = keptUrl(this.was);
+    const oldTitle = this.first ? "" : document.title;
+    this.page = url ? { url, title: null, oldTitle, until: null, stashing: null } : null;
+    if (!this.page) this.cover.hide();
+  }
+
+  /** Through: the page shows, kept in Scrolling as one you looked at. */
+  private through(p: Page): void {
+    this.cover.hide();
+    void this.tell({ type: "saw", url: p.url, title: p.title ?? pageName(p.url) });
+    this.page = null;
+  }
+
+  /** The page's name, once it says it; a stash waiting for it goes, with it or (waited long
+   *  enough) without. */
+  private named(p: Page): void {
+    if (document.title !== p.oldTitle) p.title = keptTitle(document.title) ?? p.title;
+    if (p.stashing !== null && (p.title || Date.now() - p.stashing > NAME_MS)) this.stashed(p);
+  }
+
+  /** A quarter second on: the address, the title, a stash waiting for it, Now's wait. */
+  tick(): void {
+    if (location.href !== this.was) this.arrived();
+    this.first = false;
+    const p = this.page;
+    if (!p) return;
+    this.named(p);
+    if (p.until !== null && Date.now() >= p.until) return this.through(p);
+    pauseVideos();
+    this.cover.show(p.title ?? "", p.until === null ? null : p.until - Date.now());
+  }
+
+  /** A key while the cover's up: the cover's, never the page's. */
+  key(e: KeyboardEvent): void {
+    if (!this.cover.up()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const what = KEYS[e.key];
+    if (what) this[what]();
+  }
 }
 
 /** The pre-flight on this page, for as long as `every` runs and `signal` hasn't aborted; `tell`
@@ -101,57 +208,14 @@ export function preflight(
   every: (ms: number, fn: () => void) => void,
   signal: AbortSignal,
 ): void {
-  let was = "";
-  let page: Page | null = null;
-  let first = true;
-  const stash = (): void => {
-    if (!page) return;
-    const { url, title } = page;
-    void tell({ type: "stash", url, title: title ?? url }).then((ok) => {
-      if (ok !== true) c.note("Couldn't stash it: is Context's side panel open?");
-    });
-  };
-  const now = (): void => {
-    if (page?.until === null) page.until = Date.now() + WAIT_MS;
-  };
-  /** Back where you came from on the site, keeping nothing; come from somewhere else (a new tab,
-   *  another site), the tab closes. */
-  const back = (): void => {
-    if (cameFromHere()) history.back();
-    else void tell({ type: "close tab" });
-  };
-  const c = cover(stash, now, back);
-  /** A new address: a page for a pre-flight, or not. */
-  const arrived = (): void => {
-    was = location.href;
-    const url = keptUrl(was);
-    page = url ? { url, title: null, oldTitle: first ? "" : document.title, until: null } : null;
-    if (!page) c.hide();
-  };
-  /** Through: the page shows, kept in Scrolling as one you looked at. */
-  const through = (p: Page): void => {
-    c.hide();
-    void tell({ type: "saw", url: p.url, title: p.title ?? p.url });
-    page = null;
-  };
+  const pf = new PreFlight(tell);
   every(250, () => {
-    if (location.href !== was) arrived();
-    first = false;
-    if (!page) return;
-    if (document.title !== page.oldTitle) page.title = keptTitle(document.title) ?? page.title;
-    if (page.until !== null && Date.now() >= page.until) return through(page);
-    pauseVideos();
-    c.show(page.title ?? "", page.until === null ? null : page.until - Date.now());
+    pf.tick();
   });
   addEventListener(
     "keydown",
     (e) => {
-      if (!c.up()) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (e.key === "s" || e.key === "S") stash();
-      if (e.key === "n" || e.key === "N") now();
-      if (e.key === "b" || e.key === "B" || e.key === "Escape") back();
+      pf.key(e);
     },
     { capture: true, signal },
   );
