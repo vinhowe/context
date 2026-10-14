@@ -40,4 +40,11 @@ describe("looks", () => {
     expect(m.threads()).toEqual([]);
     expect(m.unfiled()).toEqual([]);
   });
+
+  it("said to be over, it's over at once", () => {
+    const m = new Model();
+    const data = { id: "a", app: "X", from: at(0), to: at(5), over: true };
+    m.apply({ id: "E-over", v: 1, at: at(5), actor: "context", device: "chrome", type: "look", data });
+    expect(m.looks.all(Date.UTC(2026, 9, 13, 20, 5, 30))[0]).toMatchObject({ going: false, over: true });
+  });
 });

@@ -14,7 +14,7 @@ function looker(): { l: Looker; said: Said[] } {
     said,
   };
 }
-const span = (s: Said) => [s.id, s.from / S, s.to / S];
+const span = (s: Said) => [s.id, s.from / S, s.to / S, s.over];
 
 describe("a page's looks", () => {
   it("starts with something happening, says it again each minute, and ends 30s after the last", () => {
@@ -25,9 +25,9 @@ describe("a page's looks", () => {
     }
     l.tick(125 * S);
     expect(said.map(span)).toEqual([
-      ["L0", 0, 0],
-      ["L0", 0, 60],
-      ["L0", 0, 90],
+      ["L0", 0, 0, false],
+      ["L0", 0, 60, false],
+      ["L0", 0, 90, true],
     ]);
   });
 
@@ -40,11 +40,11 @@ describe("a page's looks", () => {
     l.away(31 * S);
     l.active(100 * S);
     expect(said.map(span)).toEqual([
-      ["L0", 0, 0],
-      ["L0", 0, 10],
-      ["L0", 0, 30],
-      ["L0", 0, 30],
-      ["L1", 100, 100],
+      ["L0", 0, 0, false],
+      ["L0", 0, 10, true],
+      ["L0", 0, 30, false],
+      ["L0", 0, 30, true],
+      ["L1", 100, 100, false],
     ]);
   });
 

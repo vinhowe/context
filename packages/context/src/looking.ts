@@ -10,6 +10,8 @@ export interface Said {
   /** When (ms). */
   from: number;
   to: number;
+  /** Said as it ends. */
+  over: boolean;
 }
 
 /** Nothing happening for this long, the look is over. */
@@ -20,7 +22,7 @@ const LIVE_MS = 5000;
 const AGAIN_MS = 60_000;
 
 export class Looker {
-  private look: (Said & { said: number; over: boolean }) | null = null;
+  private look: (Said & { said: number }) | null = null;
 
   constructor(
     private readonly app: string,
@@ -71,6 +73,6 @@ export class Looker {
     const l = this.look;
     if (!l) return;
     l.said = now;
-    this.say({ id: l.id, app: l.app, from: l.from, to: l.to });
+    this.say({ id: l.id, app: l.app, from: l.from, to: l.to, over: l.over });
   }
 }

@@ -168,9 +168,10 @@ export interface EventData {
   /** Time spent on an app (a site, on a computer: Context, the Chrome extension, sees it while
    *  its tab is in front and something's happening), from `from` to `to` (ISO). Said when it
    *  starts, again every minute while it goes on, and when it ends: the latest for its `id` stands,
-   *  and one not said again within two minutes ended at its `to`. `app`: as breaks name apps ("X",
-   *  "YouTube"). Never a thread. */
-  look: { id: Id; app: string; from: string; to: string };
+   *  and one not said again within two minutes ended at its `to`. `over`: said as it ends (else it's
+   *  going on, until two minutes pass unsaid). `app`: as breaks name apps ("X", "YouTube"). Never a
+   *  thread. */
+  look: { id: Id; app: string; from: string; to: string; over?: boolean };
 
   // ---- privacy (privacy.ts)
 

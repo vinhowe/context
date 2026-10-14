@@ -3,7 +3,7 @@ import { spent } from "./overlay";
 import { dayOf, totalOf, withLook } from "./today";
 
 const at = (h: number, m = 0) => new Date(2026, 9, 13, h, m).getTime();
-const look = (id: string, app: string, from: number, to: number) => ({ id, app, from, to });
+const look = (id: string, app: string, from: number, to: number) => ({ id, app, from, to, over: false });
 
 describe("today's time on an app", () => {
   it("adds up every tab's looks on the app, less the page's own, and nothing of other apps", () => {

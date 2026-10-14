@@ -20,7 +20,7 @@ export function dayOf(ms: number): string {
 export function withLook(today: Today | undefined, look: Said, now: number): Today {
   const day = dayOf(now);
   const looks = today?.day === day ? { ...today.looks } : {};
-  looks[look.id] = { app: look.app, from: look.from, to: look.to };
+  looks[look.id] = { app: look.app, from: look.from, to: look.to, over: look.over };
   return { day, looks };
 }
 

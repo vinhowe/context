@@ -4,6 +4,7 @@
 // events, so no timers of its own). It keeps today's too, for the pages' totals (today.ts).
 import { newId } from "../../../apps/sidebar/src/shared/ids";
 import type { Ev } from "../../../apps/sidebar/src/shared/events";
+import type { Said } from "./looking";
 import { totalOf, withLook, type Today } from "./today";
 
 const HUB = "http://neutron:9330";
@@ -13,18 +14,19 @@ const MAX_KEPT = 5000;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /** A look from a page, checked: what crosses from a page starts as unknown. */
-function lookOf(v: unknown): { id: string; app: string; from: number; to: number } | null {
+function lookOf(v: unknown): Said | null {
   if (!isRecord(v) || v.type !== "look") return null;
   const { id, app, from, to } = v;
   if (typeof id !== "string" || typeof app !== "string" || typeof from !== "number" || typeof to !== "number") {
     return null;
   }
-  return { id, app, from, to };
+  return { id, app, from, to, over: v.over === true };
 }
 
 /** The fact a look is, stamped as this device's. */
-function factOf(l: { id: string; app: string; from: number; to: number }): Ev {
-  const data = { id: l.id, app: l.app, from: new Date(l.from).toISOString(), to: new Date(l.to).toISOString() };
+function factOf(l: Said): Ev {
+  const [from, to] = [new Date(l.from).toISOString(), new Date(l.to).toISOString()];
+  const data = { id: l.id, app: l.app, from, to, ...(l.over ? { over: true } : {}) };
   return { id: newId(), v: 1, at: new Date().toISOString(), actor: "context", device: DEVICE, type: "look", data };
 }
 
@@ -35,7 +37,7 @@ async function today(): Promise<Today | undefined> {
 let keeping: Promise<void> = Promise.resolve();
 
 /** Today's looks, with this one said (one at a time: tabs say theirs together). */
-function keep(l: { id: string; app: string; from: number; to: number }): Promise<void> {
+function keep(l: Said): Promise<void> {
   keeping = keeping.then(async () => {
     await chrome.storage.local.set({ today: withLook(await today(), l, Date.now()) });
   });
