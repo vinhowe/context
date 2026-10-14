@@ -65,6 +65,13 @@ async function takeUp(item: string): Promise<Id | undefined> {
   return entry;
 }
 
+/** The entry a row is: itself, or an item from Canvas taken up first (a course's line: none). */
+export async function ownEntry(id: Id): Promise<Id | undefined> {
+  const item = standingFor(id);
+  if (item === undefined) return id;
+  return item.startsWith(COURSE) ? undefined : takeUp(item);
+}
+
 /** Taken up, then what was pressed, on the entry, in the same place. */
 async function takeThen(item: string, run: () => void): Promise<void> {
   const parent = outline.selLine?.key.split("/").slice(0, -1).join("/");
@@ -74,7 +81,8 @@ async function takeThen(item: string, run: () => void): Promise<void> {
   run();
 }
 
-const HINT = "From Canvas: c, >, r or x takes it up";
+const HINT = "From Canvas: c, >, r, x or :due takes it up";
+const COURSE = "course-";
 
 /** A key on a course's line: ↵ opens or closes it, dd mutes the course. */
 function onCourse(b: Binding, course: string): void {
@@ -91,7 +99,6 @@ function onItem(b: Binding, item: string): void {
   else flash(HINT);
 }
 
-const COURSE = "course-";
 const onStanding = (b: Binding, item: string): void =>
   item.startsWith(COURSE) ? onCourse(b, item.slice(COURSE.length)) : onItem(b, item);
 

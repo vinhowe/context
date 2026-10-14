@@ -173,6 +173,7 @@ const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | voi
   plan: offThePlan,
   done: offThePlan,
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
+  starting: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   also: () => {
     flash("Not on the plan: that's time you spent", "warn");
   },

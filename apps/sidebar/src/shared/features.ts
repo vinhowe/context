@@ -104,6 +104,7 @@ export const AREAS = {
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
     "plan.today":
       ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
+    "plan.due": ":due fri (5d): due that day, starting that long before it (three days unless said); :due none",
     "day.step": "[ ]",
   },
   Pins: {

@@ -2,6 +2,7 @@
 // header, the header's title and progress, the mode line's note and the keys' flashes. Plain
 // words from plan.ts's items; days read relative to today (when.ts), lengths of time as
 // everywhere else (time.ts).
+import type { Asking } from "$shared/due";
 import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
 import { addDays, dayStart, type Carried, type DayItem, type Suggestion } from "$shared/plan";
@@ -84,6 +85,23 @@ export const latelyRow: RowPlan = {
   unplanned: true,
   details: [{ text: "lately", title: "Among your most recently active threads" }],
 };
+
+/** Time to start (due.ts): when it's due, in amber once that's gone by. */
+export function startingRow(a: Asking, today: string): RowPlan {
+  const due = dayName(a.due, today);
+  const from = dayName(a.start, today);
+  const late = a.due < today;
+  return {
+    unplanned: true,
+    details: [
+      {
+        text: late ? `was due ${due}` : `due ${due}`,
+        title: `Due ${due}, starting ${from}`,
+        ...(late ? { warn: true } : {}),
+      },
+    ],
+  };
+}
 
 export function suggestedRow(s: Suggestion, today: string): RowPlan {
   const day = dayName(s.opens, today);

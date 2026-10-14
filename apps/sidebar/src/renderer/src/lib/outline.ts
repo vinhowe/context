@@ -13,7 +13,7 @@ import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 /** The sections about the day, whose rows show how it's going. */
-export type DaySection = "carried" | "plan" | "done" | "also" | "suggested";
+export type DaySection = "carried" | "plan" | "starting" | "done" | "also" | "suggested";
 /** The pins view's groups: due, then by the entry's stance, then the pins of
  *  finished threads. */
 export type PinGroup =
@@ -37,6 +37,7 @@ const PIN_GROUP_ORDER: PinGroup[] = [
 export const SECTIONS: Section[] = [
   "carried",
   "plan",
+  "starting",
   "done",
   "also",
   "suggested",
@@ -50,11 +51,12 @@ export const SECTIONS: Section[] = [
   ...PIN_GROUP_ORDER,
 ];
 const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
-const DAY_SECTIONS = new Set<Section | null>(["carried", "plan", "done", "also", "suggested"]);
+const DAY_SECTIONS = new Set<Section | null>(["carried", "plan", "starting", "done", "also", "suggested"]);
 
 export const SECTION_NAMES: Record<Section, string> = {
   carried: "From yesterday",
   plan: "Plan",
+  starting: "Time to start",
   done: "Done",
   also: "Also",
   suggested: "Suggested",
@@ -82,7 +84,7 @@ export const isDaySection = (s: Section | null): s is DaySection => DAY_SECTIONS
 export const isPinSection = (s: Section | null): boolean => s === "pins" || PIN_GROUPS.has(s);
 /** Rows that ask for something: settle, do, decide on, or look at again (a pin that's due).
  *  (Also is a record of what you did.) */
-const ASKING = new Set<Section | null>(["carried", "plan", "suggested", "pins", "due"]);
+const ASKING = new Set<Section | null>(["carried", "plan", "starting", "suggested", "pins", "due"]);
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), and the pins view. */
 const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s);
