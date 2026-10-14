@@ -2,12 +2,14 @@
 // facts (apps/sidebar/src/shared/looks.ts), over the tailnet. While the hub can't be reached they're
 // kept, in order, and sent with the next; a minute's alarm tries again (the worker sleeps between
 // events, so no timers of its own). It keeps today's too, for the pages' totals (today.ts), and
-// reloads itself when a redeploy lands (fresh.ts).
+// reloads itself when a redeploy lands (fresh.ts). And, for now, it watches a page or two for a
+// change (watching.ts).
 import { newId } from "../../../apps/sidebar/src/shared/ids";
-import type { Ev } from "../../../apps/sidebar/src/shared/events";
+import type { Draft, Ev } from "../../../apps/sidebar/src/shared/events";
 import { intoOpenTabs, reloadIfRebuilt } from "./fresh";
 import type { Said } from "./looking";
 import { totalOf, withLook, type Today } from "./today";
+import { onWatched, RELOAD_MINUTES, reloadWatched } from "./watching";
 
 const HUB = "http://neutron:9330";
 const DEVICE = "chrome";
@@ -25,11 +27,20 @@ function lookOf(v: unknown): Said | null {
   return { id, app, from, to, over: v.over === true };
 }
 
-/** The fact a look is, stamped as this device's. */
+/** A fact, stamped as this device's. */
+const stamped = (d: Draft): Ev => ({
+  id: newId(),
+  v: 1,
+  at: new Date().toISOString(),
+  actor: "context",
+  device: DEVICE,
+  ...d,
+});
+
+/** The fact a look is. */
 function factOf(l: Said): Ev {
   const [from, to] = [new Date(l.from).toISOString(), new Date(l.to).toISOString()];
-  const data = { id: l.id, app: l.app, from, to, ...(l.over ? { over: true } : {}) };
-  return { id: newId(), v: 1, at: new Date().toISOString(), actor: "context", device: DEVICE, type: "look", data };
+  return stamped({ type: "look", data: { id: l.id, app: l.app, from, to, ...(l.over ? { over: true } : {}) } });
 }
 
 async function today(): Promise<Today | undefined> {
@@ -79,7 +90,13 @@ function askOf(v: unknown): { app: string; except: string | null } | null {
   return { app: v.app, except: typeof v.except === "string" ? v.except : null };
 }
 
+/** Facts in one batch, after anything kept. */
+function sendAll(drafts: Draft[]): void {
+  for (const d of drafts) void send(stamped(d));
+}
+
 chrome.runtime.onMessage.addListener((msg: unknown, _sender, respond) => {
+  void onWatched(msg, sendAll);
   const look = lookOf(msg);
   if (look) {
     void keep(look);
@@ -95,7 +112,9 @@ chrome.runtime.onMessage.addListener((msg: unknown, _sender, respond) => {
 });
 
 void chrome.alarms.create("send", { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => {
+void chrome.alarms.create("watch", { periodInMinutes: RELOAD_MINUTES });
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === "watch") return void reloadWatched();
   void send();
   void reloadIfRebuilt();
 });

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Context",
-  "version": "0.5.0",
-  "description": "note-agent: time spent on X, YouTube, Instagram, LinkedIn and Hacker News, recorded as looks in the threads log.",
+  "version": "0.6.0",
+  "description": "note-agent: time spent on X, YouTube, Instagram, LinkedIn and Hacker News, recorded as looks in the threads log; and, for now, a page or two watched for a change.",
   "background": {
     "service_worker": "background.js"
   },
@@ -23,9 +23,14 @@
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://example.test/watched*"],
+      "js": ["watch.js"],
+      "run_at": "document_idle"
     }
   ],
-  "permissions": ["storage", "alarms", "scripting"],
+  "permissions": ["storage", "alarms", "scripting", "notifications"],
   "host_permissions": [
     "http://neutron:9330/*",
     "*://x.com/*",
@@ -38,6 +43,7 @@
     "*://*.instagram.com/*",
     "*://linkedin.com/*",
     "*://*.linkedin.com/*",
-    "*://news.ycombinator.com/*"
+    "*://news.ycombinator.com/*",
+    "https://airtable.com/*"
   ]
 }

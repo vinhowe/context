@@ -3,7 +3,7 @@
 // one it started with, and reloads itself when a redeploy changed it; once it's back, it puts the
 // content script into the watched tabs already open (theirs stopped quietly: content.ts), so they
 // count and show the pill without a reload of their own.
-const WATCHED = chrome.runtime.getManifest().content_scripts?.flatMap((c) => c.matches ?? []) ?? [];
+const SCRIPTS = chrome.runtime.getManifest().content_scripts ?? [];
 
 async function built(): Promise<string | null> {
   try {
@@ -22,11 +22,13 @@ export async function reloadIfRebuilt(): Promise<void> {
   if (was !== null && now !== null && now !== was) chrome.runtime.reload();
 }
 
-/** Into every watched tab already open (just installed, or reloaded). */
+/** Each content script into the tabs already open that it's for (just installed, or reloaded). */
 export async function intoOpenTabs(): Promise<void> {
-  const tabs = await chrome.tabs.query({ url: WATCHED });
-  for (const t of tabs) {
-    if (t.id === undefined) continue;
-    await chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["content.js"] }).catch(() => undefined);
+  for (const c of SCRIPTS) {
+    if (!c.matches?.length || !c.js?.length) continue;
+    for (const t of await chrome.tabs.query({ url: c.matches })) {
+      if (t.id === undefined) continue;
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: c.js }).catch(() => undefined);
+    }
   }
 }

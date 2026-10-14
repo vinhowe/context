@@ -15,12 +15,12 @@ const stamp: Plugin = {
   },
 };
 
-/** The content script in a function of its own: put into a page again (fresh.ts), it mustn't
+/** The content scripts each in a function of its own: put into a page again (fresh.ts), it mustn't
  *  declare its names twice in the page's extension world. */
 const ownScope: Plugin = {
   name: "own-scope",
   renderChunk(code, chunk) {
-    return chunk.name === "content" ? `(() => {\n${code}\n})();\n` : null;
+    return chunk.name === "content" || chunk.name === "watch" ? `(() => {\n${code}\n})();\n` : null;
   },
 };
 
@@ -29,7 +29,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     rollupOptions: {
-      input: { background: here("src/background.ts"), content: here("src/content.ts") },
+      input: { background: here("src/background.ts"), content: here("src/content.ts"), watch: here("src/watch.ts") },
       output: { entryFileNames: "[name].js" },
     },
   },
