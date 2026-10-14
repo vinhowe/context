@@ -3,7 +3,8 @@
 // holds, and snaps back to the live page, which went on scrolling underneath. A view transition
 // does it (Chrome draws the snapshot and moves it; nothing on the page is held busy, and scrolling
 // stays Chrome's). Like the cast (overlay.ts) they get worse with the day's time on the app: none
-// in the first minute; at the worst, a long lurch every couple of seconds of scrolling.
+// in the first minute, then one every few seconds of scrolling; at the worst, a long one about
+// every second (the user: often).
 
 interface Lurch {
   /** How far the screen lurches (px), and for how long it holds (ms). */
@@ -19,8 +20,8 @@ interface Level {
 }
 
 /** Just past the first minute, and at the worst: how far, how long, and how often (ms apart). */
-const MILDEST: Level = { px: [30, 70], ms: [120, 240], every: 12_000 };
-const WORST: Level = { px: [120, 260], ms: [320, 700], every: 2500 };
+const MILDEST: Level = { px: [30, 70], ms: [120, 240], every: 4000 };
+const WORST: Level = { px: [120, 260], ms: [250, 550], every: 1000 };
 
 const between = (a: number, b: number, g: number): number => a + (b - a) * g;
 /** A point `r` (0 to 1) along the range `g` of the way from mildest to worst. */

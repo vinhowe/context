@@ -15,15 +15,16 @@ describe("lurches while you scroll", () => {
     expect(over(new Lurches(() => 0.5), 0, 60)).toEqual([]);
   });
 
-  it("at the worst, a long one every couple of seconds of scrolling", () => {
+  it("at the worst, a long one about every second of scrolling", () => {
     const got = over(new Lurches(() => 0.5), 1, 20);
-    expect(got.length).toBeGreaterThanOrEqual(6);
-    expect(got.every((l) => l.px >= 120 && l.px <= 260 && l.ms >= 320 && l.ms <= 700)).toBe(true);
+    expect(got.length).toBeGreaterThanOrEqual(18);
+    expect(got.every((l) => l.px >= 120 && l.px <= 260 && l.ms >= 250 && l.ms <= 550)).toBe(true);
   });
 
-  it("mild ones are small, short and rare", () => {
+  it("mild ones are small and short, every few seconds", () => {
     const got = over(new Lurches(() => 0.5), 0.05, 60);
-    expect(got.length).toBeLessThanOrEqual(6);
+    expect(got.length).toBeGreaterThanOrEqual(12);
+    expect(got.length).toBeLessThanOrEqual(18);
     expect(got.every((l) => l.px < 90 && l.ms < 300)).toBe(true);
   });
 });
