@@ -170,7 +170,8 @@ The original brief asked for:
   and half a day lapses it. Its thread's latest task moves next to the current one in the bubbles,
   a pill like the rest that bounces until you go, with how long it's waited, muted ("4m"), and
   Lucide's message-circle-question when Claude asks you something (the user's word: the bounce is
-  the emphasis, nothing more). Waited on itself, the current bubble bounces in place. Clicking one goes to it, and the pedals' picker
+  the emphasis, nothing more). While you're on it (its task current, no look at an app going on,
+  no visit to another thread: waits.ts onIt) it doesn't call you. Clicking one goes to it, and the pedals' picker
   lists the waiting first (chosen, so F16 then Enter goes there), "Claude waiting 4m" or "Claude
   asks you". It counts no time and moves no task by itself.
 - **Looks** (`src/shared/looks.ts`; Context, the Chrome extension, `packages/context`): time spent
