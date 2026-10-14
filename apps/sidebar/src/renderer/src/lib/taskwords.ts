@@ -6,7 +6,7 @@ import type { Bubble, TaskStrip } from "$shared/ipc";
 import { titleOf, type Model } from "$shared/model";
 import { timeIn, type Task } from "$shared/tasks";
 import { latestIn, threadOf } from "$shared/taskthreads";
-import { waiting } from "$shared/waits";
+import { onIt, waiting } from "$shared/waits";
 import { taskColor } from "./taskcolors";
 import { duration, stamp } from "./time";
 
@@ -88,10 +88,11 @@ export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): s
 type Waited = NonNullable<Bubble["waiting"]>;
 
 /** The tasks Claude waits on you in (waits.ts): each waiting thread's latest task, the longest
- *  waiting first. (A thread never a task isn't shown: Claude's messages make it one.) */
+ *  waiting first, unless you're on it now (its task current, and not on X, say). (A thread never a task isn't shown: Claude's messages make it one.) */
 export function waitedTasks(m: Model): Map<string, Waited> {
   const out = new Map<string, Waited>();
   for (const w of waiting(m)) {
+    if (onIt(m, w.thread)) continue; // you're on it: no need to call you
     const t = latestIn(m, w.thread);
     if (t && !out.has(t.id)) out.set(t.id, { since: w.since, for: w.for });
   }

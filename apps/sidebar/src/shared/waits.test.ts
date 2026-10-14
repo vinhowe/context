@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./events";
 import { Model } from "./model";
-import { waiting } from "./waits";
+import { onIt, waiting } from "./waits";
 
 let n = 0;
 /** Each fact a minute after the one before, from noon. */
@@ -58,5 +58,22 @@ describe("Claude waiting on you", () => {
     const a = thread(m, "A");
     apply(m, wait("s1", a));
     expect(waiting(m, later + 13 * 3600_000)).toEqual([]);
+  });
+
+  it("you're on a thread while its task is current and nothing else has you: not on X, not looking elsewhere", () => {
+    const m = new Model();
+    const a = thread(m, "A");
+    const b = thread(m, "B");
+    apply(m, { type: "task", data: { color: 0, from: null, name: a } });
+    const now = Date.UTC(2026, 9, 13, 12, n + 1);
+    expect(onIt(m, a, now)).toBe(true);
+    expect(onIt(m, b, now)).toBe(false);
+    apply(m, { type: "focus", data: { thread: b } });
+    expect(onIt(m, a, now)).toBe(false);
+    apply(m, { type: "unfocus", data: { thread: b } });
+    expect(onIt(m, a, now)).toBe(true);
+    const at = new Date(now).toISOString();
+    apply(m, { type: "look", data: { id: "L", app: "X", from: at, to: at } });
+    expect(onIt(m, a, now)).toBe(false);
   });
 });

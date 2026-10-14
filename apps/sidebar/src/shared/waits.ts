@@ -75,6 +75,15 @@ export function waiting(m: Model, now = Date.now()): Wait[] {
   return [...byThread.values()].sort((a, b) => a.since - b.since);
 }
 
+/** You're on `thread` now: one of its tasks is current, and nothing else has your attention (no
+ *  look at an app going on, no visit to another thread). Waiting there, it needn't call you. */
+export function onIt(m: Model, thread: Id, now = Date.now()): boolean {
+  const visit = m.openVisit();
+  if (visit && visit.thread !== thread) return false;
+  if (m.looks.all(now).some((l) => l.going)) return false;
+  return m.tasks.currents.some((t) => t.name === thread);
+}
+
 /** Gone to `thread` on purpose (back to its task, even the current one): the waits there answered. */
 export const answeredIn = (m: Model, thread: Id | null): Draft[] =>
   thread === null
