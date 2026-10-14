@@ -197,8 +197,9 @@ export function carryOver(m: Model, today: string): Carried[] {
   for (let back = 1; back <= CARRY_DAYS; back++) {
     const day = addDays(today, -back);
     for (const item of m.plans.days.get(day)?.values() ?? []) {
-      // A habit's day never carries over: what's kept is settled on its day.
-      if (item.choice !== "in" || item.habit || seen.has(item.entry)) continue;
+      // A habit's day never carries over: what's kept is settled on its day. Nor does a break (one from
+      // an earlier log, committed with an app): it was only ever asked for, that day.
+      if (item.choice !== "in" || item.habit || item.app !== undefined || seen.has(item.entry)) continue;
       seen.add(item.entry);
       latest.push({ ...item, day });
     }

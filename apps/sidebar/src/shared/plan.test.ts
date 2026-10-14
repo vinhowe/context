@@ -94,6 +94,14 @@ describe("carry-over", () => {
     expect(today(m).carried).toEqual(["b@2026-10-02", "a@2026-09-30"]);
   });
 
+  it("never brings back a break from an earlier log: it was only asked for, that day", () => {
+    const m = run(create("use-4"), {
+      type: "commit",
+      data: { entry: "use-4", day: YESTERDAY, limit: 15, app: "YouTube" },
+    });
+    expect(today(m).carried).toEqual([]);
+  });
+
   it("only an entry's latest commitment counts: settling it settles the earlier ones", () => {
     const m = run(
       create("a"),
