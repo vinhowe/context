@@ -30,7 +30,7 @@ const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
 const yieldFrom = (thread: string): Draft => ({ type: "unfocus", data: { thread, reason: "yield" } });
 
 describe("seen beats vouched for (the-model.md)", () => {
-  it("a look into Mail is Mail's time; out of the sidebar, Blog's again, with nothing to restart", () => {
+  it("a visit to Mail is Mail's time; out of the sidebar, Blog's again, with nothing to restart", () => {
     const m = blogStarted();
     say(m, [T(9), focus("Mail")], [T(9, 5), yieldFrom("Mail")]); // (the sidebar gave up the keyboard once: visits count)
     say(m, [T(10, 30), focus("Mail")], [T(10, 45), yieldFrom("Mail")]);

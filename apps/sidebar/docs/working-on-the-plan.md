@@ -44,7 +44,7 @@ Three things were asked for:
 - **W6. Where the timeline draws them** (rewritten for `the-model.md`). Before now, the phone's
   timeline is a record of what happened: where attention was counted (W11), a line in each
   thread's colour with its name and times (grey for a thread not on the plan, or a task not named
-  yet), side by side where several shared the clock; a look at a thread not on the plan under
+  yet), side by side where several shared the clock; a visit to a thread not on the plan under
   five minutes isn't drawn (the record keeps it). A row done is the line where it last ran, with
   its check (never started, its length before the tick: your word for it); a time missed stays
   where it was planned. After now, the plan, as it's always been drawn: what's running, from now

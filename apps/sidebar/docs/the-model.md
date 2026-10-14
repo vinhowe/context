@@ -38,7 +38,7 @@ you where it can't, and your word over both.**
 
 ## Attention
 
-- **Seen beats vouched for, while it's seen.** In Blog (started), a look into Mail is all of that
+- **Seen beats vouched for, while it's seen.** In Blog (started), a visit to Mail is all of that
   time in Mail; Blog waits. Out of the sidebar, you're on Blog again, with nothing to restart.
 - **A visit lasts while the sidebar has the keyboard.** Leaving it (⇧Esc, ⌘⌘ away, a click
   elsewhere), `q`, or going away ends it. To stay on a thread you've left the sidebar for, Start
