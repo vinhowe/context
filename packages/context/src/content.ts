@@ -3,11 +3,13 @@
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
 // today's time on the app shows at the bottom of the page (overlay.ts); it's all covered until
 // Context's side panel is open (gate.ts); and a video or a post has a pre-flight: stash it for
-// later, or wait ten seconds (preflight.ts).
+// later, or wait ten seconds (preflight.ts), as does every link followed from Hacker News
+// (hnlinks.ts).
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:
 // it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
 import { Looker } from "./looking";
+import { hnLinks } from "./hnlinks";
 import { preflight } from "./preflight";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
@@ -89,11 +91,12 @@ function watch(app: string): void {
   addEventListener("blur", away, on);
   addEventListener("pagehide", away, on);
   showToday(app, looker, link);
-  preflight(
-    (msg) => link.tell(msg),
-    (ms, fn) => link.every(ms, fn),
-    link.listening.signal,
-  );
+  const tell = (msg: object): Promise<unknown> => link.tell(msg);
+  const every = (ms: number, fn: () => void): void => {
+    link.every(ms, fn);
+  };
+  preflight(tell, every, link.listening.signal);
+  if (app === "Hacker News") hnLinks(tell, every, link.listening.signal);
   const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
   link.whenStopped(g.remove);
   link.every(1000, () => {

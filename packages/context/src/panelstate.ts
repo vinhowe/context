@@ -51,20 +51,26 @@ export function stashPage(msg: unknown, sender: chrome.runtime.MessageSender, re
   const { url, title } = msg;
   if (typeof url !== "string" || typeof title !== "string") return false;
   const tabId = tab.id;
+  const stay = msg.stay === true; // (a link stashed from Hacker News: the tab is HN, and stays)
   chrome.runtime.sendMessage({ type: "stash", url, title, windowId: tab.windowId }).then(
     (kept: unknown) => {
       respond(kept === true);
-      if (kept === true) void chrome.tabs.remove(tabId);
+      if (kept === true && !stay) void chrome.tabs.remove(tabId);
     },
     () => respond(false),
   );
   return true;
 }
 
-/** A pre-flight's Back with nowhere to go back to: its tab closes. True if it was that. */
-export function closeAsked(msg: unknown, sender: chrome.runtime.MessageSender): boolean {
-  const tab = sender.tab?.id;
-  if (!isRecord(msg) || msg.type !== "close tab" || tab === undefined) return false;
-  void chrome.tabs.remove(tab);
+/** A pre-flight's Back with nowhere to go back to: its tab closes; or a link let through for a
+ *  new tab (hnlinks.ts: a page can't open one ten seconds after the click), opened beside it. True
+ *  if it was one of these. */
+export function tabAsked(msg: unknown, sender: chrome.runtime.MessageSender): boolean {
+  const tab = sender.tab;
+  if (!isRecord(msg) || tab?.id === undefined) return false;
+  if (msg.type === "close tab") void chrome.tabs.remove(tab.id);
+  else if (msg.type === "open tab" && typeof msg.url === "string" && /^https?:\/\//.test(msg.url)) {
+    void chrome.tabs.create({ url: msg.url, active: false, index: tab.index + 1, windowId: tab.windowId });
+  } else return false;
   return true;
 }
