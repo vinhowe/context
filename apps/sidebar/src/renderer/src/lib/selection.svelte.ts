@@ -27,7 +27,7 @@ import {
 import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
-import { flash, focusRoot } from "./ui.svelte";
+import { flash, focusRoot, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 
 class Outline {
@@ -74,12 +74,13 @@ class Outline {
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** Time spent shows among a thread's entries, except while filtered: then it would sit among
-   *  entries picked from all over. Days and sittings are the shown rows'. */
+   *  entries picked from all over (and in a pane of Context's side panel). Days and sittings are
+   *  the shown rows'. */
   layout = $derived.by(() => {
     track(store.rev);
     const c = view.current;
     if (this.found) return buildLayout([], this.rows);
-    return c ? buildLayout(store.model.spansIn(c.id), this.rows) : buildLayout([], []);
+    return c ? buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows) : buildLayout([], []);
   });
   /** A log of its own (a thread's, or a filter's), not Today's sections. */
   logged = $derived(!!view.current || !!this.found);

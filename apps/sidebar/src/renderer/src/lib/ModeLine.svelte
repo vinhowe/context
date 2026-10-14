@@ -3,7 +3,8 @@
   // markdown as typed, :plain), messages (between them, a quiet note when the thread you're in is
   // past today's limit), a key sequence in progress, entries in no thread, Accessibility and sync
   // status, docked or floating, and help. The : line takes its place while open (the / filter is
-  // at the top of the log: FilterBar.svelte).
+  // at the top of the log: FilterBar.svelte). In a pane of Context's side panel (ui.bare), only
+  // what's the pane's: the mode, messages, keys and sync.
   import type { SyncStatus } from "$shared/ipc";
   import { editing } from "./mdmode.svelte";
   import { outline } from "./selection.svelte";
@@ -65,7 +66,7 @@
       {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
         <span class="rounded-sm bg-muted px-1" title="Markdown as typed (:plain again for live preview)">plain</span>
       {/if}
-    {:else}
+    {:else if !ui.bare}
       <span
         class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-px font-medium whitespace-nowrap text-muted-foreground"
         ><Keys keys="right ⌘⌘" class="h-3.5 rounded-[calc(var(--radius-sm)-1px)] bg-background/60" />to come here</span
@@ -78,7 +79,7 @@
       >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
-    {#if view.unfiledCount && !view.threadsView && !saying}
+    {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
       <button
         class="text-muted-foreground hover:text-foreground"
         title="gt: the threads, and what's in no thread"
@@ -109,7 +110,7 @@
           >{/if}</span
       >
     {/if}
-    {#if !saying}
+    {#if !saying && !ui.bare}
       <button
         class="hover:text-foreground"
         title="Dock to the side or float (Option-P)"
