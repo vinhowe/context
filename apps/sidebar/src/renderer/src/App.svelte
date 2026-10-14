@@ -15,6 +15,7 @@
   import Header from "$lib/Header.svelte";
   import ModeLine from "$lib/ModeLine.svelte";
   import Outline from "$lib/Outline.svelte";
+  import ThreadOutline from "$lib/ThreadOutline.svelte";
   import Overlays from "$lib/Overlays.svelte";
 
   followFocus();
@@ -46,7 +47,7 @@
 >
   <Header />
   <FilterBar />
-  <Outline />
+  {#if ui.outlineView && view.current}<ThreadOutline />{:else}<Outline />{/if}
   <Composer />
   <ModeLine />
 

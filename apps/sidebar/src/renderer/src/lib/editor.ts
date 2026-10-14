@@ -178,6 +178,8 @@ export interface EditorOptions {
   cursor?: "start" | "end";
   /** One line that scrolls sideways (the command line) instead of wrapping. */
   oneLine?: boolean;
+  /** Read and moved through, not changed (the outline, as first tried: outlinedoc.ts). */
+  readOnly?: boolean;
 }
 
 export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
@@ -198,6 +200,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
           ? []
           : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink }), markdownEditing()],
         placeholderExt(opts.placeholder ?? ""),
+        opts.readOnly ? EditorState.readOnly.of(true) : [],
         listen(hooks),
       ],
     }),

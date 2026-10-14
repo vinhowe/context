@@ -30,3 +30,6 @@ S(
 );
 S("gg, l on “1 closed”: open, it struck through inside", k("g", "g"), k("l"));
 S("j, x: not crossed off any more, back among the rest", k("j"), k("x"));
+S(":outline in Groceries: its notes, a line, then its entries as one buffer", cmd("outline"));
+S("j j: moving through it", k("j", "j"));
+S("Esc: the thread again", k("Escape"));
