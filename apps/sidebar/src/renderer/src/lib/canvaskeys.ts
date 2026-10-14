@@ -1,0 +1,106 @@
+// Keys on Coming up's rows (docs/canvas.md). An item there is Canvas's until you act on it: then
+// it's taken up, one undo: an entry of yours named by it (its title, and a link to it on Canvas),
+// in a thread for its course (made the first time), and that's said with a `take`. What you
+// pressed then acts on that entry, as on any row: c plans it, > puts it off until the day you'll
+// start, r starts it, x says it's done, F, f or m files it with others (editing it, a stance or a
+// pin needs it taken up first: it isn't yours to write in yet). On a course's line, l, h and ↵ open
+// and close it, and dd mutes the course (one undo). ↵ on an item opens it on Canvas. Moving about
+// is as anywhere; anything else says what does work here.
+import { newId } from "$shared/ids";
+import type { Feature } from "$shared/features";
+import type { Draft, Id } from "$shared/model";
+import { courseItem, standingFor } from "./canvasview";
+import { perform } from "./history";
+import type { Binding, Bindings } from "./keys";
+import { isRow } from "./outline";
+import { outline, toggleFold } from "./selection.svelte";
+import { store } from "./store.svelte";
+import { flash } from "./ui.svelte";
+
+/** What acting on an item means: so it's taken up first. */
+const TAKES = new Set<Feature>([
+  "plan.commit",
+  "plan.defer",
+  "plan.run",
+  "plan.done",
+  "plan.done-saying",
+  "thread.in",
+  "file.also",
+  "file.move",
+]);
+/** What doesn't act on the row at all. */
+const FREE = new Set<string>(["move", "fold", "nav", "day", "filter", "finder", "help", "escape", "undo", "redo"]);
+const free = (f: Feature): boolean =>
+  FREE.has(f.split(".")[0] ?? "") ||
+  ["line.command", "threads.view", "pins.view", "write.new", "plan.today"].includes(f);
+
+/** The selected row, if it stands in for something on Canvas: a course's line, or an item. */
+function standing(): string | undefined {
+  const r = outline.selLine;
+  return isRow(r) ? standingFor(r.entry.id) : undefined;
+}
+
+/** Take an item up: your entry for it, in its course's thread (made the first time). */
+async function takeUp(item: string): Promise<Id | undefined> {
+  const m = store.model;
+  const i = m.canvas.items.get(item);
+  if (!i) return undefined;
+  const drafts: Draft[] = [];
+  let course = m.canvas.entryOf(m, courseItem(i.course))?.id;
+  if (!course) {
+    course = newId();
+    drafts.push(
+      { type: "create", data: { entry: course, text: i.courseName } },
+      { type: "open", data: { entry: course } },
+      { type: "take", data: { item: courseItem(i.course), entry: course } },
+    );
+  }
+  const entry = newId();
+  drafts.push(
+    { type: "create", data: { entry, text: `${i.title}\n\n[On Canvas](${i.url})` } },
+    { type: "file", data: { entry, thread: course } },
+    { type: "take", data: { item, entry } },
+  );
+  await perform(`take up “${i.title}”`, drafts);
+  return entry;
+}
+
+/** Taken up, then what was pressed, on the entry, in the same place. */
+async function takeThen(item: string, run: () => void): Promise<void> {
+  const parent = outline.selLine?.key.split("/").slice(0, -1).join("/");
+  const entry = await takeUp(item);
+  if (!entry) return;
+  outline.selectedKey = `${parent ?? ""}/${entry}`;
+  run();
+}
+
+const HINT = "From Canvas: c, >, r or x takes it up";
+
+/** A key on a course's line: ↵ opens or closes it, dd mutes the course. */
+function onCourse(b: Binding, course: string): void {
+  if (b.f === "row.enter") toggleFold();
+  else if (b.f === "row.remove") void perform("mute course", [{ type: "mute", data: { course, on: true } }]);
+  else flash("A course from Canvas: l opens it, dd mutes it");
+}
+
+/** A key on an item: ↵ opens it on Canvas; acting on it takes it up first. */
+function onItem(b: Binding, item: string): void {
+  const url = store.model.canvas.items.get(item)?.url;
+  if (b.f === "row.enter" && url) window.sidebar.openExternal(url);
+  else if (TAKES.has(b.f)) void takeThen(item, b.run);
+  else flash(HINT);
+}
+
+const COURSE = "course-";
+const onStanding = (b: Binding, item: string): void =>
+  item.startsWith(COURSE) ? onCourse(b, item.slice(COURSE.length)) : onItem(b, item);
+
+/** The keys, as they are on a row that stands in for something on Canvas. */
+export function onCanvas(bindings: Bindings): Bindings {
+  const item = standing();
+  if (item === undefined) return bindings;
+  const out: Bindings = {};
+  for (const [keys, b] of Object.entries(bindings))
+    out[keys] = free(b.f) ? b : { f: b.f, run: () => onStanding(b, item) };
+  return out;
+}

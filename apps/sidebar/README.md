@@ -40,6 +40,15 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   fills with time focused in the thread; past it, the mode line says so. A commitment's aim (what
   done means that day) is an ordinary entry in it, shown under the row with the latest thing
   written in it that day.
+- **Coming up** (today, under Suggested): what the school's Canvas says is due in the next two
+  weeks, one line per course (`CS 401`, `3 in 2 weeks`, `next due Mon (2)`); `l` opens it onto
+  its items, each with when it's due. An item is Canvas's until you act on it: `c`, `>`, `r`, `x`
+  (or filing it, `F` `f` `m`) takes it up first, as an entry of yours in a thread for its course,
+  with a link to it on Canvas, then does what you pressed (one undo for the taking). `↵` on an
+  item opens it on Canvas; `dd` on a course's line mutes the course. A row of yours from Canvas
+  says when it's due wherever it shows, in amber once your plan for it no longer fits (planned or
+  put off past it). Submitted, or done here, it leaves. The Canvas sync writes what Canvas says
+  (docs/canvas.md); nothing of yours is ever made or changed by it.
 - **Pins:** an entry, as filed in a thread, held up as part of what that thread means to you now
   (`P`). A pin has a term, a week unless you say otherwise (`always` is allowed); when it ends
   the pin is due, still pinned, and Today's *Pins due* asks for it to be renewed (rewritten

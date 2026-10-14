@@ -94,7 +94,10 @@ export interface Coming {
 /** Still yours to do: on Canvas, not submitted, and not done here. */
 const open = (m: Model, i: CanvasItem): boolean => {
   if (i.gone || i.submitted) return false;
-  return m.canvas.entryOf(m, i.item)?.state !== "resolved";
+  const e = m.canvas.entryOf(m, i.item);
+  if (!e) return true;
+  // (Done on any day is done: an item is one piece of work, not a habit.)
+  return e.state !== "resolved" && ![...m.plans.daysOf(e.id).values()].some((d) => d.outcome === "done");
 };
 
 /** What's due from `today` through the next LEAD_DAYS, by course (courses muted aside), each

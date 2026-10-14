@@ -46,6 +46,7 @@
     context,
     depth = 0,
     threadRow = false,
+    standIn = false,
     expanded = false,
     plan,
     term,
@@ -68,6 +69,9 @@
     context: Id | null;
     depth?: number;
     threadRow?: boolean;
+    /** It stands in for something on Canvas (canvasview.ts): not an entry, so nothing of one's
+     *  shows (how many are in it, its last activity, who wrote it), and it opens rather than goes in. */
+    standIn?: boolean;
     expanded?: boolean;
     /** At Today, in the day's sections: how it's going. */
     plan?: RowPlan;
@@ -137,7 +141,7 @@
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
       edited: entry.versions > 1,
-      via: entry.createdBy !== "you" ? entry.createdBy : null,
+      via: entry.createdBy !== "you" && !standIn ? entry.createdBy : null,
     };
   });
 
@@ -255,15 +259,16 @@
           use:tally={["row.enter", "dblclick"]}
           ondblclick={(e) => {
             e.stopPropagation();
-            onjump(entry.id);
+            if (standIn) ontoggle();
+            else onjump(entry.id);
           }}>{meta.title}</button
         >
         {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
         {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          ><Details list={side} strong={!!plan} /><span class="rounded-sm bg-muted px-1" title="entries"
-            >{meta.count}</span
-          ><span title="last activity">{ago(meta.activeAt)}</span></span
+          ><Details list={side} strong={!!plan} />{#if !standIn}<span class="rounded-sm bg-muted px-1" title="entries"
+              >{meta.count}</span
+            ><span title="last activity">{ago(meta.activeAt)}</span>{/if}</span
         >
       </div>
     {:else if editor}

@@ -17,6 +17,7 @@
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
   import EntryView from "./Entry.svelte";
+  import { standingFor } from "./canvasview";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
@@ -204,7 +205,12 @@
       time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
     />
   {/if}
-  {@const plan = row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
+  {@const plan =
+    row.section === "coming"
+      ? view.comingPlans.get(row.entry.id)
+      : row.depth === 0 && isDaySection(row.section)
+        ? view.rowPlans.get(row.entry.id)
+        : undefined}
   <div data-row={row.key}>
     {#if plan?.pause}
       <BreakLine
@@ -223,6 +229,7 @@
         context={row.context}
         depth={row.depth}
         threadRow={row.thread}
+        standIn={standingFor(row.entry.id) !== undefined}
         expanded={row.expanded}
         {plan}
         term={termOfRow(row)}

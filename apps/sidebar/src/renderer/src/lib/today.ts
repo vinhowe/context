@@ -26,6 +26,7 @@ import type { Section, TopSection } from "./outline";
 import { restOf, type MoreSection, type Rest } from "./lately";
 import { pinSection } from "./pinview";
 import { unsortedOf } from "./unsorted";
+import { comingSection } from "./canvasview";
 import { alsoRow, carriedRow, latelyRow, pastRow, plannedRow, suggestedRow, type RowPlan } from "./plantext";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 import { clashesOf, dayInTime, inTime, timesOf, type DayInTime } from "./dayplan";
@@ -167,7 +168,8 @@ function logOf(m: Model, day: string): Entry[] {
 }
 
 /** Today: the day (what's carried over, the plan, what else got time, what's suggested), today
- *  what's unsorted (unsorted.ts, the first `unsorted` of it) and the pins that are due, then the
+ *  what Canvas says is coming up (canvasview.ts), what's unsorted (unsorted.ts, the first
+ *  `unsorted` of it) and the pins that are due, then the
  *  log, everything written that day. The threads are in their own view (threadsTop). */
 export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
   const { carried, plan, also, suggested, pins } = parts;
@@ -177,7 +179,9 @@ export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0):
     { section: "also", entries: entriesOf(m, also) },
     { section: "suggested", entries: entriesOf(m, suggested) },
   ];
-  const loose = kindOf(at.day, at.today) === "today" ? unsortedOf(m, at.now) : [];
+  const isToday = kindOf(at.day, at.today) === "today";
+  if (isToday) sections.push(comingSection(m, at.today));
+  const loose = isToday ? unsortedOf(m, at.now) : [];
   sections.push({ section: "unsorted", entries: loose.slice(0, unsorted) });
   if (kindOf(at.day, at.today) !== "past") sections.push(pinSection(m, "pins", pins));
   sections.push({ section: "log", entries: logOf(m, at.day) });

@@ -7613,5 +7613,179 @@
   ],
   "calls": [],
   "dom": "5f20803da80b"
+ },
+ {
+  "i": 581,
+  "label": "Esc Esc, q, and Canvas says what's due: Coming up, a line per course, how much and when next",
+  "scroll": "285",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h05 planned, 13h41 of the day left\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nMorning\nwrite the intro and fix the\nrunning\n30m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nAfternoon\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n4 earlier,\nto go in\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nHome\n\ncall the bank\n\n10m\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nAlready at Today\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id38>"
+  ],
+  "calls": [
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088743360}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "e0dd81117abd"
+ },
+ {
+  "i": 582,
+  "label": "Coming up's chip: there",
+  "scroll": "1172",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\ncheck on l\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nAlready at Today\nAX off",
+  "focus": "div",
+  "selected": [
+   "heading"
+  ],
+  "calls": [],
+  "dom": "d6975c29deaa"
+ },
+ {
+  "i": 583,
+  "label": "l on CS 401: its items, each with when it's due",
+  "scroll": "1194",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\ncheck on l\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nAlready at Today\nAX off",
+  "focus": "div",
+  "selected": [
+   "canvas:course-452"
+  ],
+  "calls": [],
+  "dom": "579d03dc1e35"
+ },
+ {
+  "i": 584,
+  "label": "i on Assignment 08: Canvas's, not yours to write in yet, so a hint",
+  "scroll": "1217",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\ncheck on l\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nFrom Canvas: c, >, r or x takes it up\nAX off",
+  "focus": "div",
+  "selected": [
+   "canvas:assignment-assignment-08"
+  ],
+  "calls": [],
+  "dom": "bfc50013945e"
+ },
+ {
+  "i": 585,
+  "label": "↵: opens it on Canvas",
+  "scroll": "1217",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n11\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\n0\n10w\nEmpty\ngo in to write\n\nwaiting on Sam\n\nSub one\nOct 9\n0\n10w\nEmpty\ngo in to write\nHome\nlately\n6\nnow\nGarden\n0\n13w\nEmpty\ngo in to write\nTaxes\n1\n13w\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\ncheck on l\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nFrom Canvas: c, >, r or x takes it up\nAX off",
+  "focus": "div",
+  "selected": [
+   "canvas:assignment-assignment-08"
+  ],
+  "calls": [
+   "openExternal \"https://canvas.test/courses/452/assignments/cv1\""
+  ],
+  "dom": "bfc50013945e"
+ },
+ {
+  "i": 586,
+  "label": "c: taken up, in a thread for its course, and :commit opens",
+  "scroll": "1501",
+  "text": "Today, Sat Dec 12\n2 of 9 done\nFrom yesterday\n1\nPlan\n12\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\nOn Canvas\n\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\n:\ncommit ",
+  "focus": "div in cm",
+  "input": "commit ",
+  "selected": [
+   "<id40>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id39>\",\"text\":\"CS 401: Database Systems\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id39>\"}},{\"type\":\"take\",\"data\":{\"item\":\"course-452\",\"entry\":\"<id39>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id40>\",\"text\":\"Assignment 08\\n\\n[On Canvas](https://canvas.test/courses/452/assignments/cv1)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}},{\"type\":\"take\",\"data\":{\"item\":\"assignment-assignment-08\",\"entry\":\"<id40>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088744900}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745080}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "832bf13797aa"
+ },
+ {
+  "i": 587,
+  "label": "45m ↵: on today's plan, saying when it's due; and planned today in Coming up",
+  "scroll": "1585",
+  "text": "Today, Sat Dec 12\n2 of 10 done\nFrom yesterday\n1\nPlan\n13\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n12\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nReceipts\n1\n10w\nErrands\n0\n22h\nEmpty\ngo in to write\nfirst note again\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\nOn Canvas\n\nplanned today\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nOn today's plan, 45m, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id40>"
+  ],
+  "calls": [
+   "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id40>\",\"day\":\"2026-12-12\",\"limit\":45}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745220}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "6280a99c615e"
+ },
+ {
+  "i": 588,
+  "label": "> on Learning log, then mon ↵: taken up and put off until Monday",
+  "scroll": "1670",
+  "text": "Today, Sat Dec 12\n2 of 10 done\nFrom yesterday\n1\nPlan\n13\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n13\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due Mon (2)\n\nAssignment 08\n\nOn Canvas\n\nplanned today\ndue Mon\n\nReview the projects\n\ndue Mon\n\nLearning log\n\nOn Canvas\n\nfrom Mon\ndue Thu\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nUntil Mon, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id41>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Learning log\\n\\n[On Canvas](https://canvas.test/courses/452/assignments/cv3)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id41>\",\"thread\":\"<id39>\"}},{\"type\":\"take\",\"data\":{\"item\":\"assignment-learning-log\",\"entry\":\"<id41>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745600}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}",
+   "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id41>\",\"opens\":\"2026-12-14\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745720}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "708987920040"
+ },
+ {
+  "i": 589,
+  "label": "Canvas moves Learning log's due date to tomorrow: before Monday, so it's due in amber",
+  "scroll": "1670",
+  "text": "Today, Sat Dec 12\n2 of 10 done\nFrom yesterday\n1\nPlan\n13\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n13\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncheck the pantry first\n\nGroceries\nsketch the onboarding flow, rough\nlately\n1\nnow\n\nsketch the onboarding flow, rough\n\nfirst note again\nlately\n2\nnow\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\nnow\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n3 in 2 weeks\nnext due tomorrow\n\nLearning log\n\nOn Canvas\n\nfrom Mon\ndue tomorrow\n\nAssignment 08\n\nOn Canvas\n\nplanned today\ndue Mon\n\nReview the projects\n\ndue Mon\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nUntil Mon, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id41>"
+  ],
+  "calls": [
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088745980}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "76ab6ec49406"
+ },
+ {
+  "i": 590,
+  "label": "x on Review the projects: taken up and done, so out of Coming up and done on the plan",
+  "scroll": "232",
+  "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n14\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n14\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nFrom yesterday\nErrands\nyesterday\n0\n22h\nPlan\n5h50 planned, 13h41 of the day left\nWrite the report\n1\nnow\nsketch the onboarding flow, rough\nsketch the onboarding flow, rough\n1\nnow\nRead the paper\n0\nnow\nMorning\nwrite the intro and fix the\nrunning\n30m left (of 30m)\n1\nnow\nwrite the intro and fix the examples in the second section\n\nReview the projects\n\nOn Canvas\n\nCS 401: Database Systems\n08:19\nBlog post\n2h\n0\nnow\n\nNotes\n\nwith Blog post\n30m\nAfternoon\nMorning run\nafternoon\n5m left (of 30m)\n0\nnow\nEmpty\ngo in to write\n\nLunch with Ana\n\n12:30\n45m\nyoutube\n15m in\na breather\n30m\nInstagram\n15m\ninstagram\n20m\nGroceries\n14\nnow\ncheck the pantry first\n4 earlier,\nto go in\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nHome\n\ncall the bank\n\n10m\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n45m\ndue Mon\nSuggested\n\ncap loose note two, with a link\n\nedited\nOct 3\nJob apps\nOct 9\n4\n10w\n\nbridge entry\n\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nDone, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id42>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id42>\",\"text\":\"Review the projects\\n\\n[On Canvas](https://canvas.test/courses/452/assignments/cv2)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id42>\",\"thread\":\"<id39>\"}},{\"type\":\"take\",\"data\":{\"item\":\"assignment-review-the-projects\",\"entry\":\"<id42>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088746360}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}",
+   "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id42>\",\"day\":\"2026-12-12\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id42>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088746362}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "471d765ff6bf"
+ },
+ {
+  "i": 591,
+  "label": "dd on CS 502: the course muted, out of Coming up",
+  "scroll": "2713",
+  "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n14\nSuggested\n8\nComing up\n1\nUnsorted\n5\nPins due\n7\nLog\n14\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 26s\n08:16, 1m\n08:17, 1m\nRecipes\n08:18, 26s\n\nA longer thought\n\nLunch with Ana\n\nsketch the onboarding flow, rough\n\nsketch the onboarding flow, rough\n\na loose thought\n\ncheck the pantry first\n\nGroceries\nHome\n\nNotes\n\nwrite the intro and fix the examples in the second section\n\nwrite the intro and fix the\n\ncall the bank\n\nAssignment 08\n\nOn Canvas\n\nCS 401: Database Systems\n\nLearning log\n\nOn Canvas\n\nCS 401: Database Systems\n\nReview the projects\n\nOn Canvas\n\nCS 401: Database Systems\n08:19\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nDone, u to undo\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id42>"
+  ],
+  "calls": [
+   "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":true}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088746860}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "ae5b1f5e8266"
+ },
+ {
+  "i": 592,
+  "label": "u: back",
+  "scroll": "1913",
+  "text": "Today, Sat Dec 12\n3 of 11 done\nFrom yesterday\n1\nPlan\n14\nSuggested\n8\nComing up\n2\nUnsorted\n5\nPins due\n7\nLog\n14\nwrite the intro and fix the\nGroceries\nHome\nsketch the onboarding flow, rough\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nmake tea\nlately\n0\n1m\nEmpty\ngo in to write\n2 more active lately\nComing up\nCS 401\n2 in 2 weeks\nnext due tomorrow\n\nLearning log\n\nOn Canvas\n\nfrom Mon\ndue tomorrow\n\nAssignment 08\n\nOn Canvas\n\nplanned today\ndue Mon\nCS 502\n1 in 2 weeks\nnext due Tue\nUnsorted\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\ncall the bank\n\nNotes\n\na loose thought\n\nLunch with Ana\n\n1 more unsorted\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\nnow\noverall\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\nxa long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\n4\nedited\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n3 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m, Recipes 26s\n08:16, 1m\nSelection deleted\nWrite an entry…\n\nno thread\nwrite the intro and fix the\nright\nto come here\nUndid mute course\nAX off",
+  "focus": "div",
+  "selected": [
+   "canvas:course-522"
+  ],
+  "calls": [
+   "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":false}}]",
+   "showTask {\"current\":{\"id\":\"ID000371\",\"color\":\"#7264d7\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740101,\"to\":1797088747120}]},\"recent\":[{\"id\":\"ID000300\",\"color\":\"#7d7609\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088722080}]},{\"id\":\"ID000303\",\"color\":\"#cb4644\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738320}]},{\"id\":\"ID000326\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088738620}]},{\"id\":\"ID000327\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734800,\"to\":1797088739420}]}]}"
+  ],
+  "dom": "dcf2f7fa5262"
  }
 ]

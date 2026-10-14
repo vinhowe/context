@@ -400,6 +400,19 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   screenshot and evaluates nothing (so the deploy's screenshot is skipped too).
 - **A change, not navigation:** undo puts it back; `:private` again ends it.
 
+### Canvas: someone else's word (docs/canvas.md)
+
+- **A due date on Canvas is a claim about you, not your word:** it informs the plan and never
+  writes it. The Canvas sync (`src/canvas`, beside the hub) records what Canvas says, in its own
+  words (`canvas {item, course, …, due, submitted}`), and nothing else: the hub refuses `canvas`
+  facts from anyone else and anything else from it. It reads Canvas with GETs to your planner
+  only.
+- **Coming up, at Today:** what's due in the next two weeks, a line per course that opens onto its
+  items. An item is Canvas's until you act on it (`c`, `>`, `r`, `x`, filing); then it's taken up
+  (`take {item, entry}`) as an entry of yours in a thread for its course, and the key acts on it.
+  `dd` on a course mutes it (`mute`). Your rows from Canvas say when they're due, in amber once
+  your plan no longer fits; a moved due date changes nothing of yours.
+
 ### No hidden state
 
 The user's principle, applied repeatedly:
@@ -742,6 +755,8 @@ apps/sidebar/
   src/gateway/            the threads gateway (find.ts, go.ts: names to threads, as facts; log.ts:
                           its copy of the hub's log; server.ts, tokens.ts) and client/, the
                           Claude Code hook it serves (standalone files Node runs as TypeScript)
+  src/canvas/             the Canvas sync, `pnpm canvas` on neutron (read.ts: GETs your planner;
+                          facts.ts: what's new as `canvas` facts; docs/canvas.md)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user units on neutron (note-hub-dev.service: the sandbox)
