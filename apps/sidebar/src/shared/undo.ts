@@ -71,6 +71,8 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     if (e?.state === "resolved" && e.outcome) return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome } }];
     return null;
   },
+  // A sitting's choices stand: there's no taking a choice back, only choosing again.
+  compare: () => null,
   cross: ({ data }, { model }) => [
     { type: "cross", data: { entry: data.entry, on: model.get(data.entry)?.crossed === true } },
   ],

@@ -224,6 +224,13 @@ export interface EventData {
   /** A course's items out of sight (on false: back). */
   mute: { course: string; on: boolean };
 
+  // ---- comparing (ranking.ts, docs/compare.md): "this or that?" within a list.
+
+  /** A sitting's choices between a thread's entries, each `[preferred, other]` as positions in
+   *  `items` (flat: picks[0] over picks[1], picks[2] over picks[3], …), so a choice costs a few
+   *  bytes. Scores are worked out from these, never stored. */
+  compare: { thread: Id; items: Id[]; picks: number[] };
+
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 
   /** It's due that day ("YYYY-MM-DD", a plan's day), and you'd start `lead` whole days before

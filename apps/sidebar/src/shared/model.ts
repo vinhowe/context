@@ -20,6 +20,7 @@ import { focus, unfocus, type Visit } from "./visits";
 import { ENTRY_APPLY } from "./entryapply";
 import { Canvas, CANVAS_APPLY } from "./canvas";
 import { Dues, DUE_APPLY } from "./due";
+import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
 import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
@@ -88,6 +89,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...FEEL_APPLY,
   ...CANVAS_APPLY,
   ...DUE_APPLY,
+  ...RANK_APPLY,
   ...WAIT_APPLY,
   ...LOOK_APPLY,
 };
@@ -120,6 +122,8 @@ export class Model {
   readonly canvas = new Canvas();
   /** What you've said is due, and when you'd start (due.ts). */
   readonly dues = new Dues();
+  /** Each list's scores, from its sittings' choices (ranking.ts). */
+  readonly rankings = new Rankings();
   /** Claude Code sessions waiting on you, and in which threads (waits.ts). */
   readonly waits = new Waits();
   /** Time spent on apps, seen (looks.ts). */

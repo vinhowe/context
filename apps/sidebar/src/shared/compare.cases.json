@@ -1,0 +1,810 @@
+[
+  {
+    "name": "nothing compared: all alike; ask the first two",
+    "facts": [
+      {
+        "id": "c0001",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:01.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0002",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:02.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0003",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:03.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0004",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:04.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0005",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:05.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0006",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:06.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0007",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:07.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      }
+    ],
+    "scores": {
+      "a": [25, 8.333333],
+      "b": [25, 8.333333],
+      "c": [25, 8.333333]
+    },
+    "ranked": ["a", "b", "c"],
+    "next": ["a", "b"]
+  },
+  {
+    "name": "one choice: a over b",
+    "facts": [
+      {
+        "id": "c0008",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:08.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0009",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:09.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0010",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:10.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0011",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:11.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0012",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:12.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0013",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:13.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0014",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:14.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0015",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:15.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b"],
+          "picks": [0, 1]
+        }
+      }
+    ],
+    "scores": {
+      "a": [29.205221, 7.194481],
+      "c": [25, 8.333333],
+      "b": [20.794779, 7.194481]
+    },
+    "ranked": ["a", "c", "b"],
+    "next": ["a", "c"]
+  },
+  {
+    "name": "a over b, b over c, a over c: in that order",
+    "facts": [
+      {
+        "id": "c0016",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:16.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0017",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:17.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0018",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:18.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0019",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:19.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0020",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:20.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0021",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:21.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0022",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:22.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0023",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:23.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b", "c"],
+          "picks": [0, 1, 1, 2]
+        }
+      },
+      {
+        "id": "c0024",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:24.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "c"],
+          "picks": [0, 1]
+        }
+      }
+    ],
+    "scores": {
+      "a": [30.744861, 6.596208],
+      "b": [25.039021, 6.298545],
+      "c": [17.887336, 6.378242]
+    },
+    "ranked": ["a", "b", "c"],
+    "next": ["a", "b"]
+  },
+  {
+    "name": "a over b, then b over a: close again",
+    "facts": [
+      {
+        "id": "c0025",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:25.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0026",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:26.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0027",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:27.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0028",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:28.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0029",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:29.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0030",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:30.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b"],
+          "picks": [0, 1]
+        }
+      },
+      {
+        "id": "c0031",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:31.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["b", "a"],
+          "picks": [0, 1]
+        }
+      }
+    ],
+    "scores": {
+      "b": [26.527357, 6.078654],
+      "a": [23.472643, 6.078654]
+    },
+    "ranked": ["b", "a"],
+    "next": ["b", "a"]
+  },
+  {
+    "name": "one filed in after: it's asked about first",
+    "facts": [
+      {
+        "id": "c0032",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:32.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0033",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:33.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0034",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:34.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0035",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:35.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0036",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:36.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0037",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:37.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0038",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:38.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0039",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:39.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b", "c"],
+          "picks": [0, 1, 1, 2, 0, 2]
+        }
+      },
+      {
+        "id": "c0041",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:41.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "d",
+          "text": "d"
+        }
+      },
+      {
+        "id": "c0042",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:42.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "d",
+          "thread": "L"
+        }
+      }
+    ],
+    "scores": {
+      "a": [30.744861, 6.596208],
+      "b": [25.039021, 6.298545],
+      "d": [25, 8.333333],
+      "c": [17.887336, 6.378242]
+    },
+    "ranked": ["a", "b", "d", "c"],
+    "next": ["b", "d"]
+  },
+  {
+    "name": "crossed off: out of the list and the asking",
+    "facts": [
+      {
+        "id": "c0043",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:43.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0044",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:44.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0045",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:45.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0046",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:46.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0047",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:47.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0048",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:48.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "c0049",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:49.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0050",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:50.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b", "c"],
+          "picks": [0, 1, 1, 2]
+        }
+      },
+      {
+        "id": "c0051",
+        "type": "cross",
+        "v": 1,
+        "at": "2026-10-14T12:00:51.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "on": true
+        }
+      }
+    ],
+    "scores": {
+      "b": [25.039021, 6.298545],
+      "c": [19.305723, 6.905376]
+    },
+    "ranked": ["b", "c"],
+    "next": ["b", "c"]
+  },
+  {
+    "name": "a pick that names nothing in items is passed over",
+    "facts": [
+      {
+        "id": "c0052",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:52.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0053",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:53.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0054",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:54.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0055",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:55.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "c0056",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:56.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "L"
+        }
+      },
+      {
+        "id": "c0057",
+        "type": "compare",
+        "v": 1,
+        "at": "2026-10-14T12:00:57.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "L",
+          "items": ["a", "b"],
+          "picks": [0, 1, 5, 0, 1]
+        }
+      }
+    ],
+    "scores": {
+      "a": [29.205221, 7.194481],
+      "b": [20.794779, 7.194481]
+    },
+    "ranked": ["a", "b"],
+    "next": ["a", "b"]
+  },
+  {
+    "name": "one in the list: nothing to ask",
+    "facts": [
+      {
+        "id": "c0058",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:58.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "L",
+          "text": "reading"
+        }
+      },
+      {
+        "id": "c0059",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-14T12:00:59.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "c0060",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-14T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "L"
+        }
+      }
+    ],
+    "scores": {
+      "a": [25, 8.333333]
+    },
+    "ranked": ["a"],
+    "next": null
+  }
+]
