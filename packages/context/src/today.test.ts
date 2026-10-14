@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spent } from "./overlay";
+import { gone, spent } from "./overlay";
 import { dayOf, totalOf, withLook } from "./today";
 
 const at = (h: number, m = 0) => new Date(2026, 9, 13, h, m).getTime();
@@ -30,5 +30,9 @@ describe("today's time on an app", () => {
       "1h 5m",
       "2h",
     ]);
+  });
+
+  it("gets worse with the day's time: none for five minutes, the worst from an hour", () => {
+    expect([4, 5, 32.5, 60, 90].map((m) => gone(m * 60_000))).toEqual([0, 0, 0.5, 1, 1]);
   });
 });
