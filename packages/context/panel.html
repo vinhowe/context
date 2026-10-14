@@ -3,9 +3,37 @@
   <head>
     <meta charset="utf-8" />
     <title>Context</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #171717;
+        }
+      }
+      iframe {
+        flex: 1 1 0;
+        min-height: 0;
+        width: 100%;
+        border: 0;
+        border-bottom: 1px solid rgb(128 128 128 / 0.25);
+      }
+      iframe:last-child {
+        border-bottom: 0;
+      }
+    </style>
   </head>
   <body>
-    <div id="panel"></div>
-    <script type="module" src="./src/panel/main.ts"></script>
+    <iframe src="pane.html?hold=reading" title="Reading"></iframe>
+    <iframe src="pane.html?hold=scrolling" title="Scrolling"></iframe>
+    <iframe src="pane.html?hold=pins" title="Pinned"></iframe>
+    <script type="module" src="./src/panel.ts"></script>
   </body>
 </html>

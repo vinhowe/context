@@ -10,7 +10,6 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
-    "@lucide/svelte": "^1.51.0",
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
     "@tailwindcss/vite": "^4.0.0",
     "@types/chrome": "^0.3.4",

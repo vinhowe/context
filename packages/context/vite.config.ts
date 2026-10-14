@@ -42,8 +42,11 @@ export default defineConfig({
         content: here("src/content.ts"),
         watch: here("src/watch.ts"),
         panel: here("panel.html"),
+        pane: here("pane.html"),
       },
-      output: { entryFileNames: (c) => (c.name === "panel" ? "assets/[name]-[hash].js" : "[name].js") },
+      output: {
+        entryFileNames: (c) => (c.name === "panel" || c.name === "pane" ? "assets/[name]-[hash].js" : "[name].js"),
+      },
     },
   },
 });
