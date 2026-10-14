@@ -5,9 +5,9 @@
 // its top windows in a card above the bubble; clicking an earlier one goes back to it, and
 // right-clicking one names it. When a task stops being current, its card rises from its bubble
 // for a few seconds: how long it counted, its top windows, and (unnamed) how to name it. Between
-// them, the tasks Claude waits on you in (shared/waits.ts): pills like the rest, bouncing until
+// them, the tasks something waits on you in (shared/waits.ts): pills like the rest, bouncing until
 // you go (in a still slot, so where the mouse finds it doesn't move), with how long it's waited
-// (and Lucide's message-circle-question when Claude asks you something); clicking one goes to it
+// (and Lucide's message-circle-question when it asks you something); clicking one goes to it
 // (the current one, waited on, bounces too). Plain HTML,
 // nothing loaded.
 import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
@@ -59,10 +59,10 @@ summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMAR
 function hover(el,t,replay){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;
 card(el,"",[...windowLines(p),...(!replay||p.near.length?[]:["No shots of this one to replay"])]);if(replay)rpPlay(p.near,t.color)})}
-// Lucide's message-circle-question: Claude asks you something.
+// Lucide's message-circle-question: it asks you something.
 const ASKS='<svg class="q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 const waited=(w)=>{const m=Math.floor((Date.now()-w.since)/60000);return m<1?"now":m<60?m+"m":Math.floor(m/60)+"h"};
-/** A bubble waited on: it bounces, and says how long (and if Claude asks you something). */
+/** A bubble waited on: it bounces, and says how long (and if it asks you something). */
 function waits(el,w,id){el.classList.add("wait");
 // Each to its own beat: a pace of its own (by its id), from when it began waiting, so they don't
 // jump together, and each keeps its step when the row's drawn again.

@@ -1,7 +1,7 @@
 // The threads gateway's HTTP side: the only thing of the threads system on the open internet
 // (Tailscale Funnel), so it does as little as a Claude Code hook needs and nothing else. With a
 // machine's token: find or make a thread and go there (POST /go), or be in one (POST /focus), and
-// say Claude is waiting on you there, or not any more (POST /wait).
+// say a session is waiting on you there, or not any more (POST /wait).
 // It never answers with anything written, only thread titles and ids. Without a token: the
 // hook's own files, to install it (they hold no secrets). When the hub can't be reached it says
 // so (502), and the hook keeps its focus to send later.
@@ -78,7 +78,7 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     if (!t || t.deleted) return [200, { gone: true }];
     if (ask.for === null && !log.model.waits.of(ask.session)) return [200, {}];
     const at = new Date(whenSaid(ask.at)).toISOString();
-    const data = { session: ask.session, thread: t.id, for: ask.for, at };
+    const data = { from: ask.session, thread: t.id, for: ask.for, at };
     await log.send([{ id: newId(Date.parse(at)), draft: { type: "wait", data } }], device, at);
     return [200, {}];
   },

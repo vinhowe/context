@@ -154,14 +154,15 @@ export interface EventData {
   /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */
   drop: { task: Id };
 
-  // ---- Claude waiting on you (waits.ts): said by the threads gateway, from a Claude Code
-  // session's hooks.
+  // ---- something waiting on you in a thread (waits.ts): a Claude Code session done or stuck (the
+  // threads gateway says, from its hooks), a watched page that changed (Context says), anything.
 
-  /** A Claude Code session in that thread waiting on you from `at` (ISO; else when it was said):
-   *  `for` "reply" (it finished its turn) or "answer" (it's stuck mid-turn until you answer it: a
-   *  permission, a question); null: not any more (you answered it). The latest for its `session` (Claude Code's id for it) stands; going to the
-   *  thread ends it too. */
-  wait: { session: string; thread: Id; for: "reply" | "answer" | null; at?: string };
+  /** Something waiting on you in that thread from `at` (ISO; else when it was said). `from`: what
+   *  (a Claude Code session's id, "Example streams"); `for`: "reply" (it's done, your turn), "answer"
+   *  (it's stuck until you answer it: a permission, a question) or "news" (something changed for you
+   *  to see); null: not any more. `about`: the entry that says what, if one does. The latest for its
+   *  `from` stands; going to the thread ends it too. */
+  wait: { from: string; thread: Id; for: "reply" | "answer" | "news" | null; about?: Id; at?: string };
 
   // ---- looks (looks.ts): time spent on an app, seen, not planned (a break is planned).
 

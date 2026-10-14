@@ -7,7 +7,7 @@ import { titleOf, type Model } from "$shared/model";
 import { timeIn, type Task } from "$shared/tasks";
 import { latestIn, threadOf } from "$shared/taskthreads";
 import { onIt, waiting } from "$shared/waits";
-import { taskColor } from "./taskcolors";
+import { NO_TASK, taskColor } from "./taskcolors";
 import { duration, stamp } from "./time";
 
 /** Tasks before the current one in the row of bubbles. */
@@ -87,30 +87,40 @@ export const callOf = (m: Model, t: Task, names: ReadonlyMap<string, Called>): s
 
 type Waited = NonNullable<Bubble["waiting"]>;
 
-/** The tasks Claude waits on you in (waits.ts): each waiting thread's latest task, the longest
- *  waiting first, unless you're on it now (its task current, and not on X, say). (A thread never a task isn't shown: Claude's messages make it one.) */
-export function waitedTasks(m: Model): Map<string, Waited> {
+/** Where something waits on you (waits.ts), the longest waiting first, unless you're on it now (its
+ *  task current, and not on X, say): by each thread's latest task, or by the thread itself if it's
+ *  never been one. */
+export function waitedOn(m: Model): Map<string, Waited> {
   const out = new Map<string, Waited>();
   for (const w of waiting(m)) {
     if (onIt(m, w.thread)) continue; // you're on it: no need to call you
-    const t = latestIn(m, w.thread);
-    if (t && !out.has(t.id)) out.set(t.id, { since: w.since, for: w.for });
+    const key = latestIn(m, w.thread)?.id ?? w.thread;
+    const about = w.about ? m.get(w.about) : undefined;
+    const says = about && !about.deleted ? { says: titleOf(about) } : {};
+    if (!out.has(key)) out.set(key, { since: w.since, for: w.for, ...says });
   }
   return out;
 }
 
-/** The row at the bottom of the screen: the last few tasks, then those Claude waits on you in,
- *  then the current one (if any; waited on itself, it says so). */
+/** A thread waited on that's never been a task: itself, in no task's color. */
+function threadBubble(m: Model, id: string, w: Waited): Bubble[] {
+  const t = m.get(id);
+  return t ? [{ id, color: NO_TASK, label: titleOf(t), named: true, spans: [], waiting: w }] : [];
+}
+
+/** The row at the bottom of the screen: the last few tasks, then those something waits on you in,
+ *  then the current one (if any). */
 export async function taskStrip(m: Model): Promise<TaskStrip | null> {
   const current = m.tasks.current;
-  const waits = waitedTasks(m);
+  const waits = waitedOn(m);
   const waited = [...waits.keys()].flatMap((id) => (id === current?.id ? [] : (m.tasks.get(id) ?? [])));
+  const threads = [...waits].flatMap(([id, w]) => (m.tasks.get(id) ? [] : threadBubble(m, id, w)));
   // A few more than are shown: tasks called the same (the same window) show once, the latest.
   const candidates = m.tasks
     .recent()
     .filter((t) => t.id !== current?.id && !waits.has(t.id))
     .slice(0, RECENT_SHOWN * 3);
-  if (!current && !candidates.length && !waited.length) return null;
+  if (!current && !candidates.length && !waited.length && !threads.length) return null;
   const names = await called(m, [...candidates, ...waited, ...(current ? [current] : [])]);
   const bubble = (t: Task): Bubble => {
     const w = waits.get(t.id);
@@ -124,12 +134,15 @@ export async function taskStrip(m: Model): Promise<TaskStrip | null> {
     };
   };
   const now = current ? bubble(current) : null;
-  const seen = new Set([now, ...waited.map(bubble)].flatMap((b) => (b ? [b.label] : [])));
+  const waitedBubbles = [...waited.map(bubble), ...threads].sort(
+    (a, b) => (a.waiting?.since ?? 0) - (b.waiting?.since ?? 0),
+  );
+  const seen = new Set([now, ...waitedBubbles].flatMap((b) => (b ? [b.label] : [])));
   const recent = candidates
     .filter((t) => !fleeting(m, t, names))
     .map(bubble)
     .filter((b) => !seen.has(b.label) && Boolean(seen.add(b.label)))
     .slice(0, RECENT_SHOWN)
     .reverse();
-  return { current: now, recent, waiting: waited.map(bubble) };
+  return { current: now, recent, waiting: waitedBubbles };
 }

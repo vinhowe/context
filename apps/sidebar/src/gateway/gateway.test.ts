@@ -113,7 +113,7 @@ describe("a session's messages", () => {
     await waitHook({ hook_event_name: "Stop", session_id: "S1", background_tasks: [{ id: "a" }] }); // its agents go on: not waiting
     await say("thanks", "S1");
     const sent = (await hubEvents()).slice(before);
-    expect(sent.map((e) => [e.type, e.data.session, e.data.for])).toEqual([
+    expect(sent.map((e) => [e.type, e.data.from, e.data.for])).toEqual([
       ["wait", "S1", "reply"],
       ["wait", "S2", "answer"],
       ["wait", "S2", null],

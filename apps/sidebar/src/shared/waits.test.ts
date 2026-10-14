@@ -17,14 +17,14 @@ const thread = (m: Model, name: string): string => {
   apply(m, { type: "open", data: { entry: `T${name}` } });
   return id && `T${name}`;
 };
-const wait = (session: string, t: string, why: "reply" | "answer" | null = "reply"): Draft => ({
+const wait = (from: string, t: string, why: "reply" | "answer" | "news" | null = "reply"): Draft => ({
   type: "wait",
-  data: { session, thread: t, for: why },
+  data: { from, thread: t, for: why },
 });
 const later = Date.UTC(2026, 9, 13, 14);
 const threads = (m: Model) => waiting(m, later).map((w) => w.thread);
 
-describe("Claude waiting on you", () => {
+describe("something waiting on you", () => {
   it("a session's latest word stands, and the longest waiting comes first", () => {
     const m = new Model();
     const a = thread(m, "A");
@@ -75,5 +75,14 @@ describe("Claude waiting on you", () => {
     const at = new Date(now).toISOString();
     apply(m, { type: "look", data: { id: "L", app: "X", from: at, to: at } });
     expect(onIt(m, a, now)).toBe(false);
+  });
+
+  it("news from anything, not only Claude: it says what it's about, and an answer comes before it", () => {
+    const m = new Model();
+    const a = thread(m, "A");
+    apply(m, { type: "wait", data: { from: "Example streams", thread: a, for: "news", about: "E-said" } });
+    expect(waiting(m, later)).toMatchObject([{ thread: a, for: "news", about: "E-said" }]);
+    apply(m, wait("s1", a, "answer"));
+    expect(waiting(m, later)).toMatchObject([{ thread: a, for: "answer", about: "E-said" }]);
   });
 });

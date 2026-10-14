@@ -1,10 +1,10 @@
-// Claude waiting on you: a Claude Code session in a thread has finished its turn, or is stuck
-// until you answer it (a permission, a question), and nothing has happened since (the gateway
-// says, from the session's hooks). Each `wait` says it for its session, the latest standing; it's
-// over once you answer the session (the gateway says null), or go to its thread (a visit to it, or
-// a switch to one of its tasks), and a wait half a day old has lapsed (a session left for good).
-// The tasks' row shows a thread waiting next to the current task, asking to be gone to
-// (main/borderpage.ts).
+// Something waiting on you in a thread: a Claude Code session that finished its turn or is stuck
+// until you answer it (the gateway says, from its hooks), a watched page that changed (Context
+// says), and nothing done about it since. Each `wait` says it for what's waiting (`from`), the latest
+// standing; it's over once that says so (you answered the session: the gateway says null), or you go
+// to its thread (a visit to it, or a switch to one of its tasks), and a wait half a day old has
+// lapsed (a session left for good). The tasks' row shows a thread waiting next to the current task,
+// asking to be gone to (main/borderpage.ts).
 import type { Envelope, EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
 
@@ -15,35 +15,39 @@ export interface Wait {
   for: WaitFor;
   /** Since when (ms). */
   since: number;
+  /** The entry that says what, if one does. */
+  about?: Id;
 }
 
 /** A wait this old has lapsed. */
 const LAPSE_MS = 12 * 3600_000;
 
 export class Waits {
-  private readonly bySession = new Map<string, Wait & { session: string }>();
+  private readonly byFrom = new Map<string, Wait & { from: string }>();
 
   say({ at, data }: Envelope<"wait">): void {
+    if (!data.from) return; // (earlier ones said `session`, and have lapsed)
     if (data.for === null) {
-      this.bySession.delete(data.session);
+      this.byFrom.delete(data.from);
       return;
     }
     const since = Date.parse(data.at ?? at);
-    this.bySession.set(data.session, { session: data.session, thread: data.thread, for: data.for, since });
+    const about = data.about ? { about: data.about } : {};
+    this.byFrom.set(data.from, { from: data.from, thread: data.thread, for: data.for, since, ...about });
   }
 
-  /** The sessions waiting in `thread`, as last said (gone to since or not). */
-  sessionsIn(thread: Id): string[] {
-    return [...this.bySession.values()].filter((w) => w.thread === thread).map((w) => w.session);
+  /** What's waiting in `thread`, as last said (gone to since or not). */
+  fromIn(thread: Id): string[] {
+    return [...this.byFrom.values()].filter((w) => w.thread === thread).map((w) => w.from);
   }
 
-  /** The session's wait, as last said (gone to since or not). */
-  of(session: string): Wait | undefined {
-    return this.bySession.get(session);
+  /** What `from` waits for, as last said (gone to since or not). */
+  of(from: string): Wait | undefined {
+    return this.byFrom.get(from);
   }
 
   all(): Iterable<Wait> {
-    return this.bySession.values();
+    return this.byFrom.values();
   }
 }
 
@@ -59,18 +63,27 @@ function lasting(m: Model, w: Wait, now: number): boolean {
   return !!t && !t.deleted && now - w.since <= LAPSE_MS && !goneTo(m, w.thread, w.since);
 }
 
-/** The threads Claude waits on you in now, the longest waiting first: each since its first
- *  session began waiting, and for an answer if any session there is stuck on one. */
+/** Of two waits in one thread, which it's for: an answer first, then news, then a reply. */
+const FIRST: readonly WaitFor[] = ["answer", "news", "reply"];
+
+/** Two waits in one thread as one: since the first began, for what matters most, about the latest
+ *  entry said. */
+function together(was: Wait | undefined, w: Wait): Wait {
+  if (!was) return w;
+  const about = w.about ?? was.about;
+  return {
+    thread: w.thread,
+    for: FIRST.indexOf(was.for) < FIRST.indexOf(w.for) ? was.for : w.for,
+    since: Math.min(was.since, w.since),
+    ...(about ? { about } : {}),
+  };
+}
+
+/** The threads waiting on you now, the longest waiting first. */
 export function waiting(m: Model, now = Date.now()): Wait[] {
   const byThread = new Map<Id, Wait>();
   for (const w of m.waits.all()) {
-    if (!lasting(m, w, now)) continue;
-    const was = byThread.get(w.thread);
-    byThread.set(w.thread, {
-      thread: w.thread,
-      for: was?.for === "answer" ? "answer" : w.for,
-      since: Math.min(was?.since ?? w.since, w.since),
-    });
+    if (lasting(m, w, now)) byThread.set(w.thread, together(byThread.get(w.thread), w));
   }
   return [...byThread.values()].sort((a, b) => a.since - b.since);
 }
@@ -86,9 +99,7 @@ export function onIt(m: Model, thread: Id, now = Date.now()): boolean {
 
 /** Gone to `thread` on purpose (back to its task, even the current one): the waits there answered. */
 export const answeredIn = (m: Model, thread: Id | null): Draft[] =>
-  thread === null
-    ? []
-    : m.waits.sessionsIn(thread).map((session) => ({ type: "wait", data: { session, thread, for: null } }));
+  thread === null ? [] : m.waits.fromIn(thread).map((from) => ({ type: "wait", data: { from, thread, for: null } }));
 
 /** The model's applier for waits. */
 export const WAIT_APPLY: { wait: (m: Model, ev: Envelope<"wait">) => void } = {

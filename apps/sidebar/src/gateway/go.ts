@@ -25,7 +25,7 @@ export function focusFacts(m: Model, thread: Id, at: number): Stamped[] {
 export function answered(m: Model, session: string | undefined, at: number): Stamped[] {
   const w = session === undefined ? undefined : m.waits.of(session);
   if (!w || session === undefined) return [];
-  return [{ id: newId(at), draft: { type: "wait", data: { session, thread: w.thread, for: null } } }];
+  return [{ id: newId(at), draft: { type: "wait", data: { from: session, thread: w.thread, for: null } } }];
 }
 
 /** A new thread, as the finder makes one: opened as a pursuit, inside `parent` if there is one. */

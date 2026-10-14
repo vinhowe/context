@@ -18,3 +18,6 @@ const TASK_PALETTE = [
 ] as const;
 
 export const taskColor = (i: number): string => TASK_PALETTE[i % TASK_PALETTE.length] ?? TASK_PALETTE[0];
+
+/** A thread's color before it's been a task (it gets one then): in the boxes, and its bubble. */
+export const NO_TASK = "#8a8a8a";
