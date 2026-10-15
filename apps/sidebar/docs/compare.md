@@ -11,8 +11,7 @@ scrolling: an activity, which is why it should stay interesting as the list grow
 score worked out from every choice, the best first; nothing has to be settled about the whole list.
 
 - **Scores are a thread's.** The same entry ranks for one list's purpose, not for all.
-- **What's compared:** the thread's entries, not crossed off, not done or let go, not threads
-  themselves.
+- **What's compared:** the thread's entries, not crossed off, not threads themselves.
 - **What's asked next:** among the entries that could still be in the top three, the pair whose
   answer would teach the most: a close choice between ones it's unsure of (TrueSkill's match
   quality, times how unsure both are). Never a pair the sitting has asked already (past the top

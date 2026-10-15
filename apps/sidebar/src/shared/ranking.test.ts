@@ -52,15 +52,6 @@ const SAID: [string, Ev[]][] = [
     [...list("a", "b", "c"), sitting("a>b", "b>c"), fact("cross", { entry: "a", on: true })],
   ],
   [
-    "done or let go: out of the list and the asking",
-    [
-      ...list("a", "b", "c", "d"),
-      sitting("a>b", "b>c"),
-      fact("resolve", { entry: "a", outcome: "done" }),
-      fact("resolve", { entry: "d", outcome: "let_go" }),
-    ],
-  ],
-  [
     "a pick that names nothing in items is passed over",
     [...list("a", "b"), fact("compare", { thread: "L", items: ["a", "b"], picks: [0, 1, 5, 0, 1] })],
   ],

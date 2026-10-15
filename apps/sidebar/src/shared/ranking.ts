@@ -92,10 +92,9 @@ export const RANK_APPLY: { compare: (m: Model, ev: Envelope<"compare">) => void 
   },
 };
 
-/** What a thread's comparing is about: its entries still in it, not crossed off, not done or let
- *  go, not threads. */
+/** What a thread's comparing is about: its entries still in it, not crossed off, not threads. */
 const comparable = (m: Model, thread: Id): Entry[] =>
-  m.members(thread).filter((e) => !e.crossed && e.state !== "resolved" && e.members.size === 0);
+  m.members(thread).filter((e) => !e.crossed && e.members.size === 0);
 
 const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
