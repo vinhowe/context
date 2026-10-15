@@ -36,8 +36,6 @@ class Ui {
    *  summon, dock or float, held in one place, and no time lines in the log. */
   bare = false;
   overlay = $state<Overlay | null>(null);
-  /** :outline, as first tried (docs/outline.md): the thread on screen as one buffer, read-only. */
-  outlineView = $state(false);
   editing = $state<Editing | null>(null);
   /** The open in-place editor (an entry, or the thread's notes), so it can be saved from outside. */
   editor = $state<{ focus: () => void; commit: () => void } | null>();

@@ -138,7 +138,14 @@ const COMMANDS: Command[] = [
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
   { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
   { f: "thread.open", names: ["open"], run: () => openCommand() },
-  { f: "thread.outline", names: ["outline"], run: () => void (ui.outlineView = !ui.outlineView) },
+  {
+    f: "thread.notes",
+    names: ["notes"],
+    run: onCurrent((t) => {
+      window.sidebar.openWriting(t.id);
+      return Promise.resolve();
+    }),
+  },
   { f: "thread.finish", names: ["finish"], run: mark((id) => act.resolve(id, "done"), "Finished") },
   { f: "thread.let-go", names: ["letgo", "drop"], run: mark((id) => act.resolve(id, "let_go"), "Let go") },
   { f: "window.hide", names: ["hide"], run: () => setLayout({ hidden: true }) },

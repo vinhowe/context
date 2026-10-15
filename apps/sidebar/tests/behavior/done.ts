@@ -30,6 +30,6 @@ S(
 );
 S("gg, l on “1 closed”: open, it struck through inside", k("g", "g"), k("l"));
 S("j, x: not crossed off any more, back among the rest", k("j"), k("x"));
-S(":outline in Groceries: its notes, a line, then its entries as one buffer", cmd("outline"));
-S("j j: moving through it", k("j", "j"));
-S("Esc: the thread again", k("Escape"));
+S("In Groceries: no notes yet, so a quiet line says b writes its plan; b: the notes in the editor", k("b"));
+S("words, then a list", t("\nPlan: one shop on Saturday.\n- oat milk\n- the pantry, first"));
+S("Esc Esc: saved, the notes whole at the thread's top", k("Escape", "Escape"));

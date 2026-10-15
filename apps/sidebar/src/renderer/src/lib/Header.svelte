@@ -4,16 +4,11 @@
   // while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
   // thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
-  import { cancelEdit, editBody, keepEditing, saveEdit } from "./edit";
-  import type { VimMode } from "./editor";
-  import { renderMarkdown } from "./md";
   import { pinCount } from "./pinview";
   import { dayTitle, progress } from "./plantext";
   import { outline } from "./selection.svelte";
   import { tally } from "./tally";
-  import { ui } from "./ui.svelte";
   import { switchTo, toggleTracking, view } from "./view.svelte";
-  import Editor from "./Editor.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
   import RunningStrip from "./RunningStrip.svelte";
@@ -29,15 +24,11 @@
   import EyeOff from "@lucide/svelte/icons/eye-off";
 
   const threadCount = $derived(view.topThreads.length);
-  const save = (text: string): void => void saveEdit(text);
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
   const planning = $derived.by(() => {
     track(store.rev);
     return view.current ? planningOf(view.current) : undefined;
   });
-  const setMode = (m: VimMode): void => {
-    ui.vimMode = m;
-  };
 </script>
 
 <header class="shrink-0 px-2 pt-1.5 pb-1">
@@ -158,33 +149,6 @@
     </div>
   {/if}
 </header>
-
-<!-- thread notes (the thread entry's own body) -->
-{#if view.current && (view.body || ui.editing?.kind === "body")}
-  <section class="shrink-0 px-2 pb-1.5">
-    {#if ui.editing?.kind === "body" && ui.editing.id === view.current.id}
-      <Editor
-        bind:this={ui.editor}
-        doc={view.head?.text ?? ""}
-        insert="end"
-        onsave={save}
-        oncancel={cancelEdit}
-        ondraft={keepEditing}
-        onmode={setMode}
-      />
-    {:else}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="prose-entry line-clamp-6 text-xs/relaxed text-foreground/80"
-        use:tally={["edit.notes", "dblclick"]}
-        ondblclick={editBody}
-      >
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-        {@html renderMarkdown(view.body)}
-      </div>
-    {/if}
-  </section>
-{/if}
 
 <RunningStrip />
 <PinnedStrip />
