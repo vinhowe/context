@@ -89,6 +89,8 @@ export const AREAS = {
     yank: "yy",
     "open.image": "gx, or double-clicking an image",
     "open.link": "clicking a link",
+    "ref.insert": "[[ in an editor: a reference to an entry, found by what it says",
+    "ref.follow": "clicking a reference's chip, or gd on it while editing",
   },
   "The day": {
     "plan.commit": "c, :commit",

@@ -42,3 +42,11 @@ S(
 S("Esc k: off it, the line rendered, as Obsidian does", k("Escape", "k"));
 S("j: on it again, as written", k("j"));
 S("Esc: saved", k("Escape"));
+S("o, then [[pantry: entries found by what they say, each with its thread and when", k("o"), t("buy what [[pantry"));
+S("↵: a reference to it, its id alone, drawn as a chip with its title", k("Enter"));
+S("more words, ⌘↵: sent; its row shows the chip", t(" says"), k("Meta+Enter"));
+S(
+  "Esc, G, i, Esc 0 w w: editing it, the cursor on the chip, still a chip",
+  k("Escape", "G", "i", "Escape", "0", "w", "w"),
+);
+S("gd on it: saved, and to the pantry entry, selected", k("g", "d"));

@@ -8,6 +8,8 @@
   // (or g') away.
   import { stanceOf } from "$shared/model";
   import { renderMarkdown } from "./md";
+  import { withRefs } from "./refchips";
+  import { followRef } from "./rowclick";
   import { jumpToPin } from "./pinkeys";
   import { termOf } from "./pinview";
   import { pinBorder, STANCE_ICON } from "./stance";
@@ -26,7 +28,7 @@
     return view.strip.slice(0, SHOWN).map((p) => {
       const e = m.get(p.entry);
       const stance = e && stanceOf(e);
-      return { id: p.entry, html: renderMarkdown(e?.text ?? ""), term: termOf(m, p, view.today), stance };
+      return { id: p.entry, html: renderMarkdown(withRefs(m, e?.text ?? "")), term: termOf(m, p, view.today), stance };
     });
   });
   const more = $derived(view.strip.length - SHOWN);
@@ -44,7 +46,7 @@
         )}"
         title="Pinned: go to it (gp)"
         use:tally={"pin.jump"}
-        onclick={() => jumpToPin(l.id)}
+        onclick={(e) => followRef(e) || jumpToPin(l.id)}
       >
         <Pin
           class="mt-[0.2rem] size-3 shrink-0 {l.term.warn

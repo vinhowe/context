@@ -147,6 +147,24 @@ body {
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* A reference to an entry ($shared/refs.ts): the entry's title now, as a chip. */
+.ref-chip {
+  display: inline-block;
+  max-width: 18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  padding: 0 0.35em;
+  border-radius: calc(var(--radius) * 0.5);
+  background: var(--muted);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.ref-done {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
 .prose-entry > :first-child {
   margin-top: 0;
 }

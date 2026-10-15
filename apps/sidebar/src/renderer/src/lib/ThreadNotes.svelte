@@ -6,6 +6,10 @@
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
+  import { withRefs } from "./refchips";
+  import { followRef } from "./rowclick";
+  import { store } from "./store.svelte";
+  import { track } from "./track";
   import { keepNotesPlace, notesPlace } from "./notesplace";
   import { tally } from "./tally";
   import { ui } from "./ui.svelte";
@@ -22,6 +26,11 @@
   const leaving = (at: number): void => {
     if (view.current) keepNotesPlace(view.current.id, at);
   };
+  /** The notes, references drawn as their entries are now (again at each change to the log). */
+  const html = $derived.by(() => {
+    track(store.rev);
+    return renderMarkdown(withRefs(store.model, view.body));
+  });
   const editing = $derived(ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
 </script>
 
@@ -47,9 +56,10 @@
         class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-xs/relaxed text-foreground/90"
         use:tally={["edit.notes", "dblclick"]}
         ondblclick={editBody}
+        onclick={followRef}
       >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-        {@html renderMarkdown(view.body)}
+        {@html html}
       </div>
       <button
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"

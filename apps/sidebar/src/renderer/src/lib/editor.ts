@@ -5,12 +5,14 @@
 //   leave   — Esc from vim normal mode with nothing pending, or :q
 //   discard — :q!
 //   pin     — :pin [term] (in an entry being written or edited)
+//   ref     — gd on a reference's chip: go to its entry (refwidget.ts)
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
 import { pasteLink } from "./linktitle";
 import { markdownEditing } from "./mdmode.svelte";
+import { refAt, refChips } from "./refwidget";
 
 export type VimMode = "normal" | "insert" | "visual" | "replace";
 
@@ -20,6 +22,8 @@ export interface EditorHooks {
   discard?: () => void;
   /** :pin [term]: what's in this editor, pinned (the words after :pin are the term). */
   pin?: (term: string) => void;
+  /** gd on a reference's chip: its entry. */
+  ref?: (entry: string) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
   /** The text changed (drafts.ts keeps it, so nothing typed is lost). */
@@ -54,6 +58,13 @@ function defineEx(): void {
   Vim.defineEx("pin", "pin", (cm: object, params: { argString?: string }) => {
     hooksOf(cm)?.pin?.(params.argString?.trim() ?? "");
   });
+  // gd on a chip: to its entry (ahead of vim's own gd, which finds a declaration: not in prose).
+  Vim.defineAction("followRef", (cm: { cm6?: EditorView }) => {
+    const view = cm.cm6;
+    const entry = view && refAt(view.state, view.state.selection.main.head);
+    if (entry) hooksOf(cm)?.ref?.(entry);
+  });
+  Vim.mapCommand("gd", "action", "followRef", {}, { context: "normal" });
   Vim.defineEx("quit", "q", (cm: object, params: { argString?: string }) => {
     const h = hooksOf(cm);
     if (params.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();
@@ -196,7 +207,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         theme,
         opts.oneLine
           ? []
-          : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink }), markdownEditing()],
+          : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink }), markdownEditing(), refChips],
         placeholderExt(opts.placeholder ?? ""),
         listen(hooks),
       ],

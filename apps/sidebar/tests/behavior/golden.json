@@ -8136,5 +8136,68 @@
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740341,\"to\":1797088756220}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088722320}]},{\"id\":\"ID000307\",\"color\":\"#7d7609\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560420,\"to\":1797088738560}]},{\"id\":\"ID000330\",\"color\":\"#7264d7\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088738860}]},{\"id\":\"ID000331\",\"color\":\"#7264d7\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088739660}]}],\"waiting\":[]}"
   ],
   "dom": "7346e37f9fd6"
+ },
+ {
+  "i": 616,
+  "label": "o, then [[pantry: entries found by what they say, each with its thread and when",
+  "scroll": "0,180",
+  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\ncheck the pantry first\nGroceries\n08:18\nlink\nSelection deleted\nbuy what [[pantry\nGroceries\nwrite the intro and fix the\n#\nthread or stance\nright\nto come here\n10 in no thread\nAX off\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id33>"
+  ],
+  "calls": [],
+  "dom": "ec2005e69efb"
+ },
+ {
+  "i": 617,
+  "label": "↵: a reference to it, its id alone, drawn as a chip with its title",
+  "scroll": "0,180",
+  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\nSelection deleted\nbuy what check the pantry first\nGroceries\nwrite the intro and fix the\n#\nthread or stance\nright\nto come here\n10 in no thread\nAX off\ndocked\n?",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id33>"
+  ],
+  "calls": [],
+  "dom": "060064a27b17"
+ },
+ {
+  "i": 618,
+  "label": "more words, ⌘↵: sent; its row shows the chip",
+  "scroll": "0,224",
+  "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n\nbuy what check the pantry first says\n\n08:19\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\n#\nthread or stance\nright\nto come here\nAdded to Groceries\nAX off",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id45>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id45>\",\"text\":\"buy what [[<id33>]] says\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id45>\",\"thread\":\"groc\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740341,\"to\":1797088757120}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088722320}]},{\"id\":\"ID000307\",\"color\":\"#7d7609\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560420,\"to\":1797088738560}]},{\"id\":\"ID000330\",\"color\":\"#7264d7\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088738860}]},{\"id\":\"ID000331\",\"color\":\"#7264d7\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088739660}]}],\"waiting\":[]}"
+  ],
+  "dom": "e8cced532678"
+ },
+ {
+  "i": 619,
+  "label": "Esc, G, i, Esc 0 w w: editing it, the cursor on the chip, still a chip",
+  "scroll": "0,204",
+  "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\nbuy what check the pantry first says\n[\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\nAdded to Groceries\nAX off",
+  "focus": "div in cm @outline",
+  "selected": [
+   "<id45>"
+  ],
+  "calls": [],
+  "dom": "f9effd306952"
+ },
+ {
+  "i": 620,
+  "label": "gd on it: saved, and to the pantry entry, selected",
+  "scroll": "0,204",
+  "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:49\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\n\nbuy what check the pantry first says\n\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\nAdded to Groceries\nAX off",
+  "focus": "div",
+  "selected": [
+   "<id33>"
+  ],
+  "calls": [],
+  "dom": "619652014c00"
  }
 ]

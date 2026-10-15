@@ -1,0 +1,49 @@
+<script lang="ts">
+  // The `[[` picker under an editor (linkpick.svelte.ts): entries found by what they say, each with
+  // where it lives and when it was written, so two that say the same are told apart.
+  import type { EditorView } from "@codemirror/view";
+  import { titleOf } from "$shared/model";
+  import { linkPick, takeLink } from "./linkpick.svelte";
+  import { stamp } from "./time";
+  import Keys from "./Keys.svelte";
+
+  // (Above the entry box, at the window's foot; under any other editor.)
+  const { editor, above = false }: { editor: EditorView; above?: boolean } = $props();
+  const here = $derived(linkPick.editor === editor && !!linkPick.at);
+</script>
+
+{#if here}
+  <div
+    class="absolute inset-x-0 z-20 {above
+      ? 'bottom-full mb-1'
+      : 'top-full mt-1'} overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
+  >
+    {#each linkPick.items as found, i (found.entry.id)}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === linkPick.sel
+          ? 'bg-accent text-foreground'
+          : 'text-foreground/80'}"
+        onmousedown={(e) => {
+          e.preventDefault();
+          takeLink(found);
+        }}
+      >
+        <span class="min-w-0 flex-1 truncate {found.entry.crossed ? 'line-through text-muted-foreground' : ''}"
+          >{titleOf(found.entry)}</span
+        >
+        <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80"
+          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1">{titleOf(found.thread)}</span
+            >{/if}{stamp(found.entry.createdAt)}</span
+        >
+      </div>
+    {:else}
+      <div class="px-2 py-1 text-xs text-muted-foreground/70">No matches</div>
+    {/each}
+    <div
+      class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+    >
+      <Keys keys="↵" class="h-3.5" />link
+    </div>
+  </div>
+{/if}

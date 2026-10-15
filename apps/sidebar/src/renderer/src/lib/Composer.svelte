@@ -34,6 +34,9 @@
   import { view } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import MentionPicker from "./MentionPicker.svelte";
+  import { linkKey, watchLink } from "./linkpick.svelte";
+  import LinkPicker from "./LinkPicker.svelte";
+  import { goToEntry } from "./goto";
   import StancePreview from "./StancePreview.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import X from "@lucide/svelte/icons/x";
@@ -76,7 +79,11 @@
       ui.composerFocused = f;
       if (!f) mention.at = null;
     },
-    cursor: watchMention,
+    cursor: (v) => {
+      watchMention(v);
+      watchLink(v);
+    },
+    ref: (entry) => void goToEntry(entry),
     keys,
   };
 
@@ -131,7 +138,8 @@
     el.addEventListener(
       "keydown",
       (e) => {
-        if (!mentionKey(e) && !leaveIfEmpty(e) && !filterToPreview(e)) return;
+        const box = ui.composer;
+        if (!(box && linkKey(e, box)) && !mentionKey(e) && !leaveIfEmpty(e) && !filterToPreview(e)) return;
         e.preventDefault();
         e.stopPropagation();
       },
@@ -143,6 +151,7 @@
 
 <footer class="relative shrink-0 border-t border-border px-2 pt-1.5 pb-1 {ui.composerFocused ? 'bg-muted/50' : ''}">
   <MentionPicker />
+  {#if ui.composer}<LinkPicker editor={ui.composer} above />{/if}
   <StancePreview />
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>

@@ -12,6 +12,7 @@
   import { pinnedHere } from "./pinmark";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
+  import { hasRefs, withRefs } from "./refchips";
   import { onResize } from "./resize";
   import type { Detail, RowPlan } from "./plantext";
   import { ago, stamp } from "./time";
@@ -99,9 +100,10 @@
   let rendered = "";
   const html = $derived.by(() => {
     track(rev);
-    const key = `${entry.id}:${entry.versions}`;
+    // (A reference is drawn as its entry is now: drawn again at any change to the log.)
+    const key = `${entry.id}:${entry.versions}:${hasRefs(entry.text) ? rev : ""}`;
     if (key !== renderedKey) {
-      rendered = renderMarkdown(entry.text);
+      rendered = renderMarkdown(withRefs(store.model, entry.text));
       renderedKey = key;
     }
     return rendered;
