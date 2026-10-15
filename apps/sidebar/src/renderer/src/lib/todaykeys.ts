@@ -3,9 +3,9 @@
 // it's that; otherwise something new, an entry in no thread, instead of writing it (o) and
 // then planning it (c). With how long, a time or a part of the day if said, and `with <row>` after
 // them to plan it alongside one of the day's rows (W10). One undo. The words: $shared/todayline.
-import { exactMatch } from "$shared/fuzzy";
+import { byName } from "$shared/names";
 import { newId } from "$shared/ids";
-import { titleOf, type Draft, type Id } from "$shared/model";
+import type { Draft, Id } from "$shared/model";
 import { planFor } from "$shared/plan";
 import { parseToday, type TodayArgs } from "$shared/todayline";
 import { groupsOf, orderAfter } from "./alongside";
@@ -29,7 +29,9 @@ function commitOf(entry: Id, day: string, { limit, at, part }: TodayArgs, lead?:
 /** The facts for `said` on `day`: the entry, its plan, and (with a row) the day's order with it
  *  beside that row; or why not. */
 function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; lead?: string } | { error: string } {
-  const known = exactMatch(said.name, plannable(day, { onDay: true }).entries, titleOf)?.id;
+  const found = byName(store.model, said.name, plannable(day, { onDay: true }).entries);
+  if ("several" in found) return { error: `${String(found.several.length)} are called “${said.name}”: C to pick one` };
+  const known = "one" in found ? found.one.id : undefined;
   const entry = known ?? newId();
   const t = dayInTime(store.model, day, Date.now());
   const lead = said.with === undefined ? undefined : leadNamed(said.with, [], t);

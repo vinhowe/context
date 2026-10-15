@@ -8199,5 +8199,39 @@
   ],
   "calls": [],
   "dom": "619652014c00"
+ },
+ {
+  "i": 621,
+  "label": "q, :new Groceries: a second thread of that name, made as asked",
+  "scroll": "0",
+  "text": "Groceries\nfor planning\n0\nGroceries\nBrand new\nRecipes\nwrite the intro and fix the\nwrite the intro and fix the\nuntil 8:49\nb\nnotes\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\nLeft Groceries,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id46>\",\"text\":\"Groceries\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id46>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740341,\"to\":1797088758500}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088722320}]},{\"id\":\"ID000307\",\"color\":\"#7d7609\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560420,\"to\":1797088738560}]},{\"id\":\"ID000330\",\"color\":\"#7264d7\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088738860}]},{\"id\":\"ID000331\",\"color\":\"#7264d7\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088735040,\"to\":1797088739660}]}],\"waiting\":[]}"
+  ],
+  "dom": "91ed09333728"
+ },
+ {
+  "i": 622,
+  "label": ":e groceries: two are called that, so none is taken: the finder opens on it to choose",
+  "scroll": "0,0",
+  "text": "Groceries\nfor planning\n0\nGroceries\nBrand new\nRecipes\nwrite the intro and fix the\nwrite the intro and fix the\nuntil 8:49\nb\nnotes\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\n2 threads are called “groceries”: pick one\nAX off\nGroceries\ntoday\n15\nnow\nGroceries\ncurrent\n0\nnow",
+  "focus": "input \"Switch to thread…\"",
+  "input": "groceries",
+  "selected": [],
+  "calls": [],
+  "dom": "9c9388e3b764"
+ },
+ {
+  "i": 623,
+  "label": "Esc: closed",
+  "scroll": "0",
+  "text": "Groceries\nfor planning\n0\nGroceries\nBrand new\nRecipes\nwrite the intro and fix the\nwrite the intro and fix the\nuntil 8:49\nb\nnotes\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\n2 threads are called “groceries”: pick one\nAX off",
+  "focus": "div",
+  "selected": [],
+  "calls": [],
+  "dom": "2d83a6546334"
  }
 ]

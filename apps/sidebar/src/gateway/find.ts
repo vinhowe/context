@@ -2,9 +2,11 @@
 // finds one, but stricter: a name that finds nothing makes a new thread, so prose-like loose
 // matches mustn't count. A whole title (any case) is that thread, private ones too; otherwise
 // a thread whose words the name starts, word by word ("skill pr", "skill practice"), among the
-// threads in view (privacy.ts). Finished threads count only when nothing unfinished does.
-import { exactMatch, startsWords } from "../shared/fuzzy";
+// threads in view (privacy.ts). Finished threads count only when nothing unfinished does. Names
+// find, ids identify (names.ts): two live threads called the same are a choice, never one taken.
+import { startsWords } from "../shared/fuzzy";
 import { isThread, titleOf, type Entry, type Id, type Model } from "../shared/model";
+import { nameKey } from "../shared/names";
 
 export type Found = { found: Entry } | { ambiguous: Entry[] } | { none: true };
 
@@ -25,8 +27,10 @@ const unfinished = (t: Entry) => t.state !== "resolved";
 /** `exact`: the name was quoted, so only a whole title finds anything. */
 export function findThread(m: Model, name: string, under: Id | null, exact = false): Found {
   const { all, visible } = threadsIn(m, under);
-  const whole = all.filter((t) => titleOf(t).toLowerCase() === name.toLowerCase());
-  const best = whole.find(unfinished) ?? exactMatch(name, whole, titleOf);
+  const whole = all.filter((t) => nameKey(titleOf(t)) === nameKey(name));
+  const wholeLive = whole.filter(unfinished);
+  if (wholeLive.length > 1) return { ambiguous: wholeLive };
+  const best = wholeLive[0] ?? whole[0];
   if (best) return { found: best };
   if (exact) return { none: true };
   const starts = visible.filter((t) => startsWords(name, titleOf(t)));

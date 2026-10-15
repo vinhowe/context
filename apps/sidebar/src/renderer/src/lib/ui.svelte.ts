@@ -7,13 +7,15 @@ import type { Id } from "$shared/model";
 import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
 
-/** What the thread finder is open for (pickers.ts says what each one lists and does). */
-export type Switch =
+/** What the thread finder is open for (pickers.ts says what each one lists and does), and what's
+ *  typed in it to begin with (a name several threads share, to choose among: names.ts). */
+export type Switch = (
   | { purpose: "go" | "dest" | "child" | "up" | "plan" }
   /** F: these threads put in another. */
   | { purpose: "in"; threads: Id[] }
   | { purpose: "file"; entry: Id }
-  | { purpose: "move"; entry: Id; from: Id };
+  | { purpose: "move"; entry: Id; from: Id }
+) & { query?: string };
 
 type Overlay =
   | ({ kind: "switcher"; back: "root" | "composer" } & Switch)

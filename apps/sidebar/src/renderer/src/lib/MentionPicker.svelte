@@ -3,6 +3,8 @@
   // editor; shown only for the # typed there). Its state and keys: mention.svelte.ts.
   import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
+  import { nameContext, nameKey, sharedNames } from "$shared/names";
+  import { store } from "./store.svelte";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
   import Gauge from "@lucide/svelte/icons/gauge";
@@ -12,6 +14,8 @@
 
   const { editor }: { editor?: EditorView } = $props();
   const here = $derived(editor ? mention.target?.editor === editor : !mention.target);
+  /** Names two threads listed share: each says where it lives and when it was last active. */
+  const twins = $derived(sharedNames(mention.items.flatMap((i) => (i.kind === "thread" ? [i.entry] : []))));
 </script>
 
 {#if here && mention.at && mention.shown}
@@ -40,6 +44,10 @@
           <span class="min-w-0 flex-1 truncate">New thread “{item.name}”</span>
         {:else if item.kind === "thread"}
           <span class="min-w-0 flex-1 truncate">{titleOf(item.entry)}</span>
+          {#if twins.has(nameKey(titleOf(item.entry)))}<span
+              class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
+              >{nameContext(store.model, item.entry, Date.now())}</span
+            >{/if}
           {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
               ><X class="size-3" />remove</span
             >{/if}

@@ -12,6 +12,7 @@ import type { EditorView } from "@codemirror/view";
 import { CHILD_BIAS, childrenFirst } from "./kin";
 import { stanceOf, titleOf, type Entry, type Id, type Stance } from "$shared/model";
 import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
+import { named } from "$shared/names";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
@@ -105,7 +106,8 @@ function ranked(q: string, words = false): MentionItem[] {
   const self = mention.target?.entry;
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved");
   const added = addedNow();
-  const exact = q ? exactMatch(q, pool, titleOf) : undefined;
+  // (Every one called exactly that first, the latest first: two may share a name, names.ts.)
+  const exact = q ? named(store.model, q, pool) : [];
   // Threads inside the one you're in first (kin.ts).
   const kids = view.children;
   const matches = !q
@@ -116,7 +118,7 @@ function ranked(q: string, words = false): MentionItem[] {
           kids,
         )
       : fuzzyRank(q, pool, titleOf, (t) => (kids.has(t.id) ? CHILD_BIAS : 0));
-  const order = exact ? [exact, ...matches.filter((t) => t !== exact)] : matches;
+  const order = [...exact, ...matches.filter((t) => !exact.includes(t))];
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }
 

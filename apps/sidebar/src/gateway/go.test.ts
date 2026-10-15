@@ -52,6 +52,19 @@ describe("going to a thread by name", () => {
     expect(ran(world, ["sk"])).toEqual({ ambiguous: ["Skate park", "Skill practice"].sort(), name: "sk" });
   });
 
+  it("asks when two live threads share a whole name, quoted or not, naming each by where it lives", () => {
+    const twins = model([
+      ...thread("HOME", "Home"),
+      ...thread("WORK", "Work"),
+      ...thread("G1", "Groceries", "HOME"),
+      ...thread("G2", "groceries", "WORK"),
+    ]);
+    const asked = { ambiguous: ["Home/Groceries", "Work/groceries"], name: "groceries" };
+    expect(ran(twins, ["groceries"])).toEqual(asked);
+    expect(ran(twins, ["groceries"], null, true)).toEqual(asked);
+    expect(where(ran(twins, ["Work", "groceries"]))).toBe("G2");
+  });
+
   it("finds a private thread only by its whole name", () => {
     expect(where(ran(world, ["secret plans"]))).toBe("SECRET");
     const r = ran(world, ["secret"]);

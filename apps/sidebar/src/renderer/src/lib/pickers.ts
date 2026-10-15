@@ -15,6 +15,8 @@ import { openPlan, planPicker } from "./planpicker";
 
 export interface Picker {
   items: readonly Entry[];
+  /** What's typed in it to begin with. */
+  query?: string;
   prompt: string;
   /** The create row's text; without one, there's no create row. */
   createLabel?: (name: string) => string;
@@ -83,6 +85,7 @@ export function pickerFor(sw: Switch): Picker {
   const none = p.noThread;
   return {
     ...p,
+    ...(sw.query ? { query: sw.query } : {}),
     choose: async (id) => {
       used(`finder.${sw.purpose}.pick`);
       await p.choose(id);

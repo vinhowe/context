@@ -50,3 +50,6 @@ S(
   k("Escape", "G", "i", "Escape", "0", "w", "w"),
 );
 S("gd on it: saved, and to the pantry entry, selected", k("g", "d"));
+S("q, :new Groceries: a second thread of that name, made as asked", k("q"), cmd("new Groceries"));
+S(":e groceries: two are called that, so none is taken: the finder opens on it to choose", cmd("e groceries"));
+S("Esc: closed", k("Escape"));

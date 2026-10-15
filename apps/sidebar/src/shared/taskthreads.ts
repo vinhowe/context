@@ -1,21 +1,18 @@
 // A named task is a thread: its name is the thread's, and its time is time in that thread. Naming
-// a task finds the live thread called that (case aside) or makes one; picking a thread in the
+// a task finds the live thread called that (case and spacing aside; of several, the most recently
+// active: names.ts) or makes one; picking a thread in the
 // picker that's never been a task starts one in it. A task named before this, whose name is an
 // entry of its own and not a thread, becomes one when you go back to it: the thread called the
 // same, if there is one, else its name made a thread. Nothing earlier is rewritten; it's said as
 // you go. An unnamed task is only time, until something's written in it.
 import { newId } from "./ids";
 import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "./model";
+import { named } from "./names";
 import { freshColor, type Task } from "./tasks";
 
-const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/** The live thread called `name`, case aside (not finished, not deleted). */
-function threadNamed(m: Model, name: string, besides?: Id): Entry | undefined {
-  return m
-    .threads()
-    .find((t) => t.id !== besides && !t.deleted && t.state !== "resolved" && sameName(titleOf(t), name));
-}
+/** The live thread called `name` (of several, the most recently active: nothing's offered here). */
+const threadNamed = (m: Model, name: string, besides?: Id): Entry | undefined =>
+  named(m, name).find((t) => t.id !== besides);
 
 /** The task's thread: its name, if that's a thread. */
 export function threadOf(m: Model, t: Task): Entry | undefined {

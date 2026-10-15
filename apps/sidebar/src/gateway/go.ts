@@ -2,7 +2,8 @@
 // names, each found inside the one before, any that finds nothing made there), or be in the
 // thread the session is already in. Facts only; the gateway stamps and sends them (log.ts).
 import { newId } from "../shared/ids";
-import { titleOf, type Draft, type Id, type Model } from "../shared/model";
+import { titleOf, type Draft, type Entry, type Id, type Model } from "../shared/model";
+import { homeOf, nameKey, sharedNames } from "../shared/names";
 import { taskDraftsFor } from "../shared/taskthreads";
 import { findThread } from "./find";
 
@@ -37,6 +38,21 @@ function newThread(name: string, parent: Id | null, at: number): { id: Id; facts
   return { id, facts: drafts.map((draft, i) => ({ id: i ? newId(at) : id, draft })) };
 }
 
+/** A name as # takes it: quoted if it has spaces. */
+const asTyped = (name: string): string => (/\s/.test(name) ? `"${name}"` : name);
+
+/** The choices, as # would find each: its title, or where several share it, the thread it's in
+ *  first (Home/Groceries). Sorted. */
+function labels(m: Model, threads: readonly Entry[]): string[] {
+  const shared = sharedNames(threads);
+  return threads
+    .map((t) => {
+      const home = shared.has(nameKey(titleOf(t))) ? homeOf(m, t) : undefined;
+      return home ? `${asTyped(titleOf(home))}/${asTyped(titleOf(t))}` : titleOf(t);
+    })
+    .sort();
+}
+
 export interface Ask {
   /** Names, outermost first (never empty). */
   path: string[];
@@ -57,7 +73,7 @@ function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; nam
   const w: Walk = { here: ask.under, facts: [], created: [] };
   for (const name of ask.path) {
     const r = w.created.length ? { none: true as const } : findThread(m, name, w.here, ask.exact);
-    if ("ambiguous" in r) return { ambiguous: r.ambiguous.map(titleOf), name };
+    if ("ambiguous" in r) return { ambiguous: labels(m, r.ambiguous), name };
     if ("found" in r) {
       w.here = r.found.id;
       continue;

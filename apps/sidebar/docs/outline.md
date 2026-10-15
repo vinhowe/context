@@ -32,7 +32,8 @@ editing, and a line became an entry only through `:` commands. If it comes back,
 better than that: linked entries drawn in place as real rows (`j`/`k` reach them, every entry key
 works), each shown once, a link one solid unit in the editor, and the ordinary keys on a plain line.
 
-Names stay the way to find a thread, and making them unique is still to do (shared with the phone).
+Names find, ids identify, for threads too (2026-10-15, `src/shared/names.ts`): thread names aren't
+unique; a typed name that several live threads share is offered as a choice, never one taken.
 
 ## References instead (2026-10-14)
 

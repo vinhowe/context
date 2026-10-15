@@ -6,7 +6,8 @@ import { exactMatch } from "$shared/fuzzy";
 import { commandWord } from "$shared/usage";
 import * as act from "./actions";
 import { capture } from "./changes";
-import { openIn } from "./pickers";
+import { openIn, openSwitcher } from "./pickers";
+import { byName } from "$shared/names";
 import { pinCommand, unpinCommand } from "./pinkeys";
 import { commitCommand, deferCommand, doneCommand } from "./plankeys";
 import { leftCommand } from "./runkeys";
@@ -17,7 +18,7 @@ import { openCommand } from "./openkeys";
 import { dueCommand, leadCommand } from "./duekeys";
 import { muteCommand } from "./canvaskeys";
 import { togglePlain } from "./mdmode.svelte";
-import { flash, setLayout, ui, useServer } from "./ui.svelte";
+import { flash, setLayout, ui, useServer, type Switch } from "./ui.svelte";
 import { store } from "./store.svelte";
 import { used } from "./usage";
 import { createAndGo, leave, switchTo, view } from "./view.svelte";
@@ -58,8 +59,20 @@ const onCurrent =
     else return run(c, arg);
   };
 
+/** The thread a typed name means: the live one called that, else a finished one. Several live
+ *  ones share it: none is taken, the finder opens on the name to choose (names.ts). */
+function threadCalled(arg: string, sw: Switch): Entry | "several" | undefined {
+  const r = byName(store.model, arg, view.threads);
+  if ("one" in r) return r.one;
+  if ("none" in r) return exactMatch(arg, view.threads, titleOf);
+  openSwitcher({ ...sw, query: arg });
+  flash(`${String(r.several.length)} threads are called “${arg}”: pick one`);
+  return "several";
+}
+
 async function goOrCreate(arg: string): Promise<void> {
-  const hit = exactMatch(arg, view.threads, titleOf);
+  const hit = threadCalled(arg, { purpose: "go" });
+  if (hit === "several") return;
   if (hit) switchTo(hit.id);
   else await createAndGo(arg);
 }
@@ -77,7 +90,8 @@ async function putIn(arg: string): Promise<void> {
     openIn();
     return;
   }
-  const hit = exactMatch(arg, view.threads, titleOf);
+  const hit = threadCalled(arg, { purpose: "in", threads });
+  if (hit === "several") return;
   if (hit) await toggleInAll(threads, hit.id);
   else flash(`No thread “${arg}”`, "warn");
 }

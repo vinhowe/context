@@ -82,7 +82,11 @@ async function goTo(c: Config, session: string, ask: GoAsk): Promise<Out> {
 function wentTo(r: Record<string, unknown>): { held: Omit<Held, "at">; said: string } | string {
   if (Array.isArray(r.ambiguous)) {
     const name = typeof r.name === "string" ? r.name : "";
-    return `#${name} could be: ${r.ambiguous.join(", ")}. Type more of its name, or #"${name}" for one by that name.`;
+    const paths = r.ambiguous.some((a) => typeof a === "string" && a.includes("/"));
+    const how = paths
+      ? "Name it with where it lives, as listed"
+      : `Type more of its name, or #"${name}" for one by that name`;
+    return `#${name} could be: ${r.ambiguous.join(", ")}. ${how}.`;
   }
   if (typeof r.thread !== "string" || typeof r.title !== "string") return "The gateway answered oddly.";
   const made = Array.isArray(r.created) && r.created.length > 0;
