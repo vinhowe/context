@@ -11,6 +11,7 @@ import { ui } from "$lib/ui.svelte";
 import { track } from "$lib/track";
 import { view } from "$lib/view.svelte";
 import { panelApi } from "./api";
+import { drawAssetsFromHub } from "./assets";
 import { keepFor } from "./keep";
 import { rankFor } from "./rank";
 import { hold, place } from "./place.svelte";
@@ -18,6 +19,7 @@ import Pane from "./Pane.svelte";
 
 window.sidebar = panelApi;
 ui.bare = true;
+drawAssetsFromHub();
 
 const dark = window.matchMedia("(prefers-color-scheme: dark)");
 const syncTheme = (): void => void document.documentElement.classList.toggle("dark", dark.matches);
