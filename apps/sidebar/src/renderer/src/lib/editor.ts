@@ -10,6 +10,7 @@ import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
+import { dropImage, pasteImage } from "./imagepaste";
 import { pasteLink } from "./linktitle";
 import { markdownEditing } from "./mdmode.svelte";
 import { refAt, refChips } from "./refwidget";
@@ -207,7 +208,12 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         theme,
         opts.oneLine
           ? []
-          : [EditorView.lineWrapping, EditorView.domEventHandlers({ paste: pasteLink }), markdownEditing(), refChips],
+          : [
+              EditorView.lineWrapping,
+              EditorView.domEventHandlers({ paste: (e, v) => pasteImage(e, v) || pasteLink(e, v), drop: dropImage }),
+              markdownEditing(),
+              refChips,
+            ],
         placeholderExt(opts.placeholder ?? ""),
         listen(hooks),
       ],

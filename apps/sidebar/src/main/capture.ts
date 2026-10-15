@@ -1,16 +1,13 @@
 // Screen capture → asset store → an entry. macOS's own interactive picker (region / window / Esc
 // to cancel), so it behaves exactly like ⌘⇧4. Assets are content-addressed: <sha256>.<ext>.
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nativeImage } from "electron";
-import { assetName } from "@note-agent/hub/protocol";
 import { newId } from "$shared/ids";
 import type { CaptureResult } from "$shared/ipc";
-import type { Attachment, Draft, Id } from "$shared/model";
-import { writeAtomic } from "./files.js";
+import type { Draft, Id } from "$shared/model";
+import { storeAsset } from "./assets.js";
 import type { EventLog } from "./store.js";
 import { usedMain } from "./usage.js";
 
@@ -28,14 +25,6 @@ function captureRegion(): Promise<Buffer | null> {
       resolve(buf.length > 0 ? buf : null);
     });
   });
-}
-
-function storeAsset(assetsDir: string, buf: Buffer, ext = "png"): Attachment {
-  const sha = createHash("sha256").update(buf).digest("hex");
-  const file = join(assetsDir, assetName({ sha, ext }));
-  if (!existsSync(file)) writeAtomic(file, buf);
-  const { width, height } = nativeImage.createFromBuffer(buf).getSize();
-  return { kind: "image", sha, ext, ...(width ? { width } : {}), ...(height ? { height } : {}) };
 }
 
 /** Capture into a thread (default: the one you're in) as a new entry. */

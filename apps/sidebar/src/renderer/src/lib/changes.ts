@@ -1,6 +1,7 @@
 // What normal mode changes: moving an entry (m's destination), taking it out of a thread (dd),
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
 import { assetName } from "@note-agent/hub/protocol";
+import { imagesIn } from "$shared/imagerefs";
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import * as act from "./actions";
 import * as history from "./history";
@@ -83,7 +84,9 @@ export function yank(): void {
   flash("Copied");
 }
 
+/** gx: the selected entry's picture, its first (attached, or in its text). */
 export function openAsset(): void {
-  const a = outline.selected?.attachments[0];
+  const e = outline.selected;
+  const a = e && (e.attachments[0] ?? imagesIn(e.text)[0]);
   if (a) window.sidebar.openAsset(assetName(a));
 }

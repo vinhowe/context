@@ -58,3 +58,14 @@ S(
 S("q, :new Groceries: a second thread of that name, made as asked", k("q"), cmd("new Groceries"));
 S(":e groceries: two are called that, so none is taken: the finder opens on it to choose", cmd("e groceries"));
 S("Esc: closed", k("Escape"));
+
+// A 1×1 PNG, pasted as a picture is (⌘V with a picture on the clipboard).
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const pastePicture = js(`(() => {
+  const dt = new DataTransfer();
+  const bytes = Uint8Array.from(atob("${PNG}"), (c) => c.charCodeAt(0));
+  dt.items.add(new File([bytes], "picture.png", { type: "image/png" }));
+  document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+})()`);
+S("o, words, ⌘V of a picture: kept, and in it goes where the cursor is", k("o"), t("the shelf: "), pastePicture);
+S("⌘↵: sent; its row shows the picture among its words, named by them", k("Meta+Enter"));

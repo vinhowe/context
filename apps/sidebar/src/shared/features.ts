@@ -54,6 +54,7 @@ export const AREAS = {
     "write.new": "o O",
     "write.send": "⌘↵ or :w in the entry box",
     "write.drop-link": "a link dropped anywhere on the sidebar: into the entry box",
+    "write.picture": "⌘V or a drop of a picture in an editor: kept, and shown where it was put",
     "write.stance": "⌘1–5",
     "write.stance-clear": "⌘0, or the stance chip's ×",
     "write.find-thread": "⌘T",

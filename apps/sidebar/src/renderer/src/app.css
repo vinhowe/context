@@ -165,6 +165,16 @@ body {
   color: var(--muted-foreground);
   text-decoration: line-through;
 }
+/* A picture in the text (imagerefs.ts), as the row's pictures are shown. */
+.prose-entry img {
+  display: block;
+  max-width: 100%;
+  max-height: 15rem;
+  margin: 0.25em 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.5);
+  object-fit: contain;
+}
 .prose-entry > :first-child {
   margin-top: 0;
 }

@@ -8274,5 +8274,32 @@
   "selected": [],
   "calls": [],
   "dom": "fd9617533c7d"
+ },
+ {
+  "i": 627,
+  "label": "o, words, ⌘V of a picture: kept, and in it goes where the cursor is",
+  "scroll": "0",
+  "text": "Groceries\nfor planning\n0\nGroceries\nBrand new\nRecipes\nHome\nwrite the intro and fix the\nuntil 8:49\nb\nnotes\n\no\n write\nN\n sub-thread\n\nSelection deleted\nthe shelf: ![](asset:93189db193189db193189db193189db193189db193189db193189db193189db1.png)\nGroceries\nwrite the intro and fix the\n#\nthread or stance\nright\nto come here\n2 threads are called “groceries”: pick one\nAX off",
+  "focus": "div in cm @composer",
+  "selected": [],
+  "calls": [
+   "storeAsset {\"bytes\":70,\"ext\":\"png\"}"
+  ],
+  "dom": "27e4ce4cd603"
+ },
+ {
+  "i": 628,
+  "label": "⌘↵: sent; its row shows the picture among its words, named by them",
+  "scroll": "0",
+  "text": "Groceries\nfor planning\n1\nGroceries\nBrand new\nRecipes\nHome\nwrite the intro and fix the\nuntil 8:49\nb\nnotes\nTODAY\n08:19\n\nthe shelf:\n\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\n#\nthread or stance\nright\nto come here\nAdded to Groceries\nAX off",
+  "focus": "div in cm @composer",
+  "selected": [
+   "<id47>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id47>\",\"text\":\"the shelf: ![](asset:93189db193189db193189db193189db193189db193189db193189db193189db1.png)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id47>\",\"thread\":\"<id46>\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000377\",\"color\":\"#be4992\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088740721,\"to\":1797088760740}]},\"recent\":[{\"id\":\"ID000306\",\"color\":\"#2b860c\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088722640}]},{\"id\":\"ID000309\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560420,\"to\":1797088738940}]},{\"id\":\"ID000332\",\"color\":\"#017fa1\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088735420,\"to\":1797088739240}]},{\"id\":\"ID000333\",\"color\":\"#017fa1\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088735420,\"to\":1797088740040}]}],\"waiting\":[]}"
+  ],
+  "dom": "ecfab5ecd1a0"
  }
 ]

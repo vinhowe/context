@@ -149,6 +149,9 @@ export interface Requests {
    *  (SIDEBAR_DATA) decides, not this. */
   "server:use": { args: [server: Server]; result: "restarting" | "there" | "test" };
   "capture:region": { args: [request: CaptureRequest]; result: CaptureResult };
+  /** A picture pasted or dropped into an editor, kept in the asset store: its name there
+   *  (`<sha>.<ext>`), or null if it's not a picture or too big. */
+  "asset:store": { args: [bytes: Uint8Array, ext: string]; result: string | null };
   "wm:set": { args: [change: LayoutChange]; result: SidebarStatus };
   "wm:status": { args: []; result: SidebarStatus };
   /** For poking at from CDP: window manager state, key window, fullscreen. */

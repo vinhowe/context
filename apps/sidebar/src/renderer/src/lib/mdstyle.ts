@@ -68,6 +68,17 @@ export const theme = EditorView.theme({
     backgroundColor: MUTED,
   },
   ".cm-md-check": { margin: "0 4px 0 0", verticalAlign: "-1px" },
+  // A picture in the text (mdimage.ts), as the row shows it.
+  ".cm-md-picture": {
+    display: "inline-block",
+    maxWidth: "100%",
+    maxHeight: "15rem",
+    margin: "2px 0",
+    border: "1px solid var(--border)",
+    borderRadius: "calc(var(--radius) * 0.5)",
+    objectFit: "contain",
+    verticalAlign: "top",
+  },
   // HTML's lines, rendered (mdhtml.ts): a block of their own inside the line.
   ".cm-md-html": { display: "inline-block", width: "100%", verticalAlign: "top" },
 });

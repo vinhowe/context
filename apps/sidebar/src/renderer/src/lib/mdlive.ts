@@ -3,13 +3,15 @@
 // will show and edit it as written. Only decorations: the text itself is never changed. The
 // cursor's lines show as written (a bullet aside: it stays drawn unless the caret is at it), so the
 // cursor is never inside anything hidden, and vim's motions (w, e, $, f…) act there on exactly
-// what's on screen. HTML renders, a whole line at a time, off the cursor's lines (mdhtml.ts). With
+// what's on screen. HTML renders, a whole line at a time, off the cursor's lines (mdhtml.ts), and
+// a picture's reference is the picture (mdimage.ts). With
 // the keyboard elsewhere (another row, the outline), nothing is shown as written.
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { htmlLines, isHtml, linesOf } from "./mdhtml";
+import { picture } from "./mdimage";
 import { Bullet, Check } from "./mdstyle";
 
 /** What a node's handler has to work with. */
@@ -121,6 +123,10 @@ const HANDLERS: Partial<Record<string, Handler>> = {
   },
   InlineCode: inlineCode,
   Link: link,
+  Image: (w, n) => {
+    const p = w.shown(n.from) ? undefined : picture(w.state, n);
+    if (p) w.out.push(p);
+  },
   Autolink: (w, n) => {
     for (const m of n.node.getChildren("LinkMark")) hideAll(w, m);
   },

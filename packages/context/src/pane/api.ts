@@ -99,6 +99,7 @@ export const panelApi: SidebarApi = {
   linkTitle: async (url) => (await previewOf(url)).title ?? null,
   linkIcon: async (url) => (await previewOf(url)).icon ?? null,
   capture: () => Promise.resolve({ cancelled: true }),
+  storeAsset: () => Promise.resolve(null), // (no asset store here: a pasted picture isn't kept)
   onCaptured: on("capture:done"),
   yieldFocus: nothing,
   takeKeyboard: nothing,

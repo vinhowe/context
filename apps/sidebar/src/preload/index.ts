@@ -27,6 +27,7 @@ const api = {
   useServer: (server: Requests["server:use"]["args"][0]) => invoke("server:use", server),
 
   capture: (request: Requests["capture:region"]["args"][0]) => invoke("capture:region", request),
+  storeAsset: (bytes: Uint8Array, ext: string) => invoke("asset:store", bytes, ext),
   onCaptured: on("capture:done"),
 
   yieldFocus: () => tell("win:yield"),

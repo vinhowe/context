@@ -197,6 +197,14 @@ function installWindowApi(): void {
     // Pages and icons, as if fetched: one page has a title; nothing has an icon.
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
+    // A picture pasted: kept as main keeps one, by its content (recorded: its size and kind).
+    // (A stand-in for its sha256: the test page has no crypto.subtle.)
+    storeAsset: (bytes, ext) => {
+      test.record("storeAsset", { bytes: bytes.length, ext });
+      let h = 2166136261;
+      for (const b of bytes) h = Math.imul(h ^ b, 16777619) >>> 0;
+      return Promise.resolve(`${h.toString(16).padStart(8, "0").repeat(8)}.${ext}`);
+    },
     // A test's own data: :dev and :prod don't apply (recorded, so a step can see they were asked).
     useServer: (server) => {
       test.record("server", server);

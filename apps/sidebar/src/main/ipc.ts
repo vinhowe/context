@@ -1,8 +1,9 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
 import { join } from "node:path";
 import { clipboard, ipcMain, shell } from "electron";
-import { ASSET_NAME } from "@note-agent/hub/protocol";
+import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
 import type { Commands, Requests, Server } from "$shared/ipc";
+import { MAX_ASSET, storeAsset } from "./assets.js";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
 import type { TaskBorder } from "./border.js";
@@ -87,6 +88,10 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
     // The capture UI takes the keyboard away; come back to caption it.
     if (res.entry && caption) sidebar.summon({ kind: "caption", entry: res.entry });
     return res;
+  });
+  answer("asset:store", (bytes, ext) => {
+    if (!/^[a-z0-9]{1,8}$/.test(ext) || !(bytes instanceof Uint8Array) || bytes.length > MAX_ASSET) return null;
+    return assetName(storeAsset(log.assetsDir, Buffer.from(bytes), ext));
   });
   answer("wm:set", (change) => sidebar.setLayout(change));
   answer("wm:status", () => sidebar.status());

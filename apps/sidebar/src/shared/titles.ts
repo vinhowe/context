@@ -1,13 +1,17 @@
 // An entry's text as title and body: its first non-empty line is its title (a thread's name),
 // the rest its body (a thread's notes).
+import { imagesIn, withoutImages } from "./imagerefs";
 import type { Entry } from "./model";
 
-/** First non-empty line, minus markdown heading marks; with no words, what it holds ("Photo", "2
- *  photos and a sketch"), as the phone names it. */
+/** First line with words (pictures in the text aren't words: imagerefs.ts), minus markdown heading
+ *  marks; with no words, what it holds ("Photo", "2 photos and a sketch"), as the phone names it. */
 export function titleOf(e: Entry | undefined): string {
   if (!e) return "";
-  const line = e.text.split("\n").find((l) => l.trim() !== "") ?? "";
-  return line.replace(/^#+\s*/, "").trim() || picturesName(e.attachments);
+  const line =
+    withoutImages(e.text)
+      .split("\n")
+      .find((l) => l.trim() !== "") ?? "";
+  return line.replace(/^#+\s*/, "").trim() || picturesName([...e.attachments, ...imagesIn(e.text)]);
 }
 
 /** An entry with no words, by its pictures (the phone's Entry.name): a sketch is a PNG (the phone
