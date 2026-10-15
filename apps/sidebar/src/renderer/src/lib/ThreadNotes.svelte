@@ -3,7 +3,7 @@
   // and whole (scrolling on its own when long). b, or a double-click, edits them in place with the
   // full editor; ⤢ (or :notes) opens them in a window of their own. Empty, a quiet line says how to
   // start. Then a quiet line: below it, what's filed in the thread, captured.
-  import { cancelEdit, editBody, keepEditing, saveEdit } from "./edit";
+  import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
   import type { VimMode } from "./editor";
   import { notesHtml } from "./notelinks";
   import { goToEntry } from "./goto";
@@ -16,7 +16,8 @@
   import Keys from "./Keys.svelte";
   import Maximize2 from "@lucide/svelte/icons/maximize-2";
 
-  const save = (text: string): void => void saveEdit(text);
+  // (The notes alone: the name stays the header, changed with :rename.)
+  const save = (notes: string): void => void saveNotes(notes);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -41,7 +42,7 @@
     {#if editing}
       <Editor
         bind:this={ui.editor}
-        doc={view.head?.text ?? ""}
+        doc={view.body}
         insert="end"
         onsave={save}
         oncancel={cancelEdit}

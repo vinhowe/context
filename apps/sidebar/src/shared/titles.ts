@@ -39,6 +39,13 @@ export function bodyOf(e: Entry | undefined): string {
         .trim();
 }
 
+/** Replace the body (a thread's notes), keeping the title line as written. */
+export function withBody(e: Entry, body: string): string {
+  const title = e.text.split("\n").find((l) => l.trim() !== "") ?? "";
+  const notes = body.trim();
+  return notes ? `${title}\n\n${notes}` : title;
+}
+
 /** Replace the title line, keeping the body. */
 export function withTitle(e: Entry, title: string): string {
   const body = bodyOf(e);

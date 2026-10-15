@@ -27,7 +27,7 @@ import { Looks, LOOK_APPLY } from "./looks";
 
 export type * from "./events";
 export type { Visit } from "./visits";
-export { bodyOf, titleOf, withTitle } from "./titles";
+export { bodyOf, titleOf, withBody, withTitle } from "./titles";
 export { stanceOf } from "./feel";
 
 interface Filing {

@@ -1,7 +1,7 @@
 // Editing in place: the selected entry where it sits in the outline, or the thread's notes. One
 // editor is open at a time (ui.editing). j/k past its edge save and carry on in the neighbor,
 // so a thread edits like one vim buffer.
-import type { Id } from "$shared/model";
+import { withBody, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { isRow } from "./outline";
@@ -50,6 +50,13 @@ export function editCaption(entry: Id): void {
   selectEntry(entry);
   const r = outline.rows.filter(isRow).find((x) => x.entry.id === entry);
   if (r) ui.editing = { kind: "entry", key: r.key, id: entry, insert: "start" };
+}
+
+/** The notes edited (the thread's text after its name): saved with the name as it was. */
+export async function saveNotes(notes: string): Promise<void> {
+  const target = ui.editing && store.model.get(ui.editing.id);
+  if (!target) return saveEdit(notes);
+  await saveEdit(withBody(target, notes));
 }
 
 export async function saveEdit(text: string): Promise<void> {

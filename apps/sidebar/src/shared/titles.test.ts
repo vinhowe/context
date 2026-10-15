@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { picturesName } from "./titles";
+import { picturesName, withBody } from "./titles";
 
 const photo = { ext: "jpg" };
 const sketch = { ext: "png" };
@@ -21,5 +21,17 @@ describe("an entry with no words is named by its pictures, as the phone names it
 
   it("nothing at all", () => {
     expect(picturesName([])).toBe("Nothing");
+  });
+});
+
+describe("a thread's notes, edited apart from its name", () => {
+  const e = (text: string) => ({ text, attachments: [] }) as unknown as Parameters<typeof withBody>[0];
+  it("keep the name line as written, a blank line, then the notes", () => {
+    expect(withBody(e("# Groceries\n\nold notes"), "  one shop on Saturday\n- oat milk ")).toBe(
+      "# Groceries\n\none shop on Saturday\n- oat milk",
+    );
+  });
+  it("with no notes, just the name", () => {
+    expect(withBody(e("Groceries\n\nold"), "  ")).toBe("Groceries");
   });
 });
