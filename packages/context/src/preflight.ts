@@ -5,7 +5,7 @@
 // to, a post opened in a tab of its own, the tab closes). These sites change pages without loading
 // one, so the address is looked at every quarter second; a new page's title comes a moment after
 // its address.
-import { cover, KEYS, WAIT_MS, type Cover } from "./cover";
+import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
 import { pageName } from "./pagename";
 import { keptTitle, keptUrl } from "./pages";
 import { saidOn } from "./said";
@@ -117,11 +117,11 @@ class PreFlight {
 
   /** A key while the cover's up: the cover's, never the page's. */
   key(e: KeyboardEvent): void {
-    if (!this.cover.up()) return;
+    const what = KEYS[e.key];
+    if (!this.cover.up() || !what || !plainKey(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const what = KEYS[e.key];
-    if (what) this[what]();
+    this[what]();
   }
 }
 

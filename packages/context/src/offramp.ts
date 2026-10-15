@@ -5,6 +5,7 @@
 // pane picks each pair and writes the sitting's choices as one fact
 // (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
 // a click (or return), quietly, at the side. Leaving the feed, or going through, ends the sitting.
+import { plainKey } from "./cover";
 import { icon, keys } from "./icons";
 import { isFeed } from "./pages";
 import { pageOf, TOP_CSS, topList } from "./toplist";
@@ -254,12 +255,14 @@ class OffRamp {
     );
   }
 
-  /** A key while it's up: its own, never the feed's. */
+  /** A key while it's up: its own (on its own, never with ⌘ and the like: cover.ts plainKey), and
+   *  nothing else, which goes on as ever. */
   key(e: KeyboardEvent): void {
-    if (!this.open) return;
+    const act = this.keys[e.key];
+    if (!this.open || !act || !plainKey(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    this.keys[e.key]?.();
+    act();
   }
 
   /** The cover's keys. */

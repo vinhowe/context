@@ -4,7 +4,7 @@
 // on HN; Now (N) is ten seconds, then it opens, as it would have (a new tab, for ⌘-click or the
 // middle button), kept in Scrolling; Back (B, Esc) stays, keeping nothing. HN's own buttons (vote,
 // hide, flag, favorite, reply, login) work as ever.
-import { cover, KEYS, WAIT_MS, type Cover } from "./cover";
+import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
 
 const HN = "news.ycombinator.com";
 /** HN's own buttons: acting on a story or comment, or your account, not going anywhere to read. */
@@ -107,11 +107,11 @@ class LinkFlight {
   }
 
   key(e: KeyboardEvent): void {
-    if (!this.cover.up()) return;
+    const what = KEYS[e.key];
+    if (!this.cover.up() || !what || !plainKey(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const what = KEYS[e.key];
-    if (what) this[what]();
+    this[what]();
   }
 }
 

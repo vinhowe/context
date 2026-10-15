@@ -69,6 +69,15 @@ export function cover(onStash: () => void, onNow: () => void, onBack: () => void
   };
 }
 
+/** Typing goes into it: a field, or text that can be edited. */
+const typing = (t: EventTarget | null): boolean =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
+/** A key a cover may take as its own: on its own (with ⌘, ⌃ or ⌥ it's the browser's or the
+ *  system's, as ⌘L is), and not typed into a field. A cover takes only its own keys; the rest go
+ *  on as ever. */
+export const plainKey = (e: KeyboardEvent): boolean => !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target);
+
 /** The keys the cover takes, and what each does. */
 export const KEYS: Partial<Record<string, "stash" | "now" | "back">> = {
   s: "stash",
