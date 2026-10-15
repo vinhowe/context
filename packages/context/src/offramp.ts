@@ -25,9 +25,6 @@ interface Shown {
   icon?: string;
 }
 interface Pair {
-  /** The list it's from: its thread, and its name. */
-  thread: string;
-  list: string;
   a: Shown;
   b: Shown;
 }
@@ -35,10 +32,7 @@ interface Pair {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isShown = (v: unknown): v is Shown => isRecord(v) && typeof v.id === "string" && isPieces(v.words);
 const dataUrl = (v: unknown): v is string => typeof v === "string" && v.startsWith("data:image/");
-const pairOf = (v: unknown): Pair | null =>
-  isRecord(v) && typeof v.thread === "string" && typeof v.list === "string" && isShown(v.a) && isShown(v.b)
-    ? { thread: v.thread, list: v.list, a: v.a, b: v.b }
-    : null;
+const pairOf = (v: unknown): Pair | null => (isRecord(v) && isShown(v.a) && isShown(v.b) ? { a: v.a, b: v.b } : null);
 
 const CSS = `:host{all:initial}
 .ramp{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -177,21 +171,15 @@ class OffRamp {
     this.pair = pairOf(await this.tell({ type: "pair?", last }));
     this.asking = false;
     this.draw();
-    if (this.pair?.thread !== this.topOf) {
-      this.topOf = this.pair?.thread;
-      this.page = 0;
-    }
     void this.showTop();
   }
 
-  /** The top's page on screen, and which list's top it is (the pair's). */
+  /** The top's page on screen. */
   private page = 0;
-  private topOf: string | undefined;
 
   /** A page of the top, from the panel. */
   private async showTop(): Promise<void> {
-    if (!this.pair) return;
-    const p = pageOf(await this.tell({ type: "top?", thread: this.pair.thread, page: this.page }));
+    const p = pageOf(await this.tell({ type: "top?", page: this.page }));
     if (p) this.page = p.page;
     this.ui.top.show(p);
   }
@@ -205,13 +193,13 @@ class OffRamp {
     const p = this.pair;
     if (!p) return;
     const [won, lost] = side === "a" ? [p.a, p.b] : [p.b, p.a];
-    void this.tell({ type: "pick", thread: p.thread, won: won.id, lost: lost.id }).then(() => this.showTop());
+    void this.tell({ type: "pick", won: won.id, lost: lost.id }).then(() => this.showTop());
     void this.ask();
   }
 
   private draw(): void {
     const p = this.pair;
-    this.ui.ask.textContent = p ? `Which would you rather read? From ${p.list}` : "Loading the list…";
+    this.ui.ask.textContent = p ? "Which would you rather read?" : "Loading the list…";
     this.ui.cards.replaceChildren(
       ...(p
         ? [

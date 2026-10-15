@@ -103,7 +103,7 @@ describe("how fast the top comes right", () => {
         .map((r) => r.entry.id)
         .join() === truth.slice(0, 3).join();
     while (!topRight() && asked < 200) {
-      const pair = nextPair(m, "L", last);
+      const pair = nextPair(m, "L", { last });
       if (!pair) break;
       const [a, b] = pair.map((e) => e.id) as [string, string];
       m.apply(sitting(better(a, b) ? `${a}>${b}` : `${b}>${a}`));
@@ -127,7 +127,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
     const seen = new Set<string>();
     let last: [string, string] | undefined;
     for (let i = 0; i < 12; i++) {
-      const pair = nextPair(m, "L", last, counted ? going : undefined);
+      const pair = nextPair(m, "L", { last, going: counted ? going : undefined });
       if (!pair) break;
       const [a, b] = pair.map((e) => e.id).sort() as [string, string];
       going.picks.push(ids.indexOf(a), ids.indexOf(b));
@@ -149,7 +149,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
     const going = { items: ids, picks: [] as number[] };
     const seen: string[] = [];
     for (let i = 0; i < 11; i++) {
-      const [a, b] = (nextPair(m, "L", undefined, going) ?? []).map((e) => e.id).sort();
+      const [a, b] = (nextPair(m, "L", { going }) ?? []).map((e) => e.id).sort();
       if (a === undefined || b === undefined) break;
       seen.push(`${a}${b}`);
       going.picks.push(ids.indexOf(a), ids.indexOf(b));
@@ -161,7 +161,24 @@ describe("a sitting still going, its choices not yet a fact", () => {
   it("counts them in the order, and leaves the log's scores as they were", () => {
     const m = new Model();
     for (const f of list("a", "b")) m.apply(f);
-    expect(ranked(m, "L", { items: ["b", "a"], picks: [0, 1] }).map((r) => r.entry.id)).toEqual(["b", "a"]);
+    expect(ranked(m, "L", { going: { items: ["b", "a"], picks: [0, 1] } }).map((r) => r.entry.id)).toEqual(["b", "a"]);
     expect(ranked(m, "L").map((r) => r.entry.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("a list of entries given, not just the thread's own", () => {
+  it("compares those, scored as the thread's", () => {
+    const m = new Model();
+    for (const f of [
+      ...list("a", "S"),
+      fact("create", { entry: "b", text: "b" }),
+      fact("file", { entry: "b", thread: "S" }),
+    ])
+      m.apply(f);
+    m.apply(sitting("b>a"));
+    const among = ["a", "b", "S"].map((id) => m.entries.get(id)).filter((e) => e !== undefined);
+    expect(ranked(m, "L").map((r) => r.entry.id)).toEqual(["a"]);
+    expect(ranked(m, "L", { among }).map((r) => r.entry.id)).toEqual(["b", "a"]);
+    expect(nextPair(m, "L", { among })?.map((e) => e.id)).toEqual(["b", "a"]);
   });
 });

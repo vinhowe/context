@@ -92,17 +92,27 @@ export const RANK_APPLY: { compare: (m: Model, ev: Envelope<"compare">) => void 
   },
 };
 
-/** What a thread's comparing is about: its entries still in it, not crossed off, not threads. */
-const comparable = (m: Model, thread: Id): Entry[] =>
-  m.members(thread).filter((e) => !e.crossed && e.members.size === 0);
+/** How a list is asked about, besides its thread: the sitting still going, its choices not yet a
+ *  fact; the entries compared, when they aren't just the thread's own (Context's reading: every
+ *  entry in it at any depth); the pair just asked. */
+export interface Asking {
+  going?: Sitting | undefined;
+  among?: readonly Entry[] | undefined;
+  last?: readonly [Id, Id] | undefined;
+}
+
+/** What a thread's comparing is about: its entries still in it (or those it's `among`), not crossed
+ *  off, not threads. */
+const comparable = (m: Model, thread: Id, among?: readonly Entry[]): Entry[] =>
+  (among ?? m.members(thread)).filter((e) => !e.crossed && e.members.size === 0);
 
 const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** A thread's entries by score, the best first (the mean; ties, by id); with a sitting still going,
  *  its choices count too. */
-export function ranked(m: Model, thread: Id, going?: Sitting): { entry: Entry; score: Score }[] {
+export function ranked(m: Model, thread: Id, { going, among }: Asking = {}): { entry: Entry; score: Score }[] {
   const of = m.rankings.in(thread, going);
-  return comparable(m, thread)
+  return comparable(m, thread, among)
     .map((entry) => ({ entry, score: of(entry.id) }))
     .sort((a, b) => b.score.mu - a.score.mu || byId(a.entry, b.entry));
 }
@@ -161,8 +171,9 @@ function bestPair(all: Ranked, pool: number[], asked: Set<string>): [Entry, Entr
  *  same few again until it's written). Never a pair the sitting has asked, nor the one just asked:
  *  past the top few's, the rest of the list's; all asked, any but the last; with only one, it.
  *  None: fewer than two to compare. */
-export function nextPair(m: Model, thread: Id, last?: readonly [Id, Id], going?: Sitting): [Entry, Entry] | undefined {
-  const all = ranked(m, thread, going);
+export function nextPair(m: Model, thread: Id, asking: Asking = {}): [Entry, Entry] | undefined {
+  const { going, last } = asking;
+  const all = ranked(m, thread, asking);
   if (all.length < 2) return undefined;
   const could = couldTop(all);
   const every = all.map((_, i) => i);

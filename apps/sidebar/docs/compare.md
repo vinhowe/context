@@ -11,6 +11,8 @@ scrolling: an activity, which is why it should stay interesting as the list grow
 score worked out from every choice, the best first; nothing has to be settled about the whole list.
 
 - **Scores are a thread's.** The same entry ranks for one list's purpose, not for all.
+- **A list can be more than a thread's own entries** (`among`): Context's is everything filed in
+  "reading" at any depth, one list, scored as reading's.
 - **What's compared:** the thread's entries, not crossed off, not threads themselves.
 - **What's asked next:** among the entries that could still be in the top three, the pair whose
   answer would teach the most: a close choice between ones it's unsure of (TrueSkill's match
