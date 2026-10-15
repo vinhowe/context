@@ -1,18 +1,12 @@
 <script lang="ts">
   // A thread's notes, at its top (docs/outline.md): the thread's plan, in its own words, foregrounded
   // and whole (scrolling on its own when long). b, or a double-click, edits them in place with the
-  // full editor, back where you were in them (notesplace.ts); there :due, :commit, :pin … on a line
-  // make it an entry (promote.ts). ⤢ (or :notes) opens them in a window of their own. Empty, a quiet
-  // line says how to start. Then a quiet line: below it, what's filed in the thread, captured.
+  // full editor, back where you were in them (notesplace.ts). ⤢ (or :notes) opens them in a window of
+  // their own. Empty, a quiet line says how to start.
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
-  import type { EditorView } from "@codemirror/view";
   import type { VimMode } from "./editor";
-  import { notesHtml } from "./notelinks";
-  import { onLine } from "./promote";
+  import { renderMarkdown } from "./md";
   import { keepNotesPlace, notesPlace } from "./notesplace";
-  import { goToEntry } from "./goto";
-  import { store } from "./store.svelte";
-  import { track } from "./track";
   import { tally } from "./tally";
   import { ui } from "./ui.svelte";
   import { view } from "./view.svelte";
@@ -22,10 +16,6 @@
 
   // (The notes alone: the name stays the header, changed with :rename.)
   const save = (notes: string): void => void saveNotes(notes);
-  /** :due, :commit, :pin … on a line: the line as an entry (promote.ts). */
-  const asEntry = (command: string, v: EditorView): void => {
-    if (view.current) void onLine(command, v, view.current);
-  };
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -33,19 +23,6 @@
     if (view.current) keepNotesPlace(view.current.id, at);
   };
   const editing = $derived(ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
-  /** The notes, their links drawn as the entries are now (read again at each change to the log). */
-  const html = $derived.by(() => {
-    track(store.rev);
-    return notesHtml(store.model, view.body);
-  });
-  /** A click on a link to an entry follows it. */
-  function follow(e: MouseEvent): void {
-    const a = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-entry]");
-    const id = a?.dataset.entry;
-    if (!id) return;
-    e.preventDefault();
-    void goToEntry(id);
-  }
 </script>
 
 {#if view.current && !view.over}
@@ -62,7 +39,6 @@
         oncancel={cancelEdit}
         ondraft={keepEditing}
         onmode={setMode}
-        online={asEntry}
         onplace={leaving}
       />
     {:else if view.body}
@@ -71,10 +47,9 @@
         class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-xs/relaxed text-foreground/90"
         use:tally={["edit.notes", "dblclick"]}
         ondblclick={editBody}
-        onclick={follow}
       >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-        {@html html}
+        {@html renderMarkdown(view.body)}
       </div>
       <button
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"

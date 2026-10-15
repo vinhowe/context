@@ -30,7 +30,6 @@
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
-  import { capturedAt } from "./placed";
   import Keys from "./Keys.svelte";
   import { budgetNote } from "./dayplan";
 
@@ -94,8 +93,6 @@
   }
 
   const save = (text: string): void => void saveEdit(text);
-  /** Where what's captured starts, below what the notes place (placed.ts). */
-  const captured = $derived(capturedAt(outline.rows, view.current));
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -124,7 +121,6 @@
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
-  {#if i === captured}<div class="px-1.5 pt-1 text-[0.625rem] text-muted-foreground/70">captured</div>{/if}
   {#each outline.layout.before.get(i) ?? [] as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
   {/each}

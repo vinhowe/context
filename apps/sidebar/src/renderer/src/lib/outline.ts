@@ -11,7 +11,6 @@ export { isRow, type Line } from "./lines";
 import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
-import { partsOf } from "./placed";
 
 import { isDaySection, PIN_GROUPS, type Section } from "./sectionnames";
 export {
@@ -200,9 +199,17 @@ class Rows {
 export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
   if (current) {
-    const { closed, placed, captured } = partsOf(model.members(current.id), current);
-    rows.closed(closed, current.id);
-    rows.add([...placed, ...captured], 0, current.id, current.id);
+    const all = model.members(current.id);
+    rows.closed(
+      all.filter((e) => e.crossed),
+      current.id,
+    );
+    rows.add(
+      all.filter((e) => !e.crossed),
+      0,
+      current.id,
+      current.id,
+    );
   } else
     for (const s of top) {
       rows.section = s.section;

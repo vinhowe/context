@@ -34,25 +34,11 @@ S("In Groceries: no notes yet, so a quiet line says b writes its plan; b: the no
 S("words, then a list", t("\nPlan: one shop on Saturday.\n- oat milk\n- the pantry, first"));
 S("Esc Esc: saved, the notes whole at the thread's top", k("Escape", "Escape"));
 S(
-  "b (back where you were, at the end), o, then [[pantry: entries found by what they say, each with where it lives and when",
+  "b: back where you were, at the end, in normal mode; o, a line with HTML in it: as written while the cursor's on it",
   k("b"),
   k("o"),
-  t("First: [[pantry"),
-);
-S("↵: a link to it, by its id, in place of [[pantry", k("Enter"));
-S(
-  "Esc Esc: the link drawn as the entry is now; it placed first among the rows, the rest captured below a line",
-  k("Escape", "Escape"),
-);
-S("b, gg j: on the notes' “- oat milk” line", k("b"), k("g", "g", "j"));
-S(":due sat on it: the line an entry, filed here, due Saturday; the line a link to it", t(":due sat"), k("Enter"));
-S("Esc Esc: the notes saved; oat milk placed, first among the rows", k("Escape", "Escape"));
-S(
-  "b, G o, a line with HTML in it: as written while the cursor's on it",
-  k("b"),
-  k("G", "o"),
   t("Ask at the <b>front desk</b>"),
 );
 S("Esc k: off it, the line rendered, as Obsidian does", k("Escape", "k"));
-S("j j (the line above wraps): on it again, as written", k("j", "j"));
+S("j: on it again, as written", k("j"));
 S("Esc: saved", k("Escape"));
