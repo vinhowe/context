@@ -33,3 +33,11 @@ better than that: linked entries drawn in place as real rows (`j`/`k` reach them
 works), each shown once, a link one solid unit in the editor, and the ordinary keys on a plain line.
 
 Names stay the way to find a thread, and making them unique is still to do (shared with the phone).
+
+## References instead (2026-10-14)
+
+What the user wanted from links, without placement: any entry's text (the notes too) can refer to
+another entry as `[[ID]]`, its id alone (`src/shared/refs.ts`), since what an entry says changes.
+`[[` searches entries by what they say and writes it; wherever text is shown it's a chip with the
+entry's title now; in an editor the cursor steps over a chip as one thing and `gd` goes to it. A
+reference says nothing about order or placement: the thread's entries are listed as before.
