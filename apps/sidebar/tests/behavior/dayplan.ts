@@ -118,38 +118,33 @@ const away = js(`window.dispatchEvent(new Event("blur"))`);
 const back = js(`window.dispatchEvent(new Event("focus"))`);
 
 S(
-  "Away from the sidebar, F13: a new task, unnamed, so the sidebar goes to Today; the box makes its thread",
+  "Away from the sidebar, F13: a new task, unnamed; the sidebar stays in Groceries, where it was",
   toOutline,
   away,
   emit("pedal", "new"),
   { clock: 600 },
 );
+S("q: at Today, the box makes the unnamed task's thread", back, k("q"));
 S(
-  "Writing there, ⌘↵: the task is named by its first words, its thread made with the entry in it, and the sidebar goes in",
+  "Writing there, ⌘↵: the task is named by its first words, its thread made with the entry in it; the sidebar stays at Today",
   toBox,
   k("Meta+a"),
   t("sketch the onboarding flow, rough"),
   k("Meta+Enter"),
 );
 S(
-  "F16, Recipes (never yet a task): a task in it, and the sidebar goes there",
+  "F16, Recipes (never yet a task): a task in it; the sidebar stays where it is",
   away,
   emit("box:answer", { kind: "pick", task: "reci" }),
 );
+S("Into Groceries: only looking; the task is still Recipes'", toOutline, k("Space"), t("groceries"), k("Enter"));
 S(
-  "In Groceries: being in a thread is starting there, so the task is Groceries' own now",
-  toOutline,
-  k("Space"),
-  t("groceries"),
-  k("Enter"),
-);
-S(
-  "Using the sidebar, F16, Home: the task changes, the sidebar waits; Home offered under the box",
+  "Using the sidebar, F16, Home: the task changes, the sidebar stays; Home offered under the box",
   back,
   emit("box:answer", { kind: "pick", task: "home" }),
 );
 S("A click on it: also into Home", { click: 'button[title="Also into the task\'s thread"]' });
-S("Leaving it: it catches up, into Home", away);
+S("Leaving it: the sidebar stays in Groceries, as you left it", away);
 
 S(
   "In the onboarding thread, F: where its latest task began is offered first",
@@ -170,7 +165,7 @@ S("F: the finder, to put both in another", k("F"));
 S("groc, ↵: both in Groceries, in one undo", t("groc"), k("Enter"));
 S("u: out again, both", k("u"));
 
-S("q; away, F13: another unnamed task, at Today", k("q"), away, emit("pedal", "new"), { clock: 600 });
+S("q q, to Today; away, F13: another unnamed task", k("q", "q"), away, emit("pedal", "new"), { clock: 600 });
 S(
   "× on “a new thread for this task”, then writing: into no thread, the task left unnamed",
   { click: 'button[title^="The task has no name yet"]' },
@@ -288,11 +283,11 @@ S(
   k("r"),
 );
 S(
-  "back, Space into Groceries, then away: a look elsewhere, so back to what's started",
+  "back, Space into Groceries, then away: the sidebar stays in Groceries, where you left it",
   back,
   k("Space"),
   t("groceries"),
   k("Enter"),
   away,
 );
-S("back, q to Today, then away: Today is a place you chose, so it stays", back, k("q"), away);
+S("back, q to Today, then away: it stays at Today", back, k("q"), away);

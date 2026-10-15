@@ -5,7 +5,7 @@ import { titleOf } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit, leftOver } from "./drafts";
 import { unfileBreaks } from "./breaks";
-import { followTask } from "./taskfollow.svelte";
+import { watchTask } from "./taskfollow.svelte";
 import { keyboard } from "./seen";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
@@ -124,7 +124,7 @@ function keepLeftOver(): void {
 function onLoaded(): void {
   keepLeftOver();
   void unfileBreaks();
-  followTask();
+  watchTask();
   if (!view.tracking) view.id = store.model.current?.id ?? null; // start where you last were
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();

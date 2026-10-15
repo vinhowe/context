@@ -1,14 +1,13 @@
 // Seen attention (docs/the-model.md): a visit is the thread open in the sidebar while it has the
 // keyboard, and no longer. Going into a thread with the keyboard here is a focus; giving the
 // keyboard up (⇧Esc, right ⌘⌘ away, a click elsewhere) ends the visit this sidebar opened with an
-// unfocus said as a yield, and if that was a look into another thread, the sidebar goes back to
-// what's started (left at Today, it stays there); summoned onto a thread, it's a visit again.
+// unfocus said as a yield, and the sidebar stays where it is (it moves only when you move it:
+// taskfollow.svelte.ts); summoned onto a thread, it's a visit again.
 // With focus tracking off nothing is seen. What's vouched for (a start, a pedal, Claude's message)
 // is tasks' facts, untouched here.
 import type { Id } from "$shared/model";
 import * as act from "./actions";
 import { store } from "./store.svelte";
-import { toStarted } from "./taskfollow.svelte";
 import { ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 
@@ -34,6 +33,5 @@ export async function keyboard(has: boolean): Promise<void> {
   if (was && store.model.current?.id === was) {
     await store.append([{ type: "unfocus", data: { thread: was, reason: "yield" } }]);
   }
-  if (ui.editing) ui.editor?.commit(); // (an edit left open saves before the view moves)
-  toStarted();
+  if (ui.editing) ui.editor?.commit(); // (an edit left open saves as the keyboard goes)
 }

@@ -127,13 +127,13 @@ The original brief asked for:
   once, by its latest time (the 30 latest tasks), then every other thread, so typing reaches any
   of them (picked, back to its latest task, or a task begins in it); `i` on a task's line in the
   log names it, or names it again, in the same box with nothing to pick instead. A
-  task named before names were threads becomes one as you go back to it. **The sidebar follows
-  the task** (`lib/taskfollow.svelte.ts`): to its thread, or to Today while it has no name, and
-  out of tasks it stays; while you're using the sidebar it waits, and catches up when you leave
-  it. **Seen and vouched for** (`docs/the-model.md`): a visit is the thread open in the sidebar
-  while it has the keyboard, and no longer (`lib/seen.ts`: giving the keyboard up is an
-  `unfocus` said as a `yield`, and after a look into another thread the sidebar goes back to what's
-  started, while left at Today it stays); a start, a pedal, the
+  task named before names were threads becomes one as you go back to it. **The sidebar and
+  the task move apart** (`lib/taskfollow.svelte.ts`, the user's call on 2026-10-15: following moved
+  the sidebar under you while reading and writing): the sidebar moves only when you move it, and
+  looking at a thread never changes the task. **Seen and vouched for** (`docs/the-model.md`): a
+  visit is the thread open in the sidebar while it has the keyboard, and no longer (`lib/seen.ts`:
+  giving the keyboard up is an `unfocus` said as a `yield`, and the sidebar stays where it is); a
+  start, a pedal, the
   box and a message to Claude (the gateway writes it as a task switch) are vouched for and last
   until the next switch or going away. A visit has the clock alone while it lasts. Since the
   task's thread is usually the one on screen, what you write goes there;

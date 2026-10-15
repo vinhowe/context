@@ -3,8 +3,8 @@
 // claim you make; nothing is added or dropped for you. Writing at a stance into a thread, the
 // stance preview shows what the other self said there. Each place (a thread, or no thread) has
 // a draft of its own: going to another thread puts this one aside, and coming back brings it
-// back (drafts.ts). The sidebar follows the task, so its thread is usually the one on screen;
-// anywhere else (another thread, or Today), the task's thread is offered under the box. With no
+// back (drafts.ts). Where the task's thread isn't the one on screen (another thread, or Today),
+// it's offered under the box (the sidebar doesn't follow the task: taskfollow.svelte.ts). With no
 // thread on screen, an unnamed task's first entry names it by its first words, and makes its
 // thread (taskthreads.ts).
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
