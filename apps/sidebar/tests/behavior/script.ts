@@ -13,7 +13,9 @@ export type Action =
   | { wait: number }
   | { clock: number }
   /** Press these keys only if `when` (code) holds. */
-  | { keysIf: string[]; when: string };
+  | { keysIf: string[]; when: string }
+  /** Scroll the log up, a screen at a time, until `upTo` (code) finds something (the clock stays). */
+  | { upTo: string };
 export interface Step {
   label: string;
   do: Action[];
@@ -55,8 +57,11 @@ const toThreadsIf = (title: string): Action => ({
   keysIf: ["g", "t"],
   when: `!(${shownRow(title)}) && document.querySelector("header h1")?.textContent !== "Threads"`,
 });
+/** A day opens at its bottom, as a log does: rows far above aren't rendered until they're near
+ *  view, so scroll up a step at a time (each a frame) until `title`'s row is drawn, if it's there. */
+const upTo = (title: string): Action[] => [{ upTo: shownRow(title) }];
 /** Select a row by its title, as a click does (the keyboard comes back to the outline). */
-export const row = (title: string): Action[] => [toThreadsIf(title), js(`${rowOf(title)}.click()`)];
+export const row = (title: string): Action[] => [...upTo(title), toThreadsIf(title), js(`${rowOf(title)}.click()`)];
 /** Scroll a long log from the top, a step at a time, until `found` (code) finds something: rows
  *  far down aren't rendered until they're near view (each step is a frame, so they're drawn). */
 export const scrollFor = (found: string): Action[] => [
@@ -67,11 +72,13 @@ export const scrollFor = (found: string): Action[] => [
 export const rowBelow = (title: string): Action[] => [...scrollFor(shownRow(title)), ...row(title)];
 /** A thread row's chevron: open or fold it in place. */
 export const chevron = (title: string): Action[] => [
+  ...upTo(title),
   toThreadsIf(title),
   js(`${rowOf(title)}.querySelector("button").click()`),
 ];
 /** Double-click a thread row's title: go into it. */
 export const dblclick = (title: string): Action[] => [
+  ...upTo(title),
   toThreadsIf(title),
   js(
     `${rowOf(title)}.querySelector("button[title='Enter to go in']").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`,

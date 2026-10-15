@@ -124,8 +124,19 @@ async function keysIf(page: Page, a: { keysIf: string[]; when: string }): Promis
   if (await page.evaluate(a.when)) for (const key of a.keysIf) await page.keyboard.press(key);
 }
 
+/** Scroll the log up until `found` finds something (or it's at the top), in real time: the frozen
+ *  clock doesn't move, so finding a row costs the steps after it no time. */
+async function upTo(page: Page, found: string): Promise<void> {
+  for (let n = 0; n < 20 && !(await page.evaluate(`!!(${found})`)); n++) {
+    const top = Number(await page.evaluate(`(document.querySelector("main").scrollTop -= 400)`));
+    await page.waitForTimeout(16);
+    if (top <= 0) break;
+  }
+}
+
 async function act(page: Page, a: Action): Promise<void> {
   if (process.env.BEHAVIOR_STEPS) console.error(`   ${JSON.stringify(a).slice(0, 120)}`);
+  if ("upTo" in a) return upTo(page, a.upTo);
   if ("key" in a) await page.keyboard.press(a.key);
   else if ("type" in a) await page.keyboard.type(a.type);
   else if ("js" in a) await page.evaluate(a.js);

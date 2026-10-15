@@ -20,7 +20,7 @@ const eight = Array.from({ length: 8 }, (_, i) => {
 
 // ---- Folds open as a peek
 S("eight more in Groceries, from another device", emit("store:events", eight));
-S("q, and Groceries' fold at Today: the newest ten, 3 earlier", k("q"), chevron("Groceries"));
+S("q, gg, and Groceries' fold at Today: the newest ten, 3 earlier", k("q", "g", "g"), chevron("Groceries"));
 S("clicking 3 earlier: into Groceries, all of it", { click: "button[title='Go in to see them all']" });
 
 // ---- gd: to where an entry lives

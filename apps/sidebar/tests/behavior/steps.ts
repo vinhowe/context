@@ -271,8 +271,8 @@ S(
   "another device: put off until today",
   remote("R3", "schedule", "2026-10-03T14:30:00.000Z", { entry: "e7", opens: "2026-10-03" }),
 );
-S("in and q: lands on the first row about the day", k("Space"), t("recipes"), k("Enter"), k("q"));
-S("dd on From yesterday: dropped", k("d", "d"));
+S("in and q: lands on the newest row, at the bottom, as a log does", k("Space"), t("recipes"), k("Enter"), k("q"));
+S("dd on From yesterday: dropped", row("Groceries"), k("d", "d"));
 S("u", k("u"));
 S("dd on Suggested: not today", row("cap loose note two, with a link"), k("d", "d"));
 S("u", k("u"));
@@ -282,7 +282,7 @@ S("x on an entry in no thread: on the plan, done", k("G", "x"));
 S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));
 S(":commit 1m on the thread you're in", cmd("commit 1m"));
 S("two minutes in: past the limit", { wait: 150000 }); // (the clock ticks every 30s)
-S("q: the plan row past its limit", k("q"));
+S("q: the plan row past its limit", k("q"), row("Groceries"));
 S(":commit 25:00", cmd("commit 25:00"));
 S(":defer today", cmd("defer today"));
 S(":defer with no day", cmd("defer"));

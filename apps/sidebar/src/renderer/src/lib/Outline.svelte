@@ -33,9 +33,9 @@
   import Keys from "./Keys.svelte";
   import { budgetNote } from "./dayplan";
 
-  // Follow the tail: switching threads selects the newest row (arriving at Today, or at another
-  // day, the first row that asks for something, if any; in the pins view, the first row), and a
-  // new entry arriving while the newest was selected moves the selection along. Closing the pins
+  // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
+  // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
+  // A new entry arriving while the newest was selected moves the selection along. Closing the pins
   // view goes back to the row that was selected under it.
   let lastView: string | undefined;
   let prevLast: string | null = null;
@@ -53,7 +53,7 @@
     const at = view.over ?? view.current?.id ?? `day:${view.looking ?? "today"}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
-      const arrive = view.current ? last : arrivalKey(outline.rows);
+      const arrive = view.current || !view.over ? last : arrivalKey(outline.rows);
       if (at !== lastView) {
         outline.selectedKey = arriveAt(at, arrive);
         lastView = at;

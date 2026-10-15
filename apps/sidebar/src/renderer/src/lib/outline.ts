@@ -23,7 +23,6 @@ export {
   type Section,
 } from "./sectionnames";
 
-const ASKING = new Set<Section | null>(["carried", "plan", "starting", "suggested", "pins", "due"]);
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), and the pins view. */
 const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s);
@@ -305,14 +304,11 @@ function topAbove(rows: Line[], i: number): Line | undefined {
   return undefined;
 }
 
-/** Arriving at a day: the first row that asks for something (carried over, planned, suggested
- *  but not one of the `offered` threads active lately,
- *  or a pin that's due), else the newest row; on a day that's only a record, and in the pins
- *  view, the first row. */
-export function arrivalKey(rows: Line[], offered: ReadonlySet<Id> = new Set()): string | null {
+/** Arriving where it isn't a log (the pins view, the threads view): a list read from the top, its
+ *  first row; else the newest. A day is a log, as a thread is: it arrives at its newest row. */
+export function arrivalKey(rows: Line[]): string | null {
   const last = rows.findLast(isRow);
-  const asking = rows.find((r) => isRow(r) && r.depth === 0 && ASKING.has(r.section) && !offered.has(r.entry.id));
-  return (asking ?? (last && fromTop(last.section) ? rows.find(isRow) : last))?.key ?? null;
+  return (last && fromTop(last.section) ? rows.find(isRow) : last)?.key ?? null;
 }
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the

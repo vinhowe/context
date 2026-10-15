@@ -5,7 +5,7 @@
 import { withHeadings } from "./headings";
 import { folds, foldedTop } from "./sections.svelte";
 import { withPlanMarks } from "./dayplan";
-import { MORE_STEP, offered, withMore, type MoreSection } from "./lately";
+import { MORE_STEP, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
@@ -164,7 +164,7 @@ let keptFor: Applied | undefined;
 
 /** The selected row hidden by the filter (or, as a filter comes, changes or goes, not among the
  *  rows at all): select the nearest one still shown in the thread's log, else where arriving
- *  lands (a log's newest row; Today's first row that asks for something). */
+ *  lands (a log's newest row, a day's too; the pins view's first). */
 export function keepShown(): void {
   const { selectedKey: key, rows, applied } = outline;
   const changed = applied !== keptFor;
@@ -172,8 +172,12 @@ export function keepShown(): void {
   if (key === null || (!outline.found && !changed) || rows.some((r) => r.key === key)) return;
   const near = view.current ? nearestShown(outline.allRows, rows, key) : null;
   // Suggested's threads active lately are offers, not asking: arriving passes them by.
-  outline.selectedKey = near ?? (outline.logged ? (rows.at(-1)?.key ?? null) : arrivalKey(rows, offered(view.day)));
+  outline.selectedKey = near ?? landing(rows);
 }
+
+/** Where arriving lands: a log's newest row (a day is a log too), the pins view's first. */
+const landing = (rows: Line[]): string | null =>
+  outline.logged || !view.over ? (rows.at(-1)?.key ?? null) : arrivalKey(rows);
 
 /** Whether the filter hides an entry that's in the thread on screen (or at Today, in no thread). */
 export function hiddenByFilter(entry: Id): boolean {

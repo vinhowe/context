@@ -91,28 +91,14 @@ describe("Today's outline", () => {
     expect(buildRootLayout(alone, { unfiled: 1 }).after.map((x) => x.key)).toEqual(["waiting:unfiled"]);
   });
 
-  it("arrives on the first row about the day, else the newest", () => {
-    const planned: [Section, string[]][] = [
-      ["suggested", ["a"]],
-      ["unfiled", ["c"]],
-    ];
+  it("arrives on the newest row, unless the list is read from the top", () => {
     const unplanned: [Section, string[]][] = [
       ["recent", ["a"]],
       ["unfiled", ["c"]],
     ];
-    expect(arrivalKey(rowsOf(m, planned))).toBe("/a");
     expect(arrivalKey(rowsOf(m, unplanned))).toBe("/c");
-    expect(arrivalKey([])).toBeNull();
-  });
-
-  it("passes over Also (a record, not something to do), unless a day is only a record", () => {
-    const also: [Section, string[]][] = [
-      ["also", ["a"]],
-      ["suggested", ["b"]],
-      ["unfiled", ["c"]],
-    ];
-    expect(arrivalKey(rowsOf(m, also))).toBe("/b");
     expect(arrivalKey(rowsOf(m, [["also", ["a", "b"]]]))).toBe("/a");
+    expect(arrivalKey([])).toBeNull();
   });
 
   it("puts day headings only among the entries in no thread", () => {
@@ -259,8 +245,7 @@ describe("Pins in the outline", () => {
     ]);
   });
 
-  it("arrives on a pin that's due, and in the pins view on its first row", () => {
-    expect(arrivalKey(buildRows(m, undefined, [pinned("pins", ["a", "t"]), loose], []))).toBe("/a");
+  it("arrives in the pins view on its first row", () => {
     expect(
       arrivalKey(buildRows(m, undefined, [pinned("stance3", ["a", "t"]), pinned("nostance", ["b", "t"])], [])),
     ).toBe("t/a");
