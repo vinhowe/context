@@ -1,14 +1,15 @@
 <script lang="ts">
   // A thread's notes, at its top (docs/outline.md): the thread's plan, in its own words, foregrounded
   // and whole (scrolling on its own when long). b, or a double-click, edits them in place with the
-  // full editor (where :due, :commit, :pin … on a line make it an entry: promote.ts); ⤢ (or :notes)
-  // opens them in a window of their own. Empty, a quiet line says how to start. Then a quiet line:
-  // below it, what's filed in the thread, captured.
+  // full editor, back where you were in them (notesplace.ts); there :due, :commit, :pin … on a line
+  // make it an entry (promote.ts). ⤢ (or :notes) opens them in a window of their own. Empty, a quiet
+  // line says how to start. Then a quiet line: below it, what's filed in the thread, captured.
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
   import type { EditorView } from "@codemirror/view";
   import type { VimMode } from "./editor";
   import { notesHtml } from "./notelinks";
   import { onLine } from "./promote";
+  import { keepNotesPlace, notesPlace } from "./notesplace";
   import { goToEntry } from "./goto";
   import { store } from "./store.svelte";
   import { track } from "./track";
@@ -27,6 +28,9 @@
   };
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
+  };
+  const leaving = (at: number): void => {
+    if (view.current) keepNotesPlace(view.current.id, at);
   };
   const editing = $derived(ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
   /** The notes, their links drawn as the entries are now (read again at each change to the log). */
@@ -47,15 +51,19 @@
 {#if view.current && !view.over}
   <section class="group relative shrink-0 border-t border-border px-2 pt-1 pb-1">
     {#if editing}
+      <!-- Where you were in them last (none: never been in them, so writing at their end). -->
+      {@const place = notesPlace(view.current.id)}
       <Editor
         bind:this={ui.editor}
         doc={view.body}
-        insert="end"
+        insert={place === undefined ? "end" : false}
+        cursor={place}
         onsave={save}
         oncancel={cancelEdit}
         ondraft={keepEditing}
         onmode={setMode}
         online={asEntry}
+        onplace={leaving}
       />
     {:else if view.body}
       <!-- svelte-ignore a11y_no_static_element_interactions -->

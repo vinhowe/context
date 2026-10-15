@@ -8064,82 +8064,82 @@
  },
  {
   "i": 612,
-  "label": "b, then [[pantry: entries found by what they say, each with where it lives and when",
+  "label": "b (back where you were, at the end), o, then [[pantry: entries found by what they say, each with where it lives and when",
   "scroll": "161",
-  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\ncheck the pantry first\nGroceries\n08:18\nlink\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\n  First: [[pantry\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
+  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\ncheck the pantry first\nGroceries\n08:18\nlink\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\nFirst: [[pantry\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
   "focus": "div in cm @header",
   "selected": [
    "<id33>"
   ],
   "calls": [],
-  "dom": "92ba503fb17d"
+  "dom": "5fdb4514667e"
  },
  {
   "i": 613,
   "label": "↵: a link to it, by its id, in place of [[pantry",
   "scroll": "161",
-  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\n  First: [check the pantry first](entry:<id33>)\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
+  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\nFirst: [check the pantry first](entry:<id33>)\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n11:20\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n07:00\nFocused for 1h, then\nBlog renamed\n08:40\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\n08:18\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
   "focus": "div in cm @header",
   "selected": [
    "<id33>"
   ],
   "calls": [],
-  "dom": "2236c42281e2"
+  "dom": "47586c3dac0d"
  },
  {
   "i": 614,
   "label": "Esc Esc: the link drawn as the entry is now; it placed first among the rows, the rest captured below a line",
-  "scroll": "0,179",
+  "scroll": "0,178",
   "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nFirst: check the pantry first\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "g8"
   ],
   "calls": [
-   "append [{\"type\":\"edit\",\"data\":{\"entry\":\"groc\",\"text\":\"Groceries\\n\\nPlan: one shop on Saturday.\\n- oat milk\\n- - the pantry, first\\n  - First: [check the pantry first](entry:<id33>)\"}}]",
-   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088755420}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
+   "append [{\"type\":\"edit\",\"data\":{\"entry\":\"groc\",\"text\":\"Groceries\\n\\nPlan: one shop on Saturday.\\n- oat milk\\n- - the pantry, first\\nFirst: [check the pantry first](entry:<id33>)\"}}]",
+   "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088755480}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "0407f0b38238"
+  "dom": "e09dae7e4d83"
  },
  {
   "i": 615,
-  "label": "b, Esc, gg j: on the notes' “- oat milk” line",
+  "label": "b, gg j: on the notes' “- oat milk” line",
   "scroll": "167",
-  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\n- oat milk\nthe pantry, first\n  First: check the pantry first\n-\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
+  "text": "Groceries\nfor planning\ntoday\n14\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\n- oat milk\nthe pantry, first\nFirst: check the pantry first\n-\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
   "focus": "div in cm @header",
   "selected": [
    "g8"
   ],
   "calls": [],
-  "dom": "e4f4a3e4d09e"
+  "dom": "ac7d9960e117"
  },
  {
   "i": 616,
   "label": ":due sat on it: the line an entry, filed here, due Saturday; the line a link to it",
   "scroll": "191",
-  "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\n- [oat milk](entry:<id45>)\nthe pantry, first\n  First: check the pantry first\n-\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\noat milk\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\noat milk: due Dec 19, starting Wed, u to undo\nAX off",
+  "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\nPlan: one shop on Saturday.\n- [oat milk](entry:<id45>)\nthe pantry, first\nFirst: check the pantry first\n-\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\noat milk\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\noat milk: due Dec 19, starting Wed, u to undo\nAX off",
   "focus": "div in cm @header",
   "selected": [
    "g8"
   ],
   "calls": [
-   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id45>\",\"text\":\"oat milk\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id45>\",\"thread\":\"groc\"}},{\"type\":\"edit\",\"data\":{\"entry\":\"groc\",\"text\":\"Groceries\\n\\nPlan: one shop on Saturday.\\n- [oat milk](entry:<id45>)\\n- - the pantry, first\\n  - First: [check the pantry first](entry:<id33>)\"}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id45>\",\"text\":\"oat milk\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id45>\",\"thread\":\"groc\"}},{\"type\":\"edit\",\"data\":{\"entry\":\"groc\",\"text\":\"Groceries\\n\\nPlan: one shop on Saturday.\\n- [oat milk](entry:<id45>)\\n- - the pantry, first\\nFirst: [check the pantry first](entry:<id33>)\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088756240}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}",
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"<id45>\",\"day\":\"2026-12-19\"}}]",
    "showTask {\"current\":{\"id\":\"ID000375\",\"color\":\"#2b860c\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088739861,\"to\":1797088756242}]},\"recent\":[{\"id\":\"ID000304\",\"color\":\"#9d6a0e\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686180,\"to\":1797088721840}]},{\"id\":\"ID000307\",\"color\":\"#9f55be\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088559940,\"to\":1797088738080}]},{\"id\":\"ID000330\",\"color\":\"#bc5806\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088738380}]},{\"id\":\"ID000331\",\"color\":\"#bc5806\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088734560,\"to\":1797088739180}]}],\"waiting\":[]}"
   ],
-  "dom": "5b6982ea0445"
+  "dom": "a4c86dc5d958"
  },
  {
   "i": 617,
   "label": "Esc Esc: the notes saved; oat milk placed, first among the rows",
-  "scroll": "0,203",
+  "scroll": "0,202",
   "text": "Groceries\nfor planning\ntoday\n15\nBrand new\nRecipes\nwrite the intro and fix the\nWrite the report\nwrite the intro and fix the\nuntil 8:48\nPinned\ngp\n\nmilk, oat\n\ndue Oct 10\n\ncheck the pantry first\n\nuntil Dec 19\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nFirst: check the pantry first\nSAT, OCT 3\n07:00\nFocused for 1h, then\nBlog renamed\n09:00\nFocused for 28s, then\nRecipes\nFocused for 2s, then\nno thread\nTODAY\n08:18\nFocused for 22s, then\nno thread\n\noat milk\n\ncheck the pantry first\n\npinned\nHome\ncaptured\nWED, SEP 30\nBlog renamed\n10\n10w\nRecipes\n2\nnow\nFRI, OCT 2\n09:40\n\nmilk, oat\n\npinned\nedited\n\neggs\n\nSAT, OCT 3\n06:30\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSat, Oct 3 08:47\nSelection deleted\nWrite an entry…\n\nGroceries\nwrite the intro and fix the\nright\nto come here\nEsc\nto go back to your app\nAX off",
   "focus": "div",
   "selected": [
    "g8"
   ],
   "calls": [],
-  "dom": "cda6aa80035b"
+  "dom": "d0eeb3e91c02"
  }
 ]

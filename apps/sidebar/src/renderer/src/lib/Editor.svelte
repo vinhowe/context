@@ -27,13 +27,14 @@
     hasneighbor,
     ondraft,
     online,
+    onplace,
   }: {
     /** The entry edited (for # to file it). */
     entry?: Id;
     doc: string;
     placeholder?: string;
     insert?: "start" | "end" | false;
-    cursor?: "start" | "end";
+    cursor?: "start" | "end" | number;
     onsave: (text: string) => void;
     oncancel: () => void;
     /** :pin [term] while editing, with the text as it is: true if it took it (it saves the text
@@ -47,6 +48,8 @@
     ondraft?: (text: string) => void;
     /** A command about an entry, typed here: for the cursor's line (a thread's notes, promote.ts). */
     online?: (command: string, view: EditorView) => void;
+    /** Where the cursor was as it closed (to open there again: notesplace.ts). */
+    onplace?: (at: number) => void;
   } = $props();
 
   let el: HTMLDivElement;
@@ -57,6 +60,7 @@
   function finish(save: boolean): void {
     if (done || !view) return;
     done = true;
+    onplace?.(view.state.selection.main.head);
     if (save) onsave(view.state.doc.toString());
     else oncancel();
   }

@@ -189,8 +189,8 @@ export interface EditorOptions {
   hooks: EditorHooks;
   /** Enter insert mode at the start or end. */
   insert?: "start" | "end" | false;
-  /** Without insert: where to put the (normal-mode) cursor. */
-  cursor?: "start" | "end";
+  /** Without insert: where to put the (normal-mode) cursor: the start, the last line, or a place. */
+  cursor?: "start" | "end" | number;
   /** One line that scrolls sideways (the command line) instead of wrapping. */
   oneLine?: boolean;
 }
@@ -232,6 +232,8 @@ function placeCursor(view: EditorView, { insert, cursor }: EditorOptions): void 
   if (insert) {
     view.dispatch({ selection: { anchor: insert === "start" ? 0 : doc.length } });
     enterInsert(view);
+  } else if (typeof cursor === "number") {
+    view.dispatch({ selection: { anchor: Math.min(cursor, doc.length) }, scrollIntoView: true });
   } else if (cursor) {
     view.dispatch({ selection: { anchor: cursor === "start" ? 0 : doc.line(doc.lines).from } });
   }
