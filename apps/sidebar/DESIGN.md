@@ -251,7 +251,8 @@ The original brief asked for:
   threads looked at on this device (`viewed.svelte.ts`), not the log's focus stack.
 - **Tracking is itself an event** (`track`), so it's on or off on every device at once.
 - **Visits** (spans of time in a thread) are derived from focus events and shown in that thread's
-  log ("Focused for 38m, then Exercise").
+  log ("Focused for 38m, then Exercise"); a run of them with nothing written between, on one day,
+  is one line ("Focused 5 times, 52m in all") that a click opens (`focusruns.svelte.ts`).
 - **Away rule.** After 30+ minutes idle, asleep or locked, or with the app not running (detected
   by a heartbeat), you leave the thread and the task you were on (back to none), both stamped
   with when you actually went away; nothing restarts them, the next pedal, focus or start does.

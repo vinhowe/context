@@ -7,7 +7,16 @@
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isDaySection, isPinSection, isRow, openAndEmpty, type Line, type Row } from "./outline";
+  import {
+    arrivalKey,
+    isDaySection,
+    isPinSection,
+    isRow,
+    openAndEmpty,
+    type Line,
+    type Mark,
+    type Row,
+  } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
   import { keepShown, outline, setOpen, showFewer, showMore } from "./selection.svelte";
@@ -21,6 +30,8 @@
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
+  import FocusRun from "./FocusRun.svelte";
+  import { isRun, runsOf } from "./focusruns.svelte";
   import TaskFold from "./TaskFold.svelte";
   import BreakLine from "./BreakLine.svelte";
   import Earlier from "./Earlier.svelte";
@@ -120,10 +131,14 @@
   {/if}
 {/snippet}
 
-{#snippet block(line: Line, i: number)}
-  {#each outline.layout.before.get(i) ?? [] as m (m.key)}
-    <FocusMark mark={m} now={ui.now} />
+{#snippet focus(marks: Mark[])}
+  {#each runsOf(marks) as m (m.key)}
+    {#if isRun(m)}<FocusRun run={m} now={ui.now} />{:else}<FocusMark mark={m} now={ui.now} />{/if}
   {/each}
+{/snippet}
+
+{#snippet block(line: Line, i: number)}
+  {@render focus(outline.layout.before.get(i) ?? [])}
   {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}
@@ -278,9 +293,7 @@
       {@render block(row, i)}
     {/each}
   {/if}
-  {#each outline.layout.after as m (m.key)}
-    <FocusMark mark={m} now={ui.now} />
-  {/each}
+  {@render focus(outline.layout.after)}
   {#each outline.rootLayout.after as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}

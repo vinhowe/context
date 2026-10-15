@@ -1,6 +1,6 @@
 // More of the script, after canvas.ts: what's done today, folded under Done, out of the Plan; r on
 // it keeps it going (not done after all, and running again).
-import { cmd, k, row, S, t } from "./script.ts";
+import { cmd, js, k, row, S, t } from "./script.ts";
 
 S("q, gg, on Write the report under Done: done today, out of the Plan", k("q", "g", "g"), row("Write the report"));
 S("r: going again, back in the Plan and running", k("r"));
@@ -50,6 +50,11 @@ S(
   k("Escape", "G", "i", "Escape", "0", "w", "w"),
 );
 S("gd on it: saved, and to the pantry entry, selected", k("g", "d"));
+S("gg in Groceries: its runs of time folded, each saying how many and how long in all", k("g", "g"));
+S(
+  "a click on one: each stretch as before",
+  js(`[...document.querySelectorAll("main button")].find((b) => /Focused \\d+ times/.test(b.textContent))?.click()`),
+);
 S("q, :new Groceries: a second thread of that name, made as asked", k("q"), cmd("new Groceries"));
 S(":e groceries: two are called that, so none is taken: the finder opens on it to choose", cmd("e groceries"));
 S("Esc: closed", k("Escape"));
