@@ -3,12 +3,13 @@
 // will show and edit it as written. Only decorations: the text itself is never changed. The
 // cursor's lines show as written (a bullet aside: it stays drawn unless the caret is at it), so the
 // cursor is never inside anything hidden, and vim's motions (w, e, $, f…) act there on exactly
-// what's on screen. With the keyboard elsewhere
-// (another row, the outline), nothing is shown as written.
+// what's on screen. HTML renders, a whole line at a time, off the cursor's lines (mdhtml.ts). With
+// the keyboard elsewhere (another row, the outline), nothing is shown as written.
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
+import { htmlLines, isHtml, linesOf } from "./mdhtml";
 import { Bullet, Check } from "./mdstyle";
 
 /** What a node's handler has to work with. */
@@ -160,12 +161,33 @@ function build(state: EditorState, focused: boolean): DecorationSet {
     touched: (from, to) => focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from),
     out: [],
   };
+  const html: { from: number; to: number }[] = [];
   syntaxTree(state).iterate({
     enter: (n) => {
-      HANDLERS[n.name]?.(w, n);
+      if (!isHtml(n)) HANDLERS[n.name]?.(w, n);
+      else if (!editedIn(w, linesOf(state, n))) html.push(linesOf(state, n));
+      return !isHtml(n);
     },
   });
-  return Decoration.set(w.out, true);
+  return Decoration.set(withHtml(state, w.out, html), true);
+}
+
+/** Is any of these lines being edited? */
+function editedIn(w: Walk, r: { from: number; to: number }): boolean {
+  for (let pos = r.from; pos <= r.to; pos = w.state.doc.lineAt(pos).to + 1) if (w.shown(pos)) return true;
+  return false;
+}
+
+/** The HTML's lines rendered (each stretch once), and nothing else drawn inside them. */
+function withHtml(state: EditorState, out: Range<Decoration>[], html: { from: number; to: number }[]) {
+  const merged: { from: number; to: number }[] = [];
+  for (const r of html.sort((a, b) => a.from - b.from)) {
+    const last = merged.at(-1);
+    if (last && r.from <= last.to) last.to = Math.max(last.to, r.to);
+    else merged.push({ ...r });
+  }
+  const inside = (pos: number) => merged.some((r) => pos >= r.from && pos <= r.to);
+  return [...out.filter((d) => !inside(d.from)), ...merged.map((r) => htmlLines(state, r.from, r.to))];
 }
 
 const setFocused = StateEffect.define<boolean>();

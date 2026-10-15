@@ -68,6 +68,8 @@ export const theme = EditorView.theme({
     backgroundColor: MUTED,
   },
   ".cm-md-check": { margin: "0 4px 0 0", verticalAlign: "-1px" },
+  // HTML's lines, rendered (mdhtml.ts): a block of their own inside the line.
+  ".cm-md-html": { display: "inline-block", width: "100%", verticalAlign: "top" },
 });
 
 /** A list item's - or *, drawn as the row's disc (no character: a dot made of CSS). */

@@ -47,3 +47,12 @@ S(
 S("b, gg j: on the notes' “- oat milk” line", k("b"), k("g", "g", "j"));
 S(":due sat on it: the line an entry, filed here, due Saturday; the line a link to it", t(":due sat"), k("Enter"));
 S("Esc Esc: the notes saved; oat milk placed, first among the rows", k("Escape", "Escape"));
+S(
+  "b, G o, a line with HTML in it: as written while the cursor's on it",
+  k("b"),
+  k("G", "o"),
+  t("Ask at the <b>front desk</b>"),
+);
+S("Esc k: off it, the line rendered, as Obsidian does", k("Escape", "k"));
+S("j j (the line above wraps): on it again, as written", k("j", "j"));
+S("Esc: saved", k("Escape"));
