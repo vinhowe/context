@@ -67,7 +67,7 @@
       >
     {:else}
       <div class="flex items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        <Keys keys="b" class="h-3.5" />the thread's plan, in your words
+        <Keys keys="b" class="h-3.5" />notes
       </div>
     {/if}
   </section>

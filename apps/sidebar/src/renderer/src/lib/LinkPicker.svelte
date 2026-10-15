@@ -35,12 +35,12 @@
         >
       </div>
     {:else}
-      <div class="px-2 py-1 text-xs text-muted-foreground/70">Nothing says that</div>
+      <div class="px-2 py-1 text-xs text-muted-foreground/70">No matches</div>
     {/each}
     <div
       class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
     >
-      <Keys keys="↵" class="h-3.5" />links it here, by what it is, not its name
+      <Keys keys="↵" class="h-3.5" />link
     </div>
   </div>
 {/if}
