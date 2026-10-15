@@ -73,5 +73,6 @@ usual `create` and `file` (and what was asked: `commit`, `due`, …) and an `edi
 1. The notes foregrounded at the top of a thread: the full editor, the pop-out; captured entries
    below a quiet line (the `:outline` spike becomes this).
 2. Links by id: `[[` picker, the live link widget, placed vs captured.
-3. Lazy promotion from a line, for each key that asks it.
+3. Lazy promotion from a line: in the notes' editor, where vim has the letter keys, the commands about
+   an entry (`:commit`, `:due`, `:pin`, …) on the cursor's line. Built 2026-10-14.
 4. Names that match more than one offering the choices.

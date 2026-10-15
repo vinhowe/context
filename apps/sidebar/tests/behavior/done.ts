@@ -43,3 +43,6 @@ S(
   "Esc Esc: the link drawn as the entry is now; it placed first among the rows, the rest captured below a line",
   k("Escape", "Escape"),
 );
+S("b, Esc, gg j: on the notes' “- oat milk” line", k("b"), k("Escape"), k("g", "g", "j"));
+S(":due sat on it: the line an entry, filed here, due Saturday; the line a link to it", t(":due sat"), k("Enter"));
+S("Esc Esc: the notes saved; oat milk placed, first among the rows", k("Escape", "Escape"));

@@ -5,6 +5,7 @@
 //   leave   — Esc from vim normal mode with nothing pending, or :q
 //   discard — :q!
 //   pin     — :pin [term] (in an entry being written or edited)
+//   line    — :commit, :due, :pin … in a thread's notes: on the line under the cursor (promote.ts)
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -20,6 +21,9 @@ export interface EditorHooks {
   discard?: () => void;
   /** :pin [term]: what's in this editor, pinned (the words after :pin are the term). */
   pin?: (term: string) => void;
+  /** A command about an entry (`due fri`), typed in a thread's notes: for the line under the
+   *  cursor, as an entry. Where it's given, :pin is one of these. */
+  line?: (command: string) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
   /** The text changed (drafts.ts keeps it, so nothing typed is lost). */
@@ -32,6 +36,9 @@ export interface EditorHooks {
   /** Extra keys (e.g. "Mod-1"), checked before vim. Return true to consume. */
   keys?: { key: string; run: () => boolean }[];
 }
+
+/** The commands that, typed in a thread's notes, run on the cursor's line as an entry. */
+const LINE_COMMANDS = ["commit", "defer", "done", "due", "lead", "with", "mute", "unpin"];
 
 const hooksByCm = new WeakMap<object, EditorHooks>();
 let exReady = false;
@@ -52,8 +59,16 @@ function defineEx(): void {
   });
   // argString is missing when nothing follows the command (whatever the types say).
   Vim.defineEx("pin", "pin", (cm: object, params: { argString?: string }) => {
-    hooksOf(cm)?.pin?.(params.argString?.trim() ?? "");
+    const h = hooksOf(cm);
+    const term = params.argString?.trim() ?? "";
+    if (h?.line) h.line(`pin ${term}`);
+    else h?.pin?.(term);
   });
+  // The commands about an entry (commands.ts), in full (`:d` stays vim's).
+  for (const name of LINE_COMMANDS)
+    Vim.defineEx(name, name, (cm: object, params: { argString?: string }) => {
+      hooksOf(cm)?.line?.(`${name} ${params.argString?.trim() ?? ""}`);
+    });
   Vim.defineEx("quit", "q", (cm: object, params: { argString?: string }) => {
     const h = hooksOf(cm);
     if (params.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();

@@ -1,11 +1,14 @@
 <script lang="ts">
   // A thread's notes, at its top (docs/outline.md): the thread's plan, in its own words, foregrounded
   // and whole (scrolling on its own when long). b, or a double-click, edits them in place with the
-  // full editor; ⤢ (or :notes) opens them in a window of their own. Empty, a quiet line says how to
-  // start. Then a quiet line: below it, what's filed in the thread, captured.
+  // full editor (where :due, :commit, :pin … on a line make it an entry: promote.ts); ⤢ (or :notes)
+  // opens them in a window of their own. Empty, a quiet line says how to start. Then a quiet line:
+  // below it, what's filed in the thread, captured.
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
+  import type { EditorView } from "@codemirror/view";
   import type { VimMode } from "./editor";
   import { notesHtml } from "./notelinks";
+  import { onLine } from "./promote";
   import { goToEntry } from "./goto";
   import { store } from "./store.svelte";
   import { track } from "./track";
@@ -18,6 +21,10 @@
 
   // (The notes alone: the name stays the header, changed with :rename.)
   const save = (notes: string): void => void saveNotes(notes);
+  /** :due, :commit, :pin … on a line: the line as an entry (promote.ts). */
+  const asEntry = (command: string, v: EditorView): void => {
+    if (view.current) void onLine(command, v, view.current);
+  };
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -48,6 +55,7 @@
         oncancel={cancelEdit}
         ondraft={keepEditing}
         onmode={setMode}
+        online={asEntry}
       />
     {:else if view.body}
       <!-- svelte-ignore a11y_no_static_element_interactions -->

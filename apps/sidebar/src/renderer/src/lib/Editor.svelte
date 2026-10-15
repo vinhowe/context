@@ -26,6 +26,7 @@
     onboundary,
     hasneighbor,
     ondraft,
+    online,
   }: {
     /** The entry edited (for # to file it). */
     entry?: Id;
@@ -44,6 +45,8 @@
     hasneighbor?: (dir: 1 | -1) => boolean;
     /** The text as typed so far (drafts.ts keeps it). */
     ondraft?: (text: string) => void;
+    /** A command about an entry, typed here: for the cursor's line (a thread's notes, promote.ts). */
+    online?: (command: string, view: EditorView) => void;
   } = $props();
 
   let el: HTMLDivElement;
@@ -80,6 +83,11 @@
         pin: (term) => {
           if (!done && view && onpin?.(term, view.state.doc.toString())) done = true;
         },
+        line: online
+          ? (c) => {
+              if (view) online(c, view);
+            }
+          : undefined,
         mode: (m) => onmode?.(m),
         cursor: (v) => {
           if (entry) watchMention(v, entry);

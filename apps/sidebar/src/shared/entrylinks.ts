@@ -36,3 +36,27 @@ export function linkTo(entry: string, title: string): string {
     .replace(/[\\[\]]/g, (c) => `\\${c}`);
   return `[${words}](entry:${entry})`;
 }
+
+/** A line of the notes, asked to be an entry: the entry it already links (when it links one and
+ *  says nothing else), or how to make it one: what stays in front (a list's marker, a heading's
+ *  hashes), its words (the entry's text) and whether it was ticked (`- [x]`). Nothing for a line
+ *  with nothing to say, or more than one link. */
+export type LineEntry = { linked: string } | { prefix: string; words: string; ticked: boolean };
+
+const MARKER = /^(\s*(?:[-*+]|\d+[.)]|#{1,6})\s+)?(?:\[([ xX])\]\s+)?/;
+
+/** A line's marker (a list's, a heading's hashes), its tick if any, and its words after them. */
+function marked(line: string): { prefix: string; ticked: boolean; words: string } {
+  const m = MARKER.exec(line);
+  const tick = m?.[2] ?? " ";
+  return { prefix: m?.[1] ?? "", ticked: tick !== " ", words: line.slice(m?.[0].length ?? 0).trim() };
+}
+
+export function lineEntry(line: string): LineEntry | null {
+  const links = linksIn(line);
+  const first = links[0];
+  if (links.length > 1) return null;
+  if (first) return marked(line.slice(0, first.from) + line.slice(first.to)).words ? null : { linked: first.entry };
+  const m = marked(line);
+  return m.words ? m : null;
+}
