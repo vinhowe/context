@@ -27,6 +27,26 @@ export async function goToSelected(): Promise<void> {
   else await toNoThread(r.entry.id);
 }
 
+/** A link to it, followed (a thread's notes, docs/outline.md): in the thread you're in, selected
+ *  there; else where it lives, as gd goes. */
+export async function goToEntry(entry: Id): Promise<void> {
+  const e = store.model.get(entry);
+  if (!e || e.deleted) {
+    flash("That entry's gone", "warn");
+    return;
+  }
+  const here = view.current?.id;
+  if (here && (e.filings.has(here) || e.id === here)) {
+    selectEntry(entry);
+    focusRoot();
+    return;
+  }
+  const thread = firstThread(e);
+  if (thread) await into(thread, entry);
+  else if (e.members.size) await goInto(entry);
+  else await toNoThread(entry);
+}
+
 async function into(thread: Id, entry: Id): Promise<void> {
   await goInto(thread);
   await tick();

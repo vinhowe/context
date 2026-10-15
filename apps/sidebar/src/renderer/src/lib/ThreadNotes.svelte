@@ -5,7 +5,10 @@
   // start. Then a quiet line: below it, what's filed in the thread, captured.
   import { cancelEdit, editBody, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { renderMarkdown } from "./md";
+  import { notesHtml } from "./notelinks";
+  import { goToEntry } from "./goto";
+  import { store } from "./store.svelte";
+  import { track } from "./track";
   import { tally } from "./tally";
   import { ui } from "./ui.svelte";
   import { view } from "./view.svelte";
@@ -18,6 +21,19 @@
     ui.vimMode = m;
   };
   const editing = $derived(ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
+  /** The notes, their links drawn as the entries are now (read again at each change to the log). */
+  const html = $derived.by(() => {
+    track(store.rev);
+    return notesHtml(store.model, view.body);
+  });
+  /** A click on a link to an entry follows it. */
+  function follow(e: MouseEvent): void {
+    const a = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-entry]");
+    const id = a?.dataset.entry;
+    if (!id) return;
+    e.preventDefault();
+    void goToEntry(id);
+  }
 </script>
 
 {#if view.current && !view.over}
@@ -38,9 +54,10 @@
         class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-xs/relaxed text-foreground/90"
         use:tally={["edit.notes", "dblclick"]}
         ondblclick={editBody}
+        onclick={follow}
       >
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-        {@html renderMarkdown(view.body)}
+        {@html html}
       </div>
       <button
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"

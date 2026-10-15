@@ -29,6 +29,8 @@
   import MoreRow from "./MoreRow.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
+  import EmptyHints from "./EmptyHints.svelte";
+  import { capturedAt } from "./placed";
   import Keys from "./Keys.svelte";
   import { budgetNote } from "./dayplan";
 
@@ -92,6 +94,8 @@
   }
 
   const save = (text: string): void => void saveEdit(text);
+  /** Where what's captured starts, below what the notes place (placed.ts). */
+  const captured = $derived(capturedAt(outline.rows, view.current));
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
@@ -120,6 +124,7 @@
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
+  {#if i === captured}<div class="px-1.5 pt-1 text-[0.625rem] text-muted-foreground/70">captured</div>{/if}
   {#each outline.layout.before.get(i) ?? [] as m (m.key)}
     <FocusMark mark={m} now={ui.now} />
   {/each}
@@ -264,21 +269,7 @@
   class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1"
 >
   {#if !outline.rows.length && !outline.rootLayout.after.length}
-    <div class="space-y-1 px-1.5 py-2 text-muted-foreground">
-      {#if outline.found}
-        <p class="flex gap-3"><span>Nothing matches the filter</span><span><Keys keys="/" /> change it</span></p>
-      {:else if view.current}
-        <p class="flex gap-3"><span><Keys keys="o" /> write</span><span><Keys keys="N" /> sub-thread</span></p>
-      {:else if view.pins}
-        <p class="flex items-center gap-1">Nothing pinned yet: <Keys keys="P" /> on an entry in a thread</p>
-      {:else if view.kind === "past"}
-        <p>Nothing planned or tracked that day</p>
-      {:else}
-        <p>No threads yet.</p>
-        <p><Keys keys="Space" /> find or create a thread</p>
-        <p><Keys keys="?" /> all keys</p>
-      {/if}
-    </div>
+    <EmptyHints />
   {/if}
   {#if inview.on}
     <div style:height="{inview.span.above}px"></div>

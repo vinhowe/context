@@ -33,3 +33,13 @@ S("j, x: not crossed off any more, back among the rest", k("j"), k("x"));
 S("In Groceries: no notes yet, so a quiet line says b writes its plan; b: the notes in the editor", k("b"));
 S("words, then a list", t("\nPlan: one shop on Saturday.\n- oat milk\n- the pantry, first"));
 S("Esc Esc: saved, the notes whole at the thread's top", k("Escape", "Escape"));
+S(
+  "b, then [[pantry: entries found by what they say, each with where it lives and when",
+  k("b"),
+  t("\nFirst: [[pantry"),
+);
+S("↵: a link to it, by its id, in place of [[pantry", k("Enter"));
+S(
+  "Esc Esc: the link drawn as the entry is now; it placed first among the rows, the rest captured below a line",
+  k("Escape", "Escape"),
+);
