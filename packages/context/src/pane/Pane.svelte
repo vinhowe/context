@@ -4,7 +4,7 @@
   // box (Composer), with the / filter and what opens over the log (the finder for m, F, # and the
   // rest; help) as in the sidebar. The mode line (in ui.bare, just the mode, messages, keys and
   // sync) shows only while the pane has the keyboard, or has something to say. No header: its
-  // chips go places a pane can't.
+  // chips go places a pane can't. With several threads by the pane's name, which is it (Choose).
   import { onMount } from "svelte";
   import { onKeydown } from "$lib/bindings";
   import { connect } from "$lib/signals";
@@ -16,6 +16,8 @@
   import Overlays from "$lib/Overlays.svelte";
   import { afterKeys, crossed, takeKeyboard } from "./cross";
   import { place } from "./place.svelte";
+  import Choose from "./Choose.svelte";
+  import { chooseKey } from "./choose.svelte";
 
   const { name, writes }: { name: string; writes: boolean } = $props();
 
@@ -24,7 +26,7 @@
 
   /** The pane's keys, but for j and k off its ends (and gg, G after), which go on to its neighbours. */
   function onkeydown(e: KeyboardEvent): void {
-    if (crossed(e)) {
+    if (chooseKey(e) || crossed(e)) {
       e.preventDefault();
       return;
     }
@@ -42,7 +44,9 @@
   class="relative flex h-screen flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none"
 >
   <div class="shrink-0 px-2 pt-1.5 pb-1 text-sm font-semibold">{name}</div>
-  {#if place.missing}
+  {#if place.choices.length}
+    <Choose />
+  {:else if place.missing}
     <div class="min-h-0 flex-1 border-t border-border px-2 py-2 text-muted-foreground">Nothing in it yet</div>
   {:else}
     <FilterBar />

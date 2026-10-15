@@ -1,6 +1,7 @@
 // The off-ramp's "this or that?" (offramp.ts on a feed), answered by the Reading pane, which has the
-// log. What's filed under "reading" is offered up (the user's word): every entry in it, at any depth
-// (its threads' too, but not a private one's), one list, scored as reading's. The pair to ask next
+// log. What's filed under "reading" (the thread the pane holds: place.svelte.ts) is offered up (the
+// user's word): every entry in it, at any depth (its threads' too, but not a private one's), one
+// list, scored as reading's. The pair to ask next
 // by the sidebar's shared rules (ranking.ts nextPair), a page of the list as it ranks now (ranked),
 // and the choices, gathered into one `compare` fact a sitting (docs/compare.md): written when it
 // ends (the feed left or let through, the panel closed) or every 25 choices, never one a choice;
@@ -8,12 +9,10 @@
 import { isThread, titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked, type Asking } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
-import { threadNamed } from "./place.svelte";
+import { place } from "./place.svelte";
 import { previewOf, type Preview } from "./preview";
 import { firstLink, ownWords, pieces } from "./words";
 
-/** The thread whose entries, at any depth, the off-ramp ranks. */
-const OFFERED = "reading";
 const EVERY = 25;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -26,10 +25,13 @@ const shown = (e: Entry): { id: Id; words: ReturnType<typeof pieces>; url: strin
   url: firstLink(e.text),
 });
 
+/** The thread the Reading pane holds, if it's there. */
+const held = (): Entry | undefined => (place.id ? store.model.entries.get(place.id) : undefined);
+
 /** Reading, and everything in it at any depth (nothing private; each once). */
 function reading(): { list: Entry; among: Entry[] } | null {
   const m = store.model;
-  const list = threadNamed(OFFERED);
+  const list = held();
   if (!list) return null;
   const hidden = m.privacy.scope(m);
   const among = new Set<Entry>();
@@ -52,7 +54,7 @@ let sitting: { items: Id[]; picks: number[] } | null = null;
 /** The sitting so far, as one fact (and a new one begins). */
 async function write(): Promise<void> {
   const s = sitting;
-  const list = threadNamed(OFFERED);
+  const list = held();
   sitting = null;
   if (s?.picks.length && list) await store.append([{ type: "compare", data: { thread: list.id, ...s } }]);
 }
