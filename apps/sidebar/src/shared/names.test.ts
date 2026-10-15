@@ -37,6 +37,12 @@ describe("names find, ids identify", () => {
     const now = clock + 3 * 86_400_000;
     expect(nameContext(m, m.get("g1") ?? fail(), now)).toBe("in Home, 3 days ago");
     expect(nameContext(m, m.get("g2") ?? fail(), now)).toBe("3 days ago");
+    thread(m, "work", "Work");
+    thread(m, "shop", "Shop");
+    apply(m, { type: "file", data: { entry: "g1", thread: "work" } });
+    expect(nameContext(m, m.get("g1") ?? fail(), now)).toBe("in Home and Work, 3 days ago");
+    apply(m, { type: "file", data: { entry: "g1", thread: "shop" } });
+    expect(nameContext(m, m.get("g1") ?? fail(), now)).toBe("in Home and 2 more, 3 days ago");
     expect(sharedNames([m.get("g1"), m.get("g2"), m.get("home")].flatMap((e) => (e ? [e] : [])))).toEqual(
       new Set(["groceries"]),
     );

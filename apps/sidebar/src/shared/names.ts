@@ -29,12 +29,23 @@ export function byName(m: Model, name: string, among?: readonly Entry[]): ByName
   return more.length ? { several: [first, ...more] } : { one: first };
 }
 
-/** Where it lives: the thread it was first filed into, of those still there. */
-export function homeOf(m: Model, e: Entry): Entry | undefined {
-  const first = [...e.filings.values()]
-    .filter((f) => !m.get(f.thread)?.deleted)
-    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))[0];
-  return first ? m.get(first.thread) : undefined;
+/** Where it lives: the threads it's filed in, still there, in the order it was filed. */
+function homesOf(m: Model, e: Entry): Entry[] {
+  return [...e.filings.values()]
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .flatMap((f) => {
+      const t = m.get(f.thread);
+      return t && !t.deleted ? [t] : [];
+    });
+}
+
+/** Where it lives, in words: "in Home", "in Home and Work", "in Home and 2 more"; none if it's
+ *  filed nowhere. Several parents are all said: no one of them is the thread's place. */
+export function whereIn(m: Model, e: Entry): string | undefined {
+  const [first, ...more] = homesOf(m, e).map(titleOf);
+  if (first === undefined) return undefined;
+  if (!more.length) return `in ${first}`;
+  return more.length === 1 ? `in ${first} and ${more[0] ?? ""}` : `in ${first} and ${String(more.length)} more`;
 }
 
 /** The names that more than one of these share: those that need telling apart. */
@@ -61,10 +72,10 @@ export function agoWords(iso: string, now: number): string {
   return plural(Math.floor(s / (86400 * 7)), "week");
 }
 
-/** What tells a thread from another of its name: "in Home, 3 days ago" (where it lives, if
- *  anywhere, then when it was last active). */
+/** What tells a thread from another of its name, for reading (never typed back, never kept):
+ *  "in Home and Work, 3 days ago" (where it lives, if anywhere, then when it was last active). */
 export function nameContext(m: Model, e: Entry, now: number): string {
-  const home = homeOf(m, e);
+  const where = whereIn(m, e);
   const when = agoWords(e.activeAt, now);
-  return home ? `in ${titleOf(home)}, ${when}` : when;
+  return where ? `${where}, ${when}` : when;
 }

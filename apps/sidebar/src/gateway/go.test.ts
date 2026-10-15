@@ -52,17 +52,26 @@ describe("going to a thread by name", () => {
     expect(ran(world, ["sk"])).toEqual({ ambiguous: ["Skate park", "Skill practice"].sort(), name: "sk" });
   });
 
-  it("asks when two live threads share a whole name, quoted or not, naming each by where it lives", () => {
+  it("never asks between two of one name: where you are settles it, else the latest; the rest named", () => {
     const twins = model([
       ...thread("HOME", "Home"),
       ...thread("WORK", "Work"),
       ...thread("G1", "Groceries", "HOME"),
       ...thread("G2", "groceries", "WORK"),
     ]);
-    const asked = { ambiguous: ["Home/Groceries", "Work/groceries"], name: "groceries" };
-    expect(ran(twins, ["groceries"])).toEqual(asked);
-    expect(ran(twins, ["groceries"], null, true)).toEqual(asked);
-    expect(where(ran(twins, ["Work", "groceries"]))).toBe("G2");
+    const r = ran(twins, ["groceries"]);
+    expect(where(r)).toBe("G2");
+    expect("others" in r && r.others).toEqual(["in Home, 23 hours ago"]);
+    expect(where(ran(twins, ["groceries"], null, true))).toBe("G2");
+    expect(where(ran(twins, ["gro"]))).toBe("G2");
+    const inHome = model([
+      ...thread("HOME", "Home"),
+      ...thread("WORK", "Work"),
+      ...thread("G1", "Groceries", "HOME"),
+      ...thread("G2", "Groceries", "WORK"),
+      { type: "focus", data: { thread: "HOME" } },
+    ]);
+    expect(where(ran(inHome, ["groceries"]))).toBe("G1");
   });
 
   it("finds a private thread only by its whole name", () => {

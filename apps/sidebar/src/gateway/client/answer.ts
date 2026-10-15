@@ -82,15 +82,14 @@ async function goTo(c: Config, session: string, ask: GoAsk): Promise<Out> {
 function wentTo(r: Record<string, unknown>): { held: Omit<Held, "at">; said: string } | string {
   if (Array.isArray(r.ambiguous)) {
     const name = typeof r.name === "string" ? r.name : "";
-    const paths = r.ambiguous.some((a) => typeof a === "string" && a.includes("/"));
-    const how = paths
-      ? "Name it with where it lives, as listed"
-      : `Type more of its name, or #"${name}" for one by that name`;
-    return `#${name} could be: ${r.ambiguous.join(", ")}. ${how}.`;
+    return `#${name} could be: ${r.ambiguous.join(", ")}. Type more of its name, or #"${name}" for one by that name.`;
   }
   if (typeof r.thread !== "string" || typeof r.title !== "string") return "The gateway answered oddly.";
   const made = Array.isArray(r.created) && r.created.length > 0;
-  return { held: { thread: r.thread, title: r.title }, said: `${made ? "A new thread" : "Now in"}: ${r.title}` };
+  // (Others called the same, not taken: said, so a wrong one is a switch in the sidebar away.)
+  const others = Array.isArray(r.others) ? r.others.filter((o) => typeof o === "string") : [];
+  const also = others.length ? ` (also called that: ${others.join("; ")})` : "";
+  return { held: { thread: r.thread, title: r.title }, said: `${made ? "A new thread" : "Now in"}: ${r.title}${also}` };
 }
 
 async function stayIn(c: Config, session: string): Promise<Out> {

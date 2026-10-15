@@ -3,7 +3,7 @@
 // thread the session is already in. Facts only; the gateway stamps and sends them (log.ts).
 import { newId } from "../shared/ids";
 import { titleOf, type Draft, type Entry, type Id, type Model } from "../shared/model";
-import { homeOf, nameKey, sharedNames } from "../shared/names";
+import { nameContext } from "../shared/names";
 import { taskDraftsFor } from "../shared/taskthreads";
 import { findThread } from "./find";
 
@@ -13,7 +13,15 @@ export interface Stamped {
 }
 
 export type GoResult =
-  { thread: Id; title: string; created: string[]; facts: Stamped[] } | { ambiguous: string[]; name: string };
+  | {
+      thread: Id;
+      title: string;
+      created: string[];
+      facts: Stamped[];
+      /** Others called the same, not taken (names.ts): what tells each apart, for the answer. */
+      others: string[];
+    }
+  | { ambiguous: string[]; name: string };
 
 /** A message to Claude in `thread`: a switch to it, vouched for like a pedal (docs/the-model.md):
  *  its latest task back, else a task begun in it and named by it; nothing if you're on it already.
@@ -38,20 +46,8 @@ function newThread(name: string, parent: Id | null, at: number): { id: Id; facts
   return { id, facts: drafts.map((draft, i) => ({ id: i ? newId(at) : id, draft })) };
 }
 
-/** A name as # takes it: quoted if it has spaces. */
-const asTyped = (name: string): string => (/\s/.test(name) ? `"${name}"` : name);
-
-/** The choices, as # would find each: its title, or where several share it, the thread it's in
- *  first (Home/Groceries). Sorted. */
-function labels(m: Model, threads: readonly Entry[]): string[] {
-  const shared = sharedNames(threads);
-  return threads
-    .map((t) => {
-      const home = shared.has(nameKey(titleOf(t))) ? homeOf(m, t) : undefined;
-      return home ? `${asTyped(titleOf(home))}/${asTyped(titleOf(t))}` : titleOf(t);
-    })
-    .sort();
-}
+/** The choices: their names, each once (two of one name are settled when it's typed whole). */
+const labels = (threads: readonly Entry[]): string[] => [...new Set(threads.map(titleOf))].sort();
 
 export interface Ask {
   /** Names, outermost first (never empty). */
@@ -66,18 +62,22 @@ interface Walk {
   here: Id | null;
   facts: Stamped[];
   created: string[];
+  /** Others called the same as the last one found, not taken. */
+  others: Entry[];
 }
 
 /** Each name found inside the one before; once one is made, the rest are made inside it. */
 function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; name: string } {
-  const w: Walk = { here: ask.under, facts: [], created: [] };
+  const w: Walk = { here: ask.under, facts: [], created: [], others: [] };
   for (const name of ask.path) {
     const r = w.created.length ? { none: true as const } : findThread(m, name, w.here, ask.exact);
-    if ("ambiguous" in r) return { ambiguous: labels(m, r.ambiguous), name };
+    if ("ambiguous" in r) return { ambiguous: labels(r.ambiguous), name };
     if ("found" in r) {
       w.here = r.found.id;
+      w.others = r.others ?? [];
       continue;
     }
+    w.others = [];
     const made = newThread(name, w.here, at);
     w.facts.push(...made.facts);
     w.created.push(name);
@@ -89,9 +89,13 @@ function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; nam
 /** Go where `ask` says. A title with a slash in it is found whole first. */
 export function go(m: Model, ask: Ask, at: number): GoResult {
   const whole = ask.path.length > 1 ? findThread(m, ask.path.join("/"), ask.under, true) : null;
-  const w = whole && "found" in whole ? { here: whole.found.id, facts: [], created: [] } : walk(m, ask, at);
+  const w: Walk | { ambiguous: string[]; name: string } =
+    whole && "found" in whole
+      ? { here: whole.found.id, facts: [], created: [], others: whole.others ?? [] }
+      : walk(m, ask, at);
   if ("ambiguous" in w) return w;
   if (!w.here) throw new Error("an empty path");
   const title = w.created.at(-1) ?? titleOf(m.get(w.here));
-  return { thread: w.here, title, created: w.created, facts: [...w.facts, ...focusFacts(m, w.here, at)] };
+  const others = w.others.map((t) => nameContext(m, t, at));
+  return { thread: w.here, title, created: w.created, facts: [...w.facts, ...focusFacts(m, w.here, at)], others };
 }
