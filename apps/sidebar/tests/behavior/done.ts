@@ -69,3 +69,7 @@ const pastePicture = js(`(() => {
 })()`);
 S("o, words, ⌘V of a picture: kept, and in it goes where the cursor is", k("o"), t("the shelf: "), pastePicture);
 S("⌘↵: sent; its row shows the picture among its words, named by them", k("Meta+Enter"));
+S(
+  "Esc; right ⌥ tapped with the sidebar's keyboard: the task picker asked for (main shows it)",
+  k("Escape", "AltRight"),
+);

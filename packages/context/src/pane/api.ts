@@ -104,6 +104,7 @@ export const panelApi: SidebarApi = {
   onCaptured: on("capture:done"),
   yieldFocus: nothing,
   takeKeyboard: nothing,
+  pickTask: nothing, // (no task picker here)
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   onWritingOpen: on("write:open"),

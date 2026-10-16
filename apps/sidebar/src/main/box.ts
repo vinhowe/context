@@ -79,7 +79,10 @@ export class PedalBox {
   }
 
   show(what: BoxShow): void {
-    if (this.asked?.kind !== what.kind) return; // closed before it came, or not a pedal's
+    if (this.asked?.kind !== what.kind) {
+      console.log(`[box] ${what.kind} not shown: ${this.asked ? `asked for ${this.asked.kind}` : "not asked for"}`);
+      return; // closed before it came, or not a pedal's
+    }
     this.asked = null;
     this.open = what;
     this.o.held(true);
@@ -91,7 +94,12 @@ export class PedalBox {
     win.show();
     win.focus();
     win.webContents.focus();
+    this.shownAt = performance.now();
+    console.log(`[box] ${what.kind} shown`);
   }
+
+  /** When it was last shown (performance.now()), to say how long it lasted if it's lost. */
+  private shownAt = 0;
 
   /** Closed, nothing chosen yet: what it was showing. */
   private close(): BoxShow | null {
@@ -123,7 +131,14 @@ export class PedalBox {
     win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.on("blur", () => {
-      if (this.open) this.close();
+      if (!this.open) return;
+      const after = Math.round(performance.now() - this.shownAt);
+      setTimeout(() => {
+        const to = BrowserWindow.getFocusedWindow();
+        const who = to ? `our window "${to.getTitle()}" (${String(to.id)})` : "another app";
+        console.log(`[box] lost the keyboard after ${String(after)}ms, to ${who}: closed`);
+      }, 50);
+      this.close();
     });
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(boxPage(interFont()))}`);
     this.win = win;

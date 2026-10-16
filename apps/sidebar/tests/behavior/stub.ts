@@ -19,6 +19,8 @@ interface TestHooks {
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
   record: (name: string, args: unknown) => void;
   newId: () => string;
+  /** What the page fetches or keeps through main (installContentApi). */
+  contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "load" | "append" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured">;
   taskApi?: Pick<
@@ -184,31 +186,42 @@ function installTaskApi(): void {
   };
 }
 
-function installWindowApi(): void {
+/** What the page fetches or keeps through main: pages and icons, as if fetched (one page has a
+ *  title; nothing has an icon), and a picture pasted, kept as main keeps one, by its content
+ *  (recorded: its size and kind; a stand-in for its sha256: the test page has no crypto.subtle). */
+function installContentApi(): void {
   const test = window.__test;
-  let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
-  const tell = (name: string) => (args: unknown) => {
-    test.record(name, args);
-  };
-  if (!test.storeApi || !test.taskApi) throw new Error("installStoreApi and installTaskApi run first");
-  const api: SidebarApi = {
-    ...test.storeApi,
-    ...test.taskApi,
-    // Pages and icons, as if fetched: one page has a title; nothing has an icon.
+  test.contentApi = {
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
     linkIcon: () => Promise.resolve(null),
-    // A picture pasted: kept as main keeps one, by its content (recorded: its size and kind).
-    // (A stand-in for its sha256: the test page has no crypto.subtle.)
     storeAsset: (bytes, ext) => {
       test.record("storeAsset", { bytes: bytes.length, ext });
       let h = 2166136261;
       for (const b of bytes) h = Math.imul(h ^ b, 16777619) >>> 0;
       return Promise.resolve(`${h.toString(16).padStart(8, "0").repeat(8)}.${ext}`);
     },
+  };
+}
+
+function installWindowApi(): void {
+  const test = window.__test;
+  let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
+  const tell = (name: string) => (args: unknown) => {
+    test.record(name, args);
+  };
+  if (!test.storeApi || !test.taskApi || !test.contentApi)
+    throw new Error("installStoreApi, installTaskApi and installContentApi run first");
+  const api: SidebarApi = {
+    ...test.storeApi,
+    ...test.taskApi,
+    ...test.contentApi,
     // A test's own data: :dev and :prod don't apply (recorded, so a step can see they were asked).
     useServer: (server) => {
       test.record("server", server);
       return Promise.resolve("test" as const);
+    },
+    pickTask: () => {
+      test.record("pickTask", null);
     },
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
@@ -252,4 +265,4 @@ function installWindowApi(): void {
 }
 
 /** Installed in this order. */
-export const STUB = [installHooks, seedLog, installStoreApi, installTaskApi, installWindowApi];
+export const STUB = [installHooks, seedLog, installStoreApi, installTaskApi, installContentApi, installWindowApi];
