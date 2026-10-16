@@ -246,13 +246,19 @@ class OffRamp {
     }
     if (!this.open) return;
     if (!this.pair && !this.asking && Date.now() - this.asked > 2000) void this.ask();
-    const left = WAIT_MS - (Date.now() - this.since);
+    this.drawGo(WAIT_MS - (Date.now() - this.since));
+  }
+
+  /** What the way through says now; drawn only when that changes (put in again under the pointer,
+   *  between its press and its release, it would lose the click). */
+  private goSays = "";
+
+  private drawGo(left: number): void {
+    const says = left > 0 ? `Go to ${this.app}, in ${String(Math.ceil(left / 1000))}` : `Go to ${this.app} `;
     this.ui.go.disabled = left > 0;
-    this.ui.go.replaceChildren(
-      ...(left > 0
-        ? [`Go to ${this.app}, in ${String(Math.ceil(left / 1000))}`]
-        : [`Go to ${this.app} `, icon("corner-down-left")]),
-    );
+    if (says === this.goSays) return;
+    this.goSays = says;
+    this.ui.go.replaceChildren(...(left > 0 ? [says] : [says, icon("corner-down-left")]));
   }
 
   /** A key while it's up: its own (on its own, never with ⌘ and the like: cover.ts plainKey), and

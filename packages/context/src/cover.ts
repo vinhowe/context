@@ -51,12 +51,17 @@ export function cover(onStash: () => void, onNow: () => void, onBack: () => void
   now.addEventListener("click", onNow);
   back.addEventListener("click", onBack);
   return {
+    // Drawn four times a second, so only what's changed is touched: a label put in again under
+    // the pointer, between its press and its release, loses the click.
     show: (t, waiting) => {
       div.hidden = false;
-      title.textContent = t;
+      if (title.textContent !== t) title.textContent = t;
       now.disabled = waiting !== null;
-      if (waiting === null) now.innerHTML = "<span>Now, after 10 seconds<kbd>N</kbd></span>";
-      else now.textContent = `Now, in ${String(Math.ceil(waiting / 1000))}`;
+      const label =
+        waiting === null
+          ? "<span>Now, after 10 seconds<kbd>N</kbd></span>"
+          : `<span>Now, in ${String(Math.ceil(waiting / 1000))}</span>`;
+      if (now.innerHTML !== label) now.innerHTML = label;
     },
     hide: () => {
       div.hidden = true;
