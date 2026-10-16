@@ -7,6 +7,8 @@ import { tags } from "@lezer/highlight";
 
 const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
 const MUTED = "var(--muted-foreground)";
+/** An indent guide's colour: faint, as Obsidian's are (app.css draws the same in rows). */
+const GUIDE = "color-mix(in oklab, var(--muted-foreground) 30%, transparent)";
 const UNDERLINE = {
   textDecoration: "underline",
   textUnderlineOffset: "2px",
@@ -56,8 +58,16 @@ export const theme = EditorView.theme({
   ".cm-line.cm-md-hr": {
     background: "linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat",
   },
-  // A nested item's line, set in by its depth (mdlive.ts), and still hanging under a bullet.
-  ".cm-line.cm-md-nest": { paddingLeft: "calc(var(--md-level) * 1.6em)" },
+  // A nested item's line, set in by its depth (mdlive.ts), and still hanging under a bullet; a
+  // faint guide down from each bullet above it, as Obsidian draws them (the line's background, so
+  // they join from line to line and never get in the text's way).
+  ".cm-line.cm-md-nest": {
+    paddingLeft: "calc(var(--md-level) * 1.6em)",
+    backgroundImage: `repeating-linear-gradient(to right, ${GUIDE} 0 1px, transparent 1px 1.6em)`,
+    backgroundSize: "calc(var(--md-level) * 1.6em) 100%",
+    backgroundPosition: "0.47em 0",
+    backgroundRepeat: "no-repeat",
+  },
   ".cm-line.cm-md-nest.cm-md-li": { paddingLeft: "calc(1.15em + var(--md-level) * 1.6em)" },
   ".cm-md-bullet": { display: "inline-block", width: "1.15em", textIndent: "0" },
   ".cm-md-bullet::before": {

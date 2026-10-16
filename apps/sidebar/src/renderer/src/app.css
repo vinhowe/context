@@ -193,12 +193,17 @@ body {
 .prose-entry li {
   margin: 0.05em 0;
 }
-/* A nested list steps in as Obsidian's does, with a faint guide down its side. */
+/* A nested list steps in as Obsidian's does (1.6em a level, as editing shows it: mdstyle.ts),
+   with a faint guide down from its parent's bullet. */
 .prose-entry li > ul,
 .prose-entry li > ol {
-  margin: 0.05em 0 0.05em 0.25em;
-  padding-left: 1.35em;
-  border-left: 1px solid var(--border);
+  margin: 0.05em 0 0.05em -0.95em;
+  padding-left: 2.55em;
+  border-left: 1px solid color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+/* A dot at every depth, as editing draws them (mdstyle.ts), not the browser's circles and squares. */
+.prose-entry ul ul {
+  list-style-type: disc;
 }
 .prose-entry li::marker {
   color: var(--muted-foreground);
