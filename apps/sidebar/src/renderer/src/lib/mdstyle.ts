@@ -56,6 +56,9 @@ export const theme = EditorView.theme({
   ".cm-line.cm-md-hr": {
     background: "linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat",
   },
+  // A nested item's line, set in by its depth (mdlive.ts), and still hanging under a bullet.
+  ".cm-line.cm-md-nest": { paddingLeft: "calc(var(--md-level) * 1.6em)" },
+  ".cm-line.cm-md-nest.cm-md-li": { paddingLeft: "calc(1.15em + var(--md-level) * 1.6em)" },
   ".cm-md-bullet": { display: "inline-block", width: "1.15em", textIndent: "0" },
   ".cm-md-bullet::before": {
     content: '""',

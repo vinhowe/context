@@ -73,3 +73,21 @@ S(
   "Esc; right ⌥ tapped with the sidebar's keyboard: the task picker asked for (main shows it)",
   k("Escape", "AltRight"),
 );
+S(
+  "Into Recipes' notes (b, writing at their end), a list and ⇥: an item under it",
+  k("Space"),
+  t("recipes"),
+  k("Enter"),
+  k("b"),
+  t("- dough\n"),
+  k("Tab"),
+  t("rest it an hour"),
+);
+S(
+  "Esc k: off the nested line, it's set in a level, as Obsidian sets one in",
+  k("Escape", "k"),
+  js(
+    `(() => { const l = [...document.querySelectorAll(".cm-line.cm-md-nest")]; if (!l.length) throw new Error("no nested line: " + JSON.stringify([...document.querySelectorAll(".cm-line")].map((x) => x.className + "|" + x.textContent))); })()`,
+  ),
+);
+S("Esc: saved; the notes show the item nested under the other", k("Escape"));

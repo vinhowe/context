@@ -80,6 +80,21 @@ function listMark(w: Walk, n: SyntaxNodeRef): void {
   if (w.state.sliceDoc(start, n.from).trim() === "") w.out.push(line("cm-md-li").range(start));
 }
 
+/** A nested list item's line, as Obsidian shows one: its leading spaces hidden (in proportional
+ *  type a space is a sliver, so a level barely moved), the line set in by its depth instead
+ *  (mdstyle.ts: .cm-md-nest), on every line, the cursor's too. The spaces stay in the text. */
+function nested(w: Walk, n: SyntaxNodeRef): void {
+  let level = 0;
+  for (let p = n.node.parent?.parent?.parent; p; p = p.parent)
+    if (p.name === "BulletList" || p.name === "OrderedList") level++;
+  const l = w.state.doc.lineAt(n.from);
+  if (!level || w.state.sliceDoc(l.from, n.from).trim() !== "") return;
+  if (n.from > l.from) w.out.push(HIDE.range(l.from, n.from));
+  w.out.push(
+    Decoration.line({ class: "cm-md-nest", attributes: { style: `--md-level: ${String(level)}` } }).range(l.from),
+  );
+}
+
 function taskMarker(w: Walk, n: SyntaxNodeRef): void {
   if (w.shown(n.from)) return;
   const checked = /x/i.test(w.state.sliceDoc(n.from, n.to));
@@ -139,7 +154,10 @@ const HANDLERS: Partial<Record<string, Handler>> = {
   Blockquote: (w, n) => {
     eachLine(w, n.from, n.to, () => "cm-md-quote");
   },
-  ListMark: listMark,
+  ListMark: (w, n) => {
+    nested(w, n);
+    listMark(w, n);
+  },
   TaskMarker: taskMarker,
   HorizontalRule: rule,
   FencedCode: fencedCode,

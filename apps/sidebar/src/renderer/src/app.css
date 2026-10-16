@@ -193,6 +193,13 @@ body {
 .prose-entry li {
   margin: 0.05em 0;
 }
+/* A nested list steps in as Obsidian's does, with a faint guide down its side. */
+.prose-entry li > ul,
+.prose-entry li > ol {
+  margin: 0.05em 0 0.05em 0.25em;
+  padding-left: 1.35em;
+  border-left: 1px solid var(--border);
+}
 .prose-entry li::marker {
   color: var(--muted-foreground);
 }
