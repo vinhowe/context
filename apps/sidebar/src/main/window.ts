@@ -110,7 +110,7 @@ export class SidebarWindow {
     });
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true });
     w.setHiddenInMissionControl(true);
-    w.setContentProtection(true); // never in the tasks' screenshots (shots.ts), nor shared
+    w.setContentProtection(true); // never in a screen capture, nor shared
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
     watchRenderer(w.webContents);

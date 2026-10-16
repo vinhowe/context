@@ -5729,9 +5729,7 @@
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}"
-  ],
+  "calls": [],
   "dom": "09a88e3d259b"
  },
  {
@@ -5743,37 +5741,31 @@
   "selected": [
    "tasks"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "1e43c907aa4e"
  },
  {
   "i": 449,
-  "label": "l opens it; j onto its first task: it replays over the screen",
+  "label": "l opens it; j onto its first task",
   "scroll": "20",
   "text": "Today, Sat Dec 12\n24 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nWork\nBlog renamed\nJob apps\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nHome\nedited\n\nsecond note and more\n\nHome\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Home,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}"
-  ],
+  "calls": [],
   "dom": "c80148d3ecd9"
  },
  {
   "i": 450,
-  "label": "h: back to the fold, the replay stopped",
+  "label": "h: back to the fold",
   "scroll": "20",
   "text": "Today, Sat Dec 12\n24 threads, 4 in no thread\nPins due\n7\nLog\n3\nHome\nWork\nBlog renamed\nJob apps\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nPlan\nNothing planned yet\n2 to plan (cap loose note two, with a, Sub one, a long entry that goes on), 1 unsorted\nC\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nLog\n\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\n\nfirst note again\n\nHome\nedited\n\nsecond note and more\n\nHome\nedited\n2 tasks\n08:16–08:18,\n08:17 1m, 08:16 1m\n08:16, 1m\n08:17, 1m\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nLeft Home,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "tasks"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "748eb68012fc"
  },
  {
@@ -5806,7 +5798,6 @@
   ],
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088690500}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
   "dom": "5b55ecd649af"
@@ -5823,7 +5814,6 @@
   ],
   "calls": [
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"home\"}}]",
-   "replayTask {\"spans\":null,\"color\":\"\"}",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088690760}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
   "dom": "c2a487ecda5e"
@@ -5864,7 +5854,7 @@
   "i": 456,
   "label": "into Home, :private: it says so in the header, and nothing of the screen is kept",
   "scroll": "0",
-  "text": "Home\nfor planning\nprivate\n4\nfirst note again\nWork\nBlog renamed\nJob apps\nb\nnotes\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\nfirst note again\n2\nnow\nSelection deleted\nAn [article], fetched https://example.com/another #old hobby is An [article], fetched https://example.com/untitled here\nHome\nOld hobby\nNORMAL\nPrivate: out of sight from everywhere else, and no screenshots while you're in it (\nu\nto undo)\nAX off\n2",
+  "text": "Home\nfor planning\nprivate\n4\nfirst note again\nWork\nBlog renamed\nJob apps\nb\nnotes\nSAT, SEP 5\nGarden\n0\n13w\nTaxes\n1\n13w\nYESTERDAY\nErrands\n0\n22h\nTODAY\n08:16\nFocused, 2m so far\nfirst note again\n2\nnow\nSelection deleted\nAn [article], fetched https://example.com/another #old hobby is An [article], fetched https://example.com/untitled here\nHome\nOld hobby\nNORMAL\nPrivate: out of sight from everywhere else, and no window history kept while you're in it (\nu\nto undo)\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id25>"
@@ -5874,7 +5864,7 @@
    "inPrivate true",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088692140}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
-  "dom": "1d372f240763"
+  "dom": "4534b9ea58bf"
  },
  {
   "i": 457,
@@ -5888,7 +5878,6 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "inPrivate false",
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088692400}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
   "dom": "363be9e6ca97"
@@ -5902,9 +5891,7 @@
   "selected": [
    "<id19>"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "53366bb4ec12"
  },
  {
@@ -5917,10 +5904,7 @@
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}",
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "daf58a67f45a"
  },
  {
@@ -5950,7 +5934,7 @@
    "inPrivate true",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088693620}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
-  "dom": "0a8f80328a1f"
+  "dom": "41ce979a1fb4"
  },
  {
   "i": 462,
@@ -5979,7 +5963,6 @@
   ],
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}",
    "showTask {\"current\":{\"id\":\"ID000229\",\"color\":\"#128460\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686660,\"to\":1797088694260}]},\"recent\":[{\"id\":\"ID000226\",\"color\":\"#9f55be\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}]},{\"id\":\"ID000225\",\"color\":\"#cb4644\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088685880,\"to\":1797088686140}]}],\"waiting\":[]}"
   ],
   "dom": "bc2ed656dd0d"
@@ -5993,9 +5976,7 @@
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "701b302ed231"
  },
  {
@@ -6007,10 +5988,7 @@
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}",
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "701b302ed231"
  },
  {
@@ -6022,9 +6000,7 @@
   "selected": [
    "task"
   ],
-  "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088625300,\"to\":1797088685880}],\"color\":\"#9f55be\"}"
-  ],
+  "calls": [],
   "dom": "bc2ed656dd0d"
  },
  {
@@ -6036,9 +6012,7 @@
   "selected": [
    "tasks"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "201f14b03b70"
  },
  {
@@ -6206,7 +6180,6 @@
    "<id21>"
   ],
   "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}",
    "openWriting \"<id21>\""
   ],
   "dom": "6f189cef1f9c"
@@ -7153,7 +7126,6 @@
    "task"
   ],
   "calls": [
-   "replayTask {\"spans\":[{\"from\":1797088687820,\"to\":1797088713161}],\"color\":\"#128460\"}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000229\",\"color\":\"#128460\",\"items\":[]}"
   ],
   "dom": "6c4409ec21a3"
@@ -7197,9 +7169,7 @@
   "selected": [
    "paper"
   ],
-  "calls": [
-   "replayTask {\"spans\":null,\"color\":\"\"}"
-  ],
+  "calls": [],
   "dom": "0f9e14da38bf"
  },
  {

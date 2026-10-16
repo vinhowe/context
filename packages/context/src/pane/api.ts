@@ -115,7 +115,6 @@ export const panelApi: SidebarApi = {
   onBoxAnswer: on("box:answer"),
   openBox: nothing,
   showTask: nothing,
-  replayTask: nothing,
   openWriting: nothing,
   inPrivate: nothing,
   onInset: on("win:inset"),

@@ -6,15 +6,11 @@
 // together, a name before a window's title on a tie), slips forgiven last ("episem" finds
 // "eipsem"); ⇧↵ starts one by the name typed, whatever's listed. To name a task just begun, type and
 // ↵ (Esc leaves it unnamed); or go back to an earlier one instead, and the new one goes. The
-// chosen task replays in the middle of the screen (replay.ts), its top windows on a line; the
-// replay changes only when the choice does, once typing pauses. Plain HTML, nothing loaded: it
-// has to be there at once.
+// chosen task's top windows are on a line, changed only when the choice is, once typing pauses.
+// Plain HTML, nothing loaded: it has to be there at once.
 import { fuzzyScore, startsWords } from "../shared/fuzzy";
-import { REPLAY_CSS, REPLAY_JS } from "./replay.js";
 
-/** The box's look: the sidebar's (its finder's popover, its grays, light and dark). The picker
- *  rests a third opaque a moment after each key, but only when the chosen task's replay passes
- *  behind it, so it shows through; a key brings it back. */
+/** The box's look: the sidebar's (its finder's popover, its grays, light and dark). */
 const BOX_CSS = `:root{color-scheme:light dark;--popover:oklch(1 0 0);--fg:oklch(.145 0 0);--muted:oklch(.556 0 0);--accent:oklch(.97 0 0);
 --border:oklch(.922 0 0);--radius:.625rem}
 @media (prefers-color-scheme:dark){:root{--popover:oklch(.205 0 0);--fg:oklch(.985 0 0);--muted:oklch(.708 0 0);
@@ -38,18 +34,10 @@ input::placeholder{color:var(--muted)}
 #win{padding:5px 12px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;
 text-overflow:ellipsis}
 #win{min-height:17px;transition:opacity .12s}#win.stale{opacity:.45}
-#card{transition:opacity .25s ease}#card.rest{opacity:.35}
 `;
 
-/** The box's script: the list, matching what's typed, the keys, and the chosen task's replay. */
-const BOX_JS = `let show=null,sel=0,shown=[],asked=0,restTimer=0,previewed=null,previewTimer=0,behind=false;
-/** After each key, the picker rests (mostly see-through) once you pause, if the replay passes
- *  behind it; otherwise it stays as it is. */
-function wake(){clearTimeout(restTimer);$("card").classList.remove("rest");
-if(show&&show.kind==="pick"&&behind)restTimer=setTimeout(()=>$("card").classList.add("rest"),500)}
-/** Is the replay (in the middle of the screen) behind the picker? */
-function passesBehind(){const c=$("card").getBoundingClientRect(),r=document.querySelector(".rpf").getBoundingClientRect();
-return r.height>0&&r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top}
+/** The box's script: the list, matching what's typed, the keys, and the chosen task's windows. */
+const BOX_JS = `let show=null,sel=0,shown=[],asked=0,previewed=null,previewTimer=0;
 const $=(id)=>document.getElementById(id);
 const naming=()=>show.kind==="name";
 const fuzzyScore=(${fuzzyScore.toString()});
@@ -67,13 +55,12 @@ return words.some((x)=>Math.min(edits(x.slice(0,w.length),w),edits(x,w))<=slips)
 const mins=(ms)=>ms<60000?Math.round(ms/1000)+"s":Math.round(ms/60000)+"m";
 /** Go back to the chosen task, or make the new one; naming, with none chosen, the name typed. */
 function choose(it){if(it&&it.create)box.create(it.create);else if(it)box.pick(it.id);else box.answer(naming()?$("in").value.trim()||null:null)}
-/** The chosen task's replay and windows: only when the choice changes, once typing pauses. */
+/** The chosen task's windows: only when the choice changes, once typing pauses. */
 function preview(){const it=shown[sel]&&!shown[sel].create?shown[sel]:null;if((it&&it.id)===previewed)return;previewed=it&&it.id;clearTimeout(previewTimer);
-rpStop();behind=false;wake();if(!it){$("win").textContent="";return}$("win").classList.add("stale");previewTimer=setTimeout(()=>load(it),120)}
+if(!it){$("win").textContent="";return}$("win").classList.add("stale");previewTimer=setTimeout(()=>load(it),120)}
 function load(it){const n=++asked;
 box.preview(it.spans).then((p)=>{if(n!==asked||!p)return;$("win").classList.remove("stale");
-$("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")
-||(p.near.length?"":"No shots of this one to replay");rpPlay(p.near,it.color);behind=passesBehind();wake()})}
+$("win").textContent=p.windows.map((w)=>(w.title&&w.title!==w.app?w.app+", "+w.title:w.app)+" "+mins(w.ms)).join(",  ")})}
 /** How well an item matches what's typed (0: not at all): its title, scored as the finder does
  *  (one called by a name a little ahead on a tie); else with its detail too, far behind; else its
  *  words with a slip or two, last of all. */
@@ -103,14 +90,14 @@ row.onmouseenter=()=>{if(sel!==i){sel=i;draw()}};list.append(row)});
 list.children[sel]?.scrollIntoView({block:"nearest"});preview()}
 /** ⌘⌫: the chosen task was a mistake; it goes. */
 function drop(){const it=shown[sel];if(!it||it.create)return;box.drop(it.id);show.items=show.items.filter((x)=>x!==it);draw()}
-window.box.onShow((s)=>{show=s;previewed=null;const name=naming();rpStop();$("win").textContent="";
+window.box.onShow((s)=>{show=s;previewed=null;const name=naming();$("win").textContent="";
 const say=$("say").children;say[0].textContent=name?"Task name":"Back to";
 say[1].textContent=name?"↵ to name it, ↑ to go back to one instead, Esc or the pedal again to leave it unnamed"
 :"↑↓ to choose, ↵ to go back (or start one by its name), ⇧↵ to start one by the name typed, ⌘⌫ to drop one, the pedal (or right ⌥) again to leave tasks, Esc to stay";
 $("in").value="";$("in").placeholder=name?"":"Type to narrow";
-retype();wake();$("in").focus()});
+retype();$("in").focus()});
 $("in").addEventListener("input",retype);
-addEventListener("keydown",(e)=>{if(!show)return;wake();const k=e.key;
+addEventListener("keydown",(e)=>{if(!show)return;const k=e.key;
 if(k==="Escape"){e.preventDefault();box.answer(null);return}
 if(k==="Enter"&&e.shiftKey){e.preventDefault();const q=$("in").value.trim();if(q){if(naming())box.answer(q);else box.create(q)}return}
 if(k==="Enter"){e.preventDefault();choose(shown[sel]);return}
@@ -126,8 +113,7 @@ addEventListener("mousedown",(e)=>{if(!$("card").contains(e.target))box.answer(n
  *  system's). */
 export const boxPage = (font: string): string => `<!doctype html><meta charset="utf-8"><style>
 ${font ? `@font-face{font-family:Inter;src:url(${font}) format("woff2");font-weight:100 900}` : ""}
-${BOX_CSS}${REPLAY_CSS}
-</style><div class="rpf"><img><img></div><div id="card"><div id="say"><b></b><span></span></div>
+${BOX_CSS}
+</style><div id="card"><div id="say"><b></b><span></span></div>
 <div id="list"></div><div id="win"></div><input id="in" autocomplete="off" spellcheck="false"></div><script>
-${REPLAY_JS}
 ${BOX_JS}</script>`;

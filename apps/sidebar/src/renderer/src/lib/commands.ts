@@ -114,7 +114,7 @@ async function togglePrivate(thread: Entry): Promise<void> {
   await act.setPrivate(thread.id, on);
   flash(
     on
-      ? "Private: out of sight from everywhere else, and no screenshots while you're in it ([[u]] to undo)"
+      ? "Private: out of sight from everywhere else, and no window history kept while you're in it ([[u]] to undo)"
       : "Not private any more",
   );
 }

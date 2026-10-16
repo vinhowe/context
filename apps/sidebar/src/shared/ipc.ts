@@ -61,30 +61,16 @@ export interface BoxItem {
   detail: string;
   /** A CSS color. */
   color: string;
-  /** When it was current: what its preview shows (its shots and windows then). */
+  /** When it was current: what its preview shows (its windows then). */
   spans: Span[];
   /** Called by a name (a thread's), not by a window or a time: ahead on a tie. */
   named?: boolean;
 }
 
-/** A shot of the part of the screen around the pointer, and where on the screen it was (points). */
-export interface NearShot {
-  src: string;
-  /** When it was taken (ms): the replay keeps its pace. */
-  at: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** A task's preview: the shots around the pointer (replayed where they were), oldest first; the
- *  last shot whole; and the windows most in front, longest first. */
+/** A task's preview: how long it counted, and the windows most in front, longest first. */
 export interface BoxPreview {
   /** How long the task counted (ms; the pedal box and away aside). */
   ms: number;
-  near: NearShot[];
-  last: string | null;
   windows: TopWindow[];
 }
 
@@ -172,8 +158,6 @@ export interface Commands {
   "write:open": [entry: Id];
   /** This writing window has saved: it may close now. */
   "write:closable": [];
-  /** A task's replay over the screen, its mark in Today's log hovered (null: stop). */
-  "task:replay": [spans: Span[] | null, color: string];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** Right ⌥ tapped once, heard by the page (the task picker, as main hears it from anywhere). */

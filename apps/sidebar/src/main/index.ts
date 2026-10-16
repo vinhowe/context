@@ -12,7 +12,6 @@ import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
 import { registerAttentionIpc, registerIpc, registerLinkIpc, registerServerIpc, registerTaskIpc } from "./ipc.js";
 import { WindowHistory } from "./attention.js";
-import { Screenshots, type Pointer } from "./shots.js";
 import { TaskBorder } from "./border.js";
 import { PedalBox } from "./box.js";
 import { Holds } from "./holds.js";
@@ -93,26 +92,13 @@ function bindSummon(sidebar: SidebarWindow, pick: () => void): void {
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
-/** Where the pointer is on the main display, for the screenshots' crops (shots.ts). */
-function pointerNow(): Pointer {
-  const d = screen.getPrimaryDisplay();
-  const p = screen.getCursorScreenPoint();
-  const { x, y, width, height } = d.bounds;
-  return { x: p.x - x, y: p.y - y, width, height };
-}
-
-/** What was in front during tasks, kept on this Mac: screenshots, and (with the native module)
- *  the window history. */
-function startAttention(data: string): { shots: Screenshots; history: WindowHistory | null; holds: Holds } {
-  const shots = new Screenshots(join(data, "attention", "screenshots"), pointerNow, () =>
-    powerMonitor.getSystemIdleTime(),
-  );
+/** What was in front during tasks, kept on this Mac (with the native module): the window history. */
+function startAttention(data: string): { history: WindowHistory | null; holds: Holds } {
   const front = native?.frontWindow.bind(native);
   const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
   history?.start();
   const holds = new Holds((on) => {
     history?.hold(on);
-    shots.hold(on);
   });
   const away = (on: boolean) => () => {
     holds.set("away", on);
@@ -121,7 +107,7 @@ function startAttention(data: string): { shots: Screenshots; history: WindowHist
   powerMonitor.on("suspend", away(true));
   powerMonitor.on("unlock-screen", away(false));
   powerMonitor.on("resume", away(false));
-  return { shots, history, holds };
+  return { history, holds };
 }
 
 const PEDAL_USE: Record<PedalAct, Feature> = {
@@ -151,30 +137,29 @@ function watchPedals(sidebar: SidebarWindow, data: string): (via: string) => voi
     away: () => sidebar.away(),
     ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
   });
-  const { shots, history, holds } = startAttention(data);
+  const { history, holds } = startAttention(data);
   const box = new PedalBox({
     preloadDir: join(here, "../preload"),
     display: sidebarDisplay,
     answer: (a) => {
       sidebar.push("box:answer", a);
     },
-    preview: async (spans) => {
+    preview: (spans) => {
       const front = history?.tops([spans])[0];
-      return { ...(await shots.around(spans)), windows: front?.windows ?? [], ms: front?.ms ?? 0 };
+      return Promise.resolve({ windows: front?.windows ?? [], ms: front?.ms ?? 0 });
     },
     held: (on) => {
       holds.set("box", on);
     },
     yieldKey: () => native?.yieldKey(),
   });
-  registerTaskIpc(border, box, shots);
+  registerTaskIpc(border, box);
   registerAttentionIpc(history, holds);
   sidebar.onLayout(border.relayout.bind(border));
   const presses = (via?: string) =>
     pedalPresses(
       () => box.kind(),
       ({ close, act }) => {
-        shots.press();
         usedMain(PEDAL_USE[act], via ?? (act === "new" || act === "unnamed" ? "F13" : "F16"));
         if (close) box.dismiss();
         if (act === "new") box.expect("name");

@@ -33,9 +33,9 @@ export class PedalBox {
       preloadDir: string;
       display: () => Display;
       answer: (a: BoxAnswer) => void;
-      /** A task's preview, for the picker: its shots and windows over its stretches. */
+      /** A task's preview, for the picker: its windows over its stretches. */
       preview: (spans: Span[]) => Promise<BoxPreview>;
-      /** The box opened (true) or closed: its moments don't count (no shots, no time). */
+      /** The box opened (true) or closed: its moments don't count (no window history, no time). */
       held: (on: boolean) => void;
       /** Give the keyboard back to the app you were in. */
       yieldKey: () => void;
@@ -128,7 +128,7 @@ export class PedalBox {
       webPreferences: { preload: join(this.o.preloadDir, "box.mjs"), sandbox: false, backgroundThrottling: false },
     });
     win.setAlwaysOnTop(true, "screen-saver");
-    win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
+    win.setContentProtection(true); // never in a screen capture, nor shared
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.on("blur", () => {
       if (!this.open) return;

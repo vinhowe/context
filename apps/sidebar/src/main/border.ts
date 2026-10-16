@@ -6,7 +6,7 @@
 // with no tasks at all. The page says what they are and what they're called (taskwords.ts there).
 import { join } from "node:path";
 import { BrowserWindow, ipcMain, type Display } from "electron";
-import type { NearShot, TaskStrip } from "$shared/ipc";
+import type { TaskStrip } from "$shared/ipc";
 import { BORDER_PAGE } from "./borderpage.js";
 
 /** How often to look whether the Dock is up, while the row shows. */
@@ -86,11 +86,6 @@ export class TaskBorder {
     }, DOCK_MS);
   }
 
-  /** A task's replay in the middle of the screen (its mark in Today's log hovered; none: stop). */
-  replay(near: NearShot[], color: string): void {
-    this.win?.webContents.send("border:replay", near, color);
-  }
-
   /** The display changed, or the sidebar was hidden, shown, docked or undocked: again. */
   relayout(): void {
     this.show(this.shown);
@@ -114,7 +109,7 @@ export class TaskBorder {
       webPreferences: { preload: join(this.o.preloadDir, "border.mjs"), sandbox: false, backgroundThrottling: false },
     });
     win.setIgnoreMouseEvents(true, { forward: true });
-    win.setContentProtection(true); // never in a screenshot (shots.ts), nor shared
+    win.setContentProtection(true); // never in a screen capture, nor shared
     win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(BORDER_PAGE)}`);

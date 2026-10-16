@@ -30,7 +30,6 @@ interface TestHooks {
     | "onBoxAnswer"
     | "openBox"
     | "inPrivate"
-    | "replayTask"
     | "showTask"
     | "onWritingOpen"
     | "onWritingClose"
@@ -167,9 +166,6 @@ function installTaskApi(): void {
     },
     inPrivate: (on) => {
       test.record("inPrivate", on);
-    },
-    replayTask: (spans, color) => {
-      test.record("replayTask", { spans, color });
     },
     showTask: (task) => {
       test.record("showTask", task);

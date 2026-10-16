@@ -142,8 +142,7 @@ The original brief asked for:
   no thread, the task left unnamed). **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
   from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`
   run, in one undo), and lists first what it's in, then where its tasks began, the likeliest
-  parents. The picker
-  rests mostly see-through a moment after each key when its replay is behind it. No timing
+  parents. No timing
   anywhere: whether a box is open (or on its way) is all a press needs.
 - **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
   out of tasks), `name` (the thread that names it; one named before that is an entry, not in No
@@ -152,13 +151,12 @@ The original brief asked for:
 - **In view while the sidebar is docked** (`main/border.ts`; hidden or undocked, they're put
   away with it, and windows get the room back): along the bottom, the last four tasks in bubbles, then the current one ("No task" with
   none): dark glass pills with each task's color as a dot, the current one filled and glowing.
-  Hovering a bubble replays the task in the middle of the screen (whichever display it was on),
-  framed in the task's color, each shot sliding in the way the pointer went, with its top windows
-  in a card above; clicking an
+  Hovering a bubble shows its top windows in a card above it; clicking an
   earlier one goes back to it, and right-clicking one names it. When a task stops being current,
   its card rises from its bubble for 4s: how long it counted, its top windows, and (unnamed) how
-  to name it. (No border around the screen any more: the user dropped it.) The replay fades from shot to shot at the shots' own
-  pace, six times as fast (`main/replay.ts`). While the Dock is up, the bubbles step aside,
+  to name it. (No border around the screen any more: the user dropped it. No screenshots either:
+  the user had the task screenshots and their replays removed on 2026-10-16, and what they'd kept
+  deleted.) While the Dock is up, the bubbles step aside,
   keeping their room (`main/dock.ts`). A task is called by its name,
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
@@ -188,19 +186,14 @@ The original brief asked for:
 - **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
   among what was written (under ten seconds left out; one task's stretches one after another are
   one line). Several together fold into one line, "12 tasks 14:12–16:21, desktop sidebar 36m,
-  …", opened with a click or zR. Hovering a task's line replays it.
+  …", opened with a click or zR.
 - **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
   stalling never holds up the keyboard. The pedal taps its key (it can't say when it's let go),
   so only presses count.
 - **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
   and window title every 2s, written when they change, a file a day, 90 days
-  (`main/attention.ts`); and screenshots (`main/shots.ts`), 14 days, two kinds on their own
-  clocks from the moment a task is current, and both at each press (before anything changes):
-  just the part of the screen around the pointer (where you were looking), cheap enough for
-  every quarter second at first, easing off to a minute apart; and the whole screen, shrunk, at
-  5s, 15s, 30s, 1m, 2m, 4m and 8m in, then every 10 minutes. Tasks are tied to them by time:
-  each task keeps its stretches as the current one. The picker replays the chosen task over the desktop
-  above it, its top windows on a line under the list.
+  (`main/attention.ts`). Tasks are tied to it by time: each task keeps its stretches as the
+  current one. The picker shows the chosen task's top windows on a line under the list.
 - **Room for the bubbles:** while docked, other windows stop 40px short of the bottom of the
   work area (`native/wm_enforce.m` pulls their bottom edge up, or lifts them).
 - **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
@@ -427,7 +420,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   threads' logs; the finder shows it only to its whole name typed, with nothing hinting it's
   there. An entry also filed somewhere public is private all the same: private wins.
 - **In it, everything shows**, with "private" in the header (no hidden state), and while you're
-  there nothing of the screen is kept: no task screenshots, no window history, time that doesn't
+  there nothing of the screen is kept: no window history, time that doesn't
   count, as with the pedal box open (`main/holds.ts`). The sidebar itself is never in any
   screenshot or screen share (content protection), private or not. The page marks itself
   (`<html data-private>`), and the tools that look at it refuse: `scripts/cdp.ts` takes no

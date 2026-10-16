@@ -1,6 +1,6 @@
 // Which hub this Mac syncs with: prod, the real log, or dev, the sandbox on neutron
 // (scripts/dev-hub.sh), where trying things out never touches the real one. Each has its own copy
-// of the log here (dev's in userData/dev, with its own usage counts, screenshots and window
+// of the log here (dev's in userData/dev, with its own usage counts and window
 // history): :dev and :prod start the sidebar again on the other, and nothing moves between them.
 // A test's data dir (SIDEBAR_DATA) is a place of its own, synced only with SIDEBAR_HUB.
 import { spawn } from "node:child_process";
