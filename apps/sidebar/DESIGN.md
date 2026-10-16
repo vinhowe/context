@@ -135,9 +135,9 @@ The original brief asked for:
   giving the keyboard up is an `unfocus` said as a `yield`, and the sidebar stays where it is); a
   start, a pedal, the
   box and a message to Claude (the gateway writes it as a task switch) are vouched for and last
-  until the next switch or going away. A visit has the clock alone while it lasts. Since the
-  task's thread is usually the one on screen, what you write goes there;
-  anywhere else (Today too) the task's thread is offered under the box. At Today an unnamed task's
+  until the next switch or going away. A visit has the clock alone while it lasts. What you write
+  goes where you are (the task's thread isn't offered: the sidebar doesn't follow the task, so it
+  would be under the box nearly everywhere). At Today an unnamed task's
   first entry names it by its first words and starts its thread (unless its chip's × sends it to
   no thread, the task left unnamed). **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
   from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`

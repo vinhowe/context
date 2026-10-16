@@ -58,7 +58,6 @@ export const AREAS = {
     "write.stance": "⌘1–5",
     "write.stance-clear": "⌘0, or the stance chip's ×",
     "write.find-thread": "⌘T",
-    "write.task-thread": "a click on the task's thread, offered under the entry box in another thread",
     "write.clear-threads": "⌘⇧T",
     "write.remove-thread": "a thread chip's ×",
     "write.unpin": "the pin chip's ×",

@@ -16,6 +16,8 @@ export type RootMark =
   | { key: string; happened: Happened };
 
 export interface Happened {
+  /** The day's row it is (one row, once: two may share a title, and a minute). */
+  id: string;
   title: string;
   /** Minutes into the day. */
   minute: number;

@@ -3,10 +3,10 @@
 // claim you make; nothing is added or dropped for you. Writing at a stance into a thread, the
 // stance preview shows what the other self said there. Each place (a thread, or no thread) has
 // a draft of its own: going to another thread puts this one aside, and coming back brings it
-// back (drafts.ts). Where the task's thread isn't the one on screen (another thread, or Today),
-// it's offered under the box (the sidebar doesn't follow the task: taskfollow.svelte.ts). With no
-// thread on screen, an unnamed task's first entry names it by its first words, and makes its
-// thread (taskthreads.ts).
+// back (drafts.ts). The task's thread isn't offered: the sidebar doesn't follow the task
+// (taskfollow.svelte.ts), so it would be under the box nearly everywhere. With no thread on
+// screen, an unnamed task's first entry names it by its first words, and makes its thread
+// (taskthreads.ts).
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import type { EditorView } from "@codemirror/view";
 import { parseTerm } from "$shared/when";
@@ -50,11 +50,6 @@ class Compose {
   });
   /** An unnamed task, no thread on screen: what's sent names it, by its first words. */
   naming = $derived(!view.current && !this.offTask && this.task?.thread === null);
-  /** Not on screen: the task's thread, offered (a click adds it). */
-  offer = $derived.by(() => {
-    const t = this.task?.thread;
-    return t && t !== view.current?.id && !this.extra.includes(t) ? t : null;
-  });
   chips = $derived.by(() => {
     track(store.rev);
     return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: this.extra.includes(id) }));

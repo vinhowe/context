@@ -139,11 +139,10 @@ S(
 );
 S("Into Groceries: only looking; the task is still Recipes'", toOutline, k("Space"), t("groceries"), k("Enter"));
 S(
-  "Using the sidebar, F16, Home: the task changes, the sidebar stays; Home offered under the box",
+  "Using the sidebar, F16, Home: the task changes, the sidebar stays",
   back,
   emit("box:answer", { kind: "pick", task: "home" }),
 );
-S("A click on it: also into Home", { click: 'button[title="Also into the task\'s thread"]' });
 S("Leaving it: the sidebar stays in Groceries, as you left it", away);
 
 S(

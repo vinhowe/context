@@ -10,16 +10,7 @@
   import { onListItem } from "./listindent";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
-  import {
-    addDest,
-    choicesOf,
-    compose,
-    openBox,
-    placeOf,
-    removeDest,
-    submitComposer,
-    switchBox,
-  } from "./compose.svelte";
+  import { choicesOf, compose, openBox, placeOf, removeDest, submitComposer, switchBox } from "./compose.svelte";
   import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
   import { stanceLine } from "./filter";
   import { setFilter } from "./filters.svelte";
@@ -40,7 +31,6 @@
   import StancePreview from "./StancePreview.svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import X from "@lucide/svelte/icons/x";
-  import Plus from "@lucide/svelte/icons/plus";
 
   let el: HTMLDivElement;
 
@@ -187,18 +177,6 @@
     {:else}
       {#if !compose.naming}<span class="italic">no thread</span>{/if}
     {/each}
-    {#if compose.offer && !ui.bare}
-      {@const offer = compose.offer}
-      <button
-        onmousedown={keepTyping}
-        class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm py-px pr-1 pl-0.5 text-muted-foreground/80 hover:bg-muted hover:text-foreground"
-        title="Also into the task's thread"
-        use:tally={"write.task-thread"}
-        onclick={() => addDest(offer)}
-        ><Plus class="size-3 shrink-0 opacity-70" /><span class="truncate">{titleOf(store.model.get(offer))}</span
-        ></button
-      >
-    {/if}
     {#if ui.composerFocused}
       <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
         ><Keys keys="#" class="h-3.5" />thread or stance</span

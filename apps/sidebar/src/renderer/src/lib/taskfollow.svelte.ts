@@ -1,7 +1,7 @@
 // The task and the sidebar move apart (the user's call, 2026-10-15): the sidebar moves only when
 // you move it, so it never jumps under you while you read or write, and looking at a thread never
-// changes the task (a pedal, the box, Claude's #name do). Where the task's thread isn't on screen,
-// it's offered under the box (compose.svelte.ts); a new task, or its name, offers it again.
+// changes the task (a pedal, the box, Claude's #name do). A new task, or its name, puts back the
+// naming chip an unnamed task's × took off (compose.svelte.ts).
 import { untrack } from "svelte";
 import { threadOf } from "$shared/taskthreads";
 import { compose } from "./compose.svelte";

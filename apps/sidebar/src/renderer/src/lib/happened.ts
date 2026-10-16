@@ -19,7 +19,7 @@ function minuteOf(l: Line, day: string): number | undefined {
 function happenedIn(t: DayInTime): Happened[] {
   return t.laid.order
     .filter((r) => r.done !== undefined && r.partOf === undefined)
-    .map((r) => ({ title: r.title, minute: r.done ?? 0, ...(r.app ? { app: r.app, length: r.length } : {}) }))
+    .map((r) => ({ id: r.id, title: r.title, minute: r.done ?? 0, ...(r.app ? { app: r.app, length: r.length } : {}) }))
     .sort((a, b) => a.minute - b.minute);
 }
 
@@ -30,7 +30,7 @@ export function withHappened(layout: RootLayout, rows: Line[], t: DayInTime): Ro
   const before = new Map(layout.before);
   const after: RootMark[] = [];
   for (const h of happenedIn(t)) {
-    const mark: RootMark = { key: `happened:${h.title}:${String(h.minute)}`, happened: h };
+    const mark: RootMark = { key: `happened:${h.id}`, happened: h };
     const at = times.findIndex((m) => m !== undefined && m > h.minute);
     const i = at >= 0 ? at : last + 1;
     if (i >= rows.length) after.push(mark);
