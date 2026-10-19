@@ -5,6 +5,9 @@
 // pane picks each pair and writes the sitting's choices as one fact
 // (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
 // a click (or return), quietly, at the side. Leaving the feed, or going through, ends the sitting.
+// Gone through once, the feed stays open in that tab on that site: a post looked at and come back
+// from, or anything else on the site, isn't another wait (kept in the tab's sessionStorage, so a
+// page loaded anew remembers).
 import { plainKey } from "./cover";
 import { icon, keys } from "./icons";
 import { isFeed } from "./pages";
@@ -13,6 +16,23 @@ import { isPieces, linked } from "./linked";
 import type { Piece } from "./pane/words";
 
 const WAIT_MS = 10_000;
+const THROUGH = "context:through";
+
+/** Gone through in this tab, on this site, already (the page may keep its storage from us). */
+const wentThrough = (): boolean => {
+  try {
+    return sessionStorage.getItem(THROUGH) === "1";
+  } catch {
+    return false;
+  }
+};
+const remember = (): void => {
+  try {
+    sessionStorage.setItem(THROUGH, "1");
+  } catch {
+    // (not kept: a page loaded anew asks again)
+  }
+};
 
 interface Shown {
   id: string;
@@ -140,8 +160,8 @@ class OffRamp {
   private readonly ui: ReturnType<typeof build>;
   private was = "";
   private open = false;
-  /** Gone through to the feed: no cover until the feed is left and come back to. */
-  private through = false;
+  /** Gone through to the feed: no cover again in this tab on this site. */
+  private through = wentThrough();
   private since = 0;
   private pair: Pair | null = null;
 
@@ -232,6 +252,7 @@ class OffRamp {
   private goThrough(): void {
     if (Date.now() - this.since < WAIT_MS) return;
     this.through = true;
+    remember();
     this.hide();
   }
 
@@ -240,7 +261,6 @@ class OffRamp {
     if (location.href !== this.was) {
       this.was = location.href;
       if (!isFeed(this.was)) {
-        this.through = false;
         this.hide();
       } else if (!this.open && !this.through) this.show();
     }
