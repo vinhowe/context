@@ -1,7 +1,8 @@
 // The threads gateway's HTTP side: the only thing of the threads system on the open internet
 // (Tailscale Funnel), so it does as little as a Claude Code hook needs and nothing else. With a
 // machine's token: find or make a thread and go there (POST /go), or be in one (POST /focus), and
-// say a session is waiting on you there, or not any more (POST /wait).
+// say a session is waiting on you there, or not any more (POST /wait); and, for a session with no
+// thread, the recent ones to choose from (POST /recent).
 // It never answers with anything written, only thread titles and ids. Without a token: the
 // hook's own files, to install it (they hold no secrets). When the hub can't be reached it says
 // so (502), and the hook keeps its focus to send later.
@@ -12,6 +13,7 @@ import { newId } from "../shared/ids";
 import { titleOf } from "../shared/model";
 import { answered, focusFacts, go } from "./go";
 import type { HubLog } from "./log";
+import { offered } from "./recent";
 import { readFocus, readGo, readSession, readWait, whenSaid } from "./requests";
 import { machineOf } from "./tokens";
 
@@ -20,6 +22,9 @@ const CLIENT_FILES = new Set([
   "install.sh",
   "hook.ts",
   "answer.ts",
+  "convo.ts",
+  "unthreaded.ts",
+  "choose.ts",
   "held.ts",
   "lineage.ts",
   "wait.ts",
@@ -82,6 +87,7 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     await log.send([...answered(log.model, readSession(body), at), ...facts], device, new Date(at).toISOString());
     return [200, { thread: t.id, title: titleOf(t), already: facts.length === 0 }];
   },
+  "/recent": ({ log }) => Promise.resolve([200, { threads: offered(log.model, Date.now()) }]),
   "/wait": async ({ log }, body, device) => {
     const ask = readWait(body);
     if (!ask) return [400, { error: 'expected { thread, session, for: "reply" | "answer" | null, at? }' }];

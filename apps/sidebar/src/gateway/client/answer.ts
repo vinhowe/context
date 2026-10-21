@@ -3,7 +3,8 @@
 // that, each message says you're in its thread (a switch to it, from device "claude-<machine>")
 // and answers Claude if it was waiting on you (wait.ts), through the threads gateway on neutron.
 // A thread is the conversation's, not only the session's: resumed (reopened, or carried on from
-// the phone) it has a new session id, and keeps its thread (convo.ts, unthreaded.ts). When the gateway
+// the phone) it has a new session id, and keeps its thread (convo.ts); with none, it may take
+// its folder's, or one chosen by number (unthreaded.ts). When the gateway
 // can't be reached, the focus is kept here, as of when it was, and sent with the next message
 // that gets through. Scripts (-p, the SDK) and what the app itself sends are left alone.
 import { join } from "node:path";
@@ -61,10 +62,10 @@ function wentTo(r: Record<string, unknown>): { held: Omit<Held, "at">; said: str
   return { held: { thread: r.thread, title: r.title }, said: `${made ? "A new thread" : "Now in"}: ${r.title}${also}` };
 }
 
-async function stayIn(c: Config, cv: Convo): Promise<Out> {
+async function stayIn(c: Config, cv: Convo, prompt: string): Promise<Out> {
   await flush(c);
   const held = heldFor(cv);
-  if (!held) return unthreaded(c, cv);
+  if (!held) return unthreaded(c, cv, prompt);
   const at = new Date().toISOString();
   const r = await call(c, "/focus", { thread: held.thread, at, session: cv.session });
   if (!r) keep({ ...held, at });
@@ -80,6 +81,7 @@ const convoOf = (input: Record<string, unknown>, session: string, env: NodeJS.Pr
   session,
   ids: [session, env.CLAUDE_CODE_HOST_SESSION_ID],
   transcript: input.transcript_path,
+  cwd: typeof input.cwd === "string" ? input.cwd : undefined,
 });
 
 export async function answer(input: unknown, env: NodeJS.ProcessEnv): Promise<Out> {
@@ -90,7 +92,7 @@ export async function answer(input: unknown, env: NodeJS.ProcessEnv): Promise<Ou
   const ask = readGo(input.prompt);
   const cv = convoOf(input, input.session_id, env);
   try {
-    return await (ask ? goTo(c, cv, ask) : stayIn(c, cv));
+    return await (ask ? goTo(c, cv, ask) : stayIn(c, cv, input.prompt));
   } catch (e) {
     return block(`Thread hook: ${e instanceof Error ? e.message : String(e)}`);
   }

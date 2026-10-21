@@ -1,4 +1,5 @@
 // A conversation as the thread hook is told of it, and what the hook answers Claude Code with.
+import { rememberFolder } from "./choose.ts";
 import { heldBy, hold, type Held } from "./held.ts";
 import { lineage } from "./lineage.ts";
 
@@ -13,11 +14,12 @@ export interface Out {
 }
 
 /** One conversation: its session id now, the desktop app's id for it (the same however often
- *  it's resumed, when the app started it), and its transcript. */
+ *  it's resumed, when the app started it), its transcript, and the folder it's in. */
 export interface Convo {
   session: string;
   ids: (string | undefined)[];
   transcript: unknown;
+  cwd: string | undefined;
 }
 
 export const block = (reason: string, quiet = false): Out => ({
@@ -36,7 +38,8 @@ export function heldFor(cv: Convo): Held | undefined {
   return undefined;
 }
 
-/** The conversation is in `held`'s thread. */
+/** The conversation is in `held`'s thread, and so is its folder, last. */
 export function settle(cv: Convo, held: Held): void {
   hold(cv.ids, held);
+  rememberFolder(cv.cwd, held);
 }

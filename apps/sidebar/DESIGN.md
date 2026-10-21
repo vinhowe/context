@@ -525,7 +525,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   same way points an installed hook at a new address, and `install.sh` again updates one, keeping
   its token. A thread is the conversation's, not the session's: resumed (reopened, or carried on
   from the phone) it has a new session id, and keeps its thread by the ids its transcript had
-  before, or by the last `#name` that went through there (found, never made).
+  before, or by the last `#name` that went through there (found, never made). With none, it takes
+  the thread last used in its folder (or the nearest around it, short of home); otherwise it's
+  held back with Recent's threads numbered, and a number sent alone chooses one.
 - **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
   log is started again, as the sandbox is on purpose (empty, or as a copy of prod): a device on
   dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never

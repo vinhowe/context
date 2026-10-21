@@ -160,3 +160,35 @@ describe("a conversation resumed, so with a new session id", () => {
     expect((await hubEvents()).length).toBe(before);
   });
 });
+
+describe("a conversation with no thread, without a name typed", () => {
+  const sayAt = (prompt: string, session: string, cwd: string) => answer({ session_id: session, prompt, cwd }, ENV);
+
+  it("takes the thread last used in its folder, or a folder around it", async () => {
+    await sayAt("#Groceries", "F1", "/w/proj");
+    expect(await sayAt("hello", "F2", "/w/proj/sub")).toEqual({
+      systemMessage: "In: Groceries (last used in this folder). #name to change.",
+    });
+  });
+
+  it("never takes home's for a folder inside it", async () => {
+    const { homedir } = await import("node:os");
+    await sayAt("#Garden", "F3", homedir());
+    expect((await sayAt("hello", "F4", join(homedir(), "elsewhere"))).decision).toBe("block");
+  });
+
+  it("held back, shows the recent threads numbered; a number alone chooses one", async () => {
+    const out = await sayAt("hello", "N1", "/w/none");
+    expect(out.reason).toContain("Send a number to choose one:\n1  ");
+    const lines = (out.reason ?? "").split("\n").filter((l) => /^\d+ {2}/.test(l));
+    const second = lines[1]?.replace(/^\d+ {2}/, "") ?? "";
+    expect(await sayAt("2", "N1", "/w/none")).toMatchObject({ reason: `Now in: ${second}. Nothing else was sent.` });
+    expect(await sayAt("and this", "N1", "/w/none")).toEqual({});
+    const next = await sayAt("hi", "N2", "/w/none"); // the folder's now
+    expect(next.systemMessage).toContain(second);
+  });
+
+  it("a number with no list shown is an ordinary message, held back", async () => {
+    expect((await sayAt("3", "N3", "/w/other")).reason).toContain("Send a number");
+  });
+});
