@@ -68,7 +68,7 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     const r = go(log.model, ask, at);
     if ("ambiguous" in r) return [200, r];
     await log.send([...answered(log.model, readSession(body), at), ...r.facts], device, new Date(at).toISOString());
-    return [200, { thread: r.thread, title: r.title, created: r.created }];
+    return [200, { thread: r.thread, title: r.title, created: r.created, others: r.others }];
   },
   "/focus": async ({ log }, body, device) => {
     const ask = readFocus(body);
