@@ -5,6 +5,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const here = (p: string) => resolve(import.meta.dirname, p);
@@ -14,6 +15,18 @@ const stamp: Plugin = {
   name: "build-stamp",
   generateBundle() {
     this.emitFile({ type: "asset", fileName: "build.txt", source: String(Date.now()) });
+  },
+};
+
+/** A file's bytes as base64 text, for `import x from "file?base64"` (the cards' fonts: the content
+ *  script has to carry them, as it can't fetch the extension's files from a page). */
+const base64: Plugin = {
+  name: "base64",
+  enforce: "pre",
+  async load(id) {
+    if (!id.endsWith("?base64")) return null;
+    const bytes = await readFile(id.slice(0, -"?base64".length));
+    return `export default ${JSON.stringify(bytes.toString("base64"))};`;
   },
 };
 
@@ -27,7 +40,7 @@ const ownScope: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [svelte(), tailwindcss(), stamp, ownScope],
+  plugins: [base64, svelte(), tailwindcss(), stamp, ownScope],
   resolve: {
     alias: {
       $shared: here("../../apps/sidebar/src/shared"),

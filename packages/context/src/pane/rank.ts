@@ -30,24 +30,29 @@ const shown = (e: Entry): { id: Id; words: ReturnType<typeof pieces>; url: strin
 /** The thread the Reading pane holds, if it's there. */
 const held = (): Entry | undefined => (place.id ? store.model.entries.get(place.id) : undefined);
 
-/** Reading, and everything in it at any depth (nothing private; each once). */
-function reading(): { list: Entry; among: Entry[] } | null {
+/** Reading, and everything in it at any depth (nothing private; each once), with the thread each
+ *  was found in (a card's collector line names it). */
+function reading(): { list: Entry; among: Entry[]; in: Map<Id, Entry> } | null {
   const m = store.model;
   const list = held();
   if (!list) return null;
   const hidden = m.privacy.scope(m);
   const among = new Set<Entry>();
+  const found = new Map<Id, Entry>();
   const seen = new Set<Id>();
   const walk = (t: Entry): void => {
     if (seen.has(t.id) || hidden.has(t.id)) return;
     seen.add(t.id);
     for (const e of m.members(t.id)) {
       if (isThread(e)) walk(e);
-      else if (!hidden.has(e.id)) among.add(e);
+      else if (!hidden.has(e.id) && !among.has(e)) {
+        among.add(e);
+        found.set(e.id, t);
+      }
     }
   };
   walk(list);
-  return { list, among: [...among] };
+  return { list, among: [...among], in: found };
 }
 
 /** This sitting's choices, not yet a fact. */
@@ -100,12 +105,13 @@ function lastOf(v: unknown): [Id, Id] | undefined {
   return typeof a === "string" && typeof b === "string" ? [a, b] : undefined;
 }
 
-/** An entry as a card: as shown, with its first link's preview (picture, site, icon), and the
- *  page's description only when the entry has no words of its own. */
-async function carded(e: Entry): Promise<ReturnType<typeof shown> & Preview> {
+/** An entry as a card: as shown, with its first link's preview (picture, site, icon), the page's
+ *  description only when the entry has no words of its own, and the list it's in. */
+async function carded(e: Entry, list: Entry | undefined): Promise<ReturnType<typeof shown> & Preview> {
   const s = shown(e);
   const { description, ...p } = s.url ? await previewOf(s.url) : {};
-  return { ...p, ...s, ...(description && !ownWords(e.text) ? { description } : {}) };
+  const from = list ? { from: titleOf(list) } : {};
+  return { ...p, ...s, ...from, ...(description && !ownWords(e.text) ? { description } : {}) };
 }
 
 /** The next pair, as the off-ramp shows it (null: too few to compare). */
@@ -116,7 +122,7 @@ async function pairAfter(last: [Id, Id] | undefined): Promise<unknown> {
   offered.push([pair[0].id, pair[1].id]);
   if (offered.length > OFFERED) offered.shift();
   void chrome.storage.session.set({ [OFFERED_KEY]: offered });
-  const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
+  const [a, b] = await Promise.all([carded(pair[0], r.in.get(pair[0].id)), carded(pair[1], r.in.get(pair[1].id))]);
   return { a, b };
 }
 
