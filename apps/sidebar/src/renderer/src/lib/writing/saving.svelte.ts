@@ -1,5 +1,5 @@
-// A writing window's text and the log (WritingApp.svelte): saved as an edit after a pause in
-// typing, when the window loses the keyboard, and as it closes, so closing loses nothing. A save
+// A writing tab's text and the log (WritingTab.svelte, one each): saved as an edit after a pause in
+// typing, when the window loses the keyboard, and as the tab closes, so closing loses nothing. A save
 // from somewhere else (another device, the sidebar) comes in as it is when nothing's unsaved here;
 // with unsaved typing, it says so and asks rather than overwrite either. Its own saves, coming
 // back from the log, are known as its own: they never move the cursor.
@@ -11,7 +11,7 @@ import { store } from "../store.svelte";
 /** Typing pauses this long (ms) before it's saved. */
 const PAUSE_MS = 1200;
 
-class Saving {
+export class Saving {
   /** The text as last saved from here, or taken from the log. */
   saved = $state("");
   /** Typed and not saved yet. */
@@ -94,8 +94,6 @@ class Saving {
     }
   }
 }
-
-export const saving = new Saving();
 
 const keyOf = (entry: string): string => `sidebar.writing.${entry}`;
 

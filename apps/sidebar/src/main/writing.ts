@@ -1,35 +1,71 @@
-// Writing windows: an entry in a window of its own, to write at length (the renderer's writing
-// page, lib/writing/). They're ordinary windows, as Obsidian's are: our own frame, in the Dock
-// while any is open (the app is otherwise an accessory, with no Dock icon), and they stay: a
-// restart brings back the ones that were open, where they were. ⌘W (or the window's close button)
-// closes one: the page saves first (and an entry it was opened empty for, still empty, goes). One
-// window per entry; opening it again brings it up. Each gets the log's events as the sidebar does;
-// the sidebar is told which entries are open, so their rows say so. Never in a screenshot.
-import { app, BrowserWindow, ipcMain, type Rectangle } from "electron";
+// The writing window: entries to write at length, each in a tab down its side, as Obsidian's
+// tabs are (the renderer's writing page, lib/writing/). One window, our own frame, in the Dock
+// while it's up (the app is otherwise an accessory, with no Dock icon). `gw` (or :notes) opens an
+// entry in a tab of it, or brings that tab up. ⌃⇥ and ⌃⇧⇥ step through the tabs, ⌘1–⌘8 go to one
+// (⌘9 the last), ⌘W closes one (the page saves it first, and an entry it was opened empty for,
+// still empty, goes), ⌘⇧T opens the last closed again. Closing the window puts it away with its
+// tabs; they're there when it comes back, after a restart too, where it was. The sidebar is told
+// which entries are open, so their rows say so. Never in a screenshot.
+import { app, BrowserWindow, ipcMain, type Input, type Rectangle } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Pushes } from "$shared/ipc";
+import type { Pushes, WriteTabTo } from "$shared/ipc";
 import { writeAtomic } from "./files.js";
+import { usedMain } from "./usage.js";
 
-const WIDTH = 680;
+const WIDTH = 900;
 const HEIGHT = 780;
 /** Moves and resizes are kept after this pause (ms). */
 const KEEP_MS = 500;
 
-/** An open window, as kept for next time. */
+/** The window as kept for next time: its tabs, the one in front, where it was, and if it was up. */
 interface Kept {
-  entry: string;
+  tabs: string[];
+  active: string | null;
   bounds?: Rectangle;
+  shown: boolean;
 }
 
-function isKept(v: unknown): v is Kept {
-  return typeof v === "object" && v !== null && typeof (v as Kept).entry === "string";
+/** A window kept from before tabs: its entry, and where it was. */
+const isWindowKept = (k: unknown): k is { entry: string; bounds?: Rectangle } =>
+  typeof k === "object" && k !== null && typeof (k as { entry?: unknown }).entry === "string";
+
+/** What was kept: this, or (from before tabs) a list of windows, each its entry, as tabs. */
+function keptOf(v: unknown): Kept | null {
+  if (Array.isArray(v)) {
+    const was = v.filter(isWindowKept);
+    return { tabs: was.map((k) => k.entry), active: was[0]?.entry ?? null, bounds: was[0]?.bounds, shown: true };
+  }
+  if (typeof v !== "object" || v === null || !Array.isArray((v as Kept).tabs)) return null;
+  const k = v as Kept;
+  return { ...k, tabs: k.tabs.filter((t) => typeof t === "string") };
+}
+
+type TabKey = WriteTabTo | "close" | "reopen";
+
+/** ⌘ with a key: ⌘W, ⌘⇧T, ⌘1–⌘9. */
+function commandKey(input: Input): TabKey | null {
+  const key = input.key.toLowerCase();
+  if (key === "w" && !input.shift) return "close";
+  if (key === "t" && input.shift) return "reopen";
+  const n = /^Digit([1-9])$/.exec(input.code)?.[1];
+  return n ? { index: n === "9" ? -1 : Number(n) - 1 } : null;
+}
+
+/** A key the window takes for its tabs, before the page sees it. */
+function tabKey(input: Input): TabKey | null {
+  if (input.type !== "keyDown") return null;
+  if (input.control && input.key === "Tab") return { step: input.shift ? -1 : 1 };
+  return input.meta && !input.control && !input.alt ? commandKey(input) : null;
 }
 
 export class WritingWindows {
-  private readonly open = new Map<string, BrowserWindow>();
-  /** Windows the page has saved and said may close. */
-  private readonly closable = new Set<BrowserWindow>();
+  private win: BrowserWindow | null = null;
+  private tabs: string[] = [];
+  private active: string | null = null;
+  /** Tabs closed, the latest last (⌘⇧T opens them again). */
+  private readonly closed: string[] = [];
+  private bounds: Rectangle | undefined;
   private quitting = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly file: string;
@@ -39,7 +75,7 @@ export class WritingWindows {
       preload: string;
       page: { url: string } | { file: string };
       dir: string;
-      /** Which entries are open in a window now (for the sidebar). */
+      /** Which entries are open in a tab now (for the sidebar). */
       changed: (entries: string[]) => void;
     },
   ) {
@@ -50,113 +86,158 @@ export class WritingWindows {
     ipcMain.on("write:open", (_e, entry: unknown) => {
       if (typeof entry === "string" && entry) this.show(entry);
     });
-    // The page saved: now it may close.
-    ipcMain.on("write:closable", (e) => {
-      const win = BrowserWindow.fromWebContents(e.sender);
-      if (!win) return;
-      this.closable.add(win);
-      win.close();
+    ipcMain.on("write:tab", (_e, to: unknown) => {
+      this.go(to as WriteTabTo);
+    });
+    // The page saved a tab being closed: now it goes.
+    ipcMain.on("write:tab-closed", (_e, entry: unknown) => {
+      if (typeof entry === "string") this.drop(entry);
     });
   }
 
-  /** The windows that were open last time, where they were. */
+  /** The window as it was last time: its tabs, and up if it was. */
   restore(): void {
-    let kept: unknown;
+    let kept: Kept | null;
     try {
-      kept = JSON.parse(readFileSync(this.file, "utf8"));
+      kept = keptOf(JSON.parse(readFileSync(this.file, "utf8")));
     } catch {
       return;
     }
-    if (Array.isArray(kept)) for (const k of kept.filter(isKept)) this.show(k.entry, k.bounds, false);
-  }
-
-  /** The entry's window, made if it isn't open, and brought to the front (`focus`). */
-  show(entry: string, bounds?: Rectangle, focus = true): void {
-    const had = this.open.get(entry);
-    if (had && !had.isDestroyed()) {
-      had.show();
-      had.focus();
-      return;
-    }
-    const win = this.make(bounds);
-    win.once("ready-to-show", () => {
-      if (focus) win.show();
-      else win.showInactive();
-    });
-    this.watch(win, entry);
-    const hash = `write=${encodeURIComponent(entry)}`;
-    if ("url" in this.o.page) void win.loadURL(`${this.o.page.url}#${hash}`);
-    else void win.loadFile(this.o.page.file, { hash });
-    this.open.set(entry, win);
+    if (!kept?.tabs.length) return;
+    this.tabs = kept.tabs;
+    this.active = kept.active && this.tabs.includes(kept.active) ? kept.active : (this.tabs[0] ?? null);
+    this.bounds = kept.bounds;
+    const win = this.window();
+    if (kept.shown) win.once("ready-to-show", () => win.showInactive());
     this.opened();
   }
 
-  private make(bounds?: Rectangle): BrowserWindow {
+  /** The entry in a tab (made if it isn't open), in front, the window up and with the keyboard. */
+  show(entry: string): void {
+    if (!this.tabs.includes(entry)) this.tabs.push(entry);
+    this.active = entry;
+    const win = this.window();
+    if (win.webContents.isLoading()) win.once("ready-to-show", () => this.raise(win));
+    else this.raise(win);
+    this.opened();
+  }
+
+  private raise(win: BrowserWindow): void {
+    win.show();
+    win.focus();
+  }
+
+  /** Another tab in front: by entry, a step along, or by place (-1: the last). */
+  private go(to: WriteTabTo): void {
+    const at = this.active ? this.tabs.indexOf(this.active) : -1;
+    const n = this.tabs.length;
+    if (!n) return;
+    if ("entry" in to && this.tabs.includes(to.entry)) this.active = to.entry;
+    else if ("step" in to) this.active = this.tabs[(at + to.step + n) % n] ?? this.active;
+    else if ("index" in to) this.active = this.tabs.at(to.index) ?? this.active;
+    this.opened();
+  }
+
+  /** A tab closed: the one after it in front (or before, at the end); the last, the window away. */
+  private drop(entry: string): void {
+    const at = this.tabs.indexOf(entry);
+    if (at < 0) return;
+    this.tabs.splice(at, 1);
+    this.closed.push(entry);
+    if (this.active === entry) this.active = this.tabs[Math.min(at, this.tabs.length - 1)] ?? null;
+    if (!this.tabs.length) this.win?.hide();
+    this.opened();
+  }
+
+  private window(): BrowserWindow {
+    if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      ...(bounds ?? { width: WIDTH, height: HEIGHT }),
-      minWidth: 360,
+      ...(this.bounds ?? { width: WIDTH, height: HEIGHT }),
+      minWidth: 480,
       minHeight: 240,
       title: "Writing",
       show: false,
-      // Our own frame, as Obsidian has: no title bar, the window's buttons inset in the page's
-      // header (which is where it's dragged from).
+      // Our own frame, as Obsidian has: no title bar, the window's buttons inset over the tabs.
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 12, y: 13 },
       webPreferences: { preload: this.o.preload, sandbox: false },
     });
-    win.setContentProtection(true); // never in a screenshot, nor shared
+    win.setContentProtection(true); // never in a screen capture, nor shared
     // Links open in the browser, not here.
     win.webContents.on("will-navigate", (e) => {
       e.preventDefault();
     });
+    this.watch(win);
+    if ("url" in this.o.page) void win.loadURL(`${this.o.page.url}#write`);
+    else void win.loadFile(this.o.page.file, { hash: "write" });
+    win.webContents.on("did-finish-load", () => {
+      this.tell();
+    });
+    this.win = win;
     return win;
   }
 
-  private watch(win: BrowserWindow, entry: string): void {
-    // ⌘W or the close button: the page saves first, then says it may close (write:closable). As
-    // the app quits, it just goes (and comes back next time).
-    win.on("close", (e) => {
-      if (this.quitting || this.closable.has(win)) return;
+  private watch(win: BrowserWindow): void {
+    win.webContents.on("before-input-event", (e, input) => {
+      const key = tabKey(input);
+      if (!key) return;
       e.preventDefault();
-      win.webContents.send("write:close", null);
+      if (key === "close") {
+        if (this.active) win.webContents.send("write:close-tab", this.active);
+      } else if (key === "reopen") {
+        usedMain("write.tab-reopen", "⌘⇧T");
+        const back = this.closed.pop();
+        if (back) this.show(back);
+      } else {
+        usedMain("write.tab", "step" in key ? "⌃⇥" : "⌘1–9");
+        this.go(key);
+      }
     });
-    win.on("closed", () => {
-      this.closable.delete(win);
-      if (this.open.get(entry) === win) this.open.delete(entry);
-      if (!this.quitting) this.opened();
+    // The close button (or the menu's): put away, tabs and all. As the app quits, it just goes.
+    win.on("close", (e) => {
+      if (this.quitting) return;
+      e.preventDefault();
+      win.hide();
     });
-    win.on("moved", () => {
-      this.keepSoon();
-    });
-    win.on("resized", () => {
-      this.keepSoon();
-    });
+    win.on("show", () => this.dock());
+    win.on("hide", () => this.dock());
+    win.on("moved", () => this.keepSoon());
+    win.on("resized", () => this.keepSoon());
   }
 
-  /** The set of open windows changed: the Dock, the sidebar, and next time's list. */
+  /** The tabs changed: the page, the sidebar, and next time's. */
   private opened(): void {
-    if (process.platform === "darwin") app.setActivationPolicy(this.open.size ? "regular" : "accessory");
-    this.o.changed([...this.open.keys()]);
+    this.tell();
+    this.o.changed([...this.tabs]);
+    this.keepSoon();
+  }
+
+  private tell(): void {
+    this.win?.webContents.send("write:tabs", { tabs: [...this.tabs], active: this.active });
+  }
+
+  /** In the Dock while the window's up. */
+  private dock(): void {
+    if (process.platform === "darwin") app.setActivationPolicy(this.win?.isVisible() ? "regular" : "accessory");
     this.keepSoon();
   }
 
   private keepSoon(): void {
     clearTimeout(this.keepTimer);
     this.keepTimer = setTimeout(() => {
-      const kept: Kept[] = [...this.open].map(([entry, w]) => ({
-        entry,
-        ...(w.isDestroyed() ? {} : { bounds: w.getBounds() }),
-      }));
+      const win = this.win && !this.win.isDestroyed() ? this.win : null;
+      if (win) this.bounds = win.getBounds();
+      const kept: Kept = { tabs: this.tabs, active: this.active, shown: win?.isVisible() ?? false };
       try {
-        writeAtomic(this.file, JSON.stringify(kept));
+        writeAtomic(this.file, JSON.stringify(this.bounds ? { ...kept, bounds: this.bounds } : kept));
       } catch (e) {
-        console.warn("[writing] couldn't keep the open windows", e);
+        console.warn("[writing] couldn't keep the writing window", e);
       }
     }, KEEP_MS);
   }
 
-  /** What every window hears (the log's events, as the sidebar does). */
+  /** What the page hears (the log's events, as the sidebar does). */
   push<K extends keyof Pushes>(channel: K, payload: Pushes[K]): void {
-    for (const w of this.open.values()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 }

@@ -577,16 +577,21 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   no thread) has a draft of its own: going to another thread puts the box's draft aside and
   shows that thread's, and coming back brings it back, so moving around never carries words, a
   stance or a pin into the wrong place.
-- **Writing at length has a window of its own** (`main/writing.ts`, `lib/writing/`): `gw` on an
-  entry, or ⌘⇧↵ in the entry box (what's there becomes an entry first). The same editor, in
-  larger type, with the entry's threads and stance above it; it saves as you pause, when it loses
-  the keyboard and as it closes, so closing loses nothing. One window per entry; while it's open
-  the entry's row says "writing" and isn't edited in place, so two editors never fight. A save
-  from elsewhere comes in when nothing's unsaved there, and otherwise it asks (take that, or keep
-  mine). Never in a screenshot, as the sidebar isn't. They're ordinary windows, as Obsidian's
-  are: our own frame (the window's buttons inset in the header, dragged from there), in the Dock
-  while any is open, and lasting: a restart brings back the ones that were open, where they were,
-  with anything typed and not yet saved. ⌘W closes one, saving first.
+- **Writing at length has a window of its own, with tabs down its side** (`main/writing.ts`,
+  `lib/writing/`; one window with side tabs, as the user asked on 2026-10-21, in place of a window
+  per entry, which piled up and got lost): `gw` on an entry, or ⌘⇧↵ in the entry box (what's
+  there becomes an entry first), opens it in a tab, or brings its tab up. Each tab says what it's
+  called, the threads it's in, and a dot while it has typing not saved yet. ⌃⇥ and ⌃⇧⇥ (or vim's
+  `gt`, `gT`) step through them, ⌘1–⌘8 go to one and ⌘9 to the last, ⌘W or a tab's × closes one
+  (saving first), ⌘⇧T opens the last closed again. The same editor, in larger type, with the
+  entry's threads and stance above it; every tab keeps its own cursor and undo, and saves as you
+  pause, when the window loses the keyboard and as it closes, so closing loses nothing. While an
+  entry's open in a tab its row says "writing" and isn't edited in place, so two editors never
+  fight. A save from elsewhere comes in when nothing's unsaved there, and otherwise it asks (take
+  that, or keep mine). Never in a screenshot, as the sidebar isn't. An ordinary window, as
+  Obsidian's is: our own frame (the window's buttons over the tabs), in the Dock while it's up;
+  closing it puts it away with its tabs, and they're there when it comes back, after a restart
+  too, where it was, with anything typed and not yet saved.
 - **Moving between threads works like switching apps:**
   - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
     this device, since nothing is recorded);

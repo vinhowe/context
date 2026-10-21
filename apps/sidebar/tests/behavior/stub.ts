@@ -32,8 +32,10 @@ interface TestHooks {
     | "inPrivate"
     | "showTask"
     | "onWritingOpen"
-    | "onWritingClose"
-    | "writingClosable"
+    | "onWritingTabs"
+    | "onWritingCloseTab"
+    | "writingTab"
+    | "writingTabClosed"
     | "openWriting"
   >;
 }
@@ -170,11 +172,15 @@ function installTaskApi(): void {
     showTask: (task) => {
       test.record("showTask", task);
     },
-    // Writing windows (main/writing.ts): none really open here.
+    // The writing window (main/writing.ts): not really open here.
     onWritingOpen: test.on("write:open"),
-    onWritingClose: test.on("write:close"),
-    writingClosable: () => {
-      test.record("writingClosable", null);
+    onWritingTabs: test.on("write:tabs"),
+    onWritingCloseTab: test.on("write:close-tab"),
+    writingTab: (to) => {
+      test.record("writingTab", to);
+    },
+    writingTabClosed: (entry) => {
+      test.record("writingTabClosed", entry);
     },
     openWriting: (entry) => {
       test.record("openWriting", entry);

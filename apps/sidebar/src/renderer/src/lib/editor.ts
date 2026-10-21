@@ -25,6 +25,8 @@ export interface EditorHooks {
   pin?: (term: string) => void;
   /** gd on a reference's chip: its entry. */
   ref?: (entry: string) => void;
+  /** gt or gT (vim's next and previous tab), where there are tabs: the writing window's. */
+  tab?: (step: 1 | -1) => void;
   /** Text or cursor moved (for inline pickers that watch what's before the cursor). */
   cursor?: (view: EditorView) => void;
   /** The text changed (drafts.ts keeps it, so nothing typed is lost). */
@@ -66,6 +68,13 @@ function defineEx(): void {
     if (entry) hooksOf(cm)?.ref?.(entry);
   });
   Vim.mapCommand("gd", "action", "followRef", {}, { context: "normal" });
+  for (const [keys, step] of [
+    ["gt", 1],
+    ["gT", -1],
+  ] as const) {
+    Vim.defineAction(`tab${keys}`, (cm: object) => hooksOf(cm)?.tab?.(step));
+    Vim.mapCommand(keys, "action", `tab${keys}`, {}, { context: "normal" });
+  }
   Vim.defineEx("quit", "q", (cm: object, params: { argString?: string }) => {
     const h = hooksOf(cm);
     if (params.argString?.trim().startsWith("!")) (h?.discard ?? h?.leave)?.();

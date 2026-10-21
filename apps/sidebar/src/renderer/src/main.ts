@@ -43,8 +43,5 @@ watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-// A writing window (main/writing.ts) is the same page at #write=<entry>.
-const writing = /^#write=(.+)$/.exec(location.hash)?.[1];
-export default writing
-  ? mount(WritingApp, { target, props: { entry: decodeURIComponent(writing) } })
-  : mount(App, { target });
+// The writing window (main/writing.ts) is the same page at #write.
+export default location.hash === "#write" ? mount(WritingApp, { target }) : mount(App, { target });

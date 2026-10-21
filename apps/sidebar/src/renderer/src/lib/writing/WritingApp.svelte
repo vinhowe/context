@@ -1,128 +1,116 @@
 <script lang="ts">
-  // A writing window: one entry, at length, in its own window (main/writing.ts). The same editor
-  // as the sidebar's (live preview, vim, :plain), in larger type, with the entry's threads and
-  // stance above it. It saves as you pause, when it loses the keyboard, and as it closes
-  // (saving.svelte.ts); :w saves now, :q closes. An entry it was opened empty for (from the entry
-  // box) and still is when it closes goes.
-  import { onMount, untrack } from "svelte";
-  import { stanceOf, titleOf } from "$shared/model";
-  import * as act from "../actions";
-  import { createEditor } from "../editor";
-  import { STANCE_TONE } from "../stance";
+  // The writing window (main/writing.ts): its tabs down the left, as Obsidian's are, each an entry
+  // (WritingTab.svelte): what it's called, the threads it's in, and a dot while it has typing not
+  // saved yet. A click brings one to the front, its × closes it; the keys are main's (⌃⇥, ⌘1–9,
+  // ⌘W, ⌘⇧T) and vim's (gt, gT). The window's buttons sit over the top of the tabs.
+  import { onMount } from "svelte";
+  import type { WriteTabs } from "$shared/ipc";
+  import { titleOf } from "$shared/model";
   import { store } from "../store.svelte";
   import { track } from "../track";
-  import { isEmpty, saving } from "./saving.svelte";
+  import { used } from "../usage";
+  import WritingTab from "./WritingTab.svelte";
+  import X from "@lucide/svelte/icons/x";
 
-  const { entry }: { entry: string } = $props();
+  let shown = $state<WriteTabs>({ tabs: [], active: null });
+  /** Which tabs have typing not saved yet. */
+  let dirty = $state<Record<string, boolean>>({});
+  /** How each tab closes (it saves first; not state: nothing's drawn from it). */
+  const closers: Record<string, () => Promise<void>> = {};
 
-  let el: HTMLDivElement;
-  const current = $derived.by(() => {
+  const rows = $derived.by(() => {
     track(store.rev);
-    return store.model.get(entry);
+    return shown.tabs.map((id) => {
+      const e = store.model.get(id);
+      const threads = e ? [...e.filings.keys()].map((t) => titleOf(store.model.get(t))) : [];
+      const title = e ? titleOf(e) : "";
+      return { id, title: title === "" ? "Untitled" : title, threads };
+    });
   });
-  const threads = $derived.by(() => {
-    track(store.rev);
-    const e = current;
-    return e ? [...e.filings.keys()].map((t) => titleOf(store.model.get(t))) : [];
-  });
-  const stance = $derived(current ? stanceOf(current) : undefined);
 
   $effect(() => {
-    document.title = current ? titleOf(current) || "Writing" : "Writing";
-  });
-  // Saved elsewhere (another device, the sidebar): come in, or ask. Only a new fact asks (not
-  // this window's own saving, which would take the log's older text for a change).
-  $effect(() => {
-    track(store.rev);
-    const t = store.model.get(entry)?.text;
-    if (t !== undefined)
-      untrack(() => {
-        saving.heard(t);
-      });
+    document.title = rows.find((r) => r.id === shown.active)?.title ?? "Writing";
   });
 
-  /** Closing (⌘W, the close button, :q): save, drop an entry still empty, then go. */
-  async function close(): Promise<void> {
-    await saving.save();
-    if (isEmpty(entry)) await act.deleteEntry(entry, "empty draft");
-    window.sidebar.writingClosable();
+  /** ⌘W from main, or a tab's ×: that tab saves and goes. */
+  function close(id: string, via: string): void {
+    used("write.tab-close", via);
+    void closers[id]?.();
   }
 
   onMount(() => {
-    void store.init().then(() => {
-      const saved = store.model.get(entry)?.text ?? "";
-      // What was typed here and not saved yet when the app last quit (saving.svelte.ts).
-      const text = saving.unsaved(entry) ?? saved;
-      const view = createEditor(el, {
-        doc: text,
-        placeholder: "Write…",
-        insert: "end",
-        hooks: {
-          submit: () => void saving.save(),
-          leave: () => undefined,
-          discard: () => void close(),
-          // ⌘↵: done, as in the entry box: saved, and the window closes (:w only saves).
-          keys: [
-            {
-              key: "Mod-Enter",
-              run: () => {
-                void close();
-                return true;
-              },
-            },
-          ],
-          change: (t) => saving.typed(t),
-        },
-      });
-      saving.start(view, entry, saved);
-      if (text !== saved) saving.typed(text);
-      view.focus();
+    void store.init();
+    window.sidebar.onWritingTabs((t) => {
+      shown = t;
+      dirty = Object.fromEntries(Object.entries(dirty).filter(([id]) => t.tabs.includes(id)));
     });
-    window.sidebar.onWritingClose(() => void close());
-    const save = () => void saving.save();
-    window.addEventListener("blur", save);
-    window.addEventListener("beforeunload", save);
-    return () => {
-      window.removeEventListener("blur", save);
-      window.removeEventListener("beforeunload", save);
-    };
+    window.sidebar.onWritingCloseTab((id) => {
+      close(id, "⌘W");
+    });
   });
 </script>
 
-<div class="flex h-screen flex-col bg-background text-foreground">
-  <!-- The window's frame: dragged from here, its buttons at the left (main/writing.ts). -->
-  <header
-    class="drag flex h-10 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border pr-4 pl-20 text-[0.6875rem] whitespace-nowrap text-muted-foreground"
-  >
-    <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
-    {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
-        class="shrink-0">in no thread</span
-      >{/each}
-    {#if stance}<span class="shrink-0 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
-    <span class="flex-1"></span>
-    <span class="shrink-0 tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
-  </header>
-  {#if saving.elsewhere !== null}
-    <div
-      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
-    >
-      <span class="min-w-0 flex-1 truncate">Changed elsewhere while you were typing here.</span>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>Take that</button>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>Keep mine</button>
+<div class="flex h-screen bg-background text-foreground">
+  <nav class="flex w-56 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground">
+    <!-- Room for the window's buttons, and dragged from. -->
+    <div class="drag h-10 shrink-0"></div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+      {#each rows as r (r.id)}
+        {@const front = r.id === shown.active}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div
+          role="tab"
+          tabindex="-1"
+          aria-selected={front}
+          class="group flex cursor-default items-start gap-1 rounded-md px-2 py-1 {front
+            ? 'bg-accent text-foreground'
+            : 'text-foreground/75 hover:bg-muted/60'}"
+          onclick={() => {
+            used("write.tab", "click");
+            window.sidebar.writingTab({ entry: r.id });
+          }}
+        >
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[0.8125rem] leading-5">{r.title}</div>
+            <div class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
+              {r.threads.length ? r.threads.join(", ") : "in no thread"}
+            </div>
+          </div>
+          {#if dirty[r.id]}<span
+              class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"
+              title="Not saved yet"
+            ></span>{/if}
+          <button
+            class="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
+            title="Close (⌘W)"
+            onclick={(e) => {
+              e.stopPropagation();
+              close(r.id, "click");
+            }}><X class="size-3" /></button
+          >
+        </div>
+      {/each}
     </div>
-  {/if}
-  <main class="writing min-h-0 flex-1 overflow-y-auto px-8 py-6">
-    <div bind:this={el} class="mx-auto max-w-[38rem]"></div>
-  </main>
+  </nav>
+  <div class="min-w-0 flex-1">
+    {#each shown.tabs as id (id)}
+      <WritingTab
+        entry={id}
+        active={id === shown.active}
+        ondirty={(d: boolean) => {
+          if (dirty[id] !== d) dirty = { ...dirty, [id]: d };
+        }}
+        onclose={(fn: () => Promise<void>) => {
+          closers[id] = fn;
+        }}
+      />
+    {/each}
+  </div>
 </div>
 
 <style>
   .drag {
     -webkit-app-region: drag;
     user-select: none;
-  }
-  /* Larger type for writing at length (the editor's own is the sidebar's 12px). */
-  .writing :global(.cm-editor) {
-    font-size: 15px;
   }
 </style>

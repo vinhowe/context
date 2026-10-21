@@ -154,10 +154,12 @@ export interface Commands {
   "task:shown": [strip: TaskStrip | null];
   /** You're in a private thread (or not any more): nothing of the screen is kept meanwhile. */
   "attention:private": [on: boolean];
-  /** An entry in a writing window of its own (main/writing.ts), made or brought up. */
+  /** An entry in a tab of the writing window (main/writing.ts), made or brought up. */
   "write:open": [entry: Id];
-  /** This writing window has saved: it may close now. */
-  "write:closable": [];
+  /** Another tab of the writing window in front. */
+  "write:tab": [to: WriteTabTo];
+  /** A tab of the writing window has saved and may go (main asked: write:close-tab). */
+  "write:tab-closed": [entry: Id];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
@@ -173,6 +175,15 @@ export interface Commands {
   "usage:record": [counts: Count[]];
 }
 
+/** The writing window's tabs (main/writing.ts). */
+export interface WriteTabs {
+  tabs: Id[];
+  active: Id | null;
+}
+
+/** Which tab to bring to the front: an entry's, one a step along, or one by place (-1: the last). */
+export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
+
 /** Main tells the renderer. */
 export interface Pushes {
   "store:events": Ev[];
@@ -183,10 +194,12 @@ export interface Pushes {
   /** ⇧Esc: the keyboard is about to go back to the previous app. */
   "win:yielding": null;
   "win:summon": SummonTarget;
-  /** The entries open in writing windows now (main/writing.ts): their rows say so. */
+  /** The entries open in the writing window's tabs now (main/writing.ts): their rows say so. */
   "write:open": Id[];
-  /** A writing window is closing (⌘W): save, then say it may (write:closable). */
-  "write:close": null;
+  /** The writing window's tabs, in order, and the one in front. */
+  "write:tabs": WriteTabs;
+  /** A tab of the writing window is closing (⌘W): save it, then say it may go (write:tab-closed). */
+  "write:close-tab": Id;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
   /** What came of the pedal box. */
