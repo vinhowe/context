@@ -1,9 +1,10 @@
 // The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
 // is covered with "this or that?" from the reading list, two entries side by side; left arrow or h
 // for the left, right arrow or l for the right, down or j when you can't say (nothing recorded). A
-// card is the entry's own words, its links links (linked.ts), with its first link's picture. Under it, the top so far, a page at a time ([ and ] turn it: toplist.ts). The panel's Reading
-// pane picks each pair and writes the sitting's choices as one fact
-// (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
+// card is the entry's own words, its links links (linked.ts), with its first link's picture, in a
+// bright colour of its own (the user: a basic dopamine boost). Under it, the top so far, a page at
+// a time ([ and ] turn it: toplist.ts). The panel's Reading pane picks each pair, a new one for
+// each tab, and writes the sitting's choices as one fact (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
 // a click (or return), quietly, at the side. Leaving the feed, or going through, ends the sitting.
 // Gone through once, the feed stays open in that tab on that site: a post looked at and come back
 // from, or anything else on the site, isn't another wait (kept in the tab's sessionStorage, so a
@@ -58,12 +59,16 @@ const pairOf = (v: unknown): Pair | null => (isRecord(v) && isShown(v.a) && isSh
 const CSS = `:host{all:initial}
 .ramp{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;
 gap:18px;padding:24px;background:#fff;color:#18181b;font:500 15px/1.4 -apple-system,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){.ramp{background:#000;color:#f4f4f5}.card{border-color:rgb(255 255 255/.18)}}
+@media (prefers-color-scheme:dark){.ramp{background:#000;color:#f4f4f5}}
 .ramp[hidden]{display:none}
 .ask{font-size:13px;opacity:.6}
 .cards{display:flex;gap:14px;max-width:820px;width:100%}
-.card{flex:1;display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid rgb(0 0 0/.15);border-radius:12px;cursor:pointer;text-align:left;background:transparent;color:inherit;font:inherit}
-.card:hover{border-color:currentColor}
+.card{flex:1;display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:2px solid hsl(var(--h) 85% 62%);border-radius:14px;
+cursor:pointer;text-align:left;color:#18181b;font:inherit;transition:transform .12s,box-shadow .12s;
+background:linear-gradient(135deg,hsl(var(--h) 95% 88%),hsl(calc(var(--h) + 40) 95% 82%))}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 28px hsl(var(--h) 85% 50%/.35)}
+@media (prefers-color-scheme:dark){.card{color:#fafafa;border-color:hsl(var(--h) 75% 55%);
+background:linear-gradient(135deg,hsl(var(--h) 70% 26%),hsl(calc(var(--h) + 40) 75% 19%))}}
 .words{font-size:15px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .words a{color:inherit;font-weight:650;text-decoration:none}.words a:hover{text-decoration:underline}
 .where,kbd{font-size:12px;opacity:.55}kbd{font:inherit}
@@ -115,11 +120,22 @@ function build(turn: (by: number) => void): {
   return { host, ramp, ask, cards, skip, go, top };
 }
 
+/** An entry's own colour, the same each time it comes (a hue, from its id). */
+function hueOf(id: string): number {
+  let h = 7;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
+  return h;
+}
+
+/** The second card's hue, a third of the way round from the first at least. */
+const apart = (a: number, b: number): number => (a + 120 + (b % 120)) % 360;
+
 /** One side of the choice, as a card: its picture, its words (the page's description under them
  *  when it has none of its own), where it's from with the site's icon, and its keys. */
-function card(s: Shown, key: HTMLElement, choose: () => void): HTMLElement {
+function card(s: Shown, hue: number, key: HTMLElement, choose: () => void): HTMLElement {
   const c = document.createElement("div");
   c.className = "card";
+  c.style.setProperty("--h", String(hue));
   if (dataUrl(s.image)) {
     const img = document.createElement("img");
     img.className = "pic";
@@ -224,10 +240,10 @@ class OffRamp {
     this.ui.cards.replaceChildren(
       ...(p
         ? [
-            card(p.a, keys("arrow-left", " or h"), () => {
+            card(p.a, hueOf(p.a.id), keys("arrow-left", " or h"), () => {
               this.choose("a");
             }),
-            card(p.b, keys("arrow-right", " or l"), () => {
+            card(p.b, apart(hueOf(p.a.id), hueOf(p.b.id)), keys("arrow-right", " or l"), () => {
               this.choose("b");
             }),
           ]
