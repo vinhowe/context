@@ -32,7 +32,6 @@ const api = {
 
   yieldFocus: () => tell("win:yield"),
   takeKeyboard: () => tell("win:take-keyboard"),
-  pickTask: () => tell("keys:pick"),
   onYielding: on("win:yielding"),
   onSummon: on("win:summon"),
   onWritingOpen: on("write:open"),

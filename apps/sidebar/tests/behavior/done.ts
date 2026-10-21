@@ -70,11 +70,8 @@ const pastePicture = js(`(() => {
 S("o, words, ⌘V of a picture: kept, and in it goes where the cursor is", k("o"), t("the shelf: "), pastePicture);
 S("⌘↵: sent; its row shows the picture among its words, named by them", k("Meta+Enter"));
 S(
-  "Esc; right ⌥ tapped with the sidebar's keyboard: the task picker asked for (main shows it)",
-  k("Escape", "AltRight"),
-);
-S(
-  "Into Recipes' notes (b, writing at their end), a list and ⇥: an item under it",
+  "Esc, into Recipes' notes (b, writing at their end), a list and ⇥: an item under it",
+  k("Escape"),
   k("Space"),
   t("recipes"),
   k("Enter"),
@@ -87,7 +84,7 @@ S(
   "Esc k: off the nested line, it's set in a level, as Obsidian sets one in",
   k("Escape", "k"),
   js(
-    `(() => { const l = [...document.querySelectorAll(".cm-line.cm-md-nest")]; if (!l.length) throw new Error("no nested line: " + JSON.stringify([...document.querySelectorAll(".cm-line")].map((x) => x.className + "|" + x.textContent))); })()`,
+    `(() => { const l = [...document.querySelectorAll(".cm-line.cm-md-nest")]; if (!l.length) throw new Error("no nested line"); })()`,
   ),
 );
 S("Esc: saved; the notes show the item nested under the other", k("Escape"));

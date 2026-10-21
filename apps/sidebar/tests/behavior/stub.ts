@@ -216,9 +216,6 @@ function installWindowApi(): void {
       test.record("server", server);
       return Promise.resolve("test" as const);
     },
-    pickTask: () => {
-      test.record("pickTask", null);
-    },
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },

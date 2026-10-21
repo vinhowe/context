@@ -160,8 +160,6 @@ export interface Commands {
   "write:closable": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
-  /** Right ⌥ tapped once, heard by the page (the task picker, as main hears it from anywhere). */
-  "keys:pick": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
   "win:dom-focus": [focused: boolean];
   /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */

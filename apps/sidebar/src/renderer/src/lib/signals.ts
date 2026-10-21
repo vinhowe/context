@@ -19,7 +19,6 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { switchTo, view } from "./view.svelte";
 import { warmUp } from "./warm";
-import { watchRightCommand } from "./rightcmd";
 import { onBoxAnswer, onPedal } from "./pedals";
 import { watchDrops } from "./drop";
 
@@ -135,7 +134,6 @@ export function connect(): () => void {
   const stopUsage = startUsage();
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
-  watchRightCommand(summonOutline);
   window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
   window.sidebar.onPedal(onPedal);
   window.sidebar.onBoxAnswer((a) => void onBoxAnswer(a));
