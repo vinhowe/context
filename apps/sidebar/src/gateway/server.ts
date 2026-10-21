@@ -16,7 +16,16 @@ import { readFocus, readGo, readSession, readWait, whenSaid } from "./requests";
 import { machineOf } from "./tokens";
 
 const MAX_BODY = 16 * 1024;
-const CLIENT_FILES = new Set(["install.sh", "hook.ts", "answer.ts", "wait.ts", "prompt.ts", "common.ts", "setup.ts"]);
+const CLIENT_FILES = new Set([
+  "install.sh",
+  "hook.ts",
+  "answer.ts",
+  "wait.ts",
+  "prompt.ts",
+  "common.ts",
+  "setup.ts",
+  "set-url.sh",
+]);
 
 export interface GatewayOptions {
   log: HubLog;

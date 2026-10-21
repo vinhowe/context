@@ -516,12 +516,13 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   own; on its own, nothing else is sent. Scripts (`claude -p`, the SDK) and what the app sends by
   itself (a background task's news) are left alone; `CLAUDE_THREAD=off` turns it off. It talks to
   the **threads gateway** on neutron (127.0.0.1:9432, `ops/threads-gateway.service`), the one part
-  of the system on the open internet (Tailscale Funnel), so it does only that: with a machine's
+  of the system on the open internet (Tailscale Funnel, on 10000), so it does only that: with a machine's
   token (`pnpm gateway token <machine>`, kept only as a hash; `revoke` takes it back) it finds or
   makes a thread and focuses it, and answers with titles and ids, never anything written. A leaked
   token shows thread names and can add focuses and threads; the hub itself stays on the tailnet,
   and the hook's machines never hold the log. Offline, a focus is kept with its time and sent
-  later. Installed with `curl -fsSL <gateway>/install.sh | sh` (Node 22.6+).
+  later. Installed with `curl -fsSL <gateway>/install.sh | sh` (Node 22.6+); `set-url.sh` the
+  same way points an installed hook at a new address.
 - **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
   log is started again, as the sandbox is on purpose (empty, or as a copy of prod): a device on
   dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never
