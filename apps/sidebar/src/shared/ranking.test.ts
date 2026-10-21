@@ -210,3 +210,23 @@ describe("pairs shown already, not answered", () => {
     expect(new Set(shown.flat()).size).toBe(6);
   });
 });
+
+describe("a random pick", () => {
+  it("is among the few that would teach most, and not always the same", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const m = new Model();
+    for (const f of list(...ids)) m.apply(f);
+    let seed = 3;
+    const rand = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const picks = new Set<string>();
+    for (let i = 0; i < 30; i++)
+      picks.add(
+        (nextPair(m, "L", { rand }) ?? [])
+          .map((e) => e.id)
+          .sort()
+          .join(""),
+      );
+    expect(picks.size).toBeGreaterThan(1);
+    expect(picks.size).toBeLessThanOrEqual(5);
+  });
+});

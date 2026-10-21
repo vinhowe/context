@@ -102,7 +102,13 @@ export interface Asking {
   /** Pairs shown already but not answered (Context: in another tab), not to be asked again while
    *  there are others; nor, while there are enough others, the entries of the latest two. */
   shown?: readonly (readonly [Id, Id])[] | undefined;
+  /** To pick at random among the few pairs that would teach most (Math.random's: a number in
+   *  [0, 1)); without it, always the one that teaches most. */
+  rand?: (() => number) | undefined;
 }
+
+/** How many of the pairs that would teach most a random pick is among. */
+const PICK = 5;
 
 /** What a thread's comparing is about: its entries still in it (or those it's `among`), not crossed
  *  off, not threads. */
@@ -162,18 +168,18 @@ type Ranked = { entry: Entry; score: Score }[];
 const teaches = (a: Score, b: Score): number => quality(a, b) * (a.sigma ** 2 + b.sigma ** 2);
 
 /** Of the pairs among `pool` (positions in `all`), the one that teaches most, not one `asked`. */
-function bestPair(all: Ranked, pool: number[], asked: Set<string>): [Entry, Entry] | undefined {
-  let best: [Entry, Entry] | undefined;
-  let most = -1;
+function bestPair(all: Ranked, pool: number[], asked: Set<string>, rand?: () => number): [Entry, Entry] | undefined {
+  const pairs: { t: number; pair: [Entry, Entry] }[] = [];
   for (const [n, i] of pool.entries())
     for (const j of pool.slice(n + 1)) {
       const a = all[i];
       const b = all[j];
-      if (!a || !b || asked.has(key(a.entry.id, b.entry.id))) continue;
-      const t = teaches(a.score, b.score);
-      if (t > most) [most, best] = [t, [a.entry, b.entry]];
+      if (a && b && !asked.has(key(a.entry.id, b.entry.id)))
+        pairs.push({ t: teaches(a.score, b.score), pair: [a.entry, b.entry] });
     }
-  return best;
+  pairs.sort((x, y) => y.t - x.t);
+  const at = rand ? Math.floor(rand() * Math.min(PICK, pairs.length)) : 0;
+  return pairs[at]?.pair;
 }
 
 /** What to ask next: of the pairs among those that could still be in the top few, the one whose
@@ -200,7 +206,7 @@ export function nextPair(m: Model, thread: Id, asking: Asking = {}): [Entry, Ent
     [every, new Set()],
   ];
   for (const [pool, not] of tries) {
-    const pair = bestPair(all, pool, not);
+    const pair = bestPair(all, pool, not, asking.rand);
     if (pair) return pair;
   }
   return undefined;

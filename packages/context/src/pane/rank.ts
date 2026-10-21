@@ -6,7 +6,8 @@
 // and the choices, gathered into one `compare` fact a sitting (docs/compare.md): written when it
 // ends (the feed left or let through, the panel closed) or every 25 choices, never one a choice;
 // until then, what's asked and the top count them. No pair is shown twice, in any of the window's
-// tabs, while there are others.
+// tabs, while there are others (kept for the browser's session), and at random among the few that
+// would teach most.
 import { isThread, titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked, type Asking } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
@@ -74,6 +75,14 @@ function pick(won: Id, lost: Id): void {
  *  a pair none has had, while there are others. */
 const offered: [Id, Id][] = [];
 const OFFERED = 300;
+/** Kept for the browser's session, so a panel opened again doesn't start over (and repeat itself). */
+const OFFERED_KEY = "offered";
+const isPair = (v: unknown): v is [Id, Id] =>
+  Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "string");
+void chrome.storage.session.get(OFFERED_KEY).then((got) => {
+  const v: unknown = got[OFFERED_KEY];
+  if (Array.isArray(v)) offered.unshift(...v.filter(isPair).slice(-OFFERED));
+});
 
 /** How the list is asked about now: everything in reading, this sitting's choices counted. */
 const asking = (r: { among: Entry[] }, last?: [Id, Id]): Asking => ({
@@ -81,6 +90,7 @@ const asking = (r: { among: Entry[] }, last?: [Id, Id]): Asking => ({
   going: sitting ?? undefined,
   last,
   shown: offered,
+  rand: Math.random,
 });
 
 /** The pair just asked, as the feed says it, if it does. */
@@ -105,6 +115,7 @@ async function pairAfter(last: [Id, Id] | undefined): Promise<unknown> {
   if (!pair) return null;
   offered.push([pair[0].id, pair[1].id]);
   if (offered.length > OFFERED) offered.shift();
+  void chrome.storage.session.set({ [OFFERED_KEY]: offered });
   const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
   return { a, b };
 }
