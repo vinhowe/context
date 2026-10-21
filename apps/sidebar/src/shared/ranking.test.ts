@@ -182,3 +182,31 @@ describe("a list of entries given, not just the thread's own", () => {
     expect(nextPair(m, "L", { among })?.map((e) => e.id)).toEqual(["b", "a"]);
   });
 });
+
+describe("pairs shown already, not answered", () => {
+  it("asks others while there are others, then those again", () => {
+    const m = new Model();
+    for (const f of list("a", "b", "c")) m.apply(f);
+    const shown: [string, string][] = [];
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = (nextPair(m, "L", { shown }) ?? []).map((e) => e.id);
+      if (a === undefined || b === undefined) break;
+      shown.push([a, b]);
+    }
+    expect(new Set(shown.map((p) => [...p].sort().join(""))).size).toBe(3);
+    expect(nextPair(m, "L", { shown })).toBeDefined();
+  });
+
+  it("keeps the latest two pairs' entries out of the next, while there are enough others", () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    const m = new Model();
+    for (const f of list(...ids)) m.apply(f);
+    const shown: [string, string][] = [];
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = (nextPair(m, "L", { shown }) ?? []).map((e) => e.id);
+      if (a === undefined || b === undefined) break;
+      shown.push([a, b]);
+    }
+    expect(new Set(shown.flat()).size).toBe(6);
+  });
+});

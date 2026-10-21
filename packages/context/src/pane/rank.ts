@@ -5,7 +5,8 @@
 // by the sidebar's shared rules (ranking.ts nextPair), a page of the list as it ranks now (ranked),
 // and the choices, gathered into one `compare` fact a sitting (docs/compare.md): written when it
 // ends (the feed left or let through, the panel closed) or every 25 choices, never one a choice;
-// until then, what's asked and the top count them.
+// until then, what's asked and the top count them. No pair is shown twice, in any of the window's
+// tabs, while there are others.
 import { isThread, titleOf, type Entry, type Id } from "$shared/model";
 import { nextPair, ranked, type Asking } from "$shared/ranking";
 import { store } from "$lib/store.svelte";
@@ -69,11 +70,17 @@ function pick(won: Id, lost: Id): void {
   if (s.picks.length / 2 >= EVERY) void write();
 }
 
+/** The pairs shown so far, in any of this window's tabs (the latest OFFERED): each tab opened gets
+ *  a pair none has had, while there are others. */
+const offered: [Id, Id][] = [];
+const OFFERED = 300;
+
 /** How the list is asked about now: everything in reading, this sitting's choices counted. */
 const asking = (r: { among: Entry[] }, last?: [Id, Id]): Asking => ({
   among: r.among,
   going: sitting ?? undefined,
   last,
+  shown: offered,
 });
 
 /** The pair just asked, as the feed says it, if it does. */
@@ -96,6 +103,8 @@ async function pairAfter(last: [Id, Id] | undefined): Promise<unknown> {
   const r = reading();
   const pair = r && nextPair(store.model, r.list.id, asking(r, last));
   if (!pair) return null;
+  offered.push([pair[0].id, pair[1].id]);
+  if (offered.length > OFFERED) offered.shift();
   const [a, b] = await Promise.all([carded(pair[0]), carded(pair[1])]);
   return { a, b };
 }

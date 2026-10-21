@@ -99,6 +99,9 @@ export interface Asking {
   going?: Sitting | undefined;
   among?: readonly Entry[] | undefined;
   last?: readonly [Id, Id] | undefined;
+  /** Pairs shown already but not answered (Context: in another tab), not to be asked again while
+   *  there are others; nor, while there are enough others, the entries of the latest two. */
+  shown?: readonly (readonly [Id, Id])[] | undefined;
 }
 
 /** What a thread's comparing is about: its entries still in it (or those it's `among`), not crossed
@@ -123,19 +126,26 @@ function quality(a: Score, b: Score): number {
   return Math.sqrt((2 * BETA * BETA) / c2) * Math.exp(-((a.mu - b.mu) ** 2) / (2 * c2));
 }
 
+/** How many of the latest pairs shown keep their entries out of the next, while there are others. */
+const RECENT = 2;
+
 const key = (a: Id, b: Id): string => (a < b ? `${a} ${b}` : `${b} ${a}`);
 
-/** The pairs not to ask again: the sitting's so far, and the one just asked. */
-function askedIn(going: Sitting | undefined, last: readonly [Id, Id] | undefined): Set<string> {
-  const out = new Set<string>();
-  const { items = [], picks = [] } = going ?? {};
+/** A sitting's choices, as pairs. */
+function pairsOf({ items, picks }: Sitting): [Id, Id][] {
+  const out: [Id, Id][] = [];
   for (let i = 0; i + 1 < picks.length; i += 2) {
     const a = items[picks[i] ?? -1];
     const b = items[picks[i + 1] ?? -1];
-    if (a !== undefined && b !== undefined) out.add(key(a, b));
+    if (a !== undefined && b !== undefined) out.push([a, b]);
   }
-  if (last) out.add(key(...last));
   return out;
+}
+
+/** The pairs not to ask again: the sitting's so far, those shown already, and the one just asked. */
+function askedIn({ going, last, shown = [] }: Asking): Set<string> {
+  const pairs = [...shown, ...(going ? pairsOf(going) : []), ...(last ? [last] : [])];
+  return new Set(pairs.map((p) => key(...p)));
 }
 
 /** Of those that could still be in the top few (their mean plus twice their spread reaching the
@@ -172,17 +182,26 @@ function bestPair(all: Ranked, pool: number[], asked: Set<string>): [Entry, Entr
  *  past the top few's, the rest of the list's; all asked, any but the last; with only one, it.
  *  None: fewer than two to compare. */
 export function nextPair(m: Model, thread: Id, asking: Asking = {}): [Entry, Entry] | undefined {
-  const { going, last } = asking;
+  const { last } = asking;
   const all = ranked(m, thread, asking);
   if (all.length < 2) return undefined;
   const could = couldTop(all);
   const every = all.map((_, i) => i);
-  const asked = askedIn(going, last);
-  const notLast = last ? new Set([key(...last)]) : new Set<string>();
-  return (
-    (could.length >= 2 ? bestPair(all, could, asked) : undefined) ??
-    bestPair(all, every, asked) ??
-    bestPair(all, every, notLast) ??
-    bestPair(all, every, new Set())
-  );
+  const asked = askedIn(asking);
+  const recent = new Set((asking.shown ?? []).slice(-RECENT).flat());
+  const fresh = (pool: number[]): number[] => pool.filter((i) => !recent.has(all[i]?.entry.id ?? ""));
+  const notLast = new Set(last ? [key(...last)] : []);
+  const tries: [number[], Set<string>][] = [
+    [fresh(could), asked],
+    [fresh(every), asked],
+    [could, asked],
+    [every, asked],
+    [every, notLast],
+    [every, new Set()],
+  ];
+  for (const [pool, not] of tries) {
+    const pair = bestPair(all, pool, not);
+    if (pair) return pair;
+  }
+  return undefined;
 }

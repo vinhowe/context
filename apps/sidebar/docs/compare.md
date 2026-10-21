@@ -20,7 +20,9 @@ score worked out from every choice, the best first; nothing has to be settled ab
   three's, the rest of the list's), until every pair has been. A new entry is unsure, so it's
   asked about early, until it's clear whether it's near the top. The sitting's choices so far count,
   though they aren't written yet (`nextPair`'s `going`): without them it asked the same two pairs
-  by turns until the sitting was written.
+  by turns until the sitting was written. Pairs shown but not answered (Context: in another tab, `shown`)
+  aren't asked again while there are others, nor the latest two pairs' entries while there are
+  enough others: each tab opened is a different choice.
 - **How fast:** answered consistently, the top three of 10 come right in about 18 choices, of 20 in
   about 47, of 40 in about 115 (a simulation, 40 random orders each). With one answer in ten going
   the other way, 20 take about 69. As an activity, more choices are no cost: they keep sharpening
