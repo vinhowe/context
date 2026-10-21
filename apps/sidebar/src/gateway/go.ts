@@ -21,7 +21,9 @@ export type GoResult =
       /** Others called the same, not taken (names.ts): what tells each apart, for the answer. */
       others: string[];
     }
-  | { ambiguous: string[]; name: string };
+  | { ambiguous: string[]; name: string }
+  /** Asked not to make anything, and a name found nothing. */
+  | { missing: string };
 
 /** A message to Claude in `thread`: a switch to it, vouched for like a pedal (docs/the-model.md):
  *  its latest task back, else a task begun in it and named by it; nothing if you're on it already.
@@ -56,6 +58,9 @@ export interface Ask {
   under: Id | null;
   /** Quoted: only a whole title finds a thread. */
   exact: boolean;
+  /** False: find only, and make nothing a name doesn't find (going back to a thread a
+   *  conversation chose before, by the name it was chosen by). */
+  make?: boolean;
 }
 
 interface Walk {
@@ -67,7 +72,7 @@ interface Walk {
 }
 
 /** Each name found inside the one before; once one is made, the rest are made inside it. */
-function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; name: string } {
+function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; name: string } | { missing: string } {
   const w: Walk = { here: ask.under, facts: [], created: [], others: [] };
   for (const name of ask.path) {
     const r = w.created.length ? { none: true as const } : findThread(m, name, w.here, ask.exact);
@@ -77,6 +82,7 @@ function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; nam
       w.others = r.others ?? [];
       continue;
     }
+    if (ask.make === false) return { missing: name };
     w.others = [];
     const made = newThread(name, w.here, at);
     w.facts.push(...made.facts);
@@ -89,11 +95,11 @@ function walk(m: Model, ask: Ask, at: number): Walk | { ambiguous: string[]; nam
 /** Go where `ask` says. A title with a slash in it is found whole first. */
 export function go(m: Model, ask: Ask, at: number): GoResult {
   const whole = ask.path.length > 1 ? findThread(m, ask.path.join("/"), ask.under, true) : null;
-  const w: Walk | { ambiguous: string[]; name: string } =
+  const w: Walk | { ambiguous: string[]; name: string } | { missing: string } =
     whole && "found" in whole
       ? { here: whole.found.id, facts: [], created: [], others: whole.others ?? [] }
       : walk(m, ask, at);
-  if ("ambiguous" in w) return w;
+  if ("ambiguous" in w || "missing" in w) return w;
   if (!w.here) throw new Error("an empty path");
   const title = w.created.at(-1) ?? titleOf(m.get(w.here));
   const others = w.others.map((t) => nameContext(m, t, at));

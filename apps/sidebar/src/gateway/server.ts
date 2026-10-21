@@ -20,6 +20,8 @@ const CLIENT_FILES = new Set([
   "install.sh",
   "hook.ts",
   "answer.ts",
+  "held.ts",
+  "lineage.ts",
   "wait.ts",
   "prompt.ts",
   "common.ts",
@@ -66,7 +68,7 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     if (!ask) return [400, { error: "expected { path, under?, exact?, at? }" }];
     const at = whenSaid(ask.at);
     const r = go(log.model, ask, at);
-    if ("ambiguous" in r) return [200, r];
+    if ("ambiguous" in r || "missing" in r) return [200, r];
     await log.send([...answered(log.model, readSession(body), at), ...r.facts], device, new Date(at).toISOString());
     return [200, { thread: r.thread, title: r.title, created: r.created, others: r.others }];
   },

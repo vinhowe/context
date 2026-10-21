@@ -18,7 +18,7 @@ export function readGo(v: unknown): (Ask & { at?: unknown }) | null {
   if (!path.length || path.length !== v.path.length || path.length > MAX_DEPTH) return null;
   const under = v.under ?? null;
   if (under !== null && !isId(under)) return null;
-  return { path, under, exact: v.exact === true, at: v.at };
+  return { path, under, exact: v.exact === true, make: v.make !== false, at: v.at };
 }
 
 export function readFocus(v: unknown): { thread: Id; at?: unknown } | null {

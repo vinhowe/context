@@ -122,3 +122,41 @@ describe("a session's messages", () => {
     ]);
   });
 });
+
+describe("a conversation resumed, so with a new session id", () => {
+  const transcript = (name: string, lines: object[]) => {
+    const file = join(dir, `${name}.jsonl`);
+    writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    return file;
+  };
+  const sayIn = (prompt: string, session: string, transcript_path?: string, env: object = ENV) =>
+    answer({ session_id: session, prompt, transcript_path }, { ...ENV, ...env });
+  const said = (sessionId: string, content: unknown) => ({ type: "user", sessionId, message: { content } });
+
+  it("keeps the thread it had as the session it was before", async () => {
+    await sayIn("#Groceries", "R1");
+    const file = transcript("r2", [said("R1", "#Groceries"), said("R1", "milk?"), { type: "user", sessionId: "R2" }]);
+    expect(await sayIn("and eggs", "R2", file)).toEqual({});
+    expect(await sayIn("and bread", "R2")).toEqual({}); // kept as its own now
+  });
+
+  it("keeps the thread the desktop app's conversation had", async () => {
+    const app = { CLAUDE_CODE_HOST_SESSION_ID: "local_abc-1" };
+    await sayIn("#Garden", "H1", undefined, app);
+    expect(await sayIn("weeds", "H2", undefined, app)).toEqual({});
+  });
+
+  it("goes back by the #name that went through, finding only", async () => {
+    const before = (await hubEvents()).length;
+    const file = transcript("q2", [said("Q1", [{ type: "text", text: "#groceries what's left" }]), said("Q1", "ok")]);
+    expect(await sayIn("anything else?", "Q2", file)).toEqual({ systemMessage: "Still in: Groceries" });
+    expect((await hubEvents()).slice(before).some((e) => e.type === "create")).toBe(false);
+  });
+
+  it("is held back when that name finds nothing any more, and nothing is made", async () => {
+    const before = (await hubEvents()).length;
+    const file = transcript("z2", [said("Z1", "#Zeppelins go"), said("Z1", [{ type: "tool_result", content: "#x" }])]);
+    expect((await sayIn("hi", "Z2", file)).decision).toBe("block");
+    expect((await hubEvents()).length).toBe(before);
+  });
+});

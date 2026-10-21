@@ -6,7 +6,7 @@
 import { rmSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { call, DIR, isRecord, readConfig } from "./common.ts";
-import { sessions } from "./answer.ts";
+import { heldBy } from "./held.ts";
 
 /** One file per session stuck on an answer: while there are any, PostToolUse runs the hook. */
 export const STUCK = join(DIR, "stuck");
@@ -39,7 +39,7 @@ export async function waitHook(input: unknown): Promise<void> {
   if (!isRecord(input) || typeof input.session_id !== "string") return;
   const session = input.session_id;
   const why = said(input, session);
-  const held = sessions()[session];
+  const held = heldBy(session);
   if (why === undefined || !held) return;
   markStuck(session, why === "answer");
   const c = readConfig();
