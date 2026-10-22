@@ -36,10 +36,17 @@ const setSync = (state: SyncStatus["state"]): void => {
   emit("sync:changed", sync);
 };
 
-/** What's on the hub past `seq`. */
+/** Which log the hub keeps (its name): a new one (the log rewritten) means starting over. */
+let hub: string | undefined;
+
+/** What's on the hub past `seq`. A hub with a new log: the pane loads again, from the start. */
 async function pull(): Promise<Ev[]> {
   const v: unknown = await (await fetch(`${HUB}/events?after=${String(seq)}`)).json();
   if (!isRecord(v) || !Array.isArray(v.events) || typeof v.seq !== "number") throw new Error("not the hub's answer");
+  if (typeof v.hub === "string") {
+    if (hub !== undefined && v.hub !== hub) location.reload();
+    hub = v.hub;
+  }
   seq = v.seq;
   return (v.events as unknown[]).filter(
     (e): e is Ev => isRecord(e) && typeof e.id === "string" && typeof e.type === "string",
