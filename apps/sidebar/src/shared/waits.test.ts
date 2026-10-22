@@ -17,7 +17,7 @@ const thread = (m: Model, name: string): string => {
   apply(m, { type: "open", data: { entry: `T${name}` } });
   return id && `T${name}`;
 };
-const wait = (from: string, t: string, why: "reply" | "answer" | "news" | null = "reply"): Draft => ({
+const wait = (from: string, t: string, why: "news" | null = "news"): Draft => ({
   type: "wait",
   data: { from, thread: t, for: why },
 });
@@ -25,15 +25,15 @@ const later = Date.UTC(2026, 9, 13, 14);
 const threads = (m: Model) => waiting(m, later).map((w) => w.thread);
 
 describe("something waiting on you", () => {
-  it("a session's latest word stands, and the longest waiting comes first", () => {
+  it("what's waiting's latest word stands, and the longest waiting comes first", () => {
     const m = new Model();
     const a = thread(m, "A");
     const b = thread(m, "B");
-    apply(m, wait("s1", b), wait("s2", a), wait("s3", b, "answer"));
-    // Two sessions in B: B once, since the first began waiting, and stuck if either is.
+    apply(m, wait("s1", b), wait("s2", a), wait("s3", b));
+    // Two things waiting in B: B once, since the first began waiting.
     expect(waiting(m, later)).toMatchObject([
-      { thread: b, for: "answer", since: Date.UTC(2026, 9, 13, 12, n - 2) },
-      { thread: a, for: "reply" },
+      { thread: b, for: "news", since: Date.UTC(2026, 9, 13, 12, n - 2) },
+      { thread: a, for: "news" },
     ]);
     apply(m, wait("s1", b, null), wait("s3", b, null));
     expect(threads(m)).toEqual([a]);
@@ -77,12 +77,12 @@ describe("something waiting on you", () => {
     expect(onIt(m, a, now)).toBe(false);
   });
 
-  it("news from anything, not only Claude: it says what it's about, and an answer comes before it", () => {
+  it("news says what it's about, and keeps saying so when more comes", () => {
     const m = new Model();
     const a = thread(m, "A");
     apply(m, { type: "wait", data: { from: "Example streams", thread: a, for: "news", about: "E-said" } });
     expect(waiting(m, later)).toMatchObject([{ thread: a, for: "news", about: "E-said" }]);
-    apply(m, wait("s1", a, "answer"));
-    expect(waiting(m, later)).toMatchObject([{ thread: a, for: "answer", about: "E-said" }]);
+    apply(m, wait("s1", a));
+    expect(waiting(m, later)).toMatchObject([{ thread: a, for: "news", about: "E-said" }]);
   });
 });

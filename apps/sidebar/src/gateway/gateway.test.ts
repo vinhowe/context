@@ -12,7 +12,6 @@ import { addToken } from "./tokens";
 const dir = mkdtempSync(join(tmpdir(), "gateway-"));
 process.env.CLAUDE_THREAD_DIR = join(dir, "client");
 const { answer } = await import("./client/answer.ts");
-const { waitHook } = await import("./client/wait.ts");
 
 let hub: Hub;
 let gateway: ReturnType<typeof createGateway>;
@@ -100,26 +99,6 @@ describe("a session's messages", () => {
     // The kept switch first (S1's, as of when it was), then S2's own: back to each one's task.
     expect(sent.map((e) => e.type)).toEqual(["back", "back"]);
     expect(sent[0]?.data.task).not.toBe(sent[1]?.data.task);
-  });
-
-  it("Claude finishing is a wait; stuck on a permission, then going on, too; your message answers it", async () => {
-    const before = (await hubEvents()).length;
-    await waitHook({ hook_event_name: "Stop", session_id: "S1" });
-    await waitHook({ hook_event_name: "Notification", session_id: "S2", notification_type: "idle_prompt" });
-    await waitHook({ hook_event_name: "Notification", session_id: "S2", notification_type: "permission_prompt" });
-    await waitHook({ hook_event_name: "PostToolUse", session_id: "S2" });
-    await waitHook({ hook_event_name: "PostToolUse", session_id: "S2" }); // not stuck: nothing
-    await waitHook({ hook_event_name: "Stop", session_id: "S9" }); // no thread: nothing
-    await waitHook({ hook_event_name: "Stop", session_id: "S1", background_tasks: [{ id: "a" }] }); // its agents go on: not waiting
-    await say("thanks", "S1");
-    const sent = (await hubEvents()).slice(before);
-    expect(sent.map((e) => [e.type, e.data.from, e.data.for])).toEqual([
-      ["wait", "S1", "reply"],
-      ["wait", "S2", "answer"],
-      ["wait", "S2", null],
-      ["wait", "S1", null],
-      ["back", undefined, undefined],
-    ]);
   });
 });
 

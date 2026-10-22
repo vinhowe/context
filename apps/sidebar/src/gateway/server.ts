@@ -9,12 +9,11 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import { newId } from "../shared/ids";
 import { titleOf } from "../shared/model";
-import { answered, focusFacts, go } from "./go";
+import { focusFacts, go } from "./go";
 import type { HubLog } from "./log";
 import { offered } from "./recent";
-import { readFocus, readGo, readSession, readWait, whenSaid } from "./requests";
+import { readFocus, readGo, whenSaid } from "./requests";
 import { machineOf } from "./tokens";
 
 const MAX_BODY = 16 * 1024;
@@ -27,7 +26,6 @@ const CLIENT_FILES = new Set([
   "choose.ts",
   "held.ts",
   "lineage.ts",
-  "wait.ts",
   "prompt.ts",
   "common.ts",
   "setup.ts",
@@ -74,7 +72,7 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     const at = whenSaid(ask.at);
     const r = go(log.model, ask, at);
     if ("ambiguous" in r || "missing" in r) return [200, r];
-    await log.send([...answered(log.model, readSession(body), at), ...r.facts], device, new Date(at).toISOString());
+    await log.send(r.facts, device, new Date(at).toISOString());
     return [200, { thread: r.thread, title: r.title, created: r.created, others: r.others }];
   },
   "/focus": async ({ log }, body, device) => {
@@ -84,21 +82,10 @@ const ANSWERS: Partial<Record<string, Answer>> = {
     if (!t || t.deleted) return [200, { gone: true }];
     const at = whenSaid(ask.at);
     const facts = focusFacts(log.model, t.id, at);
-    await log.send([...answered(log.model, readSession(body), at), ...facts], device, new Date(at).toISOString());
+    await log.send(facts, device, new Date(at).toISOString());
     return [200, { thread: t.id, title: titleOf(t), already: facts.length === 0 }];
   },
   "/recent": ({ log }) => Promise.resolve([200, { threads: offered(log.model, Date.now()) }]),
-  "/wait": async ({ log }, body, device) => {
-    const ask = readWait(body);
-    if (!ask) return [400, { error: 'expected { thread, session, for: "reply" | "answer" | null, at? }' }];
-    const t = log.model.get(ask.thread);
-    if (!t || t.deleted) return [200, { gone: true }];
-    if (ask.for === null && !log.model.waits.of(ask.session)) return [200, {}];
-    const at = new Date(whenSaid(ask.at)).toISOString();
-    const data = { from: ask.session, thread: t.id, for: ask.for, at };
-    await log.send([{ id: newId(Date.parse(at)), draft: { type: "wait", data } }], device, at);
-    return [200, {}];
-  },
 };
 
 async function handle(o: GatewayOptions, req: IncomingMessage, res: ServerResponse): Promise<void> {

@@ -5,8 +5,8 @@
 // right-clicking one names it. When a task stops being current, its card rises from its bubble
 // for a few seconds: how long it counted, its top windows, and (unnamed) how to name it. Between
 // them, the tasks something waits on you in (shared/waits.ts): pills like the rest, bouncing until
-// you go (in a still slot, so where the mouse finds it doesn't move), with how long it's waited
-// (and Lucide's message-circle-question when it asks you something); clicking one goes to it
+// you go (in a still slot, so where the mouse finds it doesn't move), with how long it's waited;
+// clicking one goes to it
 // (the current one, waited on, bounces too). Plain HTML,
 // nothing loaded.
 export const BORDER_PAGE = `<!doctype html><meta charset="utf-8"><style>
@@ -28,7 +28,7 @@ transition:background .12s,border-color .12s}.t.empty:hover{background:rgb(52 52
 .t.empty svg{flex:none;width:12px;height:12px;margin-right:-1px}
 .t.wait b{flex:none;font-weight:500;color:rgb(244 244 245/.5);font-variant-numeric:tabular-nums}.t.now.wait b{color:rgb(255 255 255/.75)}
 .slot{pointer-events:auto;display:flex;cursor:pointer}.slot>.t{pointer-events:none}.slot:hover>.t.past{background:rgb(39 39 42/.95);border-color:var(--c)}
-.t.wait{animation:hop 2.2s cubic-bezier(.3,.7,.4,1) infinite}.t svg.q{flex:none;width:12px;height:12px}
+.t.wait{animation:hop 2.2s cubic-bezier(.3,.7,.4,1) infinite}
 @keyframes hop{0%,35%,100%{transform:translateY(0)}10%{transform:translateY(-12px)}18%{transform:translateY(0)}24%{transform:translateY(-4px)}}
 #card{position:fixed;bottom:44px;max-width:360px;padding:7px 10px;border-radius:10px;background:rgb(24 24 27/.92);
 color:#e4e4e7;border:1px solid rgb(255 255 255/.12);box-shadow:0 10px 30px rgb(0 0 0/.45);display:none;pointer-events:none}
@@ -53,16 +53,13 @@ card(el,t.label+"  "+mins(p.ms),[...windowLines(p),...(t.named?[]:["Right-click 
 summaryTimer=setTimeout(()=>{if(n===asked)$("card").style.display="none"},SUMMARY_MS)})}
 function hover(el,t){border.hover(true);const n=++asked;
 border.preview(t.spans).then((p)=>{if(n!==asked||!p)return;card(el,"",windowLines(p))})}
-// Lucide's message-circle-question: it asks you something.
-const ASKS='<svg class="q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 const waited=(w)=>{const m=Math.floor((Date.now()-w.since)/60000);return m<1?"now":m<60?m+"m":Math.floor(m/60)+"h"};
-/** A bubble waited on: it bounces, and says how long (and if it asks you something). */
+/** A bubble waited on: it bounces, and says how long. */
 function waits(el,w,id){el.classList.add("wait");
 // Each to its own beat: a pace of its own (by its id), from when it began waiting, so they don't
 // jump together, and each keeps its step when the row's drawn again.
 let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const pace=1900+(h%601);
 el.style.animationDuration=pace+"ms";el.style.animationDelay=-((Date.now()-w.since)%pace)+"ms";
-if(w.for==="answer")el.insertAdjacentHTML("beforeend",ASKS);
 const b=document.createElement("b");b.textContent=waited(w);el.append(b)}
 const PLUS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 function bubble(t,kind){const el=document.createElement("div");el.className="t "+kind;

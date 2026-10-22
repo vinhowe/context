@@ -32,13 +32,6 @@ export function focusFacts(m: Model, thread: Id, at: number): Stamped[] {
   return taskDraftsFor(m, thread, m.current?.id ?? null).map((draft) => ({ id: newId(at), draft }));
 }
 
-/** A message in a session Claude was waiting in: answered (waits.ts). */
-export function answered(m: Model, session: string | undefined, at: number): Stamped[] {
-  const w = session === undefined ? undefined : m.waits.of(session);
-  if (!w || session === undefined) return [];
-  return [{ id: newId(at), draft: { type: "wait", data: { from: session, thread: w.thread, for: null } } }];
-}
-
 /** A new thread, as the finder makes one: opened as a pursuit, inside `parent` if there is one. */
 function newThread(name: string, parent: Id | null, at: number): { id: Id; facts: Stamped[] } {
   const id = newId(at);

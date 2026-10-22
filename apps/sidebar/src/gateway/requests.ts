@@ -31,18 +31,3 @@ export function whenSaid(at: unknown, now = Date.now()): number {
   const t = typeof at === "string" ? Date.parse(at) : NaN;
   return Number.isFinite(t) && t > now - WEEK_MS && t < now + SKEW_MS ? Math.min(t, now) : now;
 }
-
-const isSession = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,100}$/.test(v);
-
-/** A Claude Code session's id, if the hook said one. */
-export const readSession = (v: unknown): string | undefined =>
-  isRecord(v) && isSession(v.session) ? v.session : undefined;
-
-/** Claude waiting on you in a session (its Stop or Notification hook), or not any more. */
-export function readWait(
-  v: unknown,
-): { thread: Id; session: string; for: "reply" | "answer" | null; at?: unknown } | null {
-  if (!isRecord(v) || !isId(v.thread) || !isSession(v.session)) return null;
-  const why = v.for === "reply" || v.for === "answer" ? v.for : v.for === null ? null : undefined;
-  return why === undefined ? null : { thread: v.thread, session: v.session, for: why, at: v.at };
-}

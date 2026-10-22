@@ -161,20 +161,17 @@ The original brief asked for:
   else the window most in front while it was current ("Xcode, Context"), else when it was
   ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
 - **Something waiting on you** (`src/shared/waits.ts`, the-model.md): `wait {from, thread, for:
-  reply | answer | news | null, about?}`, the latest per `from` standing; going to its thread (a
-  visit, or a switch to one of its tasks) ends it, and half a day lapses it. A Claude Code session
-  is one source: the thread hook also runs on Claude Code's Stop (it finished its turn, with no
-  background work in flight), Notification (stuck on a permission or a question) and, only while a
-  session is stuck, PostToolUse (it went on), and the gateway says so, `from` the session's id; a
-  message in the session answers it. A watched page that changed is another (Context, "news",
-  `about` the entry saying what). Its thread's latest task (or the thread itself, never yet a task)
-  moves next to the current one in the bubbles, a pill like the rest that bounces until you go, with
-  how long it's waited, muted ("4m"), and Lucide's message-circle-question when it asks you
-  something (the user's word: the bounce is the emphasis, nothing more). While you're on it (its
-  task current, no look at an app going on, no visit to another thread: waits.ts onIt) it doesn't
-  call you. Clicking one goes to it, and the pedals' picker lists the waiting first (chosen, so F16
-  then Enter goes there): "waiting 4m", "asks you", or what its entry says ("Example streams changed").
-  It counts no time and moves no task by itself.
+  news | null, about?}`, the latest per `from` standing; going to its thread (a visit, or a switch
+  to one of its tasks) ends it, and half a day lapses it. A watched page that changed says so
+  (Context, `about` the entry saying what). Its thread's latest task (or the thread itself, never
+  yet a task) moves next to the current one in the bubbles, a pill like the rest that bounces until
+  you go, with how long it's waited, muted ("4m") (the user's word: the bounce is the emphasis,
+  nothing more). While you're on it (its task current, no look at an app going on, no visit to
+  another thread: waits.ts onIt) it doesn't call you. Clicking one goes to it, and the pedals'
+  picker lists the waiting first (chosen, so F16 then Enter goes there): "waiting 4m", or what its
+  entry says ("Example streams changed"). It counts no time and moves no task by itself. (Claude Code
+  sessions said they waited on you too, from the thread hook's Stop and Notification, until the
+  user dropped it on 2026-10-21; those facts were taken out of the log.)
 - **Looks** (`src/shared/looks.ts`; Context, the Chrome extension, `packages/context`): time spent
   on X, YouTube, Instagram, LinkedIn and Hacker News, seen without asking: the tab in front
   (visible, Chrome the key window) with something happening, input or a video playing; 30s of
@@ -651,8 +648,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   what's playing (Stop, Done; a tap goes into it). The day is planning it, in order and in time
   (the timeline or the list, the drawer of what's for today); its name, menu and budget sit at the
   top. The threads are this sidebar's inbox and threads view for a thumb
-  (`Sorting/ThreadsScreen.swift`): what's waiting on you first (`wait`: a session done or stuck,
-  a watched page changed; the tab's badge counts them), then Unsorted (the same list as Today's
+  (`Sorting/ThreadsScreen.swift`): what's waiting on you first (`wait`: a watched page changed;
+  the tab's badge counts them), then Unsorted (the same list as Today's
   Unsorted here, less what's on the day), then the threads most recently active; + makes a
   thread.
 - **Capture, finished when it's sent.** The + captures a thought: words, photos and sketches (white

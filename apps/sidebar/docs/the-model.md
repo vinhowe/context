@@ -46,11 +46,10 @@ you where it can't, and your word over both.**
 - **A message to Claude counts like a pedal** (the user's word): you're on that thread from the
   message until you switch (another Claude session, a pedal, Start) or go away. Whether its window
   is in front doesn't matter (the Claude app is one window for many sessions).
-- **Something waiting on you counts nothing.** When a Claude session finishes its turn, or is
-  stuck until you answer it, or a watched page changes, its thread waits on you (`wait`,
-  shared/waits.ts): about it, not you, so no time is counted by it and no task moves. It ends when
-  you go there (a visit, or a switch to it) or answer it; the bubbles show it next to the current
-  task until then.
+- **Something waiting on you counts nothing.** When a watched page changes, its thread waits on
+  you (`wait`, shared/waits.ts): about it, not you, so no time is counted by it and no task moves.
+  It ends when you go there (a visit, or a switch to it); the bubbles show it next to the current
+  task until then. (Claude sessions waiting on you were dropped, 2026-10-21.)
 - **No other window counts, for now** (under Open).
 - **Started together, they share the clock** (alongside, W3), while nothing else is seen.
 - **Going away ends it all.** Idle, asleep, locked: nothing is on from when you left, and nothing

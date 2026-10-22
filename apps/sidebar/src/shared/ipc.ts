@@ -101,7 +101,7 @@ export interface Bubble {
   spans: Span[];
   /** Something waits on you in its thread (waits.ts): since when (ms), for what, and what it says
    *  (its entry's title), if anything does. */
-  waiting?: { since: number; for: "reply" | "answer" | "news"; says?: string };
+  waiting?: { since: number; for: "news"; says?: string };
 }
 
 /** The tasks at the bottom of the screen: the last few, then those something waits on you in (the

@@ -46,7 +46,6 @@ function onceEach<T extends { title: string }>(items: readonly T[]): T[] {
 /** Something waiting on you in its thread: said first in its detail. */
 function waitWords(w: Waited | undefined): string | null {
   if (!w) return null;
-  if (w.for === "answer") return "asks you";
   return w.says ?? `waiting ${duration(Math.max(60_000, Date.now() - w.since))}`;
 }
 

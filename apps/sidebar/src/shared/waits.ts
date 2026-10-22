@@ -1,10 +1,9 @@
-// Something waiting on you in a thread: a Claude Code session that finished its turn or is stuck
-// until you answer it (the gateway says, from its hooks), a watched page that changed (Context
-// says), and nothing done about it since. Each `wait` says it for what's waiting (`from`), the latest
-// standing; it's over once that says so (you answered the session: the gateway says null), or you go
-// to its thread (a visit to it, or a switch to one of its tasks), and a wait half a day old has
-// lapsed (a session left for good). The tasks' row shows a thread waiting next to the current task,
-// asking to be gone to (main/borderpage.ts).
+// Something waiting on you in a thread: a watched page that changed (Context says), and nothing
+// done about it since. Each `wait` says it for what's waiting (`from`), the latest standing; it's
+// over once that says so, or you go to its thread (a visit to it, or a switch to one of its tasks),
+// and a wait half a day old has lapsed. The tasks' row shows a thread waiting next to the current
+// task, bouncing, asking to be gone to (main/borderpage.ts). (Claude Code sessions waiting on you
+// were said here too until the user dropped them, 2026-10-21.)
 import type { Envelope, EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
 
@@ -63,20 +62,11 @@ function lasting(m: Model, w: Wait, now: number): boolean {
   return !!t && !t.deleted && now - w.since <= LAPSE_MS && !goneTo(m, w.thread, w.since);
 }
 
-/** Of two waits in one thread, which it's for: an answer first, then news, then a reply. */
-const FIRST: readonly WaitFor[] = ["answer", "news", "reply"];
-
-/** Two waits in one thread as one: since the first began, for what matters most, about the latest
- *  entry said. */
+/** Two waits in one thread as one: since the first began, about the latest entry said. */
 function together(was: Wait | undefined, w: Wait): Wait {
   if (!was) return w;
   const about = w.about ?? was.about;
-  return {
-    thread: w.thread,
-    for: FIRST.indexOf(was.for) < FIRST.indexOf(w.for) ? was.for : w.for,
-    since: Math.min(was.since, w.since),
-    ...(about ? { about } : {}),
-  };
+  return { thread: w.thread, for: w.for, since: Math.min(was.since, w.since), ...(about ? { about } : {}) };
 }
 
 /** The threads waiting on you now, the longest waiting first. */
