@@ -25,7 +25,6 @@ export const CARD_CSS = `.cards{display:flex;flex-wrap:wrap;justify-content:cent
 .card{position:relative;flex:0 0 auto;width:300px;height:420px;cursor:pointer;transition:transform .25s ease,opacity .25s ease;
 --body:#14162a;--plate:#272b48;--plate-fg:#f6f3ea;--plate-muted:#c3c6de;--parchment:#ebe5d4;--ink:#1f1c16}
 .card.gold{--body:#1b140a;--plate:#3d2e17;--plate-muted:#e2cfa6;--parchment:#f1e5c6}
-.card.chosen{transform:translateY(-20px)}.card.passed{opacity:.35}
 .tilt{position:relative;width:100%;height:100%;will-change:transform}
 .face{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgb(255 255 255/.14)}
 .shadow{position:absolute;inset:8px 10px 0;border-radius:18px;background:rgb(0 0 0/.85);filter:blur(20px);

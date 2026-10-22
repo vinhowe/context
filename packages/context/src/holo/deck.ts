@@ -1,11 +1,12 @@
 // The off-ramp's two cards in foil: each a card's layout (holocard.ts), its turn (tilt.ts) and
 // its foil (surface.ts), on one GPU (gpu.ts), made the first time the cover's up. Frames are drawn
 // only while something moves, or a card changed (a new pair, the fonts come in and reflow it, the
-// page resizes), and only for the card that did. Each reading's foil is its own, and always the
+// page resizes), and only for the card that did. A choice moves them (moves.ts). Each reading's foil is its own, and always the
 // same (quirks.ts).
 import { fill, slot, type Slot } from "../holocard";
 import { dataUrl, type Pair, type Shown } from "../shown";
 import { loadFonts } from "./fonts";
+import { comeForward, fallBack, offTheSide } from "./moves";
 import { holoGpu } from "./gpu";
 import { quirksOf, type Quirks } from "./quirks";
 import { stampOf } from "./stamp";
@@ -63,6 +64,7 @@ export class Deck {
       this.cards[i] = c;
       this.quirks[i] = quirksOf(c.id);
       fill(s, c);
+      comeForward(s.el, i);
       s.el.classList.toggle("gold", this.quirks[i].warm);
       void stampOf(c.icon).then((px) => {
         if (this.cards[i] !== c) return;
@@ -74,12 +76,27 @@ export class Deck {
     this.wake();
   }
 
-  /** The chosen card rises and the other fades, for a moment. */
-  lift(side: number): void {
-    this.slots.forEach((s, i) => s.el.classList.add(i === side ? "chosen" : "passed"));
-    setTimeout(() => {
-      for (const s of this.slots) s.el.classList.remove("chosen", "passed");
-    }, 260);
+  /** A choice playing out (the cards moving): no other until it's done. */
+  get moving(): boolean {
+    return this.going;
+  }
+
+  private going = false;
+
+  /** The chosen card goes off on its own side; the other falls back away from us (moves.ts). */
+  fling(side: number): Promise<void> {
+    return this.play((s, i) => (i === side ? offTheSide(s.el, i === 0 ? -1 : 1) : fallBack(s.el)));
+  }
+
+  /** Neither chosen: both fall back. */
+  withdraw(): Promise<void> {
+    return this.play((s) => fallBack(s.el));
+  }
+
+  private async play(move: (s: Slot, i: number) => Promise<void>): Promise<void> {
+    this.going = true;
+    await Promise.all(this.slots.map(move));
+    this.going = false;
   }
 
   private readonly wake = (): void => {

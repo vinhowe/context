@@ -108,7 +108,7 @@ class OffRamp {
       signal,
     );
     this.ui.skip.addEventListener("click", () => {
-      void this.ask();
+      this.skip();
     });
     this.ui.go.addEventListener("click", () => {
       this.goThrough();
@@ -147,11 +147,16 @@ class OffRamp {
 
   private choose(side: "a" | "b"): void {
     const p = this.pair;
-    if (!p) return;
+    if (!p || this.ui.deck.moving) return;
     const [won, lost] = side === "a" ? [p.a, p.b] : [p.b, p.a];
     void this.tell({ type: "pick", won: won.id, lost: lost.id }).then(() => this.showTop());
-    this.ui.deck.lift(side === "a" ? 0 : 1);
-    setTimeout(() => void this.ask(), 220);
+    void this.ui.deck.fling(side === "a" ? 0 : 1).then(() => this.ask());
+  }
+
+  /** Can't say: both fall back, and another pair comes. */
+  private skip(): void {
+    if (this.ui.deck.moving) return;
+    void this.ui.deck.withdraw().then(() => this.ask());
   }
 
   private draw(): void {
@@ -240,8 +245,12 @@ class OffRamp {
     l: () => {
       this.choose("b");
     },
-    ArrowDown: () => void this.ask(),
-    j: () => void this.ask(),
+    ArrowDown: () => {
+      this.skip();
+    },
+    j: () => {
+      this.skip();
+    },
     Enter: () => {
       this.goThrough();
     },
