@@ -87,7 +87,8 @@ export function quirksOf(id: string): Quirks {
     warm: tint[2] < 0.9,
     eta: between(0.4, 0.65),
     mirror: between(0.25, 0.45),
-    center: [between(-0.2, 1.2), between(-0.2, 1.2)],
+    // A starburst's centre on the card (its rays then show); rings may be centred off it.
+    center: pattern === 3 ? [between(0.15, 0.85), between(0.1, 0.6)] : [between(-0.2, 1.2), between(-0.2, 1.2)],
     offset: [between(0, 500), between(0, 500)],
     scratches: pick(r, [
       [0, 0.4],

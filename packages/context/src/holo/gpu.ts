@@ -1,11 +1,15 @@
 // The foil's GPU work (WebGPU), made once a page and only when a card is first shown: the device,
 // the pipelines of the four passes (the foil in high dynamic range, foil.wgsl; the bloom's halvings
-// down and up, down.wgsl and up.wgsl; the composite for the page, composite.wgsl), a sampler, and
+// down and up, down.wgsl and up.wgsl; the glints and their diffraction spikes, glints.wgsl and
+// spikes.wgsl; the composite for
+// the page, composite.wgsl), a sampler, and
 // the spectrum the foil sums over. None without WebGPU: the cards are then a flat stand-in.
 import FOIL from "./foil.wgsl?raw";
 import DOWN from "./down.wgsl?raw";
 import UP from "./up.wgsl?raw";
 import COMPOSITE from "./composite.wgsl?raw";
+import SPIKES from "./spikes.wgsl?raw";
+import GLINTS from "./glints.wgsl?raw";
 import { spectrum } from "./spectrum";
 
 /** The format the scene and the bloom are drawn in: brighter than white can be kept. */
@@ -17,6 +21,8 @@ export interface Gpu {
   foil: GPURenderPipeline;
   down: GPURenderPipeline;
   up: GPURenderPipeline;
+  glints: GPURenderPipeline;
+  spikes: GPURenderPipeline;
   composite: GPURenderPipeline;
   sampler: GPUSampler;
   spectrum: GPUBuffer;
@@ -58,10 +64,12 @@ async function make(): Promise<Gpu | null> {
     if (!adapter) return null;
     const device = await adapter.requestDevice();
     const format = navigator.gpu.getPreferredCanvasFormat();
-    const [foil, down, up, composite] = await Promise.all([
+    const [foil, down, up, glints, spikes, composite] = await Promise.all([
       compiled(device, FOIL),
       compiled(device, DOWN),
       compiled(device, UP),
+      compiled(device, GLINTS),
+      compiled(device, SPIKES),
       compiled(device, COMPOSITE),
     ]);
     const { table, norm } = spectrum();
@@ -76,6 +84,8 @@ async function make(): Promise<Gpu | null> {
       foil: pipeline(device, foil, HDR),
       down: pipeline(device, down, HDR),
       up: pipeline(device, up, HDR, ADD),
+      glints: pipeline(device, glints, HDR),
+      spikes: pipeline(device, spikes, HDR),
       composite: pipeline(device, composite, format),
       sampler: device.createSampler({ magFilter: "linear", minFilter: "linear" }),
       spectrum: spec,

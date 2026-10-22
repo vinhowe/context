@@ -1,7 +1,7 @@
 // One card's foil on the GPU: its canvas (a margin wider than the card all round, so the bloom
 // can light the table), the scene drawn in high dynamic range, the bloom's chain of halvings with
-// a pass down each and back up, and the composite onto the canvas. The icon's stamp is the
-// card's own texture. Drawn only when how it looks has changed.
+// a pass down each and back up, the glare's diffraction spikes, and the composite onto the
+// canvas. The icon's stamp is the card's own texture. Drawn only when how it looks has changed.
 import { HDR, type Gpu } from "./gpu";
 import type { Quirks } from "./quirks";
 import { STAMP } from "./stamp";
@@ -126,55 +126,60 @@ export class Surface {
 
   /** The scene and the bloom's halvings at this size, and every pass between them. */
   private targets(W: number, H: number): void {
-    const { device, sampler } = this.g;
     this.sized = `${String(W)}x${String(H)}`;
     this.canvas.width = W;
     this.canvas.height = H;
-    const tex = (w: number, h: number): GPUTexture =>
-      device.createTexture({
-        size: [w, h],
-        format: HDR,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-      });
-    const scene = tex(W, H);
-    const mips = Array.from({ length: LEVELS }, (_, i) => tex(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))));
-    const bind = (pipeline: GPURenderPipeline, src: GPUTexture, first: boolean): GPUBindGroup => {
-      const buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-      device.queue.writeBuffer(buf, 0, new Float32Array([1 / src.width, 1 / src.height, first ? 1 : 0, 0]));
-      const entries = [
-        { binding: 0, resource: src.createView() },
-        { binding: 1, resource: sampler },
-        { binding: 2, resource: { buffer: buf } },
-      ];
-      return device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
-    };
+    const scene = this.texture(W, H);
+    const mips = Array.from({ length: LEVELS }, (_, i) =>
+      this.texture(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1))),
+    );
     const chain = [scene, ...mips];
-    const down = mips.map((m, i) => ({
-      pipeline: this.g.down,
-      bind: bind(this.g.down, chain[i] ?? scene, i === 0),
-      view: m.createView(),
-      load: false,
-    }));
+    const down = mips.map((m, i) => this.pass(this.g.down, chain[i] ?? scene, m, { first: i === 0 }));
     const up = mips
       .slice(1)
       .reverse()
-      .map((m, i) => ({
-        pipeline: this.g.up,
-        bind: bind(this.g.up, m, false),
-        view: (mips[LEVELS - 2 - i] ?? scene).createView(),
-        load: true,
-      }));
-    this.passes = [...down, ...up];
+      .map((m, i) => this.pass(this.g.up, m, mips[LEVELS - 2 - i] ?? scene, { load: true }));
+    // The glints and their spikes, from the bloom's quarter-size copy before the way up adds onto it.
+    const quarter = mips[1] ?? scene;
+    const glints = this.texture(quarter.width, quarter.height);
+    const spikes = this.texture(quarter.width, quarter.height);
+    this.passes = [...down, this.pass(this.g.glints, quarter, glints), this.pass(this.g.spikes, glints, spikes), ...up];
     this.scene = scene.createView();
-    this.compBind = device.createBindGroup({
+    this.compBind = this.g.device.createBindGroup({
       layout: this.g.composite.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: this.scene },
         { binding: 1, resource: (mips[0] ?? scene).createView() },
-        { binding: 2, resource: sampler },
+        { binding: 2, resource: this.g.sampler },
         { binding: 3, resource: { buffer: this.compBuf } },
+        { binding: 4, resource: spikes.createView() },
       ],
     });
+  }
+
+  private texture(w: number, h: number): GPUTexture {
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+    return this.g.device.createTexture({ size: [w, h], format: HDR, usage });
+  }
+
+  /** A pass from `src` to `dst`: the source's size its uniform, `first` the bloom's first step down,
+   *  `load` adding onto what's there. */
+  private pass(
+    pipeline: GPURenderPipeline,
+    src: GPUTexture,
+    dst: GPUTexture,
+    how: { first?: boolean; load?: boolean } = {},
+  ): Pass {
+    const { device, sampler } = this.g;
+    const buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buf, 0, new Float32Array([1 / src.width, 1 / src.height, how.first ? 1 : 0, 0]));
+    const entries = [
+      { binding: 0, resource: src.createView() },
+      { binding: 1, resource: sampler },
+      { binding: 2, resource: { buffer: buf } },
+    ];
+    const bind = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries });
+    return { pipeline, bind, view: dst.createView(), load: how.load ?? false };
   }
 }
 

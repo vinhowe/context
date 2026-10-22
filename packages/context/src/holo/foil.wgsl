@@ -120,14 +120,15 @@ fn shade(M: mat3x3f, V: vec3f, n: vec3f, t: vec3f, d: f32, eta: f32, base: f32) 
 
 // The icon hologram: three layers of tiles, each showing from its own band of viewing angles. Over
 // a picture (onPicture) only the icons, fainter; on its own, on a ground of plain foil.
-fn iconHolo(M: mat3x3f, V: vec3f, lp: vec2f, onPicture: bool) -> vec3f {
+fn iconHolo(M: mat3x3f, V: vec3f, px: vec2f, lp: vec2f, onPicture: bool) -> vec3f {
   let up = vec3f(0.0, 0.0, 1.0);
   let tile = u.tile;
   var offs = array<vec2f, 3>(vec2f(0.0, 0.0), vec2f(0.5, 0.18), vec2f(0.22, 0.55));
   var aims = array<vec2f, 3>(vec2f(-0.11, -0.03), vec2f(0.0, 0.05), vec2f(0.11, -0.02));
   var grooves = array<f32, 3>(0.2, 1.25, 2.3);
   var col = vec3f(0.0);
-  if (!onPicture) { col = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1400.0, 0.08, 0.3); }
+  // With no picture, the ground is the card's own pattern (its rays, its glitter), a little dimmer.
+  if (!onPicture) { col = frameFoil(M, V, px) * 0.6; }
   let eta = select(0.6, 0.35, onPicture);
   var wsum = 0.0;
   var w = array<f32, 3>(0.0, 0.0, 0.0);
@@ -178,25 +179,42 @@ fn frameFoil(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     th = atan2(r.y, r.x);
     pitch = mix(u.pitchLo, u.pitchHi, 0.5 + 0.5 * sin(length(r) * 0.08));
   } else if (p == 3) {
-    th = atan2(r.y, r.x) + 1.5707963;
+    // Rays: the circle cut into wedges, each its own groove angle and pitch, dark between.
+    let rays = 18.0 + floor(u.spread * 30.0);
+    let a = atan2(r.y, r.x) / 6.2831853 * rays + u.offset.x;
+    let k = floor(a);
+    let h = hash2(vec2f(k, u.offset.y));
+    th = atan2(r.y, r.x) + 1.5707963 + (h.x - 0.5) * 0.9;
+    pitch = mix(u.pitchLo, u.pitchHi, h.y);
+    seam = mix(0.15, 1.0, smoothstep(0.0, 0.12, min(fract(a), 1.0 - fract(a))));
+  } else if (p == 4) {
+    // Cosmos: a dark mirror under the glitter, its grating faint.
+    seam = 0.35;
   }
   let t0 = vec3f(cos(th), sin(th), 0.0);
   let t = normalize(t0 - n * dot(t0, n));
   return shade(M, V, n, t, pitch, u.eta, u.mirror) * seam * u.tint + glitter(M, V, q, u.sparkle);
 }
 
-// Glitter: tiny flakes (a share of them lit, `amount`), each tipped its own way, flashing a colour
-// of the spectrum when it mirrors one of the room's lights to the eye.
-fn glitter(M: mat3x3f, V: vec3f, q: vec2f, amount: f32) -> vec3f {
-  if (amount <= 0.0) { return vec3f(0.0); }
-  let fl = voronoi(q / 2.6);
+// Glitter: flakes (a share of them lit, `amount`), each tipped its own way, flashing a colour of
+// the spectrum when it mirrors one of the room's lights to the eye; and, where there's a lot (cosmos),
+// a sparser scatter of bigger ones, the stars.
+fn flakes(M: mat3x3f, V: vec3f, q: vec2f, size: f32, amount: f32, sharp: f32) -> vec3f {
+  let fl = voronoi(q / size);
   let h = hash2(fl.xy + 9.1);
-  if (h.x < 1.0 - amount) { return vec3f(0.0); }
+  if (h.x < 1.0 - amount || fl.z > 0.42) { return vec3f(0.0); }
   let nf = normalize(vec3f((hash2(fl.xy + 17.0) - 0.5) * 0.9, 1.0));
   let Mt = transpose(M);
-  let s = pow(max(dot(reflect(-(Mt * c1), nf), V), 0.0), 700.0) * 7.0 + pow(max(dot(reflect(-(Mt * c2), nf), V), 0.0), 700.0) * 3.0;
+  let s = pow(max(dot(reflect(-(Mt * c1), nf), V), 0.0), sharp) * 6.0 + pow(max(dot(reflect(-(Mt * c2), nf), V), 0.0), sharp) * 3.0;
   let c = spec[u32(h.y * 15.99)].rgb;
-  return s * mix(vec3f(1.0), c / max(max(c.r, c.g), max(c.b, 1e-3)), 0.6);
+  return s * mix(vec3f(1.0), c / max(max(c.r, c.g), max(c.b, 1e-3)), 0.65);
+}
+
+fn glitter(M: mat3x3f, V: vec3f, q: vec2f, amount: f32) -> vec3f {
+  if (amount <= 0.0) { return vec3f(0.0); }
+  var g = flakes(M, V, q, 3.4, amount, 160.0);
+  if (amount > 0.3) { g += flakes(M, V, q + vec2f(37.0, 11.0), 8.0, 0.28, 90.0) * 1.6; }
+  return g;
 }
 
 // A scratch or two in the laminate: thin lines whose walls face across them, so each glints along
@@ -213,10 +231,10 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     let rel = px - a;
     let d = length(rel - dir * clamp(dot(rel, dir), 0.0, len));
     if (d < 0.9) {
-      let across = vec2f(-dir.y, dir.x) * 0.55;
+      let across = vec2f(-dir.y, dir.x) * 0.95;
       let w1 = room(M * reflect(-V, normalize(vec3f(across, 1.0))));
       let w2 = room(M * reflect(-V, normalize(vec3f(-across, 1.0))));
-      col += vec3f(max(w1, w2) * 0.5 * (1.0 - d / 0.9));
+      col += vec3f(max(w1, w2) * 0.22 * (1.0 - d / 0.9));
     }
   }
   return col;
@@ -242,11 +260,11 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   if (art > 0.0) {
     var f = vec3f(0.0);
     if (u.artMode > 0.5) {
-      f = iconHolo(M, V, px - u.art.xy, false);
+      f = iconHolo(M, V, px, px - u.art.xy, false);
     } else {
       // Over a picture: one even grating, faint (the plastic's gloss is below, over the whole face),
       // and the site's icon, embossed in it.
-      f = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1150.0, 0.1, 0.0) + iconHolo(M, V, px - u.art.xy, true);
+      f = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1150.0, 0.1, 0.0) + iconHolo(M, V, px, px - u.art.xy, true);
     }
     col += f * mix(vec3f(1.0), u.tint, 0.6) * art;
   }
