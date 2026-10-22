@@ -60,18 +60,17 @@ export function keptTitle(title: string): string | null {
   return t && !/^(YouTube|X|Twitter|Instagram)$/.test(t) ? t : null;
 }
 
-/** The feeds the off-ramp stands in front of (offramp.ts): X's home timeline, YouTube's and
- *  Instagram's home pages, LinkedIn's feed. */
-export function isFeed(href: string): boolean {
+/** The sites whose pages the off-ramp stands in front of. */
+const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com"]);
+
+/** Whether the off-ramp stands in front of a page (offramp.ts): any of X's, YouTube's, Instagram's
+ *  or LinkedIn's (the user: feeds or not), but a video or a post, which has its pre-flight instead. */
+export function rampHere(href: string): boolean {
   let u: URL;
   try {
     u = new URL(href);
   } catch {
     return false;
   }
-  const host = u.hostname.replace(/^(www|m|mobile)\./, "");
-  const path = u.pathname.replace(/\/+$/, "") || "/";
-  if (host === "x.com" || host === "twitter.com") return path === "/" || path === "/home";
-  if (host === "linkedin.com") return path === "/" || path === "/feed";
-  return (host === "youtube.com" || host === "instagram.com") && path === "/";
+  return RAMPED.has(u.hostname.replace(/^(www|m|mobile)\./, "")) && keptUrl(href) === null;
 }

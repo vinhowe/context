@@ -1,6 +1,6 @@
-// The off-ramp (the user: by default, the way off X, YouTube and the rest): a feed (pages.ts isFeed)
-// is covered with "this or that?" from the reading list, two entries side by side; left arrow or h
-// for the left, right arrow or l for the right, down or j when you can't say (nothing recorded).
+// The off-ramp (the user: by default, the way off X, YouTube and the rest): a page of theirs, feed
+// or not, but a video or a post (those have a pre-flight: pages.ts rampHere), is covered with
+// "this or that?" from the reading list, two entries side by side; left arrow or h for the left, right arrow or l for the right, down or j when you can't say (nothing recorded).
 // The two are trading cards in holographic foil, on a dark table (holo/deck.ts, holocard.ts),
 // turning toward the pointer. Under them, the top so far, a page at
 // a time ([ and ] turn it: toplist.ts). The panel's Reading pane picks each pair, a new one for
@@ -11,7 +11,7 @@
 // page loaded anew remembers).
 import { plainKey } from "./cover";
 import { icon, keys } from "./icons";
-import { isFeed } from "./pages";
+import { rampHere } from "./pages";
 import { pageOf, TOP_CSS, topList } from "./toplist";
 import { Deck } from "./holo/deck";
 import { CARD_CSS, TABLE_CSS } from "./holocss";
@@ -188,7 +188,7 @@ class OffRamp {
   tick(): void {
     if (location.href !== this.was) {
       this.was = location.href;
-      if (!isFeed(this.was)) {
+      if (!rampHere(this.was)) {
         this.hide();
       } else if (!this.open && !this.through) this.show();
     }

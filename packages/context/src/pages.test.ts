@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFeed, keptTitle, keptUrl } from "./pages";
+import { keptTitle, keptUrl, rampHere } from "./pages";
 
 describe("pages worth keeping a link to", () => {
   it("a video or short, a post, by what says which it is", () => {
@@ -56,20 +56,23 @@ describe("pages worth keeping a link to", () => {
     ]);
   });
 
-  it("the feeds the off-ramp stands in front of", () => {
-    const feeds = [
+  it("the pages the off-ramp stands in front of: any of the sites', but a video or a post", () => {
+    const ramped = [
       "https://x.com/home",
       "https://twitter.com/",
+      "https://x.com/DarioAmodei",
       "https://www.youtube.com/",
-      "https://www.instagram.com/",
+      "https://www.youtube.com/feed/subscriptions",
+      "https://www.youtube.com/results?search_query=a",
+      "https://www.instagram.com/natgeo/",
       "https://www.linkedin.com/feed/",
     ];
     const not = [
-      "https://x.com/DarioAmodei",
       "https://www.youtube.com/watch?v=a",
+      "https://x.com/DarioAmodei/status/1834",
       "https://news.ycombinator.com/",
-      "https://www.instagram.com/natgeo/",
+      "https://example.com/",
     ];
-    expect([...feeds, ...not].map(isFeed)).toEqual([...feeds.map(() => true), ...not.map(() => false)]);
+    expect([...ramped, ...not].map(rampHere)).toEqual([...ramped.map(() => true), ...not.map(() => false)]);
   });
 });
