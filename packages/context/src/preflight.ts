@@ -116,6 +116,11 @@ class PreFlight {
   }
 
   /** A key while the cover's up: the cover's, never the page's. */
+  /** This copy has stopped: its cover comes off the page (else a newer copy's sits over a dead one). */
+  remove(): void {
+    this.cover.remove();
+  }
+
   key(e: KeyboardEvent): void {
     const what = KEYS[e.key];
     if (!this.cover.up() || !what || !plainKey(e)) return;
@@ -133,6 +138,9 @@ export function preflight(
   signal: AbortSignal,
 ): void {
   const pf = new PreFlight(tell);
+  signal.addEventListener("abort", () => {
+    pf.remove();
+  });
   every(250, () => {
     pf.tick();
   });

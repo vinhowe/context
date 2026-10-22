@@ -106,6 +106,11 @@ class LinkFlight {
     else location.assign(l.url);
   }
 
+  /** This copy has stopped: its cover comes off the page (else a newer copy's sits over a dead one). */
+  remove(): void {
+    this.cover.remove();
+  }
+
   key(e: KeyboardEvent): void {
     const what = KEYS[e.key];
     if (!this.cover.up() || !what || !plainKey(e)) return;
@@ -123,6 +128,9 @@ export function hnLinks(
   signal: AbortSignal,
 ): void {
   const flight = new LinkFlight(tell);
+  signal.addEventListener("abort", () => {
+    flight.remove();
+  });
   const hold = (e: MouseEvent): void => {
     if (!flight.clicked(e)) return;
     e.preventDefault();

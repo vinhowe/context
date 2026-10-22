@@ -22,6 +22,8 @@ export interface Cover {
   hide: () => void;
   note: (words: string) => void;
   up: () => boolean;
+  /** Taken off the page for good (this copy of the script has stopped). */
+  remove: () => void;
 }
 
 export function cover(onStash: () => void, onNow: () => void, onBack: () => void): Cover {
@@ -71,6 +73,9 @@ export function cover(onStash: () => void, onNow: () => void, onBack: () => void
       hint.textContent = words;
     },
     up: () => !div.hidden,
+    remove: () => {
+      host.remove();
+    },
   };
 }
 

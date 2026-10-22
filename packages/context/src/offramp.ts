@@ -169,6 +169,13 @@ class OffRamp {
     void this.ask();
   }
 
+  /** This copy has stopped (the extension reloaded): its cover comes off the page, else the new
+   *  copy's would sit over a dead one, its countdown frozen. */
+  remove(): void {
+    this.ui.deck.stop();
+    this.ui.host.remove();
+  }
+
   private hide(): void {
     if (!this.open) return;
     this.open = false;
@@ -255,6 +262,9 @@ export function offramp(
   signal: AbortSignal,
 ): void {
   const ramp = new OffRamp(app, tell, signal);
+  signal.addEventListener("abort", () => {
+    ramp.remove();
+  });
   every(250, () => {
     ramp.tick();
   });
