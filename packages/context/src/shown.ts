@@ -35,13 +35,3 @@ export const pairOf = (v: unknown): Pair | null =>
 
 /** A picture to show: a data URL of an image (the page can't reach the hub itself). */
 export const dataUrl = (v: unknown): v is string => typeof v === "string" && v.startsWith("data:image/");
-
-/** What a card's picture box shows: the page's picture; with none, the site's icon, full bleed;
- *  with neither, nothing (the card's own foil shows there). */
-export function pictureOf(c?: Shown | null): { kind: "page" | "icon" | "none"; src: string | null } {
-  const image = c?.image;
-  const icon = c?.icon;
-  if (dataUrl(image)) return { kind: "page", src: image };
-  if (dataUrl(icon)) return { kind: "icon", src: icon };
-  return { kind: "none", src: null };
-}

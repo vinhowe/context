@@ -42,7 +42,6 @@ box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.55),0 1p
 .art{height:37%;flex-shrink:0;border-radius:3px;overflow:hidden;background:#000;
 box-shadow:0 0 0 1px rgb(0 0 0/.8),0 0 0 2px rgb(255 255 255/.16)}
 .picture{display:block;width:100%;height:100%;object-fit:cover}.art.icon .picture{display:none}
-.art.favicon .picture{image-rendering:pixelated}
 .art.mat .picture{box-sizing:border-box;margin:${String(MAT)}px;width:calc(100% - ${String(2 * MAT)}px);height:calc(100% - ${String(2 * MAT)}px);
 border-radius:2px;box-shadow:0 0 0 1px rgb(0 0 0/.85),0 0 0 2px rgb(255 255 255/.12)}
 .type{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 9px;
