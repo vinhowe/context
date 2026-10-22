@@ -1,72 +1,37 @@
-// What the card is printed on, drawn once a page as textures that tile without a seam: the text
-// box's paper (a grain and short fibres, light and dark, multiplied onto its colour) and the
-// plates' print (the fine mottle of ink laid down by a press, overlaid). As CSS custom properties
-// on the row of cards (holocss.ts uses them).
+// What the card is printed on, as it looks: coated board under a laminate, so no fibre or grain
+// shows; only the faint, soft unevenness of a printed solid, the ink laid a little thicker here
+// and thinner there, a millimetre or so across. Drawn once a page as textures that tile without a
+// seam (random values on a coarse grid, wrapped, smoothed), as CSS custom properties on the row of
+// cards: --paper multiplied onto the text box, --print overlaid on the plates (holocss.ts).
 
 const SIZE = 256;
+const CELLS = 24;
 
-function canvas(): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+/** A smooth unevenness that tiles: random values on a coarse grid, wrapped, blended between. */
+function mottle(mid: number, spread: number): string {
   const cv = document.createElement("canvas");
   cv.width = cv.height = SIZE;
   const g = cv.getContext("2d");
-  return g ? [cv, g] : null;
-}
-
-/** A gentle grain round `mid`, `spread` either side, each pixel its own. */
-function grainOn(g: CanvasRenderingContext2D, mid: number, spread: number): void {
+  if (!g) return "none";
+  const grid = Array.from({ length: CELLS * CELLS }, () => Math.random() * 2 - 1);
+  const at = (x: number, y: number): number => grid[((y + CELLS) % CELLS) * CELLS + ((x + CELLS) % CELLS)] ?? 0;
+  const ease = (t: number): number => t * t * (3 - 2 * t);
   const img = g.createImageData(SIZE, SIZE);
-  for (let i = 0; i < SIZE * SIZE; i++) {
-    const v = mid + (Math.random() * 2 - 1) * spread;
-    img.data.set([v, v, v * 0.98, 255], i * 4);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const gx = (x / SIZE) * CELLS;
+      const gy = (y / SIZE) * CELLS;
+      const ix = Math.floor(gx);
+      const iy = Math.floor(gy);
+      const fx = ease(gx - ix);
+      const fy = ease(gy - iy);
+      const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * fx;
+      const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * fx;
+      const v = mid + (top + (bottom - top) * fy) * spread;
+      img.data.set([v, v, v, 255], (y * SIZE + x) * 4);
+    }
   }
   g.putImageData(img, 0, 0);
-}
-
-/** One fibre: a short, slightly bent stroke, drawn again across each edge it crosses (so it tiles). */
-function fibre(g: CanvasRenderingContext2D, light: boolean): void {
-  const x = Math.random() * SIZE;
-  const y = Math.random() * SIZE;
-  const a = Math.random() * Math.PI;
-  const len = 4 + Math.random() * 12;
-  const bend = (Math.random() - 0.5) * 4;
-  g.strokeStyle = light
-    ? `rgb(255 255 250 / ${String(0.25 + Math.random() * 0.25)})`
-    : `rgb(110 90 60 / ${String(0.04 + Math.random() * 0.08)})`;
-  g.lineWidth = 0.4 + Math.random() * 0.7;
-  for (const [ox, oy] of [
-    [0, 0],
-    [-SIZE, 0],
-    [SIZE, 0],
-    [0, -SIZE],
-    [0, SIZE],
-  ]) {
-    g.beginPath();
-    g.moveTo(x + (ox ?? 0), y + (oy ?? 0));
-    g.quadraticCurveTo(
-      x + (ox ?? 0) + Math.cos(a) * len * 0.5 + bend,
-      y + (oy ?? 0) + Math.sin(a) * len * 0.5 - bend,
-      x + (ox ?? 0) + Math.cos(a) * len,
-      y + (oy ?? 0) + Math.sin(a) * len,
-    );
-    g.stroke();
-  }
-}
-
-function paper(): string {
-  const made = canvas();
-  if (!made) return "none";
-  const [cv, g] = made;
-  grainOn(g, 246, 9);
-  for (let i = 0; i < 650; i++) fibre(g, false);
-  for (let i = 0; i < 300; i++) fibre(g, true);
-  return `url(${cv.toDataURL("image/png")})`;
-}
-
-function print(): string {
-  const made = canvas();
-  if (!made) return "none";
-  const [cv, g] = made;
-  grainOn(g, 128, 14);
   return `url(${cv.toDataURL("image/png")})`;
 }
 
@@ -74,7 +39,7 @@ let made: { paper: string; print: string } | undefined;
 
 /** The textures, set on `on` as --paper and --print (drawn the first time). */
 export function printOn(on: HTMLElement): void {
-  made ??= { paper: paper(), print: print() };
+  made ??= { paper: mottle(250, 4), print: mottle(128, 6) };
   on.style.setProperty("--paper", made.paper);
   on.style.setProperty("--print", made.print);
 }
