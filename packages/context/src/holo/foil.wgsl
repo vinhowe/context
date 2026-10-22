@@ -204,8 +204,9 @@ fn iconHolo(M: mat3x3f, V: vec3f, px: vec2f, lp: vec2f, onPicture: bool) -> vec3
   return col;
 }
 
-// The frame's foil, by the card's pattern: 0 cracked ice (facets, each its own way), 1 a linear
-// rainbow (grooves one way, slowly wandering), 2 rings (grooves round a centre), 3 a starburst
+// The frame's foil, by the card's pattern: 0 cracked ice (facets, each its own way, meeting with no
+// line between: a facet's edge is only where the light it sends changes), 1 a linear rainbow
+// (grooves one way, slowly wandering), 2 rings (grooves round a centre), 3 a starburst
 // (grooves out from it), 4 cosmos (a plain grating under thick glitter).
 fn frameFoil(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   let q = px + u.offset;
@@ -221,7 +222,6 @@ fn frameFoil(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     th = u.bias + (h.x - 0.5) * 3.14159265 * u.spread;
     pitch = mix(u.pitchLo, u.pitchHi, h.y);
     n = normalize(surface(px, 0.0) + vec3f((hash2(vc.xy + 3.7) - 0.5) * u.tipAmt, 0.0));
-    seam = mix(0.3, 1.0, smoothstep(0.0, 0.07, vc.w - vc.z));
   } else if (p == 1) {
     th = u.bias + 0.5 * u.spread * sin(q.x * 0.013 + q.y * 0.009);
     pitch = mix(u.pitchLo, u.pitchHi, 0.5 + 0.5 * sin(q.y * 0.021));
