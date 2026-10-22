@@ -66,12 +66,13 @@ const METALS: readonly (readonly [readonly [number, number, number], number])[] 
 export function quirksOf(id: string): Quirks {
   const r = random(seedOf(id));
   const between = (lo: number, hi: number): number => lo + (hi - lo) * r();
+  // Each pattern as likely as the next (cracked ice, once most of them, is what you notice).
   const pattern = pick(r, [
-    [0, 0.35],
-    [1, 0.2],
-    [2, 0.15],
-    [3, 0.15],
-    [4, 0.15],
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [3, 1],
+    [4, 1],
   ]);
   const tint = pick(r, METALS);
   const pitchLo = between(750, 1000);
