@@ -3,6 +3,7 @@
 // a pass down each and back up, and the composite onto the canvas. The icon's stamp is the
 // card's own texture. Drawn only when how it looks has changed.
 import { HDR, type Gpu } from "./gpu";
+import type { Quirks } from "./quirks";
 import { STAMP } from "./stamp";
 
 /** How far past the card's edge the bloom may spill, in CSS pixels (holocss.ts sizes the canvas). */
@@ -21,7 +22,8 @@ export interface Look {
   art: readonly [number, number, number, number] | null;
   rx: number;
   ry: number;
-  gold: boolean;
+  /** Its foil's own pattern, metal and flaws (quirks.ts). */
+  quirks: Quirks;
   /** No picture: the box is the icon, tiled, on plain foil. */
   iconOnly: boolean;
 }
@@ -42,7 +44,7 @@ export class Surface {
   private readonly compBuf: GPUBuffer;
   private readonly stamp: GPUTexture;
   private readonly foilBind: GPUBindGroup;
-  private readonly foilData = new Float32Array(16);
+  private readonly foilData = new Float32Array(36);
   private readonly compData = new Float32Array(8);
   private passes: Pass[] = [];
   private scene: GPUTextureView | null = null;
@@ -61,7 +63,7 @@ export class Surface {
     ctx.configure({ device, format: g.format, alphaMode: "premultiplied" });
     const uniform = (size: number): GPUBuffer =>
       device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.foilBuf = uniform(64);
+    this.foilBuf = uniform(144);
     this.compBuf = uniform(32);
     this.stamp = device.createTexture({
       size: [STAMP, STAMP],
@@ -112,8 +114,11 @@ export class Surface {
 
   private write(look: Look, W: number, H: number): void {
     const art = look.art ?? [-1000, -1000, 0, 0];
-    this.foilData.set([look.w, look.h, INSET, look.dpr, ...art, look.rx, look.ry, look.gold ? 1 : 0, this.g.norm]);
-    this.foilData.set([MARGIN, look.iconOnly ? 1 : 0, 0, 0], 12);
+    const q = look.quirks;
+    this.foilData.set([look.w, look.h, INSET, look.dpr, ...art, look.rx, look.ry, MARGIN, this.g.norm]);
+    this.foilData.set([look.iconOnly ? 1 : 0, q.pattern, q.cell, q.tip, q.bias, q.spread, q.pitchLo, q.pitchHi], 12);
+    this.foilData.set([...q.tint, q.eta, q.center[0] * look.w, q.center[1] * look.h, q.mirror, q.scratches], 20);
+    this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, 0, 0, 0], 28);
     this.g.device.queue.writeBuffer(this.foilBuf, 0, this.foilData);
     this.compData.set([1 / W, 1 / H, look.w, look.h, MARGIN, look.dpr, BLOOM, EXPOSURE]);
     this.g.device.queue.writeBuffer(this.compBuf, 0, this.compData);

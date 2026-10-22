@@ -1,27 +1,23 @@
 // The off-ramp's two cards in foil: each a card's layout (holocard.ts), its turn (tilt.ts) and
 // its foil (surface.ts), on one GPU (gpu.ts), made the first time the cover's up. Frames are drawn
 // only while something moves, or a card changed (a new pair, the fonts come in and reflow it, the
-// page resizes), and only for the card that did. A reading keeps its foil: gold or silver by its id.
+// page resizes), and only for the card that did. Each reading's foil is its own, and always the
+// same (quirks.ts).
 import { fill, slot, type Slot } from "../holocard";
 import { dataUrl, type Pair, type Shown } from "../shown";
 import { loadFonts } from "./fonts";
 import { holoGpu } from "./gpu";
+import { quirksOf, type Quirks } from "./quirks";
 import { stampOf } from "./stamp";
 import { Surface, type Look } from "./surface";
 import { Tilt } from "./tilt";
-
-/** Gold, about one reading in three. */
-function golden(id: string): boolean {
-  let h = 7;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
-  return h % 3 === 0;
-}
 
 export class Deck {
   readonly row: HTMLElement;
   private readonly slots: Slot[];
   private readonly tilts: Tilt[];
   private readonly cards: (Shown | null)[] = [null, null];
+  private readonly quirks: Quirks[] = [quirksOf(""), quirksOf("")];
   private readonly stamps: (Uint8Array<ArrayBuffer> | null)[] = [null, null];
   private surfaces: Surface[] | null = null;
   private live = false;
@@ -65,8 +61,9 @@ export class Deck {
       const s = this.slots[i];
       if (!s) return;
       this.cards[i] = c;
+      this.quirks[i] = quirksOf(c.id);
       fill(s, c);
-      s.el.classList.toggle("gold", golden(c.id));
+      s.el.classList.toggle("gold", this.quirks[i].warm);
       void stampOf(c.icon).then((px) => {
         if (this.cards[i] !== c) return;
         this.stamps[i] = px;
@@ -119,7 +116,7 @@ export class Deck {
       ],
       rx: t?.rx ?? 0,
       ry: t?.ry ?? 0,
-      gold: card ? golden(card.id) : false,
+      quirks: this.quirks[i] ?? quirksOf(""),
       iconOnly: !dataUrl(card?.image),
     };
   }
