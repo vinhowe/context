@@ -1,6 +1,6 @@
 // A card turning toward the pointer (resting flat when it's away), on a damped spring (a pull
-// toward where the pointer says against its own swing, stepped in real time, a touch under
-// critical damping, so a quick move overshoots a little and settles), a little raised while
+// toward where the pointer says against its own swing, stepped in real time, well under
+// critical damping, so a quick move overshoots and swings back before it settles), a little raised while
 // pointed at, on a spring too; and the light on it: lit from above and in front,
 // it darkens as it turns away from the lamp, as much as Lambert says, and its shadow on the table
 // falls below it, shifts with the turn, and softens as it lifts (moved and faded only: blurred
@@ -11,9 +11,10 @@ const reduce = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").mat
 /** The most it turns, in radians. */
 const MOST = 0.3;
 /** The spring: how hard it pulls (per second squared) and how much it's damped (per second).
- *  Critical damping would be 2 * sqrt(STIFF), 26: a little less, a little overshoot. */
-const STIFF = 170;
-const DAMP = 20;
+ *  Critical damping would be 2 * sqrt(STIFF), 29: well under it, a springy card that overshoots
+ *  by about a fifth and swings back once before it settles. */
+const STIFF = 210;
+const DAMP = 13;
 /** Stepped this finely, whatever the frame rate; a frame taken as at most this long. */
 const STEP = 1 / 240;
 const LONGEST = 1 / 20;
