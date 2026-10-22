@@ -4,7 +4,7 @@
 // page resizes), and only for the card that did. A choice moves them (moves.ts). Each reading's foil is its own, and always the
 // same (quirks.ts).
 import { fill, slot, type Slot } from "../holocard";
-import { dataUrl, type Pair, type Shown } from "../shown";
+import { pictureOf, type Pair, type Shown } from "../shown";
 import { loadFonts } from "./fonts";
 import { comeForward, fallBack, offTheSide } from "./moves";
 import { holoGpu } from "./gpu";
@@ -120,7 +120,7 @@ export class Deck {
 
   private look(s: Slot, i: number): Look {
     const t = this.tilts[i];
-    const card = this.cards[i];
+    const picture = pictureOf(this.cards[i]).kind;
     return {
       w: s.el.offsetWidth,
       h: s.el.offsetHeight,
@@ -134,8 +134,8 @@ export class Deck {
       rx: t?.rx ?? 0,
       ry: t?.ry ?? 0,
       quirks: this.quirks[i] ?? quirksOf(""),
-      iconOnly: !dataUrl(card?.image),
-      mat: s.art.classList.contains("mat") && dataUrl(card?.image),
+      picture,
+      mat: s.art.classList.contains("mat") && picture !== "none",
     };
   }
 }

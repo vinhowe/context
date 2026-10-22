@@ -26,8 +26,9 @@ export interface Look {
   ry: number;
   /** Its foil's own pattern, metal and flaws (quirks.ts). */
   quirks: Quirks;
-  /** No picture: the box is the icon, tiled, on plain foil. */
-  iconOnly: boolean;
+  /** What's in the picture box: the page's picture, the site's icon (full bleed), or nothing (the
+   *  card's own foil). */
+  picture: "page" | "icon" | "none";
   /** The picture inset in a mat of the card's own foil. */
   mat: boolean;
 }
@@ -120,7 +121,10 @@ export class Surface {
     const art = look.art ?? [-1000, -1000, 0, 0];
     const q = look.quirks;
     this.foilData.set([look.w, look.h, INSET, look.dpr, ...art, look.rx, look.ry, MARGIN, this.g.norm]);
-    this.foilData.set([look.iconOnly ? 1 : 0, q.pattern, q.cell, q.tip, q.bias, q.spread, q.pitchLo, q.pitchHi], 12);
+    this.foilData.set(
+      [{ page: 0, none: 1, icon: 2 }[look.picture], q.pattern, q.cell, q.tip, q.bias, q.spread, q.pitchLo, q.pitchHi],
+      12,
+    );
     this.foilData.set([...q.tint, q.eta, q.center[0] * look.w, q.center[1] * look.h, q.mirror, q.scratches], 20);
     this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, look.mat ? MAT : 0, 0, 0], 28);
     this.g.device.queue.writeBuffer(this.foilBuf, 0, this.foilData);

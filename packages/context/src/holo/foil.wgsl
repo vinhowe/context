@@ -259,13 +259,15 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   if (frame > 0.0) { col += frameFoil(M, V, px) * frame; }
   if (art > 0.0) {
     var f = vec3f(0.0);
-    if (u.artMode > 0.5) {
+    if (u.artMode > 0.5 && u.artMode < 1.5) {
+      // No picture, not even the site's icon: the card's own foil.
       f = iconHolo(M, V, px, px - u.art.xy, false);
     } else {
-      // Over a picture: one even grating, faint (the plastic's gloss is below, over the whole face),
-      // and the site's icon, embossed in it. With a mat (u.mat wide), the picture is inset, and
-      // the band round it is the card's own foil.
-      f = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1150.0, 0.1, 0.0) + iconHolo(M, V, px, px - u.art.xy, true);
+      // Over a picture (artMode 0 a page's, 2 the site's icon, full bleed): one even grating, faint
+      // (the plastic's gloss is below, over the whole face); over a page's, the site's icon embossed
+      // in it too. With a mat (u.mat wide), the picture is inset, the band round it the card's own foil.
+      f = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1150.0, 0.1, 0.0);
+      if (u.artMode < 0.5) { f += iconHolo(M, V, px, px - u.art.xy, true); }
       if (u.mat > 0.0) {
         let band = smoothstep(-0.75, 0.75, sdBox(px - ac, u.art.zw * 0.5 - vec2f(u.mat), 2.0));
         f = mix(f, frameFoil(M, V, px), band);
