@@ -3,7 +3,7 @@
 // margin wider than the card (holo/surface.ts MARGIN), screened over it; its shadow lies on the
 // table, not turned with it. Without WebGPU (.nogpu), a flat foil stands in.
 import { DISPLAY, LABEL, TEXT } from "./holo/fonts";
-import { MARGIN } from "./holo/surface";
+import { MARGIN, MAT } from "./holo/surface";
 
 const display = `"${DISPLAY}", Georgia, "Times New Roman", serif`;
 const text = `"${TEXT}", Georgia, "Times New Roman", serif`;
@@ -42,6 +42,8 @@ box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.55),0 1p
 .art{height:37%;flex-shrink:0;border-radius:3px;overflow:hidden;background:#000;
 box-shadow:0 0 0 1px rgb(0 0 0/.8),0 0 0 2px rgb(255 255 255/.16)}
 .picture{display:block;width:100%;height:100%;object-fit:cover}.art.icon .picture{display:none}
+.art.mat .picture{box-sizing:border-box;margin:${String(MAT)}px;width:calc(100% - ${String(2 * MAT)}px);height:calc(100% - ${String(2 * MAT)}px);
+border-radius:2px;box-shadow:0 0 0 1px rgb(0 0 0/.85),0 0 0 2px rgb(255 255 255/.12)}
 .type{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 9px;
 font:600 11px/1 ${label};letter-spacing:.09em;text-transform:uppercase;color:var(--plate-muted)}
 .type span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

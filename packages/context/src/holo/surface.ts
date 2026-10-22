@@ -8,6 +8,8 @@ import { STAMP } from "./stamp";
 
 /** How far past the card's edge the bloom may spill, in CSS pixels (holocss.ts sizes the canvas). */
 export const MARGIN = 48;
+/** How wide a foil mat round a picture is, in CSS pixels, when the card has one (holocss.ts). */
+export const MAT = 10;
 const LEVELS = 5;
 const INSET = 10;
 const BLOOM = 0.07;
@@ -26,6 +28,8 @@ export interface Look {
   quirks: Quirks;
   /** No picture: the box is the icon, tiled, on plain foil. */
   iconOnly: boolean;
+  /** The picture inset in a mat of the card's own foil. */
+  mat: boolean;
 }
 
 interface Pass {
@@ -118,7 +122,7 @@ export class Surface {
     this.foilData.set([look.w, look.h, INSET, look.dpr, ...art, look.rx, look.ry, MARGIN, this.g.norm]);
     this.foilData.set([look.iconOnly ? 1 : 0, q.pattern, q.cell, q.tip, q.bias, q.spread, q.pitchLo, q.pitchHi], 12);
     this.foilData.set([...q.tint, q.eta, q.center[0] * look.w, q.center[1] * look.h, q.mirror, q.scratches], 20);
-    this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, 0, 0, 0], 28);
+    this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, look.mat ? MAT : 0, 0, 0], 28);
     this.g.device.queue.writeBuffer(this.foilBuf, 0, this.foilData);
     this.compData.set([1 / W, 1 / H, look.w, look.h, MARGIN, look.dpr, BLOOM, EXPOSURE]);
     this.g.device.queue.writeBuffer(this.compBuf, 0, this.compData);

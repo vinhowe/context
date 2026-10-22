@@ -1,9 +1,9 @@
 // One card on the off-ramp, as a trading card is laid out: a name plate (the reading's name, its
-// link), a bevelled picture window (the page's picture; with none, the site's icon in foil), a type
-// line (the site, its icon as the set symbol), a text box (the rest of the words; a stashed page,
-// with none, its description), and a collector line (the list it's in, and its key). Built once a
-// side and filled for each pair; the foil goes over it (holo/surface.ts), the turn under it
-// (holo/tilt.ts).
+// link), a bevelled picture window (the page's picture in a mat of the card's own foil; with none,
+// the site's icon in foil), a type line (the site, its icon as the set symbol), a text box (the
+// rest of the words; a stashed page, with none, its description), and a collector line (the list
+// it's in, and its key). Built once a side and filled for each pair; the foil goes over it
+// (holo/surface.ts), the turn under it (holo/tilt.ts).
 import { nameAndRest } from "./cardwords";
 import { linked } from "./linked";
 import { dataUrl, type Shown } from "./shown";
@@ -38,7 +38,7 @@ export function slot(key: HTMLElement): Slot {
   const mark = part("img", "mark");
   mark.alt = "";
   const name = part("h2", "name plate");
-  const art = part("div", "art", picture);
+  const art = part("div", "art mat", picture);
   const site = part("span", "");
   const text = part("div", "text");
   const list = part("span", "");

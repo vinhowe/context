@@ -135,6 +135,7 @@ export class Deck {
       ry: t?.ry ?? 0,
       quirks: this.quirks[i] ?? quirksOf(""),
       iconOnly: !dataUrl(card?.image),
+      mat: s.art.classList.contains("mat") && dataUrl(card?.image),
     };
   }
 }

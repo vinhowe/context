@@ -18,7 +18,7 @@ struct U {
   tint: vec3f, eta: f32,
   center: vec2f, mirror: f32, scratches: f32,
   offset: vec2f, artAngle: f32, tile: f32,
-  sparkle: f32, pad0: f32, pad1: f32, pad2: f32,
+  sparkle: f32, mat: f32, pad1: f32, pad2: f32,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<uniform> spec: array<vec4f, 16>;
@@ -263,8 +263,13 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
       f = iconHolo(M, V, px, px - u.art.xy, false);
     } else {
       // Over a picture: one even grating, faint (the plastic's gloss is below, over the whole face),
-      // and the site's icon, embossed in it.
+      // and the site's icon, embossed in it. With a mat (u.mat wide), the picture is inset, and
+      // the band round it is the card's own foil.
       f = shade(M, V, up, vec3f(cos(u.artAngle), sin(u.artAngle), 0.0), 1150.0, 0.1, 0.0) + iconHolo(M, V, px, px - u.art.xy, true);
+      if (u.mat > 0.0) {
+        let band = smoothstep(-0.75, 0.75, sdBox(px - ac, u.art.zw * 0.5 - vec2f(u.mat), 2.0));
+        f = mix(f, frameFoil(M, V, px), band);
+      }
     }
     col += f * mix(vec3f(1.0), u.tint, 0.6) * art;
   }
