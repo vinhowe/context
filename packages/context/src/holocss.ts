@@ -27,6 +27,8 @@ export const CARD_CSS = `.cards{display:flex;flex-wrap:wrap;justify-content:cent
 .card.gold{--body:#1b140a;--plate:#3d2e17;--plate-muted:#e2cfa6;--parchment:#f1e5c6}
 .tilt{position:relative;width:100%;height:100%;will-change:transform}
 .face{position:absolute;inset:0;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgb(255 255 255/.14)}
+.edge{position:absolute;inset:0;border-radius:16px;background:linear-gradient(180deg,#ebe7dc,#aaa598);
+box-shadow:inset 0 0 0 1px rgb(0 0 0/.55)}
 .shadow{position:absolute;inset:8px 10px 0;border-radius:18px;background:rgb(0 0 0/.85);filter:blur(20px);
 will-change:transform,opacity;pointer-events:none}
 .shade{position:absolute;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none}
@@ -34,7 +36,8 @@ will-change:transform,opacity;pointer-events:none}
 height:calc(100% + ${String(2 * MARGIN)}px);mix-blend-mode:screen;pointer-events:none;z-index:2}
 .inner{position:absolute;inset:10px;z-index:1;border-radius:9px;background:var(--body);display:flex;flex-direction:column;
 gap:6px;padding:7px;box-sizing:border-box;text-align:left}
-.plate{background:var(--plate);color:var(--plate-fg);border-radius:5px;
+.plate{background-color:var(--plate);background-image:var(--print,none);background-size:128px;background-blend-mode:soft-light;
+color:var(--plate-fg);border-radius:5px;
 box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.55),0 1px 2px rgb(0 0 0/.5)}
 .name{margin:0;padding:6px 10px 7px;font:800 17px/1.08 ${display};letter-spacing:-.005em;text-wrap:balance}
 .name span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -48,7 +51,8 @@ border-radius:2px;box-shadow:0 0 0 1px rgb(0 0 0/.85),0 0 0 2px rgb(255 255 255/
 font:600 11px/1 ${label};letter-spacing:.09em;text-transform:uppercase;color:var(--plate-muted)}
 .type span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mark{width:13px;height:13px;border-radius:3px;flex-shrink:0}
-.text{flex:1;min-height:0;overflow:hidden;padding:9px 12px;border-radius:3px;background:var(--parchment);color:var(--ink);
+.text{flex:1;min-height:0;overflow:hidden;padding:9px 12px;border-radius:3px;background-color:var(--parchment);
+background-image:var(--paper,none);background-size:256px;background-blend-mode:multiply;color:var(--ink);
 box-shadow:inset 0 0 0 1px rgb(0 0 0/.28),inset 0 2px 6px rgb(0 0 0/.12);font:400 15px/1.32 ${text};white-space:pre-line}
 .foot{display:flex;align-items:center;justify-content:space-between;padding:0 3px;font:600 9.5px/1 ${label};
 letter-spacing:.1em;text-transform:uppercase;color:var(--plate-muted)}

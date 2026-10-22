@@ -48,7 +48,7 @@ export class Surface {
   private readonly compBuf: GPUBuffer;
   private readonly stamp: GPUTexture;
   private readonly foilBind: GPUBindGroup;
-  private readonly foilData = new Float32Array(36);
+  private readonly foilData = new Float32Array(40);
   private readonly compData = new Float32Array(8);
   private passes: Pass[] = [];
   private scene: GPUTextureView | null = null;
@@ -67,7 +67,7 @@ export class Surface {
     ctx.configure({ device, format: g.format, alphaMode: "premultiplied" });
     const uniform = (size: number): GPUBuffer =>
       device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.foilBuf = uniform(144);
+    this.foilBuf = uniform(160);
     this.compBuf = uniform(32);
     this.stamp = device.createTexture({
       size: [STAMP, STAMP],
@@ -122,7 +122,8 @@ export class Surface {
     this.foilData.set([look.w, look.h, INSET, look.dpr, ...art, look.rx, look.ry, MARGIN, this.g.norm]);
     this.foilData.set([look.iconOnly ? 1 : 0, q.pattern, q.cell, q.tip, q.bias, q.spread, q.pitchLo, q.pitchHi], 12);
     this.foilData.set([...q.tint, q.eta, q.center[0] * look.w, q.center[1] * look.h, q.mirror, q.scratches], 20);
-    this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, look.mat ? MAT : 0, 0, 0], 28);
+    this.foilData.set([...q.offset, q.artAngle, q.tile, q.sparkle, look.mat ? MAT : 0, q.filmNm, q.filmAmount], 28);
+    this.foilData.set([...q.bow, q.grain, 0], 36);
     this.g.device.queue.writeBuffer(this.foilBuf, 0, this.foilData);
     this.compData.set([1 / W, 1 / H, look.w, look.h, MARGIN, look.dpr, BLOOM, EXPOSURE]);
     this.g.device.queue.writeBuffer(this.compBuf, 0, this.compData);

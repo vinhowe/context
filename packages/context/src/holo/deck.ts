@@ -6,6 +6,7 @@
 import { fill, slot, type Slot } from "../holocard";
 import { dataUrl, type Pair, type Shown } from "../shown";
 import { loadFonts } from "./fonts";
+import { printOn } from "./paper";
 import { comeForward, fallBack, offTheSide } from "./moves";
 import { holoGpu } from "./gpu";
 import { quirksOf, type Quirks } from "./quirks";
@@ -27,6 +28,7 @@ export class Deck {
   constructor(keys: HTMLElement[], choose: (side: number) => void, signal: AbortSignal) {
     this.row = document.createElement("div");
     this.row.className = "cards";
+    printOn(this.row);
     this.slots = keys.map((k) => slot(k));
     this.tilts = this.slots.map((s) => new Tilt(s, this.wake, signal));
     this.slots.forEach((s, side) => {

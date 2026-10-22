@@ -9,6 +9,9 @@ const reduce = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").mat
 /** The most it turns, in radians. */
 const MOST = 0.3;
 const SPRING = 0.14;
+/** How thick the card is, in CSS pixels: about 0.5 mm at this size, made a few times more, as its
+ *  true edge at these turns would be under a pixel. */
+const THICK = 6;
 
 export interface Tilted {
   /** The card (pointed at), which doesn't turn. */
@@ -17,6 +20,8 @@ export interface Tilted {
   tilt: HTMLElement;
   shadow: HTMLElement;
   shade: HTMLElement;
+  /** Its edge, behind it: as it turns, the far side's edge shows. */
+  edge: HTMLElement;
 }
 
 export class Tilt {
@@ -66,7 +71,8 @@ export class Tilt {
   }
 
   private apply(): void {
-    const { tilt, shadow, shade } = this.parts;
+    const { tilt, shadow, shade, edge } = this.parts;
+    edge.style.transform = `translate(${String(-Math.sin(this.ry) * THICK)}px, ${String(Math.sin(this.rx) * THICK)}px)`;
     tilt.style.transform = `perspective(900px) rotateX(${String(this.rx)}rad) rotateY(${String(this.ry)}rad) scale(${String(1 + 0.03 * this.lift)})`;
     // Lambert's law: as bright as the card faces the lamp (above and in front, 0, -0.6, 0.8),
     // against facing you; turned up toward it, it can only be as bright as it was (the shade darkens).

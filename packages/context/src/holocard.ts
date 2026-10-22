@@ -22,6 +22,7 @@ export interface Slot {
   canvas: HTMLCanvasElement;
   shadow: HTMLElement;
   shade: HTMLElement;
+  edge: HTMLElement;
 }
 
 function part<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, ...kids: Node[]): HTMLElementTagNameMap[K] {
@@ -53,11 +54,12 @@ export function slot(key: HTMLElement): Slot {
   );
   const shade = part("div", "shade");
   const canvas = part("canvas", "");
-  const tilt = part("div", "tilt", part("div", "face", inner, shade), canvas);
+  const edge = part("div", "edge");
+  const tilt = part("div", "tilt", edge, part("div", "face", inner, shade), canvas);
   const shadow = part("div", "shadow");
   const el = part("div", "card", shadow, tilt);
-  for (const e of [shadow, art, shade, canvas]) e.setAttribute("aria-hidden", "true");
-  return { el, tilt, inner, name, art, picture, site, mark, text, list, canvas, shadow, shade };
+  for (const e of [shadow, art, shade, canvas, edge]) e.setAttribute("aria-hidden", "true");
+  return { el, tilt, inner, name, art, picture, site, mark, text, list, canvas, shadow, shade, edge };
 }
 
 /** The card filled with a reading. */

@@ -8,7 +8,9 @@
 // one of five patterns; over the picture, a faint grating and the site's icon, embossed; with no
 // picture, the icon tiled on plain foil, three layers at different offsets each seen from its own
 // angles. Every card's foil is its own (quirks.ts): its pattern and how it's cut, its metal, how
-// much goes into colour, where it's centred, its glitter, and a scratch or two.
+// much goes into colour, where it's centred, its glitter, a scratch or two, its bow, its grain (as
+// the blur it gives the lights), and
+// its laminate's film. The laminate is orange-peeled, and its gloss coloured by that thin film.
 struct U {
   size: vec2f, inset: f32, dpr: f32,
   art: vec4f,
@@ -18,7 +20,8 @@ struct U {
   tint: vec3f, eta: f32,
   center: vec2f, mirror: f32, scratches: f32,
   offset: vec2f, artAngle: f32, tile: f32,
-  sparkle: f32, mat: f32, pad1: f32, pad2: f32,
+  sparkle: f32, mat: f32, filmNm: f32, filmAmount: f32,
+  bow: vec2f, grain: f32, pad3: f32,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<uniform> spec: array<vec4f, 16>;
@@ -78,6 +81,50 @@ fn panel(L: vec3f, c: vec3f, right: vec3f, up: vec3f, hw: f32, hh: f32, power: f
   return power * ex * ey;
 }
 
+// Smooth value noise in [0, 1].
+fn noise(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let w = f * f * (3.0 - 2.0 * f);
+  let a = hash2(i).x;
+  let b = hash2(i + vec2f(1.0, 0.0)).x;
+  let c = hash2(i + vec2f(0.0, 1.0)).x;
+  let d = hash2(i + vec2f(1.0, 1.0)).x;
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+// The laminate's orange peel: a faint, irregular ripple in its height.
+fn peel(p: vec2f) -> f32 { return noise(p / 3.2) * 0.65 + noise(p / 1.3 + 17.0) * 0.35; }
+
+// The card's surface at px, as its normal: its bow (no card lies quite flat; u.bow, its slope at
+// the edges, a curve through the middle), and, `ripple` deep, the laminate's orange peel on it.
+fn surface(px: vec2f, ripple: f32) -> vec3f {
+  let q = (px - u.size * 0.5) / (u.size * 0.5);
+  var n = vec3f(u.bow * q, 1.0);
+  if (ripple > 0.0) {
+    let h = peel(px);
+    n += vec3f(h - peel(px + vec2f(1.0, 0.0)), h - peel(px + vec2f(0.0, 1.0)), 0.0) * ripple;
+  }
+  return normalize(n);
+}
+
+
+// Thin-film interference in the laminate's coating (u.filmNm thick, varying a little across the
+// card; index 1.5): light reflected off its top and off its bottom meets out of step by the path
+// through it, so each wavelength is reflected as much as cos of that phase says; summed over the
+// spectrum, white on average, coloured where the thickness and the angle favour some wavelengths.
+fn film(V: vec3f, n: vec3f, px: vec2f) -> vec3f {
+  let cosi = clamp(dot(V, n), 0.0, 1.0);
+  let cost = sqrt(1.0 - (1.0 - cosi * cosi) / 2.25);
+  let d = u.filmNm * (1.0 + 0.18 * (noise(px / 70.0) - 0.5));
+  var c = vec3f(0.0);
+  for (var k = 0; k < 16; k++) {
+    let lam = 400.0 + 18.75 * (f32(k) + 0.5);
+    c += spec[k].rgb * (0.5 + 0.5 * cos(12.566371 * 1.5 * d * cost / lam));
+  }
+  return c * u.norm * 2.0;
+}
+
 // The room's lights: an overhead softbox (c1, across r1, up u1) and a smaller one to the left.
 const c1 = vec3f(0.000000, -0.600000, 0.800000);
 const r1 = vec3f(1.000000, 0.000000, 0.000000);
@@ -95,11 +142,14 @@ fn roomRough(L: vec3f, rough: f32) -> f32 {
 
 // One point of foil, in the card's frame: its normal n, its grating's vector t, pitch d (nm),
 // how much goes into the first order (eta) and how much is mirror (base). M turns it into the room.
-fn shade(M: mat3x3f, V: vec3f, n: vec3f, t: vec3f, d: f32, eta: f32, base: f32) -> vec3f {
+fn shade(M: mat3x3f, V: vec3f, n: vec3f, t0: vec3f, d: f32, eta: f32, base: f32) -> vec3f {
+  let t = normalize(t0 - n * dot(t0, n));
   let g = cross(n, t);
   let vt = dot(V, t);
   let vg = dot(V, g);
-  var col = vec3f(room(M * reflect(-V, n)) * base);
+  // The foil's grain, far finer than a pixel, as what it does at this distance: it blurs the
+  // room's lights a little in the foil, each card's foil by its own (u.grain).
+  var col = vec3f(roomRough(M * reflect(-V, n), u.grain) * base);
   for (var m = 1; m <= 2; m++) {
     let em = select(eta * 0.2, eta, m == 1) * u.norm;
     for (var side = 0; side < 2; side++) {
@@ -110,7 +160,7 @@ fn shade(M: mat3x3f, V: vec3f, n: vec3f, t: vec3f, d: f32, eta: f32, base: f32) 
         let s = 1.0 - lt * lt - vg * vg;
         if (s > 0.0) {
           let L = lt * t - vg * g + sqrt(s) * n;
-          col += spec[k].rgb * (room(M * L) * em);
+          col += spec[k].rgb * (roomRough(M * L, u.grain) * em);
         }
       }
     }
@@ -121,7 +171,7 @@ fn shade(M: mat3x3f, V: vec3f, n: vec3f, t: vec3f, d: f32, eta: f32, base: f32) 
 // The icon hologram: three layers of tiles, each showing from its own band of viewing angles. Over
 // a picture (onPicture) only the icons, fainter; on its own, on a ground of plain foil.
 fn iconHolo(M: mat3x3f, V: vec3f, px: vec2f, lp: vec2f, onPicture: bool) -> vec3f {
-  let up = vec3f(0.0, 0.0, 1.0);
+  let up = surface(px, 0.0);
   let tile = u.tile;
   var offs = array<vec2f, 3>(vec2f(0.0, 0.0), vec2f(0.5, 0.18), vec2f(0.22, 0.55));
   var aims = array<vec2f, 3>(vec2f(-0.11, -0.03), vec2f(0.0, 0.05), vec2f(0.11, -0.02));
@@ -161,7 +211,7 @@ fn frameFoil(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   let q = px + u.offset;
   let r = px - u.center;
   let p = i32(u.pattern + 0.5);
-  var n = vec3f(0.0, 0.0, 1.0);
+  var n = surface(px, 0.0);
   var th = u.bias;
   var pitch = mix(u.pitchLo, u.pitchHi, 0.5);
   var seam = 1.0;
@@ -170,7 +220,7 @@ fn frameFoil(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     let h = hash2(vc.xy);
     th = u.bias + (h.x - 0.5) * 3.14159265 * u.spread;
     pitch = mix(u.pitchLo, u.pitchHi, h.y);
-    n = normalize(vec3f((hash2(vc.xy + 3.7) - 0.5) * u.tipAmt, 1.0));
+    n = normalize(surface(px, 0.0) + vec3f((hash2(vc.xy + 3.7) - 0.5) * u.tipAmt, 0.0));
     seam = mix(0.3, 1.0, smoothstep(0.0, 0.07, vc.w - vc.z));
   } else if (p == 1) {
     th = u.bias + 0.5 * u.spread * sin(q.x * 0.013 + q.y * 0.009);
@@ -203,7 +253,7 @@ fn flakes(M: mat3x3f, V: vec3f, q: vec2f, size: f32, amount: f32, sharp: f32) ->
   let fl = voronoi(q / size);
   let h = hash2(fl.xy + 9.1);
   if (h.x < 1.0 - amount || fl.z > 0.42) { return vec3f(0.0); }
-  let nf = normalize(vec3f((hash2(fl.xy + 17.0) - 0.5) * 0.9, 1.0));
+  let nf = normalize(surface(q - u.offset, 0.0) + vec3f((hash2(fl.xy + 17.0) - 0.5) * 0.9, 0.0));
   let Mt = transpose(M);
   let s = pow(max(dot(reflect(-(Mt * c1), nf), V), 0.0), sharp) * 6.0 + pow(max(dot(reflect(-(Mt * c2), nf), V), 0.0), sharp) * 3.0;
   let c = spec[u32(h.y * 15.99)].rgb;
@@ -232,8 +282,9 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     let d = length(rel - dir * clamp(dot(rel, dir), 0.0, len));
     if (d < 0.9) {
       let across = vec2f(-dir.y, dir.x) * 0.95;
-      let w1 = room(M * reflect(-V, normalize(vec3f(across, 1.0))));
-      let w2 = room(M * reflect(-V, normalize(vec3f(-across, 1.0))));
+      let n = surface(px, 0.0);
+      let w1 = room(M * reflect(-V, normalize(n + vec3f(across, 0.0))));
+      let w2 = room(M * reflect(-V, normalize(n + vec3f(-across, 0.0))));
       col += vec3f(max(w1, w2) * 0.22 * (1.0 - d / 0.9));
     }
   }
@@ -253,7 +304,7 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   let frame = smoothstep(-0.75, 0.75, sdBox(px - c, c - vec2f(u.inset), 9.0));
   let ac = u.art.xy + u.art.zw * 0.5;
   let art = (1.0 - smoothstep(-0.75, 0.75, sdBox(px - ac, u.art.zw * 0.5, 6.0))) * (1.0 - frame);
-  let up = vec3f(0.0, 0.0, 1.0);
+  let up = surface(px, 0.0);
   var col = vec3f(0.0);
 
   if (frame > 0.0) { col += frameFoil(M, V, px) * frame; }
@@ -275,9 +326,12 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
     col += f * mix(vec3f(1.0), u.tint, 0.6) * art;
   }
   // The laminate over the face: a soft mirror, faint head on and stronger toward grazing (Schlick).
-  let cosv = clamp(V.z, 0.0, 1.0);
+  // Its surface bowed and orange-peeled, its gloss coloured by the coating's thin film.
+  let skin = surface(px, 0.05);
+  let cosv = clamp(dot(V, skin), 0.0, 1.0);
   let fres = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
-  col += vec3f(roomRough(M * reflect(-V, up), 0.22) * fres) * (1.0 - frame);
+  let sheen = mix(vec3f(1.0), film(V, skin, px), u.filmAmount);
+  col += roomRough(M * reflect(-V, skin), 0.22) * fres * sheen * (1.0 - frame);
   col += scratches(M, V, px);
   return vec4f(col, 1.0);
 }

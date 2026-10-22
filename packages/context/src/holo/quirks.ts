@@ -3,7 +3,8 @@
 // linear rainbow, rings, a starburst, or cosmos glitter) and how it's cut (facet size, how far they
 // tip, how the grooves lie, their pitch); the metal (silver, gold, rose, cobalt); how much light
 // goes into colour and how much to mirror; where rings and rays are centred; how the pattern sits
-// (offset); the picture's grating and its icon's tiles; a little glitter; a scratch or two.
+// (offset); the picture's grating and its icon's tiles; a little glitter; a scratch or two; how it
+// bows; the foil's grain; the thickness of its laminate's coating, and so the colour of its sheen.
 
 export interface Quirks {
   /** 0 cracked ice, 1 linear rainbow, 2 rings, 3 starburst, 4 cosmos (foil.wgsl frameFoil). */
@@ -27,6 +28,13 @@ export interface Quirks {
   artAngle: number;
   tile: number;
   sparkle: number;
+  /** The card's bow: the slope of its surface at its edges, across and down (no card lies flat). */
+  bow: readonly [number, number];
+  /** The foil's grain, as the blur it gives the room's lights in it (its roughness). */
+  grain: number;
+  /** The laminate coating's thickness (nm), and how much its thin film colours the gloss. */
+  filmNm: number;
+  filmAmount: number;
 }
 
 /** A small, good random sequence from a seed (mulberry32). */
@@ -100,5 +108,9 @@ export function quirksOf(id: string): Quirks {
     artAngle: between(0, Math.PI),
     tile: between(26, 42),
     sparkle: pattern === 4 ? 0.45 : r() < 0.3 ? 0.06 : 0,
+    bow: [between(-0.06, 0.06), between(-0.04, 0.04)],
+    grain: between(0.04, 0.1),
+    filmNm: between(260, 460),
+    filmAmount: between(0.5, 0.9),
   };
 }
