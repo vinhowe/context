@@ -256,7 +256,7 @@ fn flakes(M: mat3x3f, V: vec3f, q: vec2f, size: f32, amount: f32, sharp: f32) ->
   let nf = normalize(surface(q - u.offset, 0.0) + vec3f((hash2(fl.xy + 17.0) - 0.5) * 0.9, 0.0));
   let Mt = transpose(M);
   let s = pow(max(dot(reflect(-(Mt * c1), nf), V), 0.0), sharp) * 6.0 + pow(max(dot(reflect(-(Mt * c2), nf), V), 0.0), sharp) * 3.0;
-  let c = spec[u32(h.y * 15.99)].rgb;
+  let c = max(spec[u32(h.y * 15.99)].rgb, vec3f(0.0));
   return s * mix(vec3f(1.0), c / max(max(c.r, c.g), max(c.b, 1e-3)), 0.65);
 }
 
@@ -333,5 +333,6 @@ fn scratches(M: mat3x3f, V: vec3f, px: vec2f) -> vec3f {
   let sheen = mix(vec3f(1.0), film(V, skin, px), u.filmAmount);
   col += roomRough(M * reflect(-V, skin), 0.22) * fres * sheen * (1.0 - frame);
   col += scratches(M, V, px);
-  return vec4f(col, 1.0);
+  // Clipped only now: a single wavelength's colour is negative in a channel (spectrum.ts).
+  return vec4f(max(col, vec3f(0.0)), 1.0);
 }
