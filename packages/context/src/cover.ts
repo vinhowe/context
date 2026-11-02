@@ -1,8 +1,8 @@
 // The pre-flight's cover (preflight.ts for a video or a post, hnlinks.ts for a link on Hacker
-// News): over the page, its title, and a choice: Stash for later (S), Now after ten seconds (N), or
+// News): over the page, its title, and a choice: Stash for later (S), Now after thirty seconds (N), or
 // Back (B, Esc). In a shadow root of its own, in the system's light or dark.
 
-export const WAIT_MS = 10_000;
+export const WAIT_MS = 30_000;
 
 const CSS = `:host{all:initial}
 .cover{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -61,7 +61,7 @@ export function cover(onStash: () => void, onNow: () => void, onBack: () => void
       now.disabled = waiting !== null;
       const label =
         waiting === null
-          ? "<span>Now, after 10 seconds<kbd>N</kbd></span>"
+          ? `<span>Now, after ${String(WAIT_MS / 1000)} seconds<kbd>N</kbd></span>`
           : `<span>Now, in ${String(Math.ceil(waiting / 1000))}</span>`;
       if (now.innerHTML !== label) now.innerHTML = label;
     },

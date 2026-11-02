@@ -1,7 +1,7 @@
 // A pre-flight before following a link on Hacker News (the user: any link I click, out or in):
 // the click doesn't go yet; the page is covered with what it leads to (pages it leads off to aren't
 // ones this extension runs on, so the choice is made here). Stash (S) keeps it in Stash and you stay
-// on HN; Now (N) is ten seconds, then it opens, as it would have (a new tab, for ⌘-click or the
+// on HN; Now (N) is thirty seconds, then it opens, as it would have (a new tab, for ⌘-click or the
 // middle button), kept in Scrolling; Back (B, Esc) stays, keeping nothing. HN's own buttons (vote,
 // hide, flag, favorite, reply, login) work as ever.
 import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";

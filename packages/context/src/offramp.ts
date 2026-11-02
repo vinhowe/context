@@ -1,14 +1,15 @@
 // The off-ramp (the user: by default, the way off X, YouTube and the rest): a page of theirs, feed
 // or not, but a video or a post (those have a pre-flight: pages.ts rampHere), is covered with
-// "this or that?" from the reading list, two entries side by side; left arrow or h for the left, right arrow or l for the right, down or j when you can't say (nothing recorded).
-// The two are trading cards in holographic foil, on a dark table (holo/deck.ts, holocard.ts),
-// turning toward the pointer. Under them, the top so far, a page at
-// a time ([ and ] turn it: toplist.ts). The panel's Reading pane picks each pair, a new one for
-// each tab, and writes the sitting's choices as one fact (pane/rank.ts). The way to the feed counts down ten seconds from when the cover comes, then it's
-// a click (or return), quietly, at the side. Leaving the feed, or going through, ends the sitting.
-// Gone through once, the feed stays open in that tab on that site: a post looked at and come back
-// from, or anything else on the site, isn't another wait (kept in the tab's sessionStorage, so a
-// page loaded anew remembers).
+// "this or that?" from the reading list, two entries side by side; left arrow or h for the left,
+// right arrow or l for the right, down or j when you can't say (nothing recorded). The two are
+// trading cards in holographic foil, on a dark table (holo/deck.ts, holocard.ts), turning toward
+// the pointer. Under them, the top so far, a page at a time ([ and ] turn it: toplist.ts). The
+// panel's Reading pane picks each pair, a new one for each tab, and writes the sitting's choices as
+// one fact (pane/rank.ts). The way to the feed counts down thirty seconds from when the cover
+// comes, then it's a click (or return), quietly, at the side. Leaving the feed, or going through,
+// ends the sitting. Gone through once, the feed stays open in that tab on that site: a post looked
+// at and come back from, or anything else on the site, isn't another wait (kept in the tab's
+// sessionStorage, so a page loaded anew remembers).
 import { plainKey } from "./cover";
 import { icon, keys } from "./icons";
 import { rampHere } from "./pages";
@@ -17,7 +18,7 @@ import { Deck } from "./holo/deck";
 import { CARD_CSS, TABLE_CSS } from "./holocss";
 import { pairOf, type Pair } from "./shown";
 
-const WAIT_MS = 10_000;
+const WAIT_MS = 30_000;
 const THROUGH = "context:through";
 
 /** Gone through in this tab, on this site, already (the page may keep its storage from us). */

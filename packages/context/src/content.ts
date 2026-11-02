@@ -3,7 +3,7 @@
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
 // today's time on the app shows at the bottom of the page (overlay.ts); it's all covered until
 // Context's side panel is open (gate.ts); and a video or a post has a pre-flight: stash it for
-// later, or wait ten seconds (preflight.ts), as does every link followed from Hacker News
+// later, or wait thirty seconds (preflight.ts), as does every link followed from Hacker News
 // (hnlinks.ts); and a feed is covered with "this or that?" from the reading list, the way off it
 // (offramp.ts).
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:

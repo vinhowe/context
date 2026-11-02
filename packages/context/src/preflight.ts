@@ -1,6 +1,6 @@
 // A pre-flight before a video or a post (pages.ts says which pages): the page covered as it opens,
 // any video paused underneath, its title, and a choice. Stash (S) keeps it in Stash for later and
-// closes the tab; Now (N) is ten seconds' wait, then the page, and it's kept in Scrolling as one you
+// closes the tab; Now (N) is thirty seconds' wait, then the page, and it's kept in Scrolling as one you
 // looked at; Back (B, Esc) goes back where you came from, keeping nothing (with nowhere to go back
 // to, a post opened in a tab of its own, the tab closes). These sites change pages without loading
 // one, so the address is looked at every quarter second; a new page's title comes a moment after

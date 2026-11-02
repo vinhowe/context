@@ -77,7 +77,7 @@ export function stashPage(msg: unknown, sender: chrome.runtime.MessageSender, re
 }
 
 /** A pre-flight's Back with nowhere to go back to: its tab closes; or a link let through for a
- *  new tab (hnlinks.ts: a page can't open one ten seconds after the click), opened beside it. True
+ *  new tab (hnlinks.ts: a page can't open one thirty seconds after the click), opened beside it. True
  *  if it was one of these. */
 export function tabAsked(msg: unknown, sender: chrome.runtime.MessageSender): boolean {
   const tab = sender.tab;
