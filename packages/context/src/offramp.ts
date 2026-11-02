@@ -6,11 +6,12 @@
 // the pointer. Under them, the top so far, a page at a time ([ and ] turn it: toplist.ts). The
 // panel's Reading pane picks each pair, a new one for each tab, and writes the sitting's choices as
 // one fact (pane/rank.ts). The way to the feed counts down thirty seconds from when the cover
-// comes, then it's a click (or return), quietly, at the side. Leaving the feed, or going through,
-// ends the sitting. Gone through once, the feed stays open in that tab on that site: a post looked
+// comes (counted while the page is in front: stopwatch.ts), then it's a click (or return), quietly,
+// at the side. Leaving the feed, or going through, ends the sitting. Gone through once, the feed stays open in that tab on that site: a post looked
 // at and come back from, or anything else on the site, isn't another wait (kept in the tab's
 // sessionStorage, so a page loaded anew remembers).
 import { plainKey } from "./cover";
+import { Stopwatch } from "./stopwatch";
 import { icon, keys } from "./icons";
 import { rampHere } from "./pages";
 import { pageOf, TOP_CSS, topList } from "./toplist";
@@ -91,7 +92,8 @@ class OffRamp {
   private open = false;
   /** Gone through to the feed: no cover again in this tab on this site. */
   private through = wentThrough();
-  private since = 0;
+  /** The wait for the way through, counting while the page is in front. */
+  private waited = new Stopwatch();
   private pair: Pair | null = null;
 
   constructor(
@@ -169,7 +171,7 @@ class OffRamp {
 
   private show(): void {
     this.open = true;
-    this.since = Date.now();
+    this.waited = new Stopwatch();
     this.ui.ramp.hidden = false;
     this.ui.deck.start();
     void this.ask();
@@ -191,7 +193,7 @@ class OffRamp {
   }
 
   private goThrough(): void {
-    if (Date.now() - this.since < WAIT_MS) return;
+    if (this.waited.elapsed < WAIT_MS) return;
     this.through = true;
     remember();
     this.hide();
@@ -207,7 +209,7 @@ class OffRamp {
     }
     if (!this.open) return;
     if (!this.pair && !this.asking && Date.now() - this.asked > 2000) void this.ask();
-    this.drawGo(WAIT_MS - (Date.now() - this.since));
+    this.drawGo(WAIT_MS - this.waited.tick());
   }
 
   /** What the way through says now; drawn only when that changes (put in again under the pointer,

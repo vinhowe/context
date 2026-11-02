@@ -1,10 +1,12 @@
 // A pre-flight before following a link on Hacker News (the user: any link I click, out or in):
 // the click doesn't go yet; the page is covered with what it leads to (pages it leads off to aren't
 // ones this extension runs on, so the choice is made here). Stash (S) keeps it in Stash and you stay
-// on HN; Now (N) is thirty seconds, then it opens, as it would have (a new tab, for ⌘-click or the
-// middle button), kept in Scrolling; Back (B, Esc) stays, keeping nothing. HN's own buttons (vote,
+// on HN; Now (N) is thirty seconds (counted while the page is in front: stopwatch.ts), then it
+// opens, as it would have (a new tab, for ⌘-click or the middle button), kept in Scrolling; Back
+// (B, Esc) stays, keeping nothing. HN's own buttons (vote,
 // hide, flag, favorite, reply, login) work as ever.
 import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
+import { Stopwatch } from "./stopwatch";
 
 const HN = "news.ycombinator.com";
 /** HN's own buttons: acting on a story or comment, or your account, not going anywhere to read. */
@@ -14,7 +16,8 @@ interface Link {
   url: string;
   name: string;
   newTab: boolean;
-  until: number | null;
+  /** Now chosen: its wait, counting while the page is in front (null: not chosen yet). */
+  waited: Stopwatch | null;
 }
 
 /** A link to look before following: not an HN button, not a place on this page. */
@@ -69,7 +72,7 @@ class LinkFlight {
     const u = worthAFlight(a);
     if (!u) return false;
     const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1 || a.target === "_blank";
-    this.link = { url: u.href, name: nameOf(a, u), newTab, until: null };
+    this.link = { url: u.href, name: nameOf(a, u), newTab, waited: null };
     this.cover.show(this.link.name, null);
     return true;
   }
@@ -84,7 +87,7 @@ class LinkFlight {
   }
 
   now(): void {
-    if (this.link?.until === null) this.link.until = Date.now() + WAIT_MS;
+    if (this.link?.waited === null) this.link.waited = new Stopwatch();
   }
 
   back(): void {
@@ -95,9 +98,10 @@ class LinkFlight {
   /** A quarter second on: Now's wait, then the link, as it would have opened. */
   tick(): void {
     const l = this.link;
-    if (l?.until == null) return;
-    if (Date.now() < l.until) {
-      this.cover.show(l.name, l.until - Date.now());
+    if (!l?.waited) return;
+    const left = WAIT_MS - l.waited.tick();
+    if (left > 0) {
+      this.cover.show(l.name, left);
       return;
     }
     this.back();

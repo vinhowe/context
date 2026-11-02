@@ -1,11 +1,12 @@
 // A pre-flight before a video or a post (pages.ts says which pages): the page covered as it opens,
 // any video paused underneath, its title, and a choice. Stash (S) keeps it in Stash for later and
-// closes the tab; Now (N) is thirty seconds' wait, then the page, and it's kept in Scrolling as one you
+// closes the tab; Now (N) is thirty seconds' wait (while the page is in front: stopwatch.ts), then the page, and it's kept in Scrolling as one you
 // looked at; Back (B, Esc) goes back where you came from, keeping nothing (with nowhere to go back
 // to, a post opened in a tab of its own, the tab closes). These sites change pages without loading
 // one, so the address is looked at every quarter second; a new page's title comes a moment after
 // its address.
 import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
+import { Stopwatch } from "./stopwatch";
 import { pageName } from "./pagename";
 import { keptTitle, keptUrl } from "./pages";
 import { saidOn } from "./said";
@@ -26,8 +27,8 @@ interface Page {
   title: string | null;
   /** The title as it was when the address changed (a new page's own comes after). */
   oldTitle: string;
-  /** When Now lets it through (null: not chosen yet). */
-  until: number | null;
+  /** Now chosen: its wait, counting while the page is in front (null: not chosen yet). */
+  waited: Stopwatch | null;
   /** When Stash was chosen, if it's waiting for the page's name (null: not chosen). */
   stashing: number | null;
 }
@@ -70,7 +71,7 @@ class PreFlight {
   }
 
   now(): void {
-    if (this.page?.until === null) this.page.until = Date.now() + WAIT_MS;
+    if (this.page?.waited === null) this.page.waited = new Stopwatch();
   }
 
   /** Back where you came from on the site, keeping nothing; come from somewhere else (a new tab,
@@ -85,7 +86,7 @@ class PreFlight {
     this.was = location.href;
     const url = keptUrl(this.was);
     const oldTitle = this.first ? "" : document.title;
-    this.page = url ? { url, title: null, oldTitle, until: null, stashing: null } : null;
+    this.page = url ? { url, title: null, oldTitle, waited: null, stashing: null } : null;
     if (!this.page) this.cover.hide();
   }
 
@@ -110,9 +111,10 @@ class PreFlight {
     const p = this.page;
     if (!p) return;
     this.named(p);
-    if (p.until !== null && Date.now() >= p.until) return this.through(p);
+    const left = p.waited ? WAIT_MS - p.waited.tick() : null;
+    if (left !== null && left <= 0) return this.through(p);
     pauseVideos();
-    this.cover.show(p.title ?? "", p.until === null ? null : p.until - Date.now());
+    this.cover.show(p.title ?? "", left);
   }
 
   /** A key while the cover's up: the cover's, never the page's. */
