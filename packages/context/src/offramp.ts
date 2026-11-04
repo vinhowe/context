@@ -7,11 +7,13 @@
 // panel's Reading pane picks each pair, a new one for each tab, and writes the sitting's choices as
 // one fact (pane/rank.ts). The way to the feed counts down thirty seconds from when the cover
 // comes (counted while the page is in front: stopwatch.ts), then it's a click (or return), quietly,
-// at the side. Leaving the feed, or going through, ends the sitting. Gone through once, the feed stays open in that tab on that site: a post looked
-// at and come back from, or anything else on the site, isn't another wait (kept in the tab's
-// sessionStorage, so a page loaded anew remembers).
+// at the side. Leaving the feed, or going through, ends the sitting. Going through buys five
+// minutes on these sites (allowance.ts); once they're spent the cover comes back where you are,
+// but not over something playing with its sound on (the user: it interferes with videos), which
+// it waits out.
 import { plainKey } from "./cover";
 import { Stopwatch } from "./stopwatch";
+import type { Allowance } from "./allowance";
 import { icon, keys } from "./icons";
 import { rampHere } from "./pages";
 import { pageOf, TOP_CSS, topList } from "./toplist";
@@ -20,23 +22,12 @@ import { CARD_CSS, TABLE_CSS } from "./holocss";
 import { pairOf, type Pair } from "./shown";
 
 const WAIT_MS = 30_000;
-const THROUGH = "context:through";
-
-/** Gone through in this tab, on this site, already (the page may keep its storage from us). */
-const wentThrough = (): boolean => {
-  try {
-    return sessionStorage.getItem(THROUGH) === "1";
-  } catch {
-    return false;
-  }
-};
-const remember = (): void => {
-  try {
-    sessionStorage.setItem(THROUGH, "1");
-  } catch {
-    // (not kept: a page loaded anew asks again)
-  }
-};
+/** Something playing with its sound on: being watched or listened to, not a feed's silent
+ *  autoplay. */
+const listening = (): boolean =>
+  [...document.querySelectorAll<HTMLMediaElement>("video, audio")].some(
+    (m) => !m.paused && !m.ended && !m.muted && m.volume > 0,
+  );
 
 const CSS = `:host{all:initial}
 .ramp{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -88,10 +79,7 @@ function build(
 
 class OffRamp {
   private readonly ui: ReturnType<typeof build>;
-  private was = "";
   private open = false;
-  /** Gone through to the feed: no cover again in this tab on this site. */
-  private through = wentThrough();
   /** The wait for the way through, counting while the page is in front. */
   private waited = new Stopwatch();
   private pair: Pair | null = null;
@@ -99,6 +87,7 @@ class OffRamp {
   constructor(
     private readonly app: string,
     private readonly tell: (msg: object) => Promise<unknown>,
+    private readonly allowed: Allowance,
     signal: AbortSignal,
   ) {
     this.ui = build(
@@ -194,22 +183,25 @@ class OffRamp {
 
   private goThrough(): void {
     if (this.waited.elapsed < WAIT_MS) return;
-    this.through = true;
-    remember();
+    void this.allowed.grant();
     this.hide();
   }
 
-  /** A quarter second on: on a feed or off it, and the way through's countdown. */
+  /** A quarter second on: covered or not (a page of the site's, with no time left, nothing
+   *  playing aloud), and the way through's countdown. */
   tick(): void {
-    if (location.href !== this.was) {
-      this.was = location.href;
-      if (!rampHere(this.was)) {
-        this.hide();
-      } else if (!this.open && !this.through) this.show();
-    }
+    if (!this.allowed.ready) return;
+    this.cover();
     if (!this.open) return;
     if (!this.pair && !this.asking && Date.now() - this.asked > 2000) void this.ask();
     this.drawGo(WAIT_MS - this.waited.tick());
+  }
+
+  /** Up, or not: a page of the site's, with no time left, nothing playing aloud. */
+  private cover(): void {
+    const here = rampHere(location.href);
+    if (this.open && (!here || this.allowed.free())) this.hide();
+    else if (!this.open && here && !this.allowed.free() && !listening()) this.show();
   }
 
   /** What the way through says now; drawn only when that changes (put in again under the pointer,
@@ -266,14 +258,14 @@ class OffRamp {
   };
 }
 
-/** The off-ramp on this site's feeds, for as long as `every` runs and `signal` hasn't aborted. */
+/** The off-ramp on this site's pages, for as long as `every` runs and `signal` hasn't aborted. */
 export function offramp(
-  app: string,
+  { app, allowed }: { app: string; allowed: Allowance },
   tell: (msg: object) => Promise<unknown>,
   every: (ms: number, fn: () => void) => void,
   signal: AbortSignal,
 ): void {
-  const ramp = new OffRamp(app, tell, signal);
+  const ramp = new OffRamp(app, tell, allowed, signal);
   signal.addEventListener("abort", () => {
     ramp.remove();
   });

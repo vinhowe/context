@@ -4,8 +4,8 @@
 // today's time on the app shows at the bottom of the page (overlay.ts); it's all covered until
 // Context's side panel is open (gate.ts); and a video or a post has a pre-flight: stash it for
 // later, or wait thirty seconds (preflight.ts), as does every link followed from Hacker News
-// (hnlinks.ts); and a feed is covered with "this or that?" from the reading list, the way off it
-// (offramp.ts).
+// (hnlinks.ts); and the site's other pages are covered with "this or that?" from the reading list,
+// the way off it (offramp.ts). A wait, either one, buys five minutes on the site (allowance.ts).
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:
 // it stops, quietly, and takes its pill off (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
@@ -16,6 +16,7 @@ import { preflight } from "./preflight";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
 import { gate } from "./gate";
+import { Allowance } from "./allowance";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
 const ASK_MS = 15_000;
@@ -97,9 +98,15 @@ function watch(app: string): void {
   const every = (ms: number, fn: () => void): void => {
     link.every(ms, fn);
   };
-  preflight(tell, every, link.listening.signal);
+  const allowed = new Allowance(link.listening.signal);
+  preflight(tell, allowed, every, link.listening.signal);
   if (app === "Hacker News") hnLinks(tell, every, link.listening.signal);
-  else offramp(app, tell, every, link.listening.signal);
+  else {
+    offramp({ app, allowed }, tell, every, link.listening.signal);
+    every(250, () => {
+      allowed.tick();
+    });
+  }
   const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
   link.whenStopped(g.remove);
   link.every(1000, () => {
