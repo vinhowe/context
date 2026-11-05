@@ -67,8 +67,8 @@ describe("when there was a chance", () => {
 
   it("finds what Today opened with, each day", () => {
     expect([...(chances.get(before) ?? [])]).toEqual(["plan"]);
-    expect([...(chances.get(D) ?? [])]).toEqual(["carried"]);
-    expect([...(chances.get(addDays(D, 1)) ?? [])].sort()).toEqual(["carried", "suggested"]);
+    expect([...(chances.get(D) ?? [])]).toEqual(["yesterday"]);
+    expect([...(chances.get(addDays(D, 1)) ?? [])].sort()).toEqual(["suggested"]);
   });
 
   it("starts at the first event's day", () => {

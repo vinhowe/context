@@ -5,7 +5,6 @@
 import type { Asking } from "$shared/due";
 import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
-import type { Carried } from "$shared/carry";
 import { addDays, dayStart, type DayItem, type Suggestion } from "$shared/plan";
 import type { Report } from "$shared/report";
 import { dayName, type CommitArgs } from "$shared/when";
@@ -52,8 +51,6 @@ export interface RowPlan {
   pause?: { name: string; why?: string; into?: number };
   /** Planned alongside the row above it (W10, alongside.ts): indented under it. */
   alongside?: boolean;
-  /** Carried over (carry.ts): days since its own, and it fades with them. */
-  age?: number;
   /** A challenge (challenge.ts): what was predicted, whether it's asking now, and its answers,
    *  the latest first. */
   challenge?: { predicted: string; asking: boolean; answers: Report[] };
@@ -88,11 +85,9 @@ export function aimRow(minutes: number | undefined, { lines, done }: { lines: nu
   return { unplanned: true, details };
 }
 
-/** Carried over: the day it was for, fading with the days since. */
-export function carriedRow(c: Carried, today: string): RowPlan {
-  const day = dayName(c.day, today);
-  return { details: [{ text: day, title: `From ${day}` }], age: c.age };
-}
+/** Left open yesterday: offered, not planned (no circle: c puts it on today). Its heading says
+ *  which day. */
+export const yesterdayRow: RowPlan = { unplanned: true, details: [] };
 
 /** Suggested: the day it was put off until. */
 /** A suggestion among the threads active lately. */

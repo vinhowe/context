@@ -7,7 +7,7 @@
 // thread.
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
-import { carriedOn, type Carried } from "$shared/carry";
+import { fromYesterday, type FromYesterday } from "$shared/yesterday";
 import { dayOf, planFor, suggestions, waitingUntil, type DayItem, type Suggestion, isBreak } from "$shared/plan";
 import { weekOf, type Aim } from "$shared/weeks";
 import { alsoOn, type Also } from "$shared/record";
@@ -34,12 +34,13 @@ export const kindOf = (day: string, today: string): DayKind =>
 /** A suggestion: put off until that day (or before), or among the threads active lately. */
 type Suggested = Suggestion | { entry: Id; lately: true };
 
-/** The day's lists. Carried over (carry.ts) only on today, shown at the end of the Plan; Also not on later days; Suggested not on days
- *  gone by; pins that are due, only today. */
+/** The day's lists. What yesterday left open (yesterday.ts) only on today, folded apart from the
+ *  Plan; Also not on later days; Suggested not on days gone by; pins that are due, only today. */
 export interface DayParts {
   /** The week's aims (weeks.ts), the day's week. */
   week: Aim[];
-  carried: Carried[];
+  /** Today: what yesterday left open, offered to borrow, finish or let go (never on the Plan). */
+  yesterday: FromYesterday[];
   /** What's still to do (a later or earlier day: all of it). */
   plan: DayItem[];
   /** Today: what's done of the plan, under its own folded heading (B in the user's Today). */
@@ -82,12 +83,13 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
  *  not already in the day. */
 export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
-  const { carried, due } = kind === "today" ? { carried: carriedOn(m, day), due: pinsDue(m, day) } : NONE_ASKING;
+  const { yesterday, due } =
+    kind === "today" ? { yesterday: fromYesterday(m, day), due: pinsDue(m, day) } : NONE_ASKING;
   const { plan: all, time } = planIn(m, day, kind, now);
   const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
   const week = m.weeks.aimsOf(weekOf(day)).filter((a) => !!m.get(a.entry) && !m.get(a.entry)?.deleted);
   // (An aim shows in the week and, if it's on the day too, there: not again below.)
-  const taken = new Set([...carried, ...all, ...week].map((i) => i.entry));
+  const taken = new Set([...yesterday, ...all, ...week].map((i) => i.entry));
   const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
@@ -98,7 +100,7 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const rest = restOf(active.length, shown);
   return {
     week,
-    carried,
+    yesterday,
     plan,
     done,
     starting,
@@ -117,7 +119,7 @@ function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "pl
   return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
 }
 
-const NONE_ASKING: { carried: Carried[]; due: Pin[] } = { carried: [], due: [] };
+const NONE_ASKING: { yesterday: FromYesterday[]; due: Pin[] } = { yesterday: [], due: [] };
 const NONE_STARTING: Pick<DayParts, "starting" | "canvasStarting"> = { starting: [], canvasStarting: [] };
 
 /** Today: what's due and asking, and Canvas's items whose start day has come. */
@@ -194,16 +196,17 @@ function logOf(m: Model, day: string): Entry[] {
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 }
 
-/** Today: the day (what's carried over, the plan, what else got time, what's suggested), today
+/** Today: the day (the plan, what yesterday left open, what else got time, what's suggested), today
  *  what Canvas says is coming up (canvasview.ts), what's unsorted (unsorted.ts, the first
  *  `unsorted` of it) and the pins that are due, then the
  *  log, everything written that day. The threads are in their own view (threadsTop). */
 export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
-  const { carried, plan, done, starting, also, suggested, pins } = parts;
+  const { yesterday, plan, done, starting, also, suggested, pins } = parts;
   const isToday = kindOf(at.day, at.today) === "today";
   const sections: TopSection[] = [
     { section: "week", entries: entriesOf(m, parts.week) },
-    { section: "plan", entries: [...planEntries(m, plan), ...entriesOf(m, carried)] },
+    { section: "plan", entries: planEntries(m, plan) },
+    { section: "yesterday", entries: entriesOf(m, yesterday) },
     { section: "starting", entries: [...entriesOf(m, starting), ...parts.canvasStarting.map((r) => r.entry)] },
     { section: "done", entries: planEntries(m, done) },
   ];

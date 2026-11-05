@@ -1,6 +1,6 @@
 [
   {
-    "name": "a line not done is carried the next day (2026-11-03)",
+    "name": "a line not done is offered the next day (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -28,16 +28,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "a line not done is carried the next day (2026-11-02)",
+    "name": "a line on its own day is the day's, not offered (2026-11-02)",
     "day": "2026-11-02",
     "facts": [
       {
@@ -65,10 +64,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "carried for six days, gone on the seventh (2026-11-01)",
+    "name": "offered the next day only, never after (2026-11-01)",
     "day": "2026-11-01",
     "facts": [
       {
@@ -96,10 +95,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "carried for six days, gone on the seventh (2026-11-07)",
+    "name": "offered the next day only, never after (2026-11-07)",
     "day": "2026-11-07",
     "facts": [
       {
@@ -127,16 +126,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 5
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "carried for six days, gone on the seventh (2026-11-08)",
+    "name": "offered the next day only, never after (2026-11-08)",
     "day": "2026-11-08",
     "facts": [
       {
@@ -164,16 +157,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 6
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "carried for six days, gone on the seventh (2026-11-09)",
+    "name": "offered the next day only, never after (2026-11-09)",
     "day": "2026-11-09",
     "facts": [
       {
@@ -201,10 +188,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "done on its day: not carried (2026-11-03)",
+    "name": "done on its day: not offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -245,10 +232,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "skipped on its day: not carried (2026-11-03)",
+    "name": "skipped on its day: not offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -289,10 +276,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "a mark taken back: carried again (2026-11-03)",
+    "name": "a mark taken back: offered again (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -346,16 +333,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "committed again later: each day carries from the latest commit up to it (2026-11-04)",
+    "name": "committed again later: offered only the day after its latest commit (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -395,16 +381,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 2
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "committed again later: each day carries from the latest commit up to it (2026-11-05)",
+    "name": "committed again later: offered only the day after its latest commit (2026-11-05)",
     "day": "2026-11-05",
     "facts": [
       {
@@ -444,10 +424,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "committed again later: each day carries from the latest commit up to it (2026-11-06)",
+    "name": "committed again later: offered only the day after its latest commit (2026-11-06)",
     "day": "2026-11-06",
     "facts": [
       {
@@ -487,11 +467,10 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-05",
-        "age": 1
+        "from": "2026-11-05"
       }
     ]
   },
@@ -536,16 +515,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "let go (a decline on a carried day): gone from that day on (2026-11-03)",
+    "name": "let go (a decline on the day it's offered): gone from that day on (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -585,16 +563,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "let go (a decline on a carried day): gone from that day on (2026-11-04)",
+    "name": "let go (a decline on the day it's offered): gone from that day on (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -634,10 +611,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "let go (a decline on a carried day): gone from that day on (2026-11-05)",
+    "name": "let go (a decline on the day it's offered): gone from that day on (2026-11-05)",
     "day": "2026-11-05",
     "facts": [
       {
@@ -677,10 +654,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "letting go undone (the decline's day uncommitted): carried again (2026-11-04)",
+    "name": "letting go undone (the decline's day uncommitted): not offered: two days on (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -732,16 +709,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 2
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "done on a carried day (a commit and a mark there): that day's own line, then gone (2026-11-03)",
+    "name": "done on the day it's offered (a commit and a mark there): that day's own line, then gone (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -794,16 +765,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "done on a carried day (a commit and a mark there): that day's own line, then gone (2026-11-04)",
+    "name": "done on the day it's offered (a commit and a mark there): that day's own line, then gone (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -856,10 +826,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "done on a carried day (a commit and a mark there): that day's own line, then gone (2026-11-05)",
+    "name": "done on the day it's offered (a commit and a mark there): that day's own line, then gone (2026-11-05)",
     "day": "2026-11-05",
     "facts": [
       {
@@ -912,10 +882,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "done on a carried day undone (the commit taken back): carried again (2026-11-04)",
+    "name": "done on the day it's offered undone (the commit taken back): not offered: two days on (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -980,16 +950,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 2
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "a mark on a day with no commit says nothing: still carried (2026-11-03)",
+    "name": "a mark on a day with no commit says nothing: still offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -1030,16 +994,15 @@
         }
       }
     ],
-    "carried": [
+    "offered": [
       {
         "entry": "a",
-        "from": "2026-11-02",
-        "age": 1
+        "from": "2026-11-02"
       }
     ]
   },
   {
-    "name": "a mark on a day with no commit says nothing: still carried (2026-11-04)",
+    "name": "a mark on a day with no commit says nothing: not offered two days on (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -1080,16 +1043,10 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 2
-      }
-    ]
+    "offered": []
   },
   {
-    "name": "put off to a later day: not carried (2026-11-03)",
+    "name": "put off to a later day: not offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -1129,10 +1086,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "put off to a later day: not carried (2026-11-07)",
+    "name": "put off to a later day: not offered (2026-11-07)",
     "day": "2026-11-07",
     "facts": [
       {
@@ -1172,10 +1129,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "resolved, crossed off or deleted: not carried (2026-11-03)",
+    "name": "resolved, crossed off or deleted: not offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -1286,10 +1243,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "a habit, or time for an app, is never carried (2026-11-03)",
+    "name": "a habit, or time for an app, is never offered (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -1359,10 +1316,10 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   },
   {
-    "name": "oldest first, each day's lines in that day's order (2026-11-04)",
+    "name": "only yesterday's lines, in yesterday's order (2026-11-04)",
     "day": "2026-11-04",
     "facts": [
       {
@@ -1450,26 +1407,15 @@
         }
       }
     ],
-    "carried": [
-      {
-        "entry": "b",
-        "from": "2026-11-02",
-        "age": 2
-      },
-      {
-        "entry": "a",
-        "from": "2026-11-02",
-        "age": 2
-      },
+    "offered": [
       {
         "entry": "c",
-        "from": "2026-11-03",
-        "age": 1
+        "from": "2026-11-03"
       }
     ]
   },
   {
-    "name": "nothing carried for an entry the log doesn't know (2026-11-03)",
+    "name": "nothing offered for an entry the log doesn't know (2026-11-03)",
     "day": "2026-11-03",
     "facts": [
       {
@@ -1485,6 +1431,6 @@
         }
       }
     ],
-    "carried": []
+    "offered": []
   }
 ]

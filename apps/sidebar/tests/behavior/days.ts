@@ -27,7 +27,7 @@ S("x on Also: into the plan, done", k("x"));
 
 // ---- Any day
 S(
-  "another device: yesterday's plan, not done: carried to today's Plan",
+  "another device: yesterday's plan, not done: offered from yesterday",
   remote("R4", "commit", "2026-10-02T23:00:00.000Z", { entry: "blog", day: "2026-10-02" }),
 );
 S("c on it: on today's plan", row("Blog renamed"), k("c"), k("Enter"));

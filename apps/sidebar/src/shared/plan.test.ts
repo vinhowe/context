@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Model, type Draft, type Ev } from "./model";
-import { carriedOn } from "./carry";
 import { addDays, dayOf, planFor, suggestions, waitingUntil } from "./plan";
 import { focusMinutes } from "./record";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
+import { fromYesterday } from "./yesterday";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 function stamp(d: Draft): Ev {
@@ -34,7 +34,7 @@ const YESTERDAY = "2026-10-02";
 function today(m: Model, day = TODAY) {
   return {
     plan: planFor(m, day).map((i) => i.entry),
-    carried: carriedOn(m, day).map((c) => `${c.entry}@${c.day}`),
+    yesterday: fromYesterday(m, day).map((c) => `${c.entry}@${c.day}`),
     suggested: suggestions(m, day).map((s) => s.entry),
   };
 }
@@ -75,12 +75,12 @@ describe("the plan", () => {
 
   it("ignores entries it doesn't know", () => {
     const m = run(commit("ghost", TODAY), schedule("ghost", TODAY));
-    expect(today(m)).toEqual({ plan: [], carried: [], suggested: [] });
+    expect(today(m)).toEqual({ plan: [], yesterday: [], suggested: [] });
   });
 });
 
-describe("carry-over", () => {
-  it("brings back the last week's unsettled commitments, newest first", () => {
+describe("from yesterday", () => {
+  it("offers only yesterday's open lines: nothing piles over from before", () => {
     const m = run(
       create("a"),
       create("b"),
@@ -92,15 +92,15 @@ describe("carry-over", () => {
       mark("c", YESTERDAY, "done"),
       commit("old", addDays(TODAY, -8)),
     );
-    expect(today(m).carried).toEqual(["a@2026-09-30", "b@2026-10-02"]);
+    expect(today(m).yesterday).toEqual(["b@2026-10-02"]);
   });
 
-  it("never brings back a break from an earlier log: it was only asked for, that day", () => {
+  it("never offers a break from an earlier log: it was only asked for, that day", () => {
     const m = run(create("use-4"), {
       type: "commit",
       data: { entry: "use-4", day: YESTERDAY, limit: 15, app: "YouTube" },
     });
-    expect(today(m).carried).toEqual([]);
+    expect(today(m).yesterday).toEqual([]);
   });
 
   it("only an entry's latest commitment counts: settling it settles the earlier ones", () => {
@@ -110,7 +110,7 @@ describe("carry-over", () => {
       commit("a", YESTERDAY),
       mark("a", YESTERDAY, "skipped"),
     );
-    expect(today(m).carried).toEqual([]);
+    expect(today(m).yesterday).toEqual([]);
   });
 
   it("is settled by choosing it today, finishing it, or putting it off", () => {
@@ -118,7 +118,7 @@ describe("carry-over", () => {
     m.apply(stamp(commit("a", TODAY)));
     m.apply(stamp({ type: "resolve", data: { entry: "b", outcome: "done" } }));
     m.apply(stamp(schedule("c", addDays(TODAY, 2))));
-    expect(today(m)).toEqual({ plan: ["a"], carried: [], suggested: [] });
+    expect(today(m)).toEqual({ plan: ["a"], yesterday: [], suggested: [] });
   });
 });
 
@@ -134,17 +134,17 @@ describe("suggestions", () => {
     const m = run(create("a"), create("b"), schedule("a", TODAY), schedule("b", TODAY));
     m.apply(stamp(commit("a", TODAY)));
     m.apply(stamp({ type: "decline", data: { entry: "b", day: TODAY } }));
-    expect(today(m)).toEqual({ plan: ["a"], carried: [], suggested: [] });
+    expect(today(m)).toEqual({ plan: ["a"], yesterday: [], suggested: [] });
     expect(today(m, addDays(TODAY, 1)).suggested).toEqual(["b"]);
   });
 
-  it("a deferred commitment shows once: carried until it's deferred, suggested when it's due", () => {
+  it("a deferred commitment shows once: offered until it's deferred, suggested when it's due", () => {
     const m = run(create("a"), commit("a", YESTERDAY), schedule("a", addDays(TODAY, 1)));
-    expect(today(m)).toEqual({ plan: [], carried: [], suggested: [] });
-    expect(today(m, addDays(TODAY, 1))).toEqual({ plan: [], carried: [], suggested: ["a"] });
-    // Chosen on the day it came due and left unsettled: carried the day after, not suggested.
+    expect(today(m)).toEqual({ plan: [], yesterday: [], suggested: [] });
+    expect(today(m, addDays(TODAY, 1))).toEqual({ plan: [], yesterday: [], suggested: ["a"] });
+    // Chosen on the day it came due and left unsettled: offered the day after, not suggested.
     m.apply(stamp(commit("a", addDays(TODAY, 1))));
-    expect(today(m, addDays(TODAY, 2))).toEqual({ plan: [], carried: ["a@2026-10-04"], suggested: [] });
+    expect(today(m, addDays(TODAY, 2))).toEqual({ plan: [], yesterday: ["a@2026-10-04"], suggested: [] });
   });
 });
 

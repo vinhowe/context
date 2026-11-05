@@ -6,7 +6,7 @@
 // put off: it opens the app while it lasts; off the plan, it's gone, as on the phone.
 import { aimText } from "$shared/aim";
 import type { Id } from "$shared/model";
-import { carriedBefore, type Carried } from "$shared/carry";
+import { offeredWithout, type FromYesterday } from "$shared/yesterday";
 import { isChallenge } from "$shared/challenge";
 import { commitLine, dayName, parseCommit, parseDefer } from "$shared/when";
 import { unfileSelected } from "./changes";
@@ -40,16 +40,15 @@ function isBreak(entry: Id, day: string): boolean {
   return true;
 }
 
-const carriedOf = (entry: Id): Carried | undefined => view.day.carried.find((c) => c.entry === entry);
-
-/** The selected row, if it's a line carried over to Today's Plan (carry.ts). */
-function carriedRow(): Carried | undefined {
+/** The selected row, if it's a line yesterday left open, offered on Today (yesterday.ts). */
+function fromYesterdayRow(): FromYesterday | undefined {
   const r = outline.selRow;
-  return r?.depth === 0 && r.section === "plan" && !view.current ? carriedOf(r.entry.id) : undefined;
+  if (r?.depth !== 0 || r.section !== "yesterday" || view.current) return undefined;
+  return view.day.yesterday.find((c) => c.entry === r.entry.id);
 }
 
-/** c: the command line on `commit` and what's committed now that day (a line carried over keeps
- *  nothing from its own day), so editing the line edits them; on a row worked on today, on `left`, what's left of it
+/** c: the command line on `commit` and what's committed now that day (a line from yesterday keeps
+ *  nothing from its own day: c on it puts it on today), so editing the line edits them; on a row worked on today, on `left`, what's left of it
  *  (runkeys.ts). Not on a day gone by. */
 export function startCommit(): void {
   const entry = selectedEntry();
@@ -77,10 +76,6 @@ export async function movePlanSelected(by: 1 | -1): Promise<void> {
   const day = keyDay();
   if (view.current || r?.depth !== 0 || r.section !== "plan") {
     flash("[[J]] and [[K]] move a row of the day's plan", "warn");
-    return;
-  }
-  if (carriedRow()) {
-    flash("Carried over: [[c]] puts it on the day to move it", "warn");
     return;
   }
   if (day < view.today) {
@@ -128,7 +123,7 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
   }
 }
 
-/** x: done that day (a line carried over: on it that day, done), or not done any more. On
+/** x: done that day (a line from yesterday: on today, done), or not done any more. On
  *  a row that isn't planned (Also, Threads), that's logging what you did. */
 export async function toggleDoneSelected(): Promise<void> {
   if (onAim()) return;
@@ -178,11 +173,11 @@ function markDay(): string | undefined {
 const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName(day, view.today)})`);
 
 /** dd in the day's sections, by section: off the plan, not that day; Also is time you spent, so
- *  there's nothing to take back. A line carried over is let go, and so is one that would be
- *  carried again once it's off (carry.ts). */
+ *  there's nothing to take back. A line from yesterday is let go, and so is one that would be
+ *  offered from yesterday once it's off today (yesterday.ts). */
 function offThePlan(entry: Id, day: string): Promise<void> {
   const { plans } = store.model;
-  if (carriedRow()?.entry === entry || carriedBefore(store.model, entry, day)) {
+  if (fromYesterdayRow()?.entry === entry || offeredWithout(store.model, entry, day)) {
     return settle(`Let go`, () => plan.notToday(entry, day));
   }
   // (A break from an earlier log is an entry, gone with it.)
@@ -196,6 +191,7 @@ function offThePlan(entry: Id, day: string): Promise<void> {
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
   week: (entry) => offWeek(entry),
   plan: offThePlan,
+  yesterday: offThePlan,
   done: offThePlan,
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   starting: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),

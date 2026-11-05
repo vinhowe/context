@@ -140,7 +140,7 @@ class View {
     this.shownOn = { day: this.today, n: { ...this.shownToday(), [list]: n } };
   }
 
-  /** That day's plan, what's carried over to it, what else got time, and suggestions (today.ts). */
+  /** That day's plan, what yesterday left open, what else got time, and suggestions (today.ts). */
   day = $derived.by(() => {
     track(store.rev);
     // Suggested offers a few of Recent's threads too, so choosing doesn't need the threads view.

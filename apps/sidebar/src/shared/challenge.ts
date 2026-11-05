@@ -38,11 +38,13 @@ export const CHALLENGE_UNDO = {
 export const isChallenge = (m: Model, entry: Id): boolean => m.predictions.of(entry) !== "";
 
 /** What goes with putting `entry` on a day: a challenge is asked about tonight, unless a reminder
- *  stands already. */
-export const onDayDrafts = (m: Model, entry: Id, now = new Date()): Draft[] =>
-  isChallenge(m, entry) && !m.reports.reminder(entry)
-    ? [{ type: "remind", data: { entry, at: askAt(now).toISOString() } }]
-    : [];
+ *  still to come stands already (one whose time has gone lapsed with its day: a challenge from
+ *  yesterday, put on today, is asked about tonight). */
+export function onDayDrafts(m: Model, entry: Id, now = new Date()): Draft[] {
+  const r = m.reports.reminder(entry);
+  if (!isChallenge(m, entry) || (r && Date.parse(r.at) > now.getTime())) return [];
+  return [{ type: "remind", data: { entry, at: askAt(now).toISOString() } }];
+}
 
 /** What goes with taking a challenge off a day: its reminder. */
 export const offDayDrafts = (m: Model, entry: Id): Draft[] =>

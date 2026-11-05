@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { DayItem } from "$shared/plan";
 import {
   alsoRow,
-  carriedRow,
   commitWords,
   dayTitle,
   notOn,
@@ -42,11 +41,7 @@ describe("Today's rows", () => {
     });
   });
 
-  it("say which day something was carried from, or put off until", () => {
-    expect(carriedRow({ entry: "a", day: "2026-10-02", age: 1 }, SAT)).toEqual({
-      details: [{ text: "yesterday", title: "From yesterday" }],
-      age: 1,
-    });
+  it("say which day something was put off until", () => {
     expect(suggestedRow({ entry: "a", opens: "2026-09-29" }, SAT).details).toEqual([
       { text: "Tue", title: "Put off until Tue" },
     ]);

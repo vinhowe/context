@@ -1,13 +1,15 @@
 // Today's sections (and the threads view's, and the pins view's groups), folded or not: a folded
 // section keeps its heading, with how much is in it, and shows nothing else until it's opened (a
-// click on the heading or its chip, zf in it, zR for all). Done starts folded, until it's opened.
+// click on the heading or its chip, zf in it, zR for all). Done and From yesterday start folded,
+// until they're opened.
 // Kept on this device (a way of seeing, so localStorage, not the log).
 import type { Section, TopSection } from "./outline";
 
 const KEY = "sidebar.foldedSections";
 const OPENED = "sidebar.openedSections";
-/** Folded until they're opened: what's done today (it's out of the way of what's left). */
-const FOLDED_FIRST: readonly Section[] = ["done"];
+/** Folded until they're opened: what's done today (it's out of the way of what's left), and what
+ *  yesterday left open (an offer, not part of today: the user, 2026-11-05). */
+const FOLDED_FIRST: readonly Section[] = ["done", "yesterday"];
 
 function load(key: string): Section[] {
   try {

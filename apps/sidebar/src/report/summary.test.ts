@@ -24,7 +24,7 @@ function file(): string {
   for (let n = 1; n <= 20; n++)
     out.push(json({ m: at(n), d: "photon", f: "move.line", via: "j", in: "thread", n: 30 }));
   out.push(json({ m: at(3), d: "photon", f: "file.move", via: "m", in: "thread", row: "entry", n: 1 }));
-  out.push(json({ m: at(3), d: "photon", f: "row.remove", via: "dd", in: "today", row: "carried", n: 1 }));
+  out.push(json({ m: at(3), d: "photon", f: "row.remove", via: "dd", in: "today", row: "yesterday", n: 1 }));
   out.push(json({ m: at(4), d: "photon", f: "focus.tracking", via: "click", in: "thread", n: 2 }));
   out.push(json({ m: at(5), d: "photon", f: "undo", via: "u", in: "thread", n: 9, by: "cdp" }));
   out.push(json({ m: at(6), d: "photon", f: "old.thing", n: 4 }));
@@ -35,8 +35,8 @@ function file(): string {
 }
 
 const CHANCES = new Map<string, Set<Situation>>([
-  [day(3), new Set<Situation>(["carried"])],
-  [day(4), new Set<Situation>(["carried", "plan"])],
+  [day(3), new Set<Situation>(["yesterday"])],
+  [day(4), new Set<Situation>(["plan", "yesterday"])],
 ]);
 
 describe("reading usage files", () => {
@@ -74,8 +74,8 @@ describe("the reckoning", () => {
   });
 
   it("knows when there was a chance", () => {
-    const carried = s.situations.find((x) => x.label === "dd on a carried row");
-    expect(carried).toEqual({ label: "dd on a carried row", uses: 1, usedDays: 1, chanceDays: 2 });
+    const carried = s.situations.find((x) => x.label === "dd on a row from yesterday");
+    expect(carried).toEqual({ label: "dd on a row from yesterday", uses: 1, usedDays: 1, chanceDays: 2 });
     expect(s.situations.find((x) => x.label === "dd on the plan")).toMatchObject({ uses: 0, chanceDays: 1 });
   });
 
@@ -99,7 +99,7 @@ describe("the report", () => {
     expect(text).toMatch(/Most used\n {4}move\.line +600, last Sep 20/);
     expect(text).toMatch(/ {2}Moving +8 +1 +7 +600 +0%/);
     expect(text).toContain("Left out: what an agent did over CDP on 1 day (9 uses); --all keeps it.");
-    expect(text).toMatch(/dd on a carried row +had the chance on 2 of 20 days, used on 1 day/);
+    expect(text).toMatch(/dd on a row from yesterday +had the chance on 2 of 20 days, used on 1 day/);
     expect(text).toMatch(/Not in the table any more\n {4}old\.thing +4, last Sep 6/);
   });
 

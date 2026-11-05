@@ -78,8 +78,8 @@ The original brief asked for:
   encouraged, and associating things should feel low-cost.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out view, "Today", is the day: the week's aims, the plan (what's
-  carried over at its end), what else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
+- **Root view:** the zoomed-out view, "Today", is the day: the week's aims, the plan (yesterday's
+  lines not done offered after it), what else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
   everything written that day from every thread and none, in the order it was written, with
   chips for its threads (`today.ts`). Any day reads the same way (`[` `]`). Merged, not
   replaced: "what now" and "what happened" on one screen.
@@ -253,7 +253,8 @@ The original brief asked for:
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *This week* (the week's aims, below), the
-  *Plan* (what's still to do, then the lines carried over), *Time to start* (what's due and
+  *Plan* (what's still to do), *From yesterday* (yesterday's lines not done, folded: an offer to
+  borrow, finish or let go, gone the day after: nothing carries over, `yesterday.ts`), *Time to start* (what's due and
   asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
   day's log as a timeline: what was written, the stretches of attention (what else got time among
   them), and what of the plan was done, and time for an app, where it happened (`happened.ts`).
@@ -315,12 +316,14 @@ The original brief asked for:
   thread's name or makes a new thread, "blog 8h" (`lib/weekkeys.ts`); `dd` takes one off, `c`
   puts it on the day, `x` says it isn't something to tick. On Sunday evening, while the week has
   none, its add line asks (`weekAsks`: the phone pings, never this).
-- **A line not done stays on by itself** (`src/shared/carry.ts`, docs/intentions.md; held to
-  `carry.cases.json`, which the phone reads too): on each of the six days after its own, at the
-  end of the Plan, fading, saying the day it was for; derived, never written, and nothing to
-  settle. `x` on it puts it on the day, done; `dd` lets it go (a `decline` that day: gone from
-  then on), as does `dd` on a line on the day's plan that would otherwise be carried again; `c`
-  puts it on the day (it keeps nothing from its own day). The Plan ends in its add line
+- **Nothing carries over; yesterday is offered** (`src/shared/yesterday.ts`, docs/intentions.md;
+  held to `yesterday.cases.json`, which the phone reads too). A line is what its day is about, so
+  it ends with its day (the user, 2026-11-05: "they shouldn't pile over"). Yesterday's lines still
+  open are offered under *From yesterday*, after the Plan and folded until it's opened; derived,
+  never written, and ignored they're gone the day after. `c` on one borrows it (on today, keeping
+  nothing from its own day); `x` puts it on today, done; `dd` lets it go (a `decline` today), as
+  does `dd` on a line on today's plan that would otherwise be offered back. A challenge there is
+  answered (`X`) for yesterday. The Plan ends in its add line
   (`PlanAdd.svelte`; `p` or a click): a line and ↵ is on the day, and the line stays for the
   next, each read as `:today` reads it; in a thread, `p` is the entry box saying on today.
 - **Each entry shows in one place at most** in Today (By area aside: it's the whole structure),
@@ -414,7 +417,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 - **Answering** (`report {entry, day, words, matched?}` in `src/shared/report.ts`): `X` on a
   challenge opens its answer line under its row (`AnswerLine.svelte`): how it went, ↵, then `y`
   `p` `n`, whether as predicted (↵: just the words). One batch: the answer, the line on the day
-  and done (it was tried; a carried one is committed first), the reminder answered. Each answer
+  and done (it was tried; one not on that day is put on it first), the reminder answered. Each answer
   keeps the prediction that stood when it was written, so saying it differently later never
   changes what an old answer answered.
 - **On its row:** what you predicted (a bell, in amber, once it's asking), the tally ("yes 3,
@@ -789,7 +792,7 @@ apps/sidebar/
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
     plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
-    carry.ts              a day line not done, carried to the six days after (carry.cases.json)
+    yesterday.ts          yesterday's lines not done, offered on today (yesterday.cases.json)
     weeks.ts              the week's aims (intend), the lines under each, when the week asks
     aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
                           focus minutes, Also, what was written, where things moved to
@@ -882,7 +885,7 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
     they can simply be deleted.
   - `pnpm usage` on neutron (`src/report/`) reads photon's counts with the hub's event log. A
     feature counts as never used only after a week of use since its build first started there,
-    and features that need something to act on (dd on a carried row) say whether Today ever had
+    and features that need something to act on (dd on a row from yesterday) say whether Today ever had
     it. `pnpm test:behavior` also lists the features its run never uses.
 
 ## 5. Machines and dev loop

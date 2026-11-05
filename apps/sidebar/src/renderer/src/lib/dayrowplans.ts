@@ -1,6 +1,6 @@
 // How each row in Today's day sections reads (today.ts lists them): a planned row's times and
 // length, filling with focus (dayplan.ts in time), a break as a pause, a row planned alongside
-// another, what's carried over, Also, what's suggested and what's time to start; and under a row,
+// another, what yesterday left open, Also, what's suggested and what's time to start; and under a row,
 // the day's aim and the latest thing written in it that day.
 import { aimText } from "$shared/aim";
 import { breakOf } from "$shared/dayrows";
@@ -14,7 +14,7 @@ import { clashesOf, timesOf } from "./dayplan";
 import {
   aimRow,
   alsoRow,
-  carriedRow,
+  yesterdayRow,
   latelyRow,
   pastRow,
   plannedRow,
@@ -53,8 +53,8 @@ function challengeOf(m: Model, entry: Id, now: number): Pick<RowPlan, "challenge
   return { challenge: { predicted, asking: !!r && Date.parse(r.at) <= now, answers } };
 }
 
-/** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
- *  is about the day it was carried from: its aim and what was written then. */
+/** How each row in the day's sections reads (limits and Also fill with the clock). A row from
+ *  yesterday is about yesterday: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
   const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
   const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), withPause(m, i, plannedIn(i)));
@@ -76,7 +76,7 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
   return new Map<Id, RowPlan>([
     // (An aim on the day's plan too reads as the plan's row: it comes after.)
     ...parts.week.map((a): [Id, RowPlan] => [a.entry, aimRow(a.minutes, linesUnder(m, a.entry, week))]),
-    ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
+    ...parts.yesterday.map((c) => row(c.entry, yesterdayRow, c.day)),
     ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
     ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),
     ...parts.canvasStarting.map((r): [Id, RowPlan] => [

@@ -102,7 +102,7 @@ export function printUsage(s: Summary, host: string): string[] {
 const SITUATION_WORDS: [Situation, string][] = [
   ["plan", "a plan"],
   ["also", "Also"],
-  ["carried", "carried over"],
+  ["yesterday", "from yesterday"],
   ["suggested", "suggested"],
   ["pins-due", "pins due"],
 ];

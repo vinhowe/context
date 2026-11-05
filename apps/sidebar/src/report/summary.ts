@@ -35,7 +35,7 @@ interface SituationDef {
 }
 
 const SITUATIONS: SituationDef[] = [
-  { label: "dd on a carried row", f: "row.remove", row: "carried", chance: "carried" },
+  { label: "dd on a row from yesterday", f: "row.remove", row: "yesterday", chance: "yesterday" },
   { label: "dd on a suggestion", f: "row.remove", row: "suggested", chance: "suggested" },
   { label: "dd on the plan", f: "row.remove", row: "plan", chance: "plan" },
   { label: "x on an Also row", f: "plan.done", row: "also", chance: "also" },

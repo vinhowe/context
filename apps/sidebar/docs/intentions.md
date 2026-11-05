@@ -49,8 +49,11 @@ and rethink, not to add a system.
 ## The shape
 
 - **Day lines are free text.** Typed and ↵: "rough out the blog intro". No thread, no length, no
-  time unless you say one. Crossed off, dropped, moved to another day. One not done stays on the
-  next days by itself, fading from the second, gone after a week: nothing to settle.
+  time unless you say one. Crossed off, dropped, moved to another day. A line is what that day is
+  about, so it ends with its day: one not done isn't on the next by itself, nothing piles over
+  (the user, 2026-11-05: "we can borrow yesterday's aims etc but they shouldn't pile over").
+  Yesterday's open lines are offered, folded under *From yesterday*, to borrow, finish or let go;
+  ignored, they aren't offered the day after.
 - **Week aims, in your abstract words**: "blog", "cs452 project", "phone off after 10". An aim can
   say a rough length. Set whenever it occurs to you. An aim doesn't carry into the next week by
   itself: on Sunday evening the phone asks, and last week's aims are kept or passed.
@@ -68,8 +71,8 @@ and rethink, not to add a system.
 - **The phone picks, the laptop writes.** Writing lines on the phone is a pain, so its morning is
   choosing among lines that exist and aren't on the day yet: the week's aims, challenges, threads'
   next steps. A compact list by where they come from, a tap keeps one; passing writes nothing (it's
-  offered again tomorrow). It opens from the Day, never as a morning prompt. Lines carried from
-  yesterday are already on the day; a swipe lets one go. An aim can go on the day as a placeholder
+  offered again tomorrow). It opens from the Day, never as a morning prompt. Yesterday's open lines
+  head the list ("not done yesterday"); a tap borrows one. An aim can go on the day as a placeholder
   ("blog") that becomes lines at the laptop. Tomorrow's lines can be written the evening before.
   Dictation: a mic on the add line, and a capture can say "on today". Sunday is the same list at
   the week's scale.
@@ -90,17 +93,19 @@ and rethink, not to add a system.
   (`shared/report.ts`), which work on any entry. An answer is read against the `predict` that stood
   when it was written (log order).
 - A challenge on a day: one batch, `commit` and a `remind` for tonight (8pm, or in an hour if
-  that's nearer) unless one stands; off the day, `uncommit` and `remind` null (the rule cohering
+  that's nearer) unless one still to come stands (one gone by lapsed with its day, so yesterday's
+  challenge, put on today, asks tonight); off the day, `uncommit` and `remind` null (the rule cohering
   has now, moved onto commit).
 
 ## Shared rules (written with the phone before either side builds)
 
-- **A line carries over:** it's on day X if its latest `commit` is for a day C on or before X, X is
-  less than 7 days after C (the user's choice), and since C nothing marked it done or took it off,
-  and it isn't crossed off, resolved or deleted. It fades from the second day. Done on a later day
-  is `mark {entry, day: <that day>, outcome: done}`, and ends it on every day; moving it is a
-  `commit` to the new day. Derived, never written: the phone counts a carried line as derived, so
-  it's never committed again.
+- **Nothing carries over; yesterday is offered** (`shared/yesterday.ts`, held to
+  `yesterday.cases.json`; it replaced a 7-day carry-over on 2026-11-05). A line is on day X only if
+  it's committed to X. Day X offers what's committed to X−1 and still open: no outcome on X−1,
+  nothing chosen for it on X (a commit borrows it, a decline lets it go), not put off past X−1,
+  not crossed off, resolved or deleted, and never time for an app or a habit. Borrowing is a
+  `commit` to X; finishing it there is that and `mark` done on X; letting it go is `decline` on X.
+  Ignored, it's offered on X only. Derived, never written.
 - **The week asks, with no fact:** from 6pm Sunday (for the week that began that morning: the
   user) until the first `intend` for that week lands from any device, or 4am Monday, whichever is
   first (passing writes nothing, so it can't ask forever). Only the phone pings, as it's where you
@@ -119,7 +124,8 @@ user, 2026-11-05):
 - the cards: the band, the table window (`:deal`), and the phone's deal;
 - the morning ritual as it is: choosing threads for the day (the phone's, and the choosing line and
   finder here);
-- settling what carried over (*From yesterday*), and the phone's end-of-day review (its bar, its
+- settling what carried over (the old *From yesterday*: it's back, as an offer with nothing to
+  settle), and the phone's end-of-day review (its bar, its
   notification and its screen: the user, 2026-11-04);
 - lengths by default (a line can still say one).
 

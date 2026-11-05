@@ -3,7 +3,7 @@
 // on every new event).
 import type { Ev, Model } from "../../src/shared/model.ts";
 import { pinsDue } from "../../src/shared/pins.ts";
-import { carriedOn } from "../../src/shared/carry.ts";
+import { fromYesterday } from "../../src/shared/yesterday.ts";
 import { dayOf, planFor, suggestions } from "../../src/shared/plan.ts";
 import { alsoOn } from "../../src/shared/record.ts";
 import { Timeline } from "../../src/shared/timeline.ts";
@@ -71,7 +71,7 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
   return [
     time("model.threads()", () => m.threads()),
     time("model.unfiled()", () => m.unfiled()),
-    time("plan: carriedOn", () => carriedOn(m, day)),
+    time("plan: fromYesterday", () => fromYesterday(m, day)),
     time("plan: planFor", () => planFor(m, day)),
     time("record: alsoOn", () => alsoOn(m, day, at.now)),
     time("plan: suggestions", () => suggestions(m, day)),

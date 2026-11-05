@@ -79,4 +79,8 @@
       >{/if}
   </div>
 {/each}
-{#if ui.answering === entry}<AnswerLine {entry} day={view.date} />{/if}
+<!-- (A challenge from yesterday, offered today, is answered for yesterday: yesterday.ts.) -->
+{#if ui.answering === entry}<AnswerLine
+    {entry}
+    day={view.day.yesterday.find((c) => c.entry === entry)?.day ?? view.date}
+  />{/if}

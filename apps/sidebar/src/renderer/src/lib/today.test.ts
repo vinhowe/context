@@ -53,14 +53,14 @@ function history(): Model {
 const when = (day: string): DayAt => ({ day, today: SAT, now: new Date(2026, 9, 3, 10, 0).getTime() });
 
 describe("any day", () => {
-  it("today: carried over at the end of the Plan, and Also leaves out what's already shown", () => {
+  it("today: yesterday's open line offered after the Plan, and Also leaves out what's already shown", () => {
     const m = history();
     const parts = dayParts(m, when(SAT));
-    expect(parts.carried.map((c) => c.entry)).toEqual(["A"]);
-    expect(parts.also).toEqual([]); // A has an hour today, but it's carried over
+    expect(parts.yesterday.map((c) => c.entry)).toEqual(["A"]);
+    expect(parts.also).toEqual([]); // A has an hour today, but it's offered from yesterday
     const top = topSections(m, parts, when(SAT));
     expect(ids(top.sections)).toEqual([
-      ["plan", ["A"]],
+      ["yesterday", ["A"]],
       // (The threads view: every thread by attention, whatever the day shows.)
       // A had your attention today; B and C were each come back to one day, and C was written in
       // last (an hour in B yesterday doesn't hold it).
@@ -77,8 +77,9 @@ describe("any day", () => {
     const today = dayParts(m, when(SAT));
     expect([today.plan.map((i) => i.entry), today.done.map((i) => i.entry)]).toEqual([["C"], ["B"]]);
     const sections = sectionsOf(m, today, when(SAT)).sections;
-    expect(ids(sections).slice(0, 2)).toEqual([
-      ["plan", ["C", "A"]],
+    expect(ids(sections).slice(0, 3)).toEqual([
+      ["plan", ["C"]],
+      ["yesterday", ["A"]],
       ["done", ["B"]],
     ]);
     const later = dayParts(m, when(SUN));
@@ -128,7 +129,8 @@ describe("pins due", () => {
     apply(m, pin("c1", "C", "2026-10-01"), pin("p1", "C", FRI), pin("p1", "A", SAT), commit("c1", SAT));
     const top = topSections(m, dayParts(m, when(SAT)), when(SAT));
     expect(ids(top.sections)).toEqual([
-      ["plan", ["c1", "A"]],
+      ["plan", ["c1"]],
+      ["yesterday", ["A"]],
       ["pins", ["p1"]],
       ["log", ["p1"]], // written today: in the log as well
       ["recent", ["A", "C", "B"]],

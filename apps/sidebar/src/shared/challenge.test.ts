@@ -102,10 +102,19 @@ describe("a challenge on a day", () => {
     expect(onDayDrafts(apply(challenge(), predict("")), "a", afternoon)).toEqual([]);
   });
 
-  it("leaves a reminder standing as it is, and takes it off with the line", () => {
-    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: AT } });
+  it("leaves a reminder still to come as it is, and takes it off with the line", () => {
+    const tonight = new Date(2026, 10, 5, 21).toISOString();
+    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: tonight } });
     expect(onDayDrafts(m, "a", afternoon)).toEqual([]);
     expect(offDayDrafts(m, "a")).toEqual([{ type: "remind", data: { entry: "a", at: null } }]);
+  });
+
+  it("a reminder gone by lapsed with its day: put on today, it's asked about tonight", () => {
+    const lastNight = new Date(2026, 10, 4, 20).toISOString();
+    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: lastNight } });
+    expect(onDayDrafts(m, "a", afternoon)).toEqual([
+      { type: "remind", data: { entry: "a", at: new Date(2026, 10, 5, 20).toISOString() } },
+    ]);
   });
 
   it("answered: the answer, on the day if it wasn't, done, and the reminder answered", () => {

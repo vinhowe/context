@@ -3,8 +3,8 @@
 // the latest choice and the latest outcome stand. The Today view's sections are queries over
 // this and take the day explicitly, so they're plain functions of the log and the clock.
 //
-// Each entry shows in at most one place in Today: on the plan (or declined), else carried over
-// (carry.ts), else suggested because the day it was put off until has come.
+// Each entry shows in at most one place in Today: on the plan (or declined), else offered from
+// yesterday (yesterday.ts), else suggested because the day it was put off until has come.
 import type { DayOutcome, Envelope, EventType, Id } from "./events";
 import { inOrder } from "./arrange";
 import { Breaks, BREAK_APPLY } from "./breaks";
