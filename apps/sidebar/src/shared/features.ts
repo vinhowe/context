@@ -118,6 +118,8 @@ export const AREAS = {
   Pins: {
     "pin.pin": "P, :pin",
     "pin.unpin": ":unpin",
+    cohere: ":cohere: the selected entry cohered today, a card in the corner (again: not any more)",
+    "cohere.deal": ":deal: the day's coherence cards spread over the screen, ↵ or a click to cohere one",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
     "goto.entry": "gd: to where the selected entry lives, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',

@@ -231,6 +231,20 @@ export interface EventData {
    *  bytes. Scores are worked out from these, never stored. */
   compare: { thread: Id; items: Id[]; picks: number[] };
 
+  // ---- cohering (cohere.ts): a symbolic system of its own, not the day's plan. In the morning a
+  // deck of coherence entries is dealt as cards; each kept is cohered for that day, carried
+  // through it, never marked or judged.
+
+  /** Cohered for that day (a plan's day); `off`: not any more. Per entry and day, the latest
+   *  stands. Several a day. */
+  cohere: { entry: Id; day: string; off?: true };
+  /** How a card went that day, in your words, beside it (its text is never touched). Per entry and
+   *  day, the latest stands; empty: none that day. */
+  report: { entry: Id; day: string; words: string };
+  /** Ask about it at `at` (an ISO time); null: not any more. Per entry, the latest stands; the
+   *  device that said it is the one that asks. A report says null with it. */
+  remind: { entry: Id; at: string | null };
+
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 
   /** It's due that day ("YYYY-MM-DD", a plan's day), and you'd start `lead` whole days before

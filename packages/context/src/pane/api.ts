@@ -128,6 +128,10 @@ export const panelApi: SidebarApi = {
   onInset: on("win:inset"),
   reportFocus: nothing,
   summonDrawn: nothing,
+  // (The cohere cards are the desktop app's windows of their own.)
+  cohereOpen: nothing,
+  cohereClose: nothing,
+  onCohereOpen: on("cohere:open"),
   onCycle: on("win:cycle"),
   setLayout: () => Promise.resolve(status),
   status: () => Promise.resolve(status),

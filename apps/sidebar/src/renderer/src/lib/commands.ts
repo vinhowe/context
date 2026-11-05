@@ -17,6 +17,7 @@ import { todayCommand } from "./todaykeys";
 import { openCommand } from "./openkeys";
 import { dueCommand, leadCommand } from "./duekeys";
 import { muteCommand } from "./canvaskeys";
+import { cohereCommand } from "./cohere/coherekeys";
 import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, useServer, type Switch } from "./ui.svelte";
 import { store } from "./store.svelte";
@@ -183,6 +184,8 @@ const COMMANDS: Command[] = [
   { f: "plan.mute", names: ["mute"], run: (_arg, _name, { entry }) => muteCommand(entry) },
   { f: "pin.pin", names: ["pin"], run: (arg, _name, opened) => pinCommand(arg, opened) },
   { f: "pin.unpin", names: ["unpin"], run: (_arg, _name, opened) => unpinCommand(opened) },
+  { f: "cohere", names: ["cohere"], run: (_arg, _name, { entry }) => cohereCommand(entry) },
+  { f: "cohere.deal", names: ["deal"], run: () => window.sidebar.cohereOpen() },
   {
     f: "help",
     names: ["help", "h"],

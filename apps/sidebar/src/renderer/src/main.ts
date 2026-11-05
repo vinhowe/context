@@ -28,9 +28,10 @@ window.addEventListener("unhandledrejection", (e) => {
     stack: stackOf(e.reason),
   });
 });
-import { mount } from "svelte";
+import { mount, type Component } from "svelte";
 import App from "./App.svelte";
 import WritingApp from "./lib/writing/WritingApp.svelte";
+import CohereSpread from "./lib/cohere/CohereSpread.svelte";
 import { watchStalls } from "./lib/stalls";
 
 // shadcn's dark theme keys off a `.dark` class; follow the system appearance.
@@ -43,5 +44,11 @@ watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-// The writing window (main/writing.ts) is the same page at #write.
-export default location.hash === "#write" ? mount(WritingApp, { target }) : mount(App, { target });
+// The writing window (main/writing.ts) is the same page at #write; the cohere cards' table
+// (main/cohere.ts) at #cohere-spread.
+const PAGES: Record<string, Component | undefined> = {
+  "#write": WritingApp,
+  "#cohere-spread": CohereSpread,
+};
+const page = PAGES[location.hash] ?? App;
+export default mount(page, { target });

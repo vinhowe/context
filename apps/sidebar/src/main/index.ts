@@ -26,6 +26,7 @@ import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import { dockUp } from "./dock.js";
 import { WritingWindows } from "./writing.js";
+import { CohereTable } from "./cohere.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -219,6 +220,19 @@ function startUsage(dir: string, device: string): UsageLog {
   return u;
 }
 
+/** The day's cards on a table over the screen (cohere.ts). */
+function startTable(sidebar: SidebarWindow, devUrl: string | undefined, log: EventLog): void {
+  const table = new CohereTable({
+    preload: join(here, "../preload/index.mjs"),
+    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+    display: sidebarDisplay,
+    away: () => sidebar.isHidden(),
+    yieldKey: () => native?.yieldKey(),
+    log,
+  });
+  table.start();
+}
+
 function start(): void {
   startReached("ready");
   watchMainStalls();
@@ -253,6 +267,7 @@ function start(): void {
       sidebar.push("write:open", entries);
     },
   });
+  startTable(sidebar, devUrl, log);
   log.onChange((evs) => {
     sidebar.push("store:events", evs);
     writing.push("store:events", evs);

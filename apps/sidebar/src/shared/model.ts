@@ -24,6 +24,8 @@ import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
 import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
+import { Coheres, COHERE_APPLY } from "./cohere";
+import { Reports, REPORT_APPLY } from "./report";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -92,6 +94,8 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...RANK_APPLY,
   ...WAIT_APPLY,
   ...LOOK_APPLY,
+  ...COHERE_APPLY,
+  ...REPORT_APPLY,
 };
 
 export class Model {
@@ -128,6 +132,10 @@ export class Model {
   readonly waits = new Waits();
   /** Time spent on apps, seen (looks.ts). */
   readonly looks = new Looks();
+  /** Which entries are cohered each day (cohere.ts). */
+  readonly coheres = new Coheres();
+  /** How the cards went, and when to be asked (report.ts). */
+  readonly reports = new Reports();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

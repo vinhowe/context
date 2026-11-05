@@ -9,6 +9,7 @@ import { HABIT_UNDO } from "./habitundo";
 import { WORK_UNDO } from "./work";
 import { BREAK_UNDO } from "./breaks";
 import { DUE_UNDO } from "./due";
+import { REPORT_UNDO } from "./report";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
 import type { DayItem } from "./plan";
@@ -120,6 +121,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...WORK_UNDO,
   ...BREAK_UNDO,
   ...DUE_UNDO,
+  ...REPORT_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
   ],
@@ -129,6 +131,17 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
       data: { from: data.from, ...(model.arrangement.saidFor(data.from) ?? model.arrangement.divisionOn(data.from)) },
     },
   ],
+  cohere: ({ data }, { model, isNew }) =>
+    isNew(data.entry)
+      ? []
+      : [
+          {
+            type: "cohere",
+            data: model.coheres.has(data.day, data.entry)
+              ? { entry: data.entry, day: data.day }
+              : { entry: data.entry, day: data.day, off: true },
+          },
+        ],
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []
