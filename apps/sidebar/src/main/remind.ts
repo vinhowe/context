@@ -1,8 +1,8 @@
 // Asking about a challenge (challenge.ts, report.ts in shared): when a reminder this device said
 // comes due, a notification, its line and what you predicted (not a private one's words). A reply
-// there is the day's answer, as the answer line writes it (the phone's ping too); a click opens
-// the sidebar at it, its answer line open; once the reminder's answered or changed, wherever, it
-// goes. Only those due while it's running: one due before shows at its row instead.
+// there is the answer for the day it asked on, however much later it's written (as the phone's
+// ping answers), as the answer line writes it; a click opens the sidebar at it, its answer line
+// open; once the reminder's answered or changed, wherever, it goes. Only those due while it's running: one due before shows at its row instead.
 import { Notification } from "electron";
 import { answerDrafts } from "$shared/challenge";
 import { titleOf, type Id } from "$shared/model";
@@ -26,11 +26,10 @@ export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
   /** Each reminder asked, by entry and time; and the notifications up, by the same. */
   const asked = new Set<string>();
   const up = new Map<string, Notification>();
-  const ask = (entry: Id, key: string): void => {
+  const ask = (entry: Id, key: string, day: string): void => {
     const n = new Notification({ ...said(log, entry), hasReply: true, replyPlaceholder: "How it went" });
     up.set(key, n);
     n.on("reply", (_e, words) => {
-      const day = dayOf(Date.now());
       if (words.trim()) log.append(answerDrafts(log.model, { entry, day, words: words.trim() }));
     });
     n.on("click", () => {
@@ -46,7 +45,7 @@ export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
       const key = `${entry} ${r.at}`;
       if (r.device !== log.device || at > now || at < since || asked.has(key)) continue;
       asked.add(key);
-      ask(entry, key);
+      ask(entry, key, dayOf(at));
     }
   }, LOOK_MS);
   log.onChange(() => {
