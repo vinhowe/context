@@ -254,20 +254,18 @@ The original brief asked for:
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows, in order: *This week* (the week's aims, below), the
   *Plan* (what's still to do, then the lines carried over), *Time to start* (what's due and
-  asking, its start day come: docs/due.md), then the choosing line, *Done* (folded until it's
-  opened), pins due, then the day's log as a timeline: what was written, the stretches of
-  attention (what else got time among them), and what of the plan was done, and time for an app,
-  where it happened (`happened.ts`). The choosing line says what there is to choose from, in a
-  line ("8 to plan (context app, cs452, episim), 2 need a start, 1 unsorted") and opens C's finder
-  on it: what needs a start, what's due soon, what's up today, what's been planned lately, what's
-  unsorted (entries in no thread from the last week, the hot ones first), then the threads, each
-  saying why it's there (`plannable.ts`). The user chose this over sections to choose from (Also,
-  Suggested, Coming up, Unsorted): Today was cluttered, and showed the same thread three ways. A
-  day gone by keeps Also, a later day Suggested.
+  asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
+  day's log as a timeline: what was written, the stretches of attention (what else got time among
+  them), and what of the plan was done, and time for an app, where it happened (`happened.ts`).
+  What's on the day is written onto it (the Plan's add line), not chosen from a list: the choosing
+  line and C's finder went with the morning ritual, never used (the user, 2026-11-05); a name
+  written there is what's called that first (`plannable.ts`: what needs a start, what's due soon,
+  what's up today, what's been planned lately, what's unsorted, then the threads). A day gone by
+  keeps Also, a later day Suggested.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
   user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
-  said), and C and the choosing line leave it out; `+` again, or :open, puts it back. Shown as "not
+  said); `+` again, or :open, puts it back. Shown as "not
   for planning", with a dashed circle (`openkeys.ts`, `ThreadTitle.svelte`).
 - **Nothing is buried:** under Today's title, a summary line names each section and how much is
   in it (a click goes there). Each heading is a line j/k stop on (`headings.ts`); `}` and `{` go
@@ -474,8 +472,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   facts from anyone else and anything else from it. It reads Canvas with GETs to your planner
   only.
 - **At Today, as anything due (docs/due.md):** what's within three days of being due is under
-  Time to start; what's due within the week and has no start of yours needs one (C's finder, and
-  the choosing line's count). An item is Canvas's until you act on it (`c`, `>`, `r`, `x`, `dd`,
+  Time to start, and what's due later comes there once its start day does. An item is Canvas's until you act on it (`c`, `>`, `r`, `x`, `dd`,
   `:due`, filing); then it's taken up (`take {item, entry}`) as an entry of yours in a thread for
   its course, and the key acts on it. `:mute` on one mutes its course (`mute`). Your rows from
   Canvas say when they're due, in amber once your plan no longer fits; a moved due date changes

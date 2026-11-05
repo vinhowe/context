@@ -11,7 +11,6 @@ import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
 import { used } from "./usage";
 import { createAndGo, switchTo, view } from "./view.svelte";
 import { inAll, inItemsFor, threadsForIn, toggleInAll } from "./parents";
-import { openPlan, planPicker } from "./planpicker";
 
 export interface Picker {
   items: readonly Entry[];
@@ -55,9 +54,6 @@ export function openIn(): void {
   if (threads.length) openSwitcher({ purpose: "in", threads });
   else flash("[[F]] puts a thread in another: select one, or go into it", "warn");
 }
-
-/** C: the finder, to put something on the day's plan (planpicker.ts). */
-export const openPlanner = (): void => openPlan(() => openSwitcher({ purpose: "plan" }));
 
 /** f: also file the selected entry into another thread. */
 export function fileSelected(): void {
@@ -145,8 +141,6 @@ function basePicker(sw: Switch): Picker {
       return inPicker(sw.threads);
     case "up":
       return upPicker();
-    case "plan":
-      return planPicker();
   }
 }
 

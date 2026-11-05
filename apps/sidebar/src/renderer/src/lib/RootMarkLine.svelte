@@ -9,7 +9,6 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import type { RootMark } from "./rootlayout";
   import { view } from "./view.svelte";
-  import ChoosingLine from "./ChoosingLine.svelte";
   import PlanAdd from "./PlanAdd.svelte";
 
   const { mark: m }: { mark: RootMark } = $props();
@@ -19,8 +18,6 @@
   <div class="px-1.5 py-px text-[0.625rem] text-muted-foreground/70">
     {view.day.done.length ? "All done" : "Nothing planned yet"}
   </div>
-{:else if "choose" in m}
-  <ChoosingLine />
 {:else if "add" in m}
   <PlanAdd span={m.add} />
 {:else if "happened" in m}

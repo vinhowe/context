@@ -99,8 +99,6 @@ export const AREAS = {
   },
   "The day": {
     "plan.commit": "c, :commit",
-    "plan.find":
-      "C: the finder, to put something on the day's plan: what was planned lately, then the threads, each at the length it last had",
     "plan.move":
       "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there)",
     "plan.done": "x",
@@ -202,7 +200,6 @@ export const FINDER_PURPOSES = {
   child: "N",
   in: "F",
   up: "_",
-  plan: "C",
 } as const;
 const FINDER_ENDS = { pick: "picked", create: "made a new thread", cancel: "closed without picking" } as const;
 export type FinderPurpose = keyof typeof FINDER_PURPOSES;

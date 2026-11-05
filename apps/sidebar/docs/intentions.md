@@ -147,3 +147,5 @@ default view.
 3. Week aims: `intend`, a week view, lines filed under aims, the Sunday reminder.
 4. The phone's picking.
 5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
+
+Built: 1 to 3 (2026-11-05), and of 5 the choosing line, C's finder and the settling.

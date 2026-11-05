@@ -33,7 +33,7 @@ const TAKES = new Set<Feature>([
 const FREE = new Set<string>(["move", "fold", "nav", "day", "filter", "finder", "help", "escape", "undo", "redo"]);
 const free = (f: Feature): boolean =>
   FREE.has(f.split(".")[0] ?? "") ||
-  ["line.command", "threads.view", "pins.view", "write.new", "plan.today", "plan.find", "plan.lead"].includes(f);
+  ["line.command", "threads.view", "pins.view", "write.new", "plan.today", "plan.lead"].includes(f);
 
 /** The selected row, if it stands in for something on Canvas: a course's line, or an item. */
 function standing(): string | undefined {

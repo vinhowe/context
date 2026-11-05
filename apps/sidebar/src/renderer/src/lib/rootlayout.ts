@@ -10,8 +10,6 @@ export type RootMark =
   | { key: string; empty: Section }
   /** Too much planned before a time (dayplan.ts), in amber. */
   | { key: string; over: string }
-  /** After the Plan (and Time to start): what C's finder holds, in a line (ChoosingLine.svelte). */
-  | { key: string; choose: true }
   /** At the end of the week's aims, and of the Plan, on today and later days: a line to write in
    *  (PlanAdd.svelte). */
   | { key: string; add: Span }

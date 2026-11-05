@@ -1,5 +1,5 @@
 // :today Breakfast 30m: onto the day's plan in one go, the day on screen at Today (in a thread,
-// today). Named as something planned lately or a thread is (plannable.ts; C's finder lists them),
+// today). Named as something planned lately or a thread is (plannable.ts),
 // it's that; otherwise something new instead of writing it (o) and then planning it (c): an entry
 // in no thread, or written in a thread, filed there. The Plan's add line (p, PlanAdd.svelte)
 // reads each line the same way. With how long, a time or a part of the
@@ -37,8 +37,8 @@ const asked = (entry: Id, day: string): Draft[] =>
 /** The facts for `said` on `day`: the entry, its plan, and (with a row) the day's order with it
  *  beside that row; or why not. */
 function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; lead?: string } | { error: string } {
-  const found = byName(store.model, said.name, plannable(day, { onDay: true }).entries);
-  if ("several" in found) return { error: `${String(found.several.length)} are called “${said.name}”: C to pick one` };
+  const found = byName(store.model, said.name, plannable(day));
+  if ("several" in found) return { error: `${String(found.several.length)} are called “${said.name}”` };
   const known = "one" in found ? found.one.id : undefined;
   const entry = known ?? newId();
   const t = dayInTime(store.model, day, Date.now());

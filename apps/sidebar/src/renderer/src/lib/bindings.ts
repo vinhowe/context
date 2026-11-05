@@ -21,7 +21,7 @@ import {
   outline,
   toggleFold,
 } from "./selection.svelte";
-import { fileSelected, moveSelected, openIn, openPlanner, openSwitcher } from "./pickers";
+import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { startAdd } from "./todaykeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
@@ -116,7 +116,6 @@ const BINDINGS: Bindings = {
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
-  C: on("plan.find", openPlanner),
   p: on("plan.add", startAdd),
   "+": on("thread.open", () => void toggleOpen()),
   L: on("plan.lead", startLead),

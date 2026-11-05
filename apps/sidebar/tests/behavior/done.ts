@@ -7,19 +7,14 @@ S("r: going again, back in the Plan and running", k("r"));
 S("u: done again, under Done", k("u"));
 S("Into Recipes, :due 2d: due in two days, so it's time to start", k("Space"), t("recipes"), k("Enter"), cmd("due 2d"));
 S("q: Recipes under Time to start, saying when it's due", k("q", "g", "g"), row("Recipes"));
+S("L on it: :lead on what it is now", k("L"));
+S("1d ↵: a day before it's due, so not yet: out of Time to start", k("Backspace", "Backspace"), t("1d"), k("Enter"));
+S("u: time to start again", k("u"), row("Recipes"));
 S("dd on it: not today, so quiet till tomorrow", k("d", "d"));
 S("u; :due none on it: not due any more", k("u"), row("Recipes"), cmd("due none"));
-S(
-  "gg, L on Learning log (from Canvas): :lead on what it is now, 5d",
-  k("Escape", "g", "g"),
-  row("Learning log"),
-  k("L"),
-);
-S("2d ↵: two days before it's due, so not yet: out of Time to start", k("Backspace", "Backspace"), t("2d"), k("Enter"));
 S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("brand new"), k("Enter"), k("+"));
 S("+ again: for planning again", k("+"));
-S("q, C, home; ⌘⌫ on Home: kept out of planning, gone from the finder", k("q", "C"), t("home"), k("Meta+Backspace"));
-S("Esc: closed", k("Escape"));
+S("q: Today", k("q"));
 S(
   "Into Groceries, G, x: the newest crossed off, under “1 closed” at the top",
   k("Space"),

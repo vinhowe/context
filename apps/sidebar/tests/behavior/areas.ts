@@ -264,14 +264,8 @@ S("its whole name: there it is", t("e"));
 S("↵: in it, everything as before", k("Enter"));
 S(":private again: not private any more", k(":"), t("private"), k("Enter"));
 
-// ---- Choosing what to plan: no Suggested at Today, a line under the Plan that opens C's finder.
-S("q: no Suggested at Today; the choosing line under the Plan says what there is to plan", k("q"));
-S(
-  "a click on it: C's finder, up today, planned lately, unsorted, then the threads",
-  js(`document.querySelector('button[title="Choose what to plan (C)"]').click()`),
-);
-S("Esc: closed; C: the same finder", k("Escape"), k("C"));
-S("Esc: closed again", k("Escape"));
+// ---- No Suggested at Today: what's on the day is written onto it (p), not chosen from a list.
+S("q: no Suggested at Today", k("q"));
 S("zM: every fold at Today closed", k("z", "M"));
 
 // ---- Stance at Today: the entry's, as anywhere (a 4 or 5 in no thread is hot: first of what's
