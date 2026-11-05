@@ -98,6 +98,9 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...CHALLENGE_APPLY,
   // (The cards' record: read by nothing now.)
   cohere: () => undefined,
+  // (Time for an app: read by nothing since 2026-11-05, when only the phone's sheet opens one.)
+  break: () => undefined,
+  unbreak: () => undefined,
   ...REPORT_APPLY,
   ...WEEK_APPLY,
 };

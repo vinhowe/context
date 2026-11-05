@@ -15,11 +15,11 @@ function minuteOf(l: Line, day: string): number | undefined {
   return from === undefined ? undefined : minuteOn(new Date(from).toISOString(), day);
 }
 
-/** What's happened today, when (rows split around a break, once, as their whole). */
+/** What's happened today, when. */
 function happenedIn(t: DayInTime): Happened[] {
   return t.laid.order
-    .filter((r) => r.done !== undefined && r.partOf === undefined)
-    .map((r) => ({ id: r.id, title: r.title, minute: r.done ?? 0, ...(r.app ? { app: r.app, length: r.length } : {}) }))
+    .filter((r) => r.done !== undefined)
+    .map((r) => ({ id: r.id, title: r.title, minute: r.done ?? 0 }))
     .sort((a, b) => a.minute - b.minute);
 }
 

@@ -25,9 +25,6 @@ export interface Happened {
   title: string;
   /** Minutes into the day. */
   minute: number;
-  /** Time for an app: which, and how long. */
-  app?: string;
-  length?: number;
 }
 
 export interface RootLayout {

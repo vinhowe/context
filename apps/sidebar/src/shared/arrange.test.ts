@@ -33,13 +33,15 @@ describe("the day in order (arrange)", () => {
     expect(planFor(m, "2026-10-10").map((i) => i.entry)).toEqual(["b", "d", "a", "c"]);
   });
 
-  it("a commit keeps its part of the day and its app", () => {
+  it("a commit keeps its part of the day; time for an app, from an earlier log, is never on it", () => {
     const m = new Model();
     apply(m, [
       create("a"),
-      { type: "commit", data: { entry: "a", day: "2026-10-10", limit: 15, part: "afternoon", app: "instagram" } },
+      create("b"),
+      { type: "commit", data: { entry: "a", day: "2026-10-10", limit: 15, part: "afternoon" } },
+      { type: "commit", data: { entry: "b", day: "2026-10-10", limit: 15, app: "instagram" } },
     ]);
-    expect(planFor(m, "2026-10-10")[0]).toMatchObject({ limit: 15, part: "afternoon", app: "instagram" });
+    expect(planFor(m, "2026-10-10")).toMatchObject([{ entry: "a", limit: 15, part: "afternoon" }]);
   });
 });
 

@@ -49,8 +49,7 @@ async function moveOut(
 
 function cleared(entry: Id, day: string, order: readonly Id[], now: number): { said: string; drafts: Draft[] } {
   const item = store.model.plans.item(day, entry);
-  // A break is no plan's row to commit again; one started stays where it ran.
-  if (item?.choice !== "in" || store.model.plans.breaks.get(entry)) return { said: "Moved", drafts: [] };
+  if (item?.choice !== "in") return { said: "Moved", drafts: [] };
   if (item.at) return { said: `No longer at ${clock(minuteOf(item.at) ?? 0)}`, drafts: [without(item, day, "at")] };
   if (item.part && !partKept(rowsIn(day, order, now), entry, now)) {
     return { said: `No longer ${item.part}`, drafts: [without(item, day, "part")] };
@@ -60,7 +59,7 @@ function cleared(entry: Id, day: string, order: readonly Id[], now: number): { s
 
 /** The item planned again as it is, but for its time or its part of the day. */
 function without(item: DayItem, day: string, gone: "at" | "part"): Draft {
-  const { entry, limit, at, aim, part, app, into } = item;
+  const { entry, limit, at, aim, part } = item;
   return {
     type: "commit",
     data: {
@@ -70,17 +69,15 @@ function without(item: DayItem, day: string, gone: "at" | "part"): Draft {
       ...(at && gone !== "at" ? { at } : {}),
       ...(aim ? { aim } : {}),
       ...(part && gone !== "part" ? { part } : {}),
-      ...(app ? { app } : {}),
-      ...(into === undefined ? {} : { into }),
     },
   };
 }
 
-/** The day's rows with its tasks in `order` (a task in parts keeps them together). */
+/** The day's rows with its tasks in `order`. */
 function rowsIn(day: string, order: readonly Id[], now: number): { rows: DayRow[]; parts: Part[] } {
   const { rows, parts } = dayRows(store.model, day, now);
   const at = new Map(order.map((id, k) => [id, k]));
-  const rank = (r: DayRow) => at.get(r.partOf ?? r.id) ?? order.length;
+  const rank = (r: DayRow) => at.get(r.id) ?? order.length;
   return {
     rows: rows
       .map((r, k) => ({ r, k }))

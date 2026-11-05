@@ -18,7 +18,7 @@ import { pinSection } from "./pinview";
 import { canvasStarting as canvasStartingOn, type DueRow } from "./duesoon";
 import { asking, type Asking } from "$shared/due";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
-import { dayInTime, doneIn, inTime, type DayInTime } from "./dayplan";
+import { dayInTime, inTime, type DayInTime } from "./dayplan";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -115,7 +115,7 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
 
 /** Today: what's done of the plan, apart from what's still to do. */
 function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "plan" | "done"> {
-  const isDone = (i: DayItem): boolean => !!time && doneIn(i, time);
+  const isDone = (i: DayItem): boolean => !!time && i.outcome === "done";
   return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
 }
 
@@ -137,25 +137,6 @@ function planIn(m: Model, day: string, kind: DayKind, now: number): { plan: DayI
 
 const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
   items.map((i) => m.get(i.entry)).filter((e): e is Entry => !!e);
-
-/** A break said as a fact of its own, as the Plan's row for it: there's no entry, so one stands
- *  in, never stored and in no thread (BreakLine draws it from the plan). */
-const standIn = (i: DayItem): Entry => ({
-  id: i.entry,
-  text: i.app ?? "",
-  attachments: [],
-  createdAt: i.since,
-  createdBy: "",
-  versions: 0,
-  filings: new Map(),
-  members: new Set(),
-  state: "none",
-  activeAt: i.since,
-});
-
-/** The plan's rows: a break said as a fact of its own has no entry, so it stands in for one. */
-const planEntries = (m: Model, plan: readonly DayItem[]): Entry[] =>
-  plan.map((i) => m.get(i.entry) ?? (i.app ? standIn(i) : undefined)).filter((e): e is Entry => !!e);
 
 interface Top {
   sections: TopSection[];
@@ -205,10 +186,10 @@ export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0):
   const isToday = kindOf(at.day, at.today) === "today";
   const sections: TopSection[] = [
     { section: "week", entries: entriesOf(m, parts.week) },
-    { section: "plan", entries: planEntries(m, plan) },
+    { section: "plan", entries: entriesOf(m, plan) },
     { section: "yesterday", entries: entriesOf(m, yesterday) },
     { section: "starting", entries: [...entriesOf(m, starting), ...parts.canvasStarting.map((r) => r.entry)] },
-    { section: "done", entries: planEntries(m, done) },
+    { section: "done", entries: entriesOf(m, done) },
   ];
   // Today, what else got time is in the log, and what's to choose from is behind the choosing line
   // (C's finder): Also, Suggested, Coming up and Unsorted are a day gone by's or a later day's.

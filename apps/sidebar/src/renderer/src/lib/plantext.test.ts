@@ -67,12 +67,6 @@ describe("Today's rows", () => {
   it("add up in the header", () => {
     expect(progress([item({ outcome: "done" }), item(), item({ outcome: "skipped" })])).toBe("1 of 3 done");
   });
-
-  it("leave time for an app out: it's never done, and has no circle to settle", () => {
-    expect(progress([item({ outcome: "done" }), item({ app: "instagram" })])).toBe("1 of 1 done");
-    expect(plannedRow(item({ app: "instagram", limit: 15 }), 0).unplanned).toBe(true);
-    expect(plannedRow(item({ limit: 15 }), 0).unplanned).toBeUndefined();
-  });
 });
 
 describe("a thread's chip", () => {

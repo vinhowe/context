@@ -37,11 +37,6 @@ export interface DayRow {
   /** Done, when; and whether ahead of its time (it took none of the day's). */
   done?: number;
   early?: boolean;
-  /** Time for a limited app, and why, if said. */
-  app?: string;
-  why?: string;
-  /** A part of another row's task (around a break in it). */
-  partOf?: Id;
   /** Worked on (working.ts): the stretches it ran (the last, with no end, still running), and
    *  what's left of it as last said. */
   ran?: Stretch[];

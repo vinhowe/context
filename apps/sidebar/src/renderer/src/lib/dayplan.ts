@@ -46,7 +46,7 @@ export function inTime(plan: readonly DayItem[], t: DayInTime): DayItem[] {
   const seen = new Set<Id>();
   const out: DayItem[] = [];
   for (const r of t.laid.order) {
-    const item = byEntry.get(r.partOf ?? r.id);
+    const item = byEntry.get(r.id);
     if (!item || seen.has(item.entry)) continue;
     seen.add(item.entry);
     out.push(item);
@@ -54,14 +54,7 @@ export function inTime(plan: readonly DayItem[], t: DayInTime): DayItem[] {
   return [...out, ...plan.filter((i) => !seen.has(i.entry))];
 }
 
-const rowsOf = (entry: Id, t: DayInTime): DayRow[] => t.laid.order.filter((r) => (r.partOf ?? r.id) === entry);
-
-/** Done: marked so, or time for an app whose time has passed. */
-export function doneIn(item: DayItem, t: DayInTime): boolean {
-  if (item.outcome === "done") return true;
-  const rows = rowsOf(item.entry, t);
-  return !!item.app && rows.length > 0 && rows.every((r) => t.laid.slots.get(r.id)?.status === "done");
-}
+const rowsOf = (entry: Id, t: DayInTime): DayRow[] => t.laid.order.filter((r) => r.id === entry);
 
 /** How a row reads, beside it: a break's app (when its words are its why), a time it's fixed at,
  *  the part of the day it waits for, how long it is (`fill`, a limit filling with focus, in its
@@ -85,8 +78,7 @@ export function clashesOf(entry: Id, t: DayInTime): string[] {
   return rowsOf(entry, t).flatMap((r) => t.laid.slots.get(r.id)?.clash ?? []);
 }
 
-/** Its time, else the part of the day it waits for. (A break's app and why are its line's own:
- *  BreakLine.svelte.) */
+/** Its time, else the part of the day it waits for. */
 function whenOf(r: DayRow): Detail[] {
   if (r.pin !== undefined) return [{ text: clock(r.pin) }];
   return r.window ? [{ text: r.window.label }] : [];
@@ -124,7 +116,7 @@ function beforeOf(t: DayInTime): Map<Id, string> {
     const r = t.laid.order.find((x) => x.id === b.id);
     if (r?.pin === undefined) continue;
     const until = `${duration(b.until)} until ${clock(r.pin)}`;
-    out.set(r.partOf ?? r.id, `Before ${r.title}: ${duration(b.planned)} planned, ${until}`);
+    out.set(r.id, `Before ${r.title}: ${duration(b.planned)} planned, ${until}`);
   }
   return out;
 }

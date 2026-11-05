@@ -58,7 +58,8 @@ Three things were asked for:
   stopped at 6"): the correction is a `stop` with its `at`, and what's left follows.
 - **W9. Kept, not done; and breaks.** A habit is never started (it's kept, not worked on). Time
   for a limited app keeps working as it does: the app opens when its block comes up on the clock,
-  so a break is never started or stopped either.
+  so a break is never started or stopped either. (Breaks went on 2026-11-05: only the phone's unlock sheet opens an
+  app.)
 
 ### Examples
 

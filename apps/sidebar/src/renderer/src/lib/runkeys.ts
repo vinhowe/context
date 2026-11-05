@@ -28,7 +28,6 @@ const selected = (): Id | undefined => outline.selected?.id ?? view.current?.id;
 function cannotRun(entry: Id): string | undefined {
   const item = store.model.plans.item(view.today, entry);
   if (item?.choice !== "in") return "Only what's on today's plan runs: [[c]] plans it";
-  if (item.app) return "That's time for an app, from the phone: nothing to do or plan";
   if (item.outcome === "done") return "That's done";
   if (item.at) return "That's at a time: it runs then";
   return undefined;
@@ -38,7 +37,7 @@ function cannotRun(entry: Id): string | undefined {
 function today(entry: Id): { t: DayInTime; row: DayRow } | undefined {
   const t = dayInTime(store.model, view.today, Date.now());
   const row = t.laid.order.find((r) => r.id === entry);
-  if (row && startable(row, t.laid.order)) return { t, row };
+  if (row && startable(row)) return { t, row };
   flash("It's in parts around a break, so it can't run", "warn");
   return undefined;
 }
@@ -63,10 +62,10 @@ export async function runSelected(alongside: boolean): Promise<void> {
   if (entry) await runOne(entry, alongside);
 }
 
-/** Done today (not time for an app): r keeps it going. */
+/** Done today: r keeps it going. */
 function doneToday(entry: Id): boolean {
   const item = store.model.plans.item(view.today, entry);
-  return item?.choice === "in" && item.outcome === "done" && !item.app;
+  return item?.choice === "in" && item.outcome === "done";
 }
 
 async function runOne(entry: Id, alongside: boolean): Promise<void> {

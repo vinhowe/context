@@ -257,7 +257,7 @@ The original brief asked for:
   borrow, finish or let go, gone the day after: nothing carries over, `yesterday.ts`), *Time to start* (what's due and
   asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
   day's log as a timeline: what was written, the stretches of attention (what else got time among
-  them), and what of the plan was done, and time for an app, where it happened (`happened.ts`).
+  them), and what of the plan was done, where it happened (`happened.ts`).
   What's on the day is written onto it (the Plan's add line), not chosen from a list: the choosing
   line and C's finder went with the morning ritual, never used (the user, 2026-11-05); a name
   written there is what's called that first (`plannable.ts`: what needs a start, what's due soon,
@@ -284,18 +284,10 @@ The original brief asked for:
 - **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
   phone lays it out; the Plan here follows it, and what's planned since follows that. `divide
   {from, morning, afternoon, evening, end}` says where the parts of the day start, from that day
-  on, so a change never moves an earlier day. A commit can say its `part` of the day. Time for a
-  limited app (a break) is a fact of its own, `break {id, day, app, minutes, at, into, why,
-  ended}` (the latest for its id stands) and `unbreak {id}` (`src/shared/breaks.ts`), with no
-  entry and no thread, in its day's order by its own id; earlier logs said it as a commit with
-  an `app`, an entry of its own in no thread's log. `:break 20m instagram` makes one here, `1h in`
-  after the app puts it that far into the plan's row selected, and the rest is its why; the app is
-  whatever you call it, and the names earlier breaks used are offered as you type
-  (`lib/breakkeys.ts`, `src/shared/breakline.ts`); `dd` takes it off. In the Plan it's drawn as
-  a pause, one slim line: the app, its why, how long, indented under its task with how far in
-  when it's inside one, no circle, stance or chip (`BreakLine.svelte`); `into` puts a break that
-  many minutes into the task before it (the task shows in parts around it, worked out, never
-  stored). Rows planned alongside (W10, `docs/working-on-the-plan.md`): a commit's `with` names
+  on, so a change never moves an earlier day. A commit can say its `part` of the day. Time for an
+  app (a break) is history: only the phone's unlock sheet opens an app now, and a break is never on
+  a day (the user, 2026-11-05: "drop :break"). `break` and `unbreak`, and commits with an `app`
+  (an entry of its own, in no thread's log), stay in the log and are read by nothing. Rows planned alongside (W10, `docs/working-on-the-plan.md`): a commit's `with` names
   the row it's with, and they're laid out together where it starts, sharing the clock
   (`src/shared/together.ts`); in the Plan each shows indented under it, "with Blog" in its
   details, no time of its own. `:with <row>` makes it (`lib/withkeys.ts`), `J`/`K` on the first
@@ -342,7 +334,7 @@ The original brief asked for:
   fixed at or the part of the day it waits for, if it has one ("4h"; "15:00", "1h"), not where a
   flexible row would start (only where it lands if you start now: it moves with the clock, and the
   order says what comes when), and a time that passed. Today, it's what's still to do: what's
-  done (and time for an app that's over) folds under *Done* below it, folded until it's opened,
+  done folds under *Done* below it, folded until it's opened,
   where `r` keeps a row going (not done after all, and running again). No headings for the parts
   of the day, nor a line for now: the user found them clutter. It's a budget, not a schedule
   (`docs/working-on-the-plan.md`, `src/shared/working.ts`): beside the Plan's heading, "6h
@@ -769,10 +761,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   amber-edged while it asks to be settled. A tap on a name shows under its shelf, in words, what
   else can be done with it (Did it, Skip, Not today, For longer, Open); a day to review goes over
   on a tap, ✓ closes it. Swiped up, a chip is lifted onto the day.
-- **Breaks as facts of their own** (`Log/BreakFacts.swift`, as `src/shared/breaks.ts`): the phone
-  says `break` and `unbreak`, its app by the name you call it, which the lock maps to its limited
-  app; earlier breaks (entries with an `app`) read as they did. The day's cases include a break
-  over by itself and one ended early.
+- **Breaks are history** (2026-11-05): the phone's unlock sheet opens an app, and neither side
+  writes or reads `break` or `unbreak` now.
 - **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map

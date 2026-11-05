@@ -33,7 +33,6 @@
   import FocusRun from "./FocusRun.svelte";
   import { isRun, runsOf } from "./focusruns.svelte";
   import TaskFold from "./TaskFold.svelte";
-  import BreakLine from "./BreakLine.svelte";
   import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
   import RootMarkLine from "./RootMarkLine.svelte";
@@ -224,43 +223,32 @@
   {/if}
   {@const plan = row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
   <div data-row={row.key}>
-    {#if plan?.pause}
-      <BreakLine
-        pause={plan.pause}
-        details={plan.details}
-        selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          outline.selectedKey = row.key;
-          focusRoot();
-        }}
-      />
-    {:else}<EntryView
-        entry={row.entry}
-        rev={store.rev}
-        context={row.context}
-        depth={row.depth}
-        threadRow={row.thread}
-        standIn={standingFor(row.entry.id) !== undefined}
-        expanded={row.expanded}
-        {plan}
-        term={termOfRow(row)}
-        named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
-        inAreas={row.inAreas}
-        mirror={row.mirror}
-        today={view.today}
-        selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
-        timed={outline.timeBreak(i)}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
-          outline.selectedKey = row.key;
-          focusRoot();
-        }}
-        ontoggle={() => setOpen(row.key, !row.expanded)}
-        onjump={switchTo}
-        editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
-      />{/if}
+    <EntryView
+      entry={row.entry}
+      rev={store.rev}
+      context={row.context}
+      depth={row.depth}
+      threadRow={row.thread}
+      standIn={standingFor(row.entry.id) !== undefined}
+      expanded={row.expanded}
+      {plan}
+      term={termOfRow(row)}
+      named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
+      inAreas={row.inAreas}
+      mirror={row.mirror}
+      today={view.today}
+      selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
+      timed={outline.timeBreak(i)}
+      focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+      onselect={() => {
+        if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
+        outline.selectedKey = row.key;
+        focusRoot();
+      }}
+      ontoggle={() => setOpen(row.key, !row.expanded)}
+      onjump={switchTo}
+      editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
+    />
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">

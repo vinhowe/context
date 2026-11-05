@@ -36,15 +36,12 @@ const commitDraft = (entry: Id, day: string, { limit, at, part }: CommitArgs = {
   },
 });
 
-/** What c's line can't say, kept as it was: time for an app, a break's place in a task (the
- *  phone's, arrange.ts), and the row it's planned alongside (W10), unless it's given a time or a
- *  part of the day of its own (`together` false). */
-function kept(entry: Id, day: string, together = true): { app?: string; into?: number; with?: Id } {
+/** What c's line can't say, kept as it was: the row it's planned alongside (W10), unless it's
+ *  given a time or a part of the day of its own (`together` false). */
+function kept(entry: Id, day: string, together = true): { with?: Id } {
   const was = store.model.plans.item(day, entry);
-  if (was?.choice !== "in") return {};
-  const { app, into } = was;
-  const lead = together ? was.with : undefined;
-  return { ...(app ? { app } : {}), ...(into === undefined ? {} : { into }), ...(lead ? { with: lead } : {}) };
+  const lead = was?.choice === "in" && together ? was.with : undefined;
+  return lead ? { with: lead } : {};
 }
 
 /** :with: each of `entries` planned alongside `lead` (null: on its own again), as it's planned
@@ -57,7 +54,7 @@ export function alongside(
   order?: readonly Id[],
 ): Promise<string[]> {
   const drafts = entries.map((entry): Draft => {
-    const { limit, aim, app, into } = store.model.plans.item(day, entry) ?? {};
+    const { limit, aim } = store.model.plans.item(day, entry) ?? {};
     return {
       type: "commit",
       data: {
@@ -65,8 +62,6 @@ export function alongside(
         day,
         ...(limit ? { limit } : {}),
         ...(aim ? { aim } : {}),
-        ...(app ? { app } : {}),
-        ...(into === undefined ? {} : { into }),
         ...(lead ? { with: lead } : {}),
       },
     };

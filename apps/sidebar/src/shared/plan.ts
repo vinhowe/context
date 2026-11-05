@@ -7,7 +7,6 @@
 // yesterday (yesterday.ts), else suggested because the day it was put off until has come.
 import type { DayOutcome, Envelope, EventType, Id } from "./events";
 import { inOrder } from "./arrange";
-import { Breaks, BREAK_APPLY } from "./breaks";
 import type { Entry, Model } from "./model";
 
 /** A day starts at 4am: late nights belong to the day they began. */
@@ -22,12 +21,11 @@ export interface DayItem {
   at?: string;
   /** The entry saying what done means that day. */
   aim?: Id;
-  /** The part of the day it's for, and (time for an app) which app. */
+  /** The part of the day it's for. */
   part?: string;
+  /** Time for an app, from an earlier log: history, never on a day's plan now (the user,
+   *  2026-11-05: only the phone's unlock sheet opens an app). */
   app?: string;
-  /** Minutes into the item before it (a break in a task), and a break's why (breaks.ts). */
-  into?: number;
-  why?: string;
   /** The item it's planned alongside (together.ts, W10). */
   with?: Id;
   /** Taken on as a habit (habits.ts): kept rather than done. */
@@ -48,12 +46,9 @@ export class Plans {
   readonly waiting = new Map<Id, string>();
   /** entry → the days it has a choice on: `days` the other way round, kept in step with it. */
   private readonly byEntry = new Map<Id, Map<string, DayItem>>();
-  /** Time for an app, each a fact of its own (breaks.ts). */
-  readonly breaks = new Breaks();
-
-  /** An entry's choice for a day, or a break on it. */
+  /** An entry's choice for a day. */
   item(day: string, entry: Id): DayItem | undefined {
-    return this.days.get(day)?.get(entry) ?? this.breaks.item(day, entry);
+    return this.days.get(day)?.get(entry);
   }
 
   /** Every day an entry has a choice on (in or out), and the choice, in no particular order. */
@@ -82,7 +77,6 @@ export class Plans {
     item.aim = data.aim;
     item.part = data.part;
     item.app = data.app;
-    item.into = data.into;
     item.with = data.with;
     item.habit = data.habit;
   }
@@ -90,7 +84,7 @@ export class Plans {
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = item.part = item.app = item.into = item.with = item.habit = undefined;
+    item.limit = item.at = item.aim = item.part = item.app = item.with = item.habit = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {
@@ -117,7 +111,7 @@ export class Plans {
   }
 }
 
-type PlanEvent = Extract<EventType, "commit" | "decline" | "uncommit" | "mark" | "schedule" | "break" | "unbreak">;
+type PlanEvent = Extract<EventType, "commit" | "decline" | "uncommit" | "mark" | "schedule">;
 
 /** The model's appliers for planning (choices only for entries the model knows). */
 export const PLAN_APPLY: { [K in PlanEvent]: (m: Model, ev: Envelope<K>) => void } = {
@@ -136,7 +130,6 @@ export const PLAN_APPLY: { [K in PlanEvent]: (m: Model, ev: Envelope<K>) => void
   schedule: (m, ev) => {
     if (m.entries.has(ev.data.entry)) m.plans.schedule(ev);
   },
-  ...BREAK_APPLY,
 };
 
 // ---- days: local dates, "2026-10-03"
@@ -170,13 +163,12 @@ const visible = (e: Entry | undefined): e is Entry => !!e && !e.deleted;
 const pending = (e: Entry | undefined): e is Entry => visible(e) && e.state !== "resolved";
 const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
 
-/** A day's plan, its breaks among it, as it was arranged (arrange.ts), else in the order it was
+/** A day's plan, as it was arranged (arrange.ts), else in the order it was
  *  made. Habits taken on aren't in it: they're kept, not done, and have no place in the day's
  *  order (habits.ts). */
 export function planFor(m: Model, day: string): DayItem[] {
   const plan = [...(m.plans.days.get(day)?.values() ?? [])]
-    .filter((item) => item.choice === "in" && !item.habit && visible(m.get(item.entry)))
-    .concat(m.plans.breaks.on(day))
+    .filter((item) => item.choice === "in" && !item.habit && !item.app && visible(m.get(item.entry)))
     .sort(bySince);
   return inOrder(plan, m.arrangement.orderOf(day));
 }
@@ -204,7 +196,6 @@ export function waitingUntil(m: Model, entry: Id, today: string): string | undef
   return opens && opens > today ? opens : undefined;
 }
 
-/** Is this a break (time for an app), or a break's entry from an earlier log? It stands for time in
- *  the plan, not something written: it isn't in the day's log, nor Unsorted. */
-export const isBreak = (m: Model, entry: Id): boolean =>
-  !!m.plans.breaks.get(entry) || [...m.plans.daysOf(entry).values()].some((i) => !!i.app);
+/** Is this a break's entry from an earlier log (time for an app)? It stood for time in the plan, not
+ *  something written: it isn't in the day's log, nor Unsorted. */
+export const isBreak = (m: Model, entry: Id): boolean => [...m.plans.daysOf(entry).values()].some((i) => !!i.app);

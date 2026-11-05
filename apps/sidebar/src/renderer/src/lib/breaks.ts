@@ -2,8 +2,8 @@
 // thread: a break's own entry stands for time in the plan, and an app's thread full of entries that only say its name is
 // noise (the thread is for what you write about the app). The model already keeps them out of
 // thread logs (model.ts); this takes any that are filed out of their threads, as facts, so every
-// device sees the same (once, as the app starts; nothing's rewritten, and u undoes it). One said
-// as a fact of its own (shared/breaks.ts, breakkeys.ts) has no entry: its row has one standing in (today.ts).
+// device sees the same (once, as the app starts; nothing's rewritten, and u undoes it). (Breaks are
+// history now: only the phone's unlock sheet opens an app, the user, 2026-11-05.)
 import { isBreak } from "$shared/plan";
 import type { Draft } from "$shared/model";
 import { perform } from "./history";

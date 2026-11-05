@@ -31,20 +31,13 @@ export interface Budget {
 /** Running now: started, and not yet stopped (or done). */
 export function isRunning(r: DayRow, now: number): boolean {
   const last = r.ran?.[r.ran.length - 1];
-  if (r.done !== undefined || r.pin !== undefined || r.app !== undefined || !last) return false;
+  if (r.done !== undefined || r.pin !== undefined || !last) return false;
   return last.from <= now && (last.to === undefined || now < last.to);
 }
 
-/** Can be started: something to get done, with no time of its own, not a break, nor a task in
- *  parts. */
-export function startable(r: DayRow, rows: readonly DayRow[]): boolean {
-  return (
-    r.done === undefined &&
-    r.pin === undefined &&
-    r.app === undefined &&
-    r.partOf === undefined &&
-    !rows.some((x) => x.partOf === r.id)
-  );
+/** Can be started: something to get done, with no time of its own. */
+export function startable(r: DayRow): boolean {
+  return r.done === undefined && r.pin === undefined;
 }
 
 /** Each minute where what's running changes, up to now (and where what's left was said). */

@@ -14,7 +14,6 @@ import { isDaySection, isPinSection, type DaySection } from "./outline";
 import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { movePlan } from "./planmove";
-import { unbreak } from "./breakkeys";
 import { crossesHere, toggleCross } from "./crosskeys";
 import { notOn, onPlan, planOf } from "./plantext";
 import { startLeft } from "./runkeys";
@@ -31,14 +30,6 @@ const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current
 const keyDay = (): string => (view.current ? view.today : view.date);
 
 const OVER = "That day's over: [[x]] logs what you did";
-
-/** Time for an app (the phone's: it opens the app while it lasts), which these keys leave alone,
- *  saying why. */
-function isBreak(entry: Id, day: string): boolean {
-  if (!store.model.plans.item(day, entry)?.app) return false;
-  flash("That's time for an app: nothing to do or plan ([[dd]] takes it off)", "warn");
-  return true;
-}
 
 /** The selected row, if it's a line yesterday left open, offered on Today (yesterday.ts). */
 function fromYesterdayRow(): FromYesterday | undefined {
@@ -64,7 +55,7 @@ export function startCommit(): void {
 /** Whether c commits it: not time for an app, not a day gone by; on a row worked on today, c says
  *  what's left of it instead (and that's opened). */
 function committing(entry: Id, day: string): boolean {
-  if (isBreak(entry, day) || (day === view.today && startLeft(entry))) return false;
+  if (day === view.today && startLeft(entry)) return false;
   if (day < view.today) flash(OVER, "warn");
   return day >= view.today;
 }
@@ -89,7 +80,7 @@ export async function movePlanSelected(by: 1 | -1): Promise<void> {
 /** >: the command line on `defer `, to say until when (and why). */
 export function startDefer(): void {
   const entry = selectedEntry();
-  if (entry && !isBreak(entry, view.today)) ui.overlay = { kind: "command", text: "defer ", entry };
+  if (entry) ui.overlay = { kind: "command", text: "defer ", entry };
 }
 
 /** :commit and :defer act on what c or > opened them for; typed, on the thread on screen, or at
@@ -103,7 +94,6 @@ export async function commitCommand(arg: string, opened?: Id): Promise<void> {
   const day = keyDay();
   if ("error" in args) flash(args.error, "warn");
   else if (!entry) flash("Nothing to commit", "warn");
-  else if (isBreak(entry, day)) return;
   else if (day < view.today) flash(OVER, "warn");
   else {
     await keepSelected(() => plan.commit(entry, args, day));
@@ -130,7 +120,7 @@ export async function toggleDoneSelected(): Promise<void> {
   const entry = selectedEntry();
   if (entry && crossesHere(entry)) return toggleCross(entry);
   const day = markDay();
-  if (!entry || !day || isBreak(entry, day)) return;
+  if (!entry || !day) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));
   flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
 }
@@ -146,7 +136,7 @@ function onAim(): boolean {
 /** X: the command line on `done `, to say what happened. */
 export function startDone(): void {
   const entry = selectedEntry();
-  if (!entry || isBreak(entry, keyDay())) return;
+  if (!entry) return;
   // (A challenge is answered under its row, against its prediction: AnswerLine.)
   if (isChallenge(store.model, entry) && !view.current) ui.answering = entry;
   else ui.overlay = { kind: "command", text: "done ", entry };
@@ -156,7 +146,7 @@ export function startDone(): void {
 export async function doneCommand(arg: string, opened?: Id): Promise<void> {
   const entry = commandTarget(opened);
   const day = markDay();
-  if (!entry || !day || isBreak(entry, day)) return;
+  if (!entry || !day) return;
   await keepSelected(() => plan.doneWith(entry, arg, day));
   flash(`Done${dayWord(day)}, u to undo`);
 }
@@ -176,14 +166,8 @@ const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName
  *  there's nothing to take back. A line from yesterday is let go, and so is one that would be
  *  offered from yesterday once it's off today (yesterday.ts). */
 function offThePlan(entry: Id, day: string): Promise<void> {
-  const { plans } = store.model;
   if (fromYesterdayRow()?.entry === entry || offeredWithout(store.model, entry, day)) {
     return settle(`Let go`, () => plan.notToday(entry, day));
-  }
-  // (A break from an earlier log is an entry, gone with it.)
-  if (plans.breaks.get(entry)) return settle("Time for an app off", () => unbreak(entry));
-  if (plans.item(day, entry)?.app) {
-    return settle("Time for an app off, gone", () => plan.takeOff(entry, day, { gone: true }));
   }
   return settle(`Off ${planOf(day, view.today)}`, () => plan.takeOff(entry, day));
 }

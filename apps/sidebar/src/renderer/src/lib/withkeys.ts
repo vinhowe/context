@@ -23,17 +23,17 @@ import { view } from "./view.svelte";
 export const keyDay = (): string => (view.current ? view.today : view.date);
 
 /** The day's rows that can be planned alongside (not breaks, not a task's parts after its first). */
-const rowsOf = (t: DayInTime): DayRow[] => t.laid.order.filter((r) => !r.app && r.partOf === undefined);
+const rowsOf = (t: DayInTime): DayRow[] => t.laid.order;
 
 /** The day's rows' names, as they read (for the command line to offer). */
 export function rowNames(): string[] {
   return rowsOf(dayInTime(store.model, keyDay(), Date.now())).map((r) => r.title);
 }
 
-/** On the day's plan, and not time for an app. */
+/** On the day's plan. */
 const planned = (day: string, id: Id): boolean => {
   const item = store.model.plans.item(day, id);
-  return item?.choice === "in" && !item.app;
+  return item?.choice === "in";
 };
 
 /** The plan's rows a key acts on: a V run of them (two or more), in the order shown; else the one

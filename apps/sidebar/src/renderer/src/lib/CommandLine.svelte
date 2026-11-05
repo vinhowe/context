@@ -2,17 +2,13 @@
   // The : command line, in place of the mode line: one line of vim, like every other place you
   // type. It opens in insert mode at the end, empty or on a line to edit (c, >, X and P start one,
   // for the entry they were pressed on). ↵ runs the line (commands.ts) from either mode; Esc goes
-  // to normal mode, and Esc again (or ⌫ on an empty line) closes it. While :break's app is typed,
-  // the names earlier breaks used are offered beside it, newest first; while :with's row is, the
-  // day's rows, the closest first; ⇥ takes the first. (The / filter: FilterBar.svelte.)
+  // to normal mode, and Esc again (or ⌫ on an empty line) closes it. While :with's row is typed, the
+  // day's rows are offered beside it, the closest first; ⇥ takes the first. (The / filter: FilterBar.svelte.)
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
-  import { appsFor } from "$shared/breakline";
   import { rowsFor } from "$shared/withline";
-  import { appNames } from "./breakkeys";
   import { rowNames } from "./withkeys";
   import { runCommand } from "./commands";
-  import { store } from "./store.svelte";
   import Keys from "./Keys.svelte";
   import { createEditor, setDoc } from "./editor";
   import { closeOverlay, focusRoot, ui } from "./ui.svelte";
@@ -26,18 +22,16 @@
   let el: HTMLDivElement;
   let view: EditorView | undefined;
 
-  /** Names offered as they're typed: after :break, the apps earlier breaks called; after :with,
-   *  the day's rows. */
-  const breaks = command ? appNames(store.model) : [];
+  /** Names offered as they're typed: after :with, the day's rows. */
   const rows = command ? rowNames() : [];
   const isWith = (text: string): boolean => /^\s*:?(today\s.*\s)?with\s/i.test(text);
-  const offersFor = (text: string) => (!command ? [] : isWith(text) ? rowsFor(text, rows) : appsFor(text, breaks));
+  const offersFor = (text: string) => (!command ? [] : isWith(text) ? rowsFor(text, rows) : []);
   let apps = $state<{ name: string; line: string }[]>(offersFor(start));
 
   function completeApp(): boolean {
     const first = apps[0];
     if (!view || !first) return false;
-    used(isWith(view.state.doc.toString()) ? "plan.with" : "plan.break", "⇥");
+    used("plan.with", "⇥");
     setDoc(view, first.line);
     return true;
   }

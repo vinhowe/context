@@ -1,9 +1,8 @@
 // How each row in Today's day sections reads (today.ts lists them): a planned row's times and
-// length, filling with focus (dayplan.ts in time), a break as a pause, a row planned alongside
+// length, filling with focus (dayplan.ts in time), a row planned alongside
 // another, what yesterday left open, Also, what's suggested and what's time to start; and under a row,
 // the day's aim and the latest thing written in it that day.
 import { aimText } from "$shared/aim";
-import { breakOf } from "$shared/dayrows";
 import type { DayRow } from "$shared/daytime";
 import { titleOf, type Id, type Model } from "$shared/model";
 import type { DayItem } from "$shared/plan";
@@ -23,14 +22,6 @@ import {
   type RowPlan,
 } from "./plantext";
 import type { DayAt, DayParts } from "./today";
-
-/** A break (time for an app) as a pause: called by its app, its why, where in its task. */
-function withPause(m: Model, i: DayItem, row: RowPlan): RowPlan {
-  if (!i.app) return row;
-  const b = breakOf(m, m.get(i.entry), i.app, i.why);
-  const pause = { name: b.title, ...(b.why ? { why: b.why } : {}) };
-  return { ...row, pause: i.into !== undefined ? { ...pause, into: i.into } : pause };
-}
 
 /** Planned alongside another (W10): indented under it, and saying so first. */
 const withLead = (lead: DayRow | undefined, row: RowPlan): RowPlan =>
@@ -57,7 +48,7 @@ function challengeOf(m: Model, entry: Id, now: number): Pick<RowPlan, "challenge
  *  yesterday is about yesterday: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
   const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
-  const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), withPause(m, i, plannedIn(i)));
+  const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), plannedIn(i));
   const plannedIn = (i: DayItem): RowPlan => {
     const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
     if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);

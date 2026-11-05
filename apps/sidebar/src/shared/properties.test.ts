@@ -168,7 +168,6 @@ function picture(m: Model) {
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),
     arranged: arranged(m),
-    breaks: breaks(m),
     pins: m.pins.list().sort((a, b) => (`${a.thread} ${a.entry}` < `${b.thread} ${b.entry}` ? -1 : 1)),
   });
 }
@@ -184,7 +183,7 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, part, app, into, habit, outcome }) => ({
+      .map(({ entry, choice, limit, at, aim, part, app, habit, outcome }) => ({
         entry,
         choice,
         limit,
@@ -192,7 +191,6 @@ function content(m: Model) {
         aim,
         part,
         app,
-        into,
         habit,
         outcome,
       })),
@@ -202,11 +200,8 @@ function content(m: Model) {
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
   const work = m.works.all().filter(([k]) => visible(k.split(" ")[1] ?? ""));
-  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work, breaks: breaks(m) };
+  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work };
 }
-
-/** Each day's breaks, as they read in its plan. */
-const breaks = (m: Model) => DAYS.map((d) => [d, m.plans.breaks.on(d).sort(byEntry)]);
 
 /** Each day's order and where its parts start; each habit's rhythm and standing, and what's closed. */
 function arranged(m: Model) {
