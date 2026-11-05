@@ -5,6 +5,7 @@
 // reads each line the same way. With how long, a time or a part of the
 // day if said, and `with <row>` after them to plan it alongside one of the day's rows (W10). One
 // undo. The words: $shared/todayline.
+import { onDayDrafts } from "$shared/challenge";
 import { byName } from "$shared/names";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
@@ -29,6 +30,10 @@ function commitOf(entry: Id, day: string, { limit, at, part }: TodayArgs, lead?:
   return { type: "commit", data: { entry, day, ...(limit ? { limit } : {}), ...own, ...(lead ? { with: lead } : {}) } };
 }
 
+/** A challenge newly on the day is asked about tonight (challenge.ts). */
+const asked = (entry: Id, day: string): Draft[] =>
+  store.model.plans.item(day, entry)?.choice === "in" ? [] : onDayDrafts(store.model, entry);
+
 /** The facts for `said` on `day`: the entry, its plan, and (with a row) the day's order with it
  *  beside that row; or why not. */
 function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; lead?: string } | { error: string } {
@@ -39,8 +44,9 @@ function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; l
   const t = dayInTime(store.model, day, Date.now());
   const lead = said.with === undefined ? undefined : leadNamed(said.with, [], t);
   if (said.with !== undefined && !lead) return { error: `No row today called “${said.with}”` };
-  const made: Draft[] = known ? [] : madeIn(entry, said.name);
-  const drafts: Draft[] = [...made, commitOf(entry, day, said, lead?.id)];
+  // Something new is made first; something known, a challenge, is asked about tonight.
+  const [made, after] = known ? [[], asked(known, day)] : [madeIn(entry, said.name), []];
+  const drafts: Draft[] = [...made, commitOf(entry, day, said, lead?.id), ...after];
   if (!lead) return { entry, drafts };
   const order = orderAfter(
     inTime(planFor(store.model, day), t).map((i) => i.entry),

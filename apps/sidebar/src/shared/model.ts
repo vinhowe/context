@@ -24,7 +24,7 @@ import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
 import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
-import { Coheres, COHERE_APPLY } from "./cohere";
+import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { Weeks, WEEK_APPLY } from "./weeks";
 
@@ -95,7 +95,9 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...RANK_APPLY,
   ...WAIT_APPLY,
   ...LOOK_APPLY,
-  ...COHERE_APPLY,
+  ...CHALLENGE_APPLY,
+  // (The cards' record: read by nothing now.)
+  cohere: () => undefined,
   ...REPORT_APPLY,
   ...WEEK_APPLY,
 };
@@ -134,8 +136,8 @@ export class Model {
   readonly waits = new Waits();
   /** Time spent on apps, seen (looks.ts). */
   readonly looks = new Looks();
-  /** Which entries are cohered each day (cohere.ts). */
-  readonly coheres = new Coheres();
+  /** Each challenge's prediction (challenge.ts). */
+  readonly predictions = new Predictions();
   /** How the cards went, and when to be asked (report.ts). */
   readonly reports = new Reports();
   readonly weeks = new Weeks();

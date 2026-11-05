@@ -8,7 +8,12 @@ import type { Count } from "./usage";
 
 export type Side = "left" | "right";
 
-export type SummonTarget = { kind: "composer" } | { kind: "outline" } | { kind: "caption"; entry: Id };
+export type SummonTarget =
+  | { kind: "composer" }
+  | { kind: "outline" }
+  | { kind: "caption"; entry: Id }
+  /** A challenge asking (main/remind.ts): at it, its answer line open. */
+  | { kind: "answer"; entry: Id };
 
 export type CyclePhase = { phase: "start" | "step"; delta: number } | { phase: "commit" | "cancel" };
 
@@ -160,11 +165,6 @@ export interface Commands {
   "write:tab": [to: WriteTabTo];
   /** A tab of the writing window has saved and may go (main asked: write:close-tab). */
   "write:tab-closed": [entry: Id];
-  /** The day's cards on the table over the screen (a click on the band, or :deal in the sidebar);
-   *  at that card, to say how it went (one asking, at the band), or null. */
-  "cohere:open": [report: Id | null];
-  /** The spread put away (Esc). */
-  "cohere:close": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
@@ -205,9 +205,6 @@ export interface Pushes {
   "write:tabs": WriteTabs;
   /** A tab of the writing window is closing (⌘W): save it, then say it may go (write:tab-closed). */
   "write:close-tab": Id;
-  /** The spread is up: show the day's cards afresh (main/cohere.ts), at that card to say how it
-   *  went (a reminder's notification, or one asking at the band), or null. */
-  "cohere:open": Id | null;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
   /** What came of the pedal box. */

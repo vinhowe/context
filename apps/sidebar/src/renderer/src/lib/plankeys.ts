@@ -7,6 +7,7 @@
 import { aimText } from "$shared/aim";
 import type { Id } from "$shared/model";
 import { carriedBefore, type Carried } from "$shared/carry";
+import { isChallenge } from "$shared/challenge";
 import { commitLine, dayName, parseCommit, parseDefer } from "$shared/when";
 import { unfileSelected } from "./changes";
 import { isDaySection, isPinSection, type DaySection } from "./outline";
@@ -150,7 +151,10 @@ function onAim(): boolean {
 /** X: the command line on `done `, to say what happened. */
 export function startDone(): void {
   const entry = selectedEntry();
-  if (entry && !isBreak(entry, keyDay())) ui.overlay = { kind: "command", text: "done ", entry };
+  if (!entry || isBreak(entry, keyDay())) return;
+  // (A challenge is answered under its row, against its prediction: AnswerLine.)
+  if (isChallenge(store.model, entry) && !view.current) ui.answering = entry;
+  else ui.overlay = { kind: "command", text: "done ", entry };
 }
 
 /** :done [what happened]: done that day, with the words written into it (planning.doneWith). */

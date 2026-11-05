@@ -112,6 +112,9 @@ export const AREAS = {
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
     "plan.add":
       "p, or the Plan's add line: lines onto the day, one after another (in a thread, the entry box on today)",
+    "challenge.predict":
+      ":predict calmer, more present: how it'll feel, said before trying it (a challenge); :predict alone: none",
+    "challenge.answer": "X on a challenge: how it went, then y p n, whether as predicted",
     "week.aim":
       "the week's add line at Today (p on This week): an aim for the week, a thread's name or a new one, a rough length if said",
     "plan.today":
@@ -124,8 +127,6 @@ export const AREAS = {
   Pins: {
     "pin.pin": "P, :pin",
     "pin.unpin": ":unpin",
-    cohere: ":cohere: the selected entry cohered today, a card in the corner (again: not any more)",
-    "cohere.deal": ":deal: the day's coherence cards spread over the screen, ↵ or a click to cohere one",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
     "goto.entry": "gd: to where the selected entry lives, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',

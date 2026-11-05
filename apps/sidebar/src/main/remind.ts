@@ -1,22 +1,23 @@
-// Asking about a card (report.ts in shared): when a reminder this device said comes due, a
-// notification with the card's words (not a private one's). A reply there is that day's report; a
-// click opens the table at the card; once the reminder's answered or changed, wherever, it goes.
-// Only those due while it's running: one due before is shown at the band instead.
+// Asking about a challenge (challenge.ts, report.ts in shared): when a reminder this device said
+// comes due, a notification, its line and what you predicted (not a private one's words). A reply
+// there is the day's answer, as the answer line writes it (the phone's ping too); a click opens
+// the sidebar at it, its answer line open; once the reminder's answered or changed, wherever, it
+// goes. Only those due while it's running: one due before shows at its row instead.
 import { Notification } from "electron";
-import { plainWords } from "$shared/cohere";
-import type { Id } from "$shared/model";
+import { answerDrafts } from "$shared/challenge";
+import { titleOf, type Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
-import { reportDrafts } from "$shared/report";
 import type { EventLog } from "./store.js";
 
 /** How often to look (a timer would sleep with the Mac and wake late). */
 const LOOK_MS = 15_000;
 
-/** The card's words, unless it's in a private thread. */
-function wordsOf(log: EventLog, entry: Id): string {
+/** Its line, and what was predicted, unless it's in a private thread. */
+function said(log: EventLog, entry: Id): { title: string; body: string } {
   const m = log.model;
-  if (m.privacy.scope(m).has(entry)) return "A card is asking";
-  return plainWords(m.get(entry)?.text ?? "");
+  if (m.privacy.scope(m).has(entry)) return { title: "How did it go?", body: "" };
+  const predicted = m.predictions.of(entry);
+  return { title: titleOf(m.get(entry)), body: predicted ? `You predicted: ${predicted}` : "How did it go?" };
 }
 
 export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
@@ -26,15 +27,11 @@ export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
   const asked = new Set<string>();
   const up = new Map<string, Notification>();
   const ask = (entry: Id, key: string): void => {
-    const n = new Notification({
-      title: "How did it go?",
-      body: wordsOf(log, entry),
-      hasReply: true,
-      replyPlaceholder: "How it went",
-    });
+    const n = new Notification({ ...said(log, entry), hasReply: true, replyPlaceholder: "How it went" });
     up.set(key, n);
     n.on("reply", (_e, words) => {
-      if (words.trim()) log.append(reportDrafts(log.model, entry, dayOf(Date.now()), words.trim()));
+      const day = dayOf(Date.now());
+      if (words.trim()) log.append(answerDrafts(log.model, { entry, day, words: words.trim() }));
     });
     n.on("click", () => {
       open(entry);

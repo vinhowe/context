@@ -276,6 +276,16 @@ S("dd: Recipes off the week", k("d", "d"));
 S("u: on the week again", k("u"));
 S("u u: both aims undone, the new thread gone (the rest go on as before)", k("u", "u"));
 S(
+  ":predict on a line of the day: a challenge, what you predicted under it",
+  rowBelow("email Sam about the framing"),
+  cmd("predict lighter once it's sent"),
+);
+S("X: its answer line, under it", k("X"));
+S("how it went, ↵: as predicted?", t("lighter, and quick"), k("Enter"));
+S("y: answered, yes, and the line done", k("y"));
+S("u: not answered, not done", k("u"));
+S(":predict alone: not a challenge any more", cmd("predict"));
+S(
   "Into Home; a on an entry, #recip: the threads offered over the editor",
   k("Escape", "Space"),
   t("home"),

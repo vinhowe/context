@@ -51,6 +51,9 @@ class Ui {
   composerFocused = $state(false);
   /** An add line (PlanAdd.svelte) has the keyboard, the day's or the week's: p, or a click. */
   adding = $state<"day" | "week" | null>(null);
+  /** The challenge whose answer line is open under its row (AnswerLine.svelte): X, or its
+   *  notification clicked. */
+  answering = $state<Id | null>(null);
   vimMode = $state<VimMode>("normal");
   /** A key sequence in progress (gg, dd, z…), shown in the mode line. */
   pending = $state("");

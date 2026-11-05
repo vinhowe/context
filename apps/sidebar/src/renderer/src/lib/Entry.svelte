@@ -279,7 +279,7 @@
       {@render prose()}
     {/if}
     <!-- Under the title, past the chevron or circle in front of it. -->
-    {#if plan && !editor}<div class="pl-4"><DayLines {plan} /></div>{/if}
+    {#if plan && !editor}<div class="pl-4"><DayLines {plan} entry={entry.id} {selected} /></div>{/if}
     {#if !(plan && pictured)}<Pictures attachments={meta.attachments} />{/if}
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">

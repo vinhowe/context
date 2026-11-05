@@ -44,6 +44,15 @@ function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote
   return { ...(aim ? { aim } : {}), ...(last ? { wrote: { title: titleOf(last), more: wrote.length - 1 } } : {}) };
 }
 
+/** A challenge's prediction, whether it's asking (its reminder's come), and its answers. */
+function challengeOf(m: Model, entry: Id, now: number): Pick<RowPlan, "challenge"> {
+  const predicted = m.predictions.of(entry);
+  const answers = m.reports.of(entry);
+  if (!predicted && !answers.length) return {};
+  const r = m.reports.reminder(entry);
+  return { challenge: { predicted, asking: !!r && Date.parse(r.at) <= now, answers } };
+}
+
 /** How each row in the day's sections reads (limits and Also fill with the clock). A carried row
  *  is about the day it was carried from: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
@@ -59,7 +68,10 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     const clashes = clashesOf(i.entry, parts.time);
     return { ...row, details: timesOf(i.entry, parts.time, fill), ...(clashes.length ? { clashes } : {}) };
   };
-  const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
+  const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [
+    entry,
+    { ...plan, ...linesOf(m, entry, on), ...challengeOf(m, entry, now) },
+  ];
   const week = weekOf(day);
   return new Map<Id, RowPlan>([
     // (An aim on the day's plan too reads as the plan's row: it comes after.)

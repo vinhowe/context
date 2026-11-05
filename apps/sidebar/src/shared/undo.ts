@@ -10,6 +10,7 @@ import { WORK_UNDO } from "./work";
 import { BREAK_UNDO } from "./breaks";
 import { DUE_UNDO } from "./due";
 import { REPORT_UNDO } from "./report";
+import { CHALLENGE_UNDO } from "./challenge";
 import { WEEK_UNDO } from "./weeks";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
@@ -123,6 +124,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...BREAK_UNDO,
   ...DUE_UNDO,
   ...REPORT_UNDO,
+  ...CHALLENGE_UNDO,
   ...WEEK_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
@@ -133,17 +135,8 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
       data: { from: data.from, ...(model.arrangement.saidFor(data.from) ?? model.arrangement.divisionOn(data.from)) },
     },
   ],
-  cohere: ({ data }, { model, isNew }) =>
-    isNew(data.entry)
-      ? []
-      : [
-          {
-            type: "cohere",
-            data: model.coheres.has(data.day, data.entry)
-              ? { entry: data.entry, day: data.day }
-              : { entry: data.entry, day: data.day, off: true },
-          },
-        ],
+  // (The cards' record: never written now.)
+  cohere: nothing,
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []

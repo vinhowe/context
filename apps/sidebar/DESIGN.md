@@ -401,48 +401,32 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 - **The record is derived:** each day's (or week's) outcome for each habit, its strip of the
   last weeks, and what's in the drawer, standing or ongoing. Nothing derived is stored.
 
-### Cohering: the day's cards (symbolic, not the plan)
+### Challenges: do this, and how it went against what you predicted
 
-- **A separate system.** In the morning the phone deals coherence entries (those in the thread
-  named coherence) as holographic cards; each one kept is **cohered** for that day:
-  `cohere {entry, day, off?}`, per entry and day the latest standing, several a day. It is not on
-  the day's plan and is never marked: what was cohered is the whole record (the user, 2026-10-28).
-- **Coming back to a card** (`shared/report.ts`): how it went, in your words, beside the card, its
-  text never touched (`report {entry, day, words}`, per entry and day the latest standing, empty:
-  none), and a time to be asked (`remind {entry, at}`, per entry the latest, null: not any more).
-  The device that said the reminder is the one that asks, so it's never asked twice; a report
-  answers it (the same batch says `remind` null). **Cohering sets one**, so coming back is part
-  of the loop, not an extra step (the user): tonight at 8, or in an hour if that's nearer, in the
-  cohere's batch (one already standing stays); taking the card back clears it. Many cards are "try this and you'll feel that":
-  your own reports, written at the time, are the evidence a card is dealt with again (the user,
-  2026-10-30).
-- **On the desktop** (`lib/cohere/`, `main/cohere.ts`):
-  - **The band:** the day's coherences fixed at the top of the sidebar, above everything that
-    scrolls, at a fixed height. Cohered today: whole notes, never cut off, as many as fit, each in
-    its card's colour (one too long for the band is set smaller, on its own), the next few every
-    few seconds (held under the pointer). None yet: "pick coherences", over an arc of the day's deck as blank
-    cards. A click opens the table. One whose reminder has come has a bell before it, and the
-    click opens the table at it, writing. One still to come has its time after it, quietly.
-  - **The table:** a click on the band, or `:deal`, opens the day's cards on a dark table under a
-    lamp (Context's), a window of its own over the screen. Those cohered today stand in a row in its light; the rest of the day's deck
-    (`shared/deal.ts`, as the phone deals it) is fanned along the bottom like a hand held, a little
-    out of the light. No labels: where a card lies says which it is. A click on a card in the hand,
-    or ↵ or space on the one selected, coheres it and it goes up into the row; one in the row goes
-    back into the hand. `h` `l` move along, `k` `j` between the row and the hand; Esc or `q` puts
-    it away. Every card is rendered in full while it's up, opaque, the one the pointer's on turning
-    toward it (one at rest is drawn once and kept). Made at the start and kept hidden, so its
-    shaders are ready. Short ease-outs, no springs (the user). Under each card in the row, when
-    it'll be asked (a bell and the time, "asking" once it's come). Under the card selected (or
-    pointed at): when it'll be asked, and its reports, the latest day first. `r` writes today's
-    report (↵ keeps it); `t` picks when to be asked, by number: in 1h, in 3h, tonight (8pm, while
-    it's over an hour off), tomorrow (9am), `0` not at all.
-  - **Asked** (`main/remind.ts`): when a reminder this Mac said comes, a notification, "How did it
-    go?" over the card's words. A reply there is the day's report; a click opens the table at the
-    card, writing. One that came while the sidebar wasn't running isn't sent late: the band's bell
-    shows it.
-  - `:cohere` coheres the selected entry today (again: not).
-- **The same card everywhere.** A card's looks are worked out from its entry's id the same way on
-  the phone (`lib/cohere/looks.test.ts` holds the prototype's numbers).
+- **What the cards were for** (docs/intentions.md). The phone dealt coherence entries as
+  holographic cards (`cohere {entry, day, off?}`, 2026-10-28 to 11-05, kept in the log as the
+  record and read by nothing now); as cards they weren't useful. What was: "try this and you'll
+  feel that", and then, crucially, saying how it went against the prediction, because past you's
+  answers are the evidence (the user, 2026-10-30 and 11-04).
+- **A challenge is an entry with a prediction** (`src/shared/challenge.ts`): `predict {entry,
+  words}`, per entry the latest standing, empty: none; nothing else marks it. `:predict calmer,
+  more present` on a row says one (`lib/challengekeys.ts`). It's put on a day like any line (`c`,
+  `p`, the phone's picker), and that batch asks about it tonight (`remind`: 8pm, or in an hour if
+  that's nearer; one standing stays); off the day, the reminder goes with it.
+- **Answering** (`report {entry, day, words, matched?}` in `src/shared/report.ts`): `X` on a
+  challenge opens its answer line under its row (`AnswerLine.svelte`): how it went, ↵, then `y`
+  `p` `n`, whether as predicted (↵: just the words). One batch: the answer, the line on the day
+  and done (it was tried; a carried one is committed first), the reminder answered. Each answer
+  keeps the prediction that stood when it was written, so saying it differently later never
+  changes what an old answer answered.
+- **On its row:** what you predicted (a bell, in amber, once it's asking), the tally ("yes 3,
+  no 1"), today's answer, and on the selected row the answers before, each with its day and the
+  prediction it answered if that was different.
+- **Asked** (`main/remind.ts`): when a reminder this Mac said comes, a notification, its line and
+  "You predicted: …". A reply there is the day's answer (the same batch, words only, as the
+  phone's ping); a click opens the sidebar at it, its answer line open. The device that said the
+  reminder is the one that asks, so it's never asked twice; one due while the sidebar wasn't
+  running isn't sent late: its row's bell shows it.
 
 ### Pins: what a thread means to you now, kept up
 
@@ -525,7 +509,7 @@ The user's principle, applied repeatedly:
   `track`) isn't undoable.
 
 **Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
-`pin unpin`, `cohere report remind`,
+`pin unpin`, `predict report remind` (and `cohere`, the cards' record, read by nothing),
 and for plans `commit decline uncommit mark schedule arrange divide` (`commit` with an optional
 `aim` entry, `part`, `app`, `into` and `habit`; `schedule` with `opens` only, so far), and for
 habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file` with a `day`).

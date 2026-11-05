@@ -17,7 +17,7 @@ import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui } from "./ui.svelte";
 import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
-import { switchTo, view } from "./view.svelte";
+import { leave, switchTo, view } from "./view.svelte";
 import { warmUp } from "./warm";
 import { onBoxAnswer, onPedal } from "./pedals";
 import { watchDrops } from "./drop";
@@ -36,10 +36,19 @@ function summonOutline(): void {
   else focusRoot();
 }
 
+/** A challenge's notification, clicked: Today, at its row, its answer line open. */
+async function answerAt(entry: Id): Promise<void> {
+  if (view.current) await leave();
+  await tick();
+  selectEntry(entry);
+  ui.answering = entry;
+}
+
 async function onSummon(t: SummonTarget): Promise<void> {
   await tick();
   if (t.kind === "composer") summonComposer();
   else if (t.kind === "outline") summonOutline();
+  else if (t.kind === "answer") await answerAt(t.entry);
   else editCaption(t.entry);
   // The frame after the next has been drawn: what you see (for main's timing log).
   requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));

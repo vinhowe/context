@@ -1,6 +1,5 @@
 <script lang="ts">
-  // The sidebar: the day's cohere cards (fixed at the top), where you are, the log as an outline,
-  // the entry box and the mode line, with the
+  // The sidebar: where you are, the log as an outline, the entry box and the mode line, with the
   // finder, the ⌥Tab switcher and help over the log. State lives in lib/*.svelte.ts; this lays it
   // out and connects the window to main.
   import { onMount } from "svelte";
@@ -14,7 +13,6 @@
   import Composer from "$lib/Composer.svelte";
   import FilterBar from "$lib/FilterBar.svelte";
   import Header from "$lib/Header.svelte";
-  import CohereBand from "$lib/cohere/CohereBand.svelte";
   import ModeLine from "$lib/ModeLine.svelte";
   import Outline from "$lib/Outline.svelte";
   import ThreadNotes from "$lib/ThreadNotes.svelte";
@@ -47,7 +45,6 @@
   class="relative flex h-screen flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
     {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
-  <CohereBand />
   <Header />
   <ThreadNotes />
   <FilterBar />

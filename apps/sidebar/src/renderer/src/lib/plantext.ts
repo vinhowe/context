@@ -7,6 +7,7 @@ import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
 import type { Carried } from "$shared/carry";
 import { addDays, dayStart, type DayItem, type Suggestion } from "$shared/plan";
+import type { Report } from "$shared/report";
 import { dayName, type CommitArgs } from "$shared/when";
 import { duration } from "./time";
 
@@ -53,6 +54,9 @@ export interface RowPlan {
   alongside?: boolean;
   /** Carried over (carry.ts): days since its own, and it fades with them. */
   age?: number;
+  /** A challenge (challenge.ts): what was predicted, whether it's asking now, and its answers,
+   *  the latest first. */
+  challenge?: { predicted: string; asking: boolean; answers: Report[] };
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */

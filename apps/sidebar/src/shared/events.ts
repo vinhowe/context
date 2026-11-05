@@ -231,16 +231,19 @@ export interface EventData {
    *  bytes. Scores are worked out from these, never stored. */
   compare: { thread: Id; items: Id[]; picks: number[] };
 
-  // ---- cohering (cohere.ts): a symbolic system of its own, not the day's plan. In the morning a
-  // deck of coherence entries is dealt as cards; each kept is cohered for that day, carried
-  // through it, never marked or judged.
+  // ---- intentions (docs/intentions.md): challenges and coming back to them (challenge.ts,
+  // report.ts), and the week's aims (weeks.ts).
 
-  /** Cohered for that day (a plan's day); `off`: not any more. Per entry and day, the latest
-   *  stands. Several a day. */
+  /** Cohered for that day: the cards' record (2026-10-28 to 11-05), kept in the log, read by
+   *  nothing and never written now (a challenge took its place). */
   cohere: { entry: Id; day: string; off?: true };
-  /** How a card went that day, in your words, beside it (its text is never touched). Per entry and
-   *  day, the latest stands; empty: none that day. */
-  report: { entry: Id; day: string; words: string };
+  /** How it'll feel, said before trying it: an entry with one is a challenge. Per entry, the
+   *  latest stands; empty: none. */
+  predict: { entry: Id; words: string };
+  /** How it went that day, in your words, beside it (its text is never touched), and whether it
+   *  went as predicted, if said. Per entry and day, the latest stands whole; empty words: none
+   *  that day. */
+  report: { entry: Id; day: string; words: string; matched?: Matched };
   /** Ask about it at `at` (an ISO time); null: not any more. Per entry, the latest stands; the
    *  device that said it is the one that asks. A report says null with it. */
   remind: { entry: Id; at: string | null };
@@ -259,6 +262,8 @@ export interface EventData {
 
 /** For a habit, done is kept; slipped is not kept (skipped, on purpose, isn't a slip). */
 export type DayOutcome = "done" | "skipped" | "slipped";
+/** Whether a challenge went as predicted. */
+export type Matched = "yes" | "partly" | "no";
 
 export type EventType = keyof EventData;
 

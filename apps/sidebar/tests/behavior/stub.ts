@@ -231,12 +231,6 @@ function installWindowApi(): void {
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
 
-    // (The cohere cards are windows of their own: never this page's.)
-    cohereOpen: () => {
-      test.record("cohereOpen", null);
-    },
-    cohereClose: () => undefined,
-    onCohereOpen: test.on("cohere:open"),
     onWarm: test.on("win:warm"),
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {

@@ -31,6 +31,7 @@ export const LISTLESS = new Set<string>([
   "cross",
   "compare",
   "cohere",
+  "predict",
   "report",
   "remind",
   "intend",

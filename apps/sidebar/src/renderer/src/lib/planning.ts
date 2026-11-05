@@ -2,6 +2,7 @@
 // rules for what Today then shows are in $shared/plan and $shared/working. Starting and stopping
 // a row is starts.ts.
 import { aimDrafts } from "$shared/aim";
+import { offDayDrafts, onDayDrafts } from "$shared/challenge";
 import { hhmm } from "$shared/daytime";
 import { minuteOn } from "$shared/dayrows";
 import { newId } from "$shared/ids";
@@ -84,8 +85,17 @@ function stopWaiting(entry: Id, day: string): Draft[] {
  *  clearing it clears them). The aim's words become an entry in it (aimDrafts says which). */
 export function commit(entry: Id, args: CommitArgs, day = today()): Promise<string[]> {
   const { aim, drafts } = aimDrafts(store.model, { entry, day, words: args.aim ?? "" }, () => newId());
-  return perform("commit", [...drafts, commitDraft(entry, day, args, aim), ...stopWaiting(entry, day)]);
+  return perform("commit", [
+    ...drafts,
+    commitDraft(entry, day, args, aim),
+    ...stopWaiting(entry, day),
+    ...asked(entry, day),
+  ]);
 }
+
+/** A challenge put on a day is asked about tonight (challenge.ts): newly on it, that is. */
+const asked = (entry: Id, day: string): Draft[] =>
+  store.model.plans.item(day, entry)?.choice === "in" ? [] : onDayDrafts(store.model, entry);
 
 /** On the day's plan if it isn't yet, so it can be marked: marking something not planned is
  *  logging what you did. */
@@ -134,7 +144,11 @@ export function doneWith(entry: Id, words: string, day = today()): Promise<strin
 /** dd on a day's plan: off it. Time for an app (`gone`) is gone, as on the phone: it was only ever
  *  asked for. */
 export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promise<string[]> {
-  const drafts: Draft[] = [{ type: "uncommit", data: { entry, day } }, ...finishing(entry, day)];
+  const drafts: Draft[] = [
+    { type: "uncommit", data: { entry, day } },
+    ...finishing(entry, day),
+    ...offDayDrafts(store.model, entry),
+  ];
   if (gone) drafts.push({ type: "delete", data: { entry } });
   return perform("off the plan", drafts);
 }
@@ -142,7 +156,11 @@ export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promis
 /** dd on a suggestion: not that day (it's suggested again the next; > puts it off further); on a
  *  line carried over, let go (carry.ts). */
 export function notToday(entry: Id, day = today()): Promise<string[]> {
-  return perform("not today", [{ type: "decline", data: { entry, day } }, ...finishing(entry, day)]);
+  return perform("not today", [
+    { type: "decline", data: { entry, day } },
+    ...finishing(entry, day),
+    ...offDayDrafts(store.model, entry),
+  ]);
 }
 
 /** >: out of the way until `opens`, off today's plan if it's on it, with the reason (if any)

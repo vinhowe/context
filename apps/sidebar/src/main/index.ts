@@ -24,9 +24,10 @@ import { startReached } from "./startup.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
+import type { Id } from "$shared/model";
 import { dockUp } from "./dock.js";
 import { WritingWindows } from "./writing.js";
-import { CohereTable } from "./cohere.js";
+import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -208,6 +209,11 @@ function watchDisplays(sidebar: SidebarWindow): void {
   screen.on("display-removed", relayout);
 }
 
+/** A reminder's notification, clicked: the sidebar at it, its answer line open. */
+function answerAt(sidebar: SidebarWindow, entry: Id): void {
+  sidebar.summon({ kind: "answer", entry });
+}
+
 /** Which features get used, on this device (usage.ts); dev and test data keep their own. */
 let usage: UsageLog | null = null;
 
@@ -218,19 +224,6 @@ function startUsage(dir: string, device: string): UsageLog {
     u.flush();
   }, USAGE_WRITE_MS);
   return u;
-}
-
-/** The day's cards on a table over the screen (cohere.ts). */
-function startTable(sidebar: SidebarWindow, devUrl: string | undefined, log: EventLog): void {
-  const table = new CohereTable({
-    preload: join(here, "../preload/index.mjs"),
-    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
-    display: sidebarDisplay,
-    away: () => sidebar.isHidden(),
-    yieldKey: () => native?.yieldKey(),
-    log,
-  });
-  table.start();
 }
 
 function start(): void {
@@ -267,7 +260,7 @@ function start(): void {
       sidebar.push("write:open", entries);
     },
   });
-  startTable(sidebar, devUrl, log);
+  watchReminders(log, (entry) => answerAt(sidebar, entry));
   log.onChange((evs) => {
     sidebar.push("store:events", evs);
     writing.push("store:events", evs);
