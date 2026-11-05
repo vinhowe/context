@@ -8,9 +8,11 @@ import type { DayRow } from "$shared/daytime";
 import { titleOf, type Id, type Model } from "$shared/model";
 import type { DayItem } from "$shared/plan";
 import { focusMinutes, movedTo, wroteOn } from "$shared/record";
+import { linesUnder, weekOf } from "$shared/weeks";
 import { leadsOf } from "./alongside";
 import { clashesOf, timesOf } from "./dayplan";
 import {
+  aimRow,
   alsoRow,
   carriedRow,
   latelyRow,
@@ -58,7 +60,10 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     return { ...row, details: timesOf(i.entry, parts.time, fill), ...(clashes.length ? { clashes } : {}) };
   };
   const row = (entry: Id, plan: RowPlan, on = day): [Id, RowPlan] => [entry, { ...plan, ...linesOf(m, entry, on) }];
+  const week = weekOf(day);
   return new Map<Id, RowPlan>([
+    // (An aim on the day's plan too reads as the plan's row: it comes after.)
+    ...parts.week.map((a): [Id, RowPlan] => [a.entry, aimRow(a.minutes, linesUnder(m, a.entry, week))]),
     ...parts.carried.map((c) => row(c.entry, carriedRow(c, today), c.day)),
     ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
     ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),

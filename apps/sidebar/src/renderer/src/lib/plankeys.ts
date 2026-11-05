@@ -6,7 +6,7 @@
 // put off: it opens the app while it lasts; off the plan, it's gone, as on the phone.
 import { aimText } from "$shared/aim";
 import type { Id } from "$shared/model";
-import type { Carried } from "$shared/plan";
+import { carriedBefore, type Carried } from "$shared/carry";
 import { commitLine, dayName, parseCommit, parseDefer } from "$shared/when";
 import { unfileSelected } from "./changes";
 import { isDaySection, isPinSection, type DaySection } from "./outline";
@@ -21,6 +21,7 @@ import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
+import { offWeek } from "./weekkeys";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
@@ -40,21 +41,21 @@ function isBreak(entry: Id, day: string): boolean {
 
 const carriedOf = (entry: Id): Carried | undefined => view.day.carried.find((c) => c.entry === entry);
 
-/** The selected row, if it's one of Today's carried-over commitments. */
+/** The selected row, if it's a line carried over to Today's Plan (carry.ts). */
 function carriedRow(): Carried | undefined {
   const r = outline.selRow;
-  return r?.depth === 0 && r.section === "carried" ? carriedOf(r.entry.id) : undefined;
+  return r?.depth === 0 && r.section === "plan" && !view.current ? carriedOf(r.entry.id) : undefined;
 }
 
-/** c: the command line on `commit` and what's committed now (that day's, else what's carried
- *  over), so editing the line edits them; on a row worked on today, on `left`, what's left of it
+/** c: the command line on `commit` and what's committed now that day (a line carried over keeps
+ *  nothing from its own day), so editing the line edits them; on a row worked on today, on `left`, what's left of it
  *  (runkeys.ts). Not on a day gone by. */
 export function startCommit(): void {
   const entry = selectedEntry();
   const day = keyDay();
   if (!entry || !committing(entry, day)) return;
   const item = store.model.plans.item(day, entry);
-  const from = item?.choice === "in" ? { ...item, day } : carriedOf(entry);
+  const from = item?.choice === "in" ? { ...item, day } : undefined;
   const aim = from ? aimText(store.model, entry, from.day) : "";
   const line = commitLine({ limit: from?.limit, at: from?.at, part: from?.part, aim });
   ui.overlay = { kind: "command", text: `commit ${line}`, entry };
@@ -75,6 +76,10 @@ export async function movePlanSelected(by: 1 | -1): Promise<void> {
   const day = keyDay();
   if (view.current || r?.depth !== 0 || r.section !== "plan") {
     flash("[[J]] and [[K]] move a row of the day's plan", "warn");
+    return;
+  }
+  if (carriedRow()) {
+    flash("Carried over: [[c]] puts it on the day to move it", "warn");
     return;
   }
   if (day < view.today) {
@@ -122,15 +127,24 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
   }
 }
 
-/** x: done that day (a row carried over: done on the day it was for), or not done any more. On
+/** x: done that day (a line carried over: on it that day, done), or not done any more. On
  *  a row that isn't planned (Also, Threads), that's logging what you did. */
 export async function toggleDoneSelected(): Promise<void> {
+  if (onAim()) return;
   const entry = selectedEntry();
   if (entry && crossesHere(entry)) return toggleCross(entry);
   const day = markDay();
   if (!entry || !day || isBreak(entry, day)) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));
   flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
+}
+
+/** On one of the week's aims, which x leaves alone, saying why. */
+function onAim(): boolean {
+  const r = outline.selRow;
+  if (view.current || r?.depth !== 0 || r.section !== "week") return false;
+  flash("An aim is for the week, not done: [[c]] puts it on the day, [[dd]] takes it off the week", "warn");
+  return true;
 }
 
 /** X: the command line on `done `, to say what happened. */
@@ -148,10 +162,10 @@ export async function doneCommand(arg: string, opened?: Id): Promise<void> {
   flash(`Done${dayWord(day)}, u to undo`);
 }
 
-/** The day x and :done mark: a carried row's own day, else the day on screen. None, with a word
- *  why, for a day that hasn't come. */
+/** The day x and :done mark: the day on screen. None, with a word why, for a day that hasn't
+ *  come. */
 function markDay(): string | undefined {
-  const day = carriedRow()?.day ?? keyDay();
+  const day = keyDay();
   if (day <= view.today) return day;
   flash("That day hasn't come yet: [[c]] plans it", "warn");
   return undefined;
@@ -159,10 +173,14 @@ function markDay(): string | undefined {
 
 const dayWord = (day: string): string => (day === view.today ? "" : ` (${dayName(day, view.today)})`);
 
-/** dd in the day's sections, by section: off the plan, not that day, skipped; Also is time you
- *  spent, so there's nothing to take back. */
+/** dd in the day's sections, by section: off the plan, not that day; Also is time you spent, so
+ *  there's nothing to take back. A line carried over is let go, and so is one that would be
+ *  carried again once it's off (carry.ts). */
 function offThePlan(entry: Id, day: string): Promise<void> {
   const { plans } = store.model;
+  if (carriedRow()?.entry === entry || carriedBefore(store.model, entry, day)) {
+    return settle(`Let go`, () => plan.notToday(entry, day));
+  }
   // (A break from an earlier log is an entry, gone with it.)
   if (plans.breaks.get(entry)) return settle("Time for an app off", () => unbreak(entry));
   if (plans.item(day, entry)?.app) {
@@ -172,16 +190,13 @@ function offThePlan(entry: Id, day: string): Promise<void> {
 }
 
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
+  week: (entry) => offWeek(entry),
   plan: offThePlan,
   done: offThePlan,
   suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   starting: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
   also: () => {
     flash("Not on the plan: that's time you spent", "warn");
-  },
-  carried: (entry) => {
-    const c = carriedOf(entry);
-    if (c) return settle(`Skipped (${dayName(c.day, view.today)})`, () => plan.skip(c.entry, c.day));
   },
 };
 

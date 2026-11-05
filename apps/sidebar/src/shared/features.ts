@@ -64,11 +64,13 @@ export const AREAS = {
     "write.clear-threads": "⌘⇧T",
     "write.remove-thread": "a thread chip's ×",
     "write.unpin": "the pin chip's ×",
+    "write.off-today": "the on today chip's ×",
     "write.leave-empty": "Esc in an empty entry box",
     "mention.thread": "# and a thread (again: takes it out)",
     "mention.new-thread": "# and a new thread",
     "mention.stance": "#1–5",
     "mention.pin": "#pin",
+    "mention.today": "#today: on today's plan once sent",
     "mention.dismiss": "Esc in the # picker",
     "preview.filter": "⇥ with a stance: filter to the other side",
     capture: "s, :capture, ⌥S",
@@ -108,6 +110,10 @@ export const AREAS = {
     "plan.left": ":left (c on a row worked on): what's left of it",
     "plan.break": ":break 20m instagram (1h in, why): time for an app, on the day's plan",
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
+    "plan.add":
+      "p, or the Plan's add line: lines onto the day, one after another (in a thread, the entry box on today)",
+    "week.aim":
+      "the week's add line at Today (p on This week): an aim for the week, a thread's name or a new one, a rough length if said",
     "plan.today":
       ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
     "plan.due": ":due fri (5d): due that day, starting that long before it (three days unless said); :due none",

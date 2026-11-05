@@ -205,6 +205,15 @@
         >pin {compose.dests.length ? "" : "overall "}{compose.pin}<X class="size-3 opacity-60" /></button
       >
     {/if}
+    {#if compose.today}
+      <button
+        onmousedown={keepTyping}
+        class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
+        title="Not on today"
+        use:tally={"write.off-today"}
+        onclick={() => (compose.today = false)}>on today<X class="size-3 opacity-60" /></button
+      >
+    {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}
   </div>
 </footer>

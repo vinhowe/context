@@ -33,4 +33,5 @@ export const LISTLESS = new Set<string>([
   "cohere",
   "report",
   "remind",
+  "intend",
 ]);

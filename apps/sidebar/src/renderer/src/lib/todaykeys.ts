@@ -1,8 +1,10 @@
 // :today Breakfast 30m: onto the day's plan in one go, the day on screen at Today (in a thread,
 // today). Named as something planned lately or a thread is (plannable.ts; C's finder lists them),
-// it's that; otherwise something new, an entry in no thread, instead of writing it (o) and
-// then planning it (c). With how long, a time or a part of the day if said, and `with <row>` after
-// them to plan it alongside one of the day's rows (W10). One undo. The words: $shared/todayline.
+// it's that; otherwise something new instead of writing it (o) and then planning it (c): an entry
+// in no thread, or written in a thread, filed there. The Plan's add line (p, PlanAdd.svelte)
+// reads each line the same way. With how long, a time or a part of the
+// day if said, and `with <row>` after them to plan it alongside one of the day's rows (W10). One
+// undo. The words: $shared/todayline.
 import { byName } from "$shared/names";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
@@ -13,9 +15,10 @@ import { dayInTime, inTime } from "./dayplan";
 import { perform } from "./history";
 import { plannable } from "./plannable";
 import { commitWords, planOf } from "./plantext";
-import { selectEntry } from "./selection.svelte";
+import { moveTo, outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { flash } from "./ui.svelte";
+import { compose } from "./compose.svelte";
+import { flash, focusComposer, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { keyDay, leadNamed } from "./withkeys";
 
@@ -36,7 +39,7 @@ function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; l
   const t = dayInTime(store.model, day, Date.now());
   const lead = said.with === undefined ? undefined : leadNamed(said.with, [], t);
   if (said.with !== undefined && !lead) return { error: `No row today called “${said.with}”` };
-  const made: Draft[] = known ? [] : [{ type: "create", data: { entry, text: said.name } }];
+  const made: Draft[] = known ? [] : madeIn(entry, said.name);
   const drafts: Draft[] = [...made, commitOf(entry, day, said, lead?.id)];
   if (!lead) return { entry, drafts };
   const order = orderAfter(
@@ -48,7 +51,34 @@ function factsFor(said: TodayArgs, day: string): { entry: Id; drafts: Draft[]; l
   return { entry, drafts: [...drafts, { type: "arrange", data: { day, order } }], lead: lead.title };
 }
 
-/** :today <words> [length, time, part] [with <row>]. */
+/** Something new: an entry, filed in the thread on screen if there is one. */
+function madeIn(entry: Id, text: string): Draft[] {
+  const thread = view.current?.id;
+  return [
+    { type: "create", data: { entry, text } },
+    ...(thread ? [{ type: "file" as const, data: { entry, thread } }] : []),
+  ];
+}
+
+/** p: at Today, the Plan's add line takes the keyboard (PlanAdd.svelte), or on This week (its
+ *  heading or an aim), the week's; in a thread, the entry box, saying on today (#today), so what's written is
+ *  filed there and on the day. */
+export function startAdd(): void {
+  if (!view.current) {
+    // (Today's rows are drawn as they come into view: the section's end is selected first, so its
+    // add line is drawn to take the keyboard.)
+    // (On This week, its heading too: an empty week has no aim to be on.)
+    const section = outline.rows[outline.selIndex]?.section === "week" ? "week" : "plan";
+    const end = outline.rows.findLastIndex((x) => x.section === section);
+    if (end >= 0) moveTo(end);
+    ui.adding = section === "week" ? "week" : "day";
+    return;
+  }
+  compose.today = true;
+  focusComposer();
+}
+
+/** :today <words> [length, time, part] [with <row>]; the add line's lines too. */
 export async function todayCommand(arg: string): Promise<void> {
   const day = keyDay();
   const said = parseToday(arg);

@@ -10,6 +10,7 @@
   import type { RootMark } from "./rootlayout";
   import { view } from "./view.svelte";
   import ChoosingLine from "./ChoosingLine.svelte";
+  import PlanAdd from "./PlanAdd.svelte";
 
   const { mark: m }: { mark: RootMark } = $props();
 </script>
@@ -20,6 +21,8 @@
   </div>
 {:else if "choose" in m}
   <ChoosingLine />
+{:else if "add" in m}
+  <PlanAdd span={m.add} />
 {:else if "happened" in m}
   {@const h = m.happened}
   <div class="flex min-w-0 items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/80">

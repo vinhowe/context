@@ -43,9 +43,10 @@ describe("Today's rows", () => {
   });
 
   it("say which day something was carried from, or put off until", () => {
-    expect(carriedRow({ ...item(), day: "2026-10-02" }, SAT).details).toEqual([
-      { text: "yesterday", title: "Planned for yesterday" },
-    ]);
+    expect(carriedRow({ entry: "a", day: "2026-10-02", age: 1 }, SAT)).toEqual({
+      details: [{ text: "yesterday", title: "From yesterday" }],
+      age: 1,
+    });
     expect(suggestedRow({ entry: "a", opens: "2026-09-29" }, SAT).details).toEqual([
       { text: "Tue", title: "Put off until Tue" },
     ]);

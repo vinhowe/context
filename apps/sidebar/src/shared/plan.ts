@@ -4,7 +4,7 @@
 // this and take the day explicitly, so they're plain functions of the log and the clock.
 //
 // Each entry shows in at most one place in Today: on the plan (or declined), else carried over
-// from an unsettled commitment, else suggested because the day it was put off until has come.
+// (carry.ts), else suggested because the day it was put off until has come.
 import type { DayOutcome, Envelope, EventType, Id } from "./events";
 import { inOrder } from "./arrange";
 import { Breaks, BREAK_APPLY } from "./breaks";
@@ -12,8 +12,6 @@ import type { Entry, Model } from "./model";
 
 /** A day starts at 4am: late nights belong to the day they began. */
 const DAY_STARTS_AT = 4;
-/** Unsettled commitments this many days back still ask to be settled; older ones lapse. */
-const CARRY_DAYS = 7;
 
 export interface DayItem {
   entry: Id;
@@ -181,35 +179,6 @@ export function planFor(m: Model, day: string): DayItem[] {
     .concat(m.plans.breaks.on(day))
     .sort(bySince);
   return inOrder(plan, m.arrangement.orderOf(day));
-}
-
-export interface Carried extends DayItem {
-  /** The day it was committed to. */
-  day: string;
-}
-
-/** Commitments from the past week that never got an outcome, newest first; each asks to be
- *  settled (done, moved or dropped). Only an entry's latest commitment counts, and not if it's
- *  chosen for today, finished, or has been put off past that day. */
-export function carryOver(m: Model, today: string): Carried[] {
-  const latest: Carried[] = [];
-  const seen = new Set(m.plans.days.get(today)?.keys());
-  for (let back = 1; back <= CARRY_DAYS; back++) {
-    const day = addDays(today, -back);
-    for (const item of m.plans.days.get(day)?.values() ?? []) {
-      // A habit's day never carries over: what's kept is settled on its day. Nor does a break (one from
-      // an earlier log, committed with an app): it was only ever asked for, that day.
-      if (item.choice !== "in" || item.habit || item.app !== undefined || seen.has(item.entry)) continue;
-      seen.add(item.entry);
-      latest.push({ ...item, day });
-    }
-  }
-  return latest.filter((c) => unsettled(m, c));
-}
-
-function unsettled(m: Model, { entry, day, outcome }: Carried): boolean {
-  const opens = m.plans.waiting.get(entry);
-  return !outcome && pending(m.get(entry)) && !(opens && opens > day);
 }
 
 export interface Suggestion {

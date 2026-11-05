@@ -139,14 +139,10 @@ export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promis
   return perform("off the plan", drafts);
 }
 
-/** dd on a suggestion: not that day (it's suggested again the next; > puts it off further). */
+/** dd on a suggestion: not that day (it's suggested again the next; > puts it off further); on a
+ *  line carried over, let go (carry.ts). */
 export function notToday(entry: Id, day = today()): Promise<string[]> {
   return perform("not today", [{ type: "decline", data: { entry, day } }, ...finishing(entry, day)]);
-}
-
-/** dd on something carried over: settled, as skipped, on the day it was for. */
-export function skip(entry: Id, day: string): Promise<string[]> {
-  return perform("skip", [{ type: "mark", data: { entry, day, outcome: "skipped" } }]);
 }
 
 /** >: out of the way until `opens`, off today's plan if it's on it, with the reason (if any)

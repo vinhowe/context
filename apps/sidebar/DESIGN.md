@@ -78,8 +78,8 @@ The original brief asked for:
   encouraged, and associating things should feel low-cost.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out view, "Today", is the day: what's carried over, the plan, what
-  else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
+- **Root view:** the zoomed-out view, "Today", is the day: the week's aims, the plan (what's
+  carried over at its end), what else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
   everything written that day from every thread and none, in the order it was written, with
   chips for its threads (`today.ts`). Any day reads the same way (`[` `]`). Merged, not
   replaced: "what now" and "what happened" on one screen.
@@ -252,17 +252,18 @@ The original brief asked for:
 ### Plans: the day is a view, not a container
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
-  that live where they always do. Today shows, in order: *From yesterday* (unsettled
-  commitments), the *Plan* (what's still to do), *Time to start* (what's due and asking, its start
-  day come: docs/due.md), then the choosing line, *Done* (folded until it's opened), pins due, then
-  the day's log as a timeline: what was written, the stretches of attention (what else got time
-  among them), and what of the plan was done, and time for an app, where it happened (`happened.ts`). The choosing line says what
-  there is to choose from, in a line ("8 to plan (context app, cs452, episim), 2 need a start, 1
-  unsorted") and opens C's finder on it: what needs a start, what's due soon, what's up today,
-  what's been planned lately, what's unsorted (entries in no thread from the last week, the hot
-  ones first), then the threads, each saying why it's there (`plannable.ts`). The user chose this
-  over sections to choose from (Also, Suggested, Coming up, Unsorted): Today was cluttered, and
-  showed the same thread three ways. A day gone by keeps Also, a later day Suggested.
+  that live where they always do. Today shows, in order: *This week* (the week's aims, below), the
+  *Plan* (what's still to do, then the lines carried over), *Time to start* (what's due and
+  asking, its start day come: docs/due.md), then the choosing line, *Done* (folded until it's
+  opened), pins due, then the day's log as a timeline: what was written, the stretches of
+  attention (what else got time among them), and what of the plan was done, and time for an app,
+  where it happened (`happened.ts`). The choosing line says what there is to choose from, in a
+  line ("8 to plan (context app, cs452, episim), 2 need a start, 1 unsorted") and opens C's finder
+  on it: what needs a start, what's due soon, what's up today, what's been planned lately, what's
+  unsorted (entries in no thread from the last week, the hot ones first), then the threads, each
+  saying why it's there (`plannable.ts`). The user chose this over sections to choose from (Also,
+  Suggested, Coming up, Unsorted): Today was cluttered, and showed the same thread three ways. A
+  day gone by keeps Also, a later day Suggested.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
   user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
@@ -307,9 +308,23 @@ The original brief asked for:
   blocked. This is where
   focus tracking first pays off without any new habit.
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
-  off until a day, with the reason written into it as an entry. Carry-over asks for each
-  unsettled commitment of the last week to be settled once (done, moved or skipped); after a
-  week it lapses quietly.
+  off until a day, with the reason written into it as an entry.
+- **The week's aims** (`src/shared/weeks.ts`, docs/intentions.md): `intend {entry, week,
+  minutes?, off?}` puts an entry on the week starting that Sunday, with a rough length; the latest
+  per entry and week stands, and nothing carries into the next week. *This week*, above the Plan
+  on today and later days, lists them, each with its length and how many of the lines filed
+  under it that week are done; its add line (a click, or `p` on its heading or an aim) takes a
+  thread's name or makes a new thread, "blog 8h" (`lib/weekkeys.ts`); `dd` takes one off, `c`
+  puts it on the day, `x` says it isn't something to tick. On Sunday evening, while the week has
+  none, its add line asks (`weekAsks`: the phone pings, never this).
+- **A line not done stays on by itself** (`src/shared/carry.ts`, docs/intentions.md; held to
+  `carry.cases.json`, which the phone reads too): on each of the six days after its own, at the
+  end of the Plan, fading, saying the day it was for; derived, never written, and nothing to
+  settle. `x` on it puts it on the day, done; `dd` lets it go (a `decline` that day: gone from
+  then on), as does `dd` on a line on the day's plan that would otherwise be carried again; `c`
+  puts it on the day (it keeps nothing from its own day). The Plan ends in its add line
+  (`PlanAdd.svelte`; `p` or a click): a line and ↵ is on the day, and the line stays for the
+  next, each read as `:today` reads it; in a thread, `p` is the entry box saying on today.
 - **Each entry shows in one place at most** in Today (By area aside: it's the whole structure),
   and each suggestion says why it's there. Things waiting for later days leave Recent,
   with a line saying how many.
@@ -357,7 +372,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 - **Kept, not done.** Some things have no time and no place in the day's order: "No coffee",
   "Floss", "Call family". They're kept, and settled at the end of the day (or week). A miss is a
   slip in the record, never carried over: whatever leaves something owed is a task, and comes
-  back as one (*From yesterday*).
+  back as one (carried over).
 - **A habit is an entry, taken on for a day** with the same `commit` as any plan, saying `habit`:
   never a row in the day's order, never carried over. Taken on, it's *ongoing*: on one line at the
   top of the day, however many there are, checked off whenever. One taken on for a day only is
@@ -386,21 +401,6 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 - **The record is derived:** each day's (or week's) outcome for each habit, its strip of the
   last weeks, and what's in the drawer, standing or ongoing. Nothing derived is stored.
 
-### Pins: what a thread means to you now, kept up
-
-- **A pin holds up an entry, as filed in a thread,** as part of what that thread means to you
-  right now. It's still an ordinary entry; the thread points at it. A thread can have several.
-  With no thread (`P` or `#pin` at Today), it's pinned **overall**: a loose entry or a whole
-  thread, held up above any one pursuit (`pin {thread: null}`).
-- **Pins ask for upkeep instead of lasting by default.** Each has a term (a week unless you say
-  otherwise; `always` is allowed, never the default). When it ends, the pin is *due*: still
-  pinned, asking in Today's *Pins due* to be renewed, rewritten and renewed (rewriting is how a
-  pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
-  a finished thread's pins stop asking.
-- **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
-  state of mind: what you're fired up about, torn on, dreading. Due ones come first, then the
-  overall ones.
-- **Pins stay in view.** A thread's pins (at Today, the overall ones) sit in a strip under the
 ### Cohering: the day's cards (symbolic, not the plan)
 
 - **A separate system.** In the morning the phone deals coherence entries (those in the thread
@@ -444,6 +444,21 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 - **The same card everywhere.** A card's looks are worked out from its entry's id the same way on
   the phone (`lib/cohere/looks.test.ts` holds the prototype's numbers).
 
+### Pins: what a thread means to you now, kept up
+
+- **A pin holds up an entry, as filed in a thread,** as part of what that thread means to you
+  right now. It's still an ordinary entry; the thread points at it. A thread can have several.
+  With no thread (`P` or `#pin` at Today), it's pinned **overall**: a loose entry or a whole
+  thread, held up above any one pursuit (`pin {thread: null}`).
+- **Pins ask for upkeep instead of lasting by default.** Each has a term (a week unless you say
+  otherwise; `always` is allowed, never the default). When it ends, the pin is *due*: still
+  pinned, asking in Today's *Pins due* to be renewed, rewritten and renewed (rewriting is how a
+  pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
+  a finished thread's pins stop asking.
+- **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
+  state of mind: what you're fired up about, torn on, dreading. Due ones come first, then the
+  overall ones.
+- **Pins stay in view.** A thread's pins (at Today, the overall ones) sit in a strip under the
   header, due ones first, however far the log scrolls; a line, or `gp`, jumps to the entry.
 - **Pins come first** in the stance preview, so a strong moment beats recent noise.
 - **"This moves me"** (a mark for evidence that accumulates and feeds action at choice points)
@@ -793,6 +808,8 @@ apps/sidebar/
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
     plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
+    carry.ts              a day line not done, carried to the six days after (carry.cases.json)
+    weeks.ts              the week's aims (intend), the lines under each, when the week asks
     aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
                           focus minutes, Also, what was written, where things moved to
     when.ts               reading what's typed after c and > (60m 15:00 afternoon, fri, oct 20)

@@ -264,7 +264,7 @@ S("finder: until Fri", k("Space"), t("job"));
 S("into it: the reason, until Fri", k("Enter"));
 S("q: waiting for later days", k("q"));
 S(
-  "another device: yesterday's plan, unsettled",
+  "another device: yesterday's plan, not done: carried to today's Plan",
   remote("R2", "commit", "2026-10-02T16:00:00.000Z", { entry: "groc", day: "2026-10-02" }),
 );
 S(
@@ -272,11 +272,11 @@ S(
   remote("R3", "schedule", "2026-10-03T14:30:00.000Z", { entry: "e7", opens: "2026-10-03" }),
 );
 S("in and q: lands on the newest row, at the bottom, as a log does", k("Space"), t("recipes"), k("Enter"), k("q"));
-S("dd on From yesterday: dropped", row("Groceries"), k("d", "d"));
+S("dd on a line carried over: let go", row("Groceries"), k("d", "d"));
 S("u", k("u"));
 S("dd on Suggested: not today", row("cap loose note two, with a link"), k("d", "d"));
 S("u", k("u"));
-S("x on From yesterday: done that day", k("g", "g", "j", "x"));
+S("x on a line carried over: on today, done", k("g", "g", "j", "x"));
 S("u", k("u"));
 S("x on an entry in no thread: on the plan, done", k("G", "x"));
 S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));

@@ -7,17 +7,9 @@
 // thread.
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
-import {
-  carryOver,
-  dayOf,
-  planFor,
-  suggestions,
-  waitingUntil,
-  type Carried,
-  type DayItem,
-  type Suggestion,
-  isBreak,
-} from "$shared/plan";
+import { carriedOn, type Carried } from "$shared/carry";
+import { dayOf, planFor, suggestions, waitingUntil, type DayItem, type Suggestion, isBreak } from "$shared/plan";
+import { weekOf, type Aim } from "$shared/weeks";
 import { alsoOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
@@ -42,9 +34,11 @@ export const kindOf = (day: string, today: string): DayKind =>
 /** A suggestion: put off until that day (or before), or among the threads active lately. */
 type Suggested = Suggestion | { entry: Id; lately: true };
 
-/** The day's lists. Carried over only on today; Also not on later days; Suggested not on days
+/** The day's lists. Carried over (carry.ts) only on today, shown at the end of the Plan; Also not on later days; Suggested not on days
  *  gone by; pins that are due, only today. */
 export interface DayParts {
+  /** The week's aims (weeks.ts), the day's week. */
+  week: Aim[];
   carried: Carried[];
   /** What's still to do (a later or earlier day: all of it). */
   plan: DayItem[];
@@ -88,10 +82,12 @@ function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
  *  not already in the day. */
 export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
   const kind = kindOf(day, today);
-  const { carried, due } = kind === "today" ? { carried: carryOver(m, day), due: pinsDue(m, day) } : NONE_ASKING;
+  const { carried, due } = kind === "today" ? { carried: carriedOn(m, day), due: pinsDue(m, day) } : NONE_ASKING;
   const { plan: all, time } = planIn(m, day, kind, now);
   const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
-  const taken = new Set([...carried, ...all].map((i) => i.entry));
+  const week = m.weeks.aimsOf(weekOf(day)).filter((a) => !!m.get(a.entry) && !m.get(a.entry)?.deleted);
+  // (An aim shows in the week and, if it's on the day too, there: not again below.)
+  const taken = new Set([...carried, ...all, ...week].map((i) => i.entry));
   const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
   const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
   const put = kind === "past" ? [] : once(suggestions(m, day), taken);
@@ -100,7 +96,19 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const suggested = [...put, ...once(active.slice(0, shown), taken)];
   const pins = once(due, taken);
   const rest = restOf(active.length, shown);
-  return { carried, plan, done, starting, canvasStarting, also, suggested, pins, rest, ...(time ? { time } : {}) };
+  return {
+    week,
+    carried,
+    plan,
+    done,
+    starting,
+    canvasStarting,
+    also,
+    suggested,
+    pins,
+    rest,
+    ...(time ? { time } : {}),
+  };
 }
 
 /** Today: what's done of the plan, apart from what's still to do. */
@@ -194,8 +202,8 @@ export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0):
   const { carried, plan, done, starting, also, suggested, pins } = parts;
   const isToday = kindOf(at.day, at.today) === "today";
   const sections: TopSection[] = [
-    { section: "carried", entries: entriesOf(m, carried) },
-    { section: "plan", entries: planEntries(m, plan) },
+    { section: "week", entries: entriesOf(m, parts.week) },
+    { section: "plan", entries: [...planEntries(m, plan), ...entriesOf(m, carried)] },
     { section: "starting", entries: [...entriesOf(m, starting), ...parts.canvasStarting.map((r) => r.entry)] },
     { section: "done", entries: planEntries(m, done) },
   ];

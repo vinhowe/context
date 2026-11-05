@@ -4,7 +4,8 @@
 // day, what Today had: replayed to the start of the day for what it opens with (carried,
 // suggested, pins due), and to its end for what the day gathered (a plan, Also).
 import type { Ev } from "../shared/model";
-import { addDays, carryOver, dayOf, dayStart, planFor, suggestions } from "../shared/plan";
+import { carriedOn } from "../shared/carry";
+import { addDays, dayOf, dayStart, planFor, suggestions } from "../shared/plan";
 import { pinsDue } from "../shared/pins";
 import { alsoOn } from "../shared/record";
 import { Timeline } from "../shared/timeline";
@@ -27,7 +28,7 @@ export function chancesByDay(evs: Ev[], last: string): Map<string, Set<Situation
   for (let day = dayOf(Date.parse(firstEv.at)); day <= last; day = addDays(day, 1)) {
     const had = new Set<Situation>();
     upTo(dayStart(day).getTime());
-    if (carryOver(t.model, day).length) had.add("carried");
+    if (carriedOn(t.model, day).length) had.add("carried");
     if (suggestions(t.model, day).length) had.add("suggested");
     if (pinsDue(t.model, day).length) had.add("pins-due");
     const end = Math.min(dayStart(addDays(day, 1)).getTime(), Date.now());

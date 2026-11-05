@@ -4,7 +4,7 @@
 // thread's own draft in the entry box, the sidebar following the task, and F putting threads in
 // another after the fact; an unnamed task left so, and named later from its line in the log; and
 // rows planned alongside (W10).
-import { cmd, emit, js, k, row, S, t } from "./script.ts";
+import { cmd, emit, js, k, row, rowBelow, S, t } from "./script.ts";
 
 /** Facts from another device, planned for today (a day starts at 4am). */
 const planned = js(`(() => {
@@ -249,6 +249,32 @@ S(
 );
 S("u: gone again, one undo", k("u"));
 S(":today Notes 30m with blog post: on the plan, alongside Blog post", cmd("today Notes 30m with blog post"));
+S("p: the Plan's add line takes the keyboard", k("p"));
+S(
+  "a line typed and ↵: on the plan, the add line still there for the next",
+  t("email Sam about the framing"),
+  k("Enter"),
+);
+S("another line, 30m: on the plan too", t("rough out the intro 30m"), k("Enter"));
+S("↵ on an empty line: the keyboard back to the outline", k("Enter"));
+S("u: the last line gone, one undo", k("u"));
+S("into Home; p: the entry box, saying on today", k("Space"), t("home"), k("Enter", "p", "Meta+a"));
+S("a line and ⌘↵: written in Home, and on today", t("call the plumber"), k("Meta+Enter"));
+S("Esc, q: on the Plan", k("Escape", "q"));
+S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
+S("↵ then ⌘↵: sent, and on today's plan", k("Enter", "Meta+Enter"));
+S(
+  "Esc, gg, p on This week: its add line; blog posts 8h ↵: an aim for this week, a new thread",
+  k("Escape", "g", "g", "p"),
+  t("blog posts 8h"),
+  k("Enter"),
+);
+S("Recipes ↵: the thread of that name, on the week too", t("Recipes"), k("Enter"));
+S("↵ on an empty line: the keyboard back", k("Enter"));
+S("x on the aim: not something to tick, saying so", k("x"));
+S("dd: Recipes off the week", k("d", "d"));
+S("u: on the week again", k("u"));
+S("u u: both aims undone, the new thread gone (the rest go on as before)", k("u", "u"));
 S(
   "Into Home; a on an entry, #recip: the threads offered over the editor",
   k("Escape", "Space"),
@@ -278,7 +304,7 @@ S(
   ":today with a long name, then r on it: a thread named by its first words, its words whole inside",
   cmd("today write the intro and fix the examples in the second section 30m"),
   k("g", "g"),
-  row("write the intro and fix the examples in the second section"),
+  rowBelow("write the intro and fix the examples in the second section"),
   k("r"),
 );
 S(

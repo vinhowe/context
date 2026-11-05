@@ -21,6 +21,8 @@ export interface ComposeDraft {
   extra: Id[];
   stance: number | null;
   pin: string | null;
+  /** #today: on today's plan once sent. */
+  today?: boolean;
 }
 
 /** The entry box's draft in one place. */
@@ -45,7 +47,7 @@ function composeOf(v: unknown): ComposeDraft {
   const c = v as Record<string, unknown>;
   const extra = Array.isArray(c.extra) ? c.extra.filter((x): x is string => typeof x === "string") : [];
   const stance = typeof c.stance === "number" ? c.stance : null;
-  return { extra, stance, pin: typeof c.pin === "string" ? c.pin : null };
+  return { extra, stance, pin: typeof c.pin === "string" ? c.pin : null, ...(c.today === true ? { today: true } : {}) };
 }
 
 function boxOfData(v: unknown): BoxDraft | undefined {
@@ -99,7 +101,7 @@ function soon(what: string, run: () => void): void {
 }
 
 const isEmpty = (b: BoxDraft): boolean =>
-  !b.text && !b.compose.extra.length && b.compose.stance === null && b.compose.pin === null;
+  !b.text && !b.compose.extra.length && b.compose.stance === null && b.compose.pin === null && !b.compose.today;
 
 /** The entry box's draft in `place`, changed (with nothing in it, none is kept). The draft from
  *  before drafts were kept by place goes once a place has its own. */

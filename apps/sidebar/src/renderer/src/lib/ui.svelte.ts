@@ -49,6 +49,8 @@ class Ui {
   /** Entries open in writing windows (main/writing.ts): their rows say so, and aren't edited here. */
   writing = $state<string[]>([]);
   composerFocused = $state(false);
+  /** An add line (PlanAdd.svelte) has the keyboard, the day's or the week's: p, or a click. */
+  adding = $state<"day" | "week" | null>(null);
   vimMode = $state<VimMode>("normal");
   /** A key sequence in progress (gg, dd, z…), shown in the mode line. */
   pending = $state("");

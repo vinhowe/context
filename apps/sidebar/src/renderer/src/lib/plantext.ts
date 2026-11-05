@@ -5,7 +5,8 @@
 import type { Asking } from "$shared/due";
 import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
-import { addDays, dayStart, type Carried, type DayItem, type Suggestion } from "$shared/plan";
+import type { Carried } from "$shared/carry";
+import { addDays, dayStart, type DayItem, type Suggestion } from "$shared/plan";
 import { dayName, type CommitArgs } from "$shared/when";
 import { duration } from "./time";
 
@@ -50,6 +51,8 @@ export interface RowPlan {
   pause?: { name: string; why?: string; into?: number };
   /** Planned alongside the row above it (W10, alongside.ts): indented under it. */
   alongside?: boolean;
+  /** Carried over (carry.ts): days since its own, and it fades with them. */
+  age?: number;
 }
 
 /** On the plan: the time, if any, and the limit as it fills. */
@@ -72,10 +75,19 @@ export function alsoRow(spent: number): RowPlan {
   return { unplanned: true, details: [{ text: minutes(spent), title: "Time spent in it that day" }] };
 }
 
-/** Carried over: the day it was planned for. */
+/** An aim for the week: how long it's meant to get, and how many of the lines under it that week
+ *  are done. Not something to tick: no circle. */
+export function aimRow(minutes: number | undefined, { lines, done }: { lines: number; done: number }): RowPlan {
+  const details: Detail[] = [];
+  if (minutes) details.push({ text: duration(minutes * 60_000), title: "Meant for this week, roughly" });
+  if (lines) details.push({ text: `${String(done)} of ${String(lines)} done`, title: "Its lines this week" });
+  return { unplanned: true, details };
+}
+
+/** Carried over: the day it was for, fading with the days since. */
 export function carriedRow(c: Carried, today: string): RowPlan {
   const day = dayName(c.day, today);
-  return { outcome: c.outcome, details: [{ text: day, title: `Planned for ${day}` }] };
+  return { details: [{ text: day, title: `From ${day}` }], age: c.age };
 }
 
 /** Suggested: the day it was put off until. */

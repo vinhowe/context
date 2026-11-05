@@ -34,6 +34,8 @@ class Compose {
   /** #pin: pinned in the first thread once sent (none: overall), for this term (as typed: 1w,
    *  oct 31, always). */
   pin = $state<string | null>(null);
+  /** #today: on today's plan once sent (the day it is when it's sent). */
+  today = $state(false);
   /** Whose draft the box holds: a thread's id, or NOWHERE. */
   place = NOWHERE;
   /** An unnamed task's naming chip taken off: this entry names nothing, and goes to no thread. */
@@ -67,7 +69,12 @@ export const compose = new Compose();
 export const placeOf = (): string => view.current?.id ?? NOWHERE;
 
 /** The box's choices, as drafts.ts keeps them. */
-export const choicesOf = (): ComposeDraft => ({ extra: [...compose.extra], stance: compose.stance, pin: compose.pin });
+export const choicesOf = (): ComposeDraft => ({
+  extra: [...compose.extra],
+  stance: compose.stance,
+  pin: compose.pin,
+  ...(compose.today ? { today: true } : {}),
+});
 
 /** The box holds `place`'s draft: its choices now, and its text (returned, for the box). */
 export function openBox(place: string): string {
@@ -76,6 +83,7 @@ export function openBox(place: string): string {
   compose.extra = d?.compose.extra ?? [];
   compose.stance = isStance(d?.compose.stance) ? d.compose.stance : null;
   compose.pin = d?.compose.pin ?? null;
+  compose.today = d?.compose.today === true;
   return d?.text ?? "";
 }
 
@@ -133,17 +141,19 @@ function cleared(editor: EditorView): void {
   setDoc(editor, "");
   compose.stance = null;
   compose.pin = null;
+  compose.today = false;
   compose.extra = [];
   compose.offTask = false;
 }
 
-/** What's in the box (`text`), sent as an entry: filed, felt and pinned as the box says (an
+/** What's in the box (`text`), sent as an entry: filed, felt, pinned and on today as the box says (an
  *  unnamed task's first entry naming it), and the box emptied. Both ways of sending go through
  *  here: ⌘↵, and ⌘⇧↵ into a writing window (writewindow.ts). */
 export async function sendBox(text: string): Promise<{ id: Id; to: Id[]; pinned: boolean }> {
   const { to, before } = whereTo(text);
   const pin = pinToMake();
-  const id = await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), before });
+  const today = compose.today ? view.today : undefined;
+  const id = await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), today, before });
   if (ui.composer) cleared(ui.composer);
   return { id, to, pinned: !!pin };
 }
@@ -154,7 +164,13 @@ export async function submitComposer(): Promise<void> {
   if (!text) return;
   used("write.send");
   const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: compose.pin !== null };
+  const today = compose.today;
   const { to, pinned } = await sendBox(text);
   const hidden = hiddenHere(seen, to.length > 0);
-  flash([addedTo(to), ...(pinned ? ["pinned"] : []), ...(hidden ? ["hidden by the filter"] : [])].join(", "));
+  const said = [
+    ...(pinned ? ["pinned"] : []),
+    ...(today ? ["on today"] : []),
+    ...(hidden ? ["hidden by the filter"] : []),
+  ];
+  flash([addedTo(to), ...said].join(", "));
 }

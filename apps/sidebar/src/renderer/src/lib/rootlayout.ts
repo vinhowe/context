@@ -12,8 +12,14 @@ export type RootMark =
   | { key: string; over: string }
   /** After the Plan (and Time to start): what C's finder holds, in a line (ChoosingLine.svelte). */
   | { key: string; choose: true }
+  /** At the end of the week's aims, and of the Plan, on today and later days: a line to write in
+   *  (PlanAdd.svelte). */
+  | { key: string; add: Span }
   /** In the log, where it happened (happened.ts): a row of the plan done, or time for an app over. */
   | { key: string; happened: Happened };
+
+/** What an add line puts things on: the day, or its week. */
+export type Span = "day" | "week";
 
 export interface Happened {
   /** The day's row it is (one row, once: two may share a title, and a minute). */

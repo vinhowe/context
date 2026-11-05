@@ -29,7 +29,9 @@ export type MentionItem =
   | { kind: "create"; name: string }
   | { kind: "stance"; value: Stance; current: boolean }
   /** The term as typed (a week if none is). */
-  | { kind: "pin"; term: string; label: string };
+  | { kind: "pin"; term: string; label: string }
+  /** #today: on today's plan once sent (again: not after all). */
+  | { kind: "today"; on: boolean };
 
 /** No query: threads you've already added come first, newest first, so "# ↵" takes the last one
  *  back; then recent threads, then by activity. */
@@ -72,12 +74,19 @@ function pinItem(query: string): MentionItem | undefined {
     : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today, overall) };
 }
 
+/** "#today" (from "#tod"): on today's plan once sent, as the phone's captures say it. In the box
+ *  only: an entry edited in place goes on the day with c. */
+const todayItem = (query: string): MentionItem | undefined =>
+  !mention.target && query.trim().length >= 3 && "today".startsWith(query.trim().toLowerCase())
+    ? { kind: "today", on: compose.today }
+    : undefined;
+
 /** '#"name"' (the closing quote optional): the name, for threads alone. */
 const quotedName = (query: string): string | undefined =>
   query.startsWith('"') ? query.slice(1).replace(/"$/, "").trim() : undefined;
 
-/** What # offers: "#pin" first (and "#pin 2w" only that), then threads and stances; '#"…"'
- *  only threads. */
+/** What # offers: "#pin" or "#today" first (and "#pin 2w" only that), then threads and
+ *  stances; '#"…"' only threads. */
 function itemsFor(query: string): MentionItem[] {
   const quoted = quotedName(query);
   if (quoted !== undefined) return threadsFor(quoted, true);
@@ -87,8 +96,9 @@ function itemsFor(query: string): MentionItem[] {
   const stance = /^[1-5]$/.test(q) ? (Number(q) as Stance) : null;
   // "#3": stance for this entry, offered first (and nothing to create).
   if (stance) return [{ kind: "stance", value: stance, current: stanceNow() === stance }, ...ranked(q)];
+  const first = pin ?? todayItem(q);
   const rest = threadsFor(q);
-  return pin ? [pin, ...rest] : rest;
+  return first ? [first, ...rest] : rest;
 }
 
 /** Threads for a name, the one titled exactly that first, and a new one if none is (not for
@@ -177,6 +187,7 @@ const PICKED = {
   create: "mention.new-thread",
   stance: "mention.stance",
   pin: "mention.pin",
+  today: "mention.today",
 } as const;
 
 /** Pick an item (by ↵, ⇥ or a click: `via`). */
@@ -204,6 +215,7 @@ function spaceBefore(editor: EditorView, at: { from: number; to: number }): numb
 async function onBox(item: MentionItem): Promise<void> {
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;
   else if (item.kind === "pin") compose.pin = item.term;
+  else if (item.kind === "today") compose.today = !item.on;
   else if (item.kind === "create") addDest(await act.newThread(item.name));
   else toggleDest(item.entry.id);
 }
@@ -226,7 +238,7 @@ async function onEntry(item: MentionItem, entry: Id): Promise<void> {
  *  meant, so it's applied first. A thread still needs ↵: filing somewhere is a choice to see. */
 export async function settleMention(): Promise<void> {
   const item = mention.at ? mention.items[mention.sel] : undefined;
-  if (item?.kind === "stance" || item?.kind === "pin") await acceptMention(item, "⌘↵");
+  if (item?.kind === "stance" || item?.kind === "pin" || item?.kind === "today") await acceptMention(item, "⌘↵");
 }
 
 /** :pin [term] in the entry box: the same as picking "#pin [term]". */

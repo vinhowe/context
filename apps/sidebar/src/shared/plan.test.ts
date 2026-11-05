@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Model, type Draft, type Ev } from "./model";
-import { addDays, carryOver, dayOf, planFor, suggestions, waitingUntil } from "./plan";
+import { carriedOn } from "./carry";
+import { addDays, dayOf, planFor, suggestions, waitingUntil } from "./plan";
 import { focusMinutes } from "./record";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
@@ -33,7 +34,7 @@ const YESTERDAY = "2026-10-02";
 function today(m: Model, day = TODAY) {
   return {
     plan: planFor(m, day).map((i) => i.entry),
-    carried: carryOver(m, day).map((c) => `${c.entry}@${c.day}`),
+    carried: carriedOn(m, day).map((c) => `${c.entry}@${c.day}`),
     suggested: suggestions(m, day).map((s) => s.entry),
   };
 }
@@ -91,7 +92,7 @@ describe("carry-over", () => {
       mark("c", YESTERDAY, "done"),
       commit("old", addDays(TODAY, -8)),
     );
-    expect(today(m).carried).toEqual(["b@2026-10-02", "a@2026-09-30"]);
+    expect(today(m).carried).toEqual(["a@2026-09-30", "b@2026-10-02"]);
   });
 
   it("never brings back a break from an earlier log: it was only asked for, that day", () => {

@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
-import { carryOver, planFor, suggestions } from "./plan";
+import { carriedOn } from "./carry";
+import { planFor, suggestions } from "./plan";
 import { Timeline } from "./timeline";
 import { inverseOf } from "./undo";
 
@@ -338,7 +339,7 @@ describe("Today", () => {
         const m = modelFrom(h);
         const shown = [
           ...planFor(m, today).map((i) => i.entry),
-          ...carryOver(m, today).map((c) => c.entry),
+          ...carriedOn(m, today).map((c) => c.entry),
           ...suggestions(m, today).map((s) => s.entry),
         ];
         expect(new Set(shown).size).toBe(shown.length);

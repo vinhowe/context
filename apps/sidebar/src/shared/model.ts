@@ -26,6 +26,7 @@ import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
 import { Coheres, COHERE_APPLY } from "./cohere";
 import { Reports, REPORT_APPLY } from "./report";
+import { Weeks, WEEK_APPLY } from "./weeks";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -96,6 +97,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...LOOK_APPLY,
   ...COHERE_APPLY,
   ...REPORT_APPLY,
+  ...WEEK_APPLY,
 };
 
 export class Model {
@@ -136,6 +138,7 @@ export class Model {
   readonly coheres = new Coheres();
   /** How the cards went, and when to be asked (report.ts). */
   readonly reports = new Reports();
+  readonly weeks = new Weeks();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
