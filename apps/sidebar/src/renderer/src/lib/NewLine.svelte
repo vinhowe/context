@@ -1,8 +1,9 @@
 <script lang="ts">
   // A new line at Today, among the month's, the week's or the Plan's rows where o, O or p opened it
   // (linekeys.ts, newline.ts): one line of vim, like every other place you type, opened in insert
-  // mode. ↵ puts it there, free text as written (spanlines.ts), and opens the next under it; ↵ on an
-  // empty line gives the keyboard back. Esc goes to normal mode, and Esc again puts what's written
+  // mode. ↵ in insert mode puts it there, free text as written (spanlines.ts), and opens the next
+  // under it, as ↵ in vim starts a new line; ↵ on an empty line gives the keyboard back. In normal
+  // mode ↵ is nothing. Esc goes to normal mode, and Esc again puts what's written
   // there and gives the keyboard back; :q! drops it; ⌫ on an empty line closes it.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
@@ -83,12 +84,12 @@
       },
     });
     view = v;
-    // ↵ puts it there from either mode: caught before vim.
+    // ↵: caught before vim, which would make it two lines.
     v.dom.addEventListener(
       "keydown",
       (e) => {
         if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
-        void put(true);
+        if (ui.vimMode === "insert") void put(true);
         e.preventDefault();
         e.stopPropagation();
       },

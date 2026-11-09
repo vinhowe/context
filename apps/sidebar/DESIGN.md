@@ -322,7 +322,8 @@ The original brief asked for:
   log and read by nothing). A new line opens among a list's rows as vim opens one
   (`NewLine.svelte`, `lib/linekeys.ts`; the user, 2026-11-09, of the add lines that were there
   before: "the whole ui sucks"): `o` under the selected row, `O` above it, on the heading first,
-  `p` at the list's end; it's one line of vim, ↵ puts it there and opens the next under it, and
+  `p` at the list's end; it's one line of vim, ↵ in insert mode puts it there and opens the next under it (in normal
+  mode ↵ is nothing), and
   where it was is where the new row goes (the day's `arrange`, or the buffer's `order`). It takes
   free text, the words as written, a new entry on that list: nothing read out of
   them (`lib/spanlines.ts`; `:today` still reads names and lengths). `wd` `ww` `wm` move the

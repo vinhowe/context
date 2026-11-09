@@ -28,7 +28,7 @@ S("u u: plain again, as it was", k("u", "u"));
 S("O on a line of the day: a line of vim above it, in insert mode", row("email Sam about the framing"), k("O"));
 S("words, ⌃w: the last word gone, as in vim", t("phone the bank tomorrow"), k("Control+w"));
 S("↵: on the plan above that line, and the next line under the new row", k("Enter"));
-S("Esc Esc on the empty line: the keyboard back", k("Escape", "Escape"));
+S("Esc, ↵ in normal mode: nothing; Esc: the keyboard back", k("Escape", "Enter", "Escape"));
 S(
   "o on This week's heading: a line first in the week; words, Esc Esc: on the week",
   k("g", "g", "j", "o"),
