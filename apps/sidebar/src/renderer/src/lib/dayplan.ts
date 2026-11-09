@@ -122,11 +122,11 @@ function beforeOf(t: DayInTime): Map<Id, string> {
 }
 
 /** A section's add line, at its end (in place of saying it's empty), unless it's folded: the
- *  week's aims, and the Plan. */
-function addAt(rows: Line[], layout: RootLayout, section: "week" | "plan"): RootLayout {
+ *  month's and the week's aims, and the Plan. */
+function addAt(rows: Line[], layout: RootLayout, section: "month" | "week" | "plan"): RootLayout {
   const last = rows.findLastIndex((r) => r.section === section);
   if (last < 0 || rows.some((r) => r.section === section && "heading" in r && r.folded)) return layout;
-  const mark: RootMark = { key: `add:${section}`, add: section === "plan" ? "day" : "week" };
+  const mark: RootMark = { key: `add:${section}`, add: section === "plan" ? "day" : section };
   const notEmpty = (m: RootMark): boolean => !("empty" in m && m.empty === section);
   const before = new Map([...layout.before].map(([i, ms]) => [i, ms.filter(notEmpty)]));
   const after = layout.after.filter(notEmpty);
@@ -136,12 +136,12 @@ function addAt(rows: Line[], layout: RootLayout, section: "week" | "plan"): Root
 }
 
 /** The Plan's marks added to Today's (rootlayout.ts): before a row, too much planned before its
- *  time; at the end of the week's aims and of the Plan, their add lines. (No headings for the parts of the day, nor a line
+ *  time; at the end of the month's and the week's aims and of the Plan, their add lines. (No headings for the parts of the day, nor a line
  *  for now: the user's Today, B.) */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return layout;
   const over = beforeOf(t);
-  const added = addAt(rows, addAt(rows, layout, "week"), "plan");
+  const added = addAt(rows, addAt(rows, addAt(rows, layout, "month"), "week"), "plan");
   const before = new Map(added.before);
   rows.forEach((r, i) => {
     if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;

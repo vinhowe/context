@@ -1,6 +1,6 @@
-// The week's aims (docs/intentions.md): `intend` puts an entry on a week, the one starting that
-// Sunday (as a weekly habit's week does), with a rough length if said; per entry and week the
-// latest stands, and nothing carries into the next week. A day line serves an aim by being filed
+// The week's and the month's aims (docs/intentions.md): `intend` puts an entry on a week, the one
+// starting that Sunday (as a weekly habit's week does), or on a month ("2026-11"), with a rough
+// length if said; per entry and span the latest stands, and nothing carries into the next one. A day line serves an aim by being filed
 // under it. The week asks for its aims on Sunday evening (weekAsks), with no fact: the phone
 // pings, and here Today says so.
 import type { Envelope, EventData, Id } from "./events";
@@ -15,28 +15,34 @@ export interface Aim {
   since: string;
 }
 
+/** The span an intend is for: its week ("2026-11-08", a Sunday) or its month ("2026-11"), which
+ *  never look alike. */
+const spanKey = (d: { week?: string; month?: string }): string | undefined => d.week ?? d.month;
+
 export class Weeks {
-  /** week (its Sunday) → entry → aim */
+  /** span (a week's Sunday, or a month) → entry → aim */
   private readonly byWeek = new Map<string, Map<Id, Aim>>();
 
   intend({ at, data }: Envelope<"intend">): void {
-    let aims = this.byWeek.get(data.week);
+    const span = spanKey(data);
+    if (!span) return;
+    let aims = this.byWeek.get(span);
     if (data.off) {
       aims?.delete(data.entry);
       return;
     }
-    if (!aims) this.byWeek.set(data.week, (aims = new Map<Id, Aim>()));
+    if (!aims) this.byWeek.set(span, (aims = new Map<Id, Aim>()));
     const since = aims.get(data.entry)?.since ?? at;
     aims.set(data.entry, { entry: data.entry, since, ...(data.minutes ? { minutes: data.minutes } : {}) });
   }
 
-  /** The week's aims, in the order they were set. */
-  aimsOf(week: string): Aim[] {
-    return [...(this.byWeek.get(week)?.values() ?? [])].sort((a, b) => (a.since < b.since ? -1 : 1));
+  /** A week's or a month's aims, in the order they were set. */
+  aimsOf(span: string): Aim[] {
+    return [...(this.byWeek.get(span)?.values() ?? [])].sort((a, b) => (a.since < b.since ? -1 : 1));
   }
 
-  aim(week: string, entry: Id): Aim | undefined {
-    return this.byWeek.get(week)?.get(entry);
+  aim(span: string, entry: Id): Aim | undefined {
+    return this.byWeek.get(span)?.get(entry);
   }
 }
 
@@ -58,6 +64,9 @@ export function linesUnder(m: Model, aim: Id, week: string): { lines: number; do
 /** The week a day is in: the date of its Sunday. */
 export const weekOf = (day: string): string => addDays(day, -dayStart(day).getDay());
 
+/** The month a day is in: "2026-11". */
+export const monthOf = (day: string): string => day.slice(0, 7);
+
 /** The week asks for its aims from 6pm on its Sunday until its day ends (4am Monday), while it has
  *  none: passing writes nothing, so it can't ask for ever. */
 export function weekAsks(m: Model, now: Date): boolean {
@@ -75,11 +84,14 @@ export const WEEK_APPLY = {
   },
 };
 
-/** What puts an entry's aim for the week back as it is now. */
+/** What puts an entry's aim for the week (or month) back as it is now. */
 export const WEEK_UNDO = {
   intend: ({ data }: { data: EventData["intend"] }, { model }: { model: Model }): Draft[] => {
-    const was = model.weeks.aim(data.week, data.entry);
+    const span = spanKey(data);
+    if (!span) return [];
+    const was = model.weeks.aim(span, data.entry);
     const back = was ? { ...(was.minutes ? { minutes: was.minutes } : {}) } : { off: true };
-    return [{ type: "intend", data: { entry: data.entry, week: data.week, ...back } }];
+    const which = data.week ? { week: data.week } : { month: span };
+    return [{ type: "intend", data: { entry: data.entry, ...which, ...back } }];
   },
 };

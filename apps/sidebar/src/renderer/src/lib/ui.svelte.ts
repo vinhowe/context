@@ -4,6 +4,7 @@
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
 import type { Id } from "$shared/model";
+import type { Span } from "$shared/spans";
 import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
 
@@ -50,7 +51,7 @@ class Ui {
   writing = $state<string[]>([]);
   composerFocused = $state(false);
   /** An add line (PlanAdd.svelte) has the keyboard, the day's or the week's: p, or a click. */
-  adding = $state<"day" | "week" | null>(null);
+  adding = $state<Span | null>(null);
   /** The challenge whose answer line is open under its row (AnswerLine.svelte): X, or its
    *  notification clicked. */
   answering = $state<Id | null>(null);

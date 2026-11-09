@@ -66,18 +66,19 @@ function madeIn(entry: Id, text: string): Draft[] {
   ];
 }
 
-/** p: at Today, the Plan's add line takes the keyboard (PlanAdd.svelte), or on This week (its
- *  heading or an aim), the week's; in a thread, the entry box, saying on today (#today), so what's written is
+/** p: at Today, the Plan's add line takes the keyboard (PlanAdd.svelte), or on This week or This
+ *  month (its heading or an aim), its own; in a thread, the entry box, saying on today (#today), so what's written is
  *  filed there and on the day. */
 export function startAdd(): void {
   if (!view.current) {
     // (Today's rows are drawn as they come into view: the section's end is selected first, so its
     // add line is drawn to take the keyboard.)
-    // (On This week, its heading too: an empty week has no aim to be on.)
-    const section = outline.rows[outline.selIndex]?.section === "week" ? "week" : "plan";
+    // (On This week or This month, its heading too: an empty one has no aim to be on.)
+    const on = outline.rows[outline.selIndex]?.section;
+    const section = on === "week" || on === "month" ? on : "plan";
     const end = outline.rows.findLastIndex((x) => x.section === section);
     if (end >= 0) moveTo(end);
-    ui.adding = section === "week" ? "week" : "day";
+    ui.adding = section === "plan" ? "day" : section;
     return;
   }
   compose.today = true;

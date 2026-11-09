@@ -300,14 +300,21 @@ The original brief asked for:
   focus tracking first pays off without any new habit.
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
   off until a day, with the reason written into it as an entry.
-- **The week's aims** (`src/shared/weeks.ts`, docs/intentions.md): `intend {entry, week,
-  minutes?, off?}` puts an entry on the week starting that Sunday, with a rough length; the latest
-  per entry and week stands, and nothing carries into the next week. *This week*, above the Plan
-  on today and later days, lists them, each with its length and how many of the lines filed
-  under it that week are done; its add line (a click, or `p` on its heading or an aim) takes a
-  thread's name or makes a new thread, "blog 8h" (`lib/weekkeys.ts`); `dd` takes one off, `c`
-  puts it on the day, `x` says it isn't something to tick. On Sunday evening, while the week has
-  none, its add line asks (`weekAsks`: the phone pings, never this).
+- **The day, the week and the month** (`src/shared/spans.ts`, `weeks.ts`, docs/intentions.md; the
+  user, 2026-11-08: "buffers … These shouldn't have anything by default. It should be super easy
+  to move things between them"). Three lists at the top of today and later days: *This month*,
+  *This week*, then the Plan. An entry is on the day by `commit`, on the week or month by `intend
+  {entry, week | month, minutes?, off?}` (`week` its Sunday's date, `month` "2026-11"; the phone
+  drops an intend with no week). The latest per entry and span stands; nothing carries into the
+  next. Each list's add line (a click, or `p` on its heading or a row) takes free text, the words
+  as written, a new entry in no thread: nothing read out of them (`lib/spanlines.ts`; `:today`
+  still reads names and lengths). `wd` `ww` `wm` move the selected row, or a run chosen by `V`, to
+  the day, the week or the month: off where it was, on where it goes, one undo
+  (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go there; on any other row it's
+  only put on. `dd` takes a row off its list; `x` on the week's or month's says it isn't
+  something to tick. A week's row says its length, if one was said, and how many of the lines
+  filed under it that week are done. On Sunday evening, while the week has none, its add line
+  asks (`weekAsks`: the phone pings, never this).
 - **Nothing carries over; yesterday is offered** (`src/shared/yesterday.ts`, docs/intentions.md;
   held to `yesterday.cases.json`, which the phone reads too). A line is what its day is about, so
   it ends with its day (the user, 2026-11-05: "they shouldn't pile over"). Yesterday's lines still

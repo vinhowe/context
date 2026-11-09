@@ -51,7 +51,7 @@ class Outline {
     // in the threads and pins views, each section's heading as a line (headings.ts).
     const marks = folds.has("log") || view.over ? [] : taskMarks(store.model, view.date);
     const rows = view.over ? built : withTasks(withMore(built, view.top.rests), marks, this.expanded);
-    const kept: Section[] = view.over || view.kind === "past" ? [] : ["week", "plan"];
+    const kept: Section[] = view.over || view.kind === "past" ? [] : ["month", "week", "plan"];
     return withHeadings(rows, { folded: this.folding.counts, kept, waiting: view.pins ? {} : view.top.waiting });
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */

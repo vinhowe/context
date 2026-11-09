@@ -11,6 +11,7 @@ const VIEWS = ["today", "past", "future", "thread", "pins", "threads"] as const;
  *  view), or anywhere else a thread or an entry. */
 const ROWS = [
   "yesterday",
+  "month",
   "week",
   "plan",
   "starting",

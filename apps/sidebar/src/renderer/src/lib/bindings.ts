@@ -23,6 +23,7 @@ import {
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { startAdd } from "./todaykeys";
+import { moveToSpan } from "./spankeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
@@ -117,6 +118,9 @@ const BINDINGS: Bindings = {
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", startCommit),
   p: on("plan.add", startAdd),
+  wd: on("span.move", () => void moveToSpan("day")),
+  ww: on("span.move", () => void moveToSpan("week")),
+  wm: on("span.move", () => void moveToSpan("month")),
   "+": on("thread.open", () => void toggleOpen()),
   L: on("plan.lead", startLead),
   J: on("plan.move", () => void movePlanSelected(1)),
@@ -162,6 +166,7 @@ const KEEPS_RANGE = new Set<Feature>([
   "thread.in",
   "line.command",
   "plan.run",
+  "span.move",
   "escape",
 ]);
 

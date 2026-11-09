@@ -76,6 +76,14 @@ and rethink, not to add a system.
   ("blog") that becomes lines at the laptop. Tomorrow's lines can be written the evening before.
   Dictation: a mic on the add line, and a capture can say "on today". Sunday is the same list at
   the week's scale.
+- **The day, the week and the month, as lists** (the user, 2026-11-08: "I need, basically,
+  buffers … a week buffer and a month buffer and a day buffer. These shouldn't have anything by
+  default. It should be super easy to move things between them … basically free text. I don't
+  want to impose any constraint on these really. We can figure out how to build on this as I
+  analyze my usage patterns"). Three lists at the top of Today, *This month*, *This week* and the
+  Plan, each empty until something's put on it. A line is free text: the words as written, a new
+  entry in no thread, nothing read out of it. A row moves between them with one key (`wd` `ww`
+  `wm`): off where it was, on where it goes. How they're used decides what's built on them next.
 - **Nothing to fight drift.** Sufficient intention is the tool (the user): lines quick to write,
   each showing what it's for, the week's aims in view without nagging.
 
@@ -85,7 +93,11 @@ and rethink, not to add a system.
   is `uncommit`.
 - A week aim: **new** `intend {entry, week, minutes?, off?}`, `week` the date of its Sunday (as a
   weekly habit's day is), `minutes` as `commit` and `estimate` say lengths. The latest per entry
-  and week stands.
+  and week stands. A month's line: the same `intend` with `month` ("2026-11") in place of `week`
+  (2026-11-08; the phone drops an intend with no week, so it shows nothing there yet).
+- Moving a line between the day, the week and the month: one batch, off where it was (`uncommit`,
+  or `intend` with `off`; on a line offered from yesterday, `decline`) and on where it goes
+  (`commit`, or `intend`) (`shared/spans.ts`).
 - What it's for: filing, as now (no new fact).
 - A prediction: **new** `predict {entry, words}`, the latest standing; empty: none.
 - An answer: `report {entry, day, words, matched?: "yes" | "partly" | "no"}` (`matched` is new and
@@ -142,8 +154,6 @@ default view.
 
 - **Time against aims** ("blog: 1h of 8h this week" from task time): no time tracking here; it's
   intention alignment, not accounting (the user, 2026-11-05).
-- **Months:** the week is the big scale. A month would be another span for `intend`, if it's
-  ever wanted.
 
 ## Build order
 
@@ -154,4 +164,5 @@ default view.
 4. The phone's picking.
 5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
 
-Built: 1 to 3 (2026-11-05), and of 5 the choosing line, C's finder and the settling.
+Built: 1 to 3 (2026-11-05), and of 5 the choosing line, C's finder and the settling. The month,
+free-text add lines and moving between the three (2026-11-08).

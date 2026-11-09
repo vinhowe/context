@@ -114,6 +114,8 @@ export const AREAS = {
     "challenge.answer": "X on a challenge: how it went, then y p n, whether as predicted",
     "week.aim":
       "the week's add line at Today (p on This week): an aim for the week, a thread's name or a new one, a rough length if said",
+    "month.aim": "the month's add line at Today (p on This month): the same, for the month",
+    "span.move": "wd ww wm: the selected row moved to the day, the week or the month (off where it was)",
     "plan.today":
       ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
     "plan.due": ":due fri (5d): due that day, starting that long before it (three days unless said); :due none",

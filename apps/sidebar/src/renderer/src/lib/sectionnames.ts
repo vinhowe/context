@@ -1,7 +1,7 @@
 // Today's sections, and the threads view's and the pins view's (outline.ts lays their rows out):
 // what they're called, in what order, and which are about the day or are pins.
 /** The sections about the day, whose rows show how it's going. */
-export type DaySection = "week" | "plan" | "yesterday" | "starting" | "done" | "also" | "suggested";
+export type DaySection = "month" | "week" | "plan" | "yesterday" | "starting" | "done" | "also" | "suggested";
 /** The pins view's groups: due, then by the entry's stance, then the pins of
  *  finished threads. */
 export type PinGroup =
@@ -22,6 +22,7 @@ const PIN_GROUP_ORDER: PinGroup[] = [
   "finished",
 ];
 export const SECTIONS: Section[] = [
+  "month",
   "week",
   "plan",
   "yesterday",
@@ -38,9 +39,19 @@ export const SECTIONS: Section[] = [
   ...PIN_GROUP_ORDER,
 ];
 export const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
-const DAY_SECTIONS = new Set<Section | null>(["week", "plan", "yesterday", "starting", "done", "also", "suggested"]);
+const DAY_SECTIONS = new Set<Section | null>([
+  "month",
+  "week",
+  "plan",
+  "yesterday",
+  "starting",
+  "done",
+  "also",
+  "suggested",
+]);
 
 export const SECTION_NAMES: Record<Section, string> = {
+  month: "This month",
   week: "This week",
   plan: "Plan",
   yesterday: "From yesterday",

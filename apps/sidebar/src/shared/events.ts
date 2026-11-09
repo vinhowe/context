@@ -247,10 +247,12 @@ export interface EventData {
   /** Ask about it at `at` (an ISO time); null: not any more. Per entry, the latest stands; the
    *  device that said it is the one that asks. A report says null with it. */
   remind: { entry: Id; at: string | null };
-  /** On the week (docs/intentions.md): an aim, in your words, for the week starting that Sunday
-   *  (`week`, its date), with a rough length if said; `off`: not that week any more. Per entry
-   *  and week, the latest stands. Never carried: each week's are said again. */
-  intend: { entry: Id; week: string; minutes?: number; off?: boolean };
+  /** On the week or the month (docs/intentions.md): an aim, in your words, for the week starting
+   *  that Sunday (`week`, its date) or for a month (`month`, "YYYY-MM"; one or the other), with a
+   *  rough length if said; `off`: not on it any more. Per entry and span, the latest stands.
+   *  Never carried: each week's and month's are said again. (Months came 2026-11-08: the phone
+   *  drops an intend with no week.) */
+  intend: { entry: Id; week?: string; month?: string; minutes?: number; off?: boolean };
 
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 

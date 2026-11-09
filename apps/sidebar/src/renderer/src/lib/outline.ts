@@ -97,6 +97,7 @@ const QUIET = `${AREAS}/quiet`;
  *  the threads view's No thread too: coming back to Today isn't staying on it). */
 const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
+  month: "month",
   week: "week",
   log: "log",
   unsorted: "unsorted",

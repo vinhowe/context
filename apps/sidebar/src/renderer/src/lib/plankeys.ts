@@ -21,7 +21,7 @@ import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
-import { offWeek } from "./weekkeys";
+import { offSpan } from "./spanlines";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
@@ -125,11 +125,11 @@ export async function toggleDoneSelected(): Promise<void> {
   flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
 }
 
-/** On one of the week's aims, which x leaves alone, saying why. */
+/** On one of the week's or month's aims, which x leaves alone, saying why. */
 function onAim(): boolean {
   const r = outline.selRow;
-  if (view.current || r?.depth !== 0 || r.section !== "week") return false;
-  flash("An aim is for the week, not done: [[c]] puts it on the day, [[dd]] takes it off the week", "warn");
+  if (view.current || r?.depth !== 0 || (r.section !== "week" && r.section !== "month")) return false;
+  flash(`An aim is for the ${r.section}, not done: [[wd]] moves it to the day, [[dd]] takes it off`, "warn");
   return true;
 }
 
@@ -173,7 +173,8 @@ function offThePlan(entry: Id, day: string): Promise<void> {
 }
 
 const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | void> = {
-  week: (entry) => offWeek(entry),
+  month: (entry) => offSpan(entry, "month"),
+  week: (entry) => offSpan(entry, "week"),
   plan: offThePlan,
   yesterday: offThePlan,
   done: offThePlan,

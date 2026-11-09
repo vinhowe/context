@@ -1,5 +1,6 @@
 // What sits between Today's lines (its headings are lines: headings.ts), worked out from the rows:
 // how many of a section's entries wait for later days, and how to fill an empty plan.
+import type { Span } from "$shared/spans";
 import { SECTIONS, type Line, type Section } from "./outline";
 
 /** What sits between Today's lines: at the end of a section, how many of its entries are waiting
@@ -10,14 +11,11 @@ export type RootMark =
   | { key: string; empty: Section }
   /** Too much planned before a time (dayplan.ts), in amber. */
   | { key: string; over: string }
-  /** At the end of the week's aims, and of the Plan, on today and later days: a line to write in
-   *  (PlanAdd.svelte). */
+  /** At the end of the month's and the week's aims, and of the Plan, on today and later days: a
+   *  line to write in (PlanAdd.svelte). */
   | { key: string; add: Span }
   /** In the log, where it happened (happened.ts): a row of the plan done, or time for an app over. */
   | { key: string; happened: Happened };
-
-/** What an add line puts things on: the day, or its week. */
-export type Span = "day" | "week";
 
 export interface Happened {
   /** The day's row it is (one row, once: two may share a title, and a minute). */
