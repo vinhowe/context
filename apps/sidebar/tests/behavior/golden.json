@@ -1149,7 +1149,7 @@
   "i": 90,
   "label": "q leave",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nLeft Recipes,\n-\nto go back",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nLeft Recipes,\n-\nto go back",
   "focus": "div",
   "selected": [
    "<id1>"
@@ -1157,43 +1157,43 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "04dbb79839e2"
+  "dom": "5fd17fc3ccc0"
  },
  {
   "i": 91,
   "label": "q again",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "299f13aba298"
+  "dom": "1d27aa723acb"
  },
  {
   "i": 92,
   "label": "root j k",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\n07:20\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\n07:20\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "e7"
   ],
   "calls": [],
-  "dom": "e50aa1233f3b"
+  "dom": "0a4a1b90d4f7"
  },
  {
   "i": 93,
   "label": "root G gg",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "840bf75cda9b"
+  "dom": "e550cb956f6c"
  },
  {
   "i": 94,
@@ -1213,7 +1213,7 @@
   "i": 95,
   "label": "q, Space No thread row",
   "scroll": "0,0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nFIND\nLeft Recipes,\n-\nto go back\nNo thread\n2\nRecipes\n2\nnow\nGroceries\n4\nnow\nJob apps\n3\nnow\nSub one\n0\nnow\nBlog outline\n5\nnow\nNewthing\n1\nnow",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nFIND\nLeft Recipes,\n-\nto go back\nNo thread\n2\nRecipes\n2\nnow\nGroceries\n4\nnow\nJob apps\n3\nnow\nSub one\n0\nnow\nBlog outline\n5\nnow\nNewthing\n1\nnow",
   "focus": "input \"Switch to thread…\"",
   "selected": [
    "<id1>"
@@ -1221,20 +1221,20 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "2e90c45d617d"
+  "dom": "542e944eeb64"
  },
  {
   "i": 96,
   "label": "finder at root",
   "scroll": "0,0",
-  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nFIND\nLeft Recipes,\n-\nto go back\nNo thread\n2\nNew thread “no”",
+  "text": "Today, Sat Oct 3\n6 threads, 2 in no thread\nLog\n4\nRecipes\nGroceries\nJob apps\nSub one\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog outline\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog outline\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nFIND\nLeft Recipes,\n-\nto go back\nNo thread\n2\nNew thread “no”",
   "focus": "input \"Switch to thread…\"",
   "input": "no",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "fa731c41e694"
+  "dom": "8c20cc19abd5"
  },
  {
   "i": 97,
@@ -1641,7 +1641,7 @@
   "i": 130,
   "label": ":delete",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n8 threads, 2 in no thread\nBrand new\nJob apps\nkid\nBlog renamed\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nDeleted thread “Fresh”, u to undo",
+  "text": "Today, Sat Oct 3\n8 threads, 2 in no thread\nLog\n4\nBrand new\nJob apps\nkid\nBlog renamed\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nDeleted thread “Fresh”, u to undo",
   "focus": "div",
   "selected": [
    "<id1>"
@@ -1650,13 +1650,13 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "6bb3cd982f32"
+  "dom": "2f1c8b5afd4c"
  },
  {
   "i": 131,
   "label": "u",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nUndid delete thread “Fresh”",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nUndid delete thread “Fresh”",
   "focus": "div",
   "selected": [
    "<id1>"
@@ -1664,115 +1664,115 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "36ff9e545521"
+  "dom": "cfc5a4df28eb"
  },
  {
   "i": 132,
   "label": ":leave",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "ffbf5ada53e0"
+  "dom": "5f26968023d5"
  },
  {
   "i": 133,
   "label": ":rename at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nNo current thread",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nNo current thread",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "2b0bbd06cc48"
+  "dom": "38ada7c8c675"
  },
  {
   "i": 134,
   "label": ":delete at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nNo current thread",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nNo current thread",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "2b0bbd06cc48"
+  "dom": "38ada7c8c675"
  },
  {
   "i": 135,
   "label": ":sub at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nOpen a thread first",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nOpen a thread first",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "59bef22d231c"
+  "dom": "6e60be4e8883"
  },
  {
   "i": 136,
   "label": ":in at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nF\nputs a thread in another: select one, or go into it",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nF\nputs a thread in another: select one, or go into it",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "81af4e85e5e6"
+  "dom": "153b4259392c"
  },
  {
   "i": 137,
   "label": "N at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nOpen a thread first",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nOpen a thread first",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "59bef22d231c"
+  "dom": "6e60be4e8883"
  },
  {
   "i": 138,
   "label": "F at root, on a thread's row: the finder, to put that thread in another",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nF\nputs a thread in another: select one, or go into it",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nF\nputs a thread in another: select one, or go into it",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "81af4e85e5e6"
+  "dom": "153b4259392c"
  },
  {
   "i": 139,
   "label": "Esc: closed, nothing put anywhere",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nEsc\nto go back to your app",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "704f8c9d45ee"
+  "dom": "1d7c7717073f"
  },
  {
   "i": 140,
   "label": "_ at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n4\nFresh\nBrand new\nJob apps\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nnew entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\n09:00\nWrite an entry…\n\nno thread\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "<id1>"
   ],
   "calls": [],
-  "dom": "ffbf5ada53e0"
+  "dom": "5f26968023d5"
  },
  {
   "i": 141,
@@ -2204,7 +2204,7 @@
   "i": 176,
   "label": "q to root, summon: the entry box, to write with no thread",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 1 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n09:00\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nLeft Job apps,\n-\nto go back\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 1 in no thread\nLog\n5\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n09:00\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nLeft Job apps,\n-\nto go back\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "<id6>"
@@ -2212,13 +2212,13 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "d8e77b89e2df"
+  "dom": "a8ac771d272b"
  },
  {
   "i": 177,
   "label": "write, submit with no thread",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nAdded (no thread)\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nWrite an entry…\n\nno thread\n#\nthread or stance\nINSERT\nAdded (no thread)\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "<id7>"
@@ -2226,49 +2226,49 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"rootless entry\"}}]"
   ],
-  "dom": "743979b32ac1"
+  "dom": "d5dfc2192cfc"
  },
  {
   "i": 178,
   "label": "chip at root while focused",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\n#\nthread or stance\nINSERT\nAdded (no thread)\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\n#\nthread or stance\nINSERT\nAdded (no thread)\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "df8a8db20f15"
+  "dom": "3112cccb047f"
  },
  {
   "i": 179,
   "label": "Esc Esc",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\nNORMAL\nAdded (no thread)\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\nloose note two, with a link\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\nNORMAL\nAdded (no thread)\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "99117f2f9eab"
+  "dom": "55781ece4c7a"
  },
  {
   "i": 180,
   "label": "summon caption at root",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\nloose note two, with a [link](https://example.com)\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nINSERT\nAdded (no thread)\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\nloose note two, with a [link](https://example.com)\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nINSERT\nAdded (no thread)\nAX off\n2",
   "focus": "div in cm @outline",
   "selected": [
    "e7"
   ],
   "calls": [],
-  "dom": "7ec586f875d7"
+  "dom": "680419b2c1bb"
  },
  {
   "i": 181,
   "label": "caption save",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n07:20\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nNORMAL\nAdded (no thread)\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n07:20\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nNORMAL\nAdded (no thread)\nAX off\n2",
   "focus": "div",
   "selected": [
    "e7"
@@ -2276,19 +2276,19 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e7\",\"text\":\"cap loose note two, with a [link](https://example.com)\"}}]"
   ],
-  "dom": "c3fe45a2c4a5"
+  "dom": "2afd1fc9a21b"
  },
  {
   "i": 182,
   "label": ":wm",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n07:20\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nNORMAL\nNot a command: wm\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nJob apps\nFresh\nBrand new\nkid\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n07:20\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nx\nno thread\nNORMAL\nNot a command: wm\nAX off\n2",
   "focus": "div",
   "selected": [
    "e7"
   ],
   "calls": [],
-  "dom": "12287a4efa58"
+  "dom": "ebf6178c9267"
  },
  {
   "i": 183,
@@ -2362,7 +2362,7 @@
    "<id7>"
   ],
   "calls": [],
-  "dom": "49e5f83a0b16"
+  "dom": "925845013f0f"
  },
  {
   "i": 189,
@@ -2418,13 +2418,13 @@
   "i": 194,
   "label": "q to Today",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nkid\nJob apps\nGroceries\nFresh\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n6\nkid\nJob apps\nGroceries\nFresh\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\n09:01\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id7>"
   ],
   "calls": [],
-  "dom": "37887fa951fa"
+  "dom": "d84c4d8d901c"
  },
  {
   "i": 195,
@@ -2437,7 +2437,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "198f72c50b01"
+  "dom": "b4e2bf1e6e9b"
  },
  {
   "i": 196,
@@ -2451,7 +2451,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "66ceb61b7dba"
+  "dom": "8d2a432c1f1c"
  },
  {
   "i": 197,
@@ -2465,7 +2465,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}}]"
   ],
-  "dom": "84401542f241"
+  "dom": "472085b32b4a"
  },
  {
   "i": 198,
@@ -2478,7 +2478,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "90b5f40e0260"
+  "dom": "c8e24b711039"
  },
  {
   "i": 199,
@@ -2490,7 +2490,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "84401542f241"
+  "dom": "472085b32b4a"
  },
  {
   "i": 200,
@@ -2505,7 +2505,7 @@
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"jobs\",\"on\":true}}]",
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "c9009b594870"
+  "dom": "3a852ebe77e3"
  },
  {
   "i": 201,
@@ -2519,7 +2519,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":null}}]"
   ],
-  "dom": "789b8e254f0c"
+  "dom": "1ca7d22c0cbe"
  },
  {
   "i": 202,
@@ -2533,7 +2533,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "a0a02185697e"
+  "dom": "4c93b41ae127"
  },
  {
   "i": 203,
@@ -2546,7 +2546,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "0333681c2b3b"
+  "dom": "a388f732ecb8"
  },
  {
   "i": 204,
@@ -2560,7 +2560,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"jobs\"}},{\"type\":\"uncommit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "b2c414d50d76"
+  "dom": "ecce34347a5c"
  },
  {
   "i": 205,
@@ -2573,7 +2573,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "4993d2512d85"
+  "dom": "17f677183ee6"
  },
  {
   "i": 206,
@@ -2591,13 +2591,13 @@
   "i": 207,
   "label": "q: waiting for later days",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nJob apps\nkid\nGroceries\nFresh\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nwaiting on Sam\n\nJob apps\n09:01\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n7\nJob apps\nkid\nGroceries\nFresh\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nwaiting on Sam\n\nJob apps\n09:01\nx\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id8>"
   ],
   "calls": [],
-  "dom": "31a0952e8969"
+  "dom": "c1c1a8322bd0"
  },
  {
   "i": 208,
@@ -2609,7 +2609,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "25e9654225bb"
+  "dom": "034afba17e5a"
  },
  {
   "i": 209,
@@ -2621,7 +2621,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "25e9654225bb"
+  "dom": "034afba17e5a"
  },
  {
   "i": 210,
@@ -2633,13 +2633,13 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "2d7b7769723c"
+  "dom": "b168989738b2"
  },
  {
   "i": 211,
   "label": "dd on a line from yesterday: let go",
   "scroll": "0",
-  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nRecipes\nJob apps\nkid\nGroceries\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nLet go, u to undo\nAX off\n2",
+  "text": "Today, Sat Oct 3\n9 threads, 2 in no thread\nLog\n7\nRecipes\nJob apps\nkid\nGroceries\nThis month\nThis week\nPlan\np\nLog\n\nbridge entry\n\n2\nBlog renamed\nJob apps\n05:40\n\nscreenshot\n\nGroceries\nRecipes\n\ncap loose note two, with a link\n\nedited\n\nedit new entry #x\n\n3\nBlog renamed\nJob apps\nNewthing\nedited\n\ncap rootless\n\nFresh\nedited\n\nrootless entry\n\nwaiting on Sam\n\nJob apps\nx\nno thread\nNORMAL\nLet go, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "e8"
@@ -2647,7 +2647,7 @@
   "calls": [
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "fe55aedc2414"
+  "dom": "371d9afe8fec"
  },
  {
   "i": 212,
@@ -2661,7 +2661,7 @@
   "calls": [
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "0ab498adc2ab"
+  "dom": "62455d2f8faf"
  },
  {
   "i": 213,
@@ -2673,7 +2673,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "299e14328005"
+  "dom": "2e16ded3153f"
  },
  {
   "i": 214,
@@ -2687,7 +2687,7 @@
   "calls": [
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":null}},{\"type\":\"commit\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"limit\":60,\"at\":\"15:00\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id8>\"}}]"
   ],
-  "dom": "93a0dce02541"
+  "dom": "2d683514fc5f"
  },
  {
   "i": 215,
@@ -2702,7 +2702,7 @@
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"groc\",\"on\":true}}]",
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "fd7b9a73615e"
+  "dom": "247ecc2019f7"
  },
  {
   "i": 216,
@@ -2717,7 +2717,7 @@
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-10-03\"}}]",
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"groc\",\"on\":false}}]"
   ],
-  "dom": "a0556c1c0aa1"
+  "dom": "23b88118f7f2"
  },
  {
   "i": 217,
@@ -2732,7 +2732,7 @@
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"<id7>\",\"on\":true}}]",
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id7>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "73cfe50e23be"
+  "dom": "d1b049ac1898"
  },
  {
   "i": 218,
@@ -2787,7 +2787,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"reci\"}}]"
   ],
-  "dom": "c47432727fcd"
+  "dom": "f5b09b28cbf8"
  },
  {
   "i": 222,
@@ -2799,7 +2799,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "21cb0c3400a3"
+  "dom": "d339449b49f7"
  },
  {
   "i": 223,
@@ -2811,7 +2811,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "08d0841252fb"
+  "dom": "102bf725a82d"
  },
  {
   "i": 224,
@@ -2823,7 +2823,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "9077b534b210"
+  "dom": "3a2e6e781632"
  },
  {
   "i": 225,
@@ -2837,7 +2837,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first three sections\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"<id5>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "13cc5c796433"
+  "dom": "e09150ecd271"
  },
  {
   "i": 226,
@@ -2850,7 +2850,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "2ff189a409b8"
+  "dom": "162c9362209b"
  },
  {
   "i": 227,
@@ -2864,7 +2864,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two sections\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "da9520b6239d"
+  "dom": "879032b13bd1"
  },
  {
   "i": 228,
@@ -2906,7 +2906,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "7e8c82d86816"
+  "dom": "be068a1cb15a"
  },
  {
   "i": 231,
@@ -2934,7 +2934,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id0>\"}}]"
   ],
-  "dom": "faa180e29a91"
+  "dom": "7d3fadfd41b2"
  },
  {
   "i": 233,
@@ -2946,7 +2946,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "0310a1846150"
+  "dom": "c249b91227e8"
  },
  {
   "i": 234,
@@ -2961,7 +2961,7 @@
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"<id0>\",\"on\":true}}]",
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id0>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "54410dfce67b"
+  "dom": "a77a469cea0c"
  },
  {
   "i": 235,
@@ -2973,7 +2973,7 @@
    "<id0>"
   ],
   "calls": [],
-  "dom": "54410dfce67b"
+  "dom": "a77a469cea0c"
  },
  {
   "i": 236,
@@ -2987,7 +2987,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"blog\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "ca95d32ad740"
+  "dom": "cc7c4424bd90"
  },
  {
   "i": 237,
@@ -2999,7 +2999,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "ca95d32ad740"
+  "dom": "cc7c4424bd90"
  },
  {
   "i": 238,
@@ -3011,7 +3011,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "ca95d32ad740"
+  "dom": "cc7c4424bd90"
  },
  {
   "i": 239,
@@ -3023,7 +3023,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "ca95d32ad740"
+  "dom": "cc7c4424bd90"
  },
  {
   "i": 240,
@@ -3035,7 +3035,7 @@
    "blog"
   ],
   "calls": [],
-  "dom": "ca95d32ad740"
+  "dom": "cc7c4424bd90"
  },
  {
   "i": 241,
@@ -3047,7 +3047,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "559cc91b3c07"
+  "dom": "9aef305bbad3"
  },
  {
   "i": 242,
@@ -3061,7 +3061,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id3>\",\"day\":\"2026-10-03\"}}]"
   ],
-  "dom": "8f8a779551a2"
+  "dom": "0fad1039a461"
  },
  {
   "i": 243,
@@ -3073,7 +3073,7 @@
    "<id10>"
   ],
   "calls": [],
-  "dom": "75ec78e580e6"
+  "dom": "7bfcda1aab4b"
  },
  {
   "i": 244,
@@ -3085,7 +3085,7 @@
    "groc"
   ],
   "calls": [],
-  "dom": "54ad31356cac"
+  "dom": "cef706da844b"
  },
  {
   "i": 245,
@@ -3115,19 +3115,19 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]",
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id2>\",\"opens\":\"2026-10-09\"}}]"
   ],
-  "dom": "b9a0ce292506"
+  "dom": "44efa353c7c2"
  },
  {
   "i": 247,
   "label": "q, ] and x on tomorrow: that day hasn't come",
   "scroll": "0",
-  "text": "Tomorrow, Sun Oct 4\nFresh\nNewthing\nRecipes\nJob apps\nThis month\nThis week\nPlan\np\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nBlog renamed\nlately\n6\n14m\nNewthing\nlately\n1\n11m\nRecipes\nlately\n2\n13m\nJob apps\nlately\n4\n13m\n2 more active lately\nx\nno thread\nNORMAL\nThat day hasn't come yet:\nc\nplans it\nAX off\n2",
+  "text": "Tomorrow, Sun Oct 4\nSuggested\n6\nFresh\nNewthing\nRecipes\nJob apps\nThis month\nThis week\nPlan\np\nSuggested\n\ncap loose note two, with a link\n\nedited\ntoday\nkid\nlately\n0\n14m\nBlog renamed\nlately\n6\n14m\nNewthing\nlately\n1\n11m\nRecipes\nlately\n2\n13m\nJob apps\nlately\n4\n13m\n2 more active lately\nx\nno thread\nNORMAL\nThat day hasn't come yet:\nc\nplans it\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id3>"
   ],
   "calls": [],
-  "dom": "2418bdcb9dc4"
+  "dom": "7617e18bf995"
  },
  {
   "i": 248,
@@ -3139,7 +3139,7 @@
    "<id10>"
   ],
   "calls": [],
-  "dom": "3367d824cc26"
+  "dom": "111747abf3d7"
  },
  {
   "i": 249,
@@ -3152,7 +3152,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "a1282aaf5e22"
+  "dom": "dd32c8738a06"
  },
  {
   "i": 250,
@@ -3165,7 +3165,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "5fbae1f37c56"
+  "dom": "c9e58032794f"
  },
  {
   "i": 251,
@@ -3178,7 +3178,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "be8a3b835b95"
+  "dom": "5ace3daf1465"
  },
  {
   "i": 252,
@@ -3192,7 +3192,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id9>\",\"text\":\"outline the first two parts\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "95b9d6a0f8c2"
+  "dom": "c9565a9b1bc6"
  },
  {
   "i": 253,
@@ -3206,7 +3206,7 @@
   "calls": [
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"limit\":45,\"aim\":\"<id9>\"}}]"
   ],
-  "dom": "95b9d6a0f8c2"
+  "dom": "c9565a9b1bc6"
  },
  {
   "i": 254,
@@ -3219,7 +3219,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "5196264a3809"
+  "dom": "bf98e3b3ee17"
  },
  {
   "i": 255,
@@ -3233,7 +3233,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"got two sections, intro still weak\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id5>\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "e3a48de9607a"
+  "dom": "1e35649b5517"
  },
  {
   "i": 256,
@@ -3247,7 +3247,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-10-03\",\"outcome\":null}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id11>\"}}]"
   ],
-  "dom": "5bbdd55efa08"
+  "dom": "6b7db24bdcb2"
  },
  {
   "i": 257,
@@ -3276,7 +3276,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id3>\"}}]"
   ],
-  "dom": "293c41712c07"
+  "dom": "226e1d9d41de"
  },
  {
   "i": 259,
@@ -3288,7 +3288,7 @@
    "<id12>"
   ],
   "calls": [],
-  "dom": "a71f67e1b399"
+  "dom": "e054d23452c1"
  },
  {
   "i": 260,
@@ -3864,7 +3864,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"<id5>\"}}]"
   ],
-  "dom": "6fdc8168d4ab"
+  "dom": "8bacc88c1360"
  },
  {
   "i": 305,
@@ -3877,7 +3877,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "66e90b8f0eb5"
+  "dom": "ec2716cab988"
  },
  {
   "i": 306,
@@ -3891,7 +3891,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "7391d0613fc1"
+  "dom": "10cb0102666a"
  },
  {
   "i": 307,
@@ -3905,7 +3905,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "fef53688c9df"
+  "dom": "abfd5af9a032"
  },
  {
   "i": 308,
@@ -3919,7 +3919,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e3\",\"text\":\"milk, oat\"}}]"
   ],
-  "dom": "02d3adb1c86a"
+  "dom": "8baac26a6248"
  },
  {
   "i": 309,
@@ -3933,7 +3933,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e3\",\"thread\":\"groc\",\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "fec1f859a3d7"
+  "dom": "8af95be675c0"
  },
  {
   "i": 310,
@@ -3947,7 +3947,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "7e26304d9dea"
+  "dom": "a7b1b871c270"
  },
  {
   "i": 311,
@@ -3961,7 +3961,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "743e03a3a0c6"
+  "dom": "2b0473e9ad91"
  },
  {
   "i": 312,
@@ -3973,7 +3973,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "c8359b134095"
+  "dom": "355413833c5c"
  },
  {
   "i": 313,
@@ -3985,7 +3985,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "48fceb554f98"
+  "dom": "63833c0793ce"
  },
  {
   "i": 314,
@@ -3997,7 +3997,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1ee6be93df80"
+  "dom": "ebbdfb5b6ecd"
  },
  {
   "i": 315,
@@ -4023,7 +4023,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "ac5020514019"
+  "dom": "6273827dcde3"
  },
  {
   "i": 317,
@@ -4049,7 +4049,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "a01878375876"
+  "dom": "2f88834bd720"
  },
  {
   "i": 319,
@@ -4063,7 +4063,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-10-03\"}}]"
   ],
-  "dom": "e8f97739b6cb"
+  "dom": "1fd4de35c862"
  },
  {
   "i": 320,
@@ -4076,7 +4076,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "d64e2cb97a96"
+  "dom": "174075289d6c"
  },
  {
   "i": 321,
@@ -4126,7 +4126,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "585faab70bcb"
+  "dom": "5b06848b4c84"
  },
  {
   "i": 325,
@@ -4139,7 +4139,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "92c67f96c583"
+  "dom": "a70ce65509ea"
  },
  {
   "i": 326,
@@ -4152,7 +4152,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "61cd92a63890"
+  "dom": "dc77b12de51e"
  },
  {
   "i": 327,
@@ -4165,7 +4165,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "621e6deca2d1"
+  "dom": "21f379336cc4"
  },
  {
   "i": 328,
@@ -4177,7 +4177,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "f5d9dd684861"
+  "dom": "4e93e1d00137"
  },
  {
   "i": 329,
@@ -4189,7 +4189,7 @@
    "<id14>"
   ],
   "calls": [],
-  "dom": "f5d9dd684861"
+  "dom": "4e93e1d00137"
  },
  {
   "i": 330,
@@ -4274,7 +4274,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "250008fb1b2a"
+  "dom": "8c4a20f5487a"
  },
  {
   "i": 336,
@@ -4288,7 +4288,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "269244af5352"
+  "dom": "804f74a89637"
  },
  {
   "i": 337,
@@ -4300,7 +4300,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "e8c342c0b616"
+  "dom": "b29d07ebdc10"
  },
  {
   "i": 338,
@@ -4314,7 +4314,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id17>\",\"text\":\"the whole point of all this\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id17>\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "ac7d581f1b3a"
+  "dom": "97d69e5dc39b"
  },
  {
   "i": 339,
@@ -4326,7 +4326,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "d988125ca0f6"
+  "dom": "eacc98d8d62c"
  },
  {
   "i": 340,
@@ -4338,7 +4338,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "ac7d581f1b3a"
+  "dom": "97d69e5dc39b"
  },
  {
   "i": 341,
@@ -4353,7 +4353,7 @@
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"reci\",\"thread\":null}}]",
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":null,\"until\":\"2026-10-10\"}}]"
   ],
-  "dom": "d70ac7c6b36c"
+  "dom": "8c0166749d68"
  },
  {
   "i": 342,
@@ -4365,7 +4365,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "8d11def5c733"
+  "dom": "ad5faf10dfce"
  },
  {
   "i": 343,
@@ -4377,7 +4377,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "81a9903c78d1"
+  "dom": "e6b69855eea7"
  },
  {
   "i": 344,
@@ -4389,7 +4389,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "45ffbab3b027"
+  "dom": "1166af36b749"
  },
  {
   "i": 345,
@@ -4401,7 +4401,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "d1bad85f19d8"
+  "dom": "b0d7ff505979"
  },
  {
   "i": 346,
@@ -4413,7 +4413,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "322b8fcbf36d"
+  "dom": "30b6c865bcb9"
  },
  {
   "i": 347,
@@ -4425,7 +4425,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "d1bad85f19d8"
+  "dom": "b0d7ff505979"
  },
  {
   "i": 348,
@@ -4489,7 +4489,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "35cdc1113e26"
+  "dom": "bb451cb02205"
  },
  {
   "i": 353,
@@ -4527,7 +4527,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "7efb96b482b4"
+  "dom": "db502a92c90f"
  },
  {
   "i": 356,
@@ -4597,7 +4597,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "cfd7b698a8fc"
+  "dom": "95f22ffcfdbc"
  },
  {
   "i": 361,
@@ -4609,7 +4609,7 @@
    "<id5>"
   ],
   "calls": [],
-  "dom": "020c2e49f13b"
+  "dom": "01a389438e21"
  },
  {
   "i": 362,
@@ -4803,7 +4803,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "8d56c80258c2"
+  "dom": "4653642444d6"
  },
  {
   "i": 377,
@@ -4813,7 +4813,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "f79288f24f4f"
+  "dom": "29ec8a3e08fe"
  },
  {
   "i": 378,
@@ -4825,7 +4825,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "74a3d20503c3"
+  "dom": "93df8f66ec16"
  },
  {
   "i": 379,
@@ -4840,7 +4840,7 @@
    "append [{\"type\":\"focus\",\"data\":{\"thread\":\"jobs\"}}]",
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"jobs\"}}]"
   ],
-  "dom": "0c06b7f2e85d"
+  "dom": "821f8d258fab"
  },
  {
   "i": 380,
@@ -4852,7 +4852,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "cfbe2a87afe6"
+  "dom": "8a4fc86ebf56"
  },
  {
   "i": 381,
@@ -4864,7 +4864,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "92864362c880"
+  "dom": "c1f69b549227"
  },
  {
   "i": 382,
@@ -4876,7 +4876,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "cfbe2a87afe6"
+  "dom": "8a4fc86ebf56"
  },
  {
   "i": 383,
@@ -4888,7 +4888,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "d94907e77436"
+  "dom": "f7983736df10"
  },
  {
   "i": 384,
@@ -4900,7 +4900,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "e46b96f11d2c"
+  "dom": "5d94b2ad2d6f"
  },
  {
   "i": 385,
@@ -4912,7 +4912,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "5d8261dd89eb"
+  "dom": "53046dcd4da3"
  },
  {
   "i": 386,
@@ -4924,7 +4924,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "1e0c2b299423"
+  "dom": "a864693e6da6"
  },
  {
   "i": 387,
@@ -4936,7 +4936,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "cdc40a87a461"
+  "dom": "248f66d1791a"
  },
  {
   "i": 388,
@@ -4948,7 +4948,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "ed07e20f9344"
+  "dom": "637e2b07b966"
  },
  {
   "i": 389,
@@ -4960,7 +4960,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "784f0c90c90d"
+  "dom": "9044bee6482e"
  },
  {
   "i": 390,
@@ -4973,7 +4973,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "ef49960a4993"
+  "dom": "8f1156b0d848"
  },
  {
   "i": 391,
@@ -4986,7 +4986,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "ba7059386175"
+  "dom": "4bd7f758b1f1"
  },
  {
   "i": 392,
@@ -4998,7 +4998,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "784f0c90c90d"
+  "dom": "9044bee6482e"
  },
  {
   "i": 393,
@@ -5139,7 +5139,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"blog\"}}]"
   ],
-  "dom": "6e816c68953a"
+  "dom": "7db49618599d"
  },
  {
   "i": 404,
@@ -5151,7 +5151,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "9010681db49f"
+  "dom": "66040eece6e5"
  },
  {
   "i": 405,
@@ -5163,19 +5163,19 @@
    "home"
   ],
   "calls": [],
-  "dom": "c0e261a0c7a5"
+  "dom": "f98b71901cf5"
  },
  {
   "i": 406,
   "label": "l on Work: Taxes again, also in Home",
-  "scroll": "253",
+  "scroll": "252",
   "text": "Threads\n21 threads, 3 in no thread\nRecent\n8\nBy area\n11\nNo thread\n3\nBlog renamed\nJob apps\nGroceries\nFresh\nPinned\ngp\n\nRecipes\n\nuntil Oct 10\n\nthe whole point of all this\n\nuntil Oct 10\nRecent\nGroceries\n13\nnow\n1 earlier,\nto go in\nBlog renamed\n10\nnow\nJob apps\n4\nnow\nkid\n1\nnow\n\nasked about the lease\n\nRecipes\n2\n14m\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\npin\n0\nnow\nNewthing\n1\n12m\nBrand new\n0\n15m\nReceipts\nHome,\nWork\n1\n25m\nCooking\n0\n22h\nLetters\n0\n22h\nReading\n0\n22h\n1 waiting for later days\nBy area\nGroceries\n13\nnow\npin\n0\nnow\nNewthing\n1\n12m\nBrand new\n0\n15m\nHome\n2\n3w\nTaxes\nalso in Work\n1\n3w\nGarden\n0\n3w\nWork\n1\n3w\nTaxes\nalso in Home\n1\n3w\nCooking\n0\n22h\nLetters\n0\n22h\nReading\n0\n22h\nChicken\nalso in Egg\n1\n3w\nEgg\nalso in Chicken\n1\n3w\n2 quiet threads\nNo thread\nTODAY\n07:20\n\ncap loose note two, with a link\n\nedited\n09:01\n\nrootless entry\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "work"
   ],
   "calls": [],
-  "dom": "f1312c0ed31e"
+  "dom": "bf0b0e931c71"
  },
  {
   "i": 407,
@@ -5187,7 +5187,7 @@
    "taxs"
   ],
   "calls": [],
-  "dom": "e0d14051b29d"
+  "dom": "751d423dd9b8"
  },
  {
   "i": 408,
@@ -5215,7 +5215,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "05a801104509"
+  "dom": "2a3d79ac519d"
  },
  {
   "i": 410,
@@ -5227,7 +5227,7 @@
    "chik"
   ],
   "calls": [],
-  "dom": "0254bf3f1700"
+  "dom": "6f9e79e10f7c"
  },
  {
   "i": 411,
@@ -5239,7 +5239,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "0227be49d928"
+  "dom": "a884bc542635"
  },
  {
   "i": 412,
@@ -5251,7 +5251,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "6fc324c89ec4"
+  "dom": "714ae79d9cc0"
  },
  {
   "i": 413,
@@ -5263,7 +5263,7 @@
    "trip"
   ],
   "calls": [],
-  "dom": "cb559338fe0f"
+  "dom": "de06df9b64bf"
  },
  {
   "i": 414,
@@ -5275,7 +5275,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "40bce184ba3c"
+  "dom": "37d751d263a5"
  },
  {
   "i": 415,
@@ -5287,7 +5287,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "6fc324c89ec4"
+  "dom": "714ae79d9cc0"
  },
  {
   "i": 416,
@@ -5299,7 +5299,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "077c16218a5b"
+  "dom": "241d1c231677"
  },
  {
   "i": 417,
@@ -5311,7 +5311,7 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "40bce184ba3c"
+  "dom": "37d751d263a5"
  },
  {
   "i": 418,
@@ -5331,7 +5331,7 @@
   "i": 419,
   "label": "q, and ten weeks later: Recent topped up to five, every area quiet",
   "scroll": "0",
-  "text": "Today, Sat Dec 12\n21 threads, 3 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n21 threads, 3 in no thread\nPins due\n7\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "<id15>"
@@ -5339,31 +5339,31 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"work\"}}]"
   ],
-  "dom": "5facb8a4635b"
+  "dom": "d506d217010d"
  },
  {
   "i": 420,
   "label": "another device: Errands, in Home, Work, Old hobby and Reading; in Recent: Home, Work +2",
   "scroll": "0",
-  "text": "Today, Sat Dec 12\n22 threads, 3 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n22 threads, 3 in no thread\nPins due\n7\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "<id15>"
   ],
   "calls": [],
-  "dom": "ab6fc64f3bdb"
+  "dom": "fe3bd0fbf820"
  },
  {
   "i": 421,
   "label": "o, a long entry that wraps (in place of Today's draft); Esc, k, then i and a mark: the mark is one shown row up, mid-line",
   "scroll": "0",
-  "text": "Today, Sat Dec 12\n22 threads, 3 in no thread\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nno thread\n#\nthread or stance\nINSERT\n3 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Today, Sat Dec 12\n22 threads, 3 in no thread\nPins due\n7\nWork\nBlog renamed\nJob apps\nGroceries\nPinned\ngp\n\nRecipes\n\ndue Oct 10\n\nthe whole point of all this\n\ndue Oct 10\nThis month\nThis week\nPlan\np\nPins due\n\nbridge entry\n\nJob apps\n2\nBlog renamed\ndue Oct 3\n\nmilk, oat\n\nGroceries\nedited\ndue Oct 10\n\nthe whole point of all this\n\noverall\ndue Oct 10\nRecipes\ndue Oct 10\n2\n10w\noverall\n\nsteady now\n\nBlog renamed\n3\nedited\ndue Oct 10\n\nkeep the reader in mind\n\nBlog renamed\ndue Oct 17\n\nproud of how this reads\n\nBlog renamed\ndue Oct 17\nSelection deleted\na long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows\nno thread\n#\nthread or stance\nINSERT\n3 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "<id15>"
   ],
   "calls": [],
-  "dom": "41db3d8eee87"
+  "dom": "a0ba255789d2"
  },
  {
   "i": 422,
@@ -5723,7 +5723,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088688640}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "293e8ef1ef20"
+  "dom": "18e099d5d218"
  },
  {
   "i": 447,
@@ -5735,7 +5735,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "445b6bce6512"
+  "dom": "8364896f909e"
  },
  {
   "i": 448,
@@ -5747,7 +5747,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "293e8ef1ef20"
+  "dom": "18e099d5d218"
  },
  {
   "i": 449,
@@ -5759,7 +5759,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "7a6e2c1562ad"
+  "dom": "0ca0e5025667"
  },
  {
   "i": 450,
@@ -5771,7 +5771,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "22396237ae97"
+  "dom": "3e1a5b906cb2"
  },
  {
   "i": 451,
@@ -5805,7 +5805,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id21>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088690740}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "8dc2b23e6fb0"
+  "dom": "de0c4f53707e"
  },
  {
   "i": 453,
@@ -5885,7 +5885,7 @@
    "inPrivate false",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088692640}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "906f0a234f26"
+  "dom": "f534292cdf5a"
  },
  {
   "i": 458,
@@ -5897,7 +5897,7 @@
    "<id19>"
   ],
   "calls": [],
-  "dom": "53366bb4ec12"
+  "dom": "454ec58ce1d9"
  },
  {
   "i": 459,
@@ -5910,7 +5910,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "6e717d73812e"
+  "dom": "624663ce40a2"
  },
  {
   "i": 460,
@@ -5923,7 +5923,7 @@
    "task"
   ],
   "calls": [],
-  "dom": "2ca3334e25c7"
+  "dom": "3e08c3458c60"
  },
  {
   "i": 461,
@@ -5970,7 +5970,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088694500}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "9012c8db0d1d"
+  "dom": "6c4f0b229c7d"
  },
  {
   "i": 464,
@@ -5982,7 +5982,7 @@
    "tasks"
   ],
   "calls": [],
-  "dom": "fcd36e73dcce"
+  "dom": "25cd45aca63b"
  },
  {
   "i": 465,
@@ -5997,7 +5997,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":4}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088695200}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "5c3bbf4b6421"
+  "dom": "c6d42d731e1f"
  },
  {
   "i": 466,
@@ -6012,7 +6012,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":null}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088695460}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "a43e1808b7c4"
+  "dom": "7a2764048a7a"
  },
  {
   "i": 467,
@@ -6027,7 +6027,7 @@
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id19>\",\"stance\":4}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088695840}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "2d57c0329059"
+  "dom": "04df7df7a4cc"
  },
  {
   "i": 468,
@@ -6039,7 +6039,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "3db862d72588"
+  "dom": "f90c9569cb2f"
  },
  {
   "i": 469,
@@ -6051,7 +6051,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "acbd51b26366"
+  "dom": "34a0c6ff94c7"
  },
  {
   "i": 470,
@@ -6063,7 +6063,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "acbd51b26366"
+  "dom": "34a0c6ff94c7"
  },
  {
   "i": 471,
@@ -6075,7 +6075,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "acbd51b26366"
+  "dom": "34a0c6ff94c7"
  },
  {
   "i": 472,
@@ -6087,7 +6087,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "acbd51b26366"
+  "dom": "34a0c6ff94c7"
  },
  {
   "i": 473,
@@ -6099,7 +6099,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "dd73ba329722"
+  "dom": "2448bd7f7842"
  },
  {
   "i": 474,
@@ -6111,7 +6111,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "ef55726341cd"
+  "dom": "1138bb009ed3"
  },
  {
   "i": 475,
@@ -6123,7 +6123,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "be1487d2578e"
+  "dom": "8134cbefb675"
  },
  {
   "i": 476,
@@ -6138,7 +6138,7 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e8\",\"text\":\"xbridge entry\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088698900}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "fa9a98de803d"
+  "dom": "33d7efb5628a"
  },
  {
   "i": 477,
@@ -6152,7 +6152,7 @@
   "calls": [
    "openWriting \"<id21>\""
   ],
-  "dom": "c61b3745e9c8"
+  "dom": "7fd01c2ed185"
  },
  {
   "i": 478,
@@ -6166,7 +6166,7 @@
   "calls": [
    "openWriting \"<id21>\""
   ],
-  "dom": "c5d7e1341ce9"
+  "dom": "4ec68dfb0118"
  },
  {
   "i": 479,
@@ -6182,7 +6182,7 @@
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088700280}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}",
    "openWriting \"<id26>\""
   ],
-  "dom": "b6c93599a3ec"
+  "dom": "ec2be663a960"
  },
  {
   "i": 480,
@@ -6194,7 +6194,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "02bb3b9ac061"
+  "dom": "702d22362c18"
  },
  {
   "i": 481,
@@ -6206,7 +6206,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "93d2babacd90"
+  "dom": "841b26051876"
  },
  {
   "i": 482,
@@ -6218,7 +6218,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "48568aa3e0f2"
+  "dom": "c007bb12eeca"
  },
  {
   "i": 483,
@@ -6230,7 +6230,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "cc4966c7f08f"
+  "dom": "84bf38b64405"
  },
  {
   "i": 484,
@@ -6242,7 +6242,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "3c311b336cbb"
+  "dom": "f9284cd48fd8"
  },
  {
   "i": 485,
@@ -6254,7 +6254,7 @@
    "<id21>"
   ],
   "calls": [],
-  "dom": "067da6dcfdc6"
+  "dom": "889cd7a4a4cd"
  },
  {
   "i": 486,
@@ -6266,7 +6266,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "4ca3f77dbd9b"
+  "dom": "819505a0c8b0"
  },
  {
   "i": 487,
@@ -6281,7 +6281,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id27>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088702960}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "11f53cf5e181"
+  "dom": "28bcd62539ee"
  },
  {
   "i": 488,
@@ -6293,7 +6293,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "ba7c091884e5"
+  "dom": "54b55e04d295"
  },
  {
   "i": 489,
@@ -6305,7 +6305,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "abad10143c05"
+  "dom": "6d45a28e0d51"
  },
  {
   "i": 490,
@@ -6317,7 +6317,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "b544aaac7f61"
+  "dom": "9f2574061baf"
  },
  {
   "i": 491,
@@ -6329,7 +6329,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "a2ed768287a6"
+  "dom": "3aa84496c194"
  },
  {
   "i": 492,
@@ -6343,7 +6343,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088705800}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "e6aabdc53090"
+  "dom": "4ef0025f54c4"
  },
  {
   "i": 493,
@@ -6355,7 +6355,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "bbabeece968e"
+  "dom": "1ae282c06aa2"
  },
  {
   "i": 494,
@@ -6367,7 +6367,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "e6aabdc53090"
+  "dom": "4ef0025f54c4"
  },
  {
   "i": 495,
@@ -6379,7 +6379,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "2aee3fc9bf2e"
+  "dom": "11a858b10a76"
  },
  {
   "i": 496,
@@ -6391,7 +6391,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "1922d675a74e"
+  "dom": "715269496e2c"
  },
  {
   "i": 497,
@@ -6405,7 +6405,7 @@
   "calls": [
    "server \"dev\""
   ],
-  "dom": "afd3cd891b6c"
+  "dom": "fa94de8c4c16"
  },
  {
   "i": 498,
@@ -6417,7 +6417,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "988bf46b227a"
+  "dom": "4e0a9326b7e0"
  },
  {
   "i": 499,
@@ -6429,7 +6429,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "ff8477b99678"
+  "dom": "69942705c77d"
  },
  {
   "i": 500,
@@ -6443,7 +6443,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088708740}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "fd08b693686b"
+  "dom": "a5c0a9e358cb"
  },
  {
   "i": 501,
@@ -6455,7 +6455,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "6299bdfabc5a"
+  "dom": "18850c66112a"
  },
  {
   "i": 502,
@@ -6467,7 +6467,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "6299bdfabc5a"
+  "dom": "18850c66112a"
  },
  {
   "i": 503,
@@ -6479,7 +6479,7 @@
    "ana"
   ],
   "calls": [],
-  "dom": "900129209bc5"
+  "dom": "a655a67847f6"
  },
  {
   "i": 504,
@@ -6494,7 +6494,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id27>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088710020}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "c479a5784959"
+  "dom": "b3f446757038"
  },
  {
   "i": 505,
@@ -6509,7 +6509,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"limit\":30,\"part\":\"afternoon\"}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088710520}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "c5b9a39d1907"
+  "dom": "ee4053d13404"
  },
  {
   "i": 506,
@@ -6524,7 +6524,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"limit\":840}}]",
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711020}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "1486384cf483"
+  "dom": "081a19670e54"
  },
  {
   "i": 507,
@@ -6538,7 +6538,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711280}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "1486384cf483"
+  "dom": "081a19670e54"
  },
  {
   "i": 508,
@@ -6552,7 +6552,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711540}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]}],\"waiting\":[]}"
   ],
-  "dom": "1486384cf483"
+  "dom": "081a19670e54"
  },
  {
   "i": 509,
@@ -6569,7 +6569,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":6,\"from\":null,\"at\":\"2026-12-12T15:18:31.921Z\",\"name\":\"run\"}}]",
    "showTask {\"current\":{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088711922}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]}],\"waiting\":[]}"
   ],
-  "dom": "676d1dffb49c"
+  "dom": "a0170b274028"
  },
  {
   "i": 510,
@@ -6586,7 +6586,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":3,\"from\":null,\"at\":\"2026-12-12T15:18:32.301Z\",\"name\":\"report\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712302}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "9c72e3fc9aef"
+  "dom": "ec184f0f1807"
  },
  {
   "i": 511,
@@ -6601,7 +6601,7 @@
    "append [{\"type\":\"leave\",\"data\":{\"task\":\"ID000283\",\"at\":\"2026-12-12T15:18:32.680Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088712680}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]}],\"waiting\":[]}"
   ],
-  "dom": "4f1339516971"
+  "dom": "41dfd6730fc4"
  },
  {
   "i": 512,
@@ -6614,7 +6614,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "a3cfc9a3b3bb"
+  "dom": "7bd82b2b05b1"
  },
  {
   "i": 513,
@@ -6626,7 +6626,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "4f1339516971"
+  "dom": "41dfd6730fc4"
  },
  {
   "i": 514,
@@ -6641,7 +6641,7 @@
    "append [{\"type\":\"estimate\",\"data\":{\"entry\":\"run\",\"day\":\"2026-12-12\",\"left\":5,\"at\":\"08:18\"}}]",
    "showTask {\"current\":{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088713880}]},\"recent\":[{\"id\":\"ID000232\",\"color\":\"#bc5806\",\"label\":\"08:17, 1m\",\"named\":false,\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}]},{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]}],\"waiting\":[]}"
   ],
-  "dom": "a28cc5b8e5bd"
+  "dom": "678b472f8e7b"
  },
  {
   "i": 515,
@@ -6658,7 +6658,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000285\",\"at\":\"2026-12-12T15:18:34.320Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]}],\"waiting\":[]}"
   ],
-  "dom": "05442466970a"
+  "dom": "550c84804e69"
  },
  {
   "i": 516,
@@ -6670,7 +6670,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "3a7d3bf6abf8"
+  "dom": "321a1e2044b2"
  },
  {
   "i": 517,
@@ -6710,7 +6710,7 @@
   "calls": [
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]"
   ],
-  "dom": "98023bdc6584"
+  "dom": "f800b5246c96"
  },
  {
   "i": 520,
@@ -6758,7 +6758,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088716480,\"to\":1797088717460}]},\"recent\":[{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]}],\"waiting\":[]}"
   ],
-  "dom": "9d02dd6b6701"
+  "dom": "8398fa6db2c9"
  },
  {
   "i": 523,
@@ -6773,7 +6773,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id28>\",\"text\":\"sketch the onboarding flow, rough\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id28>\"}},{\"type\":\"name\",\"data\":{\"task\":\"ID000295\",\"entry\":\"<id28>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id29>\",\"text\":\"sketch the onboarding flow, rough\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id29>\",\"thread\":\"<id28>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088717900}]},\"recent\":[{\"id\":\"ID000231\",\"color\":\"#2b860c\",\"label\":\"08:16, 1m\",\"named\":false,\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}]},{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]}],\"waiting\":[]}"
   ],
-  "dom": "f02d8118380b"
+  "dom": "3c4af07c2b72"
  },
  {
   "i": 524,
@@ -6790,7 +6790,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000303\",\"entry\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718222}]},\"recent\":[{\"id\":\"ID000235\",\"color\":\"#7264d7\",\"label\":\"check on l\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}]},{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088718220}]}],\"waiting\":[]}"
   ],
-  "dom": "e6887ba005b2"
+  "dom": "7547ba0a0914"
  },
  {
   "i": 525,
@@ -6881,7 +6881,7 @@
    "hobb"
   ],
   "calls": [],
-  "dom": "47ae93ddb8a6"
+  "dom": "923569dee35e"
  },
  {
   "i": 531,
@@ -6894,7 +6894,7 @@
    "hobb"
   ],
   "calls": [],
-  "dom": "983208bb2467"
+  "dom": "f7240ca077be"
  },
  {
   "i": 532,
@@ -6909,7 +6909,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"hobb\",\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721080}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721080}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}]}],\"waiting\":[]}"
   ],
-  "dom": "a563d011615f"
+  "dom": "f33dabb74545"
  },
  {
   "i": 533,
@@ -6924,7 +6924,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"hobb\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721340}]},\"recent\":[{\"id\":\"ID000283\",\"color\":\"#138282\",\"label\":\"Morning run\",\"named\":true,\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}]},{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721340}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}]}],\"waiting\":[]}"
   ],
-  "dom": "e9bed274f23f"
+  "dom": "0100984a6e31"
  },
  {
   "i": 534,
@@ -6942,7 +6942,7 @@
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088721780}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000317\",\"color\":\"#7264d7\",\"items\":[{\"id\":\"ID000306\",\"title\":\"Home\",\"detail\":\"08:18, Groceries\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}],\"named\":true},{\"id\":\"ID000303\",\"title\":\"Recipes\",\"detail\":\"08:18\",\"color\":\"#017fa1\",\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}],\"named\":true},{\"id\":\"ID000295\",\"title\":\"sketch the onboarding flow, rough\",\"detail\":\"08:18, Groceries\",\"color\":\"#9d6a0e\",\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}],\"named\":true},{\"id\":\"ID000285\",\"title\":\"Write the report\",\"detail\":\"08:18\",\"color\":\"#7d7609\",\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}],\"named\":true},{\"id\":\"ID000283\",\"title\":\"Morning run\",\"detail\":\"08:18\",\"color\":\"#138282\",\"spans\":[{\"from\":1797088711921,\"to\":1797088712680}],\"named\":true},{\"id\":\"ID000235\",\"title\":\"check on l\",\"detail\":\"08:18, Home\",\"color\":\"#7264d7\",\"spans\":[{\"from\":1797088686900,\"to\":1797088711921}],\"named\":true},{\"id\":\"ID000231\",\"title\":\"08:16, 1m\",\"detail\":\"Home\",\"color\":\"#2b860c\",\"spans\":[{\"from\":1797088686120,\"to\":1797088686380}],\"named\":false},{\"id\":\"ID000232\",\"title\":\"08:17, 1m\",\"detail\":\"Home\",\"color\":\"#bc5806\",\"spans\":[{\"from\":1797088625540,\"to\":1797088686120}],\"named\":false},{\"id\":\"groc\",\"title\":\"Groceries\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"blog\",\"title\":\"Blog renamed\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"jobs\",\"title\":\"Job apps\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id25>\",\"title\":\"first note again\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id23>\",\"title\":\"make tea\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"work\",\"title\":\"Work\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"read\",\"title\":\"Reading\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"hobb\",\"title\":\"Old hobby\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"errd\",\"title\":\"Errands\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"rcpt\",\"title\":\"Receipts\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id18>\",\"title\":\"pin\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id3>\",\"title\":\"kid\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id0>\",\"title\":\"Newthing\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id4>\",\"title\":\"Brand new\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"<id2>\",\"title\":\"Sub one\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"cook\",\"title\":\"Cooking\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"letr\",\"title\":\"Letters\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"eggs\",\"title\":\"Egg\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"chik\",\"title\":\"Chicken\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"taxs\",\"title\":\"Taxes\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"gard\",\"title\":\"Garden\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true},{\"id\":\"trip\",\"title\":\"Old trip\",\"detail\":\"\",\"color\":\"#8a8a8a\",\"spans\":[],\"named\":true}]}"
   ],
-  "dom": "9a436bd0a975"
+  "dom": "6877f9015e13"
  },
  {
   "i": 535,
@@ -6957,7 +6957,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id30>\",\"text\":\"a loose thought\"}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088722940}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "b7037761c5f3"
+  "dom": "48569390ad43"
  },
  {
   "i": 536,
@@ -6972,7 +6972,7 @@
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088725800}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088718220,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}",
    "openBox {\"kind\":\"name\",\"task\":\"ID000235\",\"color\":\"#7264d7\",\"items\":[]}"
   ],
-  "dom": "e2f152d81df5"
+  "dom": "54fcb6f43fce"
  },
  {
   "i": 537,
@@ -6987,7 +6987,7 @@
    "append [{\"type\":\"name\",\"data\":{\"task\":\"ID000235\",\"entry\":\"reci\"}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088726160}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "3ff9326d8b9a"
+  "dom": "1cc78cb961cb"
  },
  {
   "i": 538,
@@ -7001,7 +7001,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088726480}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "33254fde7129"
+  "dom": "706d0514c2e5"
  },
  {
   "i": 539,
@@ -7014,7 +7014,7 @@
    "paper"
   ],
   "calls": [],
-  "dom": "a0118fd0cc89"
+  "dom": "37c245c5e3fa"
  },
  {
   "i": 540,
@@ -7029,7 +7029,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"ana\",\"blogpost\",\"paper\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088727360}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "9151d8413cda"
+  "dom": "de50d0ae5167"
  },
  {
   "i": 541,
@@ -7044,7 +7044,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"paper\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088727860}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "858ebc9efd78"
+  "dom": "880b2553fbb2"
  },
  {
   "i": 542,
@@ -7059,7 +7059,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"paper\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088728360}]},\"recent\":[{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088714320}]},{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]}],\"waiting\":[]}"
   ],
-  "dom": "f16a33f0a2ac"
+  "dom": "adc9048b9dc5"
  },
  {
   "i": 543,
@@ -7078,7 +7078,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":11,\"from\":null,\"at\":\"2026-12-12T15:18:48.801Z\",\"name\":\"blogpost\"}},{\"type\":\"task\",\"data\":{\"color\":11,\"from\":null,\"at\":\"2026-12-12T15:18:48.801Z\",\"name\":\"paper\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088728801,\"to\":1797088728802}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "a1ba8447bb84"
+  "dom": "e1532f8d3641"
  },
  {
   "i": 544,
@@ -7095,7 +7095,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"paper\",\"ana\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088729120}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "20310a2091dd"
+  "dom": "215db554a988"
  },
  {
   "i": 545,
@@ -7112,7 +7112,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000329\",\"at\":\"2026-12-12T15:18:49.560Z\",\"alongside\":true}},{\"type\":\"back\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:18:49.560Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088729560}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "8c82e953d601"
+  "dom": "7ff0052f4ea5"
  },
  {
   "i": 546,
@@ -7129,7 +7129,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"paper\",\"ana\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"limit\":60}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088729880}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "20310a2091dd"
+  "dom": "215db554a988"
  },
  {
   "i": 547,
@@ -7144,7 +7144,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"ana\",\"day\":\"2026-12-12\",\"limit\":45,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"ana\",\"paper\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088730620}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "3d74ec130c41"
+  "dom": "cc395f958801"
  },
  {
   "i": 548,
@@ -7159,7 +7159,7 @@
    "append [{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"run\",\"blogpost\",\"paper\",\"ana\"]}},{\"type\":\"commit\",\"data\":{\"entry\":\"ana\",\"day\":\"2026-12-12\",\"limit\":45,\"at\":\"12:30\"}}]",
    "showTask {\"current\":{\"id\":\"ID000317\",\"color\":\"#7264d7\",\"label\":\"08:18\",\"named\":false,\"spans\":[{\"from\":1797088721780,\"to\":1797088730880}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "15af0d057db9"
+  "dom": "c3570a48b4dc"
  },
  {
   "i": 549,
@@ -7174,7 +7174,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000329\",\"at\":\"2026-12-12T15:18:51.500Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088731500}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "220a24852c38"
+  "dom": "0b32b55c8d82"
  },
  {
   "i": 550,
@@ -7209,7 +7209,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id32>\",\"text\":\"make partner breakfast\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id32>\",\"day\":\"2026-12-12\",\"limit\":20,\"at\":\"08:00\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088732800}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "a6757444a381"
+  "dom": "ac2e24207ff2"
  },
  {
   "i": 552,
@@ -7224,7 +7224,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id32>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088733060}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "2c9fb8f99692"
+  "dom": "18a0a7c06ec9"
  },
  {
   "i": 553,
@@ -7239,7 +7239,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id33>\",\"text\":\"Notes\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id33>\",\"day\":\"2026-12-12\",\"limit\":30,\"with\":\"blogpost\"}},{\"type\":\"arrange\",\"data\":{\"day\":\"2026-12-12\",\"order\":[\"report\",\"blogpost\",\"<id33>\",\"run\",\"paper\",\"ana\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088733440}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "cc613a3c0197"
+  "dom": "253b7fdaacbd"
  },
  {
   "i": 554,
@@ -7251,7 +7251,7 @@
    "ana"
   ],
   "calls": [],
-  "dom": "3f4db3ff5f0c"
+  "dom": "334902913466"
  },
  {
   "i": 555,
@@ -7266,7 +7266,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id34>\",\"text\":\"email Sam about the framing\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088734020}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "74befce31efa"
+  "dom": "80583bff2053"
  },
  {
   "i": 556,
@@ -7281,7 +7281,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"rough out the intro 30m\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id35>\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088734340}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "acaaeec0aad0"
+  "dom": "648f4b2f2b2a"
  },
  {
   "i": 557,
@@ -7293,7 +7293,7 @@
    "<id35>"
   ],
   "calls": [],
-  "dom": "2dcd3fbaae7a"
+  "dom": "d054ffd6154c"
  },
  {
   "i": 558,
@@ -7308,7 +7308,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id35>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088734860}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088721780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "acd9c4d2b9f0"
+  "dom": "bf712746b1d4"
  },
  {
   "i": 559,
@@ -7353,7 +7353,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"home\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088736000}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "e77804b08c67"
+  "dom": "b6c5d350c14b"
  },
  {
   "i": 562,
@@ -7365,7 +7365,7 @@
    "<id36>"
   ],
   "calls": [],
-  "dom": "394fcfc32afb"
+  "dom": "b60393cda410"
  },
  {
   "i": 563,
@@ -7380,7 +7380,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id37>\",\"text\":\"book the dentist\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id37>\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088736640}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "020200978f32"
+  "dom": "73f872fac920"
  },
  {
   "i": 564,
@@ -7395,7 +7395,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id38>\",\"text\":\"blog posts 8h\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id39>\",\"text\":\"December 2026\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id39>\",\"span\":\"month\",\"of\":\"2026-12\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id38>\",\"thread\":\"<id39>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088737200}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "186169091f6a"
+  "dom": "dd60cde2c523"
  },
  {
   "i": 565,
@@ -7410,7 +7410,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id40>\",\"text\":\"Recipes\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088737520}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "58e1ffec5958"
+  "dom": "bd952c3a896c"
  },
  {
   "i": 566,
@@ -7422,7 +7422,7 @@
    "<id40>"
   ],
   "calls": [],
-  "dom": "58e1ffec5958"
+  "dom": "bd952c3a896c"
  },
  {
   "i": 567,
@@ -7434,7 +7434,7 @@
    "<id40>"
   ],
   "calls": [],
-  "dom": "4b5194578037"
+  "dom": "d85d14f56965"
  },
  {
   "i": 568,
@@ -7449,7 +7449,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Week of December 6, 2026\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id41>\",\"span\":\"week\",\"of\":\"2026-12-06\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id41>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088738360}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "ddf86434fa0b"
+  "dom": "e4a1da3da49b"
  },
  {
   "i": 569,
@@ -7464,7 +7464,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id41>\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id40>\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088738680}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "6a6c908273c9"
+  "dom": "b18d6249348c"
  },
  {
   "i": 570,
@@ -7479,7 +7479,7 @@
    "append [{\"type\":\"uncommit\",\"data\":{\"entry\":\"<id40>\",\"day\":\"2026-12-12\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088739000}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "4ca263588bb2"
+  "dom": "ad0ef241664f"
  },
  {
   "i": 571,
@@ -7494,7 +7494,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088739320}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "837e352f600e"
+  "dom": "1bd09bd2a20a"
  },
  {
   "i": 572,
@@ -7509,7 +7509,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088739580}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "d04802c8d8ce"
+  "dom": "18e846cde22e"
  },
  {
   "i": 573,
@@ -7524,7 +7524,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id38>\",\"thread\":\"<id39>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id38>\",\"thread\":\"<id41>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id39>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"<id41>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088740140}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "26225f7c02b3"
+  "dom": "e76b1b6b4631"
  },
  {
   "i": 574,
@@ -7536,7 +7536,7 @@
    "<id34>"
   ],
   "calls": [],
-  "dom": "7d5e7d5ec5f4"
+  "dom": "b8f707bd03dd"
  },
  {
   "i": 575,
@@ -7561,7 +7561,7 @@
    "append [{\"type\":\"buffer\",\"data\":{\"thread\":null,\"span\":\"month\",\"of\":\"2026-12\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id39>\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id38>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088741140}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "d57e8e9e955c"
+  "dom": "a45e98202631"
  },
  {
   "i": 576,
@@ -7576,7 +7576,7 @@
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"<id34>\",\"words\":\"lighter once it's sent\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088742420}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "de27928a0cd8"
+  "dom": "77ced6b58d92"
  },
  {
   "i": 577,
@@ -7588,7 +7588,7 @@
    "<id34>"
   ],
   "calls": [],
-  "dom": "ef38ae523f84"
+  "dom": "ddd002e8b1d3"
  },
  {
   "i": 578,
@@ -7601,7 +7601,7 @@
    "<id34>"
   ],
   "calls": [],
-  "dom": "e9c318dab3ed"
+  "dom": "ba1be9c8427e"
  },
  {
   "i": 579,
@@ -7616,7 +7616,7 @@
    "append [{\"type\":\"report\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"words\":\"lighter, and quick\",\"matched\":\"yes\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088743260}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "200fe5c147ef"
+  "dom": "378f4459cc93"
  },
  {
   "i": 580,
@@ -7631,7 +7631,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"outcome\":null}},{\"type\":\"report\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"words\":\"\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088743520}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "9f6f0fc7156a"
+  "dom": "b9b9b418ea3e"
  },
  {
   "i": 581,
@@ -7646,7 +7646,7 @@
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"<id34>\",\"words\":\"\"}}]",
    "showTask {\"current\":{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088743900}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088736000}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[]}],\"waiting\":[]}"
   ],
-  "dom": "f4f6a7278922"
+  "dom": "d09a3ff97a78"
  },
  {
   "i": 582,
@@ -7710,7 +7710,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:19:06.080Z\",\"alongside\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746080}]},\"recent\":[{\"id\":\"ID000295\",\"color\":\"#9d6a0e\",\"label\":\"sketch the onboarding flow, rough\",\"named\":true,\"spans\":[{\"from\":1797088716480,\"to\":1797088721660}]},{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]}],\"waiting\":[]}"
   ],
-  "dom": "4957f2f714c2"
+  "dom": "3c201a1d887b"
  },
  {
   "i": 586,
@@ -7727,7 +7727,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"paper\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}},{\"type\":\"leave\",\"data\":{\"task\":\"ID000330\",\"at\":\"2026-12-12T15:19:06.640Z\"}}]",
    "showTask {\"current\":null,\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "c3971d074496"
+  "dom": "6a9163c91513"
  },
  {
   "i": 587,
@@ -7744,7 +7744,7 @@
    "append [{\"type\":\"task\",\"data\":{\"color\":0,\"from\":null,\"at\":\"2026-12-12T15:19:08.101Z\",\"name\":\"<id42>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088748102}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "2b9eecb5bfc6"
+  "dom": "14878b6b4a45"
  },
  {
   "i": 588,
@@ -7778,7 +7778,7 @@
    "append [{\"type\":\"unfocus\",\"data\":{\"thread\":\"groc\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088748920}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "d85c46a628ee"
+  "dom": "acfe67587b77"
  },
  {
   "i": 590,
@@ -7793,7 +7793,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"groc\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088749480}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "b967fcd6a64d"
+  "dom": "e118b0695123"
  },
  {
   "i": 591,
@@ -7808,7 +7808,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id44>\",\"text\":\"call the bank\"}},{\"type\":\"commit\",\"data\":{\"entry\":\"<id44>\",\"day\":\"2026-12-12\",\"limit\":10}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088749860}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "d949cd8df6b7"
+  "dom": "5222dabe6915"
  },
  {
   "i": 592,
@@ -7822,7 +7822,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088750300}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "c56148268cd6"
+  "dom": "6e5a3227ed6e"
  },
  {
   "i": 593,
@@ -7834,7 +7834,7 @@
    "canvas:assignment-assignment-08"
   ],
   "calls": [],
-  "dom": "a03d9d12f33c"
+  "dom": "ef39546614d6"
  },
  {
   "i": 594,
@@ -7848,7 +7848,7 @@
   "calls": [
    "openExternal \"https://canvas.test/courses/452/assignments/cv1\""
   ],
-  "dom": "a03d9d12f33c"
+  "dom": "ef39546614d6"
  },
  {
   "i": 595,
@@ -7864,7 +7864,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id45>\",\"text\":\"CS 401: Database Systems\"}},{\"type\":\"open\",\"data\":{\"entry\":\"<id45>\"}},{\"type\":\"take\",\"data\":{\"item\":\"course-452\",\"entry\":\"<id45>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id46>\",\"text\":\"Assignment 08\\n\\n[On Canvas](https://canvas.test/courses/452/assignments/cv1)\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id46>\",\"thread\":\"<id45>\"}},{\"type\":\"take\",\"data\":{\"item\":\"assignment-assignment-08\",\"entry\":\"<id46>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088751200}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "8dea2d14cc84"
+  "dom": "95524fcebbee"
  },
  {
   "i": 596,
@@ -7879,7 +7879,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id46>\",\"day\":\"2026-12-12\",\"limit\":45}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088751520}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "9097f703af32"
+  "dom": "abe79b69bd39"
  },
  {
   "i": 597,
@@ -7896,7 +7896,7 @@
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id47>\",\"opens\":\"2026-12-14\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088752020}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "bc0171145deb"
+  "dom": "83a3b1d877d2"
  },
  {
   "i": 598,
@@ -7910,7 +7910,7 @@
   "calls": [
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088752280}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "bc0171145deb"
+  "dom": "83a3b1d877d2"
  },
  {
   "i": 599,
@@ -7929,7 +7929,7 @@
    "append [{\"type\":\"commit\",\"data\":{\"entry\":\"<id49>\",\"day\":\"2026-12-12\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"<id49>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088752900}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "d9ea0fb0f4dc"
+  "dom": "7c52f1856644"
  },
  {
   "i": 600,
@@ -7944,7 +7944,7 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":true}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088753280}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "d982007808b5"
+  "dom": "ad09fd4ce878"
  },
  {
   "i": 601,
@@ -7959,7 +7959,7 @@
    "append [{\"type\":\"mute\",\"data\":{\"course\":\"522\",\"on\":false}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088753540}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "802fba8921e2"
+  "dom": "b6559abe4097"
  },
  {
   "i": 602,
@@ -7971,7 +7971,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "8e79c24dc746"
+  "dom": "93c599edf002"
  },
  {
   "i": 603,
@@ -7986,7 +7986,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":null}},{\"type\":\"back\",\"data\":{\"task\":\"ID000285\",\"at\":\"2026-12-12T15:19:14.300Z\"}}]",
    "showTask {\"current\":{\"id\":\"ID000285\",\"color\":\"#7d7609\",\"label\":\"Write the report\",\"named\":true,\"spans\":[{\"from\":1797088712301,\"to\":1797088754300}]},\"recent\":[{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]},{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088754300}]}],\"waiting\":[]}"
   ],
-  "dom": "345a9e386985"
+  "dom": "441f69ea9994"
  },
  {
   "i": 604,
@@ -8001,7 +8001,7 @@
    "append [{\"type\":\"back\",\"data\":{\"task\":\"ID000428\",\"at\":\"2026-12-12T15:19:14.300Z\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088754560}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "018acc055cf9"
+  "dom": "7927ad151ba1"
  },
  {
   "i": 605,
@@ -8028,7 +8028,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "c3f7139a288b"
+  "dom": "99a9bdf889bc"
  },
  {
   "i": 607,
@@ -8041,7 +8041,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "4fc85723f490"
+  "dom": "54c38a943c8d"
  },
  {
   "i": 608,
@@ -8056,7 +8056,7 @@
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"reci\",\"day\":\"2026-12-14\",\"lead\":1}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088756320}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "dbe9f159e49f"
+  "dom": "d78939c06723"
  },
  {
   "i": 609,
@@ -8071,7 +8071,7 @@
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"reci\",\"day\":\"2026-12-14\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088756580}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "d6de0f0b3659"
+  "dom": "c6be0ecb7724"
  },
  {
   "i": 610,
@@ -8086,7 +8086,7 @@
    "append [{\"type\":\"decline\",\"data\":{\"entry\":\"reci\",\"day\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088757020}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "b55d149cedd2"
+  "dom": "085bcde03d37"
  },
  {
   "i": 611,
@@ -8103,7 +8103,7 @@
    "append [{\"type\":\"due\",\"data\":{\"entry\":\"reci\",\"day\":null}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088757580}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "cd41eb1cce63"
+  "dom": "2a1a708bf375"
  },
  {
   "i": 612,
@@ -8141,7 +8141,7 @@
    "<id49>"
   ],
   "calls": [],
-  "dom": "9da1edf35134"
+  "dom": "3f0d022c9510"
  },
  {
   "i": 615,
@@ -8598,7 +8598,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "c5c6300148e2"
+  "dom": "f1b87213ed7b"
  },
  {
   "i": 649,
@@ -8610,7 +8610,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "dbf4c4f7b9ab"
+  "dom": "ab57a9edecec"
  },
  {
   "i": 650,
@@ -8625,7 +8625,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id54>\",\"text\":\"Week of December 6, 2026\\n\\nblog first, the course when stuck\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id54>\",\"span\":\"week\",\"of\":\"2026-12-06\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088771740}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "dc7cc1d7faef"
+  "dom": "af376cfa1340"
  },
  {
   "i": 651,
@@ -8642,7 +8642,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id56>\",\"text\":\"call mom\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"<id54>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088772240}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "ac43475b87b7"
+  "dom": "74ce7648f4fe"
  },
  {
   "i": 652,
@@ -8657,7 +8657,7 @@
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id54>\",\"order\":[\"<id56>\",\"<id55>\"]}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088772680}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "484448984c00"
+  "dom": "d92cafee8653"
  },
  {
   "i": 653,
@@ -8672,7 +8672,7 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id54>\",\"text\":\"Week of December 6, 2026\\n\\nblog first, the course when stuck. Gym twice\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088773120}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "e2aae9abb046"
+  "dom": "52a4162f5700"
  },
  {
   "i": 654,
@@ -8695,7 +8695,7 @@
    "append [{\"type\":\"buffer\",\"data\":{\"thread\":null,\"span\":\"week\",\"of\":\"2026-12-06\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id54>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088773620}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "8658b2825b4c"
+  "dom": "32fffd487dd1"
  },
  {
   "i": 655,
@@ -8710,7 +8710,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id57>\",\"text\":\"Saturday, December 12, 2026\\n\\nslow morning\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id57>\",\"span\":\"day\",\"of\":\"2026-12-12\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088774300}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "874327619d2f"
+  "dom": "76dceaa17a8d"
  },
  {
   "i": 656,
@@ -8725,7 +8725,7 @@
    "append [{\"type\":\"buffer\",\"data\":{\"thread\":null,\"span\":\"day\",\"of\":\"2026-12-12\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id57>\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088774560}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "3749943e5c1e"
+  "dom": "1e1507f6277c"
  },
  {
   "i": 657,
@@ -8737,7 +8737,7 @@
    "<id34>"
   ],
   "calls": [],
-  "dom": "8cd0a1259fd5"
+  "dom": "137387afa1f0"
  },
  {
   "i": 658,
@@ -8754,7 +8754,7 @@
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id34>\",\"day\":\"2026-12-12\",\"outcome\":\"done\"}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088775260}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "4f77eb3bfeae"
+  "dom": "48f0252a1ea8"
  },
  {
   "i": 659,
@@ -8771,6 +8771,6 @@
    "append [{\"type\":\"todo\",\"data\":{\"entry\":\"<id34>\",\"on\":false}}]",
    "showTask {\"current\":{\"id\":\"ID000428\",\"color\":\"#cb4644\",\"label\":\"write the intro and fix the\",\"named\":true,\"spans\":[{\"from\":1797088748101,\"to\":1797088775580}]},\"recent\":[{\"id\":\"ID000303\",\"color\":\"#017fa1\",\"label\":\"Recipes\",\"named\":true,\"spans\":[{\"from\":1797088686900,\"to\":1797088718980}]},{\"id\":\"ID000306\",\"color\":\"#bc5806\",\"label\":\"Home\",\"named\":true,\"spans\":[{\"from\":1797088560660,\"to\":1797088745480}]},{\"id\":\"ID000329\",\"color\":\"#be4992\",\"label\":\"Blog post\",\"named\":true,\"spans\":[{\"from\":1797088731500,\"to\":1797088745780}]},{\"id\":\"ID000330\",\"color\":\"#be4992\",\"label\":\"Read the paper\",\"named\":true,\"spans\":[{\"from\":1797088746080,\"to\":1797088746640}]}],\"waiting\":[]}"
   ],
-  "dom": "1e3c08dbb2db"
+  "dom": "52cb9d4bed1d"
  }
 ]
