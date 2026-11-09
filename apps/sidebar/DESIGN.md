@@ -708,7 +708,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Two places, the day and the threads,** as tabs in iOS's glass tab bar, where the thumb is, with
   the + (capture) set apart at its end, where iOS sets search apart; undo is a glass button at the
   top of each (held, redo). The day is today's lines, a plain list, over the drawer of what's for
-  today; its name, how many are done ("2 of 5 done") and its menu sit at the top. The threads
+  today; its name, how many of its to-dos are done ("2 of 5 done") and its menu sit at the top.
+  The threads
   are this sidebar's inbox and threads view for a thumb
   (`Sorting/ThreadsScreen.swift`): what's waiting on you first (`wait`: a watched page changed;
   the tab's badge counts them), then Unsorted (the same list as Today's
@@ -748,12 +749,21 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   has them.
 - **Lines, not blocks** (2026-11-05, `DayList.swift`): the timeline went, as it "doesn't work as
   implemented", and with it times, lengths, parts of the day, stacks, splitting and Later, and
-  timing (start and stop, what's left, the Live Activity, the record of what happened). A line's
-  circle ticks it done where it is (again, not done); held and dragged, it moves; swiped, it's
-  taken off into the drawer; its More has the rest (predict, or how it went for a challenge; done,
-  saying what happened; open its thread; take off today). Typing on the add line, it goes to the
-  top, so what's offered under it clears the keyboard. The phone writes no task facts (start,
+  timing (start and stop, what's left, the Live Activity, the record of what happened). A line is
+  plain until it's made a to-do (`todo`, `Log/Todos.swift`, as `todos.ts`): only a to-do, or a
+  line already marked that day, has a circle that ticks it done where it is (again, not done) and
+  counts in the header's done. Held and dragged, a line moves; swiped, it's taken off into the
+  drawer; its More has the rest (predict, or how it went for a challenge; done, saying what
+  happened; make it a to-do, or plain; open its thread; take off today). Typing on the add line, it
+  goes to the top, so what's offered under it clears the keyboard. The phone writes no task facts (start,
   stop, back, leave) and reads them only for names.
+- **Buffers** (`Log/Buffers.swift`, as `buffers.ts` and `threadorder.ts`): the day's, the week's
+  and the month's buffer threads are in no list of threads on the phone (Recent, By area, the
+  pickers, search, where a thing's filed), as here. The week's aims are the week buffer's queue, in
+  its order (`Log/WeekFacts.swift`): set in the week's sheet (from the day's menu, or the line
+  under the day) or from the Sunday ping, each a new entry in its own words, the buffer made with
+  the first; kept from last week, or taken off. The day's notes and the month aren't on the phone
+  yet.
 - **A thread, opened** (`Sorting/ThreadScreen.swift`), from Recent, a thread it's in or inside it,
   or a line's More on the day (Open): where it's filed;
   its notes (what it says after its name); what's waiting in it; how it stands today ("On today",
