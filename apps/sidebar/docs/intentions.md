@@ -141,10 +141,11 @@ user, 2026-11-05):
   notification and its screen: the user, 2026-11-04);
 - lengths by default (a line can still say one).
 
-The phone's timeline can stay for days with fixed times, as an option. Tasks, switching, breaks
-and habits are untouched; on the phone, breaks and app unlocks keep working in the list as on
-the timeline (the app lock follows them). Without lengths by default, the phone's list is its
-default view.
+The phone's time blocking went too (the user, 2026-11-05; phone build 187): its Day is a plain
+list, ticked, reordered, swiped off or borrowed into, with no timing, Live Activity or breaks. An
+app is unlocked from a sheet that writes nothing to the log. The phone commits a line only when it
+isn't chosen for the day already, and never writes times, lengths, parts or tasks, so what the Mac
+said about a line stands. Tasks, switching and habits are untouched.
 
 ## Open
 

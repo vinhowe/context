@@ -361,7 +361,7 @@ The original brief asked for:
   running stops it, and `c` on a row worked on opens `:left` (`lib/runkeys.ts`); what's running
   shows in a strip under the header wherever you are, until when each would end and a bar
   filling toward it (`RunningStrip.svelte`), as the phone's Live Activity shows it. A list, not a drawn calendar: the strip is text,
-  and the phone has the timeline to drag on. `J` and `K` move a row (`arrange`), clearing a time it
+  as the phone's Day is a plain list. `J` and `K` move a row (`arrange`), clearing a time it
   had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
   stays a record.
 - **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
