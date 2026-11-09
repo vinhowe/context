@@ -11,9 +11,11 @@ export type RootMark =
   | { key: string; empty: Section }
   /** Too much planned before a time (dayplan.ts), in amber. */
   | { key: string; over: string }
-  /** At the end of the month's and the week's aims, and of the Plan, on today and later days: a
-   *  line to write in (PlanAdd.svelte). */
+  /** Among the month's, the week's or the Plan's rows, where o, O or p opened it: a new line being
+   *  written (NewLine.svelte, newline.ts). */
   | { key: string; add: Span }
+  /** Under This week's heading on Sunday evening while it has nothing on it: it asks. */
+  | { key: string; ask: "week" }
   /** Under the heading of the month, the week and the Plan: its buffer's notes, if any
    *  (BufferNotes.svelte). */
   | { key: string; notes: Span }

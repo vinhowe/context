@@ -12,7 +12,7 @@ import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
 import { withHappened } from "./happened";
-import { withNotes, type RootLayout, type RootMark } from "./rootlayout";
+import { withNotes, type RootLayout } from "./rootlayout";
 
 export interface DayInTime {
   day: string;
@@ -121,33 +121,17 @@ function beforeOf(t: DayInTime): Map<Id, string> {
   return out;
 }
 
-/** A section's add line, at its end (in place of saying it's empty), unless it's folded: the
- *  month's and the week's aims, and the Plan. */
-function addAt(rows: Line[], layout: RootLayout, section: "month" | "week" | "plan"): RootLayout {
-  const last = rows.findLastIndex((r) => r.section === section);
-  if (last < 0 || rows.some((r) => r.section === section && "heading" in r && r.folded)) return layout;
-  const mark: RootMark = { key: `add:${section}`, add: section === "plan" ? "day" : section };
-  const notEmpty = (m: RootMark): boolean => !("empty" in m && m.empty === section);
-  const before = new Map([...layout.before].map(([i, ms]) => [i, ms.filter(notEmpty)]));
-  const after = layout.after.filter(notEmpty);
-  if (last + 1 >= rows.length) return { before, after: [mark, ...after] };
-  before.set(last + 1, [mark, ...(before.get(last + 1) ?? [])]);
-  return { before, after };
-}
-
 /** The Plan's marks added to Today's (rootlayout.ts): before a row, too much planned before its
- *  time; at the end of the month's and the week's buffers and of the Plan, their add lines, and
- *  under their headings, their notes. (No headings for the parts of the day, nor a line
+ *  time; under the headings of the month's and the week's buffers and of the Plan, their notes. (No headings for the parts of the day, nor a line
  *  for now: the user's Today, B.) */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
   if (!t) return withNotes(layout, rows);
   const over = beforeOf(t);
-  const added = addAt(rows, addAt(rows, addAt(rows, layout, "month"), "week"), "plan");
-  const before = new Map(added.before);
+  const before = new Map(layout.before);
   rows.forEach((r, i) => {
     if (!isRow(r) || r.depth !== 0 || r.section !== "plan") return;
     const too = over.get(r.entry.id);
     if (too) before.set(i, [...(before.get(i) ?? []), { key: `over:${r.entry.id}`, over: too }]);
   });
-  return withNotes(withHappened({ ...added, before }, rows, t), rows);
+  return withNotes(withHappened({ ...layout, before }, rows, t), rows);
 }

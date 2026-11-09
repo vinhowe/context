@@ -1,6 +1,7 @@
 // Last, the day's, the week's and the month's buffers (buffers.ts in shared): notes under each
 // heading, free text, written with b and made by the first thing kept; the week's rows in your
-// order with J and K; a day's line plain until C makes it a to-do (todos.ts); one undo each.
+// order with J and K; a day's line plain until C makes it a to-do (todos.ts); new lines where o and O
+// open them, as vim does (NewLine.svelte); one undo each.
 import { k, row, S, t } from "./script.ts";
 
 S("Esc, q, gg, j: This week's heading", k("Escape", "q", "g", "g", "j"));
@@ -24,3 +25,14 @@ S("u: the day's notes gone", k("u"));
 S("x on a plain line of the day: not a to-do, saying so", row("email Sam about the framing"), k("x"));
 S("C: a to-do, its circle shows; x: done", k("C", "x"));
 S("u u: plain again, as it was", k("u", "u"));
+S("O on a line of the day: a line of vim above it, in insert mode", row("email Sam about the framing"), k("O"));
+S("words, ⌃w: the last word gone, as in vim", t("phone the bank tomorrow"), k("Control+w"));
+S("↵: on the plan above that line, and the next line under the new row", k("Enter"));
+S("Esc Esc on the empty line: the keyboard back", k("Escape", "Escape"));
+S(
+  "o on This week's heading: a line first in the week; words, Esc Esc: on the week",
+  k("g", "g", "j", "o"),
+  t("gym twice"),
+  k("Escape", "Escape"),
+);
+S("u u: both gone", k("u", "u"));

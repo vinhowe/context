@@ -110,7 +110,7 @@ export const AREAS = {
     "plan.left": ":left (c on a row worked on): what's left of it",
     "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
     "plan.add":
-      "p, or the Plan's add line: lines onto the day, one after another (in a thread, the entry box on today)",
+      "p, or o or O on the Plan: lines onto the day, one after another, where the line was (in a thread, the entry box on today)",
     "challenge.predict":
       ":predict calmer, more present: how it'll feel, said before trying it (a challenge); :predict alone: none",
     "challenge.answer": "X on a challenge: how it went, then y p n, whether as predicted",

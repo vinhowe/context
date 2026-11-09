@@ -96,7 +96,11 @@ S("u: the pin and the edit go together", k("u"));
 // ---- Pinning overall: no thread, above any one pursuit
 S("q to Today; P on a thread row: pin 1w", k("q"), row("Recipes"), k("P"));
 S("↵: Recipes pinned overall", k("Enter"));
-S("#pin at Today offers pinning overall", k("o", "Meta+a"), t("the whole point of all this #pin"));
+S(
+  "#pin at Today offers pinning overall (G: o on a Plan row is a Plan line)",
+  k("G", "o", "Meta+a"),
+  t("the whole point of all this #pin"),
+);
 S("↵ then ⌘↵: a loose entry, pinned overall", k("Enter"), k("Meta+Enter"), k("Escape", "Escape"));
 S("g': the Overall group, after Due", k("g", "'"));
 S("↵ on the loose one: Today, with it selected", row("the whole point of all this"), k("Enter"));

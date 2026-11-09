@@ -1,8 +1,7 @@
 // :today Breakfast 30m: onto the day's plan in one go, the day on screen at Today (in a thread,
 // today). Named as something planned lately or a thread is (plannable.ts),
 // it's that; otherwise something new instead of writing it (o) and then planning it (c): an entry
-// in no thread, or written in a thread, filed there. The Plan's add line (p, PlanAdd.svelte)
-// reads each line the same way. With how long, a time or a part of the
+// in no thread, or written in a thread, filed there. With how long, a time or a part of the
 // day if said, and `with <row>` after them to plan it alongside one of the day's rows (W10). One
 // undo. The words: $shared/todayline.
 import { onDayDrafts } from "$shared/challenge";
@@ -16,10 +15,9 @@ import { dayInTime, inTime } from "./dayplan";
 import { perform } from "./history";
 import { plannable } from "./plannable";
 import { commitWords, planOf } from "./plantext";
-import { moveTo, outline, selectEntry } from "./selection.svelte";
+import { selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { compose } from "./compose.svelte";
-import { flash, focusComposer, ui } from "./ui.svelte";
+import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { keyDay, leadNamed } from "./withkeys";
 
@@ -64,25 +62,6 @@ function madeIn(entry: Id, text: string): Draft[] {
     { type: "create", data: { entry, text } },
     ...(thread ? [{ type: "file" as const, data: { entry, thread } }] : []),
   ];
-}
-
-/** p: at Today, the Plan's add line takes the keyboard (PlanAdd.svelte), or on This week or This
- *  month (its heading or an aim), its own; in a thread, the entry box, saying on today (#today), so what's written is
- *  filed there and on the day. */
-export function startAdd(): void {
-  if (!view.current) {
-    // (Today's rows are drawn as they come into view: the section's end is selected first, so its
-    // add line is drawn to take the keyboard.)
-    // (On This week or This month, its heading too: an empty one has no aim to be on.)
-    const on = outline.rows[outline.selIndex]?.section;
-    const section = on === "week" || on === "month" ? on : "plan";
-    const end = outline.rows.findLastIndex((x) => x.section === section);
-    if (end >= 0) moveTo(end);
-    ui.adding = section === "plan" ? "day" : section;
-    return;
-  }
-  compose.today = true;
-  focusComposer();
 }
 
 /** :today <words> [length, time, part] [with <row>]; the add line's lines too. */

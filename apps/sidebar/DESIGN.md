@@ -266,7 +266,7 @@ The original brief asked for:
   asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
   day's log as a timeline: what was written, the stretches of attention (what else got time among
   them), and what of the plan was done, where it happened (`happened.ts`).
-  What's on the day is written onto it (the Plan's add line), not chosen from a list: the choosing
+  What's on the day is written onto it (a new line, `o` `O` `p`), not chosen from a list: the choosing
   line and C's finder went with the morning ritual, never used (the user, 2026-11-05); a name
   written there is what's called that first (`plannable.ts`: what needs a start, what's due soon,
   what's up today, what's been planned lately, what's unsorted, then the threads). A day gone by
@@ -319,14 +319,18 @@ The original brief asked for:
   itself (`commit`): only its notes are in its thread. A buffer is in no list of threads (not the
   threads view, the finders, nor a row's other threads): it's reached from Today, by its day. The
   phone reads and files a week's aims in its buffer too (`intend`, its aims until then, is in the
-  log and read by nothing). Each list's add line (a click, or `p` on its heading
-  or a row) takes free text, the words as written, a new entry on that list: nothing read out of
+  log and read by nothing). A new line opens among a list's rows as vim opens one
+  (`NewLine.svelte`, `lib/linekeys.ts`; the user, 2026-11-09, of the add lines that were there
+  before: "the whole ui sucks"): `o` under the selected row, `O` above it, on the heading first,
+  `p` at the list's end; it's one line of vim, ↵ puts it there and opens the next under it, and
+  where it was is where the new row goes (the day's `arrange`, or the buffer's `order`). It takes
+  free text, the words as written, a new entry on that list: nothing read out of
   them (`lib/spanlines.ts`; `:today` still reads names and lengths). `wd` `ww` `wm` move the
   selected row, or a run chosen by `V`, to the day, the week or the month: off where it was, on
   where it goes, one undo (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go
   there; on any other row (a thread's entry) it's only put on, and stays in its thread too. `dd`
   takes a row off its list; `x` on the week's or month's says it isn't something to tick. A
-  week's row says how many of the lines filed under it that week are done. On Sunday evening, while the week has nothing on it, its add line asks (`weekAsks`:
+  week's row says how many of the lines filed under it that week are done. On Sunday evening, while the week has nothing on it, a line under its heading asks (`weekAsks`:
   the phone pings, never this).
 - **A day's line is plain until it's made a to-do** (`src/shared/todos.ts`; the user, 2026-11-08:
   "make it so that today isn't by default x-able … some of them can be made tickable. But by
@@ -342,9 +346,8 @@ The original brief asked for:
   never written, and ignored they're gone the day after. `c` on one borrows it (on today, keeping
   nothing from its own day); `x` puts it on today, done; `dd` lets it go (a `decline` today), as
   does `dd` on a line on today's plan that would otherwise be offered back. A challenge there is
-  answered (`X`) for yesterday. The Plan ends in its add line
-  (`PlanAdd.svelte`; `p` or a click): a line and ↵ is on the day, and the line stays for the
-  next, each read as `:today` reads it; in a thread, `p` is the entry box saying on today.
+  answered (`X`) for yesterday. In a thread, `p` is the entry box
+  saying on today.
 - **Each entry shows in one place at most** in Today (By area aside: it's the whole structure),
   and each suggestion says why it's there. Things waiting for later days leave Recent,
   with a line saying how many.

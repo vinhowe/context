@@ -23,7 +23,7 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
-import { startAdd } from "./todaykeys";
+import { openLine, startAdd } from "./linekeys";
 import { moveToSpan } from "./spankeys";
 import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
@@ -32,7 +32,7 @@ import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, t
 import { runSelected } from "./runkeys";
 import { startLead } from "./duekeys";
 import { toggleOpen } from "./openkeys";
-import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
+import { closeOverlay, escape, flash, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
   alternate,
@@ -70,8 +70,8 @@ const BINDINGS: Bindings = {
   a: on("edit.in-place", () => editRow("end")),
   A: on("edit.in-place", () => editRow("end")),
   e: on("edit.normal-mode", () => editRow(false, "start")),
-  o: on("write.new", focusComposer),
-  O: on("write.new", focusComposer),
+  o: on("write.new", () => openLine(false)),
+  O: on("write.new", () => openLine(true)),
   b: on("edit.notes", editNotes),
   l: on("fold.open", openFold),
   "<Right>": on("fold.open", openFold),

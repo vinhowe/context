@@ -4,7 +4,7 @@
 // file names ignore case, so ./outline.svelte would find the component.)
 import { withHeadings } from "./headings";
 import { folds, foldedTop } from "./sections.svelte";
-import { withPlanMarks } from "./dayplan";
+import { todayMarks } from "./todaymarks";
 import { MORE_STEP, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
@@ -89,7 +89,7 @@ class Outline {
   /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
    *  headings). */
   rootLayout = $derived(
-    withPlanMarks(
+    todayMarks(
       buildRootLayout(
         this.logged ? [] : this.rows,
         this.logged || view.pins ? {} : view.top.waiting,

@@ -221,12 +221,8 @@ S(
 );
 S("u: gone again, one undo", k("u"));
 S(":today Notes 30m with blog post: on the plan, alongside Blog post", cmd("today Notes 30m with blog post"));
-S("p: the Plan's add line takes the keyboard", k("p"));
-S(
-  "a line typed and ↵: on the plan, the add line still there for the next",
-  t("email Sam about the framing"),
-  k("Enter"),
-);
+S("p: a new line at the Plan's end takes the keyboard", k("p"));
+S("a line typed and ↵: on the plan, a new line under it for the next", t("email Sam about the framing"), k("Enter"));
 S("another line, 30m: on the plan too, as written", t("rough out the intro 30m"), k("Enter"));
 S("↵ on an empty line: the keyboard back to the outline", k("Enter"));
 S("u: the last line gone, one undo", k("u"));
@@ -236,7 +232,7 @@ S("Esc, q: on the Plan", k("Escape", "q"));
 S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
 S("↵ then ⌘↵: sent, and on today's plan", k("Enter", "Meta+Enter"));
 S(
-  "Esc, gg, p on This month: its add line; blog posts 8h ↵: on this month, as written",
+  "Esc, gg, p on This month: a new line there; blog posts 8h ↵: on this month, as written",
   k("Escape", "g", "g", "p"),
   t("blog posts 8h"),
   k("Enter"),
