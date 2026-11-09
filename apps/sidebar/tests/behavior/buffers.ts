@@ -36,3 +36,12 @@ S(
   k("Escape", "Escape"),
 );
 S("u u: both gone", k("u", "u"));
+S(
+  "o on This week's heading, two lines with ⇧↵ between, ↵: one row, its list on a line of its own",
+  k("Escape", "g", "g", "j", "o"),
+  t("working on:"),
+  k("Shift+Enter"),
+  t("- results for Q2"),
+  k("Enter", "Escape", "Escape"),
+);
+S("u: gone", k("u"));

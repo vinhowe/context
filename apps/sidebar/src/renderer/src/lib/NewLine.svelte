@@ -24,7 +24,8 @@
 
   /** What o, O or p opened it for (a line under the next row is another). */
   let mine = ui.adding;
-  const words = (): string => (view?.state.doc.toString() ?? "").replace(/\s+/g, " ").trim();
+  /** As written, lines and all (⇧↵, or o in normal mode, makes another): only the ends trimmed. */
+  const words = (): string => (view?.state.doc.toString() ?? "").replace(/[ \t]+$/gm, "").trim();
 
   /** Clicked away from, with nothing written: closed. */
   function blurred(): void {
