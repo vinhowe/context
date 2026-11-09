@@ -2122,5 +2122,237 @@
         ]
       }
     }
+  },
+  {
+    "name": "Buffers: the day's, week's and month's threads are in neither, though what's in them is filed there too",
+    "today": "2026-10-10",
+    "now": "2026-10-10T18:00:00.000Z",
+    "facts": [
+      {
+        "id": "f0152",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog",
+          "text": "Blog"
+        }
+      },
+      {
+        "id": "f0153",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog note",
+          "text": "Blog note"
+        }
+      },
+      {
+        "id": "f0154",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-09T18:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog note",
+          "thread": "Blog"
+        }
+      },
+      {
+        "id": "f0155",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Week",
+          "text": "Week"
+        }
+      },
+      {
+        "id": "f0156",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "Week",
+          "span": "week",
+          "of": "2026-10-04"
+        }
+      },
+      {
+        "id": "f0157",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Week line",
+          "text": "Week line"
+        }
+      },
+      {
+        "id": "f0158",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Week line",
+          "thread": "Week"
+        }
+      },
+      {
+        "id": "f0159",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Month",
+          "text": "Month"
+        }
+      },
+      {
+        "id": "f0160",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "Month",
+          "span": "month",
+          "of": "2026-10"
+        }
+      },
+      {
+        "id": "f0161",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Month line",
+          "text": "Month line"
+        }
+      },
+      {
+        "id": "f0162",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Month line",
+          "thread": "Month"
+        }
+      },
+      {
+        "id": "f0163",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Day",
+          "text": "Day"
+        }
+      },
+      {
+        "id": "f0164",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "Day",
+          "span": "day",
+          "of": "2026-10-10"
+        }
+      },
+      {
+        "id": "f0165",
+        "type": "create",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Day line",
+          "text": "Day line"
+        }
+      },
+      {
+        "id": "f0166",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T13:12:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Day line",
+          "thread": "Day"
+        }
+      },
+      {
+        "id": "f0167",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T15:36:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog note",
+          "thread": "Week"
+        }
+      },
+      {
+        "id": "f0168",
+        "type": "file",
+        "v": 1,
+        "at": "2026-10-10T15:36:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "Blog",
+          "thread": "Month"
+        }
+      }
+    ],
+    "out": {
+      "activity": {
+        "Blog": "2026-10-09T18:00:00.000Z"
+      },
+      "held": {
+        "Blog": "2026-10-10T18:00:00.000Z"
+      },
+      "recent": [
+        "Blog"
+      ],
+      "under": {},
+      "areas": [
+        "Blog"
+      ],
+      "quiet": [],
+      "areasOf": {},
+      "inside": {}
+    }
   }
 ]

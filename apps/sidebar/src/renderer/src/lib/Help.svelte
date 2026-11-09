@@ -102,7 +102,7 @@
         [["i", "a"], "edit in place (start / end)"],
         [["e"], "edit in normal mode"],
         [["o"], "write a new entry"],
-        [["b"], "edit thread notes"],
+        [["b"], "edit thread notes (at Today: the day's, week's or month's)"],
         [["s"], "capture into this thread"],
         [["f"], "also file into…"],
         [["m"], "move to another thread"],

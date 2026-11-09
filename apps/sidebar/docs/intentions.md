@@ -76,14 +76,16 @@ and rethink, not to add a system.
   ("blog") that becomes lines at the laptop. Tomorrow's lines can be written the evening before.
   Dictation: a mic on the add line, and a capture can say "on today". Sunday is the same list at
   the week's scale.
-- **The day, the week and the month, as lists** (the user, 2026-11-08: "I need, basically,
+- **The day, the week and the month, as buffers** (the user, 2026-11-08: "I need, basically,
   buffers … a week buffer and a month buffer and a day buffer. These shouldn't have anything by
   default. It should be super easy to move things between them … basically free text. I don't
   want to impose any constraint on these really. We can figure out how to build on this as I
-  analyze my usage patterns"). Three lists at the top of Today, *This month*, *This week* and the
-  Plan, each empty until something's put on it. A line is free text: the words as written, a new
-  entry in no thread, nothing read out of it. A row moves between them with one key (`wd` `ww`
-  `wm`): off where it was, on where it goes. How they're used decides what's built on them next.
+  analyze my usage patterns"; then "both … a free text part and a queue"). Three at the top of
+  Today, *This month*, *This week* and the Plan. Each is a thread for its period, made the first
+  time anything's written in it: its notes are the free text, what's filed in it the queue, in
+  your order. The day's queue is the Plan. A line is free text: the words as written, nothing read
+  out of it. A row moves between them with one key (`wd` `ww` `wm`): off where it was, on where it
+  goes. How they're used decides what's built on them next.
 - **Nothing to fight drift.** Sufficient intention is the tool (the user): lines quick to write,
   each showing what it's for, the week's aims in view without nagging.
 
@@ -93,11 +95,18 @@ and rethink, not to add a system.
   is `uncommit`.
 - A week aim: **new** `intend {entry, week, minutes?, off?}`, `week` the date of its Sunday (as a
   weekly habit's day is), `minutes` as `commit` and `estimate` say lengths. The latest per entry
-  and week stands. A month's line: the same `intend` with `month` ("2026-11") in place of `week`
-  (2026-11-08; the phone drops an intend with no week, so it shows nothing there yet).
+  and week stands. (The phone's; from 2026-11-08 the Mac files a week's lines in its buffer and
+  shows these beside them, until the phone files there too.)
+- A buffer (2026-11-08): **new** `buffer {thread, span, of}`, that thread is the day's
+  ("2026-11-08"), the week's (its Sunday) or the month's ("2026-11") buffer, written with its
+  thread's `create` the first time anything's written in it; the latest per span and `of` stands,
+  null: none. Its notes are the thread's; its queue what's `file`d in it, in its `order`; the
+  day's queue is its `commit`s (`shared/buffers.ts`). Named the same on every device: "Sunday,
+  November 8, 2026", "Week of November 8, 2026", "November 2026". In no list of threads.
 - Moving a line between the day, the week and the month: one batch, off where it was (`uncommit`,
-  or `intend` with `off`; on a line offered from yesterday, `decline`) and on where it goes
-  (`commit`, or `intend`) (`shared/spans.ts`).
+  or `unfile` from the buffer, or `intend` with `off` for a phone's aim; on a line offered from
+  yesterday, `decline`) and on where it goes (`commit`, or `file` into the buffer, made if need be)
+  (`shared/spans.ts`). A thread's entry is only put on, and stays in its thread.
 - What it's for: filing, as now (no new fact).
 - A prediction: **new** `predict {entry, words}`, the latest standing; empty: none.
 - An answer: `report {entry, day, words, matched?: "yes" | "partly" | "no"}` (`matched` is new and
@@ -166,4 +175,5 @@ said about a line stands. Tasks, switching and habits are untouched.
 5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
 
 Built: 1 to 3 (2026-11-05), and of 5 the choosing line, C's finder and the settling. The month,
-free-text add lines and moving between the three (2026-11-08).
+free-text add lines and moving between the three (2026-11-08), then the three as buffers, with
+notes and an orderable queue (the same day).

@@ -9,7 +9,8 @@ import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
 import { fromYesterday, type FromYesterday } from "$shared/yesterday";
 import { dayOf, planFor, suggestions, waitingUntil, type DayItem, type Suggestion, isBreak } from "$shared/plan";
-import { monthOf, weekOf, type Aim } from "$shared/weeks";
+import { weekOf } from "$shared/weeks";
+import { queueOf } from "$shared/buffers";
 import { alsoOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
@@ -31,16 +32,22 @@ export type DayKind = "past" | "today" | "future";
 export const kindOf = (day: string, today: string): DayKind =>
   day < today ? "past" : day > today ? "future" : "today";
 
+/** On the week or the month: in its buffer, or an aim the phone said (with a rough length). */
+interface Queued {
+  entry: Id;
+  minutes?: number;
+}
+
 /** A suggestion: put off until that day (or before), or among the threads active lately. */
 type Suggested = Suggestion | { entry: Id; lately: true };
 
 /** The day's lists. What yesterday left open (yesterday.ts) only on today, folded apart from the
  *  Plan; Also not on later days; Suggested not on days gone by; pins that are due, only today. */
 export interface DayParts {
-  /** The month's aims (weeks.ts, spans.ts), the day's month. */
-  month: Aim[];
-  /** The week's aims (weeks.ts), the day's week. */
-  week: Aim[];
+  /** What's in the month's buffer (buffers.ts), the day's month, in its order. */
+  month: Queued[];
+  /** What's in the week's buffer, then the aims the phone said for it (weeks.ts). */
+  week: Queued[];
   /** Today: what yesterday left open, offered to borrow, finish or let go (never on the Plan). */
   yesterday: FromYesterday[];
   /** What's still to do (a later or earlier day: all of it). */
@@ -89,9 +96,8 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
     kind === "today" ? { yesterday: fromYesterday(m, day), due: pinsDue(m, day) } : NONE_ASKING;
   const { plan: all, time } = planIn(m, day, kind, now);
   const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
-  const aimsOf = (span: string) => m.weeks.aimsOf(span).filter((a) => !!m.get(a.entry) && !m.get(a.entry)?.deleted);
-  const month = aimsOf(monthOf(day));
-  const week = aimsOf(weekOf(day));
+  const month = queueOf(m, "month", day).map((e) => ({ entry: e.id }));
+  const week = weekOn(m, day);
   // (An aim shows in its month or week and, if it's on the day too, there: not again below.)
   const taken = new Set([...yesterday, ...all, ...week, ...month].map((i) => i.entry));
   const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
@@ -122,6 +128,16 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
 function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "plan" | "done"> {
   const isDone = (i: DayItem): boolean => !!time && i.outcome === "done";
   return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
+}
+
+/** The week's buffer, then the aims the phone said for it, each once. */
+function weekOn(m: Model, day: string): Queued[] {
+  const queued = queueOf(m, "week", day).map((e): Queued => ({ entry: e.id }));
+  const aims = m.weeks.aimsOf(weekOf(day)).filter((a) => !!m.get(a.entry) && !m.get(a.entry)?.deleted);
+  return once(
+    [...queued, ...aims.map((a) => ({ entry: a.entry, ...(a.minutes ? { minutes: a.minutes } : {}) }))],
+    new Set(),
+  );
 }
 
 const NONE_ASKING: { yesterday: FromYesterday[]; due: Pin[] } = { yesterday: [], due: [] };
@@ -166,7 +182,7 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
   ];
 }
 
-/** Everything written that day (not threads, nor the names of tasks, nor breaks), from every
+/** Everything written that day (not threads or buffers, nor the names of tasks, nor breaks), from every
  *  thread and none,
  *  in the order it was written: the day's log. */
 function logOf(m: Model, day: string): Entry[] {
@@ -175,6 +191,7 @@ function logOf(m: Model, day: string): Entry[] {
       (e) =>
         !e.deleted &&
         !isThread(e) &&
+        !m.buffers.has(e.id) &&
         !m.tasks.isName(e.id) &&
         !isBreak(m, e.id) &&
         dayOf(Date.parse(e.createdAt)) === day,

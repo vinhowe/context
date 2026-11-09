@@ -28,6 +28,7 @@ import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { Weeks, WEEK_APPLY } from "./weeks";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
+import { Buffers, BUFFER_APPLY } from "./buffers";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -105,6 +106,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...REPORT_APPLY,
   ...WEEK_APPLY,
   ...ORDER_APPLY,
+  ...BUFFER_APPLY,
 };
 
 export class Model {
@@ -148,6 +150,8 @@ export class Model {
   readonly weeks = new Weeks();
   /** Threads put in your order (threadorder.ts). */
   readonly orders = new ThreadOrders();
+  /** The day's, the week's and the month's buffers (buffers.ts). */
+  readonly buffers = new Buffers();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
@@ -219,14 +223,15 @@ export class Model {
     );
   }
 
-  /** Every thread: the focus stack first, then the rest by recent activity. */
+  /** Every thread: the focus stack first, then the rest by recent activity. Not the day's, week's
+   *  and month's buffers (buffers.ts): they're reached from Today. */
   threads(): readonly Entry[] {
     return this.keep("threads", () => {
       const seen = new Set(this.mru);
       const rest = this.live()
         .filter((e) => isThread(e) && !seen.has(e.id))
         .sort((a, b) => cmpDesc(a.activeAt, b.activeAt));
-      return [...this.stack(), ...rest];
+      return [...this.stack(), ...rest].filter((e) => !this.buffers.has(e.id));
     });
   }
 

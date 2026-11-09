@@ -12,7 +12,7 @@ import type { Id, Model } from "$shared/model";
 import type { Detail } from "./plantext";
 import { isRow, type Line } from "./lines";
 import { withHappened } from "./happened";
-import type { RootLayout, RootMark } from "./rootlayout";
+import { withNotes, type RootLayout, type RootMark } from "./rootlayout";
 
 export interface DayInTime {
   day: string;
@@ -136,10 +136,11 @@ function addAt(rows: Line[], layout: RootLayout, section: "month" | "week" | "pl
 }
 
 /** The Plan's marks added to Today's (rootlayout.ts): before a row, too much planned before its
- *  time; at the end of the month's and the week's aims and of the Plan, their add lines. (No headings for the parts of the day, nor a line
+ *  time; at the end of the month's and the week's buffers and of the Plan, their add lines, and
+ *  under their headings, their notes. (No headings for the parts of the day, nor a line
  *  for now: the user's Today, B.) */
 export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | undefined): RootLayout {
-  if (!t) return layout;
+  if (!t) return withNotes(layout, rows);
   const over = beforeOf(t);
   const added = addAt(rows, addAt(rows, addAt(rows, layout, "month"), "week"), "plan");
   const before = new Map(added.before);
@@ -148,5 +149,5 @@ export function withPlanMarks(layout: RootLayout, rows: Line[], t: DayInTime | u
     const too = over.get(r.entry.id);
     if (too) before.set(i, [...(before.get(i) ?? []), { key: `over:${r.entry.id}`, over: too }]);
   });
-  return withHappened({ ...added, before }, rows, t);
+  return withNotes(withHappened({ ...added, before }, rows, t), rows);
 }

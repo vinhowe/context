@@ -250,12 +250,16 @@ export interface EventData {
   /** Ask about it at `at` (an ISO time); null: not any more. Per entry, the latest stands; the
    *  device that said it is the one that asks. A report says null with it. */
   remind: { entry: Id; at: string | null };
-  /** On the week or the month (docs/intentions.md): an aim, in your words, for the week starting
-   *  that Sunday (`week`, its date) or for a month (`month`, "YYYY-MM"; one or the other), with a
-   *  rough length if said; `off`: not on it any more. Per entry and span, the latest stands.
-   *  Never carried: each week's and month's are said again. (Months came 2026-11-08: the phone
-   *  drops an intend with no week.) */
-  intend: { entry: Id; week?: string; month?: string; minutes?: number; off?: boolean };
+  /** On the week (docs/intentions.md): an aim, in your words, for the week starting that Sunday
+   *  (`week`, its date), with a rough length if said; `off`: not on it any more. Per entry and week,
+   *  the latest stands. Never carried: each week's are said again. (The phone's; the Mac files a
+   *  week's lines in its buffer instead, and shows these beside them.) */
+  intend: { entry: Id; week: string; minutes?: number; off?: boolean };
+  /** That thread is the buffer for a day ("2026-11-08"), a week (its Sunday's date) or a month
+   *  ("2026-11") (buffers.ts; the user, 2026-11-08: "I need, basically, buffers"): its notes are
+   *  free text, what's filed in it the queue. Written with its thread, the first time anything's
+   *  written in it. Per span and `of`, the latest stands; null: none. */
+  buffer: { thread: Id | null; span: "day" | "week" | "month"; of: string };
 
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 

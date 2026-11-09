@@ -21,8 +21,9 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
 - **Focus is the person's**, not the device's: a focus from any device moves you, and focus
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
-- **Today** is the top view: this month's and this week's lines, then today's plan: three lists,
-  empty until you put something on them, and `wd` `ww` `wm` move a row between them (a week's row
+- **Today** is the top view: this month's and this week's lines, then today's plan: three
+  buffers, empty until you put something on them, each with free-text notes under its heading
+  (`b`), and `wd` `ww` `wm` move a row between them (a week's row
   says how many of the lines under it that week are done), then yesterday's lines not done offered after it under
   *From yesterday* (folded; ignored, they're gone tomorrow), what's still to do (`2 of 4 done` in the
   header), what's due and asking under *Time to start*, what's done of the plan under *Done*, folded until it's opened, pins due, then the day's log as a timeline: what was written,
@@ -149,7 +150,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `wd` `ww` `wm` | move the selected row (or a run chosen by `V`) to the day, the week or the month of the day on screen (in a thread: today's): off the list it was on, onto that one, one undo. On a line from yesterday, moving it lets it go there; on any other row it's only put on. `x` on a week's or month's row says it isn't something to tick |
 | `L` | how long before it's due you'd start the selected row (or the thread you're in): opens `:lead 3d` on what it is now; `5d` ↵. A date of your own stays yours; Canvas's stays Canvas's, so when it moves the start moves too (docs/due.md) |
 | `+` | keep a thread out of planning (the selected thread, or the one you're in): it says "not for planning" with a dashed circle; `+` again puts it back. For what you write in but don't pursue. |
-| `J` `K` | in a thread, move the selected entry down or up: the thread is in your order from then on (a `your order` chip in the header; no days or sittings among its rows), what's written next still comes at the end, and `:bytime` puts it back as written. At Today, move the selected row of the day's plan down or up, as it shows (in time): the day's order (`arrange`), as the phone's list moves a row. Rows planned alongside (`:with`) move as one with the first; on another of them, it moves out, on its own again. A time it had goes, and so does a part of the day it couldn't keep there (the flash says so; `u` puts it back). |
+| `J` `K` | in a thread, move the selected entry down or up: the thread is in your order from then on (a `your order` chip in the header; no days or sittings among its rows), what's written next still comes at the end, and `:bytime` puts it back as written. At Today, on *This week* or *This month*, move the row down or up in its buffer; on the day's plan, as it shows (in time): the day's order (`arrange`), as the phone's list moves a row. Rows planned alongside (`:with`) move as one with the first; on another of them, it moves out, on its own again. A time it had goes, and so does a part of the day it couldn't keep there (the flash says so; `u` puts it back). |
 | `x` | in a thread, on an entry: crossed off (a list's item got, a read read), struck through and gathered under "N closed" at the top of the thread, which opens like a fold; `x` again: not any more. Elsewhere: done that day / not done (on a line from yesterday: on today, done). Not on the plan (Also, Recent, By area): put on it, done; that logs what you did. |
 | `X` | on a challenge: its answer line, how it went, ↵, then `y` `p` `n` (as predicted?) or ↵, the day's answer and the line done. Otherwise done, saying what happened: opens `:done ` for the row; the words are written into the thread as an entry, so they're that day's "wrote" line |
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
@@ -167,7 +168,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes; on a task's line in the log, the box to name it (an unnamed one, or another thread for a named one) |
 | `e` | edit in normal mode |
 | `o` | write a new entry (each thread keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
-| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end |
+| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, on *This month*, *This week* or the Plan (its heading or a row): their notes, under the heading, free text; the first thing kept makes that buffer |
 | `s` | capture into this thread |
 | `f` | also file into another thread |
 | `dd` | remove from the thread it's shown under |

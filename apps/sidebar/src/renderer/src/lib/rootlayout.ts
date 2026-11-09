@@ -14,6 +14,9 @@ export type RootMark =
   /** At the end of the month's and the week's aims, and of the Plan, on today and later days: a
    *  line to write in (PlanAdd.svelte). */
   | { key: string; add: Span }
+  /** Under the heading of the month, the week and the Plan: its buffer's notes, if any
+   *  (BufferNotes.svelte). */
+  | { key: string; notes: Span }
   /** In the log, where it happened (happened.ts): a row of the plan done, or time for an app over. */
   | { key: string; happened: Happened };
 
@@ -61,4 +64,21 @@ export function buildRootLayout(
     ];
   }
   return { before, after: pending };
+}
+
+/** The sections that are buffers (buffers.ts in shared), and whose. */
+export const SPAN_OF: Partial<Record<Section, Span>> = { month: "month", week: "week", plan: "day" };
+
+/** Under each heading of the month, the week and the Plan, unless it's folded: its notes, first. */
+export function withNotes(layout: RootLayout, rows: Line[]): RootLayout {
+  const before = new Map(layout.before);
+  let after = layout.after;
+  rows.forEach((r, i) => {
+    const span = "heading" in r && !r.folded ? SPAN_OF[r.heading] : undefined;
+    if (!span) return;
+    const mark: RootMark = { key: `notes:${span}`, notes: span };
+    if (i + 1 >= rows.length) after = [mark, ...after];
+    else before.set(i + 1, [mark, ...(before.get(i + 1) ?? [])]);
+  });
+  return { before, after };
 }

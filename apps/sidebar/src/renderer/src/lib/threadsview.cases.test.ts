@@ -159,6 +159,25 @@ function scenarios(): Omit<Case, "out">[] {
         file("Lb", "La", ago(4)),
       ],
     },
+    {
+      name: "Buffers: the day's, week's and month's threads are in neither, though what's in them is filed there too",
+      ...at,
+      facts: [
+        ...thread("Blog", 1),
+        ...[
+          ["Week", "week", "2026-10-04"],
+          ["Month", "month", "2026-10"],
+          ["Day", "day", TODAY],
+        ].flatMap(([id = "", span, of]) => [
+          create(id, ago(0.2)),
+          fact("buffer", ago(0.2), { thread: id, span, of }),
+          create(`${id} line`, ago(0.2)),
+          file(`${id} line`, id, ago(0.2)),
+        ]),
+        file("Blog note", "Week", ago(0.1)),
+        file("Blog", "Month", ago(0.1)),
+      ],
+    },
   ];
 }
 

@@ -308,21 +308,27 @@ The original brief asked for:
   focus tracking first pays off without any new habit.
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
   off until a day, with the reason written into it as an entry.
-- **The day, the week and the month** (`src/shared/spans.ts`, `weeks.ts`, docs/intentions.md; the
-  user, 2026-11-08: "buffers … These shouldn't have anything by default. It should be super easy
-  to move things between them"). Three lists at the top of today and later days: *This month*,
-  *This week*, then the Plan. An entry is on the day by `commit`, on the week or month by `intend
-  {entry, week | month, minutes?, off?}` (`week` its Sunday's date, `month` "2026-11"; the phone
-  drops an intend with no week). The latest per entry and span stands; nothing carries into the
-  next. Each list's add line (a click, or `p` on its heading or a row) takes free text, the words
-  as written, a new entry in no thread: nothing read out of them (`lib/spanlines.ts`; `:today`
-  still reads names and lengths). `wd` `ww` `wm` move the selected row, or a run chosen by `V`, to
-  the day, the week or the month: off where it was, on where it goes, one undo
-  (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go there; on any other row it's
-  only put on. `dd` takes a row off its list; `x` on the week's or month's says it isn't
-  something to tick. A week's row says its length, if one was said, and how many of the lines
-  filed under it that week are done. On Sunday evening, while the week has none, its add line
-  asks (`weekAsks`: the phone pings, never this).
+- **The day, the week and the month, each a buffer** (`src/shared/buffers.ts`, `spans.ts`,
+  docs/intentions.md; the user, 2026-11-08: "buffers … These shouldn't have anything by default.
+  It should be super easy to move things between them … basically free text"). Three lists at the
+  top of today and later days: *This month*, *This week*, then the Plan. Each is a buffer: a thread
+  for its period, made (`buffer {thread, span, of}`, with its thread's `create`) the first time
+  anything's written in it, so none exists by default and each period keeps its own. Its notes are
+  free text, shown under its heading and written there with `b` (`lib/buffernotes.ts`); what's
+  filed in it is its queue, in your order (`J` `K`, as in a thread). The day's queue is the Plan
+  itself (`commit`): only its notes are in its thread. A buffer is in no list of threads (not the
+  threads view, the finders, nor a row's other threads): it's reached from Today, by its day. A
+  week's aims the phone says (`intend {entry, week, minutes?, off?}`) show beside the week's
+  buffer until the phone files them there too. Each list's add line (a click, or `p` on its heading
+  or a row) takes free text, the words as written, a new entry on that list: nothing read out of
+  them (`lib/spanlines.ts`; `:today` still reads names and lengths). `wd` `ww` `wm` move the
+  selected row, or a run chosen by `V`, to the day, the week or the month: off where it was, on
+  where it goes, one undo (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go
+  there; on any other row (a thread's entry) it's only put on, and stays in its thread too. `dd`
+  takes a row off its list; `x` on the week's or month's says it isn't something to tick. A
+  week's row says its length, if one was said, and how many of the lines filed under it that week
+  are done. On Sunday evening, while the week has nothing on it, its add line asks (`weekAsks`:
+  the phone pings, never this).
 - **Nothing carries over; yesterday is offered** (`src/shared/yesterday.ts`, docs/intentions.md;
   held to `yesterday.cases.json`, which the phone reads too). A line is what its day is about, so
   it ends with its day (the user, 2026-11-05: "they shouldn't pile over"). Yesterday's lines still

@@ -22,7 +22,7 @@ import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { offSpan } from "./spanlines";
-import { moveInThread } from "./orderkeys";
+import { moveInBuffer, moveInThread, queueOf } from "./orderkeys";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
@@ -62,11 +62,13 @@ function committing(entry: Id, day: string): boolean {
 }
 
 /** J and K: in a thread, the selected entry down or up (orderkeys.ts); at Today, the selected row
- *  of the day's plan (planmove.ts), on today or a later day. */
+ *  of the day's plan (planmove.ts), on today or a later day, or of the week's or month's buffer. */
 export async function movePlanSelected(by: 1 | -1): Promise<void> {
   if (view.current) return moveInThread(by);
   const r = outline.selRow;
   const day = keyDay();
+  const queue = queueOf(r);
+  if (queue) return moveInBuffer(queue, by);
   if (r?.depth !== 0 || r.section !== "plan") {
     flash("[[J]] and [[K]] move a row of the day's plan", "warn");
     return;
@@ -131,7 +133,7 @@ export async function toggleDoneSelected(): Promise<void> {
 function onAim(): boolean {
   const r = outline.selRow;
   if (view.current || r?.depth !== 0 || (r.section !== "week" && r.section !== "month")) return false;
-  flash(`An aim is for the ${r.section}, not done: [[wd]] moves it to the day, [[dd]] takes it off`, "warn");
+  flash(`It's on the ${r.section}, not done: [[wd]] moves it to the day, [[dd]] takes it off`, "warn");
   return true;
 }
 

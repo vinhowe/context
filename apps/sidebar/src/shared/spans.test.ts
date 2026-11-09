@@ -4,6 +4,7 @@ import { Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { fromYesterday } from "./yesterday";
 import { isOn, moveDrafts } from "./spans";
+import { bufferOf, queueOf } from "./buffers";
 
 let clock = Date.parse("2026-11-10T15:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -25,7 +26,7 @@ describe("the day, the week and the month", () => {
   it("start empty: nothing is on them until it's put there", () => {
     const m = run(new Model(), create("a"));
     expect(where(m, "a")).toEqual([]);
-    expect(m.weeks.aimsOf("2026-11")).toEqual([]);
+    expect([bufferOf(m, "week", DAY), bufferOf(m, "month", DAY)]).toEqual([undefined, undefined]);
   });
 
   it("a row moves from one to the next: off where it was, on where it goes", () => {
@@ -40,10 +41,31 @@ describe("the day, the week and the month", () => {
     expect(where(m, "a")).toEqual(["month"]);
   });
 
-  it("the month is the day's calendar month, the week its Sunday's", () => {
-    const m = run(new Model(), create("a"));
-    expect(move(m, "a", "month")).toEqual([{ type: "intend", data: { entry: "a", month: "2026-11" } }]);
-    expect(move(m, "a", "week")).toEqual([{ type: "intend", data: { entry: "a", week: "2026-11-08" } }]);
+  it("the first thing put on the week or the month makes its buffer: a thread, named for it", () => {
+    const m = run(new Model(), create("a"), create("b"));
+    run(m, ...move(m, "a", "month"), ...move(m, "b", "week"));
+    expect([bufferOf(m, "month", DAY)?.text, bufferOf(m, "week", DAY)?.text]).toEqual([
+      "November 2026",
+      "Week of November 8, 2026",
+    ]);
+    run(m, ...move(m, "b", "month", "week"));
+    expect(queueOf(m, "month", DAY).map((e) => e.id)).toEqual(["a", "b"]);
+    expect(move(m, "a", "week")).toEqual([
+      { type: "file", data: { entry: "a", thread: bufferOf(m, "week", DAY)?.id } },
+    ]);
+  });
+
+  it("a thread's entry put on the week stays in its thread too", () => {
+    const m = run(new Model(), create("t"), create("a"), { type: "file", data: { entry: "a", thread: "t" } });
+    run(m, ...move(m, "a", "week"));
+    expect([...(m.get("a")?.filings.keys() ?? [])]).toEqual(["t", bufferOf(m, "week", DAY)?.id]);
+  });
+
+  it("a week's aim the phone said is on the week, and moves off it", () => {
+    const m = run(new Model(), create("a"), { type: "intend", data: { entry: "a", week: "2026-11-08" } });
+    expect(where(m, "a")).toEqual(["week"]);
+    run(m, ...move(m, "a", "day", "week"));
+    expect(where(m, "a")).toEqual(["day"]);
   });
 
   it("moved to where it is, or onto where it already is, nothing changes", () => {
@@ -59,11 +81,11 @@ describe("the day, the week and the month", () => {
     expect([where(m, "a"), fromYesterday(m, DAY)]).toEqual([["week"], []]);
   });
 
-  it("one undo puts it back where it was", () => {
-    const m = run(new Model(), create("a"), { type: "intend", data: { entry: "a", month: "2026-11", minutes: 60 } });
-    const batch = move(m, "a", "day", "month");
+  it("one undo puts it back where it was, and a buffer it made goes", () => {
+    const m = run(new Model(), create("a"), { type: "commit", data: { entry: "a", day: DAY } });
+    const batch = move(m, "a", "month", "day");
     const back = inverseOf(batch, m) ?? [];
     run(m, ...batch, ...back);
-    expect([where(m, "a"), m.weeks.aim("2026-11", "a")?.minutes]).toEqual([["month"], 60]);
+    expect([where(m, "a"), bufferOf(m, "month", DAY)]).toEqual([["day"], undefined]);
   });
 });

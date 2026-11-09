@@ -1,4 +1,4 @@
-// Last, a thread in your order (threadorder.ts): J and K move an entry among the thread's rows,
+// Then a thread in your order (threadorder.ts): J and K move an entry among the thread's rows,
 // the thread is in your order from then on (a chip in the header, no days or sittings among its
 // rows), what's written next comes at the end, and :bytime puts it back as written.
 import { cmd, k, row, S, t } from "./script.ts";

@@ -1,7 +1,8 @@
 // The add lines at the end of This month, This week and the Plan, and dd on a month's or week's
 // row (spans.ts in shared). A line is free text (the user, 2026-11-08: "basically free text. I
-// don't want to impose any constraint on these"): the words as written, a new entry in no thread,
-// on the span; nothing read out of them, no thread looked up by name. One undo each. They're for the
+// don't want to impose any constraint on these"): the words as written, a new entry on the span
+// (filed in its buffer, or on the day's plan); nothing read out of them, no thread looked up by
+// name. One undo each. They're for the
 // day on screen, and its week and month.
 import { newId } from "$shared/ids";
 import type { Id } from "$shared/model";

@@ -30,7 +30,9 @@ type Overlay =
 
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }
-  | { kind: "body"; id: Id };
+  | { kind: "body"; id: Id }
+  /** The notes of a buffer at Today (buffernotes.ts): `id`, its thread's, or the one it'll get. */
+  | { kind: "buffer"; id: Id; span: Span; day: string };
 
 type Tone = "info" | "warn";
 

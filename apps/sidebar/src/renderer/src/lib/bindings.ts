@@ -7,7 +7,8 @@ import { writeSelected } from "./writewindow";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
-import { editBody, editRow, enterSelected } from "./edit";
+import { editRow, enterSelected } from "./edit";
+import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
 import {
@@ -70,7 +71,7 @@ const BINDINGS: Bindings = {
   e: on("edit.normal-mode", () => editRow(false, "start")),
   o: on("write.new", focusComposer),
   O: on("write.new", focusComposer),
-  b: on("edit.notes", editBody),
+  b: on("edit.notes", editNotes),
   l: on("fold.open", openFold),
   "<Right>": on("fold.open", openFold),
   zo: on("fold.open", openFold),

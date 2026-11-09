@@ -116,9 +116,12 @@
   const alsoIn = $derived.by(() => {
     track(rev);
     if (threadRow) return [];
-    return [...entry.filings.keys()]
-      .filter((t) => t !== context && store.model.get(t)?.deleted !== true) // (an undone thread is deleted)
-      .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }));
+    return (
+      [...entry.filings.keys()]
+        // (An undone thread is deleted; a buffer is where it shows at Today, not a thread to name.)
+        .filter((t) => t !== context && store.model.get(t)?.deleted !== true && !store.model.buffers.has(t))
+        .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }))
+    );
   });
   /** Pinned in the thread it's shown under (pinmark.ts). */
   const pinned = $derived.by(() => {

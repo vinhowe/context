@@ -1,5 +1,6 @@
 <script lang="ts">
-  // What sits between Today's lines (rootlayout.ts RootMark): that the Plan is empty (or all done),
+  // What sits between Today's lines (rootlayout.ts RootMark): a buffer's notes, that the Plan is
+  // empty (or all done),
   // the choosing line after it, what's happened in the log (happened.ts), too much planned before a
   // time (in amber), and how many of a section's entries wait for later days.
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
@@ -9,6 +10,7 @@
   import type { RootMark } from "./rootlayout";
   import { view } from "./view.svelte";
   import PlanAdd from "./PlanAdd.svelte";
+  import BufferNotes from "./BufferNotes.svelte";
 
   const { mark: m }: { mark: RootMark } = $props();
 </script>
@@ -19,6 +21,8 @@
   </div>
 {:else if "add" in m}
   <PlanAdd span={m.add} />
+{:else if "notes" in m}
+  <BufferNotes span={m.notes} />
 {:else if "happened" in m}
   {@const h = m.happened}
   <div class="flex min-w-0 items-center gap-1 px-1.5 py-px text-[0.625rem] text-muted-foreground/80">
