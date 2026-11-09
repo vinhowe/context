@@ -34,6 +34,7 @@ export const AREAS = {
     "thread.new": ":new",
     "thread.new-inside": "N, :sub :child",
     "thread.private": ":private, a thread out of sight from everywhere else (or not any more)",
+    "thread.bytime": ":bytime: a thread in your order back in the order things were written",
     "move.section": "} and {: to the next or previous section at Today",
     "fold.section": "zf: a section at Today folded (a click on its heading too)",
     "section.chip": "a section's chip in Today's summary line: opened and gone to",
@@ -100,7 +101,7 @@ export const AREAS = {
   "The day": {
     "plan.commit": "c, :commit",
     "plan.move":
-      "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there)",
+      "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there); in a thread, an entry, the thread in your order from then on",
     "plan.done": "x",
     "plan.done-saying": "X, :done",
     "plan.defer": ">, :defer",

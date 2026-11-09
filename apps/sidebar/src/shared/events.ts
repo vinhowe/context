@@ -94,6 +94,9 @@ export interface EventData {
   /** A day's plan in order, as the phone lays it out (arrange.ts): untimed items follow the one
    *  before them. The latest stands; plans made since that it doesn't name follow it. */
   arrange: { day: string; order: Id[] };
+  /** A thread's entries in your order (threadorder.ts): the latest stands whole; entries it doesn't
+   *  name follow it as they were written; empty: as written again. */
+  order: { thread: Id; order: Id[] };
   /** Where the parts of the day start ("HH:MM"), and when it ends, from that day on, until another
    *  says otherwise: an earlier day keeps its own (arrange.ts). */
   divide: { from: string; morning: string; afternoon: string; evening: string; end: string };

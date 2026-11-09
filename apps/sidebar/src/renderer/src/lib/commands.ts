@@ -14,6 +14,7 @@ import { leftCommand } from "./runkeys";
 import { withCommand } from "./withkeys";
 import { predictCommand } from "./challengekeys";
 import { todayCommand } from "./todaykeys";
+import { byTimeCommand } from "./orderkeys";
 import { openCommand } from "./openkeys";
 import { dueCommand, leadCommand } from "./duekeys";
 import { muteCommand } from "./canvaskeys";
@@ -177,6 +178,7 @@ const COMMANDS: Command[] = [
   { f: "plan.left", names: ["left"], run: (arg, _name, { entry }) => leftCommand(arg, entry) },
   { f: "plan.with", names: ["with"], run: (arg, _name, { entry }) => withCommand(arg, entry) },
   { f: "plan.today", names: ["today"], run: (arg) => todayCommand(arg) },
+  { f: "thread.bytime", names: ["bytime"], run: () => byTimeCommand() },
   { f: "challenge.predict", names: ["predict"], run: (arg, _name, { entry }) => predictCommand(arg, entry) },
   { f: "plan.due", names: ["due"], run: (arg, _name, { entry }) => dueCommand(arg, entry) },
   { f: "plan.lead", names: ["lead"], run: (arg, _name, { entry }) => leadCommand(arg, entry) },

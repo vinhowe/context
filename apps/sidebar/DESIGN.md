@@ -76,6 +76,14 @@ The original brief asked for:
 - **Many-to-many:** an entry, or a thread, can be in any number of threads.
 - **Not a tree:** there's no primary parent and no "child wins" rule. Filing into many threads is
   encouraged, and associating things should feel low-cost.
+- **A thread reads as written until you put it in your order** (`src/shared/threadorder.ts`; the
+  user, 2026-11-08: reorderable, "like all threads"). `J` `K` move an entry among its rows, and
+  `order {thread, order}` says the whole order, the latest standing; entries it doesn't name
+  (written or filed in since) follow it as written, so what's new is still at the end. An
+  arranged thread isn't a timeline: no day or sitting dividers, nor time spent, among its rows,
+  and a "your order" chip in the header says so. `:bytime` (an empty order) puts it back as
+  written. Each thread has its own order, so an entry in two threads has a place in each; a
+  filter and Today's log stay as written, being about when.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
 - **Root view:** the zoomed-out view, "Today", is the day: the week's aims, the plan (yesterday's

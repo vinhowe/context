@@ -80,7 +80,9 @@ class Outline {
     track(store.rev);
     const c = view.current;
     if (this.found) return buildLayout([], this.rows);
-    return c ? buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows) : buildLayout([], []);
+    // (A thread in your order isn't a timeline: no days, sittings or time spent among its rows.)
+    if (!c || store.model.orders.of(c.id)) return buildLayout([], []);
+    return buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows);
   });
   /** A log of its own (a thread's, or a filter's), not Today's sections. */
   logged = $derived(!!view.current || !!this.found);

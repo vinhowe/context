@@ -107,6 +107,7 @@
         [["f"], "also file into…"],
         [["m"], "move to another thread"],
         [["dd"], "remove from thread"],
+        [["J", "K"], "move an entry down or up: the thread in your order (:bytime: as written)"],
         [["D"], "delete (entry, or a thread row)"],
         [["u", "⌃r", "⌘Z", "⌘⇧Z"], "undo / redo"],
         [["1–5", "0"], "stance / clear"],

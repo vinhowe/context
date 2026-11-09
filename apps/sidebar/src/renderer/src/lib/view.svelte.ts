@@ -8,6 +8,7 @@ import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/plan";
 import { focusMinutes } from "$shared/record";
+import { inThreadOrder } from "$shared/threadorder";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { visit } from "./seen";
@@ -74,7 +75,11 @@ class View {
   /** Private threads, for the finder to show to their whole name typed. */
   hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
   /** The model as the outline sees it: what's out of sight left out (outline.ts). */
-  seen = $derived({ members: (t: Id) => store.model.members(t), hidden: this.hidden });
+  seen = $derived({
+    members: (t: Id) => store.model.members(t),
+    hidden: this.hidden,
+    inOrder: (t: Id, entries: readonly Entry[]) => inThreadOrder(store.model, t, entries),
+  });
   unfiledCount = $derived.by(() => {
     track(store.rev);
     return store.model.unfiled().length;

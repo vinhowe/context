@@ -22,12 +22,18 @@
   import { store } from "./store.svelte";
   import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
+  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 
   const threadCount = $derived(view.topThreads.length);
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
   const planning = $derived.by(() => {
     track(store.rev);
     return view.current ? planningOf(view.current) : undefined;
+  });
+  /** The thread on screen is in your order (threadorder.ts), not as written. */
+  const ordered = $derived.by(() => {
+    track(store.rev);
+    return !!view.current && !!store.model.orders.of(view.current.id);
   });
 </script>
 
@@ -56,6 +62,13 @@
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
           title="Out of sight from everywhere else, and no window history kept while you're here (:private to change)"
           ><EyeOff class="size-3" />private</span
+        >
+      {/if}
+      {#if ordered}
+        <span
+          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap text-muted-foreground"
+          title="In your order (J K move an entry), not as written: :bytime puts it back"
+          ><ArrowUpDown class="size-3" />your order</span
         >
       {/if}
       {#if view.chip}

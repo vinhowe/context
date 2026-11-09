@@ -22,6 +22,7 @@ import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { offSpan } from "./spanlines";
+import { moveInThread } from "./orderkeys";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
@@ -60,12 +61,13 @@ function committing(entry: Id, day: string): boolean {
   return day >= view.today;
 }
 
-/** J and K: the selected row of the day's plan down or up (planmove.ts). Only the Plan's rows, on
- *  today or a later day. */
+/** J and K: in a thread, the selected entry down or up (orderkeys.ts); at Today, the selected row
+ *  of the day's plan (planmove.ts), on today or a later day. */
 export async function movePlanSelected(by: 1 | -1): Promise<void> {
+  if (view.current) return moveInThread(by);
   const r = outline.selRow;
   const day = keyDay();
-  if (view.current || r?.depth !== 0 || r.section !== "plan") {
+  if (r?.depth !== 0 || r.section !== "plan") {
     flash("[[J]] and [[K]] move a row of the day's plan", "warn");
     return;
   }

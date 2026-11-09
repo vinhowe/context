@@ -9,6 +9,7 @@ export const LISTLESS = new Set<string>([
   "mark",
   "schedule",
   "arrange",
+  "order",
   "divide",
   "leave",
   "estimate",

@@ -105,7 +105,15 @@ const KEYED_APART: Partial<Record<Section, string>> = {
 
 /** What rows are made from: the model's threads' entries, and what's out of sight (private
  *  threads and all within them, seen from outside: privacy.ts), never a row. */
-export type Seen = Pick<Model, "members"> & { hidden?: ReadonlySet<Id> };
+export type Seen = Pick<Model, "members"> & {
+  hidden?: ReadonlySet<Id>;
+  /** A thread's entries in its order, if you've put it in one (threadorder.ts). */
+  inOrder?: (thread: Id, entries: readonly Entry[]) => readonly Entry[];
+};
+
+/** A thread's entries, in its order. */
+const entriesOf = (model: Seen, thread: Id): readonly Entry[] =>
+  model.inOrder ? model.inOrder(thread, model.members(thread)) : model.members(thread);
 
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
@@ -172,7 +180,7 @@ class Rows {
    *  already shown under it (Recent). */
   private inside(row: Row, nested: readonly Entry[]): void {
     const by = this.byArea;
-    const all = (by ? by.inside(row.entry.id) : this.model.members(row.entry.id)).filter((e) => !nested.includes(e));
+    const all = (by ? by.inside(row.entry.id) : entriesOf(this.model, row.entry.id)).filter((e) => !nested.includes(e));
     if (all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
     this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
   }
@@ -200,7 +208,7 @@ class Rows {
 export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
   if (current) {
-    const all = model.members(current.id);
+    const all = entriesOf(model, current.id);
     rows.closed(
       all.filter((e) => e.crossed),
       current.id,

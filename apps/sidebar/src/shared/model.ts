@@ -27,6 +27,7 @@ import { Looks, LOOK_APPLY } from "./looks";
 import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { Weeks, WEEK_APPLY } from "./weeks";
+import { ThreadOrders, ORDER_APPLY } from "./threadorder";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -103,6 +104,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   unbreak: () => undefined,
   ...REPORT_APPLY,
   ...WEEK_APPLY,
+  ...ORDER_APPLY,
 };
 
 export class Model {
@@ -144,6 +146,8 @@ export class Model {
   /** How the cards went, and when to be asked (report.ts). */
   readonly reports = new Reports();
   readonly weeks = new Weeks();
+  /** Threads put in your order (threadorder.ts). */
+  readonly orders = new ThreadOrders();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
