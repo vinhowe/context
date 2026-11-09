@@ -26,7 +26,6 @@ import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
 import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
-import { Weeks, WEEK_APPLY } from "./weeks";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
 import { Buffers, BUFFER_APPLY } from "./buffers";
 import { Todos, TODO_APPLY } from "./todos";
@@ -105,7 +104,8 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   break: () => undefined,
   unbreak: () => undefined,
   ...REPORT_APPLY,
-  ...WEEK_APPLY,
+  // (The phone's week aims until 2026-11-08: read by nothing now, a week's are in its buffer.)
+  intend: () => undefined,
   ...ORDER_APPLY,
   ...BUFFER_APPLY,
   ...TODO_APPLY,
@@ -149,7 +149,6 @@ export class Model {
   readonly predictions = new Predictions();
   /** How the cards went, and when to be asked (report.ts). */
   readonly reports = new Reports();
-  readonly weeks = new Weeks();
   /** Threads put in your order (threadorder.ts). */
   readonly orders = new ThreadOrders();
   /** The day's, the week's and the month's buffers (buffers.ts). */

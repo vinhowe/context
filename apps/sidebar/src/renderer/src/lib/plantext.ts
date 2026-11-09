@@ -79,15 +79,10 @@ export function alsoRow(spent: number): RowPlan {
   return { unplanned: true, details: [{ text: minutes(spent), title: "Time spent in it that day" }] };
 }
 
-/** An aim for the week (or the month): how long it's meant to get, and how many of the lines under
- *  it that week are done. Not something to tick: no circle. */
-export function aimRow(
-  minutes: number | undefined,
-  { lines, done }: { lines: number; done: number },
-  span: "week" | "month" = "week",
-): RowPlan {
+/** A row of the week (or the month): how many of the lines under it that week are done. Not
+ *  something to tick: no circle. */
+export function aimRow({ lines, done }: { lines: number; done: number }): RowPlan {
   const details: Detail[] = [];
-  if (minutes) details.push({ text: duration(minutes * 60_000), title: `Meant for this ${span}, roughly` });
   if (lines) details.push({ text: `${String(done)} of ${String(lines)} done`, title: "Its lines this week" });
   return { unplanned: true, details };
 }

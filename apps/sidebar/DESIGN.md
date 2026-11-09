@@ -317,17 +317,16 @@ The original brief asked for:
   free text, shown under its heading and written there with `b` (`lib/buffernotes.ts`); what's
   filed in it is its queue, in your order (`J` `K`, as in a thread). The day's queue is the Plan
   itself (`commit`): only its notes are in its thread. A buffer is in no list of threads (not the
-  threads view, the finders, nor a row's other threads): it's reached from Today, by its day. A
-  week's aims the phone says (`intend {entry, week, minutes?, off?}`) show beside the week's
-  buffer until the phone files them there too. Each list's add line (a click, or `p` on its heading
+  threads view, the finders, nor a row's other threads): it's reached from Today, by its day. The
+  phone reads and files a week's aims in its buffer too (`intend`, its aims until then, is in the
+  log and read by nothing). Each list's add line (a click, or `p` on its heading
   or a row) takes free text, the words as written, a new entry on that list: nothing read out of
   them (`lib/spanlines.ts`; `:today` still reads names and lengths). `wd` `ww` `wm` move the
   selected row, or a run chosen by `V`, to the day, the week or the month: off where it was, on
   where it goes, one undo (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go
   there; on any other row (a thread's entry) it's only put on, and stays in its thread too. `dd`
   takes a row off its list; `x` on the week's or month's says it isn't something to tick. A
-  week's row says its length, if one was said, and how many of the lines filed under it that week
-  are done. On Sunday evening, while the week has nothing on it, its add line asks (`weekAsks`:
+  week's row says how many of the lines filed under it that week are done. On Sunday evening, while the week has nothing on it, its add line asks (`weekAsks`:
   the phone pings, never this).
 - **A day's line is plain until it's made a to-do** (`src/shared/todos.ts`; the user, 2026-11-08:
   "make it so that today isn't by default x-able … some of them can be made tickable. But by
@@ -820,7 +819,7 @@ apps/sidebar/
     timeline.ts           canonical ordering, replay when an event arrives late
     plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
     yesterday.ts          yesterday's lines not done, offered on today (yesterday.cases.json)
-    weeks.ts              the week's aims (intend), the lines under each, when the week asks
+    weeks.ts              a day's week and month, the lines under an aim, when the week asks
     aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
                           focus minutes, Also, what was written, where things moved to
     when.ts               reading what's typed after c and > (60m 15:00 afternoon, fri, oct 20)

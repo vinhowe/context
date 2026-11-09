@@ -10,7 +10,6 @@ import { WORK_UNDO } from "./work";
 import { DUE_UNDO } from "./due";
 import { REPORT_UNDO } from "./report";
 import { CHALLENGE_UNDO } from "./challenge";
-import { WEEK_UNDO } from "./weeks";
 import { ORDER_UNDO } from "./threadorder";
 import { BUFFER_UNDO } from "./buffers";
 import { TODO_UNDO } from "./todos";
@@ -126,7 +125,8 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...DUE_UNDO,
   ...REPORT_UNDO,
   ...CHALLENGE_UNDO,
-  ...WEEK_UNDO,
+  // (The phone's week aims: never written now.)
+  intend: nothing,
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
   ...TODO_UNDO,

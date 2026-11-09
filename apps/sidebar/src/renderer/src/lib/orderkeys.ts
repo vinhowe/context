@@ -49,7 +49,7 @@ export async function moveInBuffer(span: "week" | "month", by: 1 | -1): Promise<
   const r = outline.selRow;
   const queued = (id: Id): boolean => isQueued(store.model, id, span, day);
   if (!buffer || !r || !queued(r.entry.id)) {
-    flash(`[[J]] and [[K]] move what's in the ${span}'s buffer, not the phone's aims`, "warn");
+    flash(`[[J]] and [[K]] move what's in the ${span}'s buffer`, "warn");
     return;
   }
   const shown = outline.rows.flatMap((x) =>

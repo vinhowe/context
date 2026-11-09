@@ -54,8 +54,8 @@ and rethink, not to add a system.
   (the user, 2026-11-05: "we can borrow yesterday's aims etc but they shouldn't pile over").
   Yesterday's open lines are offered, folded under *From yesterday*, to borrow, finish or let go;
   ignored, they aren't offered the day after.
-- **Week aims, in your abstract words**: "blog", "cs452 project", "phone off after 10". An aim can
-  say a rough length. Set whenever it occurs to you. An aim doesn't carry into the next week by
+- **Week aims, in your abstract words**: "blog", "cs452 project", "phone off after 10": what's in
+  the week's buffer. Set whenever it occurs to you. An aim doesn't carry into the next week by
   itself: on Sunday evening the phone asks, and last week's aims are kept or passed.
 - **What a line is for is where it's filed.** A line filed under an aim (or under a thread) serves
   it. Written while you're in a thread, or pulled from one, it's filed there already; otherwise
@@ -94,10 +94,9 @@ and rethink, not to add a system.
 - A day line: an entry, and `commit {entry, day}` as now (no limit needed). Done is `mark`; dropped
   is `uncommit`. Plain until made a to-do (2026-11-08): **new** `todo {entry, on}`; only a to-do
   is ticked and counted (`shared/todos.ts`).
-- A week aim: **new** `intend {entry, week, minutes?, off?}`, `week` the date of its Sunday (as a
-  weekly habit's day is), `minutes` as `commit` and `estimate` say lengths. The latest per entry
-  and week stands. (The phone's; from 2026-11-08 the Mac files a week's lines in its buffer and
-  shows these beside them, until the phone files there too.)
+- A week aim: an entry filed in the week's buffer (below). Until 2026-11-08 it was `intend {entry,
+  week, minutes?, off?}`, which is in the log and read by nothing now (phone build 190 and the Mac
+  both file aims in the buffer; lengths went with it).
 - A buffer (2026-11-08): **new** `buffer {thread, span, of}`, that thread is the day's
   ("2026-11-08"), the week's (its Sunday) or the month's ("2026-11") buffer, written with its
   thread's `create` the first time anything's written in it; the latest per span and `of` stands,
@@ -105,7 +104,7 @@ and rethink, not to add a system.
   day's queue is its `commit`s (`shared/buffers.ts`). Named the same on every device: "Sunday,
   November 8, 2026", "Week of November 8, 2026", "November 2026". In no list of threads.
 - Moving a line between the day, the week and the month: one batch, off where it was (`uncommit`,
-  or `unfile` from the buffer, or `intend` with `off` for a phone's aim; on a line offered from
+  or `unfile` from the buffer; on a line offered from
   yesterday, `decline`) and on where it goes (`commit`, or `file` into the buffer, made if need be)
   (`shared/spans.ts`). A thread's entry is only put on, and stays in its thread.
 - What it's for: filing, as now (no new fact).
@@ -129,10 +128,11 @@ and rethink, not to add a system.
   `commit` to X; finishing it there is that and `mark` done on X; letting it go is `decline` on X.
   Ignored, it's offered on X only. Derived, never written.
 - **The week asks, with no fact:** from 6pm Sunday (for the week that began that morning: the
-  user) until the first `intend` for that week lands from any device, or 4am Monday, whichever is
+  user) until the first aim is filed in that week's buffer from any device, or 4am Monday, whichever is
   first (passing writes nothing, so it can't ask forever). Only the phone pings, as it's where you
   pick: a local notification each Sunday at 6pm, cancelled when an aim for the week syncs in; it
-  opens the week's keep or pass, and its text action writes a new aim (an entry and `intend`). The
+  opens the week's keep or pass, and its text action writes a new aim (an entry filed in the
+  week's buffer, made first if need be). The
   Mac shows the bell in its band and never pings. Another time, or none, is a setting for later.
 - **A challenge on a day,** as above. The phone owns the day rules and writes these into
   `src/shared/` with the desktop.
@@ -171,7 +171,8 @@ said about a line stands. Tasks, switching and habits are untouched.
 1. Day lines on Today: the add line, filing, unfinished lines staying on without settling.
 2. Challenges: `predict`, the coherence thread's entries split into a challenge and its
    prediction (with the user), answers beside them; the cards removed here and on the phone.
-3. Week aims: `intend`, a week view, lines filed under aims, the Sunday reminder.
+3. Week aims: a week view, lines filed under aims, the Sunday reminder (aims in `intend` at
+   first, in the week's buffer from 2026-11-08).
 4. The phone's picking.
 5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
 

@@ -9,7 +9,6 @@ import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsDue, type Pin } from "$shared/pins";
 import { fromYesterday, type FromYesterday } from "$shared/yesterday";
 import { dayOf, planFor, suggestions, waitingUntil, type DayItem, type Suggestion, isBreak } from "$shared/plan";
-import { weekOf } from "$shared/weeks";
 import { queueOf } from "$shared/buffers";
 import { alsoOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
@@ -32,10 +31,9 @@ export type DayKind = "past" | "today" | "future";
 export const kindOf = (day: string, today: string): DayKind =>
   day < today ? "past" : day > today ? "future" : "today";
 
-/** On the week or the month: in its buffer, or an aim the phone said (with a rough length). */
+/** On the week or the month: in its buffer. */
 interface Queued {
   entry: Id;
-  minutes?: number;
 }
 
 /** A suggestion: put off until that day (or before), or among the threads active lately. */
@@ -46,7 +44,7 @@ type Suggested = Suggestion | { entry: Id; lately: true };
 export interface DayParts {
   /** What's in the month's buffer (buffers.ts), the day's month, in its order. */
   month: Queued[];
-  /** What's in the week's buffer, then the aims the phone said for it (weeks.ts). */
+  /** What's in the week's buffer, the day's week, in its order. */
   week: Queued[];
   /** Today: what yesterday left open, offered to borrow, finish or let go (never on the Plan). */
   yesterday: FromYesterday[];
@@ -97,7 +95,7 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
   const { plan: all, time } = planIn(m, day, kind, now);
   const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
   const month = queueOf(m, "month", day).map((e) => ({ entry: e.id }));
-  const week = weekOn(m, day);
+  const week = queueOf(m, "week", day).map((e) => ({ entry: e.id }));
   // (An aim shows in its month or week and, if it's on the day too, there: not again below.)
   const taken = new Set([...yesterday, ...all, ...week, ...month].map((i) => i.entry));
   const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
@@ -128,16 +126,6 @@ export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly 
 function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "plan" | "done"> {
   const isDone = (i: DayItem): boolean => !!time && i.outcome === "done";
   return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
-}
-
-/** The week's buffer, then the aims the phone said for it, each once. */
-function weekOn(m: Model, day: string): Queued[] {
-  const queued = queueOf(m, "week", day).map((e): Queued => ({ entry: e.id }));
-  const aims = m.weeks.aimsOf(weekOf(day)).filter((a) => !!m.get(a.entry) && !m.get(a.entry)?.deleted);
-  return once(
-    [...queued, ...aims.map((a) => ({ entry: a.entry, ...(a.minutes ? { minutes: a.minutes } : {}) }))],
-    new Set(),
-  );
 }
 
 const NONE_ASKING: { yesterday: FromYesterday[]; due: Pin[] } = { yesterday: [], due: [] };

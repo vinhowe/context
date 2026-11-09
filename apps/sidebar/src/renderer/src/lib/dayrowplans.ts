@@ -72,8 +72,8 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
   const week = weekOf(day);
   return new Map<Id, RowPlan>([
     // (An aim on the day's plan too reads as the plan's row: it comes after.)
-    ...parts.month.map((a): [Id, RowPlan] => [a.entry, aimRow(a.minutes, { lines: 0, done: 0 }, "month")]),
-    ...parts.week.map((a): [Id, RowPlan] => [a.entry, aimRow(a.minutes, linesUnder(m, a.entry, week))]),
+    ...parts.month.map((a): [Id, RowPlan] => [a.entry, aimRow({ lines: 0, done: 0 })]),
+    ...parts.week.map((a): [Id, RowPlan] => [a.entry, aimRow(linesUnder(m, a.entry, week))]),
     ...parts.yesterday.map((c) => row(c.entry, yesterdayRow, c.day)),
     ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
     ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),

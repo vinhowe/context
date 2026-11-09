@@ -61,13 +61,6 @@ describe("the day, the week and the month", () => {
     expect([...(m.get("a")?.filings.keys() ?? [])]).toEqual(["t", bufferOf(m, "week", DAY)?.id]);
   });
 
-  it("a week's aim the phone said is on the week, and moves off it", () => {
-    const m = run(new Model(), create("a"), { type: "intend", data: { entry: "a", week: "2026-11-08" } });
-    expect(where(m, "a")).toEqual(["week"]);
-    run(m, ...move(m, "a", "day", "week"));
-    expect(where(m, "a")).toEqual(["day"]);
-  });
-
   it("moved to where it is, or onto where it already is, nothing changes", () => {
     const m = run(new Model(), create("a"), { type: "commit", data: { entry: "a", day: DAY } });
     expect(move(m, "a", "day", "day")).toEqual([]);
