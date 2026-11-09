@@ -25,6 +25,7 @@ import {
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { startAdd } from "./todaykeys";
 import { moveToSpan } from "./spankeys";
+import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
@@ -127,6 +128,7 @@ const BINDINGS: Bindings = {
   J: on("plan.move", () => void movePlanSelected(1)),
   K: on("plan.move", () => void movePlanSelected(-1)),
   x: on("plan.done", () => void toggleDoneSelected()),
+  C: on("plan.todo", () => void toggleTodo()),
   X: on("plan.done-saying", startDone),
   ">": on("plan.defer", startDefer),
   r: on("plan.run", () => void runSelected(false)),

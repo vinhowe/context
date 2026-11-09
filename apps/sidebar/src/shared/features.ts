@@ -103,6 +103,7 @@ export const AREAS = {
     "plan.move":
       "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there); in a thread, an entry, the thread in your order from then on",
     "plan.done": "x",
+    "plan.todo": "C",
     "plan.done-saying": "X, :done",
     "plan.defer": ">, :defer",
     "plan.run": "r: run the selected row of today's plan (what else is running stops), or stop it; R: run it alongside",

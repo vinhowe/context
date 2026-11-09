@@ -99,6 +99,7 @@ describe("any day", () => {
     const rows = rowPlansOf(m, parts, when(FRI));
     expect(rows.get("A")).toEqual({
       outcome: undefined,
+      plain: true, // (not made a to-do: no circle)
       details: [{ text: "moved to today" }],
       aim: "a1",
       wrote: { title: "wrote on fri", more: 0 },

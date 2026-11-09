@@ -260,6 +260,9 @@ export interface EventData {
    *  free text, what's filed in it the queue. Written with its thread, the first time anything's
    *  written in it. Per span and `of`, the latest stands; null: none. */
   buffer: { thread: Id | null; span: "day" | "week" | "month"; of: string };
+  /** A to-do: x ticks it on a day it's on, and it counts toward the day's done (todos.ts); off: a
+   *  plain line, as every line is until it's made one. Per entry, the latest stands. */
+  todo: { entry: Id; on: boolean };
 
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 

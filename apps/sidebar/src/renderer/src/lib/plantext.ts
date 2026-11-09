@@ -7,6 +7,8 @@ import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
 import { addDays, dayStart, type DayItem, type Suggestion } from "$shared/plan";
 import type { Report } from "$shared/report";
+import type { Model } from "$shared/model";
+import { isTickable } from "$shared/todos";
 import { dayName, type CommitArgs } from "$shared/when";
 import { duration } from "./time";
 
@@ -39,6 +41,8 @@ export interface RowPlan {
   outcome?: DayOutcome;
   /** Not on the plan (Also): no circle, there's nothing to settle. */
   unplanned?: boolean;
+  /** A plain line, not a to-do (todos.ts): no circle, as x doesn't tick it. */
+  plain?: boolean;
   details: Detail[];
   aim?: string;
   /** The latest entry written in it that day, and how many more there were. */
@@ -60,11 +64,14 @@ export function plannedRow(item: DayItem, spent: number): RowPlan {
   return { outcome: item.outcome, details };
 }
 
+/** A day gone by's to-do it never got to. */
+export const NOT_DONE = "not done";
+
 /** On a day gone by: as planned, and if it never got an outcome, where it went next. */
 export function pastRow(item: DayItem, spent: number, moved: string | undefined, today: string): RowPlan {
   const row = plannedRow(item, spent);
   if (item.outcome) return row;
-  return { ...row, details: [...row.details, { text: moved ? `moved to ${dayName(moved, today)}` : "not done" }] };
+  return { ...row, details: [...row.details, { text: moved ? `moved to ${dayName(moved, today)}` : NOT_DONE }] };
 }
 
 /** Also: time spent in it that day, without a plan. */
@@ -119,9 +126,10 @@ export function suggestedRow(s: Suggestion, today: string): RowPlan {
   return { details: [{ text: day, title: `Put off until ${day}` }] };
 }
 
-/** The header at Today: "2 of 4 done". */
-export function progress(plan: DayItem[]): string {
-  return `${plan.filter((i) => i.outcome === "done").length} of ${plan.length} done`;
+/** The header at Today: "2 of 4 done", of its to-dos (none: nothing to say). */
+export function progress(m: Model, plan: DayItem[], day: string): string {
+  const todos = plan.filter((i) => isTickable(m, i.entry, day));
+  return todos.length ? `${todos.filter((i) => i.outcome === "done").length} of ${todos.length} done` : "";
 }
 
 /** The chip on a thread's header. */

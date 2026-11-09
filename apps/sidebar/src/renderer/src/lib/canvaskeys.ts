@@ -24,6 +24,7 @@ const TAKES = new Set<Feature>([
   "plan.run",
   "plan.done",
   "plan.done-saying",
+  "plan.todo",
   "row.remove",
   "thread.in",
   "file.also",

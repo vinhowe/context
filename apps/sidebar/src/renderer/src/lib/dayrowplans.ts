@@ -8,10 +8,12 @@ import { titleOf, type Id, type Model } from "$shared/model";
 import type { DayItem } from "$shared/plan";
 import { focusMinutes, movedTo, wroteOn } from "$shared/record";
 import { linesUnder, weekOf } from "$shared/weeks";
+import { isTickable } from "$shared/todos";
 import { leadsOf } from "./alongside";
 import { clashesOf, timesOf } from "./dayplan";
 import {
   aimRow,
+  NOT_DONE,
   alsoRow,
   yesterdayRow,
   latelyRow,
@@ -26,6 +28,10 @@ import type { DayAt, DayParts } from "./today";
 /** Planned alongside another (W10): indented under it, and saying so first. */
 const withLead = (lead: DayRow | undefined, row: RowPlan): RowPlan =>
   lead ? { ...row, alongside: true, details: [{ text: `with ${lead.title}` }, ...row.details] } : row;
+
+/** A line not made a to-do reads plain: no circle (todos.ts), and nothing to say it wasn't done. */
+const plainOr = (m: Model, i: DayItem, day: string, row: RowPlan): RowPlan =>
+  isTickable(m, i.entry, day) ? row : { ...row, plain: true, details: row.details.filter((d) => d.text !== NOT_DONE) };
 
 /** Under a row: that day's aim, and the latest thing written in it that day. */
 function linesOf(m: Model, entry: Id, day: string): Pick<RowPlan, "aim" | "wrote"> {
@@ -48,7 +54,7 @@ function challengeOf(m: Model, entry: Id, now: number): Pick<RowPlan, "challenge
  *  yesterday is about yesterday: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
   const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
-  const planned = (i: DayItem): RowPlan => withLead(leads.get(i.entry), plannedIn(i));
+  const planned = (i: DayItem): RowPlan => plainOr(m, i, day, withLead(leads.get(i.entry), plannedIn(i)));
   const plannedIn = (i: DayItem): RowPlan => {
     const spent = i.limit ? focusMinutes(m, i.entry, day, now) : 0;
     if (day < today) return pastRow(i, spent, movedTo(m, i.entry, day), today);

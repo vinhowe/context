@@ -92,7 +92,8 @@ and rethink, not to add a system.
 ## Facts
 
 - A day line: an entry, and `commit {entry, day}` as now (no limit needed). Done is `mark`; dropped
-  is `uncommit`.
+  is `uncommit`. Plain until made a to-do (2026-11-08): **new** `todo {entry, on}`; only a to-do
+  is ticked and counted (`shared/todos.ts`).
 - A week aim: **new** `intend {entry, week, minutes?, off?}`, `week` the date of its Sunday (as a
   weekly habit's day is), `minutes` as `commit` and `estimate` say lengths. The latest per entry
   and week stands. (The phone's; from 2026-11-08 the Mac files a week's lines in its buffer and

@@ -75,7 +75,7 @@ S("r on Morning run again: stopped, and what's left of it said", row("Morning ru
 S("c on Morning run, worked on: :left, with what's left of it", row("Morning run"), k("c"));
 S("Esc Esc: the line goes, nothing said", k("Escape", "Escape"));
 S(":left 5m on Morning run: what's left, said", row("Morning run"), cmd("left 5m"));
-S("x on Write the report: done, and stopped: out of the strip", row("Write the report"), k("x"));
+S("C, x on Write the report: a to-do, done, and stopped: out of the strip", row("Write the report"), k("C", "x"));
 
 const toBox = emit("win:summon", { kind: "composer" });
 const toOutline = emit("win:summon", { kind: "outline" });
@@ -282,10 +282,10 @@ S(
   k("R"),
 );
 S(
-  "x on Read the paper: done, and its task leaves, as it ran alongside; Blog post runs on",
+  "C, x on Read the paper: a to-do, done, and its task leaves, as it ran alongside; Blog post runs on",
   k("g", "g"),
   row("Read the paper"),
-  k("x"),
+  k("C", "x"),
 );
 S(
   ":today with a long name, then r on it: a thread named by its first words, its words whole inside",

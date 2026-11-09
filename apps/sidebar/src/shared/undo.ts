@@ -13,6 +13,7 @@ import { CHALLENGE_UNDO } from "./challenge";
 import { WEEK_UNDO } from "./weeks";
 import { ORDER_UNDO } from "./threadorder";
 import { BUFFER_UNDO } from "./buffers";
+import { TODO_UNDO } from "./todos";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
 import type { DayItem } from "./plan";
@@ -128,6 +129,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...WEEK_UNDO,
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
+  ...TODO_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
   ],

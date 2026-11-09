@@ -38,4 +38,5 @@ export const LISTLESS = new Set<string>([
   "report",
   "remind",
   "intend",
+  "todo",
 ]);

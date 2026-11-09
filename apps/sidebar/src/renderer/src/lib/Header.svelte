@@ -25,6 +25,11 @@
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 
   const threadCount = $derived(view.topThreads.length);
+  /** How many of the day's to-dos are done (plain lines aren't counted). */
+  const done = $derived.by(() => {
+    track(store.rev);
+    return progress(store.model, [...view.day.plan, ...view.day.done], view.date);
+  });
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
   const planning = $derived.by(() => {
     track(store.rev);
@@ -96,12 +101,9 @@
     {:else}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{#if view.day.plan.length + view.day.done.length}{progress([
-            ...view.day.plan,
-            ...view.day.done,
-          ])}{:else if view.kind === "today"}{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
-            ? `, ${view.unfiledCount} in no thread`
-            : ""}{/if}</span
+        >{#if done}{done}{:else if view.kind === "today"}{threadCount} thread{threadCount === 1
+            ? ""
+            : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}{/if}</span
       >
     {/if}
     <button

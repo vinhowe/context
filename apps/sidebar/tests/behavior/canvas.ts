@@ -42,6 +42,11 @@ S(
   "Canvas moves Review the projects' due date to tomorrow: still put off until Monday",
   canvas(`[{ ...item("cv2", 1, "Review the projects"), id: "cv2b" }]`),
 );
-S("Esc; x on Problem set 4: taken up and done, under Done", k("Escape", "g", "g"), row("Problem set 4"), k("x"));
+S(
+  "Esc; C, x on Problem set 4: taken up, a to-do, done, under Done",
+  k("Escape", "g", "g"),
+  row("Problem set 4"),
+  k("C", "x"),
+);
 S(":mute on it: CS 502 muted", cmd("mute"));
 S("u: back", k("u"));

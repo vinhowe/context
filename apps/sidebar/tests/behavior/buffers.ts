@@ -1,6 +1,6 @@
 // Last, the day's, the week's and the month's buffers (buffers.ts in shared): notes under each
 // heading, free text, written with b and made by the first thing kept; the week's rows in your
-// order with J and K; one undo each.
+// order with J and K; a day's line plain until C makes it a to-do (todos.ts); one undo each.
 import { k, row, S, t } from "./script.ts";
 
 S("Esc, q, gg, j: This week's heading", k("Escape", "q", "g", "g", "j"));
@@ -21,3 +21,6 @@ S(
   k("Escape", "Escape"),
 );
 S("u: the day's notes gone", k("u"));
+S("x on a plain line of the day: not a to-do, saying so", row("email Sam about the framing"), k("x"));
+S("C: a to-do, its circle shows; x: done", k("C", "x"));
+S("u u: plain again, as it was", k("u", "u"));

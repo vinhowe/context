@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayItem } from "$shared/plan";
+import { Model } from "$shared/model";
 import {
   alsoRow,
   commitWords,
@@ -64,8 +65,14 @@ describe("Today's rows", () => {
     });
   });
 
-  it("add up in the header", () => {
-    expect(progress([item({ outcome: "done" }), item(), item({ outcome: "skipped" })])).toBe("1 of 3 done");
+  it("add up in the header, of the to-dos only", () => {
+    const m = new Model();
+    const at = "2026-11-08T12:00:00.000Z";
+    m.apply({ id: "e1", v: 1, at, actor: "you", device: "t", type: "create", data: { entry: "a", text: "a" } });
+    m.apply({ id: "e2", v: 1, at, actor: "you", device: "t", type: "todo", data: { entry: "a", on: true } });
+    const plan = [item({ outcome: "done" }), item(), item({ outcome: "skipped" }), item({ entry: "plain" })];
+    expect(progress(m, plan, "2026-11-08")).toBe("1 of 3 done");
+    expect(progress(new Model(), [item({ entry: "plain" })], "2026-11-08")).toBe("");
   });
 });
 

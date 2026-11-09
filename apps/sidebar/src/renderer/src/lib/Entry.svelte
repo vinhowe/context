@@ -253,7 +253,7 @@
           {expanded}
           {standIn}
           tone={titleTone}
-          PlanIcon={plan && !plan.unplanned ? PlanIcon : undefined}
+          PlanIcon={plan && !plan.unplanned && !plan.plain ? PlanIcon : undefined}
           {ontoggle}
           {onjump}
         />
@@ -267,7 +267,7 @@
       </div>
     {:else if editor}
       {@render editor()}
-    {:else if plan && !plan.unplanned}
+    {:else if plan && !plan.unplanned && !plan.plain}
       <div class="flex items-start gap-1 {done ? 'text-muted-foreground' : ''}">
         <PlanIcon class="mt-1 size-3 shrink-0 text-muted-foreground" />
         <div class="min-w-0 flex-1">

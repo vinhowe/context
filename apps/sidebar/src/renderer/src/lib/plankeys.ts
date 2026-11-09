@@ -23,6 +23,7 @@ import { flash, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 import { offSpan } from "./spanlines";
 import { moveInBuffer, moveInThread, queueOf } from "./orderkeys";
+import { plainHere } from "./todokeys";
 
 /** What c, x and > act on: the selected row's entry (in an empty thread, the thread). */
 const selectedEntry = (): Id | undefined => outline.selected?.id ?? view.current?.id;
@@ -118,13 +119,14 @@ export async function deferCommand(arg: string, opened?: Id): Promise<void> {
 }
 
 /** x: done that day (a line from yesterday: on today, done), or not done any more. On
- *  a row that isn't planned (Also, Threads), that's logging what you did. */
+ *  a row that isn't planned (Also, Threads), that's logging what you did. At Today, only on a
+ *  to-do (C): a line is plain until it's made one. */
 export async function toggleDoneSelected(): Promise<void> {
   if (onAim()) return;
   const entry = selectedEntry();
   if (entry && crossesHere(entry)) return toggleCross(entry);
   const day = markDay();
-  if (!entry || !day) return;
+  if (!entry || !day || plainHere(entry, day)) return;
   const res = await keepSelected(() => plan.toggleDone(entry, day));
   flash(`${res === "done" ? "Done" : "Not done"}${dayWord(day)}, u to undo`);
 }

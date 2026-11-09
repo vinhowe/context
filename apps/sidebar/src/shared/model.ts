@@ -29,6 +29,7 @@ import { Reports, REPORT_APPLY } from "./report";
 import { Weeks, WEEK_APPLY } from "./weeks";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
 import { Buffers, BUFFER_APPLY } from "./buffers";
+import { Todos, TODO_APPLY } from "./todos";
 
 export type * from "./events";
 export type { Visit } from "./visits";
@@ -107,6 +108,7 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...WEEK_APPLY,
   ...ORDER_APPLY,
   ...BUFFER_APPLY,
+  ...TODO_APPLY,
 };
 
 export class Model {
@@ -152,6 +154,8 @@ export class Model {
   readonly orders = new ThreadOrders();
   /** The day's, the week's and the month's buffers (buffers.ts). */
   readonly buffers = new Buffers();
+  /** Which lines are to-dos (todos.ts). */
+  readonly todos = new Todos();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

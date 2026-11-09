@@ -329,6 +329,13 @@ The original brief asked for:
   week's row says its length, if one was said, and how many of the lines filed under it that week
   are done. On Sunday evening, while the week has nothing on it, its add line asks (`weekAsks`:
   the phone pings, never this).
+- **A day's line is plain until it's made a to-do** (`src/shared/todos.ts`; the user, 2026-11-08:
+  "make it so that today isn't by default x-able … some of them can be made tickable. But by
+  default plain"). `C` toggles `todo {entry, on}` (per entry, the latest stands). Only a to-do
+  shows a circle, is ticked by `x` at Today (on a plain line `x` says `C` makes it one), and
+  counts in the header's "2 of 4 done". A habit is ticked as ever, a line already marked that day
+  stays as marked, and a plain line on a day gone by isn't said to be "not done". In a thread, `x`
+  crosses off as before.
 - **Nothing carries over; yesterday is offered** (`src/shared/yesterday.ts`, docs/intentions.md;
   held to `yesterday.cases.json`, which the phone reads too). A line is what its day is about, so
   it ends with its day (the user, 2026-11-05: "they shouldn't pile over"). Yesterday's lines still

@@ -23,7 +23,7 @@ S("q: the aim and what was written, on the plan row", k("q"));
 S("an unplanned thread gets eleven minutes", row("Newthing"), k("Enter"), { wait: 660000 });
 S("q: Also, with its minutes", k("q"));
 S("dd on Also: that's time you spent", row("Newthing"), k("d", "d"));
-S("x on Also: into the plan, done", k("x"));
+S("C, x on Also: a to-do, into the plan, done", k("C", "x"));
 
 // ---- Any day
 S(
