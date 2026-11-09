@@ -686,17 +686,17 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 ## 3a. The phone
 
 - **One system with the sidebar.** The phone is another device with its own copy of the log, in
-  the same vocabulary; its day is the same plan the sidebar shows, in order and in time.
+  the same vocabulary; its day is the same plan the sidebar shows, in the same order, without
+  times (a time or a length the sidebar says for a line stands in the log, unread here).
   It reads the log as the sidebar does (`Log/Threads.swift`: entries, filings, private threads,
   stance, task names), and keeps every fact whole, the ones it doesn't know too.
 - **Sync:** the hub's protocol over Tailscale's HTTPS (`Log/Sync.swift`), prod or dev from the
   day's menu, with "Dev" beside the day's name (and the threads') while it's dev.
 - **Two places, the day and the threads,** as tabs in iOS's glass tab bar, where the thumb is, with
   the + (capture) set apart at its end, where iOS sets search apart; undo is a glass button at the
-  top of each (held, redo), and what's running rides above the bar while it runs, as Music shows
-  what's playing (Stop, Done; a tap goes into it). The day is planning it, in order and in time
-  (the timeline or the list, the drawer of what's for today); its name, menu and budget sit at the
-  top. The threads are this sidebar's inbox and threads view for a thumb
+  top of each (held, redo). The day is today's lines, a plain list, over the drawer of what's for
+  today; its name, how many are done ("2 of 5 done") and its menu sit at the top. The threads
+  are this sidebar's inbox and threads view for a thumb
   (`Sorting/ThreadsScreen.swift`): what's waiting on you first (`wait`: a watched page changed;
   the tab's badge counts them), then Unsorted (the same list as Today's
   Unsorted here, less what's on the day), then the threads most recently active; + makes a
@@ -707,9 +707,10 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   straight into a thread chosen above it ("Into": a recent one, or one found by its name; opened
   in a thread, that one). What's typed is kept if it's left (the + swiped away, a thread's write
   box gone back from: `Drafts.swift`). Images are kept by their bytes' hash and go up before the
-  fact that brings them; one that doesn't get there is sent again when the hub's back. Planning
-  a thread for today is the day's: the line at its end offers what was planned in the last two
-  weeks and the threads as you type, each at its last length (`Log/Offers.swift`, as C does).
+  fact that brings them; one that doesn't get there is sent again when the hub's back. Putting
+  something on today is the day's: the add line at its end (`AddLine.swift`) makes a new entry in
+  the words typed, as the sidebar's add lines do, and offers what there is to pick, yesterday's
+  lines not done first, then the week's aims, the challenges and what's due (`Log/Offers.swift`).
 - **Sorting a capture** (`Sorting/SortSheet.swift`): a tap on it in Unsorted shows it whole, to
   put on today, pin overall (a week), write out, drop, or give a stance (1 to 5); and the threads
   to file it in, as many as it belongs in (most recently active first, found by its words; a new
@@ -720,38 +721,33 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **From outside the app:** a Control Center and Lock Screen control, and a shortcut (Siri, and
   Back Tap), all one intent that opens the capture sheet ("Capture a thought") (`Intents/CaptureIntent.swift`).
 - **The day is the log's** (`Log/DayFromLog.swift`, `Log/DayFacts.swift`): today's plan in its
-  order, where its parts start, and the drawer (taken off today, the last week's plans never
-  settled, what's put off until today) all come from the facts. Whatever changes
-  the day (a drag, a tick, the drawer, undo, the clock) is set against the log and said as facts,
-  then the day is rebuilt from it; what came off is set against the day before the change, so
-  something planned elsewhere meanwhile is never taken off. Facts from other devices show as they
+  order and the drawer (taken off today, habits asking, what's put off until today or due, days
+  to go over) all come from the facts. Whatever changes the day (a tick, a move, the drawer, undo)
+  is set against the log and said as facts, then the day is rebuilt from it; what came off is set
+  against the day before the change, so something planned elsewhere meanwhile is never taken off.
+  A line is committed only when it isn't on the day yet, and the phone writes no `at`, `limit`,
+  `part`, `into`, `with`, `divide` or `estimate`, so what the sidebar said of a line stands.
+  Nothing carries over: yesterday's open lines are offered, not put on today
+  (`Log/Yesterday.swift`, held to `yesterday.cases.json`). Facts from other devices show as they
   arrive. The sample is facts too: dev's "Reset to the sample" (never prod), and the tests' log.
 - **Habits are the log's too** (*Habits*): taken on, ticked, not today, for longer, reviewed and
   closed on the phone, all as facts; "Reset to the sample" on dev puts today's back as the sample
   has them.
-- **Working on the plan** (`Working.swift`; `docs/working-on-the-plan.md`): a selected block's Start
-  (a tap switches to it, press and hold runs it alongside what's running) and Stop; ticked, it
-  stops, and its task with it if it ran alongside (the one you're in goes on, W12). They're tasks' facts (W11 to W14, `Log/TaskFacts.swift`): a row runs while a task named by
-  it is current, so a thread you're in on the desktop that's on today's plan runs here too, and one
-  off the plan shows in the bar and the Live Activity by its thread's name, with Stop. Before
-  now, the timeline is a record of what happened (`Record.swift`, W6): a line in each thread's
-  colour with its name and times, grey for what wasn't planned, a row done with its check;
-  what's running is a block from now to when it would end, side by side with anything running
-  with it; the list says "running, 1h left (of 4h)"; worked on, the length
-  handle picks what's left. The header says the day's budget, "5h30 planned, 13h30 of the day
-  left" (amber when that's more), and the list a total over before a time, above it. What's
-  running is a Live Activity (`Intents/WorkActivity.swift`, `LiveWork.swift`): on the Lock Screen
-  and in the Dynamic Island, until when each would end and a bar filling toward it, with Stop and
-  Done, which reach the app's planner in its own process. The day's end takes what's still
-  running as stopped when its evening ended (W8); the day in review shows it, to say when it
-  really stopped (`StillRunning.swift`), and the Live Activity goes stale at 4am.
+- **Lines, not blocks** (2026-11-05, `DayList.swift`): the timeline went, as it "doesn't work as
+  implemented", and with it times, lengths, parts of the day, stacks, splitting and Later, and
+  timing (start and stop, what's left, the Live Activity, the record of what happened). A line's
+  circle ticks it done where it is (again, not done); held and dragged, it moves; swiped, it's
+  taken off into the drawer; its More has the rest (predict, or how it went for a challenge; done,
+  saying what happened; open its thread; take off today). Typing on the add line, it goes to the
+  top, so what's offered under it clears the keyboard. The phone writes no task facts (start,
+  stop, back, leave) and reads them only for names.
 - **A thread, opened** (`Sorting/ThreadScreen.swift`), from Recent, a thread it's in or inside it,
-  or a selected block on the day (its corner's arrow: what it's for, and why): where it's filed;
-  its notes (what it says after its name); what's waiting in it; how it stands today ("Running,
-  1h left (of 4h)", "On today's plan", "Current", "Due Thursday", "Put off until Friday",
-  "Finished") and what to do with it (Today, Start or Stop, Done, Later today or off today; Name,
-  Notes, Due, File in another thread, a new thread in it, for planning or not, Pin overall,
-  Later: tomorrow, the weekend, next week; Finish or Open again); its pins; the threads in it;
+  or a line's More on the day (Open): where it's filed;
+  its notes (what it says after its name); what's waiting in it; how it stands today ("On today",
+  "Done today", "Due Thursday", "Put off until Friday", "Finished") and what to do with it
+  (Today, or Done and Off today while it's on today; Name, Notes, Due, File in another thread, a
+  new thread in it, for planning or not, Pin overall, Later: tomorrow, the weekend, next week;
+  Finish, Let go or Open again); its pins; the threads in it;
   what's crossed off, folded ("N closed"); then what was written in it, day by day, oldest
   first, the latest by a box at the bottom for words, photos and sketches, an entry filed there.
   Swipe something written right to cross it off; touch and hold to pin it there, write it out,
@@ -766,18 +762,21 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   `UPDATE_CASES=1` records them afresh when these rules change, and the phone must then agree).
   Above it all, a search: threads by name, forgiving slips, and anything written by its words, as
   the finder and the filter match (`Sorting/Fuzzy.swift`, from `src/shared/fuzzy.ts`).
-- **Threads onto today, from the day** (`Sorting/ThreadsToday.swift`): the drawer's Lately, as
-  Suggested offers them here (Recent's first five, less what's on the day or chosen or declined
-  for it), each a tap onto today; and the + sheet's "A thread", any thread found by its name.
+- **Threads onto today:** from a thread's top (Today) or its row, swiped right; and the day's add
+  line, by what it offers. (The drawer's Lately and the + sheet's "A thread" went with the old
+  ritual: a line is written, or picked.)
 - **Markdown** as it's rendered here (`Markdown.swift`): what's written, block by block, and
   titles with their bold, italics and links.
 - **The drawer as chips** (`Drawer.swift`, `DrawerChips.swift`): each shelf one line, its name and
-  then its things, each a chip (its name and a word: when, how long, weekly) with ↑ onto today;
+  then its things, each a chip (its name and a word: weekly, how many to go over) with ↑ onto today;
   amber-edged while it asks to be settled. A tap on a name shows under its shelf, in words, what
   else can be done with it (Did it, Skip, Not today, For longer, Open); a day to review goes over
-  on a tap, ✓ closes it. Swiped up, a chip is lifted onto the day.
-- **Breaks are history** (2026-11-05): the phone's unlock sheet opens an app, and neither side
-  writes or reads `break` or `unbreak` now.
+  on a tap, ✓ closes it.
+- **An app, opened** (`UseSheet.swift`, `ScreenTimeLock.swift`): an app Screen Time keeps locked
+  opens from a sheet (the day's menu, +, or the lock's Open it): the app and for how long, a
+  quarter of an hour to an hour; it opens now, and the monitor locks it again when that's up. The
+  sheet says what's open until when, with Lock now. Nothing goes on the day or in the log. Breaks
+  are history (2026-11-05): neither side writes or reads `break` or `unbreak` now.
 - **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
 ## 4. Architecture map
