@@ -67,9 +67,12 @@ export async function saveEdit(text: string): Promise<void> {
   if (target && text !== target.text) await act.editText(target.id, text);
 }
 
-/** An edit in place, as typed so far (drafts.ts keeps it, so a restart doesn't lose it). */
+/** An edit in place, as typed so far (drafts.ts keeps it, so a restart doesn't lose it): the
+ *  entry's whole text, so a thread's notes keep its name with them. */
 export function keepEditing(text: string): void {
-  if (ui.editing) keepEdit({ id: ui.editing.id, text });
+  const e = ui.editing;
+  const target = e?.kind === "body" ? store.model.get(e.id) : undefined;
+  if (e) keepEdit({ id: e.id, text: target ? withBody(target, text) : text });
 }
 
 export function cancelEdit(): void {
