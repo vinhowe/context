@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
+import { weekOf } from "$shared/weeks";
 import { Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
 import { rowPlansOf } from "./dayrowplans";
@@ -140,5 +141,16 @@ describe("pins due", () => {
     ]);
     expect(top.sections.find((s) => s.section === "pins")?.threads).toEqual(["C"]);
     expect([dayParts(m, when(FRI)).pins, dayParts(m, when(SUN)).pins]).toEqual([[], []]);
+  });
+});
+
+describe("the week's lines", () => {
+  it("in the week, not in the log as well", () => {
+    const m = history();
+    apply(m, ...create("W"), { type: "buffer", data: { thread: "W", span: "week", of: weekOf(SAT) } });
+    apply(m, ...create("l1", "W"), ...create("n1"));
+    const top = topSections(m, dayParts(m, when(SAT)), when(SAT));
+    const of = (s: string) => ids(top.sections).find(([n]) => n === s)?.[1];
+    expect([of("week"), of("log")]).toEqual([["l1"], ["n1"]]);
   });
 });

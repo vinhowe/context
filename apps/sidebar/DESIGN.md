@@ -264,7 +264,7 @@ The original brief asked for:
   *Plan* (what's still to do), *From yesterday* (yesterday's lines not done, folded: an offer to
   borrow, finish or let go, gone the day after: nothing carries over, `yesterday.ts`), *Time to start* (what's due and
   asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
-  day's log as a timeline: what was written, the stretches of attention (what else got time among
+  day's log as a timeline: what was written (but a week's or month's line: it's shown there), the stretches of attention (what else got time among
   them), and what of the plan was done, where it happened (`happened.ts`).
   What's on the day is written onto it (a new line, `o` `O` `p`), not chosen from a list: the choosing
   line and C's finder went with the morning ritual, never used (the user, 2026-11-05); a name
