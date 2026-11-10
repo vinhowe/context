@@ -93,14 +93,12 @@ const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >
 const AREAS = "areas";
 const QUIET = `${AREAS}/quiet`;
 /** Sections whose rows are keyed under their own name: By area (an entry can show above as
- *  well), Today's log (an entry written today can too), and Unsorted (an entry in no thread is in
- *  the threads view's No thread too: coming back to Today isn't staying on it). */
+ *  well), and the week's, the month's and the day's log (an entry on the day can be in them too). */
 const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
   month: "month",
   week: "week",
   log: "log",
-  unsorted: "unsorted",
 };
 
 /** What rows are made from: the model's threads' entries, and what's out of sight (private

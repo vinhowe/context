@@ -3,7 +3,6 @@
 // lines, Today's task lines),
 // which j/k stop on too, though keys about entries pass them by.
 import type { HeadingLine } from "./headings";
-import type { MoreLine } from "./lately";
 import type { Row, Section } from "./outline";
 import type { TaskFoldLine, TaskStretchLine } from "./tasklog";
 
@@ -19,7 +18,7 @@ interface QuietLine {
   words?: string;
 }
 
-/** What j/k move through: rows, section headings, the quiet line, the "more" lines, and the task
+/** What j/k move through: rows, section headings, the quiet line, and the task
  *  lines. */
-export type Line = Row | HeadingLine | QuietLine | MoreLine | TaskFoldLine | TaskStretchLine;
+export type Line = Row | HeadingLine | QuietLine | TaskFoldLine | TaskStretchLine;
 export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;

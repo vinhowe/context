@@ -86,11 +86,13 @@ The original brief asked for:
   filter and Today's log stay as written, being about when.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out view, "Today", is the day: the week's aims, the plan (yesterday's
-  lines not done offered after it), what else got time, what's suggested, pins due (what comes back to you), then **the day's log**,
-  everything written that day from every thread and none, in the order it was written, with
-  chips for its threads (`today.ts`). Any day reads the same way (`[` `]`). Merged, not
-  replaced: "what now" and "what happened" on one screen.
+- **Root view:** the zoomed-out view, "Today", is the day's own thread (the user, 2026-11-10:
+  "Today should be a full featured thread"): its Plan, with yesterday's lines not done offered
+  after it, and what's done. Nothing else is there: what's suggested, what's due and asking,
+  pins due and what else got time went with it. **The day's log** (`gL`), everything written
+  that day from every thread and none, in the order it was written, with chips for its threads,
+  is a part of the day of its own, as the week and the month are (`today.ts`). Any day reads the
+  same way (`[` `]`).
 - **The threads view** (`gt`, `:threads`, or "N in no thread"), over the day you were on (`c`
   there plans for it; `q` or `gt` comes back), has the threads in two ways that keep `in`'s
   many-to-many shape without a tree:
@@ -260,17 +262,18 @@ The original brief asked for:
 ### Plans: the day is a view, not a container
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
-  that live where they always do. Today shows, in order: *This week* (the week's aims, below), the
-  *Plan* (what's still to do), *From yesterday* (yesterday's lines not done, folded: an offer to
-  borrow, finish or let go, gone the day after: nothing carries over, `yesterday.ts`), *Time to start* (what's due and
-  asking, its start day come: docs/due.md), *Done* (folded until it's opened), pins due, then the
-  day's log as a timeline: what was written (but a week's or month's line: it's shown there), the stretches of attention (what else got time among
-  them), and what of the plan was done, where it happened (`happened.ts`).
-  What's on the day is written onto it (a new line, `o` `O` `p`), not chosen from a list: the choosing
-  line and C's finder went with the morning ritual, never used (the user, 2026-11-05); a name
-  written there is what's called that first (`plannable.ts`: what needs a start, what's due soon,
-  what's up today, what's been planned lately, what's unsorted, then the threads). A day gone by
-  keeps Also, a later day Suggested.
+  that live where they always do. Today shows one part of the day at a time (`view.part`): the
+  day's own, its *Plan* (what's still to do), *From yesterday* (yesterday's lines not done,
+  folded: an offer to borrow, finish or let go, gone the day after: nothing carries over,
+  `yesterday.ts`) and *Done* (folded until it's opened); the week's or the month's buffer
+  (below); or the day's log (`gL`; `gL` again or `q` back), a timeline of what was written, the
+  stretches of attention among them, and what of the plan was done, where it happened
+  (`happened.ts`). What's on the day is written onto it (a new line, `o` `O` `p`, or the entry
+  box, which at Today writes onto the part on screen), not chosen from a list: the choosing line
+  and C's finder went with the morning ritual, never used (the user, 2026-11-05), and Suggested,
+  Time to start, Also and Pins due with the day becoming a thread (2026-11-10); a name written
+  there is what's called that first (`plannable.ts`: what needs a start, what's due soon, what's
+  up today, what's been planned lately, what's unsorted, then the threads).
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
   user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
@@ -310,8 +313,8 @@ The original brief asked for:
   off until a day, with the reason written into it as an entry.
 - **The day, the week and the month, each a buffer** (`src/shared/buffers.ts`, `spans.ts`,
   docs/intentions.md; the user, 2026-11-08: "buffers … These shouldn't have anything by default.
-  It should be super easy to move things between them … basically free text"). Three lists at the
-  top of today and later days: *This month*, *This week*, then the Plan. Each is a buffer: a thread
+  It should be super easy to move things between them … basically free text"). Three parts of
+  any day, one on screen at a time at Today: *This month*, *This week* and the Plan. Each is a buffer: a thread
   for its period, made (`buffer {thread, span, of}`, with its thread's `create`) the first time
   anything's written in it, so none exists by default and each period keeps its own. Its notes are
   free text, shown under its heading and written there with `b` (`lib/buffernotes.ts`); what's
@@ -355,8 +358,7 @@ The original brief asked for:
 - **What was meant, and what happened.** A commitment can have an *aim*: the words after `c`'s
   details ("45m outline the first three sections") become an ordinary entry in the thread, and
   the commit points at it. Nothing about the entry is special; editing it edits the aim. What
-  actually happened is derived, never declared: *wrote* is what you wrote in the thread that day,
-  and *Also* lists threads that got real time (10m+) without being planned, so `x` can log them.
+  actually happened is derived, never declared: *wrote* is what you wrote in the thread that day.
   `X` (`:done <words>`) marks done and writes what happened into the thread in one step, so it
   becomes that day's *wrote*.
 - **The Plan in time.** On today and later days the Plan is the day as the phone lays it out
@@ -381,8 +383,7 @@ The original brief asked for:
   had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
   stays a record.
 - **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
-  aims, what you wrote, Also, where unsettled things moved to); a future day is for planning
-  ahead. The keys act on the day you're looking at.
+  aims, what you wrote, where unsettled things moved to); a future day is for planning ahead. The keys act on the day you're looking at.
 - **One "done":** `x` is done for the day; `:finish` resolves a thread for good.
 - The rules live in `src/shared/plan.ts` (pure queries over the model, given the day), what a
   day actually held in `record.ts` (time per thread, what was written, where things moved), aims
@@ -460,7 +461,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   thread, held up above any one pursuit (`pin {thread: null}`).
 - **Pins ask for upkeep instead of lasting by default.** Each has a term (a week unless you say
   otherwise; `always` is allowed, never the default). When it ends, the pin is *due*: still
-  pinned, asking in Today's *Pins due* to be renewed, rewritten and renewed (rewriting is how a
+  pinned, asking in the pins view's *Due* to be renewed, rewritten and renewed (rewriting is how a
   pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
   a finished thread's pins stop asking.
 - **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a

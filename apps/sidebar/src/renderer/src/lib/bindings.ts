@@ -25,6 +25,7 @@ import {
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { openLine, startAdd } from "./linekeys";
 import { moveToSpan } from "./spankeys";
+import { toggleLog } from "./parts";
 import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
@@ -136,6 +137,7 @@ const BINDINGS: Bindings = {
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
+  gL: on("log.view", () => void toggleLog()),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
   '"': on("filter.pins", () => toggleFilter("#pin")),
   "[": on("day.step", () => shiftDay(-1)),

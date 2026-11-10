@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CanvasItem } from "$shared/canvas";
 import { newId } from "$shared/ids";
 import { Model, type Draft } from "$shared/model";
-import { canvasStarting, dueSoon, needsStart } from "./duesoon";
+import { dueSoon, needsStart } from "./duesoon";
 
 const AT = "2026-10-13T18:00:00.000Z";
 const TODAY = "2026-10-13"; // a Tuesday
@@ -44,7 +44,6 @@ describe("Canvas's items before they ask", () => {
       item(5, "2026-10-21T05:59:59Z", { gone: true }),
       item(6, "2026-10-20T05:59:59Z", { course: "522", courseName: "CS 502" }),
     );
-    expect(ids(canvasStarting(m, TODAY))).toEqual([["canvas:assignment-1", "2026-10-15"]]);
     expect(ids(needsStart(m, TODAY))).toEqual([
       ["canvas:assignment-6", "2026-10-19"],
       ["canvas:assignment-2", "2026-10-20"],

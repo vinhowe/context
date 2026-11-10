@@ -19,7 +19,7 @@
   } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
-  import { keepShown, outline, setOpen, showFewer, showMore } from "./selection.svelte";
+  import { keepShown, outline, setOpen } from "./selection.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
@@ -36,7 +36,6 @@
   import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
   import RootMarkLine from "./RootMarkLine.svelte";
-  import MoreRow from "./MoreRow.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
@@ -60,7 +59,7 @@
   }
 
   $effect(() => {
-    const at = view.over ?? view.current?.id ?? `day:${view.looking ?? "today"}`;
+    const at = view.over ?? view.current?.id ?? `day:${view.looking ?? "today"}:${view.part}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
       const arrive = view.current || !view.over ? last : arrivalKey(outline.rows);
@@ -156,22 +155,6 @@
           outline.selectedKey = line.key;
           focusRoot();
         }}
-      />
-    </div>
-  {:else if "more" in line}
-    <div data-row={line.key}>
-      <MoreRow
-        more={line.more}
-        selected={line.key === outline.selLine?.key}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          outline.selectedKey = line.key;
-          focusRoot();
-        }}
-        expanded={line.expanded}
-        list={line.section}
-        onmore={() => showMore(line.section)}
-        onfewer={() => showFewer(line.section)}
       />
     </div>
   {:else if "tasks" in line || "task" in line}

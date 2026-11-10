@@ -148,8 +148,7 @@ export function takeOff(entry: Id, day = today(), { gone = false } = {}): Promis
   return perform("off the plan", drafts);
 }
 
-/** dd on a suggestion: not that day (it's suggested again the next; > puts it off further); on a
- *  line from yesterday, let go (yesterday.ts). */
+/** dd on a line from yesterday: let go (yesterday.ts), not that day. */
 export function notToday(entry: Id, day = today()): Promise<string[]> {
   return perform("not today", [
     { type: "decline", data: { entry, day } },

@@ -49,7 +49,7 @@ async function onSummon(t: SummonTarget): Promise<void> {
   if (t.kind === "composer") summonComposer();
   else if (t.kind === "outline") summonOutline();
   else if (t.kind === "answer") await answerAt(t.entry);
-  else editCaption(t.entry);
+  else await editCaption(t.entry);
   // The frame after the next has been drawn: what you see (for main's timing log).
   requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));
 }

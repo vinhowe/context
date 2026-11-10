@@ -15,7 +15,7 @@ import { unpinCommand } from "./pinkeys";
 import * as plan from "./planning";
 import { movePlan } from "./planmove";
 import { crossesHere, toggleCross } from "./crosskeys";
-import { notOn, onPlan, planOf } from "./plantext";
+import { onPlan, planOf } from "./plantext";
 import { startLeft } from "./runkeys";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -184,14 +184,9 @@ const SETTLE: Record<DaySection, (entry: Id, day: string) => Promise<void> | voi
   plan: offThePlan,
   yesterday: offThePlan,
   done: offThePlan,
-  suggested: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
-  starting: (entry, day) => settle(notOn(day, view.today), () => plan.notToday(entry, day)),
-  also: () => {
-    flash("Not on the plan: that's time you spent", "warn");
-  },
 };
 
-/** dd: in the day's sections, by section (SETTLE); on a pin's own row (Pins due, the pins view),
+/** dd: in the day's sections, by section (SETTLE); on a pin's own row (the pins view),
  *  unpin; anywhere else, out of the thread it's shown under. */
 export async function removeSelected(): Promise<void> {
   const r = outline.selRow;

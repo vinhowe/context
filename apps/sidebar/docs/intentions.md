@@ -80,8 +80,9 @@ and rethink, not to add a system.
   buffers … a week buffer and a month buffer and a day buffer. These shouldn't have anything by
   default. It should be super easy to move things between them … basically free text. I don't
   want to impose any constraint on these really. We can figure out how to build on this as I
-  analyze my usage patterns"; then "both … a free text part and a queue"). Three at the top of
-  Today, *This month*, *This week* and the Plan. Each is a thread for its period, made the first
+  analyze my usage patterns"; then "both … a free text part and a queue"). Three parts of a
+  day, *This month*, *This week* and the Plan, one at a time at Today (the user, 2026-11-10: the
+  three stacked there were "limp"; Today is the day's own thread). Each is a thread for its period, made the first
   time anything's written in it: its notes are the free text, what's filed in it the queue, in
   your order. The day's queue is the Plan. A line is free text: the words as written, nothing read
   out of it. A row moves between them with one key (`wd` `ww` `wm`): off where it was, on where it

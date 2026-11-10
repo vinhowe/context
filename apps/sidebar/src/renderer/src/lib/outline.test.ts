@@ -97,7 +97,7 @@ describe("Today's outline", () => {
       ["unfiled", ["c"]],
     ];
     expect(arrivalKey(rowsOf(m, unplanned))).toBe("/c");
-    expect(arrivalKey(rowsOf(m, [["also", ["a", "b"]]]))).toBe("/a");
+    expect(arrivalKey(rowsOf(m, [["plan", ["a", "b"]]]))).toBe("/a");
     expect(arrivalKey([])).toBeNull();
   });
 
@@ -227,7 +227,7 @@ describe("Pins in the outline", () => {
   const loose: TopSection = { section: "unfiled", entries: [get("b")] };
 
   it("shows a pin as filed in its thread; in the pins view, its key says which thread", () => {
-    const today = buildRows(m, undefined, [pinned("pins", ["a", "t"]), loose], []);
+    const today = buildRows(m, undefined, [pinned("plan", ["a", "t"]), loose], []);
     expect(today.filter(isRow).map((r) => [r.key, r.context])).toEqual([
       ["/a", "t"],
       ["/b", null],

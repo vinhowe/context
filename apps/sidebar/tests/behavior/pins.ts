@@ -39,14 +39,7 @@ S(
   "another device: milk pinned in Groceries until yesterday",
   remote("R6", "pin", "2026-10-02T16:00:00.000Z", { entry: "e3", thread: "groc", until: "2026-10-02" }),
 );
-S("q: Pins due, after Suggested, longest due first", k("q"));
-S("P on a pin that's due: the line on pin 1w", row("bridge entry"), k("P"));
-S("↵: renewed for a week, out of Pins due", k("Enter"));
-S("u: due again", k("u"));
-S("a on a pin that's due: rewritten in place", row("milk"), k("a"), t(", oat"), k("Escape", "Escape"));
-S("P ↵: renewed", k("P", "Enter"));
-S("dd on a pin that's due: unpinned", row("bridge entry"), k("d", "d"));
-S("u: due again", k("u"));
+S("q: Today, no pins there (g' has them)", k("q"));
 S("P at Today opens the line for an overall pin (Esc Esc: not now)", row("Recipes"), k("P"), k("Escape", "Escape"));
 
 // ---- The pins view
@@ -107,10 +100,15 @@ S("↵ on the loose one: Today, with it selected", row("the whole point of all t
 S("g' and dd on Recipes: unpinned overall, then u", k("g", "'"), row("Recipes"), k("d", "d"), k("u"));
 S("q back", k("q"));
 
-// ---- The pin chip, at Today too
-S("#pin picked at Today: the chip says pin overall 1w", k("o", "Meta+a"), t("a thought #pin"), k("Enter"));
+// ---- The pin chip, in the day's log too (where o is the entry box, in no thread)
+S(
+  "gL, #pin picked in the day's log: the chip says pin overall 1w",
+  k("g", "L", "o", "Meta+a"),
+  t("a thought #pin"),
+  k("Enter"),
+);
 S("its ×: not pinned after all", { click: 'button[title="Don\'t pin it"]' });
-S("clear and leave", k("Meta+a", "Backspace", "Escape", "Escape"));
+S("clear and leave, gL: back to the day's Plan", k("Meta+a", "Backspace", "Escape", "Escape", "g", "L"));
 
 // ---- The pinned strip: pins stay in view at the top
 S("Today's strip: the overall pins; gp to the first", k("g", "g"), k("g", "p"));

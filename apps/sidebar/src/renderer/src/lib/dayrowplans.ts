@@ -1,7 +1,7 @@
 // How each row in Today's day sections reads (today.ts lists them): a planned row's times and
-// length, filling with focus (dayplan.ts in time), a row planned alongside
-// another, what yesterday left open, Also, what's suggested and what's time to start; and under a row,
-// the day's aim and the latest thing written in it that day.
+// length, filling with focus (dayplan.ts in time), a row planned alongside another, what yesterday
+// left open, and a week's or month's line; and under a row, the day's aim and the latest thing
+// written in it that day.
 import { aimText } from "$shared/aim";
 import type { DayRow } from "$shared/daytime";
 import { titleOf, type Id, type Model } from "$shared/model";
@@ -11,18 +11,7 @@ import { linesUnder, weekOf } from "$shared/weeks";
 import { isTickable } from "$shared/todos";
 import { leadsOf } from "./alongside";
 import { clashesOf, timesOf } from "./dayplan";
-import {
-  aimRow,
-  NOT_DONE,
-  alsoRow,
-  yesterdayRow,
-  latelyRow,
-  pastRow,
-  plannedRow,
-  startingRow,
-  suggestedRow,
-  type RowPlan,
-} from "./plantext";
+import { aimRow, NOT_DONE, yesterdayRow, pastRow, plannedRow, type RowPlan } from "./plantext";
 import type { DayAt, DayParts } from "./today";
 
 /** Planned alongside another (W10): indented under it, and saying so first. */
@@ -50,7 +39,7 @@ function challengeOf(m: Model, entry: Id, now: number): Pick<RowPlan, "challenge
   return { challenge: { predicted, asking: !!r && Date.parse(r.at) <= now, answers } };
 }
 
-/** How each row in the day's sections reads (limits and Also fill with the clock). A row from
+/** How each row in the day's sections reads (limits fill with the clock). A row from
  *  yesterday is about yesterday: its aim and what was written then. */
 export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt): Map<Id, RowPlan> {
   const leads = parts.time ? leadsOf(parts.time) : new Map<Id, DayRow>();
@@ -76,12 +65,5 @@ export function rowPlansOf(m: Model, parts: DayParts, { day, today, now }: DayAt
     ...parts.week.map((a): [Id, RowPlan] => [a.entry, aimRow(linesUnder(m, a.entry, week))]),
     ...parts.yesterday.map((c) => row(c.entry, yesterdayRow, c.day)),
     ...[...parts.plan, ...parts.done].map((i) => row(i.entry, planned(i))),
-    ...parts.starting.map((a) => row(a.entry, startingRow(a, today))),
-    ...parts.canvasStarting.map((r): [Id, RowPlan] => [
-      r.entry.id,
-      startingRow({ entry: r.entry.id, due: r.due, start: r.start, canvas: true }, today),
-    ]),
-    ...parts.also.map((a) => row(a.entry, alsoRow(a.minutes))),
-    ...parts.suggested.map((s): [Id, RowPlan] => [s.entry, "lately" in s ? latelyRow : suggestedRow(s, today)]),
   ]);
 }

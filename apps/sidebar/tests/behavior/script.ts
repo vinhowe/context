@@ -61,7 +61,18 @@ const toThreadsIf = (title: string): Action => ({
  *  view, so scroll up a step at a time (each a frame) until `title`'s row is drawn, if it's there. */
 const upTo = (title: string): Action[] => [{ upTo: shownRow(title) }];
 /** Select a row by its title, as a click does (the keyboard comes back to the outline). */
-export const row = (title: string): Action[] => [...upTo(title), toThreadsIf(title), js(`${rowOf(title)}.click()`)];
+export const row = (title: string): Action[] => [
+  ...upTo(title),
+  toThreadsIf(title),
+  ...downTo(title),
+  js(`${rowOf(title)}.click()`),
+];
+/** A list read from the top (the threads view): if `title`'s row isn't drawn, scroll down a step at
+ *  a time from the top until it is. */
+const downTo = (title: string): Action[] => [
+  js(`(${shownRow(title)}) || (document.querySelector("main").scrollTop = 0)`),
+  ...Array.from({ length: 12 }, () => js(`(${shownRow(title)}) || (document.querySelector("main").scrollTop += 400)`)),
+];
 /** Scroll a long log from the top, a step at a time, until `found` (code) finds something: rows
  *  far down aren't rendered until they're near view (each step is a frame, so they're drawn). */
 export const scrollFor = (found: string): Action[] => [

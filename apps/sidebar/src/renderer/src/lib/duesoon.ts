@@ -1,7 +1,6 @@
-// What's due but not asking yet (docs/due.md), for C's finder and Today's choosing line: what needs
-// a start (Canvas's, due within the week, no start of yours yet: setting one is an action item),
-// and what's due soon (its start day still to come). And Canvas's items not taken up whose start
-// day has come, for Time to start beside due.ts's asking (which is entries alone, as the phone's).
+// What's due but not asking yet (docs/due.md), for what a line written onto the day can be
+// (plannable.ts): what needs a start (Canvas's, due within the week, no start of yours yet: setting
+// one is an action item), and what's due soon (its start day still to come).
 import { courseShort, type CanvasItem } from "$shared/canvas";
 import { canvasDay, DEFAULT_LEAD, dueOf, startOf, stillToDo } from "$shared/due";
 import type { Entry, Id, Model } from "$shared/model";
@@ -12,8 +11,6 @@ import { canvasRow } from "./canvasview";
 const NEED_DAYS = 7;
 /** How far ahead C lists what's due soon. */
 const SOON_DAYS = 14;
-/** How long a Canvas item not taken up stays under Time to start once it's past due. */
-const LATE_DAYS = 7;
 
 export interface DueRow {
   entry: Entry;
@@ -57,19 +54,6 @@ export function needsStart(m: Model, today: string): DueRow[] {
       if (taken && (startSaid(m, taken.id) || plannedFrom(m, taken.id, today))) return [];
       return [{ entry: taken ?? canvasRow(m, item), due, start, course: courseShort(item) }];
     })
-    .sort(byDue);
-}
-
-/** Canvas's items not taken up whose start day has come (or that are lately past due). */
-export function canvasStarting(m: Model, today: string): DueRow[] {
-  return canvasOpen(m, addDays(today, DEFAULT_LEAD))
-    .filter(({ taken, due }) => !taken && due >= addDays(today, -LATE_DAYS))
-    .map(({ item, due }) => ({
-      entry: canvasRow(m, item),
-      due,
-      start: addDays(due, -DEFAULT_LEAD),
-      course: courseShort(item),
-    }))
     .sort(byDue);
 }
 

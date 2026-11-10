@@ -2,10 +2,9 @@
 // header, the header's title and progress, the mode line's note and the keys' flashes. Plain
 // words from plan.ts's items; days read relative to today (when.ts), lengths of time as
 // everywhere else (time.ts).
-import type { Asking } from "$shared/due";
 import type { DayOutcome } from "$shared/events";
 import { dateWords } from "$shared/format";
-import { addDays, dayStart, type DayItem, type Suggestion } from "$shared/plan";
+import { addDays, dayStart, type DayItem } from "$shared/plan";
 import type { Report } from "$shared/report";
 import type { Model } from "$shared/model";
 import { isTickable } from "$shared/todos";
@@ -74,11 +73,6 @@ export function pastRow(item: DayItem, spent: number, moved: string | undefined,
   return { ...row, details: [...row.details, { text: moved ? `moved to ${dayName(moved, today)}` : NOT_DONE }] };
 }
 
-/** Also: time spent in it that day, without a plan. */
-export function alsoRow(spent: number): RowPlan {
-  return { unplanned: true, details: [{ text: minutes(spent), title: "Time spent in it that day" }] };
-}
-
 /** A row of the week (or the month): how many of the lines under it that week are done. Not
  *  something to tick: no circle. */
 export function aimRow({ lines, done }: { lines: number; done: number }): RowPlan {
@@ -90,36 +84,6 @@ export function aimRow({ lines, done }: { lines: number; done: number }): RowPla
 /** Left open yesterday: offered, not planned (no circle: c puts it on today). Its heading says
  *  which day. */
 export const yesterdayRow: RowPlan = { unplanned: true, details: [] };
-
-/** Suggested: the day it was put off until. */
-/** A suggestion among the threads active lately. */
-export const latelyRow: RowPlan = {
-  // An offer, not something to settle: no circle (c puts it on the plan).
-  unplanned: true,
-  details: [{ text: "lately", title: "Among your most recently active threads" }],
-};
-
-/** Time to start (due.ts): when it's due, in amber once that's gone by. */
-export function startingRow(a: Asking, today: string): RowPlan {
-  const due = dayName(a.due, today);
-  const from = dayName(a.start, today);
-  const late = a.due < today;
-  return {
-    unplanned: true,
-    details: [
-      {
-        text: late ? `was due ${due}` : `due ${due}`,
-        title: `Due ${due}, starting ${from}`,
-        ...(late ? { warn: true } : {}),
-      },
-    ],
-  };
-}
-
-export function suggestedRow(s: Suggestion, today: string): RowPlan {
-  const day = dayName(s.opens, today);
-  return { details: [{ text: day, title: `Put off until ${day}` }] };
-}
 
 /** The header at Today: "2 of 4 done", of its to-dos (none: nothing to say). */
 export function progress(m: Model, plan: DayItem[], day: string): string {
@@ -161,12 +125,6 @@ const RELATIVE = new Set(["today", "tomorrow", "yesterday"]);
 export function planOf(day: string, today: string): string {
   const name = dayName(day, today);
   return RELATIVE.has(name) ? `${name}'s plan` : `the plan for ${name}`;
-}
-
-/** dd on a suggestion: "Not today", "Not tomorrow", "Not on Tue". */
-export function notOn(day: string, today: string): string {
-  const name = dayName(day, today);
-  return RELATIVE.has(name) ? `Not ${name}` : `Not on ${name}`;
 }
 
 /** "Sat Oct 3", with the year when it isn't this one ("Thu Oct 1, 2025"). */

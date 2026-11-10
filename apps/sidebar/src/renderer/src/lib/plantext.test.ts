@@ -1,19 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DayItem } from "$shared/plan";
 import { Model } from "$shared/model";
-import {
-  alsoRow,
-  commitWords,
-  dayTitle,
-  notOn,
-  onPlan,
-  pastRow,
-  plannedRow,
-  progress,
-  spentOf,
-  suggestedRow,
-  todayChip,
-} from "./plantext";
+import { commitWords, dayTitle, onPlan, pastRow, plannedRow, progress, spentOf, todayChip } from "./plantext";
 
 const SAT = "2026-10-03";
 const item = (more: Partial<DayItem> = {}): DayItem => ({ entry: "a", choice: "in", since: "", ...more });
@@ -42,12 +30,6 @@ describe("Today's rows", () => {
     });
   });
 
-  it("say which day something was put off until", () => {
-    expect(suggestedRow({ entry: "a", opens: "2026-09-29" }, SAT).details).toEqual([
-      { text: "Tue", title: "Put off until Tue" },
-    ]);
-  });
-
   it("on a day gone by, say where an unsettled one went", () => {
     const fri = "2026-10-02";
     expect(pastRow(item({ outcome: "done" }), 0, SAT, fri).details).toEqual([]);
@@ -56,13 +38,6 @@ describe("Today's rows", () => {
       { text: "10 of 30m", warn: false },
       { text: "not done" },
     ]);
-  });
-
-  it("show the time spent on Also, without a circle", () => {
-    expect(alsoRow(111)).toEqual({
-      unplanned: true,
-      details: [{ text: "1h 51m", title: "Time spent in it that day" }],
-    });
   });
 
   it("add up in the header, of the to-dos only", () => {
@@ -104,8 +79,6 @@ describe("words", () => {
     );
     expect(onPlan("2026-10-04", SAT, { aim: "draft" })).toBe("On tomorrow's plan: draft");
     expect(onPlan("2026-10-06", SAT, {})).toBe("On the plan for Tue");
-    expect(notOn(SAT, SAT)).toBe("Not today");
-    expect(notOn("2026-10-06", SAT)).toBe("Not on Tue");
   });
 
   it("title the header by the day", () => {

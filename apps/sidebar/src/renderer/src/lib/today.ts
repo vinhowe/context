@@ -1,22 +1,16 @@
-// What Today shows for any day, worked out from the model: the day's lists (each entry once,
-// earlier sections winning) and the sections the rows go in (how each row reads: dayrowplans.ts).
-// A day gone by is a record (its plan with outcomes, and what else got time); today and later
-// days are plans in the making, and today also asks after the pins that are due. Then the day's
-// log: everything written that day, from every thread. The threads view (gt) has the rest: the
-// threads by attention (Recent), then by structure (By area, areas.ts), then the entries in no
-// thread.
+// What Today shows for any day, worked out from the model: the day's own thread (the user,
+// 2026-11-10: "Today should be a full featured thread"), one part at a time. The day is its Plan
+// (its lines, each entry once) and, today, what yesterday left open and what's done; the week and
+// the month are their buffers (buffers.ts); the log is everything written that day, from every
+// thread. Each part is a pane of its own (panes.svelte.ts); how each row reads is dayrowplans.ts.
+// The threads view (gt) has the threads: by attention (Recent), then by structure (By area,
+// areas.ts), then the entries in no thread.
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
-import { pinsDue, type Pin } from "$shared/pins";
 import { fromYesterday, type FromYesterday } from "$shared/yesterday";
-import { dayOf, planFor, suggestions, waitingUntil, type DayItem, type Suggestion, isBreak } from "$shared/plan";
+import { dayOf, planFor, waitingUntil, type DayItem, isBreak } from "$shared/plan";
 import { queueOf } from "$shared/buffers";
-import { alsoOn, type Also } from "$shared/record";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
-import { restOf, type MoreSection, type Rest } from "./lately";
-import { pinSection } from "./pinview";
-import { canvasStarting as canvasStartingOn, type DueRow } from "./duesoon";
-import { asking, type Asking } from "$shared/due";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
 import { dayInTime, inTime, type DayInTime } from "./dayplan";
 
@@ -31,16 +25,16 @@ export type DayKind = "past" | "today" | "future";
 export const kindOf = (day: string, today: string): DayKind =>
   day < today ? "past" : day > today ? "future" : "today";
 
+/** Which part of a day is on screen: its Plan, its week's or month's buffer, or its log. */
+export type Part = "day" | "week" | "month" | "log";
+
 /** On the week or the month: in its buffer. */
 interface Queued {
   entry: Id;
 }
 
-/** A suggestion: put off until that day (or before), or among the threads active lately. */
-type Suggested = Suggestion | { entry: Id; lately: true };
-
 /** The day's lists. What yesterday left open (yesterday.ts) only on today, folded apart from the
- *  Plan; Also not on later days; Suggested not on days gone by; pins that are due, only today. */
+ *  Plan. */
 export interface DayParts {
   /** What's in the month's buffer (buffers.ts), the day's month, in its order. */
   month: Queued[];
@@ -50,76 +44,20 @@ export interface DayParts {
   yesterday: FromYesterday[];
   /** What's still to do (a later or earlier day: all of it). */
   plan: DayItem[];
-  /** Today: what's done of the plan, under its own folded heading (B in the user's Today). */
+  /** Today: what's done of the plan, under its own folded heading. */
   done: DayItem[];
-  /** Today: what's due and asking to be planned, its start day come (due.ts). */
-  starting: Asking[];
-  /** Today: Canvas's items not taken up whose start day has come (duesoon.ts), standing in. */
-  canvasStarting: DueRow[];
-  also: Also[];
-  suggested: Suggested[];
-  pins: Pin[];
-  /** Threads active lately left out of Suggested, behind its "more" line (lately.ts). */
-  rest: Rest;
   /** Today and later days: the day laid out in time, as the phone lays it out (dayplan.ts). */
   time?: DayInTime;
 }
 
-/** Of `recent` (the threads, most recently active first), those to suggest for the day: not
- *  shown above (`taken`), decided about for it already (planned, or not that day), nor waiting
- *  for a later day. */
-function lately(m: Model, day: string, recent: readonly Entry[], taken: ReadonlySet<Id>): Suggested[] {
-  return recent
-    .filter((t) => !taken.has(t.id) && !m.plans.item(day, t.id) && waitingUntil(m, t.id, day) === undefined)
-    .map((t) => ({ entry: t.id, lately: true }));
-}
-
-/** Each entry once, earlier lists winning: the items not shown yet (`taken` then has them too).
- *  So an entry pinned in two threads shows once. */
-function once<T extends { entry: Id }>(items: T[], taken: Set<Id>): T[] {
-  const out: T[] = [];
-  for (const i of items) {
-    if (taken.has(i.entry)) continue;
-    taken.add(i.entry);
-    out.push(i);
-  }
-  return out;
-}
-
-/** `recent`: the threads, most recently active first, of which Suggested shows the first `shown`
- *  not already in the day. */
-export function dayParts(m: Model, { day, today, now }: DayAt, recent: readonly Entry[] = [], shown = 0): DayParts {
+export function dayParts(m: Model, { day, today, now }: DayAt): DayParts {
   const kind = kindOf(day, today);
-  const { yesterday, due } =
-    kind === "today" ? { yesterday: fromYesterday(m, day), due: pinsDue(m, day) } : NONE_ASKING;
+  const yesterday = kind === "today" ? fromYesterday(m, day) : [];
   const { plan: all, time } = planIn(m, day, kind, now);
   const { plan, done } = doneOf(all, kind === "today" ? time : undefined);
   const month = queueOf(m, "month", day).map((e) => ({ entry: e.id }));
   const week = queueOf(m, "week", day).map((e) => ({ entry: e.id }));
-  // (An aim shows in its month or week and, if it's on the day too, there: not again below.)
-  const taken = new Set([...yesterday, ...all, ...week, ...month].map((i) => i.entry));
-  const { starting, canvasStarting } = kind === "today" ? startingOn(m, day, taken) : NONE_STARTING;
-  const also = kind === "future" ? [] : once(alsoOn(m, day, now), taken);
-  const put = kind === "past" ? [] : once(suggestions(m, day), taken);
-  // (A thread whose pin is due shows there, saying so, not as one active lately.)
-  const active = kind === "past" ? [] : lately(m, day, recent, new Set([...taken, ...due.map((p) => p.entry)]));
-  const suggested = [...put, ...once(active.slice(0, shown), taken)];
-  const pins = once(due, taken);
-  const rest = restOf(active.length, shown);
-  return {
-    month,
-    week,
-    yesterday,
-    plan,
-    done,
-    starting,
-    canvasStarting,
-    also,
-    suggested,
-    pins,
-    rest,
-    ...(time ? { time } : {}),
-  };
+  return { month, week, yesterday, plan, done, ...(time ? { time } : {}) };
 }
 
 /** Today: what's done of the plan, apart from what's still to do. */
@@ -127,15 +65,6 @@ function doneOf(all: DayItem[], time: DayInTime | undefined): Pick<DayParts, "pl
   const isDone = (i: DayItem): boolean => !!time && i.outcome === "done";
   return { plan: all.filter((i) => !isDone(i)), done: all.filter(isDone) };
 }
-
-const NONE_ASKING: { yesterday: FromYesterday[]; due: Pin[] } = { yesterday: [], due: [] };
-const NONE_STARTING: Pick<DayParts, "starting" | "canvasStarting"> = { starting: [], canvasStarting: [] };
-
-/** Today: what's due and asking, and Canvas's items whose start day has come. */
-const startingOn = (m: Model, day: string, taken: Set<Id>): Pick<DayParts, "starting" | "canvasStarting"> => ({
-  starting: once(asking(m, day), taken),
-  canvasStarting: canvasStartingOn(m, day),
-});
 
 /** The day's plan: in time on today and later days (as the phone has it), else as planned. */
 function planIn(m: Model, day: string, kind: DayKind, now: number): { plan: DayItem[]; time?: DayInTime } {
@@ -149,8 +78,6 @@ const entriesOf = (m: Model, items: { entry: Id }[]): Entry[] =>
 
 interface Top {
   sections: TopSection[];
-  /** What's left out of the lists that show five at a time (lately.ts). */
-  rests: Partial<Record<MoreSection, Rest>>;
   /** How many threads (said under Recent) and entries in no thread are left out because they're
    *  waiting for a later day. */
   waiting: Partial<Record<Section, number>>;
@@ -170,13 +97,8 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
   ];
 }
 
-/** In a week's or a month's buffer: shown there, so not in the log too (the user, 2026-11-09: a
- *  line written in This week "jumped me to the bottom of the page where it's been put in the daily
- *  log"). */
-const inBuffer = (m: Model, e: Entry): boolean => [...e.filings.keys()].some((t) => m.buffers.has(t));
-
-/** Everything written that day (not threads or buffers, nor what's in one, nor the names of tasks,
- *  nor breaks), from every thread and none, in the order it was written: the day's log. */
+/** Everything written that day (not threads or buffers, nor the names of tasks, nor breaks), from
+ *  every thread and none, in the order it was written: the day's log. */
 function logOf(m: Model, day: string): Entry[] {
   return [...m.entries.values()]
     .filter(
@@ -184,7 +106,6 @@ function logOf(m: Model, day: string): Entry[] {
         !e.deleted &&
         !isThread(e) &&
         !m.buffers.has(e.id) &&
-        !inBuffer(m, e) &&
         !m.tasks.isName(e.id) &&
         !isBreak(m, e.id) &&
         dayOf(Date.parse(e.createdAt)) === day,
@@ -192,28 +113,20 @@ function logOf(m: Model, day: string): Entry[] {
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 }
 
-/** Today: the day (the plan, what yesterday left open, what else got time, what's suggested), today
- *  what Canvas says is coming up (canvasview.ts), what's unsorted (unsorted.ts, the first
- *  `unsorted` of it) and the pins that are due, then the
- *  log, everything written that day. The threads are in their own view (threadsTop). */
-export function topSections(m: Model, parts: DayParts, at: DayAt, unsorted = 0): Top {
-  const { yesterday, plan, done, starting, also, suggested, pins } = parts;
-  const isToday = kindOf(at.day, at.today) === "today";
-  const sections: TopSection[] = [
-    { section: "month", entries: entriesOf(m, parts.month) },
-    { section: "week", entries: entriesOf(m, parts.week) },
-    { section: "plan", entries: entriesOf(m, plan) },
-    { section: "yesterday", entries: entriesOf(m, yesterday) },
-    { section: "starting", entries: [...entriesOf(m, starting), ...parts.canvasStarting.map((r) => r.entry)] },
-    { section: "done", entries: entriesOf(m, done) },
-  ];
-  // Today, what else got time is in the log, and what's to choose from is behind the choosing line
-  // (C's finder): Also, Suggested, Coming up and Unsorted are a day gone by's or a later day's.
-  if (!isToday) sections.push({ section: "also", entries: entriesOf(m, also) });
-  if (!isToday) sections.push({ section: "suggested", entries: entriesOf(m, suggested) });
-  if (kindOf(at.day, at.today) !== "past") sections.push(pinSection(m, "pins", pins));
-  sections.push({ section: "log", entries: logOf(m, at.day) });
-  return { sections, rests: { suggested: parts.rest, unsorted: restOf(0, unsorted) }, waiting: {} };
+/** The sections of one part of a day: the day's Plan (today, then what yesterday left open and
+ *  what's done), the week's or the month's buffer, or the day's log. */
+export function topSections(m: Model, parts: DayParts, at: DayAt, part: Part = "day"): Top {
+  const sections: TopSection[] =
+    part === "week" || part === "month"
+      ? [{ section: part, entries: entriesOf(m, parts[part]) }]
+      : part === "log"
+        ? [{ section: "log", entries: logOf(m, at.day) }]
+        : [
+            { section: "plan", entries: entriesOf(m, parts.plan) },
+            { section: "yesterday", entries: entriesOf(m, parts.yesterday) },
+            { section: "done", entries: entriesOf(m, parts.done) },
+          ];
+  return { sections, waiting: {} };
 }
 
 /** The threads view: the unfinished threads in Recent and By area (from `areas`), and the entries
@@ -230,7 +143,6 @@ export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
       ),
       { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
     ],
-    rests: {},
     waiting: { recent: areas.threads.filter(later).length, unfiled: unfiled.filter(later).length },
   };
 }

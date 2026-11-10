@@ -16,7 +16,6 @@ function rowNow(): Row | undefined {
   const r = outline.selRow;
   if (!r) return undefined;
   const s = r.depth === 0 ? r.section : null;
-  if (s === "pins") return "pins-due";
   if (isPinSection(s)) return "pinned";
   if (isDaySection(s)) return s;
   return r.thread ? "thread" : "entry";

@@ -264,13 +264,12 @@ S("its whole name: there it is", t("e"));
 S("↵: in it, everything as before", k("Enter"));
 S(":private again: not private any more", k(":"), t("private"), k("Enter"));
 
-// ---- No Suggested at Today: what's on the day is written onto it (p), not chosen from a list.
-S("q: no Suggested at Today", k("q"));
+// ---- Today is the day's own thread: what's on it is written onto it (p), not chosen from a list.
+S("q: Today", k("q"));
 S("zM: every fold at Today closed", k("z", "M"));
 
-// ---- Stance at Today: the entry's, as anywhere (a 4 or 5 in no thread is hot: first of what's
-// unsorted, in C's finder).
-S("on second note and more, 4: its stance, the row tinted", row("second note and more"), k("4"));
+// ---- Stance in the day's log: the entry's, as anywhere (a 4 or 5 in no thread is hot).
+S("gL, on second note and more, 4: its stance, the row tinted", k("g", "L"), row("second note and more"), k("4"));
 S("0: cleared", k("0"));
 S(
   "on a long entry in no thread, 4: its stance, so it's hot",
@@ -309,7 +308,12 @@ S(
 
 // ---- Writing windows (main/writing.ts): gw opens an entry in one, ⌘⇧↵ makes one of the entry
 // box; while one is open, its row says so and isn't edited here.
-S("on second note and more, gw: it opens in a writing window", row("second note and more"), k("g", "w"));
+S(
+  "gL, on second note and more, gw: it opens in a writing window",
+  k("g", "L"),
+  row("second note and more"),
+  k("g", "w"),
+);
 S(
   "its window open (main says so): the row says writing; i brings the window up instead",
   js(

@@ -19,11 +19,9 @@ S("inside the thread: the aim is an entry, edited", k("Enter"));
 S("write in it", k("o", "Meta+a"), t("drafted section one"), k("Meta+Enter"), k("Escape", "Escape"));
 S("q: the aim and what was written, on the plan row", k("q"));
 
-// ---- Also: what you actually did
+// ---- Time in a thread not on the day: nothing at Today (the day's thread is what's on it)
 S("an unplanned thread gets eleven minutes", row("Newthing"), k("Enter"), { wait: 660000 });
-S("q: Also, with its minutes", k("q"));
-S("dd on Also: that's time you spent", row("Newthing"), k("d", "d"));
-S("C, x on Also: a to-do, into the plan, done", k("C", "x"));
+S("q: Today, the day's own thread", k("q"));
 
 // ---- Any day
 S(
@@ -35,7 +33,6 @@ S("[: yesterday, moved to today (and not done)", k("["));
 S("[ again: a day with nothing", k("["));
 S("] ]: back to today", k("]", "]"));
 S("]: tomorrow", k("]"));
-S("dd on Suggested: not tomorrow", row("cap loose note two, with a link"), k("d", "d"));
 S("c there (in the threads view, over tomorrow): on tomorrow's plan", row("kid"), k("c"), k("Enter"));
 S("q: out of the threads view, still tomorrow; q again: back to today", k("q", "q"));
 S("[ and c: that day's over", k("["), row("Groceries"), k("c"));

@@ -8,7 +8,7 @@ import type { PinGroup, Section, TopSection } from "./outline";
 import type { Detail } from "./plantext";
 
 /** Pins as a section's rows: each entry, as filed in the thread it's pinned in. */
-export function pinSection(m: Model, section: Section, pins: Pin[]): TopSection {
+function pinSection(m: Model, section: Section, pins: Pin[]): TopSection {
   const shown = pins.filter((p) => m.get(p.entry));
   return {
     section,

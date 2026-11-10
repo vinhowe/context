@@ -5,7 +5,6 @@
 import { withHeadings } from "./headings";
 import { folds, foldedTop } from "./sections.svelte";
 import { todayMarks } from "./todaymarks";
-import { MORE_STEP, withMore, type MoreSection } from "./lately";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
@@ -30,6 +29,9 @@ import { track } from "./track";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 
+/** The heading each part of a day keeps on screen, empty or not (its add line is under it). */
+const KEPT: Record<"day" | "week" | "month", Section> = { day: "plan", week: "week", month: "month" };
+
 class Outline {
   /** Open folds (and long entries shown in full), by row key. */
   expanded = $state<string[]>([]);
@@ -47,11 +49,12 @@ class Outline {
     track(store.rev);
     const built = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
     if (view.current) return built;
-    // At Today, the day's tasks among its log's rows (unless the log is folded); then, there and
-    // in the threads and pins views, each section's heading as a line (headings.ts).
-    const marks = folds.has("log") || view.over ? [] : taskMarks(store.model, view.date);
-    const rows = view.over ? built : withTasks(withMore(built, view.top.rests), marks, this.expanded);
-    const kept: Section[] = view.over || view.kind === "past" ? [] : ["month", "week", "plan"];
+    // In the day's log, the day's tasks among its rows (unless it's folded); then, at Today and in
+    // the threads and pins views, each section's heading as a line (headings.ts).
+    const logged = !view.over && view.part === "log";
+    const marks = !logged || folds.has("log") ? [] : taskMarks(store.model, view.date);
+    const rows = view.over ? built : withTasks(built, marks, this.expanded);
+    const kept: Section[] = view.over || view.part === "log" || view.kind === "past" ? [] : [KEPT[view.part]];
     return withHeadings(rows, { folded: this.folding.counts, kept, waiting: view.pins ? {} : view.top.waiting });
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
@@ -173,7 +176,6 @@ export function keepShown(): void {
   keptFor = applied;
   if (key === null || (!outline.found && !changed) || rows.some((r) => r.key === key)) return;
   const near = view.current ? nearestShown(outline.allRows, rows, key) : null;
-  // Suggested's threads active lately are offers, not asking: arriving passes them by.
   outline.selectedKey = near ?? landing(rows);
 }
 
@@ -251,16 +253,16 @@ export function openFold(): void {
   else flash("Empty thread, [[↵]] to go in and write there");
 }
 
-/** A line that isn't an entry's fold: a task line, a "more" line, a section's heading. */
-const notAFold = (r: Line): boolean => "task" in r || "more" in r || "heading" in r;
+/** A line that isn't an entry's fold: a task line, a section's heading. */
+const notAFold = (r: Line): boolean => "task" in r || "heading" in r;
 
 /** l on a line that's no thread's fold: a folded section's heading opens (an open one steps in),
- *  a "more" line shows more (a task's line, nothing). */
+ *  (a task's line, nothing). */
 function moreOn(r: Line): void {
   if ("heading" in r) {
     if (r.folded) folds.set(r.heading, false);
     else move(1);
-  } else if ("more" in r && r.more) showMore(r.section);
+  }
 }
 
 /** h: fold an open thread (or a section, on its heading); otherwise go to what this row sits
@@ -268,8 +270,7 @@ function moreOn(r: Line): void {
 export function closeFold(): void {
   const r = outline.selLine;
   if (!r) return;
-  if ("more" in r) showFewer(r.section);
-  else if ("heading" in r) folds.set(r.heading, true);
+  if ("heading" in r) folds.set(r.heading, true);
   else if (r.expanded) setOpen(r.key, false);
   else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
   else if (!outline.logged && r.section) outline.selectedKey = `section:${r.section}`;
@@ -279,19 +280,7 @@ export function toggleFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if ("heading" in r) folds.set(r.heading, !r.folded);
-  else if (!("more" in r)) setOpen(r.key, !r.expanded);
-  else if (r.more) showMore(r.section);
-  else showFewer(r.section);
-}
-
-/** A list's "more" line: five more of it (lately.ts). */
-export function showMore(list: MoreSection): void {
-  view.setShown(list, view.shown(list) + MORE_STEP);
-}
-
-/** A list back to five. */
-export function showFewer(list: MoreSection): void {
-  view.setShown(list, MORE_STEP);
+  else setOpen(r.key, !r.expanded);
 }
 
 /** zR opens every visible fold (repeat to go deeper); zM closes them all. */
@@ -300,13 +289,11 @@ export function openAllVisible(): void {
   for (const s of folds.folded) folds.set(s, false); // folded sections too
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("more" in r) && !("heading" in r))).map((r) => r.key),
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r))).map((r) => r.key),
   );
 }
 
 export function closeAll(): void {
   const { found, allRows, rows } = outline;
   outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
-  showFewer("suggested");
-  showFewer("unsorted");
 }

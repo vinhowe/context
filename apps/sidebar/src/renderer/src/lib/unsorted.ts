@@ -1,6 +1,6 @@
 // Today's Unsorted: what you caught and haven't placed. Entries in no thread from the last week,
 // the hot ones first (a stance of 4 or 5, or pinned overall), then the newest;
-// five at a time (lately.ts). After a week an entry fades from here on its own, still in No thread
+// After a week an entry fades from here on its own, still in No thread
 // (the threads view): a missed week never piles up. Each row sorts with the usual keys: f files
 // it, S makes it a thread of its own, P pins it, 1–5 says how hot, D drops it.
 import { stanceOf, type Entry, type Model } from "$shared/model";

@@ -1,6 +1,7 @@
 // Editing in place: the selected entry where it sits in the outline, or the thread's notes. One
 // editor is open at a time (ui.editing). j/k past its edge save and carry on in the neighbor,
 // so a thread edits like one vim buffer.
+import { tick } from "svelte";
 import { withBody, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
@@ -44,11 +45,17 @@ export function editBody(): void {
   if (view.current) ui.editing = { kind: "body", id: view.current.id };
 }
 
-/** A capture's caption: its entry, selected and open for writing. */
-export function editCaption(entry: Id): void {
+/** A capture's caption: its entry, selected and open for writing (at Today, in the day's log if
+ *  it isn't on the part of the day on screen). */
+export async function editCaption(entry: Id): Promise<void> {
   ui.overlay = null;
+  const rowOf = () => outline.rows.filter(isRow).find((x) => x.entry.id === entry);
+  if (!rowOf() && !view.current && !view.over) {
+    view.part = "log";
+    await tick();
+  }
   selectEntry(entry);
-  const r = outline.rows.filter(isRow).find((x) => x.entry.id === entry);
+  const r = rowOf();
   if (r) ui.editing = { kind: "entry", key: r.key, id: entry, insert: "start" };
 }
 

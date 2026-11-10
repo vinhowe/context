@@ -7,9 +7,10 @@
 // (taskfollow.svelte.ts), so it would be under the box nearly everywhere. With no thread on
 // screen, an unnamed task's first entry names it by its first words, and makes its thread
 // (taskthreads.ts).
+import { bufferFor } from "$shared/buffers";
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import type { EditorView } from "@codemirror/view";
-import { parseTerm } from "$shared/when";
+import { dayName, parseTerm } from "$shared/when";
 import * as act from "./actions";
 import { boxOf, keepBoxText, type ComposeDraft } from "./drafts";
 import { setDoc } from "./editor";
@@ -130,10 +131,23 @@ function namedBy(text: string): ReturnType<typeof naming> | undefined {
   return task && name ? naming(store.model, task.id, name) : undefined;
 }
 
-/** Where an entry of `text` goes, and the facts that come first (an unnamed task's thread). */
-function whereTo(text: string): { to: Id[]; before: Draft[] } {
+/** At Today, where the part of the day on screen takes what's written (today.ts): the day's Plan
+ *  (on that day), or the week's or the month's buffer (made first if need be); the log, nowhere. */
+function partOf(): { to: Id[]; before: Draft[]; day?: string } {
+  if (view.current || view.over || view.part === "log") return { to: [], before: [] };
+  if (view.part === "day") return { to: [], before: [], day: view.date };
+  const { thread, drafts } = bufferFor(store.model, view.part, view.date);
+  return { to: [thread], before: drafts };
+}
+
+/** Where an entry of `text` goes, the day it's on, and the facts that come first (an unnamed
+ *  task's thread, a buffer). */
+function whereTo(text: string): { to: Id[]; before: Draft[]; day?: string } {
   const named = compose.naming ? namedBy(text) : undefined;
-  return { to: [...(named ? [named.thread] : []), ...$state.snapshot(compose.dests)], before: named?.drafts ?? [] };
+  const part = partOf();
+  const to = [...(named ? [named.thread] : []), ...part.to, ...$state.snapshot(compose.dests)];
+  const day = compose.today ? view.today : part.day;
+  return { to, before: [...(named?.drafts ?? []), ...part.before], ...(day ? { day } : {}) };
 }
 
 /** Sent: the box empty, its choices gone. */
@@ -149,13 +163,12 @@ function cleared(editor: EditorView): void {
 /** What's in the box (`text`), sent as an entry: filed, felt, pinned and on today as the box says (an
  *  unnamed task's first entry naming it), and the box emptied. Both ways of sending go through
  *  here: ⌘↵, and ⌘⇧↵ into a writing window (writewindow.ts). */
-export async function sendBox(text: string): Promise<{ id: Id; to: Id[]; pinned: boolean }> {
-  const { to, before } = whereTo(text);
+export async function sendBox(text: string): Promise<{ id: Id; to: Id[]; pinned: boolean; day?: string }> {
+  const { to, before, day } = whereTo(text);
   const pin = pinToMake();
-  const today = compose.today ? view.today : undefined;
-  const id = await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), today, before });
+  const id = await act.addEntry(text, to, { stance: compose.stance, ...(pin ? { pin } : {}), today: day, before });
   if (ui.composer) cleared(ui.composer);
-  return { id, to, pinned: !!pin };
+  return { id, to, pinned: !!pin, day };
 }
 
 /** ⌘↵ or :w in the entry box: a new entry, filed into each destination (and pinned, with #pin). */
@@ -164,12 +177,11 @@ export async function submitComposer(): Promise<void> {
   if (!text) return;
   used("write.send");
   const seen = { text: text.toLowerCase(), stance: compose.stance ?? undefined, pinned: compose.pin !== null };
-  const today = compose.today;
-  const { to, pinned } = await sendBox(text);
+  const { to, pinned, day } = await sendBox(text);
   const hidden = hiddenHere(seen, to.length > 0);
   const said = [
     ...(pinned ? ["pinned"] : []),
-    ...(today ? ["on today"] : []),
+    ...(day ? [`on ${dayName(day, view.today)}`] : []),
     ...(hidden ? ["hidden by the filter"] : []),
   ];
   flash([addedTo(to), ...said].join(", "));

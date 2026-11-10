@@ -275,8 +275,6 @@ S("in and q: lands on the newest row, at the bottom, as a log does", k("Space"),
 // (Its fold is open: zR, earlier, opened every section.)
 S("dd on a line from yesterday: let go", row("Groceries"), k("d", "d"));
 S("u", k("u"));
-S("dd on Suggested: not today", row("cap loose note two, with a link"), k("d", "d"));
-S("u", k("u"));
 S("C, x on a line from yesterday: a to-do, on today, done", row("Groceries"), k("C", "x"));
 S("u u: as it was", k("u", "u"));
 S("C, x on an entry in no thread: a to-do, on the plan, done", k("G", "C", "x"));
