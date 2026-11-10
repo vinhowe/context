@@ -1,17 +1,13 @@
 // :due and :lead (docs/due.md), on the row on screen (in a thread: the thread). :due says when it's
 // due, and if you like how long before it you'd start: `:due fri`, `:due oct 20 5d` (a lead said
 // before stays unless you say one); `:due none`: not due any more. :lead says only how long before
-// you'd start, whosever the date (Canvas's stays Canvas's, so a moved date moves the start): `:lead
-// 5d`; L opens it on what it is now. An item from Canvas is taken up first. One undo each. The
-// words: $shared/dueline.
-import { canvasDay, DEFAULT_LEAD, dueOf } from "$shared/due";
+// you'd start: `:lead 5d`; L opens it on what it is now. One undo each. The words: $shared/dueline.
+import { DEFAULT_LEAD, dueOf } from "$shared/due";
 import { leadOf, parseDue } from "$shared/dueline";
 import type { EventData } from "$shared/events";
 import { titleOf, type Id } from "$shared/model";
 import { addDays } from "$shared/plan";
 import { dayName } from "$shared/when";
-import { ownEntry } from "./canvaskeys";
-import { standingFor } from "./canvasview";
 import { perform } from "./history";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -42,8 +38,7 @@ export async function dueCommand(arg: string, opened?: Id): Promise<void> {
     flashing(due.error);
     return;
   }
-  const id = target(opened);
-  const entry = id ? await ownEntry(id) : undefined;
+  const entry = target(opened);
   if (!entry) {
     flashing("Nothing to say it of: a row, or the thread you're in");
     return;
@@ -59,25 +54,13 @@ export async function leadCommand(arg: string, opened?: Id): Promise<void> {
     flashing("How long before it's due would you start? 5d, 1w");
     return;
   }
-  const id = target(opened);
-  // (When it's due is read before a Canvas item is taken up: the take isn't back from the log yet.)
-  const d = id ? dueBefore(id) : undefined;
-  const entry = id && d ? await ownEntry(id) : undefined;
+  const entry = target(opened);
+  const d = entry ? dueOf(store.model, entry) : undefined;
   if (!entry || !d) {
     flashing("Only something due has a lead: :due fri says when");
     return;
   }
-  // (Your own date stays yours; Canvas's stays Canvas's.)
-  await say(entry, { entry, ...(d.canvas ? {} : { day: d.day }), lead });
-}
-
-/** When a row is due: as due.ts says, or for one standing in for Canvas's, as Canvas says. */
-function dueBefore(id: Id): { day: string; canvas?: true } | undefined {
-  const item = standingFor(id);
-  if (item === undefined) return dueOf(store.model, id);
-  const i = store.model.canvas.items.get(item);
-  const day = i ? canvasDay(i) : undefined;
-  return day ? { day, canvas: true } : undefined;
+  await say(entry, { entry, day: d.day, lead });
 }
 
 /** L: :lead on the row, as it is now (three days unless said). */

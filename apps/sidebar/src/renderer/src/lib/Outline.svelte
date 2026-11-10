@@ -26,7 +26,6 @@
   import { focusRoot, ui } from "./ui.svelte";
   import { switchTo, view } from "./view.svelte";
   import EntryView from "./Entry.svelte";
-  import { standingFor } from "./canvasview";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
   import FocusMark from "./FocusMark.svelte";
@@ -212,7 +211,6 @@
       context={row.context}
       depth={row.depth}
       threadRow={row.thread}
-      standIn={standingFor(row.entry.id) !== undefined}
       expanded={row.expanded}
       {plan}
       term={termOfRow(row)}

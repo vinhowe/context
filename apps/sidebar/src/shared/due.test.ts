@@ -20,26 +20,19 @@ const FILE = new URL("./due.cases.json", import.meta.url);
 const TODAY = "2026-10-14";
 
 let n = 0;
-const fact = (type: string, data: Record<string, unknown>, actor = "you"): Ev =>
+const fact = (type: string, data: Record<string, unknown>): Ev =>
   ({
     id: `d${String(++n).padStart(4, "0")}`,
     type,
     v: 1,
     at: `2026-10-13T12:00:${String(n % 60).padStart(2, "0")}.000Z`,
-    actor,
+    actor: "you",
     device: "cases",
     data,
   }) as Ev;
 const entry = (id: string): Ev => fact("create", { entry: id, text: id });
 const due = (id: string, day: string | null, lead?: number): Ev =>
   fact("due", { entry: id, day, ...(lead === undefined ? {} : { lead }) });
-const canvasItem = (item: string, due: string, submitted = false): Ev =>
-  fact(
-    "canvas",
-    { item, course: "452", courseName: "CS 401: Databases", title: item, due, url: "https://canvas", submitted },
-    "canvas",
-  );
-
 const SAID: [string, Ev[]][] = [
   ["due in three days: asks from today (the lead it has unless said)", [entry("a"), due("a", "2026-10-17")]],
   ["due in four days: not yet", [entry("a"), due("a", "2026-10-18")]],
@@ -84,51 +77,6 @@ const SAID: [string, Ev[]][] = [
   [
     "a declined yesterday: asks again today",
     [entry("a"), due("a", "2026-10-15"), fact("decline", { entry: "a", day: "2026-10-13" })],
-  ],
-  [
-    "a Canvas item taken up: due when Canvas says, asking three days before",
-    [
-      entry("hw"),
-      canvasItem("assignment-1", "2026-10-17T05:59:00.000Z"),
-      fact("take", { item: "assignment-1", entry: "hw" }),
-    ],
-  ],
-  [
-    "a Canvas item with your own due day: yours stands",
-    [
-      entry("hw"),
-      canvasItem("assignment-1", "2026-10-17T05:59:00.000Z"),
-      fact("take", { item: "assignment-1", entry: "hw" }),
-      due("hw", "2026-10-20"),
-    ],
-  ],
-  [
-    "a Canvas item submitted: not asking",
-    [
-      entry("hw"),
-      canvasItem("assignment-1", "2026-10-15T05:59:00.000Z", true),
-      fact("take", { item: "assignment-1", entry: "hw" }),
-    ],
-  ],
-  ["a Canvas item not taken up: not an entry, so not asking", [canvasItem("assignment-1", "2026-10-15T05:59:00.000Z")]],
-  [
-    "a Canvas item with a lead of yours (no day): asks that long before Canvas's date",
-    [
-      entry("hw"),
-      canvasItem("assignment-1", "2026-10-21T05:59:00.000Z"),
-      fact("take", { item: "assignment-1", entry: "hw" }),
-      fact("due", { entry: "hw", lead: 7 }),
-    ],
-  ],
-  [
-    "and when Canvas moves its date, the start moves with it",
-    [
-      entry("hw"),
-      canvasItem("assignment-1", "2026-10-21T05:59:00.000Z"),
-      fact("take", { item: "assignment-1", entry: "hw" }),
-      fact("due", { entry: "hw", lead: 7 }),
-      canvasItem("assignment-1", "2026-10-25T05:59:00.000Z"),
-    ],
   ],
   ["several: soonest due first", [entry("b"), entry("a"), due("b", "2026-10-16"), due("a", "2026-10-15")]],
 ];

@@ -132,21 +132,6 @@ describe("hub", () => {
     expect(got.events.map((e: HubEvent) => e.id)).toEqual(["ok"]);
   });
 
-  it("takes Canvas's words only from the Canvas sync, and nothing else from it", async () => {
-    const { base } = await hub();
-    const by = (id: string, type: string, actor: string) => ({ ...ev(id, type), actor });
-    const events = [
-      by("a", "canvas", "canvas"),
-      by("b", "create", "canvas"),
-      by("c", "canvas", "you"),
-      by("d", "create", "you"),
-    ];
-    const res = await fetch(`http://${base}/events`, { method: "POST", body: JSON.stringify({ events }) }).then((r) =>
-      r.json(),
-    );
-    expect(res).toEqual({ ids: ["a", "d"], seq: 2 });
-  });
-
   it("stores assets by content hash", async () => {
     const { base } = await hub();
     const bytes = Buffer.from("not really a png");

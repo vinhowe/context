@@ -19,7 +19,6 @@ import "./editing.ts"; // then editing in live preview, and :plain
 import "./servers.ts"; // and which hub
 import "./dayplan.ts"; // and the Plan in time
 import "./planning.ts"; // then planning by name (C)
-import "./canvas.ts"; // and what Canvas says is coming up
 import "./done.ts"; // and what's done today, under Done
 import "./order.ts"; // and a thread in your order
 import "./buffers.ts"; // and last, the day's, week's and month's buffers

@@ -19,7 +19,6 @@
     entry,
     title,
     expanded,
-    standIn,
     tone,
     PlanIcon,
     ontoggle,
@@ -28,7 +27,6 @@
     entry: Entry;
     title: string;
     expanded: boolean;
-    standIn: boolean;
     tone: string;
     /** How the day's going with it, if it's on the plan. */
     PlanIcon?: Component<{ class?: string }>;
@@ -39,7 +37,7 @@
   const planning = $derived.by(() => {
     track(store.rev);
     // (Bare, as in Context's panel, nothing is planned from here.)
-    return standIn || ui.bare ? undefined : planningOf(entry);
+    return ui.bare ? undefined : planningOf(entry);
   });
   const shut = $derived(planning === "out");
 </script>
@@ -67,7 +65,6 @@
   use:tally={["row.enter", "dblclick"]}
   ondblclick={(e) => {
     e.stopPropagation();
-    if (standIn) ontoggle();
-    else onjump(entry.id);
+    onjump(entry.id);
   }}>{title}</button
 >

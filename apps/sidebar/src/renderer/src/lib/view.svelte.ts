@@ -13,7 +13,6 @@ import { dayName } from "$shared/when";
 import * as act from "./actions";
 import { visit } from "./seen";
 import { areasIn } from "./areas";
-import { withDue } from "./canvasview";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
 import { dateOf, todayChip, type Chip } from "./plantext";
@@ -162,11 +161,10 @@ class View {
     track(store.rev);
     return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today);
   });
-  /** How each row in the day's sections shows the day (limits and Also fill with the clock), and
-   *  when it's due if it's from Canvas. */
+  /** How each row in the day's sections shows the day (limits fill with the clock). */
   rowPlans = $derived.by(() => {
     track(store.rev);
-    return withDue(store.model, rowPlansOf(store.model, this.day, this.at), this.today);
+    return rowPlansOf(store.model, this.day, this.at);
   });
   /** The thread on screen as today sees it: on the plan, and how it's going; or put off. */
   chip = $derived.by((): Chip | null => {

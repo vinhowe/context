@@ -1,4 +1,4 @@
-// More of the script, after canvas.ts: what's done today, folded under Done, out of the Plan; r on
+// More of the script, after planning.ts: what's done today, folded under Done, out of the Plan; r on
 // it keeps it going (not done after all, and running again).
 import { cmd, js, k, row, S, t } from "./script.ts";
 

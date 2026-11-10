@@ -114,12 +114,10 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
-  // Canvas's words aren't yours to undo; a take is undone by deleting the entry it made (canvas.ts).
+  // (Canvas's, read by nothing now.)
   canvas: () => null,
   take: nothing,
-  mute: ({ data }, { model }) => [
-    { type: "mute", data: { course: data.course, on: model.canvas.isMuted(data.course) } },
-  ],
+  mute: nothing,
   ...HABIT_UNDO,
   ...WORK_UNDO,
   ...DUE_UNDO,

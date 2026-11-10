@@ -655,7 +655,7 @@
     "pastDue": {}
   },
   {
-    "name": "a Canvas item taken up: due when Canvas says, asking three days before",
+    "name": "several: soonest due first",
     "today": "2026-10-14",
     "facts": [
       {
@@ -666,352 +666,15 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "entry": "hw",
-          "text": "hw"
-        }
-      },
-      {
-        "id": "d0043",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:43.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-17T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      },
-      {
-        "id": "d0044",
-        "type": "take",
-        "v": 1,
-        "at": "2026-10-13T12:00:44.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "entry": "hw"
-        }
-      }
-    ],
-    "asking": [
-      {
-        "entry": "hw",
-        "due": "2026-10-16",
-        "start": "2026-10-13",
-        "canvas": true
-      }
-    ],
-    "pastDue": {}
-  },
-  {
-    "name": "a Canvas item with your own due day: yours stands",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0045",
-        "type": "create",
-        "v": 1,
-        "at": "2026-10-13T12:00:45.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "text": "hw"
-        }
-      },
-      {
-        "id": "d0046",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:46.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-17T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      },
-      {
-        "id": "d0047",
-        "type": "take",
-        "v": 1,
-        "at": "2026-10-13T12:00:47.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "entry": "hw"
-        }
-      },
-      {
-        "id": "d0048",
-        "type": "due",
-        "v": 1,
-        "at": "2026-10-13T12:00:48.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "day": "2026-10-20"
-        }
-      }
-    ],
-    "asking": [],
-    "pastDue": {}
-  },
-  {
-    "name": "a Canvas item submitted: not asking",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0049",
-        "type": "create",
-        "v": 1,
-        "at": "2026-10-13T12:00:49.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "text": "hw"
-        }
-      },
-      {
-        "id": "d0050",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:50.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-15T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": true
-        }
-      },
-      {
-        "id": "d0051",
-        "type": "take",
-        "v": 1,
-        "at": "2026-10-13T12:00:51.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "entry": "hw"
-        }
-      }
-    ],
-    "asking": [],
-    "pastDue": {}
-  },
-  {
-    "name": "a Canvas item not taken up: not an entry, so not asking",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0052",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:52.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-15T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      }
-    ],
-    "asking": [],
-    "pastDue": {}
-  },
-  {
-    "name": "a Canvas item with a lead of yours (no day): asks that long before Canvas's date",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0053",
-        "type": "create",
-        "v": 1,
-        "at": "2026-10-13T12:00:53.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "text": "hw"
-        }
-      },
-      {
-        "id": "d0054",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:54.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-21T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      },
-      {
-        "id": "d0055",
-        "type": "take",
-        "v": 1,
-        "at": "2026-10-13T12:00:55.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "entry": "hw"
-        }
-      },
-      {
-        "id": "d0056",
-        "type": "due",
-        "v": 1,
-        "at": "2026-10-13T12:00:56.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "lead": 7
-        }
-      }
-    ],
-    "asking": [
-      {
-        "entry": "hw",
-        "due": "2026-10-20",
-        "start": "2026-10-13",
-        "canvas": true
-      }
-    ],
-    "pastDue": {}
-  },
-  {
-    "name": "and when Canvas moves its date, the start moves with it",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0057",
-        "type": "create",
-        "v": 1,
-        "at": "2026-10-13T12:00:57.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "text": "hw"
-        }
-      },
-      {
-        "id": "d0058",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:58.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-21T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      },
-      {
-        "id": "d0059",
-        "type": "take",
-        "v": 1,
-        "at": "2026-10-13T12:00:59.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "entry": "hw"
-        }
-      },
-      {
-        "id": "d0060",
-        "type": "due",
-        "v": 1,
-        "at": "2026-10-13T12:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "hw",
-          "lead": 7
-        }
-      },
-      {
-        "id": "d0061",
-        "type": "canvas",
-        "v": 1,
-        "at": "2026-10-13T12:00:01.000Z",
-        "actor": "canvas",
-        "device": "cases",
-        "data": {
-          "item": "assignment-1",
-          "course": "452",
-          "courseName": "CS 401: Databases",
-          "title": "assignment-1",
-          "due": "2026-10-25T05:59:00.000Z",
-          "url": "https://canvas",
-          "submitted": false
-        }
-      }
-    ],
-    "asking": [],
-    "pastDue": {}
-  },
-  {
-    "name": "several: soonest due first",
-    "today": "2026-10-14",
-    "facts": [
-      {
-        "id": "d0062",
-        "type": "create",
-        "v": 1,
-        "at": "2026-10-13T12:00:02.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
           "entry": "b",
           "text": "b"
         }
       },
       {
-        "id": "d0063",
+        "id": "d0043",
         "type": "create",
         "v": 1,
-        "at": "2026-10-13T12:00:03.000Z",
+        "at": "2026-10-13T12:00:43.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1020,10 +683,10 @@
         }
       },
       {
-        "id": "d0064",
+        "id": "d0044",
         "type": "due",
         "v": 1,
-        "at": "2026-10-13T12:00:04.000Z",
+        "at": "2026-10-13T12:00:44.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1032,10 +695,10 @@
         }
       },
       {
-        "id": "d0065",
+        "id": "d0045",
         "type": "due",
         "v": 1,
-        "at": "2026-10-13T12:00:05.000Z",
+        "at": "2026-10-13T12:00:45.000Z",
         "actor": "you",
         "device": "cases",
         "data": {

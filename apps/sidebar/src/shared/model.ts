@@ -18,7 +18,6 @@ import { Habits, HABIT_APPLY } from "./habits";
 import { Works, WORK_APPLY } from "./work";
 import { focus, unfocus, type Visit } from "./visits";
 import { ENTRY_APPLY } from "./entryapply";
-import { Canvas, CANVAS_APPLY } from "./canvas";
 import { Dues, DUE_APPLY } from "./due";
 import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
@@ -92,7 +91,6 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
   ...FEEL_APPLY,
-  ...CANVAS_APPLY,
   ...DUE_APPLY,
   ...RANK_APPLY,
   ...WAIT_APPLY,
@@ -100,6 +98,11 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...CHALLENGE_APPLY,
   // (The cards' record: read by nothing now.)
   cohere: () => undefined,
+  // (What the school's Canvas said, and what was taken up or muted from it: read by nothing since
+  // 2026-11-10, when the Canvas integration went.)
+  canvas: () => undefined,
+  take: () => undefined,
+  mute: () => undefined,
   // (Time for an app: read by nothing since 2026-11-05, when only the phone's sheet opens one.)
   break: () => undefined,
   unbreak: () => undefined,
@@ -135,8 +138,6 @@ export class Model {
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
   readonly privacy = new Privacy();
-  /** What Canvas says of your items, and which you've taken up (canvas.ts). */
-  readonly canvas = new Canvas();
   /** What you've said is due, and when you'd start (due.ts). */
   readonly dues = new Dues();
   /** Each list's scores, from its sittings' choices (ranking.ts). */

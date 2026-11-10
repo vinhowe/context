@@ -122,7 +122,6 @@ export const AREAS = {
       ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
     "plan.due": ":due fri (5d): due that day, starting that long before it (three days unless said); :due none",
     "plan.lead": "L, :lead 5d: how long before it's due you'd start (three days unless said), whosever the date",
-    "plan.mute": ":mute on a row from Canvas: its course out of sight (again: back)",
     "day.step": "[ ]",
   },
   Pins: {

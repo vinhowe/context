@@ -45,15 +45,6 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   at 4am. A limit on a commitment fills with time focused in the thread; past it, the mode line
   says so. A commitment's aim (what done means that day) is an ordinary entry in it, shown under
   the row with the latest thing written in it that day.
-- **Coming up** (today, under Suggested): what the school's Canvas says is due in the next two
-  weeks, one line per course (`CS 401`, `3 in 2 weeks`, `next due Mon (2)`); `l` opens it onto
-  its items, each with when it's due. An item is Canvas's until you act on it: `c`, `>`, `r`, `x`
-  (or filing it, `F` `f` `m`) takes it up first, as an entry of yours in a thread for its course,
-  with a link to it on Canvas, then does what you pressed (one undo for the taking). `↵` on an
-  item opens it on Canvas; `dd` on a course's line mutes the course. A row of yours from Canvas
-  says when it's due wherever it shows, in amber once your plan for it no longer fits (planned or
-  put off past it). Submitted, or done here, it leaves. The Canvas sync writes what Canvas says
-  (docs/canvas.md); nothing of yours is ever made or changed by it.
 - **Pins:** an entry, as filed in a thread, held up as part of what that thread means to you now
   (`P`). A pin has a term, a week unless you say otherwise (`always` is allowed); when it ends
   the pin is due, still pinned, and the pins view's *Due* asks for it to be renewed (rewritten
@@ -148,7 +139,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `c` | commit the selected row to the day on screen (in a thread: today): opens `:commit` to edit, with what's committed now; a limit, a time, a part of the day, then what done means that day, all optional (`:commit 45m 15:00 outline the first three sections`, `:commit 1h afternoon`; the words are written in it as an entry, the aim; a part of the day counts only with nothing but details after it, so an aim can start with one). Not on a day gone by. |
 | `p` | at Today, a new line at the end of the list you're on: *This month* or *This week* (its heading, or one of its rows), else the Plan. As `o` there: one line of vim; ↵ (in insert mode) puts it on that list as written, free text, a new entry in no thread (nothing read out of it: `:today` reads names and lengths), and opens the next under it; ↵ on an empty line, or Esc Esc, gives the keyboard back. In a thread: the entry box, saying on today, so what you write is filed there and on the day |
 | `wd` `ww` `wm` | move the selected row (or a run chosen by `V`) to the day, the week or the month of the day on screen (in a thread: today's): off the list it was on, onto that one, one undo. On a line from yesterday, moving it lets it go there; on any other row it's only put on. `x` on a week's or month's row says it isn't something to tick |
-| `L` | how long before it's due you'd start the selected row (or the thread you're in): opens `:lead 3d` on what it is now; `5d` ↵. A date of your own stays yours; Canvas's stays Canvas's, so when it moves the start moves too (docs/due.md) |
+| `L` | how long before it's due you'd start the selected row (or the thread you're in): opens `:lead 3d` on what it is now; `5d` ↵. (docs/due.md) |
 | `+` | keep a thread out of planning (the selected thread, or the one you're in): it says "not for planning" with a dashed circle; `+` again puts it back. For what you write in but don't pursue. |
 | `J` `K` | in a thread, move the selected entry down or up: the thread is in your order from then on (a `your order` chip in the header; no days or sittings among its rows), what's written next still comes at the end, and `:bytime` puts it back as written. At Today, on *This week* or *This month*, move the row down or up in its buffer; on the day's plan, as it shows (in time): the day's order (`arrange`), as the phone's list moves a row. Rows planned alongside (`:with`) move as one with the first; on another of them, it moves out, on its own again. A time it had goes, and so does a part of the day it couldn't keep there (the flash says so; `u` puts it back). |
 | `x` | in a thread, on an entry: crossed off (a list's item got, a read read), struck through and gathered under "N closed" at the top of the thread, which opens like a fold; `x` again: not any more. Elsewhere: done that day / not done (on a line from yesterday: on today, done). Not on the plan (Recent, By area): put on it, done; that logs what you did. At Today, only on a to-do (`C`): a line is plain until it's made one, and `x` on a plain one says so. |

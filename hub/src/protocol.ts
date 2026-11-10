@@ -28,11 +28,6 @@ const MAX_ID = 64;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** The one thing the hub knows of what's in events: Canvas's words (`canvas` facts) come only from
- *  the Canvas sync (actor "canvas"), and it can say nothing else, so a mistake there can't touch
- *  anything of yours (the sidebar's docs/canvas.md). */
-const rightful = (e: Record<string, unknown>): boolean => (e.actor === "canvas") === (e.type === "canvas");
-
 export function isEvent(e: unknown): e is HubEvent {
   return (
     isRecord(e) &&
@@ -40,8 +35,7 @@ export function isEvent(e: unknown): e is HubEvent {
     e.id.length > 0 &&
     e.id.length <= MAX_ID &&
     typeof e.at === "string" &&
-    typeof e.type === "string" &&
-    rightful(e)
+    typeof e.type === "string"
   );
 }
 

@@ -32,7 +32,7 @@ export class HubLog {
   private seq = 0;
   private hub: string | undefined;
   private readonly url: string;
-  /** Who its facts say wrote them: Claude Code's hook, or the Canvas sync (src/canvas). */
+  /** Who its facts say wrote them: Claude Code's hook. */
   private readonly actor: string;
 
   constructor(url: string, actor = "claude-code") {

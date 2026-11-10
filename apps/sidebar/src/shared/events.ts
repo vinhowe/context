@@ -205,8 +205,8 @@ export interface EventData {
    *  after all. */
   close: { day: string; on?: boolean };
 
-  // ---- Canvas (canvas.ts, docs/canvas.md): what the school's Canvas says, in its own words, and
-  // what you make of it.
+  // ---- Canvas: what the school's Canvas said, in its own words, and what you made of it. In the log,
+  // read by nothing since 2026-11-10 (the user: "drop the canvas integration entirely").
 
   /** What Canvas says of one of your items now (written only by the Canvas sync, actor "canvas":
    *  the hub refuses it from anyone else). `item`: Canvas's kind and id ("assignment-1472697");
@@ -266,8 +266,8 @@ export interface EventData {
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 
   /** It's due that day ("YYYY-MM-DD", a plan's day), and you'd start `lead` whole days before
-   *  (three unless said); no day: when Canvas says, with that lead (an item taken up from it); a
-   *  null day: not due any more. The latest said stands whole, over Canvas's. */
+   *  (three unless said); no day: only a lead (once said of a Canvas item); a null day: not due any
+   *  more. The latest said stands whole. */
   due: { entry: Id; day?: string | null; lead?: number };
 }
 

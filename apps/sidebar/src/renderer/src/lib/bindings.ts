@@ -2,7 +2,6 @@
 // inputs handle their own keys; these only see keys meant for the outline.
 import { endRange, splitOff, startRange } from "./threadof";
 import { foldSection, jumpSection } from "./sectionkeys";
-import { onCanvas } from "./canvaskeys";
 import { writeSelected } from "./writewindow";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
@@ -177,7 +176,7 @@ const KEEPS_RANGE = new Set<Feature>([
 
 // Each binding counts as its feature being used, by the keys that ran it (usage.ts).
 const seq = new KeySeq(
-  () => onCanvas(BINDINGS), // (on a row from Canvas, acting on it takes it up first: canvaskeys.ts)
+  () => BINDINGS,
   (p) => (ui.pending = p),
   (b, keys) => {
     used(b.f, keys);

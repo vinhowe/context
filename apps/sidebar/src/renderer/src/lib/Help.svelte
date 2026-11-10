@@ -58,7 +58,6 @@
         [[":due"], "when it's due (fri, oct 20 5d), and so when it starts to ask; none: not due"],
         [["L", ":lead"], "how long before it's due you'd start (5d), whosever the date"],
         [["+", ":open"], "a thread for planning, or kept out of it (C won't suggest it)"],
-        [[":mute"], "on a row from Canvas: its course out of sight (again: back)"],
         [["l", "↵"], "on “N quiet threads” (By area): open it like a fold"],
       ],
     ],
