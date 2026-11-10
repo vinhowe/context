@@ -98,7 +98,7 @@ describe("the threads view", () => {
 });
 
 describe("a day's other parts", () => {
-  it("the week's and the month's buffers, and the log: everything written that day", () => {
+  it("the week's and the month's buffers, and the log: everything else written that day", () => {
     const m = history();
     apply(m, ...create("W"), { type: "buffer", data: { thread: "W", span: "week", of: weekOf(SAT) } });
     apply(m, ...create("l1", "W"), ...create("n1"));
@@ -106,7 +106,7 @@ describe("a day's other parts", () => {
     const of = (part: Part) => ids(topSections(m, parts, when(SAT), part).sections);
     expect(of("week")).toEqual([["week", ["l1"]]]);
     expect(of("month")).toEqual([]);
-    expect(of("log")).toEqual([["log", ["l1", "n1"]]]);
+    expect(of("log")).toEqual([["log", ["n1"]]]); // (the week's line is in the week, not here too)
     expect(ids(topSections(m, dayParts(m, when(FRI)), when(FRI), "log").sections)).toEqual([
       ["log", ["c1", "D", "a1", "wrote on fri"]], // as written
     ]);

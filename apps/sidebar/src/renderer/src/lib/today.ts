@@ -97,8 +97,13 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
   ];
 }
 
-/** Everything written that day (not threads or buffers, nor the names of tasks, nor breaks), from
- *  every thread and none, in the order it was written: the day's log. */
+/** In a week's or a month's buffer: shown there, so not in the log too (the user, 2026-11-09: a
+ *  line written in This week "jumped me to the bottom of the page where it's been put in the daily
+ *  log"). */
+const inBuffer = (m: Model, e: Entry): boolean => [...e.filings.keys()].some((t) => m.buffers.has(t));
+
+/** Everything written that day (not threads or buffers, nor what's in one, nor the names of tasks,
+ *  nor breaks), from every thread and none, in the order it was written: the day's log. */
 export function logOf(m: Model, day: string): Entry[] {
   return [...m.entries.values()]
     .filter(
@@ -106,6 +111,7 @@ export function logOf(m: Model, day: string): Entry[] {
         !e.deleted &&
         !isThread(e) &&
         !m.buffers.has(e.id) &&
+        !inBuffer(m, e) &&
         !m.tasks.isName(e.id) &&
         !isBreak(m, e.id) &&
         dayOf(Date.parse(e.createdAt)) === day,
