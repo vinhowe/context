@@ -8,7 +8,7 @@
   import { track } from "./track";
   import { view } from "./view.svelte";
 
-  const { target, onenter }: { target: Target; onenter: () => void } = $props();
+  const { target, width, onenter }: { target: Target; width: number; onenter: () => void } = $props();
 
   const p = $derived.by(() => {
     track(store.rev);
@@ -18,7 +18,8 @@
 
 <button
   type="button"
-  class="flex h-screen min-w-0 flex-1 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar px-2 pt-1.5 text-left text-xs/relaxed text-sidebar-foreground/80 hover:bg-muted/30"
+  style:width="{width}px"
+  class="flex h-screen shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar px-2 pt-1.5 text-left text-xs/relaxed text-sidebar-foreground/80 hover:bg-muted/30"
   title="Into this pane (⌃w h, ⌃w l)"
   onclick={onenter}
 >

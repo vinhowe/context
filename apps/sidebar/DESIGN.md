@@ -280,7 +280,8 @@ The original brief asked for:
   one `view` and outline, so every key works as ever), and the others show their name, notes and
   rows (`PanePreview.svelte`) until you move in, keeping the row you had selected. `⌃w v` splits,
   `⌃w h` `⌃w l` (`⌃h` `⌃l`) and `⌃w w` move, `⌃w c` closes, `⌃w o` keeps one. With more than
-  one, and the keyboard here, the window grows over the screen beside the strip, which stays as
+  one, the window slides out over the screen beside the strip, each pane the strip's width, the one
+  you're in kept at the edge for as long as it can be (`panecolumns.ts`), and the strip stays as
   it was (`main/wm.ts` `widened`; the user: "widen but don't change the footprint … it stays on
   top temporarily"). **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
   commit to one): the month, the week, today, tomorrow and the day after; `gl` again leaves the

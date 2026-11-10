@@ -19,6 +19,7 @@
   import Overlays from "$lib/Overlays.svelte";
   import PanePreview from "$lib/PanePreview.svelte";
   import { movePane, panes } from "$lib/panes.svelte";
+  import { drawn, fits } from "$lib/panecolumns";
 
   followFocus();
   onMount(connect);
@@ -32,31 +33,45 @@
     if (view.secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
   });
-  // Panes beside the one you're in (panes.svelte.ts) while the sidebar has the keyboard: the window
-  // grows over the screen to hold them.
-  const shown = $derived(ui.windowFocused && panes.list.length > 1);
-  const left = $derived(shown ? panes.list.slice(0, panes.at) : []);
-  const right = $derived(shown ? panes.list.slice(panes.at + 1) : []);
+  // Panes beside the one you're in (panes.svelte.ts): the window grows over the screen to hold them,
+  // each the strip's width, drawn as they come into view (panecolumns.ts).
+  let width = $state(window.innerWidth);
+  let strip = $state(window.innerWidth);
+  const many = $derived(panes.list.length > 1);
   $effect(() => {
-    window.sidebar.setColumns(shown ? panes.list.length : 1);
+    if (!many) strip = width;
   });
+  $effect(() => {
+    window.sidebar.setColumns(many ? panes.list.length : 1);
+  });
+  const range = $derived(
+    many ? drawn(panes.list.length, panes.at, fits(width, strip), ui.status?.side ?? "right") : null,
+  );
+  // The panes drawn before the one you're in, and after it, each with its place.
+  const left = $derived(range ? panes.list.slice(range[0], panes.at).map((p, i) => ({ p, i: range[0] + i })) : []);
+  const right = $derived(
+    range ? panes.list.slice(panes.at + 1, range[1] + 1).map((p, i) => ({ p, i: panes.at + 1 + i })) : [],
+  );
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);
   });
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} bind:innerWidth={width} />
 
-<div class="flex h-screen">
-  {#each left as p, i (i)}
-    <PanePreview target={p.target} onenter={() => void movePane(i)} />
+<div class="flex h-screen overflow-hidden {ui.status?.side === 'left' ? 'justify-start' : 'justify-end'}">
+  {#each left as { p, i } (i)}
+    <PanePreview target={p.target} width={strip} onenter={() => void movePane(i)} />
   {/each}
   <div
     bind:this={ui.root}
     tabindex="-1"
     style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
-    class="relative flex h-screen min-w-0 flex-1 flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
+    style:width={many ? `${String(strip)}px` : undefined}
+    class="relative flex h-screen min-w-0 shrink-0 {many
+      ? ''
+      : 'flex-1'} flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
     {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
   >
     <Header />
@@ -73,7 +88,7 @@
       <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>
     {/if}
   </div>
-  {#each right as p, i (i)}
-    <PanePreview target={p.target} onenter={() => void movePane(panes.at + 1 + i)} />
+  {#each right as { p, i } (i)}
+    <PanePreview target={p.target} width={strip} onenter={() => void movePane(i)} />
   {/each}
 </div>

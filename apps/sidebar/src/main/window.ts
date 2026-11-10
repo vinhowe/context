@@ -173,10 +173,10 @@ export class SidebarWindow {
   /** The window fills its strip; what's in it starts below any notification banner over it
    *  (banners.ts), the strip's own color above, so the desktop never shows through. Using it too:
    *  a banner never covers what you're working in (the user's call, 2026-10-21). */
-  private place(): void {
+  private place(animate = false): void {
     if (this.win.isDestroyed()) return;
     const strip = widened(this.layout.strip, this.o.prefs.get().side, this.columns);
-    this.win.setBounds(strip);
+    this.win.setBounds(strip, animate);
     this.push("win:inset", clearOfBanners(strip, this.banners).y - strip.y);
   }
 
@@ -184,7 +184,7 @@ export class SidebarWindow {
   setColumns(n: number): void {
     if (n === this.columns) return;
     this.columns = n;
-    this.place();
+    this.place(true); // (macOS slides it out and back: the panes come into view one by one)
   }
 
   /** Where notification banners are now (native/banners.m). */
