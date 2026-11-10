@@ -263,7 +263,8 @@ The original brief asked for:
 
 - **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
   that live where they always do. Today shows one part of the day at a time (`view.part`): the
-  day's own, its *Plan* (what's still to do), *From yesterday* (yesterday's lines not done,
+  day's own, its *Plan* (what's still to do; no heading, since the header says the day and its
+  budget, and the day's notes are at the top), *From yesterday* (yesterday's lines not done,
   folded: an offer to borrow, finish or let go, gone the day after: nothing carries over,
   `yesterday.ts`) and *Done* (folded until it's opened); the week's or the month's buffer
   (below); or the day's log (`gL`; `gL` again or `q` back), a timeline of what was written, the

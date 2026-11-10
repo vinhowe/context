@@ -39,7 +39,6 @@
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
-  import { budgetNote } from "./dayplan";
 
   // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
   // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
@@ -146,7 +145,6 @@
       <SectionHeading
         heading={line.heading}
         folded={line.folded}
-        note={line.heading === "plan" && view.day.time ? budgetNote(view.day.time) : undefined}
         selected={line.key === outline.selLine?.key}
         focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
         top={i === 0}

@@ -21,8 +21,8 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
 - **Focus is the person's**, not the device's: a focus from any device moves you, and focus
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
-- **Today** is the top view, the day's own thread: today's plan, with its free-text notes under
-  its heading (`b`), what's still to do (`2 of 4 done` in the header), yesterday's lines not done
+- **Today** is the top view, the day's own thread: today's plan, with no heading (the header says
+  the day, and how much is planned against what's left of it), its free-text notes at the top (`b`), what's still to do (`2 of 4 done` in the header), yesterday's lines not done
   offered after it under *From yesterday* (folded; ignored, they're gone tomorrow), and what's
   done of the plan under *Done*, folded until it's opened. The week and the month are buffers of
   their own, empty until you put something on them, each with notes too; `wd` `ww` `wm` move a

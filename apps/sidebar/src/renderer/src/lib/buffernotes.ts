@@ -21,7 +21,7 @@ export const notesOf = (span: Span, day: string): string => bodyOf(bufferOf(stor
 export function editNotes(): void {
   if (view.current) return editBody();
   const section = outline.selLine?.section;
-  const span = section ? SPAN_OF[section] : undefined;
+  const span = (section ? SPAN_OF[section] : undefined) ?? (view.part === "log" ? undefined : view.part);
   if (!span) {
     flash("[[b]] writes the notes of the day, the week or the month: on one of them", "warn");
     return;

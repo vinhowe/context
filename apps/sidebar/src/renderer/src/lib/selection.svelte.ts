@@ -29,8 +29,12 @@ import { track } from "./track";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
 
-/** The heading each part of a day keeps on screen, empty or not (its add line is under it). */
-const KEPT: Record<"day" | "week" | "month", Section> = { day: "plan", week: "week", month: "month" };
+/** The headings kept on screen though their section's empty: the week's or the month's, on its own
+ *  part of today or a later day (its first line goes under it). */
+function keptHeadings(): Section[] {
+  const p = view.part;
+  return !view.over && view.kind !== "past" && (p === "week" || p === "month") ? [p] : [];
+}
 
 class Outline {
   /** Open folds (and long entries shown in full), by row key. */
@@ -54,7 +58,7 @@ class Outline {
     const logged = !view.over && view.part === "log";
     const marks = !logged || folds.has("log") ? [] : taskMarks(store.model, view.date);
     const rows = view.over ? built : withTasks(built, marks, this.expanded);
-    const kept: Section[] = view.over || view.part === "log" || view.kind === "past" ? [] : [KEPT[view.part]];
+    const kept = keptHeadings();
     return withHeadings(rows, { folded: this.folding.counts, kept, waiting: view.pins ? {} : view.top.waiting });
   });
   /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */

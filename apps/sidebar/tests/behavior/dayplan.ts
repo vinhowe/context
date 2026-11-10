@@ -37,7 +37,7 @@ S(
   cmd("commit 30m afternoon"),
 );
 S(
-  ":commit 14h on Write the report: more planned than the day has left, so the Plan's heading says so, in amber",
+  ":commit 14h on Write the report: more planned than the day has left, so the header says so, in amber",
   row("Write the report"),
   cmd("commit 14h"),
 );

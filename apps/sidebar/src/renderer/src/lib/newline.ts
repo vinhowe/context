@@ -14,13 +14,20 @@ const SECTION: Record<Span, BufferSection> = { month: "month", week: "week", day
 const headingOf = (rows: readonly Line[], section: BufferSection): number =>
   rows.findIndex((r) => "heading" in r && r.heading === section && !r.folded);
 
+/** Where a section's lines start: under its heading, or for the Plan (it has none) at the top. None
+ *  if it isn't shown. */
+function startOf(rows: readonly Line[], section: BufferSection): number | undefined {
+  const head = headingOf(rows, section);
+  return head >= 0 ? head + 1 : section === "plan" ? 0 : undefined;
+}
+
 /** The index it shows before: after the row `at` and what's open under it, or before it; first
  *  without one; at the section's end if that row's gone. None if the section isn't shown. */
 function lineAt(rows: readonly Line[], { span, at, before }: Adding): number | undefined {
   const section = SECTION[span];
-  const head = headingOf(rows, section);
-  if (head < 0) return undefined;
-  if (!at) return head + 1;
+  const start = startOf(rows, section);
+  if (start === undefined) return undefined;
+  if (!at) return start;
   const k = rows.findIndex((r) => isRow(r) && r.depth === 0 && r.section === section && r.entry.id === at);
   if (k < 0) return rows.findLastIndex((r) => r.section === section) + 1;
   if (before) return k;

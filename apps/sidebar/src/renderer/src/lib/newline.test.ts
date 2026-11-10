@@ -22,7 +22,7 @@ const where = (adding: Parameters<typeof withNewLine>[2]["adding"]): number | "a
 describe("a new line at Today", () => {
   it("o: under the row and what's open under it; O: above it; on the heading: first", () => {
     const at = (key: string) => rows.findIndex((l) => l.key === key);
-    expect(where({ span: "week", at: "b" })).toBe(at("plan:p:0") - 1);
+    expect(where({ span: "week", at: "b" })).toBe(at("plan:p:0")); // (the Plan has no heading)
     expect(where({ span: "week", at: "b", before: true })).toBe(at("week:b:0"));
     expect(where({ span: "week" })).toBe(at("week:a:0"));
     expect(where({ span: "day", at: "p" })).toBe("after");

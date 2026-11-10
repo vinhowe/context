@@ -52,7 +52,7 @@ function rowsOf(m: Model, sections: [Section, string[]][]) {
 describe("Today's outline", () => {
   const m = model("a", "b", "c", "d");
 
-  it("heads each section where it starts, and says what's waiting at the end of its own", () => {
+  it("heads each section where it starts (but the day's Plan), and says what's waiting at the end of its own", () => {
     const rows = rowsOf(m, [
       ["plan", ["a"]],
       ["recent", ["b"]],
@@ -66,17 +66,9 @@ describe("Today's outline", () => {
     ]);
     const waiting = { recent: 2, unfiled: 1 };
     const lines = withHeadings(rows, { folded: {}, kept: [], waiting });
-    expect(lines.map((l) => l.key)).toEqual([
-      "section:plan",
-      "/a",
-      "section:recent",
-      "/b",
-      "section:unfiled",
-      "/c",
-      "/d",
-    ]);
+    expect(lines.map((l) => l.key)).toEqual(["/a", "section:recent", "/b", "section:unfiled", "/c", "/d"]);
     const { before, after } = buildRootLayout(lines, waiting);
-    expect([...before]).toEqual([[4, [{ key: "waiting:recent", waiting: 2 }]]]);
+    expect([...before]).toEqual([[3, [{ key: "waiting:recent", waiting: 2 }]]]);
     expect(after).toEqual([{ key: "waiting:unfiled", waiting: 1 }]);
   });
 

@@ -6,6 +6,7 @@
   import { titleOf } from "$shared/model";
   import { pinCount } from "./pinview";
   import { dayTitle, progress } from "./plantext";
+  import { budgetNote } from "./dayplan";
   import { outline } from "./selection.svelte";
   import { tally } from "./tally";
   import { switchTo, toggleTracking, view } from "./view.svelte";
@@ -30,6 +31,11 @@
     track(store.rev);
     return progress(store.model, [...view.day.plan, ...view.day.done], view.date);
   });
+  /** At the day's own part, its budget: how much is planned, and how much day is left (in amber when
+   *  more is planned than that). */
+  const budget = $derived(
+    !view.current && view.part === "day" && view.day.time ? budgetNote(view.day.time) : undefined,
+  );
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
   const planning = $derived.by(() => {
     track(store.rev);
@@ -118,6 +124,15 @@
       >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
     >
   </div>
+  {#if budget}
+    <div
+      class="text-[0.625rem] tabular-nums {budget.warn
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-muted-foreground/70'}"
+    >
+      {budget.text}
+    </div>
+  {/if}
   {#if !view.head}<SectionChips />{/if}
   {#if !view.tracking && view.focused && view.focused.id !== view.current?.id}
     {@const focused = view.focused}

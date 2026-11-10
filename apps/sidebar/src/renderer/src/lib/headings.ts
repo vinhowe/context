@@ -1,6 +1,8 @@
 // Section headings as lines (at Today, and in the threads and pins views): j/k stop on them, and
 // they fold their section (za, ↵, h and l, or a click; sections.svelte.ts). A section has its
-// heading when it has rows, is folded, keeps its place empty (the plan), or has things waiting.
+// heading when it has rows, is folded, keeps its place empty (the week, the month), or has things
+// waiting. The day's Plan has none (the user, 2026-11-10: "why do we have a 'plan' header in
+// today?"): Today is the day's own thread, and its header says the day.
 import { SECTIONS, type Line, type Section } from "./outline";
 
 /** A section's heading, as a line (`folded`: how much is in it, folded). */
@@ -48,7 +50,8 @@ export function withHeadings(
   for (const s of SECTIONS) {
     const run = runs.get(s) ?? [];
     const f = o.folded[s];
-    if (run.length || f || o.kept.includes(s) || o.waiting[s]) out.push(headingLine(s, f), ...run);
+    if (s === "plan") out.push(...run);
+    else if (run.length || f || o.kept.includes(s) || o.waiting[s]) out.push(headingLine(s, f), ...run);
   }
   return [...out, ...loose];
 }
