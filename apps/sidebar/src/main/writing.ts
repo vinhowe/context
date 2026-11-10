@@ -216,9 +216,13 @@ export class WritingWindows {
     this.win?.webContents.send("write:tabs", { tabs: [...this.tabs], active: this.active });
   }
 
-  /** In the Dock while the window's up. */
+  /** In the Dock while the window's up, with context's icon (resources/icon.svg; the PNG from it by
+   *  `rsvg-convert -w 1024 icon.svg -o icon.png`), not Electron's. */
   private dock(): void {
-    if (process.platform === "darwin") app.setActivationPolicy(this.win?.isVisible() ? "regular" : "accessory");
+    const up = this.win?.isVisible() ?? false;
+    if (process.platform !== "darwin") return this.keepSoon();
+    app.setActivationPolicy(up ? "regular" : "accessory");
+    if (up) app.dock.setIcon(join(app.getAppPath(), "resources", "icon.png"));
     this.keepSoon();
   }
 
