@@ -144,7 +144,7 @@ S("a click on the other note: the edit saved, that one selected", row("first not
 S(
   "↵ to edit it; the keyboard taken off it some other way: the next key gives it back, then typing goes in",
   k("Enter"),
-  js("document.getElementById('app').firstElementChild.focus()"),
+  js(`document.querySelector('#app [tabindex="-1"]').focus()`),
   k("x"),
   t(" again"),
 );

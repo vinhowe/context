@@ -48,6 +48,7 @@ const api = {
   inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),
+  setColumns: (n: number) => tell("win:columns", n),
   summonDrawn: () => tell("win:summon-drawn"),
   onCycle: on("win:cycle"),
 

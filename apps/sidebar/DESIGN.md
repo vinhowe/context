@@ -274,6 +274,17 @@ The original brief asked for:
   Time to start, Also and Pins due with the day becoming a thread (2026-11-10); a name written
   there is what's called that first (`plannable.ts`: what needs a start, what's due soon, what's
   up today, what's been planned lately, what's unsorted, then the threads).
+- **Panes, as vim's windows** (`lib/panes.svelte.ts`; the user, 2026-11-10: "thread splits should
+  be possible … the multi pane navigation situation should be very fast and vim like"). Side by
+  side, each a thread or a part of a day, one with the keyboard: that one is the live view (the
+  one `view` and outline, so every key works as ever), and the others show their name, notes and
+  rows (`PanePreview.svelte`) until you move in, keeping the row you had selected. `⌃w v` splits,
+  `⌃w h` `⌃w l` (`⌃h` `⌃l`) and `⌃w w` move, `⌃w c` closes, `⌃w o` keeps one. With more than
+  one, and the keyboard here, the window grows over the screen beside the strip, which stays as
+  it was (`main/wm.ts` `widened`; the user: "widen but don't change the footprint … it stays on
+  top temporarily"). **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
+  commit to one): the month, the week, today, tomorrow and the day after; `gl` again leaves the
+  one you're in.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
   user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome

@@ -17,6 +17,8 @@
   import Outline from "$lib/Outline.svelte";
   import ThreadNotes from "$lib/ThreadNotes.svelte";
   import Overlays from "$lib/Overlays.svelte";
+  import PanePreview from "$lib/PanePreview.svelte";
+  import { movePane, panes } from "$lib/panes.svelte";
 
   followFocus();
   onMount(connect);
@@ -30,6 +32,14 @@
     if (view.secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
   });
+  // Panes beside the one you're in (panes.svelte.ts) while the sidebar has the keyboard: the window
+  // grows over the screen to hold them.
+  const shown = $derived(ui.windowFocused && panes.list.length > 1);
+  const left = $derived(shown ? panes.list.slice(0, panes.at) : []);
+  const right = $derived(shown ? panes.list.slice(panes.at + 1) : []);
+  $effect(() => {
+    window.sidebar.setColumns(shown ? panes.list.length : 1);
+  });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);
@@ -38,24 +48,32 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div
-  bind:this={ui.root}
-  tabindex="-1"
-  style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
-  class="relative flex h-screen flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
+<div class="flex h-screen">
+  {#each left as p, i (i)}
+    <PanePreview target={p.target} onenter={() => void movePane(i)} />
+  {/each}
+  <div
+    bind:this={ui.root}
+    tabindex="-1"
+    style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
+    class="relative flex h-screen min-w-0 flex-1 flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
     {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
->
-  <Header />
-  <ThreadNotes />
-  <FilterBar />
-  <Outline />
-  <Composer />
-  <ModeLine />
+  >
+    <Header />
+    <ThreadNotes />
+    <FilterBar />
+    <Outline />
+    <Composer />
+    <ModeLine />
 
-  <!-- overlays sit over the log -->
-  <Overlays />
-  <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
-  {#if ui.windowFocused && !ui.bare}
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>
-  {/if}
+    <!-- overlays sit over the log -->
+    <Overlays />
+    <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
+    {#if ui.windowFocused && !ui.bare}
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>
+    {/if}
+  </div>
+  {#each right as p, i (i)}
+    <PanePreview target={p.target} onenter={() => void movePane(panes.at + 1 + i)} />
+  {/each}
 </div>

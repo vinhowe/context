@@ -8,7 +8,7 @@ import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
-import { computeLayout, sidebarDisplay, type Layout, type NativeWM } from "./wm.js";
+import { computeLayout, sidebarDisplay, widened, type Layout, type NativeWM } from "./wm.js";
 
 const TRUST_POLL_MS = 2000;
 const FULLSCREEN_POLL_MS = 1000;
@@ -46,6 +46,8 @@ export class SidebarWindow {
   private banners: Rectangle[] = [];
   private trustPoll: NodeJS.Timeout | null = null;
   private layoutHeard: (() => void)[] = [];
+  /** How many panes wide the window is (one: the strip). */
+  private columns = 1;
 
   constructor(private readonly o: WindowOptions) {
     const prefs = o.prefs.get();
@@ -173,9 +175,16 @@ export class SidebarWindow {
    *  a banner never covers what you're working in (the user's call, 2026-10-21). */
   private place(): void {
     if (this.win.isDestroyed()) return;
-    const { strip } = this.layout;
+    const strip = widened(this.layout.strip, this.o.prefs.get().side, this.columns);
     this.win.setBounds(strip);
     this.push("win:inset", clearOfBanners(strip, this.banners).y - strip.y);
+  }
+
+  /** The renderer's panes on screen: the window as wide as they are, over what's beside it. */
+  setColumns(n: number): void {
+    if (n === this.columns) return;
+    this.columns = n;
+    this.place();
   }
 
   /** Where notification banners are now (native/banners.m). */

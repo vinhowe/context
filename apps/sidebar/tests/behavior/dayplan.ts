@@ -232,21 +232,36 @@ S("Esc, q: on the Plan", k("Escape", "q"));
 S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
 S("↵ then ⌘↵: sent, and on today's plan", k("Enter", "Meta+Enter"));
 S(
-  "Esc, gg, p on This month: a new line there; blog posts 8h ↵: on this month, as written",
-  k("Escape", "g", "g", "p"),
+  "Esc, gl, ⌃w h ⌃w h: glance, in the month's pane; p, blog posts 8h ↵: on this month, as written",
+  k("Escape", "g", "l", "Control+w", "h", "Control+w", "h", "p"),
   t("blog posts 8h"),
   k("Enter"),
 );
 S("Recipes ↵: on the month too, a line of its own (not the thread)", t("Recipes"), k("Enter"));
 S("↵ on an empty line: the keyboard back", k("Enter"));
-S("x on a month's row: not something to tick, saying so", k("x"));
+S("x on a month's row: not something to tick, saying so", row("Recipes"), k("x"));
 S("ww: moved to This week, off the month", k("w", "w"));
-S("wd: moved to the Plan, off the week", k("w", "d"));
-S("wm: back on the month, off the day", k("w", "m"));
-S("dd: off the month", k("d", "d"));
+S(
+  "⌃w l, wd on it: in the week's pane; moved to the Plan, off the week",
+  k("Control+w", "l"),
+  row("Recipes"),
+  k("w", "d"),
+);
+S("⌃w l, wm on it: in today's pane; back on the month, off the day", k("Control+w", "l"), row("Recipes"), k("w", "m"));
+S(
+  "⌃w h ⌃w h, dd on it: in the month's pane; off the month",
+  k("Control+w", "h", "Control+w", "h"),
+  row("Recipes"),
+  k("d", "d"),
+);
 S("u: on the month again", k("u"));
 S("V j on the month's rows, ww: both moved to the week, one undo", row("blog posts 8h"), k("V", "j", "w", "w"));
-S("wd on a row already on the day: says so, nothing moves", row("email Sam about the framing"), k("w", "d"));
+S(
+  "gl, q: one pane again, today's Plan; wd on a row already on the day: says so, nothing moves",
+  k("g", "l", "q"),
+  row("email Sam about the framing"),
+  k("w", "d"),
+);
 S("u six times: the moves and both lines undone (the rest go on as before)", k("u", "u", "u", "u", "u", "u"));
 S(
   ":predict on a line of the day: a challenge, what you predicted under it",

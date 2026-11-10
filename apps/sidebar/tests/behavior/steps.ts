@@ -213,7 +213,7 @@ S("wait for flash expiry", { wait: 3000 });
 S(
   "q to root, summon: the entry box, to write with no thread",
   k("Escape"),
-  js("document.getElementById('app').firstElementChild.focus()"),
+  js(`document.querySelector('#app [tabindex="-1"]').focus()`),
   k("q"),
   emit("win:summon", { kind: "composer" }),
 );

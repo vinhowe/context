@@ -224,7 +224,7 @@ const visited: (Id | null)[] = [];
 
 /** Go somewhere (null = Today). Tracking on, with the keyboard here: a visit (seen.ts), or out of
  *  it. Otherwise only the view changes. */
-async function goTo(id: Id | null): Promise<void> {
+export async function goTo(id: Id | null): Promise<void> {
   view.id = id;
   if (!view.tracking) return;
   if (id && ui.windowFocused) await visit(id);

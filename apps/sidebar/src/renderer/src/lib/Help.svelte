@@ -70,7 +70,12 @@
         [["gd"], "to where the selected entry lives (its thread, selected there)"],
         [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
         [["gt"], "the threads: Recent, By area, and what's in no thread"],
-        [["dd"], "on a pin in Pins due (Today) or in g': unpin"],
+        [["gL"], "the day's log: everything written that day (again, or q: back to the Plan)"],
+        [["gl"], "glance: the month, the week, today, tomorrow and the day after, side by side (again: one)"],
+        [["⌃w v"], "split the pane you're in: the same beside it"],
+        [["⌃w h", "⌃w l", "⌃h", "⌃l"], "into the pane to the left / right (⌃w w: round)"],
+        [["⌃w c", "⌃w o"], "close the pane you're in / only the one you're in"],
+        [["dd"], "on a pin in g': unpin"],
       ],
     ],
     [
@@ -143,7 +148,7 @@
   /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
    *  keys that would take the pane somewhere else. */
   const NOT_IN_A_PANE = new Set(["Anywhere", "Today", "Window"]);
-  const GOES_ELSEWHERE = new Set(["Space", "⌃6", "-", "_", "T", "t", ":e name", "gp", "gd", "g'", "gt"]);
+  const GOES_ELSEWHERE = new Set(["Space", "⌃6", "-", "_", "T", "t", ":e name", "gp", "gd", "g'", "gt", "gL", "gl"]);
   const here = ui.bare
     ? groups
         .filter(([name]) => !NOT_IN_A_PANE.has(name))

@@ -132,6 +132,10 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
 | `q` | leave the thread: the view becomes Today (the day's own thread: the plan, then yesterday's lines not done under From yesterday, then Done); from another day, or the day's log, back to today's plan; from the pins or threads view, back to where you were |
 | `gL` | the day's log: everything written that day from every thread, it opens at the bottom, on the newest row, as a log does (from a thread, today's); `gL` again, or `q`, back to the day's plan |
+| `gl` | glance: the month, the week, today, tomorrow and the day after, as panes side by side, you in today's; `gl` again: only the one you're in |
+| `⌃w v` (`⌃w s`) | split the pane you're in, as vim does: the same beside it, you in the new one. Each pane is a thread or a part of a day, and one has the keyboard (every key works there); the others show their name, notes and rows, and keep the row you had selected. With more than one, the window grows over the screen beside the strip while the sidebar has the keyboard; the strip windows are kept out of stays as it was |
+| `⌃w h` `⌃w l` (`⌃h` `⌃l`) | into the pane to the left or right (`⌃w w` / `⌃w W`: round), or click one |
+| `⌃w c` (`⌃w q`) / `⌃w o` | close the pane you're in / keep only the one you're in |
 | `gt` | the threads view: the threads by attention (Recent) and by structure (By area), then entries in no thread (also `:threads`, or "N in no thread"). Over the day you were on, so `c` plans for it; `gt` or `q` goes back. |
 | `}` / `{` | at Today (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
 | headings | each section's heading is a line j/k stop on: `h`, `za` or ↵ (or a click) fold it to its heading and count, `l` opens it (on an open one, steps in); `h` on a row at Today goes to its heading; `zf` folds the section you're in; `zR` opens them all. Folded sections stay folded on this device |

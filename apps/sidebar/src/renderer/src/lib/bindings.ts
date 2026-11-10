@@ -25,6 +25,7 @@ import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { openLine, startAdd } from "./linekeys";
 import { moveToSpan } from "./spankeys";
 import { toggleLog } from "./parts";
+import { closePane, glance, movePane, onlyPane, panes, splitPane } from "./panes.svelte";
 import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
@@ -137,6 +138,18 @@ const BINDINGS: Bindings = {
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
   gL: on("log.view", () => void toggleLog()),
+  gl: on("glance", () => void glance()),
+  "<C-w>v": on("pane.split", splitPane),
+  "<C-w>s": on("pane.split", splitPane),
+  "<C-w>c": on("pane.close", () => void closePane()),
+  "<C-w>q": on("pane.close", () => void closePane()),
+  "<C-w>o": on("pane.only", onlyPane),
+  "<C-w>h": on("pane.move", () => void movePane(panes.at - 1)),
+  "<C-w>l": on("pane.move", () => void movePane(panes.at + 1)),
+  "<C-h>": on("pane.move", () => void movePane(panes.at - 1)),
+  "<C-l>": on("pane.move", () => void movePane(panes.at + 1)),
+  "<C-w>w": on("pane.move", () => void movePane(panes.at + 1, true)),
+  "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
   '"': on("filter.pins", () => toggleFilter("#pin")),
   "[": on("day.step", () => shiftDay(-1)),

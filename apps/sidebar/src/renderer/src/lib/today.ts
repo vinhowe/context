@@ -99,7 +99,7 @@ function threadSections(threads: readonly Entry[], areas: Areas, now: number): T
 
 /** Everything written that day (not threads or buffers, nor the names of tasks, nor breaks), from
  *  every thread and none, in the order it was written: the day's log. */
-function logOf(m: Model, day: string): Entry[] {
+export function logOf(m: Model, day: string): Entry[] {
   return [...m.entries.values()]
     .filter(
       (e) =>

@@ -167,6 +167,8 @@ export interface Commands {
   "write:tab-closed": [entry: Id];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
+  /** How many panes are on screen: the window that many strips wide (main/wm.ts widened). */
+  "win:columns": [n: number];
   /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
   "win:dom-focus": [focused: boolean];
   /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */
