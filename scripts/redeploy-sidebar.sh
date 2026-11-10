@@ -16,6 +16,7 @@ ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
     pnpm exec node-gyp rebuild --directory=native --python=/opt/homebrew/bin/python3.12 >/tmp/gyp-sidebar.log 2>&1 && echo NATIVE_BUILD_OK || { tail -25 /tmp/gyp-sidebar.log; exit 1; }; \
   else echo NATIVE_UP_TO_DATE; fi; \
   pnpm exec electron-vite build >/tmp/build-sidebar.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build-sidebar.log; exit 1; }; \
+  bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }; \
   PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist; \
   cmp -s com.vinhowe.note-sidebar.plist \$PL || { cp com.vinhowe.note-sidebar.plist \$PL; launchctl bootout gui/\$(id -u)/com.vinhowe.note-sidebar 2>/dev/null; \
     for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true; }; \

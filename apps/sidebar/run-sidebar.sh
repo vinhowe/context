@@ -9,4 +9,7 @@ cd "$HOME/dev/note-agent/apps/sidebar" || exit 1
 export SIDEBAR_DEBUG=1 SIDEBAR_DEBUG_PORT=9334
 # Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log while testing).
 [ -f "$HOME/.note-sidebar.env" ] && set -a && . "$HOME/.note-sidebar.env" && set +a
-exec "node_modules/electron/dist/$(cat node_modules/electron/path.txt)" .
+# As context (context-app.sh), or as Electron while there's no context.app.
+APP="$HOME/Library/Application Support/context-sidebar/context.app/Contents/MacOS/Electron"
+[ -x "$APP" ] || APP="node_modules/electron/dist/$(cat node_modules/electron/path.txt)"
+exec "$APP" .
