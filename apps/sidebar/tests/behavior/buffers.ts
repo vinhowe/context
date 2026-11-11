@@ -62,5 +62,10 @@ S("q, ⌃w v: today split in two, in the new one", k("q", "Control+w", "v"));
 S("Space, blog, ↵: a thread in the new pane, today in the other", k("Space"), t("blog renamed"), k("Enter"));
 S("⌃w h: back in today's pane; ⌃h does nothing more", k("Control+w", "h", "Control+h"));
 S("⌃w w: round to the thread's pane", k("Control+w", "w"));
+S(
+  "⌃w p: back to today's, the one before; ⌃w ⌃p, ⌃ held: the thread's again",
+  k("Control+w", "p"),
+  k("Control+w", "Control+p"),
+);
 S("⌃w c: the thread's pane closed, today's alone", k("Control+w", "c"));
 S("gl, gl: glance, then back to the one pane", k("g", "l"), k("g", "l"));

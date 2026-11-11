@@ -4,8 +4,9 @@
 // outline: every key works there); the others show what's in theirs (PanePreview.svelte) until you
 // move into one, and keep the row you had selected. More than one, and the window grows over the
 // screen beside the strip while the sidebar has the keyboard (main/wm.ts widened), the strip itself
-// as it was. ⌃w v splits, ⌃w h l (⌃h ⌃l) and ⌃w w move, ⌃w c closes, ⌃w o leaves only the one
-// you're in. gl is glance (hardcoded, for now: the user didn't want to commit to a spec): the
+// as it was. As in vim: ⌃w v splits, ⌃w h l (⌃h ⌃l) move, ⌃w w goes round, ⌃w p back to the one you
+// were in last, ⌃w t b to the first and last, ⌃w c closes, ⌃w o leaves only the one you're in; each
+// as well with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). gl is glance (hardcoded, for now: the user didn't want to commit to a spec): the
 // month, the week, today, tomorrow and the day after; gl again, back to the one you're in.
 import { tick } from "svelte";
 import type { Id } from "$shared/model";
@@ -28,6 +29,8 @@ class Panes {
   list = $state<Pane[]>([]);
   /** The one with the keyboard. */
   at = $state(0);
+  /** The one it had before (⌃w p goes back there); -1: none. */
+  last = $state(-1);
   glancing = $state(false);
 }
 
@@ -67,6 +70,7 @@ export async function movePane(i: number, wrap = false): Promise<void> {
   const to = wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
   if (to === panes.at) return;
   keep();
+  panes.last = panes.at;
   panes.at = to;
   await show(panes.list[to]);
 }
@@ -77,6 +81,7 @@ export function splitPane(): void {
   if (!panes.list.length) panes.list = [p];
   keep();
   panes.list.splice(panes.at + 1, 0, p);
+  panes.last = panes.at;
   panes.at += 1;
   panes.glancing = false;
 }
@@ -88,7 +93,9 @@ export async function closePane(): Promise<void> {
     return;
   }
   panes.list.splice(panes.at, 1);
-  panes.at = Math.min(panes.at, panes.list.length - 1);
+  const back = panes.last > panes.at ? panes.last - 1 : panes.last;
+  panes.at = back >= 0 && back < panes.list.length ? back : Math.min(panes.at, panes.list.length - 1);
+  panes.last = -1;
   const p = panes.list[panes.at];
   if (panes.list.length < 2) onlyPane();
   await show(p);
@@ -98,6 +105,7 @@ export async function closePane(): Promise<void> {
 export function onlyPane(): void {
   panes.list = [];
   panes.at = 0;
+  panes.last = -1;
   panes.glancing = false;
 }
 
@@ -113,4 +121,13 @@ export async function glance(): Promise<void> {
   panes.at = 2;
   panes.glancing = true;
   await show(panes.list[2]);
+}
+
+/** ⌃w p: back to the pane you were in before this one. */
+export async function previousPane(): Promise<void> {
+  if (panes.last < 0 || panes.last >= panes.list.length) {
+    flash(panes.list.length < 2 ? "One pane: [[⌃w v]] splits it" : "No pane before this one");
+    return;
+  }
+  await movePane(panes.last);
 }

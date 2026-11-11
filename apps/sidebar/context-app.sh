@@ -8,7 +8,8 @@ set -e
 cd "$(dirname "$0")"
 DEST="$HOME/Library/Application Support/context-sidebar"
 APP="$DEST/context.app"
-STAMP="$(grep '"version"' node_modules/electron/package.json) $(shasum resources/icon.png context-app.sh | cut -c1-40 | tr '\n' ' ')"
+ICON=resources/AppIcon.icon
+STAMP="$(grep '"version"' node_modules/electron/package.json) $(find "$ICON" -type f -print0 | sort -z | xargs -0 shasum context-app.sh | cut -c1-40 | tr '\n' ' ')"
 if [ -d "$APP" ] && [ "$(cat "$DEST/stamp" 2>/dev/null)" = "$STAMP" ]; then
   echo CONTEXT_APP_UP_TO_DATE
   exit 0
@@ -17,15 +18,15 @@ fi
 T=$(mktemp -d)
 cp -R node_modules/electron/dist/Electron.app "$T/context.app"
 R="$T/context.app/Contents/Resources"
-mkdir "$T/icon.iconset"
-for s in 16 32 128 256 512; do
-  sips -z $s $s resources/icon.png --out "$T/icon.iconset/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) resources/icon.png --out "$T/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$T/icon.iconset" -o "$R/context.icns"
+PL="$T/context.app/Contents/Info.plist"
+# The icon as Icon Composer layers (the phone's too): Assets.car, which macOS draws in glass, and
+# AppIcon.icns from the same for anything older.
 rm -f "$R/electron.icns"
+xcrun actool "$ICON" --compile "$R" --platform macosx --minimum-deployment-target 26.0 --app-icon AppIcon \
+  --output-partial-info-plist "$T/icon.plist" >/dev/null
+/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$PL" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier example.teste.context.sidebar" -c "Set :CFBundleName context" \
-  -c "Set :CFBundleDisplayName context" -c "Set :CFBundleIconFile context.icns" "$T/context.app/Contents/Info.plist"
+  -c "Set :CFBundleDisplayName context" -c "Set :CFBundleIconFile AppIcon" -c "Add :CFBundleIconName string AppIcon" "$PL"
 
 # ssh can use the key only while its keychain is the default (and first): put both back after.
 KC=$HOME/Library/Keychains/context-signing.keychain-db

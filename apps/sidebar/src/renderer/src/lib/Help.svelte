@@ -74,6 +74,8 @@
         [["gl"], "glance: the month, the week, today, tomorrow and the day after, side by side (again: one)"],
         [["⌃w v"], "split the pane you're in: the same beside it"],
         [["⌃w h", "⌃w l", "⌃h", "⌃l"], "into the pane to the left / right (⌃w w: round)"],
+        [["⌃w p"], "back to the pane you were in last (⌃w t, ⌃w b: the first, the last)"],
+        [["⌃w ⌃w"], "any ⌃w command works with ⌃ still held, as in vim"],
         [["⌃w c", "⌃w o"], "close the pane you're in / only the one you're in"],
         [["dd"], "on a pin in g': unpin"],
       ],

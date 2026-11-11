@@ -25,7 +25,7 @@ import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { openLine, startAdd } from "./linekeys";
 import { moveToSpan } from "./spankeys";
 import { toggleLog } from "./parts";
-import { closePane, glance, movePane, onlyPane, panes, splitPane } from "./panes.svelte";
+import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
 import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
@@ -55,6 +55,36 @@ const RELEVANT = "#1-5 #pin";
 const stanceKeys = Object.fromEntries(
   ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), on("stance.set", () => setSelectedStance(n))]),
 );
+
+/** ⌃w and a key, as vim's window commands, each also with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). */
+function paneKeys(): Bindings {
+  const left = () => void movePane(panes.at - 1);
+  const right = () => void movePane(panes.at + 1);
+  const keys: [string, Binding][] = [
+    ["v", on("pane.split", splitPane)],
+    ["s", on("pane.split", splitPane)],
+    ["c", on("pane.close", () => void closePane())],
+    ["q", on("pane.close", () => void closePane())],
+    ["o", on("pane.only", onlyPane)],
+    ["h", on("pane.move", left)],
+    ["l", on("pane.move", right)],
+    ["w", on("pane.move", () => void movePane(panes.at + 1, true))],
+    ["p", on("pane.move", () => void previousPane())],
+    ["t", on("pane.move", () => void movePane(0))],
+    ["b", on("pane.move", () => void movePane(panes.list.length - 1))],
+  ];
+  return {
+    ...Object.fromEntries(
+      keys.flatMap(([k, b]) => [
+        [`<C-w>${k}`, b],
+        [`<C-w><C-${k}>`, b],
+      ]),
+    ),
+    "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
+    "<C-h>": on("pane.move", left),
+    "<C-l>": on("pane.move", right),
+  };
+}
 
 const BINDINGS: Bindings = {
   j: on("move.line", () => move(1)),
@@ -139,17 +169,7 @@ const BINDINGS: Bindings = {
   gt: on("threads.view", toggleThreads),
   gL: on("log.view", () => void toggleLog()),
   gl: on("glance", () => void glance()),
-  "<C-w>v": on("pane.split", splitPane),
-  "<C-w>s": on("pane.split", splitPane),
-  "<C-w>c": on("pane.close", () => void closePane()),
-  "<C-w>q": on("pane.close", () => void closePane()),
-  "<C-w>o": on("pane.only", onlyPane),
-  "<C-w>h": on("pane.move", () => void movePane(panes.at - 1)),
-  "<C-w>l": on("pane.move", () => void movePane(panes.at + 1)),
-  "<C-h>": on("pane.move", () => void movePane(panes.at - 1)),
-  "<C-l>": on("pane.move", () => void movePane(panes.at + 1)),
-  "<C-w>w": on("pane.move", () => void movePane(panes.at + 1, true)),
-  "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
+  ...paneKeys(),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
   '"': on("filter.pins", () => toggleFilter("#pin")),
   "[": on("day.step", () => shiftDay(-1)),

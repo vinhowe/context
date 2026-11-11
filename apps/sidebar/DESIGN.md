@@ -280,7 +280,8 @@ The original brief asked for:
   side, each a thread or a part of a day, one with the keyboard: that one is the live view (the
   one `view` and outline, so every key works as ever), and the others show their name, notes and
   rows (`PanePreview.svelte`) until you move in, keeping the row you had selected. `⌃w v` splits,
-  `⌃w h` `⌃w l` (`⌃h` `⌃l`) and `⌃w w` move, `⌃w c` closes, `⌃w o` keeps one. With more than
+  `⌃w h` `⌃w l` (`⌃h` `⌃l`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b` move, `⌃w c` closes, `⌃w o` keeps one,
+  each also with ⌃ held, as vim takes them (the user: "shift w is a pain after ctrl w"). With more than
   one, the window opens out at once over the screen beside the strip, each pane the strip's width, the one
   you're in kept at the edge for as long as it can be (`panecolumns.ts`), and the strip stays as
   it was (`main/wm.ts` `widened`; the user: "widen but don't change the footprint … it stays on

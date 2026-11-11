@@ -135,7 +135,7 @@ export const AREAS = {
     "log.view": "gL: the day's log, everything written that day from every thread",
     glance: "gl: the month, the week, today, tomorrow and the day after, side by side (again: back to one)",
     "pane.split": "⌃w v (or s): the pane you're in split, the same beside it",
-    "pane.move": "⌃w h l, ⌃h ⌃l, ⌃w w W: into the pane beside, or a click on it",
+    "pane.move": "⌃w h l, ⌃h ⌃l, ⌃w w W p t b (⌃ held or not): into another pane, or a click on it",
     "pane.close": "⌃w c (or q): the pane you're in closed",
     "pane.only": "⌃w o: only the pane you're in",
   },
