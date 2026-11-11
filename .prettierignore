@@ -9,3 +9,5 @@ pnpm-lock.yaml
 # Prose is written by hand; Prettier formats code.
 *.md
 **/threads.cases.json
+# Icon Composer writes this one (open it there to change the icon)
+apps/sidebar/resources/AppIcon.icon/
