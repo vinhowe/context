@@ -1,7 +1,8 @@
-// Which panes are drawn, in a window that may be part way through growing (main/window.ts slides it
-// out): as many as fit, each the strip's width, so nothing reflows as it grows. The one with the
-// keyboard is always among them and stays at the screen's edge for as long as it can; the panes
-// before it come into view as the window grows away from the edge, then the ones after.
+// Which panes are drawn, in a window that may not have grown yet (main/window.ts widens it at once,
+// but the renderer hears so a moment later): as many as fit, each the strip's width, so nothing
+// reflows. The one with the keyboard is always among them and stays at the screen's edge for as long
+// as it can; the panes before it come into view as the window grows away from the edge, then the
+// ones after.
 
 /** The first and last index drawn (inclusive) of `n` panes, `at` the one with the keyboard. */
 export function drawn(n: number, at: number, fit: number, side: "left" | "right"): [number, number] {
