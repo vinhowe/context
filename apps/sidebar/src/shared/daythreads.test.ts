@@ -284,8 +284,56 @@ describe("putting on, taking off, done and answered", () => {
       { type: "remind", data: { entry: "c", at: "2026-11-18T20:00:00.000Z" } },
     );
     const drafts = answerDrafts(m, { entry: "c", day: TODAY, words: "calm", matched: "yes" }, afternoon);
-    expect(drafts.map((d) => d.type)).toEqual(["report", "remind", "create", "buffer", "file", "mark"]);
+    expect(drafts.map((d) => d.type)).toEqual(["report", "create", "buffer", "file", "mark", "remind"]);
     apply(m, ...drafts);
     expect([daysOf(m, "c"), doneOn(m, "c", TODAY)]).toEqual([[TODAY], true]);
+  });
+});
+
+describe("a challenge's reminder: the evening of the earliest day on or after today holding it, not done", () => {
+  const afternoon = new Date(2026, 10, 18, 14);
+  const evening = (day: number, hour = 20) => new Date(2026, 10, day, hour).toISOString();
+  const challenge = (): Model =>
+    apply(
+      new Model(),
+      { type: "create", data: { entry: "c", text: "walk" } },
+      { type: "predict", data: { entry: "c", words: "calmer" } },
+    );
+  const reminds = (ds: Draft[]) => ds.flatMap((d) => (d.type === "remind" ? [d.data.at] : []));
+
+  it("put on today: tonight; put on a later day: that day's evening; only a challenge", () => {
+    expect(reminds(onDay(challenge(), "c", TODAY, afternoon))).toEqual([evening(18)]);
+    expect(reminds(onDay(challenge(), "c", "2026-11-20", afternoon))).toEqual([evening(20)]);
+    const plain = apply(new Model(), { type: "create", data: { entry: "a", text: "a" } });
+    expect(reminds(onDay(plain, "a", TODAY, afternoon))).toEqual([]);
+  });
+
+  it("on Wednesday first, then on today: moved to tonight", () => {
+    const m = challenge();
+    apply(m, ...onDay(m, "c", "2026-11-20", afternoon));
+    expect(reminds(onDay(m, "c", TODAY, afternoon))).toEqual([evening(18)]);
+  });
+
+  it("on today and tomorrow, answered tonight: tomorrow's evening, not none", () => {
+    const m = challenge();
+    apply(m, ...onDay(m, "c", TODAY, afternoon));
+    apply(m, ...onDay(m, "c", "2026-11-19", afternoon));
+    const answered = answerDrafts(m, { entry: "c", day: TODAY, words: "calm" }, afternoon);
+    expect(reminds(answered)).toEqual([evening(19)]);
+  });
+
+  it("taken off today, still on tomorrow: tomorrow's evening; taken off its only day: none", () => {
+    const m = challenge();
+    apply(m, ...onDay(m, "c", TODAY, afternoon));
+    apply(m, ...onDay(m, "c", "2026-11-19", afternoon));
+    expect(reminds(offDay(m, "c", TODAY, afternoon))).toEqual([evening(19)]);
+    const one = challenge();
+    apply(one, ...onDay(one, "c", TODAY, afternoon));
+    expect(reminds(offDay(one, "c", TODAY, afternoon))).toEqual([null]);
+  });
+
+  it("a reminder gone by lapsed with its day: put on today, asked about tonight", () => {
+    const m = apply(challenge(), { type: "remind", data: { entry: "c", at: evening(17) } });
+    expect(reminds(onDay(m, "c", TODAY, afternoon))).toEqual([evening(18)]);
   });
 });

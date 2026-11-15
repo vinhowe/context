@@ -1,16 +1,18 @@
 // Day threads (docs/day-threads.md): a day is its buffer thread (buffers.ts; two made at once, on
 // two devices, are both the day's), and a line is on a day by being filed in it, in its order.
 // Crossing off stays the entry's own; what happened on a day is the day's (`mark`, plan.ts
-// outcomes): done that day, while it's on that day. A challenge filed on a day is asked about that
-// day's evening, and taken off, the reminder goes too. From DAY_THREADS_FROM on, both devices read a
+// outcomes): done that day, while it's on that day. A challenge is asked about the evening of the
+// earliest day from today on whose thread holds it, not done there (put on, taken off and answered
+// move it). From DAY_THREADS_FROM on, both devices read a
 // day this way (before it, nothing here writes); a line an older build committed to such a day is
 // filed into its thread once, and taken off, its commit goes too. The phone keeps the same rules,
 // held to daythreads.cases.json.
 import { bufferFor, queueOf, queuedIn } from "./buffers";
-import { offDayDrafts, onDayDrafts } from "./challenge";
+import { isChallenge } from "./challenge";
 import type { Id } from "./events";
 import type { Draft, Entry, Model } from "./model";
-import { reportDrafts, type Answer } from "./report";
+import { dayOf } from "./plan";
+import { askOn, type Answer } from "./report";
 
 /** The first day that's its thread: agreed with the phone, so both read every day alike. */
 const DAY_THREADS_FROM = "2026-11-17";
@@ -29,7 +31,7 @@ export function daysOf(m: Model, entry: Id): string[] {
   });
 }
 
-const isOnDay = (m: Model, entry: Id, day: string): boolean => daysOf(m, entry).includes(day);
+export const isOnDay = (m: Model, entry: Id, day: string): boolean => daysOf(m, entry).includes(day);
 
 /** Done that day: marked so while it's on that day's thread (before the switch: the plan's
  *  outcome, as it was). */
@@ -50,19 +52,19 @@ export const doneDays = (m: Model, entry: Id): string[] => {
 export function onDay(m: Model, entry: Id, day: string, now = new Date()): Draft[] {
   if (day < DAY_THREADS_FROM || isOnDay(m, entry, day)) return [];
   const { thread, drafts } = bufferFor(m, "day", day, now);
-  return [...drafts, { type: "file", data: { entry, thread } }, ...onDayDrafts(m, entry, now, day)];
+  return [...drafts, { type: "file", data: { entry, thread } }, ...remindDrafts(m, entry, now, { add: day })];
 }
 
 /** The facts taking it off that day, and a challenge's reminder with it; an older build's commit to
  *  that day goes too, so it isn't filed again (filingCommits). */
-export function offDay(m: Model, entry: Id, day: string): Draft[] {
+export function offDay(m: Model, entry: Id, day: string, now = new Date()): Draft[] {
   const ts = day >= DAY_THREADS_FROM ? queuedIn(m, entry, "day", day) : [];
   if (!ts.length) return [];
   const committed = m.plans.item(day, entry)?.choice === "in" && !m.plans.item(day, entry)?.habit;
   return [
     ...ts.map((thread): Draft => ({ type: "unfile", data: { entry, thread } })),
     ...(committed ? [{ type: "uncommit", data: { entry, day } } as Draft] : []),
-    ...offDayDrafts(m, entry),
+    ...remindDrafts(m, entry, now, { except: day }),
   ];
 }
 
@@ -103,5 +105,21 @@ export function filingCommits(m: Model, now = new Date()): Draft[] {
 export function answerDrafts(m: Model, answer: Answer, now = new Date()): Draft[] {
   const { entry, day } = answer;
   const filed = onDay(m, entry, day, now).filter((d) => d.type !== "remind");
-  return [...reportDrafts(m, answer), ...filed, ...doneDrafts(m, entry, day, true)];
+  const asks = remindDrafts(m, entry, now, { except: day });
+  return [{ type: "report", data: answer }, ...filed, ...doneDrafts(m, entry, day, true), ...asks];
+}
+
+/** A challenge's reminder: the evening of the earliest day from today on whose thread holds it and
+ *  hasn't marked it done (with `add` put on, `except` taken off or answered). Moved there if it's
+ *  set for another day; gone if there's no such day; as it is if it's set for that day already. */
+function remindDrafts(m: Model, entry: Id, now: Date, change: { add?: string; except?: string }): Draft[] {
+  if (!isChallenge(m, entry)) return [];
+  const today = dayOf(now);
+  const open = daysOf(m, entry).filter((d) => d >= today && d !== change.except && !doneOn(m, entry, d));
+  const first = [...open, ...(change.add ? [change.add] : [])].sort()[0];
+  const r = m.reports.reminder(entry);
+  const toCome = r && Date.parse(r.at) > now.getTime() ? r : undefined;
+  if (!first) return r ? [{ type: "remind", data: { entry, at: null } }] : [];
+  if (toCome && dayOf(new Date(toCome.at)) === first) return [];
+  return [{ type: "remind", data: { entry, at: askOn(first, now).toISOString() } }];
 }

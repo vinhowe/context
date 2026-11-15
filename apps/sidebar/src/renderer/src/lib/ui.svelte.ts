@@ -4,18 +4,11 @@
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
 import type { Id } from "$shared/model";
-import type { Span } from "$shared/spans";
 import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
 
 /** Where a new line is open at Today: in the day's, the week's or the month's rows, after the row
  *  `at` (before it with `before`), or first when there's no row to go by (o on the heading). */
-export interface Adding {
-  span: Span;
-  at?: Id;
-  before?: boolean;
-}
-
 /** What the thread finder is open for (pickers.ts says what each one lists and does), and what's
  *  typed in it to begin with (a name several threads share, to choose among: names.ts). */
 export type Switch = (
@@ -38,9 +31,7 @@ type Overlay =
 
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }
-  | { kind: "body"; id: Id }
-  /** The notes of a buffer at Today (buffernotes.ts): `id`, its thread's, or the one it'll get. */
-  | { kind: "buffer"; id: Id; span: Span; day: string };
+  | { kind: "body"; id: Id };
 
 type Tone = "info" | "warn";
 
@@ -60,8 +51,6 @@ class Ui {
   /** Entries open in writing windows (main/writing.ts): their rows say so, and aren't edited here. */
   writing = $state<string[]>([]);
   composerFocused = $state(false);
-  /** A new line open among a buffer's rows at Today (NewLine.svelte): o, O or p. */
-  adding = $state<Adding | null>(null);
   /** The challenge whose answer line is open under its row (AnswerLine.svelte): X, or its
    *  notification clicked. */
   answering = $state<Id | null>(null);

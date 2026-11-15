@@ -52,7 +52,7 @@ class Compose {
     return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;
   });
   /** An unnamed task, no thread on screen: what's sent names it, by its first words. */
-  naming = $derived(!view.current && !this.offTask && this.task?.thread === null);
+  naming = $derived(!view.inThread && !view.over && !this.offTask && this.task?.thread === null);
   chips = $derived.by(() => {
     track(store.rev);
     return this.dests.map((id) => ({ id, title: titleOf(store.model.get(id)), extra: this.extra.includes(id) }));
@@ -131,12 +131,11 @@ function namedBy(text: string): ReturnType<typeof naming> | undefined {
   return task && name ? naming(store.model, task.id, name) : undefined;
 }
 
-/** At Today, where the part of the day on screen takes what's written (today.ts): the day's Plan
- *  (on that day), or the week's or the month's buffer (made first if need be); the log, nowhere. */
-function partOf(): { to: Id[]; before: Draft[]; day?: string } {
-  if (view.current || view.over || view.part === "log") return { to: [], before: [] };
-  if (view.part === "day") return { to: [], before: [], day: view.date };
-  const { thread, drafts } = bufferFor(store.model, view.part, view.date);
+/** At Today with no thread made yet for the day (or its week, month: docs/day-threads.md), the one
+ *  what's written makes and goes into; anywhere else, none (it goes where you are, compose.dests). */
+function partOf(): { to: Id[]; before: Draft[] } {
+  if (view.current || view.id || view.over) return { to: [], before: [] };
+  const { thread, drafts } = bufferFor(store.model, view.span, view.date);
   return { to: [thread], before: drafts };
 }
 
@@ -146,7 +145,7 @@ function whereTo(text: string): { to: Id[]; before: Draft[]; day?: string } {
   const named = compose.naming ? namedBy(text) : undefined;
   const part = partOf();
   const to = [...(named ? [named.thread] : []), ...part.to, ...$state.snapshot(compose.dests)];
-  const day = compose.today ? view.today : part.day;
+  const day = compose.today ? view.today : undefined;
   return { to, before: [...(named?.drafts ?? []), ...part.before], ...(day ? { day } : {}) };
 }
 

@@ -28,13 +28,18 @@ function written(m: Model, came: Came): void {
   }
 }
 
-/** Planned (when it was chosen, and the day it was for once that day has come), and pinned in. */
+/** Planned (when it was chosen, and the day it was for once that day has come): put in a day's
+ *  thread (docs/day-threads.md), or committed to a day as before them; and pinned in. */
 function plannedOrPinned(m: Model, today: string, threads: readonly Id[], came: Came): void {
+  const onDay = (id: Id, day: string, at: string): void => {
+    came(id, at);
+    if (day <= today) came(id, dayStart(day).toISOString());
+  };
   for (const id of threads) {
-    for (const [day, item] of m.plans.daysOf(id)) {
-      if (item.choice !== "in") continue;
-      came(id, item.since);
-      if (day <= today) came(id, dayStart(day).toISOString());
+    for (const [day, item] of m.plans.daysOf(id)) if (item.choice === "in") onDay(id, day, item.since);
+    for (const [t, f] of m.get(id)?.filings ?? []) {
+      const day = m.buffers.dayOf(t);
+      if (day) onDay(id, day, f.at);
     }
   }
   for (const p of pinsAll(m)) if (p.thread) came(p.thread, p.since);

@@ -8,7 +8,7 @@ import type { DayRow } from "./daytime";
 import { isRunning } from "./working";
 
 /** The row a row is planned alongside, followed as far as it goes (undefined: a loop). */
-export function leadOf(r: DayRow, byId: ReadonlyMap<Id, DayRow>): DayRow | undefined {
+function leadOf(r: DayRow, byId: ReadonlyMap<Id, DayRow>): DayRow | undefined {
   let at = r;
   const seen = new Set([r.id]);
   for (let next = at.with === undefined ? undefined : byId.get(at.with); next;) {

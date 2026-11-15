@@ -1,5 +1,6 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
+import { fileCommits } from "./filecommits";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
 import * as act from "./actions";
@@ -131,6 +132,7 @@ function keepLeftOver(): void {
 
 function onLoaded(): void {
   keepLeftOver();
+  fileCommits();
   void unfileBreaks();
   watchTask();
   if (!view.tracking) view.id = store.model.current?.id ?? null; // start where you last were

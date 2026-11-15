@@ -59,6 +59,11 @@ export class Buffers {
     return this.buffers.has(thread);
   }
 
+  /** A buffer thread's span and period, if it's one. */
+  keyOf(thread: Id): { span: Span; of: string } | undefined {
+    return this.buffers.get(thread);
+  }
+
   /** The day a day's buffer thread is for ("2026-11-17"), if it is one. */
   dayOf(thread: Id): string | undefined {
     const b = this.buffers.get(thread);
@@ -81,12 +86,15 @@ const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" 
 
 /** A buffer's name, the same on every device: "Sunday, November 8, 2026", "Week of November 8,
  *  2026", "November 2026". */
-function bufferName(span: Span, key: string): string {
+function nameOf(span: Span, key: string): string {
   if (span === "month") return `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
   const d = dayStart(key);
   const date = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   return span === "week" ? `Week of ${date}` : `${DAYS[d.getDay()]}, ${date}`;
 }
+
+/** The name the span's buffer for that day has, or would have once made. */
+export const bufferName = (span: Span, day: string): string => nameOf(span, bufferKey(span, day));
 
 /** The span's buffer for that day: the one it has, or a new one and the facts that make it. */
 export function bufferFor(m: Model, span: Span, day: string, now = new Date()): { thread: Id; drafts: Draft[] } {
@@ -97,7 +105,7 @@ export function bufferFor(m: Model, span: Span, day: string, now = new Date()): 
   return {
     thread,
     drafts: [
-      { type: "create", data: { entry: thread, text: bufferName(span, of) } },
+      { type: "create", data: { entry: thread, text: nameOf(span, of) } },
       { type: "buffer", data: { thread, span, of } },
     ],
   };

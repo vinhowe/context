@@ -9,9 +9,7 @@ import { capture } from "./changes";
 import { openIn, openSwitcher } from "./pickers";
 import { byName } from "$shared/names";
 import { pinCommand, unpinCommand } from "./pinkeys";
-import { commitCommand, deferCommand, doneCommand } from "./plankeys";
-import { leftCommand } from "./runkeys";
-import { withCommand } from "./withkeys";
+import { deferCommand } from "./daykeys";
 import { predictCommand } from "./challengekeys";
 import { todayCommand } from "./todaykeys";
 import { byTimeCommand } from "./orderkeys";
@@ -171,11 +169,7 @@ const COMMANDS: Command[] = [
   { f: "window.width", names: ["width"], run: width },
   { f: "capture", names: ["capture"], run: () => capture() },
   { f: "edit.plain", names: ["plain"], run: togglePlain },
-  { f: "plan.commit", names: ["commit"], run: (arg, _name, { entry }) => commitCommand(arg, entry) },
   { f: "plan.defer", names: ["defer"], run: (arg, _name, { entry }) => deferCommand(arg, entry) },
-  { f: "plan.done-saying", names: ["done"], run: (arg, _name, { entry }) => doneCommand(arg, entry) },
-  { f: "plan.left", names: ["left"], run: (arg, _name, { entry }) => leftCommand(arg, entry) },
-  { f: "plan.with", names: ["with"], run: (arg, _name, { entry }) => withCommand(arg, entry) },
   { f: "plan.today", names: ["today"], run: (arg) => todayCommand(arg) },
   { f: "thread.bytime", names: ["bytime"], run: () => byTimeCommand() },
   { f: "challenge.predict", names: ["predict"], run: (arg, _name, { entry }) => predictCommand(arg, entry) },

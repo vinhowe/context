@@ -1,22 +1,20 @@
 <script lang="ts">
-  // Where you are: the thread's title and how today sees it (or the day on screen, and how it's
-  // going; or the pins view, and how many are due), focus tracking, the thread you're still in
-  // while looking elsewhere, the threads this one is in, the ⌥Tab stack behind you, and the
-  // thread's notes. Names wrap rather than clip.
+  // Where you are: the thread's title and how today sees it (at Today, the day's thread, or its
+  // name until it's made: docs/day-threads.md; or the pins, threads or log view), focus tracking,
+  // the thread you're still in while looking elsewhere, the threads this one is in, the ⌥Tab stack
+  // behind you, and the thread's notes. Names wrap rather than clip.
   import { titleOf } from "$shared/model";
   import { pinCount } from "./pinview";
-  import { dayTitle, progress } from "./plantext";
-  import { budgetNote } from "./dayplan";
+  import { bufferName } from "$shared/buffers";
+  import { dayTitle } from "./plantext";
   import { outline } from "./selection.svelte";
   import { tally } from "./tally";
   import { switchTo, toggleTracking, view } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
-  import RunningStrip from "./RunningStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import CircleDot from "@lucide/svelte/icons/circle-dot";
   import { planningOf, toggleOpen } from "./openkeys";
@@ -26,20 +24,12 @@
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 
   const threadCount = $derived(view.topThreads.length);
-  /** How many of the day's to-dos are done (plain lines aren't counted). */
-  const done = $derived.by(() => {
-    track(store.rev);
-    return progress(store.model, [...view.day.plan, ...view.day.done], view.date);
-  });
-  /** At the day's own part, its budget: how much is planned, and how much day is left (in amber when
-   *  more is planned than that). */
-  const budget = $derived(
-    !view.current && view.part === "day" && view.day.time ? budgetNote(view.day.time) : undefined,
-  );
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
   const planning = $derived.by(() => {
     track(store.rev);
-    return view.current ? planningOf(view.current) : undefined;
+    // (A day's, week's or month's thread isn't something to plan.)
+    const c = view.current;
+    return c && !store.model.buffers.has(c.id) ? planningOf(c) : undefined;
   });
   /** The thread on screen is in your order (threadorder.ts), not as written. */
   const ordered = $derived.by(() => {
@@ -87,8 +77,7 @@
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap tabular-nums {view
             .chip.warn
             ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground'}"
-          >{#if view.chip.outcome === "done"}<CircleCheck class="size-3" />{/if}{view.chip.text}</span
+            : 'text-muted-foreground'}">{view.chip.text}</span
         >
       {/if}
       <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries"
@@ -104,13 +93,14 @@
           ? `, ${view.unfiledCount} in no thread`
           : ""}</span
       >
+    {:else if view.over === "log"}
+      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Log</h1>
+      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{dayTitle(view.date, view.today)}</span>
     {:else}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">{dayTitle(view.date, view.today)}</h1>
-      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{#if done}{done}{:else if view.kind === "today"}{threadCount} thread{threadCount === 1
-            ? ""
-            : "s"}{view.unfiledCount ? `, ${view.unfiledCount} in no thread` : ""}{/if}</span
-      >
+      <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
+      <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">
+        {bufferName(view.span, view.date)}
+      </h1>
     {/if}
     <button
       class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
@@ -124,16 +114,7 @@
       >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
     >
   </div>
-  {#if budget}
-    <div
-      class="text-[0.625rem] tabular-nums {budget.warn
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-muted-foreground/70'}"
-    >
-      {budget.text}
-    </div>
-  {/if}
-  {#if !view.head}<SectionChips />{/if}
+  {#if view.over}<SectionChips />{/if}
   {#if !view.tracking && view.focused && view.focused.id !== view.current?.id}
     {@const focused = view.focused}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
@@ -180,5 +161,4 @@
   {/if}
 </header>
 
-<RunningStrip />
 <PinnedStrip />

@@ -21,17 +21,17 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
 - **Focus is the person's**, not the device's: a focus from any device moves you, and focus
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
-- **Today** is the top view, the day's own thread: today's plan, with no heading (the header says
-  the day, and how much is planned against what's left of it), its free-text notes at the top (`b`), what's still to do (`2 of 4 done` in the header), yesterday's lines not done
-  offered after it under *From yesterday* (folded; ignored, they're gone tomorrow), and what's
-  done of the plan under *Done*, folded until it's opened. The week and the month are buffers of
-  their own, empty until you put something on them, each with notes too; `wd` `ww` `wm` move a
-  row between the three (a week's row says how many of the lines under it that week are done).
-  `gL` shows the day's log instead, a timeline: what was written, the stretches of attention, and what was done of the plan, where each
-  happened (`Breakfast done 9:40`). The threads view (`gt`) has the unfinished threads twice over,
+- **Today** is the top view: the day's own thread, "Saturday, November 21, 2026" (docs/day-threads.md),
+  opened like any thread, with its notes, its lines in your order (`J` `K`), and what's done that
+  day under "N closed" at its top (`x`). A line is on a day by being filed in its thread: written
+  there, or put there with `c` (on today) or `wd`. The week and the month are threads of their own
+  ("Week of November 15, 2026", "November 2026"), in glance (`gl`) beside the day; `wd` `ww` `wm`
+  move a row between the three. None is made until something's written in it. `gL` shows the day's
+  log instead, a timeline: what was written, the stretches of attention, and what was done, where
+  each happened. The threads view (`gt`) has the unfinished threads twice over,
   and the entries in no thread. *Recent* is by attention: what had your attention today, then the
   threads still held, the longest held first, at least 5 and at most 15. A thread holds its place
-  by how often you've come back to it (writing or editing in it, a plan, a pin; not just being in
+  by how often you've come back to it (writing or editing in it, putting it on a day, a pin; not just being in
   it): a one-off fades the next day, one you've come back to on many days holds for weeks. Nothing
   needs closing. Each names the areas it's in (the biggest first, two at most then "+N"; a click
   on one goes in). A thread with one parent, also in Recent, shows under it instead, and so on up;
@@ -40,19 +40,17 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   loop), and its fold holds the threads inside it, newest first; one filed in several shows under
   each, marked "also in …". Areas with nothing in 60 days fold into one line, "N quiet threads".
   By area always lists every area, whatever shows above it too (it's the whole structure);
-  otherwise each entry shows once among Today's rows, earlier sections winning. Anything put off
-  until a later day is left out of Recent, and says so (`2 waiting for later days`). A day starts
-  at 4am. A limit on a commitment fills with time focused in the thread; past it, the mode line
-  says so. A commitment's aim (what done means that day) is an ordinary entry in it, shown under
-  the row with the latest thing written in it that day.
+  otherwise each entry shows once among the view's rows, earlier sections winning. Anything put
+  off until a later day is left out of Recent, and says so (`2 waiting for later days`). A day
+  starts at 4am.
 - **Pins:** an entry, as filed in a thread, held up as part of what that thread means to you now
   (`P`). A pin has a term, a week unless you say otherwise (`always` is allowed); when it ends
   the pin is due, still pinned, and the pins view's *Due* asks for it to be renewed (rewritten
   first, if you like) or unpinned. Nothing drops out by itself. A pinned entry shows a pin in
   that thread (amber when due), `g'` lists every pin by stance, `"` filters to the pins here and
   inside, and the stance preview shows pins first.
-- **Any day:** `[` and `]` move to the day before or after. A day gone by is its record: the plan
-  with outcomes (`moved to Sat`, `not done`). A later day shows its plan.
+- **Any day:** `[` and `]` move to the day before or after, each its own thread: a day gone by holds
+  what was on it and what was done, a later day what's been put on it.
 
 ## Sync
 
@@ -130,7 +128,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `F` | put a thread into another (also `:in <thread>`): the thread you're in; at Today or in the threads view, the thread row selected; with a run chosen by `V`, every thread in it, in one undo. The ones it's already in come first (picking one takes it out), then where its tasks began, the likeliest parents |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
-| `q` | leave the thread: the view becomes Today (the day's own thread: the plan, then yesterday's lines not done under From yesterday, then Done); from another day, or the day's log, back to today's plan; from the pins or threads view, back to where you were |
+| `q` | leave the thread: the view becomes Today, the day's own thread (from another day, or a view over it: back to today's; from the pins, threads or log view, back to where you were) |
 | `gL` | the day's log: everything written that day from every thread, it opens at the bottom, on the newest row, as a log does (from a thread, today's); `gL` again, or `q`, back to the day's plan |
 | `gl` | glance: the month, the week, today, tomorrow and the day after, as panes side by side, you in today's; `gl` again: only the one you're in |
 | `⌃w v` (`⌃w s`) | split the pane you're in, as vim does: the same beside it, you in the new one. Each pane is a thread or a part of a day, and one has the keyboard (every key works there); the others show their name, notes and rows, and keep the row you had selected. With more than one, the window opens out over the screen beside the strip, each pane the strip's width, until you're back to one; the strip windows are kept out of stays as it was |
@@ -139,19 +137,17 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `gt` | the threads view: the threads by attention (Recent) and by structure (By area), then entries in no thread (also `:threads`, or "N in no thread"). Over the day you were on, so `c` plans for it; `gt` or `q` goes back. |
 | `}` / `{` | at Today (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
 | headings | each section's heading is a line j/k stop on: `h`, `za` or ↵ (or a click) fold it to its heading and count, `l` opens it (on an open one, steps in); `h` on a row at Today goes to its heading; `zf` folds the section you're in; `zR` opens them all. Folded sections stay folded on this device |
-| `[` / `]` | at Today: the day before / after (a day gone by shows what it held; `q` comes back) |
-| `c` | commit the selected row to the day on screen (in a thread: today): opens `:commit` to edit, with what's committed now; a limit, a time, a part of the day, then what done means that day, all optional (`:commit 45m 15:00 outline the first three sections`, `:commit 1h afternoon`; the words are written in it as an entry, the aim; a part of the day counts only with nothing but details after it, so an aim can start with one). Not on a day gone by. |
-| `p` | at Today, a new line at the end of the list you're on: *This month* or *This week* (its heading, or one of its rows), else the Plan. As `o` there: one line of vim; ↵ (in insert mode) puts it on that list as written, free text, a new entry in no thread (nothing read out of it: `:today` reads names and lengths), and opens the next under it; ↵ on an empty line, or Esc Esc, gives the keyboard back. In a thread: the entry box, saying on today, so what you write is filed there and on the day |
+| `[` / `]` | at Today: the day before / after, each its own thread (a day not made yet shows its name and nothing in it); `q` comes back |
+| `c` | the selected row (or the thread you're in) on today's thread, as itself: it stays where it was too |
+| `p` | the entry box, saying on today: what you write is filed where you are and in today's thread too |
 | `wd` `ww` `wm` | move the selected row (or a run chosen by `V`) to the day, the week or the month of the day on screen (in a thread: today's): off the list it was on, onto that one, one undo. On a line from yesterday, moving it lets it go there; on any other row it's only put on. `x` on a week's or month's row says it isn't something to tick |
 | `L` | how long before it's due you'd start the selected row (or the thread you're in): opens `:lead 3d` on what it is now; `5d` ↵. (docs/due.md) |
 | `+` | keep a thread out of planning (the selected thread, or the one you're in): it says "not for planning" with a dashed circle; `+` again puts it back. For what you write in but don't pursue. |
-| `J` `K` | in a thread, move the selected entry down or up: the thread is in your order from then on (a `your order` chip in the header; no days or sittings among its rows), what's written next still comes at the end, and `:bytime` puts it back as written. At Today, on *This week* or *This month*, move the row down or up in its buffer; on the day's plan, as it shows (in time): the day's order (`arrange`), as the phone's list moves a row. Rows planned alongside (`:with`) move as one with the first; on another of them, it moves out, on its own again. A time it had goes, and so does a part of the day it couldn't keep there (the flash says so; `u` puts it back). |
-| `x` | in a thread, on an entry: crossed off (a list's item got, a read read), struck through and gathered under "N closed" at the top of the thread, which opens like a fold; `x` again: not any more. Elsewhere: done that day / not done (on a line from yesterday: on today, done). Not on the plan (Recent, By area): put on it, done; that logs what you did. At Today, only on a to-do (`C`): a line is plain until it's made one, and `x` on a plain one says so. |
-| `C` | make the selected line a to-do, or plain again: a line is plain until it's made one (no circle, not counted in the header's "2 of 4 done"), and only a to-do is ticked by `x` at Today. A habit is ticked as ever, and a line already marked that day stays as marked |
-| `X` | on a challenge: its answer line, how it went, ↵, then `y` `p` `n` (as predicted?) or ↵, the day's answer and the line done. Otherwise done, saying what happened: opens `:done ` for the row; the words are written into the thread as an entry, so they're that day's "wrote" line |
+| `J` `K` | in a thread (a day's, week's or month's too), move the selected entry down or up: the thread is in your order from then on (a `your order` chip in the header; no days or sittings among its rows), what's written next still comes at the end, and `:bytime` puts it back as written |
+| `x` | in a day's thread: done that day (or not any more), gathered under "N closed" at its top; anywhere else, on an entry in a thread: crossed off (a list's item got, a read read), struck through and gathered under "N closed", like a fold; `x` again: not any more |
+| `X` | on a challenge: its answer line, how it went, ↵, then `y` `p` `n` (as predicted?) or ↵, the day's answer, and the line done that day |
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
-| `r` / `R` | run the selected row of today's plan from now: `r` switches to it (what else is running stops), `R` runs it alongside what's running; `r` on what's running stops it; on a row under *Done*, `r` keeps it going (not done after all, and running again); on a row planned alongside others, they all start together (`R`: together, alongside what's running). What's running shows in a strip under the header, wherever you are (a click goes into it), with until when it would end, and on the phone's Lock Screen; on a row worked on, `c` opens `:left` to say what's left of it (`:left 1h`; with nothing, as planned again). A row at a time doesn't run; done, off the plan or put off, it stops |
-| `dd` in Today | on the plan, the week or the month: off it; from yesterday: let go |
+| `dd` | in a day's thread: off that day; anywhere else, out of the thread it's shown under; on a pin's own row, unpinned |
 | `P` | pin the selected entry in the thread it's shown under, or renew its pin: opens `:pin ` with the term to keep (a week for a new or due pin); edit it to `2w`, `10d`, `oct 31`, `fri` or `always`. At Today, where rows aren't in a thread, it pins overall: a loose entry, or a whole thread, above any one pursuit (`#pin` while writing at Today does the same). `:unpin` unpins. |
 | `gd` | to where the selected entry lives, selected and scrolled to there: inside an open fold, or in a filter's results, the thread it's shown under; at Today (the plan, the log), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
 | `gp` | to the next pin in the pinned strip under the header: a thread's pins (at Today, the overall ones), due first, always in view however far the log scrolls; clicking a line there does the same, and "+N more pinned" (past three) opens the pins view |
@@ -163,15 +159,15 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes; on a task's line in the log, the box to name it (an unnamed one, or another thread for a named one) |
 | `e` | edit in normal mode |
-| `o` `O` | at Today on *This month*, *This week* or the Plan (a row or its heading): a new line of vim under the row (`O`: above it; on the heading: first), and the new row goes there. Elsewhere: write a new entry (each thread keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
-| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, on *This month*, *This week* or the Plan (its heading or a row): their notes, under the heading, free text; the first thing kept makes that buffer |
+| `o` `O` | write a new entry where you are (at Today, in the day's thread, made by the first thing written; each place keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
+| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the day's thread's notes (made first if it isn't yet), as any thread's |
 | `s` | capture into this thread |
 | `f` | also file into another thread |
 | `dd` | remove from the thread it's shown under |
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |
 | `1`–`5` | set stance: the entry's, wherever it's filed (in no thread, a 4 or 5 makes it hot in Unsorted) |
-| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:private` (the thread out of sight from everywhere else, and no window history kept while you're in it; again: not any more), `:commit`, `:defer`, `:done` (for the day, with what happened), `:left` (what's left of a row worked on), `:bytime` (a thread in your order, back as written), `:today Breakfast 30m` (onto the day's plan in one go: by its name, what was planned lately or a thread, else something new, an entry in no thread, planned with how long, a time or a part of the day, and `with <row>` after them to plan it alongside one of the day's rows; one undo), `:due fri 5d` (due that day, and how long before it you'd start, three days unless said, or as said before; `none`: not due any more; `:lead 5d` (`L`) says only how long before; docs/due.md), `:with <row>` (planned alongside another of the day's rows: indented under it, sharing the clock, started with it; the rows' names offered as you type, ⇥ takes the first; `:with` alone: on its own again), `:pin`, `:unpin`, `:predict calmer, more present` (how it'll feel, said before trying it: the selected row is a challenge, asked about the evening it's on the day; `:predict` alone: not any more), `:dock`, `:float`, `:side`, `:width`, `:plain` (editing with markdown as typed; again: live preview), `:dev`, `:prod` (start again on the sandbox hub, or the real one) |
+| `:` | command line: `:e`, `:rename`, `:finish` (a thread, for good), `:letgo`, `:private` (the thread out of sight from everywhere else, and no window history kept while you're in it; again: not any more), `:defer`, `:bytime` (a thread in your order, back as written), `:today call the bank` (onto today's thread in one go: by its name, what was on a day lately or a thread, else something new; one undo), `:due fri 5d` (due that day, and how long before it you'd start, three days unless said, or as said before; `none`: not due any more; `:lead 5d` (`L`) says only how long before; docs/due.md), `:pin`, `:unpin`, `:predict calmer, more present` (how it'll feel, said before trying it: the selected row is a challenge, asked about the evening it's on the day; `:predict` alone: not any more), `:dock`, `:float`, `:side`, `:width`, `:plain` (editing with markdown as typed; again: live preview), `:dev`, `:prod` (start again on the sandbox hub, or the real one) |
 | `/` | filter the thread on screen and everything inside it: its entries, its sub-threads' entries, and theirs. At Today, everything: every entry as filed in every thread, and every entry in no thread (and one pinned overall, as pinned overall). What it finds reads as one log, oldest first, with day and sitting dividers: one row per filing, so an entry filed in two threads it looks through shows twice, each row in its own thread (a chip names it when it isn't the thread on screen; at Today, always), tinted by the entry's stance. `P`, `dd` and `gd` act on a row as filed in its thread, `1`–`5` on the entry, and `x`, `c` and the rest as on any row. ↵ on an empty line clears it. Each thread keeps its own filter, and Today its own, until you change it. It's typed in a bar at the top of the log, and filters as you type; ↵ keeps it and goes to the results; Esc clears it and closes the bar (so does ⌫ on an empty line). While one is on, the bar stays: what it is, where it looks and how much it shows (`#>=4  in Research and inside  12 of 340`); click it to change it, × or Esc in the log to clear it. Time spent isn't shown among the entries. ↑/↓ or ⌃p/⌃n walk through past filters (one history for every place), from what's typed, like vim's `/`. Kept on this device only. |
 | `g/` | the same, on the thread's own entries only (`g/#>=4  in Research only  3 of 41`); at Today, the entries in no thread |
 | | **A filter line** is `#` terms and words. `#1`–`#5`, `#<3`, `#>=4`, `#1-2`: the entry's stance; `#pin`: pinned there (with no thread: pinned overall). Several `#` terms mean any of them. Words must all match, case aside, fuzzily the way fzf matches (the letters in order, close together: `framng` finds framing, `jbap` job apps); `=word` matches exactly that. Fuzziness decides in or out, never the order: the log stays in time order. E.g. `/#>=4 framing`, `/#<=2 #pin =tax`. |
@@ -197,7 +193,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `#` | pick a thread to also file into, inline (in the entry box; in an entry edited in place, it's filed there and then, or taken out if it's in it already, and `#1`–`#5` set its stance): `#` alone lists recent threads, `#res` fuzzy-matches; ↑/↓ or ⌃n/⌃p, ↵ or Tab picks (again: removes), Esc closes. The `#query` text is removed. A thread titled exactly what's typed comes first among the threads. |
 | `#"…"` | only threads, spaces allowed (`#"get back in sh`, the closing quote optional): no stance or `#pin` is offered, so a thread named `pin` or `3` is never out of reach |
 | `#pin` | pin it in the thread it's written into once it's sent (`#pin 2w`, `#pin oct 31`, `#pin always`; a week if no term), from the same picker: a `pin 1w` chip shows by the stance; one undo takes back the entry and its pin. Sending with ⌘↵ while the picker still shows `#pin …` or `#1`–`#5` takes it as picked. `:pin 2w` in the entry box sets the chip, and `:pin 2w` while editing an entry in place saves it and pins it where it's shown, one undo for both |
-| `#today` | on today's plan once it's sent (from `#tod`, the same picker; again: not after all): an `on today` chip shows by the stance, and one undo takes back the entry and the plan alike, as the phone's captures say it |
+| `#today` | on today's thread once it's sent (from `#tod`, the same picker; again: not after all): an `on today` chip shows by the stance, and one undo takes back the entry and its place on the day alike, as the phone's captures say it |
 | ⌘T | the full finder, to file into any thread |
 
 There's one relation, "in", and it's loose: a thread in another shows up there as a fold you can

@@ -1,12 +1,8 @@
 // Challenges (docs/intentions.md): "do this, and I predict you'll feel this". An entry with a
-// prediction standing (`predict`) is one; nothing else marks it. Put on a day, it's asked about
-// that evening (one batch with the commit, unless a reminder stands); taken off, the reminder
-// goes with it. Answering it is daythreads.ts's (the day it's for, filed there and done). The phone
-// keeps the same rules.
+// prediction standing (`predict`) is one; nothing else marks it. When it's asked about, and
+// answering it, are daythreads.ts's. The phone keeps the same rules.
 import type { Envelope, EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
-import { askOn } from "./report";
-import { dayOf } from "./plan";
 
 export class Predictions {
   private readonly byEntry = new Map<Id, string>();
@@ -37,17 +33,3 @@ export const CHALLENGE_UNDO = {
 
 /** Is it a challenge: a prediction standing? */
 export const isChallenge = (m: Model, entry: Id): boolean => m.predictions.of(entry) !== "";
-
-/** What goes with putting `entry` on `day`: a challenge is asked about that day's evening (today:
- *  tonight, or in an hour if that's nearer), unless a reminder still to come stands already (one
- *  whose time has gone lapsed with its day: a challenge from yesterday, put on today, is asked about
- *  tonight). */
-export function onDayDrafts(m: Model, entry: Id, now = new Date(), day = dayOf(now)): Draft[] {
-  const r = m.reports.reminder(entry);
-  if (!isChallenge(m, entry) || (r && Date.parse(r.at) > now.getTime())) return [];
-  return [{ type: "remind", data: { entry, at: askOn(day, now).toISOString() } }];
-}
-
-/** What goes with taking a challenge off a day: its reminder. */
-export const offDayDrafts = (m: Model, entry: Id): Draft[] =>
-  isChallenge(m, entry) && m.reports.reminder(entry) ? [{ type: "remind", data: { entry, at: null } }] : [];

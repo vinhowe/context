@@ -7,16 +7,7 @@
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import {
-    arrivalKey,
-    isDaySection,
-    isPinSection,
-    isRow,
-    openAndEmpty,
-    type Line,
-    type Mark,
-    type Row,
-  } from "./outline";
+  import { arrivalKey, isPinSection, isRow, openAndEmpty, type Line, type Mark, type Row } from "./outline";
   import { termOf } from "./pinview";
   import { inview, sized } from "./inview.svelte";
   import { keepShown, outline, setOpen } from "./selection.svelte";
@@ -57,7 +48,7 @@
   }
 
   $effect(() => {
-    const at = view.over ?? view.current?.id ?? `day:${view.looking ?? "today"}:${view.part}`;
+    const at = view.over ?? view.id ?? `${view.span}:${view.looking ?? "today"}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
       const arrive = view.current || !view.over ? last : arrivalKey(outline.rows);
@@ -201,7 +192,6 @@
       time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
     />
   {/if}
-  {@const plan = row.depth === 0 && isDaySection(row.section) ? view.rowPlans.get(row.entry.id) : undefined}
   <div data-row={row.key}>
     <EntryView
       entry={row.entry}
@@ -210,7 +200,6 @@
       depth={row.depth}
       threadRow={row.thread}
       expanded={row.expanded}
-      {plan}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
       inAreas={row.inAreas}

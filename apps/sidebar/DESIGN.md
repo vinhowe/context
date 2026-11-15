@@ -87,12 +87,9 @@ The original brief asked for:
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
 - **Root view:** the zoomed-out view, "Today", is the day's own thread (the user, 2026-11-10:
-  "Today should be a full featured thread"): its Plan, with yesterday's lines not done offered
-  after it, and what's done. Nothing else is there: what's suggested, what's due and asking,
-  pins due and what else got time went with it. **The day's log** (`gL`), everything written
-  that day from every thread and none, in the order it was written, with chips for its threads,
-  is a part of the day of its own, as the week and the month are (`today.ts`). Any day reads the
-  same way (`[` `]`).
+  "Today should be a full featured thread"; Days, below). **The day's log** (`gL`), everything
+  written that day from every thread and none, in the order it was written, with chips for its
+  threads, is a view over it (`today.ts`). Any day reads the same way (`[` `]`).
 - **The threads view** (`gt`, `:threads`, or "N in no thread"), over the day you were on (`c`
   there plans for it; `q` or `gt` comes back), has the threads in two ways that keep `in`'s
   many-to-many shape without a tree:
@@ -259,22 +256,42 @@ The original brief asked for:
   A machine sitting idle only ends a focus, or a task, that *that* machine began
   (`main/leaving.ts`): a task started on the phone runs on while the laptop is shut.
 
-### Plans: the day is a view, not a container
+### Days: each its own thread (docs/day-threads.md)
 
-- **The top view is Today.** Nothing moves into a day; a day is a set of choices about entries
-  that live where they always do. Today shows one part of the day at a time (`view.part`): the
-  day's own, its *Plan* (what's still to do; no heading, since the header says the day and its
-  budget, and the day's notes are at the top), *From yesterday* (yesterday's lines not done,
-  folded: an offer to borrow, finish or let go, gone the day after: nothing carries over,
-  `yesterday.ts`) and *Done* (folded until it's opened); the week's or the month's buffer
-  (below); or the day's log (`gL`; `gL` again or `q` back), a timeline of what was written, the
-  stretches of attention among them, and what of the plan was done, where it happened
-  (`happened.ts`). What's on the day is written onto it (a new line, `o` `O` `p`, or the entry
-  box, which at Today writes onto the part on screen), not chosen from a list: the choosing line
-  and C's finder went with the morning ritual, never used (the user, 2026-11-05), and Suggested,
-  Time to start, Also and Pins due with the day becoming a thread (2026-11-10); a name written
-  there is what's called that first (`plannable.ts`: what needs a start, what's due soon, what's
-  up today, what's been planned lately, what's unsorted, then the threads).
+- **Today is the day's own thread** (the user, 2026-11-10 to 14: "Today should be a full featured
+  thread", "I don't really want separate weird specialized headers"): "Saturday, November 21, 2026",
+  a buffer thread (`src/shared/buffers.ts`: `buffer {thread, span: "day", of}`, made with the
+  first thing written in it), opened like any thread, with the header any thread has. `q` opens
+  today's; `[` `]` the day before or after; a day not made yet shows its name and nothing in it
+  (`view.svelte.ts`: `view.id` null and `view.span`, the thread for `view.date`). There's nothing
+  else at Today: no sections, no From yesterday, no budget or count.
+- **A line is on a day by being filed in its thread** (`src/shared/daythreads.ts`, held to
+  `daythreads.cases.json`, which the phone holds to too; from `DAY_THREADS_FROM`, 2026-11-17, when
+  both devices switched): written there (`o`, the entry box), put there as itself (`c` on today,
+  `wd`, `:today <name>`, `#today`), in the thread's order (`J` `K`). Two threads made for one day
+  at once, on two devices, are both the day's. A line an older build committed to such a day is
+  filed into its thread once, by whichever device sees it (`lib/filecommits.ts`).
+- **Crossing off is the entry's; what happened on a day is the day's.** In a day's thread `x`
+  marks the line done that day (`mark {entry, day, outcome}`, standing without a commit), and done
+  lines gather under "N closed" as crossed ones do in any thread (`outline.ts` `closed`); anywhere
+  else `x` crosses off, everywhere. So a thread put on Tuesday and done marks Tuesday and goes on;
+  a past day shows what it held and how it went. Done needs the line still on that day. `dd` in a
+  day's thread takes it off (`unfile`, and an older build's commit to that day goes too).
+- **The week and the month** are threads of their own ("Week of November 15, 2026", "November
+  2026"), made the same way; `wd` `ww` `wm` move the selected row (or a run chosen by `V`) between
+  the three: off the one it's shown in, on where it goes, one undo (`spans.ts`, `lib/spankeys.ts`);
+  from any other thread, only put on. A buffer is in no list of threads: it's reached from Today
+  and glance, by its day. `b` on one not made yet makes it first (`lib/buffernotes.ts`).
+- **Challenges on days:** asked about the evening of the earliest day from today on whose thread
+  holds it, not done there; putting on, taking off and answering move the reminder (`daythreads.ts`).
+- **The day's log** (`gL`, over wherever you are, like `gt`): everything written that day from
+  every thread, but what's in a week's or month's thread, in the order it was written, with the
+  day's tasks where they began (`tasklog.ts`).
+- **What went** (the facts stay in the log): the Plan and its sections, From yesterday
+  (`yesterday.ts`), Done, the Plan in time and its budget, limits filling with focus, aims,
+  `:commit`, `:with`, `:left`, `:done`, `r` and `R`, `C` and to-dos; Suggested, Time to start, Also
+  and Pins due (2026-11-10). From the switch, a day's `commit` (not a habit's), `uncommit`,
+  `arrange` and `todo` are read by nothing; habits keep theirs.
 - **Panes, as vim's windows** (`lib/panes.svelte.ts`; the user, 2026-11-10: "thread splits should
   be possible … the multi pane navigation situation should be very fast and vim like"). Side by
   side, each a thread or a part of a day, one with the keyboard: that one is the live view (the
@@ -293,115 +310,15 @@ The original brief asked for:
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
   said); `+` again, or :open, puts it back. Shown as "not
   for planning", with a dashed circle (`openkeys.ts`, `ThreadTitle.svelte`).
-- **Nothing is buried:** under Today's title, a summary line names each section and how much is
-  in it (a click goes there). Each heading is a line j/k stop on (`headings.ts`); `}` and `{` go
-  from heading to heading; on a heading `h`, `za` or ↵ fold the section to its heading and count
-  and `l` opens it (`zf` from anywhere in it, `zR` opens them all), kept per device
-  (`sections.svelte.ts`, `sectionkeys.ts`).
-- **Facts, per entry and day, latest wins:** `commit {entry, day, limit?, at?, aim?, part?,
-  app?, into?}`, `decline` ("not that day", for a suggestion), `uncommit {off?}`, `mark {outcome:
-  done | skipped | null, at?, early?}`, and `schedule {entry, opens}` (put off until a day; null
-  ends the wait). Working on a row: it runs while a task named by it is current (W11, tasks are
-  the only tracking: `task`, `back {alongside?}` and `leave`, each with an `at`; `r` and `R` in
-  `lib/starts.ts`), and `estimate {entry, day, left, at}` says what's left of it
-  (`src/shared/work.ts`). A day is a local date stored as written, so changing time zones can't move a
-  plan, and it starts at 4am.
-- **In order and in time** (`arrange.ts`): `arrange {day, order}` is a day's plan in order, as the
-  phone lays it out; the Plan here follows it, and what's planned since follows that. `divide
-  {from, morning, afternoon, evening, end}` says where the parts of the day start, from that day
-  on, so a change never moves an earlier day. A commit can say its `part` of the day. Time for an
-  app (a break) is history: only the phone's unlock sheet opens an app now, and a break is never on
-  a day (the user, 2026-11-05: "drop :break"). `break` and `unbreak`, and commits with an `app`
-  (an entry of its own, in no thread's log), stay in the log and are read by nothing. Rows planned alongside (W10, `docs/working-on-the-plan.md`): a commit's `with` names
-  the row it's with, and they're laid out together where it starts, sharing the clock
-  (`src/shared/together.ts`); in the Plan each shows indented under it, "with Blog" in its
-  details, no time of its own. `:with <row>` makes it (`lib/withkeys.ts`), `J`/`K` on the first
-  move the group and on another take it out, and `r` on any starts them all (`lib/alongside.ts`).
-  `mark`'s `at` is when it was done and `early` that it was ahead of its time; `uncommit`'s `off` is taken off to come back to (the phone's Taken
-  off). `c` here keeps what its line can't say (part, app, into).
-- **Limits are bounded bets, filled by focus.** A commitment's limit fills from the time spent
-  focused in the thread that day; past it, the thread's chip and its row in the Plan turn amber, nothing
-  blocked. This is where
-  focus tracking first pays off without any new habit.
+- **Nothing is buried:** in a view of sections (the threads view, the pins view, the log), a summary
+  line under the title names each section and how much is in it (a click goes there). Each heading
+  is a line j/k stop on (`headings.ts`); `}` and `{` go from heading to heading; on a heading `h`,
+  `za` or ↵ fold the section to its heading and count and `l` opens it (`zf` from anywhere in it,
+  `zR` opens them all), kept per device (`sections.svelte.ts`, `sectionkeys.ts`).
 - **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
-  off until a day, with the reason written into it as an entry.
-- **The day, the week and the month, each a buffer** (`src/shared/buffers.ts`, `spans.ts`,
-  docs/intentions.md; the user, 2026-11-08: "buffers … These shouldn't have anything by default.
-  It should be super easy to move things between them … basically free text"). Three parts of
-  any day, one on screen at a time at Today: *This month*, *This week* and the Plan. Each is a buffer: a thread
-  for its period, made (`buffer {thread, span, of}`, with its thread's `create`) the first time
-  anything's written in it, so none exists by default and each period keeps its own. Its notes are
-  free text, shown under its heading and written there with `b` (`lib/buffernotes.ts`); what's
-  filed in it is its queue, in your order (`J` `K`, as in a thread). The day's queue is the Plan
-  itself (`commit`): only its notes are in its thread. A buffer is in no list of threads (not the
-  threads view, the finders, nor a row's other threads): it's reached from Today, by its day. The
-  phone reads and files a week's aims in its buffer too (`intend`, its aims until then, is in the
-  log and read by nothing). A new line opens among a list's rows as vim opens one
-  (`NewLine.svelte`, `lib/linekeys.ts`; the user, 2026-11-09, of the add lines that were there
-  before: "the whole ui sucks"): `o` under the selected row, `O` above it, on the heading first,
-  `p` at the list's end; it's one line of vim, ↵ in insert mode puts it there and opens the next under it (in normal
-  mode ↵ is nothing), and
-  where it was is where the new row goes (the day's `arrange`, or the buffer's `order`). It takes
-  free text, the words as written, a new entry on that list: nothing read out of
-  them (`lib/spanlines.ts`; `:today` still reads names and lengths). `wd` `ww` `wm` move the
-  selected row, or a run chosen by `V`, to the day, the week or the month: off where it was, on
-  where it goes, one undo (`lib/spankeys.ts`); on a line from yesterday, moving it lets it go
-  there; on any other row (a thread's entry) it's only put on, and stays in its thread too. `dd`
-  takes a row off its list; `x` on the week's or month's says it isn't something to tick. A
-  week's row says how many of the lines filed under it that week are done. On Sunday evening, while the week has nothing on it, a line under its heading asks (`weekAsks`:
-  the phone pings, never this).
-- **A day's line is plain until it's made a to-do** (`src/shared/todos.ts`; the user, 2026-11-08:
-  "make it so that today isn't by default x-able … some of them can be made tickable. But by
-  default plain"). `C` toggles `todo {entry, on}` (per entry, the latest stands). Only a to-do
-  shows a circle, is ticked by `x` at Today (on a plain line `x` says `C` makes it one), and
-  counts in the header's "2 of 4 done". A habit is ticked as ever, a line already marked that day
-  stays as marked, and a plain line on a day gone by isn't said to be "not done". In a thread, `x`
-  crosses off as before.
-- **Nothing carries over; yesterday is offered** (`src/shared/yesterday.ts`, docs/intentions.md;
-  held to `yesterday.cases.json`, which the phone reads too). A line is what its day is about, so
-  it ends with its day (the user, 2026-11-05: "they shouldn't pile over"). Yesterday's lines still
-  open are offered under *From yesterday*, after the Plan and folded until it's opened; derived,
-  never written, and ignored they're gone the day after. `c` on one borrows it (on today, keeping
-  nothing from its own day); `x` puts it on today, done; `dd` lets it go (a `decline` today), as
-  does `dd` on a line on today's plan that would otherwise be offered back. A challenge there is
-  answered (`X`) for yesterday. In a thread, `p` is the entry box
-  saying on today.
-- **Each entry shows in one place at most** in Today (By area aside: it's the whole structure),
-  and each suggestion says why it's there. Things waiting for later days leave Recent,
-  with a line saying how many.
-- **What was meant, and what happened.** A commitment can have an *aim*: the words after `c`'s
-  details ("45m outline the first three sections") become an ordinary entry in the thread, and
-  the commit points at it. Nothing about the entry is special; editing it edits the aim. What
-  actually happened is derived, never declared: *wrote* is what you wrote in the thread that day.
-  `X` (`:done <words>`) marks done and writes what happened into the thread in one step, so it
-  becomes that day's *wrote*.
-- **The Plan in time.** On today and later days the Plan is the day as the phone lays it out
-  (`docs/day-order-cases.md`; `src/shared/daytime.ts`, `dayrows.ts`, held to the phone's own
-  rules by the cases it records): in time order, each row with how long it is, and the time it's
-  fixed at or the part of the day it waits for, if it has one ("4h"; "15:00", "1h"), not where a
-  flexible row would start (only where it lands if you start now: it moves with the clock, and the
-  order says what comes when), and a time that passed. Today, it's what's still to do: what's
-  done folds under *Done* below it, folded until it's opened,
-  where `r` keeps a row going (not done after all, and running again). No headings for the parts
-  of the day, nor a line for now: the user found them clutter. It's a budget, not a schedule
-  (`docs/working-on-the-plan.md`, `src/shared/working.ts`): beside the Plan's heading, "6h
-  planned, 4h of the day left", amber when that's more; above a time with more planned before it
-  than there's time for, "Before Lunch: 3h planned, 1h until 12:00", in amber; only a time runs
-  into anything ("runs into Gym by 15m"). A row started on the phone says "running", and one
-  worked on what's left of it, "1h left (of 4h)" (or "20m over"): what's left is said, never just
-  measured. Here too: `r` runs the selected row (switching), `R` runs it alongside, `r` on what's
-  running stops it, and `c` on a row worked on opens `:left` (`lib/runkeys.ts`); what's running
-  shows in a strip under the header wherever you are, until when each would end and a bar
-  filling toward it (`RunningStrip.svelte`), as the phone's Live Activity shows it. A list, not a drawn calendar: the strip is text,
-  as the phone's Day is a plain list. `J` and `K` move a row (`arrange`), clearing a time it
-  had or a part of the day it couldn't keep (M1); `c` says a part of the day too. A day gone by
-  stays a record.
-- **Any day.** `[` and `]` step Today through days. A past day is a record (plan with outcomes,
-  aims, what you wrote, where unsettled things moved to); a future day is for planning ahead. The keys act on the day you're looking at.
-- **One "done":** `x` is done for the day; `:finish` resolves a thread for good.
-- The rules live in `src/shared/plan.ts` (pure queries over the model, given the day), what a
-  day actually held in `record.ts` (time per thread, what was written, where things moved), aims
-  in `aim.ts`; the keys append small batches (`lib/planning.ts`), each one undo.
+  off until a day, with the reason written into it as an entry (and off today's thread).
+- **One "done":** `x` is done for the day (in a day's thread) or crossed off; `:finish` resolves a
+  thread for good.
 
 ### Habits: what's kept rather than done
 
@@ -822,8 +739,9 @@ apps/sidebar/
     events.ts             the event vocabulary (the facts the log records)
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     timeline.ts           canonical ordering, replay when an event arrives late
-    plan.ts               day plans and what's waiting; Today's sections as queries; 4am days
-    yesterday.ts          yesterday's lines not done, offered on today (yesterday.cases.json)
+    plan.ts               4am days; what's waiting (put off); a day's facts before day threads
+    daythreads.ts, buffers.ts   a day's lines in its thread, done that day, challenges asked;
+                          the day's, week's and month's threads (daythreads.cases.json)
     weeks.ts              a day's week and month, the lines under an aim, when the week asks
     aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
                           focus minutes, Also, what was written, where things moved to
@@ -852,15 +770,14 @@ apps/sidebar/
     lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
     lib/outline.ts, selection.svelte.ts   rows, focus marks, day/section headings; folds, selection
     lib/inview.svelte.ts, span.ts   a long log renders only the rows in and near view
-    lib/today.ts          any day's lists and sections (each entry once) and how its rows read
+    lib/today.ts          the threads view's sections and a day's log
     lib/Outline, FocusMark, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
     lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
     lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
-    lib/planning.ts       the plan keys' writes: commit, done, off/not that day/skip, defer
-    lib/dayplan.ts, planmove.ts   the Plan in time (times, clashes, part headings, now); J and K
-    lib/plankeys.ts, plantext.ts   c x dd > and :commit/:defer; how the day reads on screen
+    lib/daykeys.ts, spankeys.ts   c x dd > X and :defer; wd ww wm
+    lib/panes.svelte.ts   panes as vim's windows, and glance
     lib/filter.ts         the / filter (stance and words), the preview's other side, history
     pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes
     lib/pinkeys.ts, pinview.ts   P, :pin, :unpin, ↵ on a pin; the pins view's groups and words
@@ -868,7 +785,7 @@ apps/sidebar/
     lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
     lib/ui.svelte.ts      overlay, flash, focus helpers
     lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
-    lib/Entry, DayLines, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
+    lib/Entry, AnswerLine, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
     lib/md.ts, resize.ts   markdown (kept by text); one ResizeObserver for every row
     lib/mdmode.svelte.ts, mdlive.ts, mdstyle.ts   editing in live preview or plain (:plain);
                           what's hidden where; how it looks (as the rows do)

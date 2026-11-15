@@ -68,8 +68,9 @@ panes' number, each the strip's width. Renderer-only.
 - **`decline` stays** for due's "not today" (asking skips a decline that day) and habits; what goes
   is only its use as letting go of yesterday's line.
 - **`mark` stays** for a day's lines (done that day) and habits.
-- **A challenge on a day:** filed in the day's thread, and `remind` tonight unless one still to come
-  stands; unfiled, `remind` null. Its answer is `report {entry, day}`, the day being the latest day
+- **A challenge on a day:** filed in the day's thread; its reminder is the evening of the earliest
+  day from today on whose thread holds it and hasn't marked it done (putting on moves it earlier,
+  taking off and answering move it to the next such day, or null with none). Its answer is `report {entry, day}`, the day being the latest day
   thread on or before today that holds it and hasn't marked it done (yesterday's, when last night's
   ask is answered this morning); answered, it's marked done that day.
 - **Due** (`due.ts`): planned is filed in a day thread for today or later and not marked done there;
@@ -101,6 +102,14 @@ Its Day reads the day's thread (members, in its order, marked done that day or n
 `file`, `order`, `unfile` and `mark`. Picking (aims, challenges, due) files into today's thread;
 capture with #today files too. Its "Taken off" shelf derives from today's `unfile`. Habits and their
 closing are untouched.
+
+## Built (2026-11-14)
+
+The shared rules (796e5e8) and the Mac's Today on them: the day's, week's and month's threads
+opened as threads, `x` and `dd` in a day's thread, `c` and `:today` and `#today` filing there, an
+older build's commits filed (`lib/filecommits.ts`), the threads view's attention counting a
+thread put in a day's thread (`held.ts`, threads.cases.json), and the challenge reminder on the
+earliest open day (the phone's follow-up). Panes all live are next.
 
 ## Build order
 

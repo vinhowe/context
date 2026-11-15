@@ -177,6 +177,9 @@ said about a line stands. Tasks, switching and habits are untouched.
 4. The phone's picking.
 5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
 
+Since 2026-11-14 a day is its own thread, and its lines are filed in it (docs/day-threads.md),
+which replaces the day facts below for days from 2026-11-17.
+
 Built: 1 to 3 (2026-11-05), and of 5 the choosing line, C's finder and the settling. The month,
 free-text add lines and moving between the three (2026-11-08), then the three as buffers, with
 notes and an orderable queue (the same day).

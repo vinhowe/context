@@ -33,11 +33,11 @@ S("P in Fresh (finished)", k("Space"), t("fresh"), k("Enter"), row("drafted sect
 // its entry, and the seed's entries are only days old)
 S(
   "another device: bridge entry pinned in Job apps until today",
-  remote("R5", "pin", "2026-10-03T12:00:00.000Z", { entry: "e8", thread: "jobs", until: "2026-10-03" }),
+  remote("R5", "pin", "2026-11-21T12:00:00.000Z", { entry: "e8", thread: "jobs", until: "2026-11-21" }),
 );
 S(
   "another device: milk pinned in Groceries until yesterday",
-  remote("R6", "pin", "2026-10-02T16:00:00.000Z", { entry: "e3", thread: "groc", until: "2026-10-02" }),
+  remote("R6", "pin", "2026-11-20T16:00:00.000Z", { entry: "e3", thread: "groc", until: "2026-11-20" }),
 );
 S("q: Today, no pins there (g' has them)", k("q"));
 S("P at Today opens the line for an overall pin (Esc Esc: not now)", row("Recipes"), k("P"), k("Escape", "Escape"));

@@ -5,7 +5,7 @@ import { chevron, emit, k, row, S } from "./script.ts";
 /** Eight more entries in Groceries (it has five), as if written on another device. */
 const eight = Array.from({ length: 8 }, (_, i) => {
   const entry = `g${String(i + 1)}`;
-  const at = `2026-10-03T14:${String(40 + i)}:00.000Z`;
+  const at = `2026-11-21T14:${String(40 + i)}:00.000Z`;
   const ev = (n: number, type: string, data: unknown) => ({
     id: `N${String(i * 2 + n).padStart(2, "0")}`,
     type,

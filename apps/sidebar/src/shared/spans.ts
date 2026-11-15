@@ -1,60 +1,44 @@
-// The day, the week and the month at the top of Today (docs/intentions.md), each a buffer
-// (buffers.ts) that starts empty and is never filled for you. An entry is on the day by a `commit`
-// to it (the day's queue is the Plan), on the week or month by being filed in its buffer (made
-// with the first thing filed there).
+// The day, the week and the month (docs/day-threads.md), each its buffer thread (buffers.ts),
+// empty until something's put there. An entry is on one by being filed in it (the day's: through
+// daythreads.ts, so a challenge is asked about and an older build's commit goes too).
 //
-// Moving is one batch: off where it was, on where it goes. Where it was is the row it's moved from:
-// one of the spans, a line offered from yesterday (moving it lets it go there: a `decline`, as dd
-// does), or nowhere (a thread's entry, say: it's only put on, and stays in its thread).
+// Moving is one batch: off where it was, on where it goes. Where it was is the thread it's moved
+// from, if that's one of them; from anywhere else (a thread's entry, say) it's only put on, and
+// stays where it was too.
 import type { Id } from "./events";
 import type { Draft, Model } from "./model";
-import { bufferFor, bufferOf, isQueued, type Span } from "./buffers";
-import { offDayDrafts, onDayDrafts } from "./challenge";
+import { bufferFor, isQueued, queuedIn, type Span } from "./buffers";
+import { offDay, onDay } from "./daythreads";
 
 export type { Span } from "./buffers";
-/** Where a moved row was: a span, or offered from yesterday. */
-export type From = Span | "yesterday";
 
 /** Is it on that span of the day? */
-export function isOn(m: Model, entry: Id, span: Span, day: string): boolean {
-  if (span === "day") return m.plans.item(day, entry)?.choice === "in";
-  return isQueued(m, entry, span, day);
-}
+export const isOn = (m: Model, entry: Id, span: Span, day: string): boolean => isQueued(m, entry, span, day);
 
-/** The day it's for, and the moment (a challenge put on today asks tonight; a new buffer's id). */
+/** The day it's for, and the moment (a challenge put on a day is asked about that evening; a new
+ *  buffer's id). */
 export interface When {
   day: string;
   now?: Date;
 }
 
-/** The facts that put it on a span of the day (none if it's on it already). On the day it's not
- *  waiting for a later one any more, and a challenge asks tonight (challenge.ts). */
+/** The facts that put it on a span of the day (none if it's on it already). */
 export function onDrafts(m: Model, entry: Id, span: Span, { day, now = new Date() }: When): Draft[] {
+  if (span === "day") return onDay(m, entry, day, now);
   if (isOn(m, entry, span, day)) return [];
-  if (span !== "day") {
-    const { thread, drafts } = bufferFor(m, span, day, now);
-    return [...drafts, { type: "file", data: { entry, thread } }];
-  }
-  const opens = m.plans.waiting.get(entry);
-  return [
-    { type: "commit", data: { entry, day } },
-    ...(opens && opens > day ? [{ type: "schedule" as const, data: { entry, opens: null } }] : []),
-    ...onDayDrafts(m, entry, now),
-  ];
+  const { thread, drafts } = bufferFor(m, span, day, now);
+  return [...drafts, { type: "file", data: { entry, thread } }];
 }
 
 /** The facts that take it off where it was. */
-export function offDrafts(m: Model, entry: Id, from: From, day: string): Draft[] {
-  if (from === "yesterday") return [{ type: "decline", data: { entry, day } }];
-  if (!isOn(m, entry, from, day)) return [];
-  const buffer = from === "day" ? undefined : bufferOf(m, from, day);
-  if (buffer) return [{ type: "unfile", data: { entry, thread: buffer.id } }];
-  return [{ type: "uncommit", data: { entry, day } }, ...offDayDrafts(m, entry)];
+function offDrafts(m: Model, entry: Id, from: Span, day: string): Draft[] {
+  if (from === "day") return offDay(m, entry, day);
+  return queuedIn(m, entry, from, day).map((thread): Draft => ({ type: "unfile", data: { entry, thread } }));
 }
 
 /** Moving a row to a span of the day: off where it was (`from`, if anywhere), on `to`. Nothing
  *  when it's moved to where it is. */
-export function moveDrafts(m: Model, move: { entry: Id; to: Span; from?: From }, when: When): Draft[] {
+export function moveDrafts(m: Model, move: { entry: Id; to: Span; from?: Span }, when: When): Draft[] {
   const { entry, to, from } = move;
   if (from === to) return [];
   return [...(from ? offDrafts(m, entry, from, when.day) : []), ...onDrafts(m, entry, to, when)];

@@ -78,12 +78,7 @@ export function minuteOf(text: string): number | undefined {
 export const hhmm = (m: number): string =>
   `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-/** A time of day; past midnight is the next day's clock. */
-export function clock(m: number): string {
-  return m === MIDNIGHT ? "midnight" : `${String(Math.floor(m / 60) % 24)}:${String(m % 60).padStart(2, "0")}`;
-}
-
-export function duration(m: number): string {
+function duration(m: number): string {
   const h = Math.floor(m / 60);
   const mm = m % 60;
   if (h === 0) return `${String(mm)}m`;
@@ -205,7 +200,7 @@ function leftSlots(order: readonly DayRow[], rows: readonly DayRow[], now: numbe
 }
 
 /** Each row's start and end, in the order on screen (O3: in time order; no time today, after). */
-export function times(rows: readonly DayRow[], now: number, parts: readonly Part[]): Laid {
+function times(rows: readonly DayRow[], now: number, parts: readonly Part[]): Laid {
   const order = displayOrder(rows);
   const slots = leftSlots(order, rows, now, parts);
   doneSlots(order, slots);

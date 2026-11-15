@@ -36,7 +36,7 @@ function windowOf(part: string | undefined, parts: readonly Part[]): Window | un
 }
 
 /** A moment as a minute of `day` (before the day: its start; after it, or past midnight, its end). */
-export function minuteOn(iso: string, day: string): number {
+function minuteOn(iso: string, day: string): number {
   const t = new Date(iso);
   const d = dayOf(t);
   if (d < day) return 0;

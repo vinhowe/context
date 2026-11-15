@@ -24,7 +24,6 @@
   onclick={onenter}
 >
   <div class="line-clamp-2 text-sm font-semibold break-words text-foreground">{p.title}</div>
-  {#if p.under}<div class="text-[0.625rem] text-muted-foreground">{p.under}</div>{/if}
   {#if p.notes}<div class="mt-1 line-clamp-4 whitespace-pre-wrap text-muted-foreground">{p.notes}</div>{/if}
   <div class="mt-1.5 flex min-h-0 flex-col gap-0.5 overflow-hidden">
     {#each p.rows as r (r.id)}

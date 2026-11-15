@@ -3,15 +3,13 @@
 // on every new event).
 import type { Ev, Model } from "../../src/shared/model.ts";
 import { pinsDue } from "../../src/shared/pins.ts";
-import { fromYesterday } from "../../src/shared/yesterday.ts";
-import { dayOf, planFor, suggestions } from "../../src/shared/plan.ts";
-import { alsoOn } from "../../src/shared/record.ts";
+import { linesOn } from "../../src/shared/daythreads.ts";
+import { dayOf } from "../../src/shared/plan.ts";
 import { Timeline } from "../../src/shared/timeline.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
-import { dayParts, threadsTop, topSections, type DayAt } from "../../src/renderer/src/lib/today.ts";
-import { rowPlansOf } from "../../src/renderer/src/lib/dayrowplans.ts";
+import { logOf, threadsTop, type DayAt } from "../../src/renderer/src/lib/today.ts";
 import { stat, time, type Stat } from "./stats.ts";
 
 function replayed(evs: Ev[]): Timeline {
@@ -64,27 +62,23 @@ function biggestThread(m: Model): string {
 
 function todayQueries(m: Model, at: DayAt): Stat[] {
   const day = at.day;
-  const parts = dayParts(m, at);
   const areas = areasIn(m, day);
-  const top = [...topSections(m, parts, at).sections, ...threadsTop(m, at, areas).sections];
+  const top = threadsTop(m, at, areas).sections;
   const open = top.flatMap((s) => (s.section === "areas" ? s.entries.map((e) => `areas/${e.id}`) : []));
   return [
     time("model.threads()", () => m.threads()),
     time("model.unfiled()", () => m.unfiled()),
-    time("plan: fromYesterday", () => fromYesterday(m, day)),
-    time("plan: planFor", () => planFor(m, day)),
-    time("record: alsoOn", () => alsoOn(m, day, at.now)),
-    time("plan: suggestions", () => suggestions(m, day)),
+    time("day: linesOn", () => linesOn(m, day)),
+    time("day: logOf", () => logOf(m, day)),
     time("pins: pinsDue", () => pinsDue(m, day)),
-    time("today: dayParts", () => dayParts(m, at)),
     time("today: areasIn", () => areasIn(m, day)),
-    time("today: topSections", () => topSections(m, parts, at)),
     time("threads: threadsTop", () => threadsTop(m, at, areas)),
-    time("today: rowPlansOf", () => rowPlansOf(m, parts, at)),
     time("pins: stripPins", () => stripPins(m, null, day)),
     time("pins: pinGroups", () => pinGroups(m, day)),
-    time("outline: rows at Today", () => buildRows(m, undefined, top, [])),
-    time("outline: rows at Today, every area open", () => buildRows(m, undefined, top, [...open, "areas/quiet"])),
+    time("outline: rows in the threads view", () => buildRows(m, undefined, top, [])),
+    time("outline: rows in the threads view, every area open", () =>
+      buildRows(m, undefined, top, [...open, "areas/quiet"]),
+    ),
   ];
 }
 
@@ -100,16 +94,14 @@ function threadQueries(m: Model): Stat[] {
   ];
 }
 
-/** What Today works out again on every new fact: the model's lists, the day's parts, its
- *  sections and rows (one fact applied first, so nothing kept from before counts). */
+/** What Today works out again on every new fact: the model's lists, the day's lines and its log
+ *  (one fact applied first, so nothing kept from before counts). */
 function perRevision(evs: Ev[], m: Model, at: DayAt): Stat {
   const fact = arriving(evs, at.now, 0);
   let n = 0;
   return time("Today: every query, per new fact", () => {
     m.apply({ ...fact, id: `ZZREV${String(n++)}` });
-    const parts = dayParts(m, at);
-    const top = topSections(m, parts, at).sections;
-    return [m.unfiled().length, rowPlansOf(m, parts, at), stripPins(m, null, at.day), buildRows(m, undefined, top, [])];
+    return [m.unfiled().length, linesOn(m, at.day), logOf(m, at.day), stripPins(m, null, at.day)];
   });
 }
 

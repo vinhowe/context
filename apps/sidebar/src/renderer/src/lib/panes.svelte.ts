@@ -12,12 +12,13 @@ import { tick } from "svelte";
 import type { Id } from "$shared/model";
 import { addDays } from "$shared/plan";
 import { outline } from "./selection.svelte";
-import type { Part } from "./today";
+import type { Span } from "$shared/buffers";
 import { flash } from "./ui.svelte";
 import { goInto, goTo, view } from "./view.svelte";
 
-/** What a pane shows: a thread, or a part of a day (null: today, following the clock). */
-export type Target = { thread: Id } | { part: Part; day: string | null };
+/** What a pane shows: a thread, or the day's, the week's or the month's thread of a day (null:
+ *  today, following the clock), made or not. */
+export type Target = { thread: Id } | { span: Span; day: string | null };
 interface Pane {
   target: Target;
   /** The row selected there when you left it. */
@@ -38,8 +39,7 @@ export const panes = new Panes();
 
 /** What the live view shows, as a pane's target. */
 function here(): Target {
-  const c = view.current;
-  return c ? { thread: c.id } : { part: view.part, day: view.looking };
+  return view.id ? { thread: view.id } : { span: view.span, day: view.looking };
 }
 
 /** The live view, kept in its pane before moving out of it. */
@@ -52,9 +52,9 @@ async function show(p: Pane | undefined): Promise<void> {
   view.over = null;
   if ("thread" in p.target) await goInto(p.target.thread);
   else {
-    if (view.current) await goTo(null);
+    if (view.id) await goTo(null);
     view.looking = p.target.day === view.today ? null : p.target.day;
-    view.part = p.target.part;
+    view.span = p.target.span;
   }
   await tick();
   if (p.key && outline.rows.some((r) => r.key === p.key)) outline.selectedKey = p.key;
@@ -116,7 +116,7 @@ export async function glance(): Promise<void> {
     onlyPane();
     return;
   }
-  const day = (part: Part, n = 0): Pane => ({ target: { part, day: n ? addDays(view.today, n) : null }, key: null });
+  const day = (span: Span, n = 0): Pane => ({ target: { span, day: n ? addDays(view.today, n) : null }, key: null });
   panes.list = [day("month"), day("week"), day("day"), day("day", 1), day("day", 2)];
   panes.at = 2;
   panes.glancing = true;

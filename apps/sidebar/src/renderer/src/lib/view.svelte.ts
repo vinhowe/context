@@ -1,13 +1,15 @@
 // What you're looking at vs. the thread you're in. With focus tracking on (the default) they're
 // the same: going somewhere records a focus. With it off, going somewhere only changes the view,
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
-// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today,
-// for any day ([ and ] move between them): the day's plan, then everything else (today.ts says
-// what goes where). g' shows every pin, over wherever you are, and g' again goes back there.
+// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today: a
+// day's own thread (docs/day-threads.md), or its week's or month's, opened like any thread, empty
+// until something's written in it ([ and ] step through days). g' shows every pin, gt the threads
+// and gL the day's log, each over wherever you are, and the same again goes back there.
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
-import { addDays, dayOf, planFor, waitingUntil, type DayItem } from "$shared/plan";
-import { focusMinutes } from "$shared/record";
+import { bufferOf, queueOf, type Span } from "$shared/buffers";
+import { doneOn, isOnDay, linesOn } from "$shared/daythreads";
+import { addDays, dayOf, waitingUntil } from "$shared/plan";
 import { inThreadOrder } from "$shared/threadorder";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
@@ -15,24 +17,26 @@ import { visit } from "./seen";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
-import { dateOf, todayChip, type Chip } from "./plantext";
+import { dateOf, type Chip } from "./plantext";
 import { store } from "./store.svelte";
-import { dayParts, kindOf, threadsTop, topSections, type DayAt, type Part } from "./today";
-import { rowPlansOf } from "./dayrowplans";
+import { kindOf, logOf, threadsTop, type DayAt } from "./today";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
-/** Minutes spent today against an item's limit (none without one). */
-const spentOn = (m: Model, item: DayItem, today: string): number =>
-  item.limit ? focusMinutes(m, item.entry, today, ui.now) : 0;
+/** A thread's entries: a buffer's are those of every thread made as it (buffers.ts). */
+const membersOf = (m: Model, t: Id): readonly Entry[] => {
+  const b = m.buffers.keyOf(t);
+  return b ? queueOf(m, b.span, b.of) : m.members(t);
+};
 
 class View {
-  /** The thread on screen (null: Today). */
+  /** The thread on screen (null: Today, the buffer thread of `span` for `date`). */
   id = $state<Id | null>(null);
-  /** Over the thread or day you were looking at: every pin (g'), or the threads (gt). */
-  over = $state<"pins" | "threads" | null>(null);
+  /** Over the thread or day you were looking at: every pin (g'), the threads (gt), or the day's
+   *  log (gL). */
+  over = $state<"pins" | "threads" | "log" | null>(null);
   /** The pins view is on screen. (Setting it false leaves whatever is over the view.) */
   get pins(): boolean {
     return this.over === "pins";
@@ -53,12 +57,20 @@ class View {
     track(store.rev);
     return store.model.current;
   });
-  /** The thread you're looking at (none in the pins view: it's at the top, like Today). */
+  /** The thread you're looking at: at Today, the day's (or week's, month's) buffer thread, if it's
+   *  been made (none over it: the pins view, the threads view, the log). */
   current = $derived.by(() => {
     track(store.rev);
-    const e = this.over ? undefined : store.model.get(this.id);
+    if (this.over) return undefined;
+    const e = this.id ? store.model.get(this.id) : bufferOf(store.model, this.span, this.date);
     return e && !e.deleted ? e : undefined;
   });
+  /** At Today: whose buffer thread is on screen, the day's, the week's or the month's. */
+  span = $state<Span>("day");
+  /** The thread you went into (none at Today, even with the day's thread on screen). */
+  get inThread(): Entry | undefined {
+    return this.id ? this.current : undefined;
+  }
   /** Everything private (privacy.ts), and whether you're in it: then nothing's out of sight. */
   private privateScope = $derived.by(() => {
     track(store.rev);
@@ -71,7 +83,11 @@ class View {
   hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
   /** The model as the outline sees it: what's out of sight left out (outline.ts). */
   seen = $derived({
-    members: (t: Id) => store.model.members(t),
+    members: (t: Id) => membersOf(store.model, t),
+    closed: (t: Id, e: Entry) => {
+      const day = store.model.buffers.dayOf(t);
+      return e.crossed === true || (!!day && doneOn(store.model, e.id, day));
+    },
     hidden: this.hidden,
     inOrder: (t: Id, entries: readonly Entry[]) => inThreadOrder(store.model, t, entries),
   });
@@ -130,25 +146,18 @@ class View {
   date = $derived(this.pins ? this.today : (this.looking ?? this.today));
   kind = $derived(kindOf(this.date, this.today));
   private at: DayAt = $derived({ day: this.date, today: this.today, now: ui.now });
-  /** Which part of the day is on screen at Today: its Plan, its week, its month, or its log. */
-  part = $state<Part>("day");
-  /** That day's plan, what yesterday left open, and its week's and month's buffers (today.ts). */
-  day = $derived.by(() => {
-    track(store.rev);
-    return dayParts(store.model, this.at);
-  });
   /** The threads' structure and when each last had your attention (areas.ts), once per fact. */
   areas = $derived.by(() => {
     track(store.rev);
     return areasIn(store.model, this.today);
   });
-  /** At Today, that day's sections (the day, then its log); in the threads view, Recent, By area
-   *  and No thread, and how many are left out because they're waiting for a later day. */
+  /** In the threads view, Recent, By area and No thread, and how many are left out because
+   *  they're waiting for a later day; over a day, its log. */
   top = $derived.by(() => {
     track(store.rev);
-    return this.threadsView
-      ? threadsTop(store.model, this.at, this.areas)
-      : topSections(store.model, this.day, this.at, this.part);
+    if (this.threadsView) return threadsTop(store.model, this.at, this.areas);
+    const log = this.over === "log" ? [{ section: "log" as const, entries: logOf(store.model, this.date) }] : [];
+    return { sections: log, waiting: {} };
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -161,27 +170,21 @@ class View {
     track(store.rev);
     return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today);
   });
-  /** How each row in the day's sections shows the day (limits fill with the clock). */
-  rowPlans = $derived.by(() => {
-    track(store.rev);
-    return rowPlansOf(store.model, this.day, this.at);
-  });
-  /** The thread on screen as today sees it: on the plan, and how it's going; or put off. */
+  /** The thread on screen as today sees it: on today's thread, or put off. */
   chip = $derived.by((): Chip | null => {
     track(store.rev);
     const c = this.current;
-    const item = c && store.model.plans.item(this.today, c.id);
-    if (item?.choice === "in") return todayChip(item, spentOn(store.model, item, this.today));
+    if (c && isOnDay(store.model, c.id, this.today)) return { text: "today", warn: false };
     const until = c && waitingUntil(store.model, c.id, this.today);
     return until ? { text: `until ${dayName(until, this.today)}`, warn: false } : null;
   });
-  /** For the finder: threads on today's plan, and ones put off until a later day. */
+  /** For the finder: threads on today's thread, and ones put off until a later day. */
   dayTags = $derived.by(() => {
     track(store.rev);
     const later = [...store.model.plans.waiting].filter(([, opens]) => opens > this.today);
     return new Map<Id, string>([
       ...later.map(([entry, opens]): [Id, string] => [entry, `until ${dayName(opens, this.today)}`]),
-      ...planFor(store.model, this.today).map((i): [Id, string] => [i.entry, "today"]),
+      ...linesOn(store.model, this.today).map((e): [Id, string] => [e.id, "today"]),
     ]);
   });
   /** The ⌥Tab stack behind the thread on screen. */
@@ -238,8 +241,8 @@ export function switchTo(id: Id): void {
 /** switchTo, done once you're there (from the pins view too). */
 export async function goInto(id: Id): Promise<void> {
   view.pins = false;
-  if (id === view.current?.id) return;
-  visited.push(view.current?.id ?? null);
+  if (id === view.inThread?.id) return;
+  visited.push(view.inThread?.id ?? null);
   await goTo(id);
 }
 
@@ -247,7 +250,7 @@ export async function goInto(id: Id): Promise<void> {
  *  the same rules. */
 export async function createAndGo(name: string, parent?: Id): Promise<void> {
   view.pins = false;
-  visited.push(view.current?.id ?? null);
+  visited.push(view.inThread?.id ?? null);
   const id = await act.newThread(name, { parent });
   await goTo(id);
 }
@@ -262,17 +265,23 @@ export function toggleThreads(): void {
   view.over = view.threadsView ? null : "threads";
 }
 
-/** q: to Today's Plan, the day it is (with tracking on, that also means you're in no thread).
- *  From the pins or threads view, back to where you were. */
+/** gL: the day's log, everything written that day from every thread (in a thread, today's); gL
+ *  again (or q, -) goes back to where you were. */
+export function toggleLog(): void {
+  view.over = view.over === "log" ? null : "log";
+}
+
+/** q: to Today, the day it is, its own thread (with tracking on, that also means you're in no
+ *  thread). From the pins, threads or log view, back to where you were. */
 export async function leave(): Promise<void> {
   if (view.over) {
     view.over = null;
     return;
   }
-  const c = view.current;
-  const away = view.looking ?? (view.part === "day" ? null : view.part);
+  const c = view.inThread;
+  const away = view.looking ?? (view.span === "day" ? null : view.span);
   view.looking = null;
-  view.part = "day";
+  view.span = "day";
   if (!c) {
     if (away) ui.message = null;
     else flash("Already at Today");
@@ -284,10 +293,10 @@ export async function leave(): Promise<void> {
   flash(view.tracking ? `Left ${t}, [[-]] to go back` : "Today, [[-]] to go back");
 }
 
-/** [ and ]: at Today, the day before or after the one on screen. Back at today, nothing to say:
- *  it's where q goes. */
+/** [ and ]: at Today, the day (or week, month) before or after the one on screen, by a day. Back
+ *  at today, nothing to say: it's where q goes. */
 export function shiftDay(n: number): void {
-  if (view.current || view.over) return;
+  if (view.id || view.over) return;
   const day = addDays(view.date, n);
   view.looking = day === view.today ? null : day;
   if (view.looking) flash(`${dateOf(day, view.today)}, [[q]] back to today`);
@@ -296,7 +305,7 @@ export function shiftDay(n: number): void {
 
 /** t: record that you're in what you're looking at (at Today: in no thread). */
 export async function recordFocus(): Promise<void> {
-  const c = view.current;
+  const c = view.inThread;
   if (c) {
     if (view.focused?.id !== c.id) await act.focusThread(c.id);
     flash(`In ${titleOf(c)}`);
@@ -317,7 +326,7 @@ export async function toggleTracking(): Promise<void> {
 /** A spot in the back list that no longer makes sense: deleted, or where you already are. */
 function stale(id: Id): boolean {
   const e = store.model.get(id);
-  return id === view.current?.id || !e || !!e.deleted;
+  return id === view.id || !e || !!e.deleted;
 }
 
 /** -: back to where you were before (repeat to keep going back). With nothing left: Today. From
@@ -332,13 +341,13 @@ export async function back(): Promise<void> {
     prev = visited.pop();
   } while (prev && stale(prev));
   if (prev) await goTo(prev);
-  else if (view.current) await goTo(null);
+  else if (view.id) await goTo(null);
   else if (prev === undefined) flash("Nothing to go back to");
 }
 
 /** _: up to a thread this one is in. One: go there. Several: pick. None: Today. */
 export function goUp(): void {
-  if (!view.current) {
+  if (!view.inThread) {
     flash("Already at Today");
     return;
   }

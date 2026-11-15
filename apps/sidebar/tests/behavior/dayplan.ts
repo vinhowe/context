@@ -1,58 +1,52 @@
-// The last of the script: the Plan in time, as the phone lays it out (lib/dayplan.ts). Three things
-// planned today from another device (one at a time of day), then J and K move rows, and c says a
-// part of the day; time for an app from an earlier log is never on it. Last, each
-// thread's own draft in the entry box, the sidebar following the task, and F putting threads in
-// another after the fact; an unnamed task left so, and named later from its line in the log; and
-// rows planned alongside (W10).
-import { cmd, emit, js, k, row, rowBelow, S, t } from "./script.ts";
+// The day's thread, the week's and the month's (docs/day-threads.md): lines filed in today's thread
+// from another device (a second thread for the day made there at once, and both are the day's), put
+// in order and done; an older build's line, committed, filed into it; time for an app never on it.
+// Then each thread's own draft in the entry box, the sidebar following the task, F putting threads
+// in another after the fact; :today and #today; the month's and the week's threads in glance, and a
+// row moved between them; a challenge answered; and #thread mid-edit.
+import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
-/** Facts from another device, planned for today (a day starts at 4am). */
+/** Lines on today from another device: its own thread for the day, three lines filed in it. */
 const planned = js(`(() => {
   const d = new Date(Date.now() - 4 * 3600e3);
   const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const at = new Date().toISOString();
   const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
   window.__test.emit("store:events", [
+    f("dp0", "create", { entry: "dayt", text: "today, from the phone" }),
+    f("dp0b", "buffer", { thread: "dayt", span: "day", of: day }),
     f("dp1", "create", { entry: "run", text: "Morning run" }),
     f("dp2", "create", { entry: "report", text: "Write the report" }),
     f("dp3", "create", { entry: "ana", text: "Lunch with Ana" }),
-    f("dp4", "commit", { entry: "run", day, limit: 30 }),
-    f("dp5", "commit", { entry: "report", day, limit: 60 }),
-    f("dp6", "commit", { entry: "ana", day, limit: 45, at: "12:30" }),
+    f("dp4", "file", { entry: "run", thread: "dayt" }),
+    f("dp5", "file", { entry: "report", thread: "dayt" }),
+    f("dp6", "file", { entry: "ana", thread: "dayt" }),
   ]);
 })()`);
 
 S(
-  "Esc Esc, q, and today's plan from another device: in time: each row's length, a fixed time too, now above what's next",
+  "Esc Esc, q, and lines on today from another device, in a thread of its own for the day: both threads are the day's",
   k("Escape", "Escape", "q"),
   planned,
 );
-S("K on Write the report: up, above Morning run", row("Write the report"), k("K"));
+S("K on Write the report: up, the day in your order", row("Write the report"), k("K"));
 S("J: down again", k("J"));
-S("K on Lunch with Ana: up, and no longer at 12:30", row("Lunch with Ana"), k("K"));
-S("u: at 12:30 again", k("u"));
-S(
-  ":commit 30m afternoon on Morning run: the afternoon, waiting for it",
-  row("Morning run"),
-  cmd("commit 30m afternoon"),
-);
-S(
-  ":commit 14h on Write the report: more planned than the day has left, so the header says so, in amber",
-  row("Write the report"),
-  cmd("commit 14h"),
-);
+S("x on Morning run: done today, under closed", row("Morning run"), k("x"));
+S("u: not done", k("u"));
 
-/** What's left of Morning run, said from another device (the phone, after a stop). */
-const estimated = js(`(() => {
+/** A line on today from an older build, as a commit: filed into today's thread once it's seen. */
+const older = js(`(() => {
   const d = new Date(Date.now() - 4 * 3600e3);
   const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const at = new Date().toISOString();
+  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "old", data });
   window.__test.emit("store:events", [
-    { id: "dp7", type: "estimate", v: 1, at, actor: "you", device: "other", data: { entry: "run", day, left: 10, at: "00:00" } },
+    f("ob1", "create", { entry: "parcel", text: "Pick up the parcel" }),
+    f("ob2", "commit", { entry: "parcel", day }),
   ]);
 })()`);
 
-S("What's left of Morning run said elsewhere: 10m left (of 30m)", estimated);
+S("An older build commits a line to today: filed into today's thread", older);
 
 /** Time for an app, as earlier logs said it (an entry committed with an `app`): history now, as
  *  only the phone's unlock sheet opens an app (the user, 2026-11-05). */
@@ -67,15 +61,7 @@ const aBreak = js(`(() => {
   ]);
 })()`);
 
-S("Time for an app, as an earlier log said it: not on the plan, nor in the log", aBreak);
-
-S("r on Morning run: running, in the strip under the header, until when it would end", row("Morning run"), k("r"));
-S("R on Write the report: running alongside, both in the strip", row("Write the report"), k("R"));
-S("r on Morning run again: stopped, and what's left of it said", row("Morning run"), k("r"));
-S("c on Morning run, worked on: :left, with what's left of it", row("Morning run"), k("c"));
-S("Esc Esc: the line goes, nothing said", k("Escape", "Escape"));
-S(":left 5m on Morning run: what's left, said", row("Morning run"), cmd("left 5m"));
-S("C, x on Write the report: a to-do, done, and stopped: out of the strip", row("Write the report"), k("C", "x"));
+S("Time for an app, as an earlier log said it: not on the day, nor in the log", aBreak);
 
 const toBox = emit("win:summon", { kind: "composer" });
 const toOutline = emit("win:summon", { kind: "outline" });
@@ -166,44 +152,19 @@ S(
   })()`),
 );
 
-/** Two more rows on today's plan, from another device: Blog post 2h, Read the paper 1h. */
+/** Two more lines on today from another device: Blog post, Read the paper. */
 const twoMore = js(`(() => {
-  const d = new Date(Date.now() - 4 * 3600e3);
-  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const at = new Date().toISOString();
   const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
   window.__test.emit("store:events", [
     f("w10a", "create", { entry: "blogpost", text: "Blog post" }),
     f("w10b", "create", { entry: "paper", text: "Read the paper" }),
-    f("w10c", "commit", { entry: "blogpost", day, limit: 120 }),
-    f("w10d", "commit", { entry: "paper", day, limit: 60 }),
+    f("w10c", "file", { entry: "blogpost", thread: "dayt" }),
+    f("w10d", "file", { entry: "paper", thread: "dayt" }),
   ]);
 })()`);
 
-S("q, and two more rows on today's plan from another device: Blog post 2h, Read the paper 1h", k("q"), twoMore);
-S(
-  ":with on Read the paper, typing blo: Blog post offered beside the line",
-  k("g", "g"),
-  row("Read the paper"),
-  k(":"),
-  t("with blo"),
-);
-S("⇥, ↵: Read the paper is with Blog post, indented under it, saying so", k("Tab", "Enter"));
-S("K on Blog post: up, Read the paper with it", k("g", "g"), row("Blog post"), k("K"));
-S("J on Read the paper: out of the group, on its own after it", k("g", "g"), row("Read the paper"), k("J"));
-S(":with blog post on it again, then r: both started together", cmd("with Blog post"), k("r"));
-S("u, u: not started, and on its own again", k("u", "u"));
-S("R on Read the paper, with Blog post again: both started together, alongside", cmd("with Blog post"), k("R"));
-S("u, u: not started, and on its own again", k("u", "u"));
-S(
-  "gg, Blog post, V and j: a run of it and Read the paper; :with, ↵: Read the paper with Blog post",
-  k("g", "g"),
-  row("Blog post"),
-  k("V", "j"),
-  cmd("with"),
-);
-S("u: on its own again", k("u"));
-S("gg, Blog post, V and j, r: both started together", k("g", "g"), row("Blog post"), k("V", "j", "r"));
+S("q, and two more lines on today from another device: Blog post, Read the paper", k("q"), twoMore);
 S(
   "Into Groceries; o, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
   k("Escape"),
@@ -214,63 +175,42 @@ S(
   t(" 1w"),
   k("Enter", "Meta+Shift+Enter"),
 );
-S(
-  ":today make partner breakfast 20m 8am: on today's plan at 8, in one go",
-  k("Escape", "q"),
-  cmd("today make partner breakfast 20m 8am"),
-);
+S(":today make partner breakfast: on today's thread, in one go", k("Escape", "q"), cmd("today make partner breakfast"));
 S("u: gone again, one undo", k("u"));
-S(":today Notes 30m with blog post: on the plan, alongside Blog post", cmd("today Notes 30m with blog post"));
-S("p: a new line at the Plan's end takes the keyboard", k("p"));
-S("a line typed and ↵: on the plan, a new line under it for the next", t("email Sam about the framing"), k("Enter"));
-S("another line, 30m: on the plan too, as written", t("rough out the intro 30m"), k("Enter"));
-S("↵ on an empty line: the keyboard back to the outline", k("Enter"));
-S("u: the last line gone, one undo", k("u"));
 S("into Home; p: the entry box, saying on today", k("Space"), t("home"), k("Enter", "p", "Meta+a"));
 S("a line and ⌘↵: written in Home, and on today", t("call the plumber"), k("Meta+Enter"));
-S("Esc, q: on the Plan", k("Escape", "q"));
+S("Esc, q: on today's thread", k("Escape", "q"));
 S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
-S("↵ then ⌘↵: sent, and on today's plan", k("Enter", "Meta+Enter"));
+S("↵ then ⌘↵: sent, and on today's thread", k("Enter", "Meta+Enter"));
 S(
-  "Esc, gl, ⌃w h ⌃w h: glance, in the month's pane; p, blog posts 8h ↵: on this month, as written",
-  k("Escape", "g", "l", "Control+w", "h", "Control+w", "h", "p"),
-  t("blog posts 8h"),
-  k("Enter"),
+  "Esc, gl, ⌃w h ⌃w h: glance, in the month's pane, its thread not made yet",
+  k("Escape", "g", "l", "Control+w", "h", "Control+w", "h"),
 );
-S("Recipes ↵: on the month too, a line of its own (not the thread)", t("Recipes"), k("Enter"));
-S("↵ on an empty line: the keyboard back", k("Enter"));
-S("x on a month's row: not something to tick, saying so", row("Recipes"), k("x"));
-S("ww: moved to This week, off the month", k("w", "w"));
 S(
-  "⌃w l, wd on it: in the week's pane; moved to the Plan, off the week",
+  "o, blog posts, ⌘↵: the month's thread made, with it in",
+  k("o", "Meta+a"),
+  t("blog posts"),
+  k("Meta+Enter", "Escape", "Escape"),
+);
+S("ww on it: moved to the week's thread, off the month's", row("blog posts"), k("w", "w"));
+S(
+  "⌃w l, wd on it: in the week's pane; moved to today's thread, off the week's",
   k("Control+w", "l"),
-  row("Recipes"),
+  row("blog posts"),
   k("w", "d"),
 );
-S("⌃w l, wm on it: in today's pane; back on the month, off the day", k("Control+w", "l"), row("Recipes"), k("w", "m"));
 S(
-  "⌃w h ⌃w h, dd on it: in the month's pane; off the month",
-  k("Control+w", "h", "Control+w", "h"),
-  row("Recipes"),
-  k("d", "d"),
+  "⌃w l, wm on it: in today's pane; back on the month's, off the day",
+  k("Control+w", "l"),
+  row("blog posts"),
+  k("w", "m"),
 );
-S("u: on the month again", k("u"));
-S("V j on the month's rows, ww: both moved to the week, one undo", row("blog posts 8h"), k("V", "j", "w", "w"));
-S(
-  "gl, q: one pane again, today's Plan; wd on a row already on the day: says so, nothing moves",
-  k("g", "l", "q"),
-  row("email Sam about the framing"),
-  k("w", "d"),
-);
-S("u six times: the moves and both lines undone (the rest go on as before)", k("u", "u", "u", "u", "u", "u"));
-S(
-  ":predict on a line of the day: a challenge, what you predicted under it",
-  rowBelow("email Sam about the framing"),
-  cmd("predict lighter once it's sent"),
-);
+S("u u u: the moves undone, on the month again", k("u", "u", "u"));
+S("gl, q: one pane again, today's thread", k("g", "l", "q"));
+S(":predict on a line of the day: a challenge", row("Write the report"), cmd("predict lighter once it's sent"));
 S("X: its answer line, under it", k("X"));
 S("how it went, ↵: as predicted?", t("lighter, and quick"), k("Enter"));
-S("y: answered, yes, and the line done", k("y"));
+S("y: answered, yes, and done today", k("y"));
 S("u: not answered, not done", k("u"));
 S(":predict alone: not a challenge any more", cmd("predict"));
 S(
@@ -284,27 +224,6 @@ S(
 );
 S("↵: filed in Recipes there and then, the #recip gone from its words", k("Enter"));
 S("Esc Esc: saved; u: out of Recipes again", k("Escape", "Escape", "u"));
-S(
-  "q; r on Blog post, R on Read the paper: both running, Read the paper alongside",
-  k("q", "g", "g"),
-  row("Blog post"),
-  k("r", "g", "g"),
-  row("Read the paper"),
-  k("R"),
-);
-S(
-  "C, x on Read the paper: a to-do, done, and its task leaves, as it ran alongside; Blog post runs on",
-  k("g", "g"),
-  row("Read the paper"),
-  k("C", "x"),
-);
-S(
-  ":today with a long name, then r on it: a thread named by its first words, its words whole inside",
-  cmd("today write the intro and fix the examples in the second section 30m"),
-  k("g", "g"),
-  rowBelow("write the intro and fix the examples in the second section"),
-  k("r"),
-);
 S(
   "back, Space into Groceries, then away: the sidebar stays in Groceries, where you left it",
   back,

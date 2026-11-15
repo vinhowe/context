@@ -117,14 +117,18 @@ function scenarios(): Omit<Case, "out">[] {
       ],
     },
     {
-      name: "Attention: a visit (ended, or still going), an edit, a plan made and its day come, a pin; finished, deleted and put off threads aside",
+      name: "Attention: a visit (ended, or still going), an edit, a plan made (or a day's thread put in) and its day come, a pin; finished, deleted and put off threads aside",
       ...at,
       facts: [
-        ...["P", "Q", "R", "S", "U", "V", "W", "X"].flatMap((id) => thread(id, 30)),
+        ...["P", "Q", "R", "S", "U", "V", "W", "X", "Y"].flatMap((id) => thread(id, 30)),
         fact("focus", ago(5), { thread: "P" }),
         fact("unfocus", ago(4), { thread: "P", reason: "idle", since: ago(4, 1) }),
         fact("edit", ago(2), { entry: "Q note", text: "Q, again" }),
         fact("commit", ago(10), { entry: "R", day: "2026-10-07" }),
+        // (Put in a day's thread, as a day's line is now: the same.)
+        create("day", ago(9)),
+        fact("buffer", ago(9), { thread: "day", span: "day", of: "2026-10-08" }),
+        file("Y", "day", ago(9)),
         fact("pin", ago(1), { entry: "S note", thread: "S", until: null }),
         fact("focus", ago(0, 2), { thread: "U" }),
         fact("resolve", ago(1), { entry: "V", outcome: "done" }),

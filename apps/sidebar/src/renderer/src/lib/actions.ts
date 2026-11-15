@@ -1,4 +1,5 @@
 // Intent → facts. Each action is a small batch of drafts appended atomically.
+import { onDay } from "$shared/daythreads";
 import { newId } from "$shared/ids";
 import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
@@ -31,8 +32,8 @@ export function focusThread(thread: Id): Promise<string[]> {
 }
 
 /** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),
- *  a pin (#pin) in the first (the thread you're in), and on `today`'s plan (#today), in the same batch, after `before` (a
- *  thread it's the first thing in: one undo). */
+ *  a pin (#pin) in the first (the thread you're in), and on `today`'s thread (#today), in the same
+ *  batch, after `before` (a thread it's the first thing in: one undo). */
 export async function addEntry(
   text: string,
   dests: Id[],
@@ -48,7 +49,8 @@ export async function addEntry(
   for (const thread of dests) drafts.push({ type: "file", data: { entry, thread } });
   if (stance) drafts.push({ type: "feel", data: { entry, stance } });
   if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall
-  if (today) drafts.push({ type: "commit", data: { entry, day: today } });
+  if (today)
+    drafts.push(...onDay(store.model, entry, today).filter((d) => d.type !== "file" || !dests.includes(d.data.thread)));
   await perform("new entry", drafts);
   return entry;
 }

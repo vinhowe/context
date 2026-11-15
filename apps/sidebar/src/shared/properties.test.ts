@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
-import { fromYesterday } from "./yesterday";
 import { planFor, suggestions } from "./plan";
 import { Timeline } from "./timeline";
 import { inverseOf } from "./undo";
@@ -328,15 +327,11 @@ function roundTrip(history: Draft[], batch: Draft[]): void {
 }
 
 describe("Today", () => {
-  it("shows each entry in one place at most: plan, from yesterday, or suggested", () => {
+  it("shows each entry in one place at most: plan or suggested", () => {
     fc.assert(
       fc.property(fc.array(anything, { maxLength: 25 }), day, (h, today) => {
         const m = modelFrom(h);
-        const shown = [
-          ...planFor(m, today).map((i) => i.entry),
-          ...fromYesterday(m, today).map((c) => c.entry),
-          ...suggestions(m, today).map((s) => s.entry),
-        ];
+        const shown = [...planFor(m, today).map((i) => i.entry), ...suggestions(m, today).map((s) => s.entry)];
         expect(new Set(shown).size).toBe(shown.length);
       }),
     );

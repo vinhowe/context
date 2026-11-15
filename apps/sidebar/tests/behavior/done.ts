@@ -1,10 +1,7 @@
-// More of the script, after planning.ts: what's done today, folded under Done, out of the Plan; r on
-// it keeps it going (not done after all, and running again).
-import { cmd, js, k, row, S, t } from "./script.ts";
+// More of the script, after planning.ts: kept out of planning (+), crossing off in a thread, and a
+// thread's notes.
+import { cmd, js, k, S, t } from "./script.ts";
 
-S("q, gg, on Write the report under Done: done today, out of the Plan", k("q", "g", "g"), row("Write the report"));
-S("r: going again, back in the Plan and running", k("r"));
-S("u: done again, under Done", k("u"));
 S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("brand new"), k("Enter"), k("+"));
 S("+ again: for planning again", k("+"));
 S("q: Today", k("q"));

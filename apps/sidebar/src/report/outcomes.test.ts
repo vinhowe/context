@@ -67,7 +67,7 @@ describe("when there was a chance", () => {
 
   it("finds what Today opened with, each day", () => {
     expect([...(chances.get(before) ?? [])]).toEqual(["plan"]);
-    expect([...(chances.get(D) ?? [])]).toEqual(["yesterday"]);
+    expect([...(chances.get(D) ?? [])]).toEqual([]); // (nothing is offered from yesterday any more)
     expect([...(chances.get(addDays(D, 1)) ?? [])].sort()).toEqual(["suggested"]);
   });
 

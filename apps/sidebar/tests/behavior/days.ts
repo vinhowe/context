@@ -1,60 +1,52 @@
-// More of the script, after steps.ts (drive.ts loads this second, then pins.ts): a commitment's
-// aim and what was written, Also, moving between days, :finish, and the / filter with the stance
-// preview. New steps go at the end of filter.ts; how actions are written is in script.ts.
-import { cmd, k, remote, row, S, t } from "./script.ts";
+// More of the script, after steps.ts (drive.ts loads this second, then pins.ts): the day's own
+// thread, moving between days, :finish, and the / filter with the stance preview. New steps go at the end of filter.ts; how actions are written is in script.ts.
+import { cmd, k, row, S, t } from "./script.ts";
 
-// ---- Aims: what done means that day, and what was written
-S(
-  "c with words: a limit and an aim",
-  row("Fresh"),
-  k("c"),
-  k("Escape", "c", "c"),
-  t("commit 45m outline the first three sections"),
-  k("Enter"),
-);
-S("c again: the aim prefilled", k("c"));
-S("an edited aim", k("Escape", "c", "c"), t("commit 45m outline the first two sections"), k("Enter"));
-S("inside the thread: the aim is an entry, edited", k("Enter"));
+// ---- The day's own thread (docs/day-threads.md): what's on the day is filed in it
+S("c on Fresh: on today's thread", row("Fresh"), k("c"));
+S("q: Today, the day's thread, Fresh in it", k("q"));
+S("x on Fresh: done today, gathered under closed", row("Fresh"), k("x"));
+S("u: not done", k("u"));
 // (⌘A first: the entry box keeps whatever an earlier step left in it.)
-S("write in it", k("o", "Meta+a"), t("drafted section one"), k("Meta+Enter"), k("Escape", "Escape"));
-S("q: the aim and what was written, on the plan row", k("q"));
+S(
+  "o, a line, ⌘↵: written in the day's thread",
+  k("o", "Meta+a"),
+  t("email Sam about the framing"),
+  k("Meta+Enter"),
+  k("Escape", "Escape"),
+);
+S("K on it: up a row, the day in your order", row("email Sam about the framing"), k("K"));
+S("dd on Fresh: off the day", row("Fresh"), k("d", "d"));
+S("u: on it again", k("u"));
 
 // ---- Time in a thread not on the day: nothing at Today (the day's thread is what's on it)
 S("an unplanned thread gets eleven minutes", row("Newthing"), k("Enter"), { wait: 660000 });
 S("q: Today, the day's own thread", k("q"));
 
-// ---- Any day
-S(
-  "another device: yesterday's plan, not done: offered from yesterday",
-  remote("R4", "commit", "2026-10-02T23:00:00.000Z", { entry: "blog", day: "2026-10-02" }),
-);
-S("c on it: on today's plan", row("Blog renamed"), k("c"), k("Enter"));
-S("[: yesterday, moved to today (and not done)", k("["));
-S("[ again: a day with nothing", k("["));
-S("] ]: back to today", k("]", "]"));
-S("]: tomorrow", k("]"));
-S("c there (in the threads view, over tomorrow): on tomorrow's plan", row("kid"), k("c"), k("Enter"));
-S("q: out of the threads view, still tomorrow; q again: back to today", k("q", "q"));
-S("[ and c: that day's over", k("["), row("Groceries"), k("c"));
-S(":finish in a thread", k("Space"), t("fresh"), k("Enter"), cmd("finish"));
-// (Job apps, put off until Fri earlier, got time today, so Also shows it: this one has none.)
-S("> on a thread with no time today: waiting for later days", k("q"), row("Sub one"), k(">"), t("fri"), k("Enter"));
-S("q, ] and x on tomorrow: that day hasn't come", k("q", "]"), row("kid"), k("x"));
+// ---- Any day: each its own thread
+S("[: yesterday's thread, not made, so its name and nothing in it", k("["));
+S("] ]: tomorrow's", k("]", "]"));
+S("gt, wd on kid (over tomorrow): on tomorrow's thread", k("g", "t"), row("kid"), k("w", "d"));
+S("q: out of the threads view, tomorrow's thread with kid", k("q"));
+S("x on kid: that day hasn't come", row("kid"), k("x"));
 S("q: back to today", k("q"));
+S(
+  "into Fresh, o, words, ⌘↵: written in it",
+  k("Space"),
+  t("fresh"),
+  k("Enter", "o", "Meta+a"),
+  t("drafted section one"),
+  k("Meta+Enter", "Escape", "Escape"),
+);
+S(":finish in it", cmd("finish"));
+S("> on a thread: waiting for later days", k("q"), row("Sub one"), k(">"), t("fri"), k("Enter"));
 
 // ---- The command line is vim too
-S("c on a planned row: the line, in insert mode", row("Fresh"), k("c"));
+S("q, > on a row of today's thread: the line, in insert mode", k("q"), row("email Sam about the framing"), k(">"));
 S("Esc: normal mode, still open", k("Escape"));
-S("b cw: change a word of the aim", k("b", "c", "w"), t("parts"));
+S("a and a day: typed after it", k("a"), t("fri"));
 S("Enter from insert: run", k("Enter"));
-S("c, Esc, Enter from normal: run as is", k("c", "Escape", "Enter"));
-
-// ---- Saying what happened
-S("X on a plan row: the line on done", row("Fresh"), k("X"));
-S("what happened: done, and it's what was written", t("got two sections, intro still weak"), k("Enter"));
-S("u: neither", k("u"));
-S(":done in a thread, with words", k("Space"), t("kid"), k("Enter"), cmd("done asked about the lease"));
-S("q: on the plan, done, with what happened", k("q"));
+S("u: not put off", k("u"));
 
 // ---- The / filter, and the stance preview
 S("/ at Today: the line, on everything", k("/"));

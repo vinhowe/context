@@ -193,7 +193,7 @@ S("dock button", { click: "button[title$='(Option-P)']" });
 S("tracking button", { click: "header button[title^='Focus tracking']" });
 S("tracking button again", { click: "header button[title^='Focus tracking']" });
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));
-S("sync offline", emit("sync:changed", { state: "offline", pending: 3, lastSync: "2026-10-03T14:00:00.000Z" }));
+S("sync offline", emit("sync:changed", { state: "offline", pending: 3, lastSync: "2026-11-21T14:00:00.000Z" }));
 S("sync pending", emit("sync:changed", { state: "online", pending: 2 }));
 S(
   "remote focus event",
@@ -202,7 +202,7 @@ S(
       id: "R1",
       type: "focus",
       v: 1,
-      at: "2026-10-03T15:00:00.000Z",
+      at: "2026-11-21T15:00:00.000Z",
       actor: "you",
       device: "other",
       data: { thread: "groc" },
@@ -248,40 +248,26 @@ S("Esc Esc", k("Escape", "Escape"));
 S("long scroll: G then gg", k("G"), k("g", "g"));
 S("C-d C-d", k("Control+d", "Control+d"));
 
-// ---- Today: the day's plan
+// ---- Today: the day's own thread (docs/day-threads.md)
 S("q to Today", k("q"));
-S("c on a thread: the line to edit", row("Job apps"), k("c"));
-S("Enter: on today's plan", k("Enter"));
-S("c again: 1h 15:00", k("c"), k("Escape", "c", "c"), t("commit 1h 15:00"), k("Enter"));
-S("c shows what's committed", k("c"));
-S("Esc Esc", k("Escape", "Escape"));
-S("C, x: a to-do, done", k("C", "x"));
+S("c on a thread: on today's thread", row("Job apps"), k("c"));
+S("c again: on it already", k("c"));
+S("q: out of the threads view, today's thread with Job apps in it", k("q"));
+S("x on it: done today", row("Job apps"), k("x"));
 S("x again: not done", k("x"));
 S("u: done again", k("u"));
 S("> opens the line", k(">"));
-S("fri waiting on Sam", t("fri waiting on Sam"), k("Enter"));
+S("fri waiting on Sam: put off, off today's thread", t("fri waiting on Sam"), k("Enter"));
 S("finder: until Fri", k("Space"), t("job"));
 S("into it: the reason, until Fri", k("Enter"));
 S("q: waiting for later days", k("q"));
 S(
-  "another device: yesterday's plan, not done: offered under From yesterday",
-  remote("R2", "commit", "2026-10-02T16:00:00.000Z", { entry: "groc", day: "2026-10-02" }),
-);
-S(
   "another device: put off until today",
-  remote("R3", "schedule", "2026-10-03T14:30:00.000Z", { entry: "e7", opens: "2026-10-03" }),
+  remote("R3", "schedule", "2026-11-21T14:30:00.000Z", { entry: "e7", opens: "2026-11-21" }),
 );
 S("in and q: lands on the newest row, at the bottom, as a log does", k("Space"), t("recipes"), k("Enter"), k("q"));
-// (Its fold is open: zR, earlier, opened every section.)
-S("dd on a line from yesterday: let go", row("Groceries"), k("d", "d"));
-S("u", k("u"));
-S("C, x on a line from yesterday: a to-do, on today, done", row("Groceries"), k("C", "x"));
-S("u u: as it was", k("u", "u"));
-S("C, x on an entry in no thread: a to-do, on the plan, done", k("G", "C", "x"));
 S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));
-S(":commit 1m on the thread you're in", cmd("commit 1m"));
-S("two minutes in: past the limit", { wait: 150000 }); // (the clock ticks every 30s)
-S("q: the plan row past its limit", k("q"), row("Groceries"));
-S(":commit 25:00", cmd("commit 25:00"));
+S("p: the entry box, on today; words ⌘↵", k("p", "Meta+a"), t("buy flour"), k("Meta+Enter"), k("Escape", "Escape"));
+S("q: buy flour on today's thread too", k("q"));
 S(":defer today", cmd("defer today"));
 S(":defer with no day", cmd("defer"));

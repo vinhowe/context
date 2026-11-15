@@ -22,18 +22,16 @@ import {
   toggleFold,
 } from "./selection.svelte";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
-import { openLine, startAdd } from "./linekeys";
 import { moveToSpan } from "./spankeys";
-import { toggleLog } from "./parts";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
-import { toggleTodo } from "./todokeys";
 import { goToSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
-import { movePlanSelected, removeSelected, startCommit, startDefer, startDone, toggleDoneSelected } from "./plankeys";
-import { runSelected } from "./runkeys";
+import { putOnToday, removeSelected, startDefer, startDone, toggleDoneSelected } from "./daykeys";
+import { moveInThread } from "./orderkeys";
+import { compose } from "./compose.svelte";
 import { startLead } from "./duekeys";
 import { toggleOpen } from "./openkeys";
-import { closeOverlay, escape, flash, setLayout, toggleHelp, ui } from "./ui.svelte";
+import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
   alternate,
@@ -42,6 +40,7 @@ import {
   leave,
   recordFocus,
   shiftDay,
+  toggleLog,
   togglePins,
   toggleThreads,
   toggleTracking,
@@ -101,9 +100,9 @@ const BINDINGS: Bindings = {
   a: on("edit.in-place", () => editRow("end")),
   A: on("edit.in-place", () => editRow("end")),
   e: on("edit.normal-mode", () => editRow(false, "start")),
-  o: on("write.new", () => openLine(false)),
-  O: on("write.new", () => openLine(true)),
-  b: on("edit.notes", editNotes),
+  o: on("write.new", focusComposer),
+  O: on("write.new", focusComposer),
+  b: on("edit.notes", () => void editNotes()),
   l: on("fold.open", openFold),
   "<Right>": on("fold.open", openFold),
   zo: on("fold.open", openFold),
@@ -149,25 +148,25 @@ const BINDINGS: Bindings = {
   gw: on("write.window", writeSelected),
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
-  c: on("plan.commit", startCommit),
-  p: on("plan.add", startAdd),
+  c: on("plan.commit", () => void putOnToday()),
+  p: on("plan.add", () => {
+    compose.today = true;
+    focusComposer();
+  }),
   wd: on("span.move", () => void moveToSpan("day")),
   ww: on("span.move", () => void moveToSpan("week")),
   wm: on("span.move", () => void moveToSpan("month")),
   "+": on("thread.open", () => void toggleOpen()),
   L: on("plan.lead", startLead),
-  J: on("plan.move", () => void movePlanSelected(1)),
-  K: on("plan.move", () => void movePlanSelected(-1)),
+  J: on("plan.move", () => void moveInThread(1)),
+  K: on("plan.move", () => void moveInThread(-1)),
   x: on("plan.done", () => void toggleDoneSelected()),
-  C: on("plan.todo", () => void toggleTodo()),
   X: on("plan.done-saying", startDone),
   ">": on("plan.defer", startDefer),
-  r: on("plan.run", () => void runSelected(false)),
-  R: on("plan.run", () => void runSelected(true)),
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
-  gL: on("log.view", () => void toggleLog()),
+  gL: on("log.view", toggleLog),
   gl: on("glance", () => void glance()),
   ...paneKeys(),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
@@ -202,7 +201,6 @@ const KEEPS_RANGE = new Set<Feature>([
   "thread.split-off",
   "thread.in",
   "line.command",
-  "plan.run",
   "span.move",
   "escape",
 ]);

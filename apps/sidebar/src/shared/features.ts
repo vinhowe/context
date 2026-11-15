@@ -99,27 +99,19 @@ export const AREAS = {
     "ref.follow": "clicking a reference's chip, or gd on it while editing",
   },
   "The day": {
-    "plan.commit": "c, :commit",
-    "plan.move":
-      "J K: a row of the day's plan down or up (a time it had goes; a part of the day too, if it can't keep it there); in a thread, an entry, the thread in your order from then on",
-    "plan.done": "x",
-    "plan.todo": "C",
-    "plan.done-saying": "X, :done",
+    "plan.commit": "c: the selected row on today's thread",
+    "plan.move": "J K: an entry down or up in the thread on screen (a day's too), in your order from then on",
+    "plan.done": "x: in a day's thread, done that day (or not any more); elsewhere, crossed off",
+    "plan.done-saying": "X on a challenge: its answer line",
     "plan.defer": ">, :defer",
-    "plan.run": "r: run the selected row of today's plan (what else is running stops), or stop it; R: run it alongside",
-    "plan.left": ":left (c on a row worked on): what's left of it",
-    "plan.with": ":with <row>: planned alongside another of the day's rows (:with alone: on its own again)",
-    "plan.add":
-      "p, or o or O on the Plan: lines onto the day, one after another, where the line was (in a thread, the entry box on today)",
+    "plan.add": "p: the entry box, on today (in a day's thread, o and O write there)",
     "challenge.predict":
       ":predict calmer, more present: how it'll feel, said before trying it (a challenge); :predict alone: none",
     "challenge.answer": "X on a challenge: how it went, then y p n, whether as predicted",
-    "week.aim":
-      "the week's add line at Today (p on This week): an aim for the week, a thread's name or a new one, a rough length if said",
-    "month.aim": "the month's add line at Today (p on This month): the same, for the month",
-    "span.move": "wd ww wm: the selected row moved to the day, the week or the month (off where it was)",
+    "span.move":
+      "wd ww wm: the selected row moved to the day's, the week's or the month's thread (off the one it was in)",
     "plan.today":
-      ":today Breakfast 30m (with <row>): onto the day's plan in one go, by its name what was planned lately or a thread, else something new",
+      ":today <name>: onto today's thread, by its name what was on a day lately or a thread, else something new",
     "plan.due": ":due fri (5d): due that day, starting that long before it (three days unless said); :due none",
     "plan.lead": "L, :lead 5d: how long before it's due you'd start (three days unless said), whosever the date",
     "day.step": "[ ]",

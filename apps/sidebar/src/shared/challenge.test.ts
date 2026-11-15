@@ -1,9 +1,8 @@
 // Challenges and their answers (challenge.ts, report.ts; answering one: daythreads.test.ts): the
 // rules the phone keeps too.
 import { describe, expect, it } from "vitest";
-import { offDayDrafts, onDayDrafts } from "./challenge";
 import { Model, type Draft } from "./model";
-import { askAt, reportDrafts, tally } from "./report";
+import { reportDrafts, tally } from "./report";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
 
@@ -89,38 +88,5 @@ describe("an answer", () => {
   it("ignores what the model doesn't know", () => {
     const m = apply(new Model(), { type: "predict", data: { entry: "zz", words: "x" } }, say("x"));
     expect([m.predictions.of("zz"), m.reports.of("a")]).toEqual(["", []]);
-  });
-});
-
-describe("a challenge on a day", () => {
-  const afternoon = new Date(2026, 10, 5, 14, 0);
-
-  it("is asked about tonight, or an hour on when tonight's nearer; only a challenge", () => {
-    expect(onDayDrafts(challenge(), "a", afternoon)).toEqual([
-      { type: "remind", data: { entry: "a", at: new Date(2026, 10, 5, 20).toISOString() } },
-    ]);
-    expect(askAt(new Date(2026, 10, 5, 19, 30))).toEqual(new Date(2026, 10, 5, 20, 30));
-    expect(onDayDrafts(apply(challenge(), predict("")), "a", afternoon)).toEqual([]);
-  });
-
-  it("leaves a reminder still to come as it is, and takes it off with the line", () => {
-    const tonight = new Date(2026, 10, 5, 21).toISOString();
-    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: tonight } });
-    expect(onDayDrafts(m, "a", afternoon)).toEqual([]);
-    expect(offDayDrafts(m, "a")).toEqual([{ type: "remind", data: { entry: "a", at: null } }]);
-  });
-
-  it("put on a later day: asked about that day's evening, not tonight", () => {
-    expect(onDayDrafts(challenge(), "a", afternoon, "2026-11-07")).toEqual([
-      { type: "remind", data: { entry: "a", at: new Date(2026, 10, 7, 20).toISOString() } },
-    ]);
-  });
-
-  it("a reminder gone by lapsed with its day: put on today, it's asked about tonight", () => {
-    const lastNight = new Date(2026, 10, 4, 20).toISOString();
-    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: lastNight } });
-    expect(onDayDrafts(m, "a", afternoon)).toEqual([
-      { type: "remind", data: { entry: "a", at: new Date(2026, 10, 5, 20).toISOString() } },
-    ]);
   });
 });

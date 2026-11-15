@@ -4,7 +4,6 @@
 // file names ignore case, so ./outline.svelte would find the component.)
 import { withHeadings } from "./headings";
 import { folds, foldedTop } from "./sections.svelte";
-import { todayMarks } from "./todaymarks";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
@@ -21,20 +20,12 @@ import {
   rootTimeBreak,
   withKeys,
   type Line,
-  type Section,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { view } from "./view.svelte";
-
-/** The headings kept on screen though their section's empty: the week's or the month's, on its own
- *  part of today or a later day (its first line goes under it). */
-function keptHeadings(): Section[] {
-  const p = view.part;
-  return !view.over && view.kind !== "past" && (p === "week" || p === "month") ? [p] : [];
-}
 
 class Outline {
   /** Open folds (and long entries shown in full), by row key. */
@@ -52,17 +43,16 @@ class Outline {
   allRows = $derived.by(() => {
     track(store.rev);
     const built = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
-    if (view.current) return built;
-    // In the day's log, the day's tasks among its rows (unless it's folded); then, at Today and in
+    if (view.current || !view.over) return built;
+    // In the day's log, the day's tasks among its rows (unless it's folded); then, in the log and
     // the threads and pins views, each section's heading as a line (headings.ts).
-    const logged = !view.over && view.part === "log";
-    const marks = !logged || folds.has("log") ? [] : taskMarks(store.model, view.date);
-    const rows = view.over ? built : withTasks(built, marks, this.expanded);
-    const kept = keptHeadings();
-    return withHeadings(rows, { folded: this.folding.counts, kept, waiting: view.pins ? {} : view.top.waiting });
+    const marks = view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, view.date);
+    const rows = withTasks(built, marks, this.expanded);
+    return withHeadings(rows, { folded: this.folding.counts, kept: [], waiting: view.pins ? {} : view.top.waiting });
   });
-  /** The filter on screen: the thread's, or Today's (none in the pins view, which is every pin). */
-  applied = $derived(view.over ? undefined : appliedAt(view.current?.id ?? null));
+  /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
+   *  which is every pin). */
+  applied = $derived(view.over ? undefined : appliedAt(view.inThread?.id ?? null));
   /** Every filing it looks through, oldest first (scope.ts). */
   scope = $derived.by(() => {
     track(store.rev);
@@ -91,20 +81,12 @@ class Outline {
     if (!c || store.model.orders.of(c.id)) return buildLayout([], []);
     return buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows);
   });
-  /** A log of its own (a thread's, or a filter's), not Today's sections. */
+  /** A log of its own (a thread's, or a filter's), not a view's sections. */
   logged = $derived(!!view.current || !!this.found);
-  /** At Today: section headings, and what's waiting for later days (the pins view: its groups'
-   *  headings). */
+  /** Over a thread (the threads view, the log): what's waiting for later days at the end of each
+   *  section (the pins view: its groups' headings). */
   rootLayout = $derived(
-    todayMarks(
-      buildRootLayout(
-        this.logged ? [] : this.rows,
-        this.logged || view.pins ? {} : view.top.waiting,
-        this.logged || view.over || view.kind === "past" ? [] : ["plan"],
-      ),
-      this.logged ? [] : this.rows,
-      this.logged ? undefined : view.day.time,
-    ),
+    buildRootLayout(this.logged ? [] : this.rows, this.logged || view.pins ? {} : view.top.waiting),
   );
   /** V: where a run of rows starts (the selected row is its other end); null: none. */
   anchor = $state<string | null>(null);

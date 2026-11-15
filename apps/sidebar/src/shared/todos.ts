@@ -18,11 +18,6 @@ export class Todos {
   }
 }
 
-/** Does x tick it on that day: a to-do, a habit, or marked that day already. */
-export function isTickable(m: Model, entry: Id, day: string): boolean {
-  return m.todos.has(entry) || !!m.get(entry)?.habit || !!m.plans.item(day, entry)?.outcome;
-}
-
 /** The model's applier. */
 export const TODO_APPLY = {
   todo: (m: Model, ev: Envelope<"todo">): void => {

@@ -60,7 +60,7 @@ const TYPES: Partial<Record<string, string>> = {
   ".css": "text/css",
   ".woff2": "font/woff2",
 };
-const START = "2026-10-03T15:00:00.000Z";
+const START = "2026-11-21T15:00:00.000Z";
 /** Where the record was made (neutron's zone): 9am, a Saturday. */
 const ZONE = "America/Denver";
 

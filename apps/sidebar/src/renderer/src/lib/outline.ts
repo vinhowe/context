@@ -13,15 +13,7 @@ import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 import { isDaySection, PIN_GROUPS, type Section } from "./sectionnames";
-export {
-  isDaySection,
-  isPinSection,
-  SECTION_NAMES,
-  SECTIONS,
-  type DaySection,
-  type PinGroup,
-  type Section,
-} from "./sectionnames";
+export { isDaySection, isPinSection, SECTION_NAMES, SECTIONS, type PinGroup, type Section } from "./sectionnames";
 
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), and the pins view. */
@@ -105,6 +97,8 @@ const KEYED_APART: Partial<Record<Section, string>> = {
  *  threads and all within them, seen from outside: privacy.ts), never a row. */
 export type Seen = Pick<Model, "members"> & {
   hidden?: ReadonlySet<Id>;
+  /** Closed in that thread: crossed off, or (in a day's thread) done that day (daythreads.ts). */
+  closed?: (thread: Id, entry: Entry) => boolean;
   /** A thread's entries in its order, if you've put it in one (threadorder.ts). */
   inOrder?: (thread: Id, entries: readonly Entry[]) => readonly Entry[];
 };
@@ -207,12 +201,10 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
   const rows = new Rows(model, expanded);
   if (current) {
     const all = entriesOf(model, current.id);
-    rows.closed(
-      all.filter((e) => e.crossed),
-      current.id,
-    );
+    const closed = (e: Entry): boolean => model.closed?.(current.id, e) ?? e.crossed === true;
+    rows.closed(all.filter(closed), current.id);
     rows.add(
-      all.filter((e) => !e.crossed),
+      all.filter((e) => !closed(e)),
       0,
       current.id,
       current.id,

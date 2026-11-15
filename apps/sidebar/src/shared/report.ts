@@ -105,7 +105,7 @@ const EVENING = 20;
 
 /** Tonight (8pm of the plan's day `now` is in: it starts at 4am), or in an hour if tonight's
  *  nearer than that. */
-export function askAt(now: Date): Date {
+function askAt(now: Date): Date {
   const [y = 0, m = 1, d = 1] = dayOf(now).split("-").map(Number);
   const tonight = new Date(y, m - 1, d, EVENING);
   return tonight.getTime() - now.getTime() >= HOUR ? tonight : new Date(now.getTime() + HOUR);

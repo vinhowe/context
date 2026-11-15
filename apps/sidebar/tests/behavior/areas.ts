@@ -6,9 +6,9 @@
 // five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, links pasted, and the pedals. New steps go at the end of this file; how actions are written is in script.ts.
 import { emit, js, k, remote, row, rowBelow, S, scrollFor, t } from "./script.ts";
 
-const MONTH_AGO = Date.parse("2026-09-05T16:00:00.000Z");
-const SUMMER = Date.parse("2026-06-01T16:00:00.000Z");
-const YESTERDAY = Date.parse("2026-10-02T16:00:00.000Z");
+const MONTH_AGO = Date.parse("2026-10-24T16:00:00.000Z");
+const SUMMER = Date.parse("2026-07-20T16:00:00.000Z");
+const YESTERDAY = Date.parse("2026-11-20T16:00:00.000Z");
 let n = 0;
 /** A fact from another device, a minute after the one before it from the same start. */
 const ev = (from: number, type: string, data: unknown) => ({
@@ -56,8 +56,8 @@ S(
 // ---- Recent: a thread in two areas names both
 S(
   "another device: a receipt written in Receipts; into Recent, naming Home and Work",
-  remote("A90", "create", "2026-10-03T14:50:00.000Z", { entry: "plmb", text: "plumber's receipt" }),
-  remote("A91", "file", "2026-10-03T14:50:00.000Z", { entry: "plmb", thread: "rcpt" }),
+  remote("A90", "create", "2026-11-21T14:50:00.000Z", { entry: "plmb", text: "plumber's receipt" }),
+  remote("A91", "file", "2026-11-21T14:50:00.000Z", { entry: "plmb", thread: "rcpt" }),
 );
 
 // ---- An area's fold: the threads inside it; one in two places says where else
@@ -108,7 +108,7 @@ const weeks = (n: number) => Array.from({ length: n }, () => ({ clock: 7 * 24 * 
 S("q, and ten weeks later: Recent topped up to five, every area quiet", k("q"), ...weeks(10));
 
 // ---- A thread in four areas: the two biggest named, and how many more
-const busy = Date.parse("2026-12-11T16:00:00.000Z");
+const busy = Date.parse("2027-01-29T16:00:00.000Z");
 S(
   "another device: Errands, in Home, Work, Old hobby and Reading; in Recent: Home, Work +2",
   emit("store:events", [...thread(busy, "errd", "Errands", "hobb", "read", "work", "home")]),
@@ -272,13 +272,15 @@ S("zM: every fold at Today closed", k("z", "M"));
 S("gL, on second note and more, 4: its stance, the row tinted", k("g", "L"), row("second note and more"), k("4"));
 S("0: cleared", k("0"));
 S(
-  "on a long entry in no thread, 4: its stance, so it's hot",
+  "q: today's thread; on the long entry written there, 4: its stance",
+  k("q"),
   row("a long entry that goes on and on, wel^l past the width of the sidebar, so that it wraps onto rows"),
   k("4"),
 );
 
-// ---- Today's sections: a summary line of them, } and { between them, and folding them.
-S("q, gg: Today's summary line names each section and how much is in it", k("q"), k("g", "g"));
+// ---- A view's sections (the threads view's): a summary line of them, } and { between them, and
+// folding them.
+S("gt, gg: the threads view's summary line names each section and how much is in it", k("g", "t"), k("g", "g"));
 S("}: the next section's heading", k("}"));
 S("} again, then {: back to the heading of the section before", k("}"), k("{"));
 S("zf: the section folded to its heading and count, the selection on its heading", k("z", "f"));
@@ -287,9 +289,9 @@ S(
   js(`[...document.querySelectorAll("header button")].find((b) => b.title.startsWith("Folded"))?.click()`),
 );
 S(
-  "a click on the Log's heading: folded; zR: every section open again",
+  "a click on No thread's heading: folded; zR: every section open again",
   js(
-    `[...document.querySelectorAll("main button")].find((b) => b.title === "Fold it (zf)" && b.textContent.startsWith("Log"))?.click()`,
+    `[...document.querySelectorAll("main button")].find((b) => b.title === "Fold it (zf)" && b.textContent.startsWith("No thread"))?.click()`,
   ),
   k("z", "R"),
 );

@@ -1,10 +1,10 @@
 <script lang="ts">
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
-  // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. At
-  // Today, a row about the day also shows how it's going: a circle (not for Also: nothing was
-  // planned), details on the right, and under the title the day's aim and what was written. A
-  // pin in the thread it's shown under has a pin (amber when due); a pin's own row (Pins due,
-  // the pins view) names its thread and says its term on the right, and so does a filter's row
+  // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. A line
+  // done in the day's thread it's shown in reads as closed, as a crossed-off one does (daythreads.ts
+  // in shared), and a challenge being answered has its answer line under it. A pin in the thread
+  // it's shown under has a pin (amber when due); a pin's own row (the pins view) names its thread
+  // and says its term on the right, and so does a filter's row
   // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
   import type { Snippet } from "svelte";
@@ -14,7 +14,8 @@
   import { renderMarkdown } from "./md";
   import { hasRefs, withRefs } from "./refchips";
   import { onResize } from "./resize";
-  import type { Detail, RowPlan } from "./plantext";
+  import type { Detail } from "./plantext";
+  import { answerDay, doneOn } from "$shared/daythreads";
   import { ago, stamp } from "./time";
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
@@ -25,17 +26,14 @@
   import { used } from "./usage";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
-  import Circle from "@lucide/svelte/icons/circle";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CircleSlash from "@lucide/svelte/icons/circle-slash";
   import AreaNames from "./AreaNames.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
-  import PictureName from "./PictureName.svelte";
   import Pictures from "./Pictures.svelte";
   import { ui } from "./ui.svelte";
+  import { view } from "./view.svelte";
   import WritingMark from "./WritingMark.svelte";
-  import DayLines from "./DayLines.svelte";
+  import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
   import ThreadTitle from "./ThreadTitle.svelte";
   import Keys from "./Keys.svelte";
@@ -48,7 +46,6 @@
     depth = 0,
     threadRow = false,
     expanded = false,
-    plan,
     term,
     named = false,
     inAreas = [],
@@ -70,8 +67,6 @@
     depth?: number;
     threadRow?: boolean;
     expanded?: boolean;
-    /** At Today, in the day's sections: how it's going. */
-    plan?: RowPlan;
     /** A pin's own row: its term (the thread it's pinned in is `context`). */
     term?: Detail;
     /** It names its thread (a filter's row, from elsewhere than the thread on screen). */
@@ -132,22 +127,24 @@
     if (context) return { id: context, title: titleOf(store.model.get(context)) };
     return term || pinned ? { none: "overall", title: OVERALL } : { none: "no thread", title: "In no thread" };
   });
+  /** Done that day, in the day's thread it's shown in. */
+  const doneHere = (): boolean => {
+    const day = context ? store.model.buffers.dayOf(context) : undefined;
+    return !!day && doneOn(store.model, entry.id, day);
+  };
   const meta = $derived.by(() => {
     track(rev);
     return {
       title: titleOf(entry),
       count: entry.members.size,
       activeAt: entry.activeAt,
-      resolved: entry.state === "resolved" || entry.crossed === true,
+      resolved: entry.state === "resolved" || entry.crossed === true || doneHere(),
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
       edited: entry.versions > 1,
       via: entry.createdBy !== "you" ? entry.createdBy : null,
     };
   });
-
-  /** No words, only pictures: in the Plan, a small picture and its name (PictureName.svelte). */
-  const pictured = $derived(!meta.hasText && meta.attachments.length > 0);
 
   /** The row's background: its stance's color here (red to green), else the plain selection. */
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
@@ -163,13 +160,9 @@
       !!pinThread ||
       ui.writing.includes(entry.id),
   );
-  /** At the right: how the day's going, or a pin's term. */
-  const side = $derived(plan?.details ?? (term ? [term] : []));
-  const done = $derived(plan?.outcome === "done");
-  const PlanIcon = $derived(done ? CircleCheck : plan?.outcome === "skipped" ? CircleSlash : Circle);
-  const titleTone = $derived(
-    meta.resolved ? "text-muted-foreground line-through" : done ? "text-muted-foreground" : "",
-  );
+  /** At the right: a pin's term. */
+  const side = $derived(term ? [term] : []);
+  const titleTone = $derived(meta.resolved ? "text-muted-foreground line-through" : "");
 
   // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off, now
   // (so following the tail scrolls past what it adds) and whenever its size changes. Text this
@@ -240,41 +233,29 @@
       class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
     ></div>
   {/if}
-  <div class="min-w-0 flex-1" style:padding-left="{(depth + (plan?.alongside ? 1 : 0)) * 12}px">
+  <div class="min-w-0 flex-1" style:padding-left="{depth * 12}px">
     {#if threadRow && !editor}
       <div class="relative flex min-w-0 items-baseline gap-1">
-        <ThreadTitle
-          {entry}
-          title={meta.title}
-          {expanded}
-          tone={titleTone}
-          PlanIcon={plan && !plan.unplanned && !plan.plain ? PlanIcon : undefined}
-          {ontoggle}
-          {onjump}
-        />
+        <ThreadTitle {entry} title={meta.title} {expanded} tone={titleTone} {ontoggle} {onjump} />
         {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
         {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
         <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          ><Details list={side} strong={!!plan} /><span class="rounded-sm bg-muted px-1" title="entries"
+          ><Details list={side} strong={false} /><span class="rounded-sm bg-muted px-1" title="entries"
             >{meta.count}</span
           ><span title="last activity">{ago(meta.activeAt)}</span></span
         >
       </div>
     {:else if editor}
       {@render editor()}
-    {:else if plan && !plan.unplanned && !plan.plain}
-      <div class="flex items-start gap-1 {done ? 'text-muted-foreground' : ''}">
-        <PlanIcon class="mt-1 size-3 shrink-0 text-muted-foreground" />
-        <div class="min-w-0 flex-1">
-          {#if pictured}<PictureName attachments={meta.attachments} name={meta.title} />{:else}{@render prose()}{/if}
-        </div>
-      </div>
     {:else}
       {@render prose()}
     {/if}
-    <!-- Under the title, past the chevron or circle in front of it. -->
-    {#if plan && !editor}<div class="pl-4"><DayLines {plan} entry={entry.id} {selected} /></div>{/if}
-    {#if !(plan && pictured)}<Pictures attachments={meta.attachments} />{/if}
+    <!-- A challenge being answered (X): its answer line, under it. -->
+    {#if ui.answering === entry.id}<AnswerLine
+        entry={entry.id}
+        day={answerDay(store.model, entry.id, view.today)}
+      />{/if}
+    <Pictures attachments={meta.attachments} />
     {#if hasNotes}
       <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
         {#if pinThread && "none" in pinThread}
@@ -314,7 +295,7 @@
   </div>
   {#if side.length && !threadRow}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-      ><Details list={side} strong={!!plan} /></span
+      ><Details list={side} strong={false} /></span
     >
   {:else if !threadRow && !editor && !timed}
     <!-- When it was written, on the selected row (or under the mouse), over the end of its first

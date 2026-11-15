@@ -35,11 +35,6 @@ export function isRunning(r: DayRow, now: number): boolean {
   return last.from <= now && (last.to === undefined || now < last.to);
 }
 
-/** Can be started: something to get done, with no time of its own. */
-export function startable(r: DayRow): boolean {
-  return r.done === undefined && r.pin === undefined;
-}
-
 /** Each minute where what's running changes, up to now (and where what's left was said). */
 function cutsOf(worked: readonly DayRow[], now: number): number[] {
   const cuts = new Set([now]);
@@ -80,12 +75,6 @@ export function credits(rows: readonly DayRow[], now: number): Map<Id, number> {
 export function leftOf(r: DayRow, credit: ReadonlyMap<Id, number>): number {
   if (r.done !== undefined) return 0;
   return Math.max(0, Math.round((r.estimate?.left ?? r.length) - (credit.get(r.id) ?? 0)));
-}
-
-/** How far past what was said it's run. */
-export function overOf(r: DayRow, credit: ReadonlyMap<Id, number>): number {
-  if (r.done !== undefined) return 0;
-  return Math.max(0, Math.round((credit.get(r.id) ?? 0) - (r.estimate?.left ?? r.length)));
 }
 
 /** W7: when each running row would end, from now: with their work left sorted, l1 to ln, the k-th

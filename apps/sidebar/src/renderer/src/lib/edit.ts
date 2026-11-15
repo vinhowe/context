@@ -46,12 +46,12 @@ export function editBody(): void {
 }
 
 /** A capture's caption: its entry, selected and open for writing (at Today, in the day's log if
- *  it isn't on the part of the day on screen). */
+ *  it isn't in the day's thread). */
 export async function editCaption(entry: Id): Promise<void> {
   ui.overlay = null;
   const rowOf = () => outline.rows.filter(isRow).find((x) => x.entry.id === entry);
-  if (!rowOf() && !view.current && !view.over) {
-    view.part = "log";
+  if (!rowOf() && !view.id && !view.over) {
+    view.over = "log";
     await tick();
   }
   selectEntry(entry);
