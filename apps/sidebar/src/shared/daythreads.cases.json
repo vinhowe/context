@@ -662,8 +662,8 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "entry": "day 2026-11-16",
-          "text": "2026-11-16"
+          "entry": "day 2026-11-14",
+          "text": "2026-11-14"
         }
       },
       {
@@ -674,9 +674,9 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "thread": "day 2026-11-16",
+          "thread": "day 2026-11-14",
           "span": "day",
-          "of": "2026-11-16"
+          "of": "2026-11-14"
         }
       },
       {
@@ -700,7 +700,7 @@
         "device": "cases",
         "data": {
           "entry": "a",
-          "thread": "day 2026-11-16"
+          "thread": "day 2026-11-14"
         }
       }
     ],
@@ -871,7 +871,7 @@
         "device": "cases",
         "data": {
           "entry": "a",
-          "day": "2026-11-16"
+          "day": "2026-11-14"
         }
       }
     ],

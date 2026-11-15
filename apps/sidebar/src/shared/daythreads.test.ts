@@ -105,7 +105,7 @@ const SAID: [string, Ev[]][] = [
       fact("order", { thread: "phone", order: ["b", "a"] }),
     ],
   ],
-  ["before the switch: a day's thread holds no lines", [...thread("2026-11-16"), entry("a"), file("a", "2026-11-16")]],
+  ["before the switch: a day's thread holds no lines", [...thread("2026-11-14"), entry("a"), file("a", "2026-11-14")]],
   [
     "an older build's commit, on or after the switch: filed into the day's thread once",
     [
@@ -120,7 +120,7 @@ const SAID: [string, Ev[]][] = [
     "a habit's commit stands as it is: not a line, never filed",
     [entry("h"), fact("commit", { entry: "h", day: TODAY, habit: true }), done("h", TODAY)],
   ],
-  ["a commit before the switch: left as it was", [entry("a"), fact("commit", { entry: "a", day: "2026-11-16" })]],
+  ["a commit before the switch: left as it was", [entry("a"), fact("commit", { entry: "a", day: "2026-11-14" })]],
   [
     "a challenge's answer: for the latest day holding it not done (yesterday's, this morning)",
     [...thread("2026-11-17"), entry("c"), fact("predict", { entry: "c", words: "calmer" }), file("c", "2026-11-17")],
@@ -248,7 +248,7 @@ describe("putting on, taking off, done and answered", () => {
 
   it("before the switch: putting on, taking off and done write nothing", () => {
     const m = apply(new Model(), { type: "create", data: { entry: "a", text: "a" } });
-    const before = "2026-11-16";
+    const before = "2026-11-14";
     expect([onDay(m, "a", before), offDay(m, "a", before), doneDrafts(m, "a", before, true)]).toEqual([[], [], []]);
   });
 

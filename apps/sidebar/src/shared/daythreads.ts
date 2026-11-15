@@ -15,7 +15,7 @@ import { dayOf } from "./plan";
 import { askOn, type Answer } from "./report";
 
 /** The first day that's its thread: agreed with the phone, so both read every day alike. */
-const DAY_THREADS_FROM = "2026-11-17";
+const DAY_THREADS_FROM = "2026-11-15";
 
 /** A day's lines: its thread's entries, in its order (none before DAY_THREADS_FROM). */
 export const linesOn = (m: Model, day: string): readonly Entry[] =>
