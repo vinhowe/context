@@ -336,4 +336,17 @@ describe("a challenge's reminder: the evening of the earliest day on or after to
     const m = apply(challenge(), { type: "remind", data: { entry: "c", at: evening(17) } });
     expect(reminds(onDay(m, "c", TODAY, afternoon))).toEqual([evening(18)]);
   });
+
+  it("anything asked about that isn't a challenge: answered, only: not filed, not done", () => {
+    const m = apply(
+      new Model(),
+      { type: "create", data: { entry: "a", text: "how's the knee" } },
+      { type: "remind", data: { entry: "a", at: evening(18) } },
+    );
+    const drafts = answerDrafts(m, { entry: "a", day: TODAY, words: "better" }, afternoon);
+    expect(drafts.map((d) => [d.type, d.type === "remind" ? d.data.at : undefined])).toEqual([
+      ["report", undefined],
+      ["remind", null],
+    ]);
+  });
 });

@@ -99,15 +99,19 @@ export function filingCommits(m: Model, now = new Date()): Draft[] {
   return out;
 }
 
-/** Answering a challenge for its day (answerDay): how it went, against the prediction if said; it
- *  was tried, so it's on that day's thread (filed there if it wasn't) and done that day; its reminder
- *  answered. One batch. */
+/** Answering for its day (answerDay): how it went, against the prediction if said. A challenge was
+ *  tried, so it's on that day's thread (filed there if it wasn't) and done that day, and it's asked
+ *  about next on the next day it's open; anything else asked about is only answered. One batch. */
 export function answerDrafts(m: Model, answer: Answer, now = new Date()): Draft[] {
   const { entry, day } = answer;
+  const report: Draft = { type: "report", data: answer };
+  if (!isChallenge(m, entry)) return [report, ...(m.reports.reminder(entry) ? [unremind(entry)] : [])];
   const filed = onDay(m, entry, day, now).filter((d) => d.type !== "remind");
   const asks = remindDrafts(m, entry, now, { except: day });
-  return [{ type: "report", data: answer }, ...filed, ...doneDrafts(m, entry, day, true), ...asks];
+  return [report, ...filed, ...doneDrafts(m, entry, day, true), ...asks];
 }
+
+const unremind = (entry: Id): Draft => ({ type: "remind", data: { entry, at: null } });
 
 /** A challenge's reminder: the evening of the earliest day from today on whose thread holds it and
  *  hasn't marked it done (with `add` put on, `except` taken off or answered). Moved there if it's
@@ -119,7 +123,7 @@ function remindDrafts(m: Model, entry: Id, now: Date, change: { add?: string; ex
   const first = [...open, ...(change.add ? [change.add] : [])].sort()[0];
   const r = m.reports.reminder(entry);
   const toCome = r && Date.parse(r.at) > now.getTime() ? r : undefined;
-  if (!first) return r ? [{ type: "remind", data: { entry, at: null } }] : [];
+  if (!first) return r ? [unremind(entry)] : [];
   if (toCome && dayOf(new Date(toCome.at)) === first) return [];
   return [{ type: "remind", data: { entry, at: askOn(first, now).toISOString() } }];
 }
