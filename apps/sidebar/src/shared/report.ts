@@ -110,3 +110,10 @@ export function askAt(now: Date): Date {
   const tonight = new Date(y, m - 1, d, EVENING);
   return tonight.getTime() - now.getTime() >= HOUR ? tonight : new Date(now.getTime() + HOUR);
 }
+
+/** When to ask about something on `day`: as askAt today, else that day's evening. */
+export function askOn(day: string, now: Date): Date {
+  if (day <= dayOf(now)) return askAt(now);
+  const [y = 0, m = 1, d = 1] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, EVENING);
+}

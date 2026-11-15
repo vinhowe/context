@@ -8,7 +8,7 @@
 //
 // A buffer is out of the threads view and the finders (they're reached from Today, by its day);
 // an entry filed in one is still in its own threads too.
-import type { Envelope, EventData, Id } from "./events";
+import type { Envelope, Id } from "./events";
 import { newId } from "./ids";
 import type { Draft, Entry, Model } from "./model";
 import { dayStart } from "./plan";
@@ -22,37 +22,58 @@ const bufferKey = (span: Span, day: string): string =>
   span === "day" ? day : span === "week" ? weekOf(day) : monthOf(day);
 
 export class Buffers {
-  /** span and key → its thread */
+  /** span and key → its thread now (where what's new goes, and whose order and notes stand) */
   private readonly threads = new Map<string, Id>();
-  private readonly buffers = new Set<Id>();
+  /** span and key → every thread that's been its buffer: two devices can each make one at once
+   *  (offline), and what's filed in either is that period's */
+  private readonly ever = new Map<string, Id[]>();
+  /** thread → its span and key */
+  private readonly buffers = new Map<Id, { span: Span; of: string }>();
 
   buffer({ data }: Envelope<"buffer">): void {
     const k = `${data.span} ${data.of}`;
-    const was = this.threads.get(k);
-    if (was) this.buffers.delete(was);
+    // (null unsets the one now only: another device's, made at once, is still the period's.)
     if (!data.thread) {
       this.threads.delete(k);
       return;
     }
     this.threads.set(k, data.thread);
-    this.buffers.add(data.thread);
+    const all = this.ever.get(k) ?? [];
+    if (!all.includes(data.thread)) this.ever.set(k, [...all, data.thread]);
+    this.buffers.set(data.thread, { span: data.span, of: data.of });
   }
 
   of(span: Span, key: string): Id | undefined {
     return this.threads.get(`${span} ${key}`);
   }
 
+  /** Every thread that's been that period's buffer, the one now last. */
+  allOf(span: Span, key: string): readonly Id[] {
+    const now = this.of(span, key);
+    const all = this.ever.get(`${span} ${key}`) ?? [];
+    return now ? [...all.filter((t) => t !== now), now] : all;
+  }
+
   /** Is that thread a buffer? */
   has(thread: Id): boolean {
     return this.buffers.has(thread);
   }
+
+  /** The day a day's buffer thread is for ("2026-11-17"), if it is one. */
+  dayOf(thread: Id): string | undefined {
+    const b = this.buffers.get(thread);
+    return b?.span === "day" ? b.of : undefined;
+  }
 }
 
-/** The span's buffer for that day, if it has one. */
+/** The span's buffer for that day, if it has one: the one now, else the latest still there (one made
+ *  on another device at once, the other's making undone), where what's new goes. */
 export function bufferOf(m: Model, span: Span, day: string): Entry | undefined {
-  const id = m.buffers.of(span, bufferKey(span, day));
-  const e = id ? m.get(id) : undefined;
-  return e && !e.deleted ? e : undefined;
+  const live = m.buffers
+    .allOf(span, bufferKey(span, day))
+    .map((t) => m.get(t))
+    .filter((e): e is Entry => !!e && !e.deleted);
+  return live.at(-1);
 }
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
@@ -82,17 +103,27 @@ export function bufferFor(m: Model, span: Span, day: string, now = new Date()): 
   };
 }
 
-/** What's queued on the week's or the month's buffer for that day: filed in it, in its order. */
-export function queueOf(m: Model, span: "week" | "month", day: string): readonly Entry[] {
-  const e = bufferOf(m, span, day);
-  return e ? inThreadOrder(m, e.id, m.members(e.id)) : [];
+/** What's in a span's buffers for that day (all of them: buffers.ever), each once, in the order of
+ *  the one now. */
+export function queueOf(m: Model, span: Span, day: string): readonly Entry[] {
+  const ids = m.buffers.allOf(span, bufferKey(span, day)).filter((t) => !m.get(t)?.deleted);
+  const now = bufferOf(m, span, day)?.id;
+  if (!now) return [];
+  const seen = new Set<Id>();
+  const all = ids.flatMap((t) => m.members(t)).filter((e) => !e.deleted && !seen.has(e.id) && !!seen.add(e.id));
+  return inThreadOrder(m, now, all);
 }
 
-/** Is it queued on the week's or the month's buffer for that day? */
-export function isQueued(m: Model, entry: Id, span: "week" | "month", day: string): boolean {
-  const e = bufferOf(m, span, day);
-  return !!e && !!m.get(entry)?.filings.has(e.id);
+/** The buffers of that span for that day (those still there) that it's filed in. */
+export function queuedIn(m: Model, entry: Id, span: Span, day: string): Id[] {
+  const e = m.get(entry);
+  const live = (t: Id): boolean => !!e?.filings.has(t) && m.get(t)?.deleted !== true;
+  return e ? m.buffers.allOf(span, bufferKey(span, day)).filter(live) : [];
 }
+
+/** Is it queued on a span's buffer for that day (any of them)? */
+export const isQueued = (m: Model, entry: Id, span: Span, day: string): boolean =>
+  queuedIn(m, entry, span, day).length > 0;
 
 /** The model's applier. */
 export const BUFFER_APPLY = {
@@ -101,9 +132,8 @@ export const BUFFER_APPLY = {
   },
 };
 
-/** What puts a span's buffer back as it is now. */
+/** Undoing a buffer's making writes no `buffer` fact: its thread's `create`, undone, deletes it, and
+ *  a deleted thread is no period's (bufferOf, queueOf). So another device's, made at once, stays. */
 export const BUFFER_UNDO = {
-  buffer: ({ data }: { data: EventData["buffer"] }, { model }: { model: Model }): Draft[] => [
-    { type: "buffer", data: { ...data, thread: model.buffers.of(data.span, data.of) ?? null } },
-  ],
+  buffer: (): Draft[] => [],
 };

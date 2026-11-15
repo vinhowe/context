@@ -1,0 +1,1461 @@
+[
+  {
+    "name": "a line written in the day's thread: on the day",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0001",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:01.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0002",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:02.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0003",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:03.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0004",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:04.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", false]]
+    },
+    "days": {
+      "a": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "in the thread's order",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0005",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:05.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0006",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:06.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0007",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:07.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0008",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:08.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "t0009",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:09.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0010",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:10.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0011",
+        "type": "order",
+        "v": 1,
+        "at": "2026-11-17T12:00:11.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "order": ["b", "a"]
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [
+        ["b", false],
+        ["a", false]
+      ]
+    },
+    "days": {
+      "a": ["2026-11-18"],
+      "b": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "marked done that day, with no commit: done there",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0012",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:12.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0013",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:13.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0014",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:14.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0015",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:15.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0016",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:16.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18",
+          "outcome": "done"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", true]]
+    },
+    "days": {
+      "a": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "marked, then not: not done",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0017",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:17.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0018",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:18.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0019",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:19.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0020",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:20.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0021",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:21.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18",
+          "outcome": "done"
+        }
+      },
+      {
+        "id": "t0022",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:22.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18",
+          "outcome": null
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", false]]
+    },
+    "days": {
+      "a": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "unfiled: off the day",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0023",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:23.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0024",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:24.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0025",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:25.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0026",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:26.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0027",
+        "type": "unfile",
+        "v": 1,
+        "at": "2026-11-17T12:00:27.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "on two days, done on one: the other's still open",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0028",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:28.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0029",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:29.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0030",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:30.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-19",
+          "text": "2026-11-19"
+        }
+      },
+      {
+        "id": "t0031",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:31.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-19",
+          "span": "day",
+          "of": "2026-11-19"
+        }
+      },
+      {
+        "id": "t0032",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:32.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0033",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:33.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0034",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:34.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-19"
+        }
+      },
+      {
+        "id": "t0035",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:35.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18",
+          "outcome": "done"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", true]],
+      "2026-11-19": [["a", false]]
+    },
+    "days": {
+      "a": ["2026-11-18", "2026-11-19"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "two threads made for one day (two devices at once): both its lines, in the later's order",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0036",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:36.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "mac",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0037",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:37.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "mac",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0038",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:38.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "phone",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0039",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:39.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "phone",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0040",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:40.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0041",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:41.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "t0042",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:42.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "mac"
+        }
+      },
+      {
+        "id": "t0043",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:43.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "phone"
+        }
+      },
+      {
+        "id": "t0044",
+        "type": "order",
+        "v": 1,
+        "at": "2026-11-17T12:00:44.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "phone",
+          "order": ["b", "a"]
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [
+        ["b", false],
+        ["a", false]
+      ]
+    },
+    "days": {
+      "a": ["2026-11-18"],
+      "b": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "phone"
+  },
+  {
+    "name": "before the switch: a day's thread holds no lines",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0045",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:45.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-16",
+          "text": "2026-11-16"
+        }
+      },
+      {
+        "id": "t0046",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:46.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-16",
+          "span": "day",
+          "of": "2026-11-16"
+        }
+      },
+      {
+        "id": "t0047",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:47.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0048",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:48.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-16"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [],
+    "putsOn": null
+  },
+  {
+    "name": "an older build's commit, on or after the switch: filed into the day's thread once",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0049",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:49.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0050",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:50.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0051",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:51.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0052",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:52.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "t0053",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-11-17T12:00:53.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0054",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-11-17T12:00:54.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "day": "2026-11-19"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [
+      ["a", "2026-11-18"],
+      ["b", "2026-11-19"]
+    ],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "a habit's commit stands as it is: not a line, never filed",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0055",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:55.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "h",
+          "text": "h"
+        }
+      },
+      {
+        "id": "t0056",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-11-17T12:00:56.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "h",
+          "day": "2026-11-18",
+          "habit": true
+        }
+      },
+      {
+        "id": "t0057",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:57.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "h",
+          "day": "2026-11-18",
+          "outcome": "done"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [],
+    "putsOn": null
+  },
+  {
+    "name": "a commit before the switch: left as it was",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0058",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:58.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0059",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-11-17T12:00:59.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-16"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [],
+    "putsOn": null
+  },
+  {
+    "name": "a challenge's answer: for the latest day holding it not done (yesterday's, this morning)",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0060",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:00.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-17",
+          "text": "2026-11-17"
+        }
+      },
+      {
+        "id": "t0061",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:01.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-17",
+          "span": "day",
+          "of": "2026-11-17"
+        }
+      },
+      {
+        "id": "t0062",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:02.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "t0063",
+        "type": "predict",
+        "v": 1,
+        "at": "2026-11-17T12:00:03.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "words": "calmer"
+        }
+      },
+      {
+        "id": "t0064",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:04.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "day 2026-11-17"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-17": [["c", false]]
+    },
+    "days": {
+      "c": ["2026-11-17"]
+    },
+    "answerDay": {
+      "c": "2026-11-17"
+    },
+    "filed": [],
+    "putsOn": null
+  },
+  {
+    "name": "a challenge done yesterday and on today: today's answer",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0065",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:05.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-17",
+          "text": "2026-11-17"
+        }
+      },
+      {
+        "id": "t0066",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:06.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-17",
+          "span": "day",
+          "of": "2026-11-17"
+        }
+      },
+      {
+        "id": "t0067",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:07.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0068",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:08.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0069",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:09.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "t0070",
+        "type": "predict",
+        "v": 1,
+        "at": "2026-11-17T12:00:10.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "words": "calmer"
+        }
+      },
+      {
+        "id": "t0071",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:11.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "day 2026-11-17"
+        }
+      },
+      {
+        "id": "t0072",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:12.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "day": "2026-11-17",
+          "outcome": "done"
+        }
+      },
+      {
+        "id": "t0073",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:13.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "thread": "day 2026-11-18"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-17": [["c", true]],
+      "2026-11-18": [["c", false]]
+    },
+    "days": {
+      "c": ["2026-11-17", "2026-11-18"]
+    },
+    "answerDay": {
+      "c": "2026-11-18"
+    },
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "a challenge on no day: today's",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0074",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:14.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "text": "c"
+        }
+      },
+      {
+        "id": "t0075",
+        "type": "predict",
+        "v": 1,
+        "at": "2026-11-17T12:00:15.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "c",
+          "words": "calmer"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {
+      "c": "2026-11-18"
+    },
+    "filed": [],
+    "putsOn": null
+  },
+  {
+    "name": "an older build's commit, filed, then taken off (unfile and uncommit): stays off",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0076",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:16.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0077",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:17.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0078",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:18.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0079",
+        "type": "commit",
+        "v": 1,
+        "at": "2026-11-17T12:00:19.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0080",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:20.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0081",
+        "type": "unfile",
+        "v": 1,
+        "at": "2026-11-17T12:00:21.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0082",
+        "type": "uncommit",
+        "v": 1,
+        "at": "2026-11-17T12:00:22.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18"
+        }
+      }
+    ],
+    "lines": {},
+    "days": {},
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  },
+  {
+    "name": "two threads for one day, the later's making undone (deleted): the earlier's lines stay, and new ones go there",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0083",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:23.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "mac",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0084",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:24.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "mac",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0085",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:25.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0086",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:26.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "mac"
+        }
+      },
+      {
+        "id": "t0087",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:27.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "phone",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0088",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:28.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "phone",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0089",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:29.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "text": "b"
+        }
+      },
+      {
+        "id": "t0090",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:30.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "phone"
+        }
+      },
+      {
+        "id": "t0091",
+        "type": "unfile",
+        "v": 1,
+        "at": "2026-11-17T12:00:31.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "b",
+          "thread": "phone"
+        }
+      },
+      {
+        "id": "t0092",
+        "type": "delete",
+        "v": 1,
+        "at": "2026-11-17T12:00:32.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "phone"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", false]]
+    },
+    "days": {
+      "a": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "mac"
+  },
+  {
+    "name": "marked done, taken off, put back: done again (a day's mark stands while it's on that day)",
+    "today": "2026-11-18",
+    "facts": [
+      {
+        "id": "t0093",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:33.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "day 2026-11-18",
+          "text": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0094",
+        "type": "buffer",
+        "v": 1,
+        "at": "2026-11-17T12:00:34.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "thread": "day 2026-11-18",
+          "span": "day",
+          "of": "2026-11-18"
+        }
+      },
+      {
+        "id": "t0095",
+        "type": "create",
+        "v": 1,
+        "at": "2026-11-17T12:00:35.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "text": "a"
+        }
+      },
+      {
+        "id": "t0096",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:36.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0097",
+        "type": "mark",
+        "v": 1,
+        "at": "2026-11-17T12:00:37.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "day": "2026-11-18",
+          "outcome": "done"
+        }
+      },
+      {
+        "id": "t0098",
+        "type": "unfile",
+        "v": 1,
+        "at": "2026-11-17T12:00:38.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      },
+      {
+        "id": "t0099",
+        "type": "file",
+        "v": 1,
+        "at": "2026-11-17T12:00:39.000Z",
+        "actor": "you",
+        "device": "cases",
+        "data": {
+          "entry": "a",
+          "thread": "day 2026-11-18"
+        }
+      }
+    ],
+    "lines": {
+      "2026-11-18": [["a", true]]
+    },
+    "days": {
+      "a": ["2026-11-18"]
+    },
+    "answerDay": {},
+    "filed": [],
+    "putsOn": "day 2026-11-18"
+  }
+]

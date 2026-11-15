@@ -1,6 +1,7 @@
-// Challenges and their answers (challenge.ts, report.ts): the rules the phone keeps too.
+// Challenges and their answers (challenge.ts, report.ts; answering one: daythreads.test.ts): the
+// rules the phone keeps too.
 import { describe, expect, it } from "vitest";
-import { answerDrafts, offDayDrafts, onDayDrafts } from "./challenge";
+import { offDayDrafts, onDayDrafts } from "./challenge";
 import { Model, type Draft } from "./model";
 import { askAt, reportDrafts, tally } from "./report";
 import { inverseOf } from "./undo";
@@ -109,23 +110,17 @@ describe("a challenge on a day", () => {
     expect(offDayDrafts(m, "a")).toEqual([{ type: "remind", data: { entry: "a", at: null } }]);
   });
 
+  it("put on a later day: asked about that day's evening, not tonight", () => {
+    expect(onDayDrafts(challenge(), "a", afternoon, "2026-11-07")).toEqual([
+      { type: "remind", data: { entry: "a", at: new Date(2026, 10, 7, 20).toISOString() } },
+    ]);
+  });
+
   it("a reminder gone by lapsed with its day: put on today, it's asked about tonight", () => {
     const lastNight = new Date(2026, 10, 4, 20).toISOString();
     const m = apply(challenge(), { type: "remind", data: { entry: "a", at: lastNight } });
     expect(onDayDrafts(m, "a", afternoon)).toEqual([
       { type: "remind", data: { entry: "a", at: new Date(2026, 10, 5, 20).toISOString() } },
     ]);
-  });
-
-  it("answered: the answer, on the day if it wasn't, done, and the reminder answered", () => {
-    const m = apply(challenge(), { type: "remind", data: { entry: "a", at: AT } });
-    const carried = answerDrafts(m, { entry: "a", day: DAY, words: "calm", matched: "yes" }).map((d) => d.type);
-    expect(carried).toEqual(["report", "remind", "commit", "mark"]);
-    apply(
-      m,
-      { type: "commit", data: { entry: "a", day: DAY } },
-      { type: "mark", data: { entry: "a", day: DAY, outcome: "done" } },
-    );
-    expect(answerDrafts(m, { entry: "a", day: DAY, words: "calm" }).map((d) => d.type)).toEqual(["report", "remind"]);
   });
 });

@@ -6,6 +6,7 @@
 import type { Envelope, EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
 import { addDays } from "./plan";
+import { daysOf, doneDays, doneOn } from "./daythreads";
 
 /** Days before it's due you start, unless you've said. */
 export const DEFAULT_LEAD = 3;
@@ -72,17 +73,17 @@ export function dueOf(m: Model, entry: Id): Due | undefined {
 export const startOf = (m: Model, d: Due): string =>
   m.plans.waiting.get(d.entry) ?? addDays(d.day, -(d.lead ?? DEFAULT_LEAD));
 
-/** Still yours to do: there, not finished, and done on no day. (Done on any day is done: it's one
- *  piece of work, not a habit.) */
+/** Still yours to do: there, not finished nor crossed off, and done on no day. (Done on any day is
+ *  done: it's one piece of work, not a habit.) */
 export function stillToDo(m: Model, entry: Id): boolean {
   const e = m.get(entry);
-  if (!e || e.deleted || e.state === "resolved") return false;
-  return ![...m.plans.daysOf(entry).values()].some((i) => i.outcome === "done");
+  if (!e || e.deleted || e.state === "resolved" || e.crossed === true) return false;
+  return doneDays(m, entry).length === 0;
 }
 
-/** Planned for today or a later day, and not settled there. */
+/** On today's thread or a later day's (daythreads.ts), and not done there. */
 const planned = (m: Model, entry: Id, today: string): boolean =>
-  [...m.plans.daysOf(entry)].some(([day, i]) => day >= today && i.choice === "in" && !i.outcome);
+  daysOf(m, entry).some((day) => day >= today && !doneOn(m, entry, day));
 
 /** Something due, asking to be planned today. */
 export interface Asking {
@@ -110,7 +111,7 @@ export function asking(m: Model, today: string): Asking[] {
 export function pastDue(m: Model, entry: Id, today: string): string | undefined {
   const d = dueOf(m, entry);
   if (!d || !stillToDo(m, entry)) return undefined;
-  const later = [...m.plans.daysOf(entry)].some(([day, i]) => day > d.day && i.choice === "in" && !i.outcome);
+  const later = daysOf(m, entry).some((day) => day > d.day && !doneOn(m, entry, day));
   const opens = m.plans.waiting.get(entry);
   return later || (opens !== undefined && opens > today && opens > d.day) ? d.day : undefined;
 }

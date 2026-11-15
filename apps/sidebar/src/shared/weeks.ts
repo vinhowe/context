@@ -6,18 +6,19 @@
 import type { Id } from "./events";
 import type { Model } from "./model";
 import { addDays, dayOf, dayStart } from "./plan";
+import { daysOf, doneOn } from "./daythreads";
 
-/** The day lines serving an aim that week: filed under it and on one of its days; and how many of
- *  them are done. */
+/** The day lines serving an aim that week: filed under it and in one of its days' threads
+ *  (daythreads.ts); and how many of them are done (on one of those days). */
 export function linesUnder(m: Model, aim: Id, week: string): { lines: number; done: number } {
   const end = addDays(week, 6);
   let lines = 0;
   let done = 0;
   for (const entry of m.get(aim)?.members ?? []) {
-    const days = [...m.plans.daysOf(entry)].filter(([d, i]) => d >= week && d <= end && i.choice === "in");
+    const days = daysOf(m, entry).filter((d) => d >= week && d <= end);
     if (!days.length) continue;
     lines++;
-    if (days.some(([, i]) => i.outcome === "done")) done++;
+    if (days.some((d) => doneOn(m, entry, d))) done++;
   }
   return { lines, done };
 }

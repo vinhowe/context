@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
 import { Model, type Draft, type Ev } from "./model";
 import { onDrafts } from "./spans";
-import { weekAsks, weekOf } from "./weeks";
+import { onDay } from "./daythreads";
+import { linesUnder, weekAsks, weekOf } from "./weeks";
 
 let clock = Date.parse("2026-11-08T15:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -30,5 +31,15 @@ describe("the week", () => {
     expect(weekAsks(m, new Date(2026, 10, 9, 4, 0))).toBe(false);
     run(m, ...onDrafts(m, "blog", "week", { day: SUN }));
     expect(weekAsks(m, new Date(2026, 10, 8, 19, 0))).toBe(false);
+  });
+
+  it("counts an aim's lines: filed under it and in one of the week's day threads, done that day", () => {
+    const week = "2026-11-22"; // (a Sunday, after the switch: daythreads.ts)
+    const m = run(new Model(), create("blog"), create("intro"), create("outro"), create("elsewhere"));
+    const under = (e: string): Draft => ({ type: "file", data: { entry: e, thread: "blog" } });
+    run(m, under("intro"), under("outro"), under("elsewhere"), ...onDay(m, "intro", "2026-11-23"));
+    run(m, ...onDay(m, "outro", "2026-11-24"), ...onDay(m, "elsewhere", "2026-12-01"));
+    run(m, { type: "mark", data: { entry: "intro", day: "2026-11-23", outcome: "done" } });
+    expect(linesUnder(m, "blog", week)).toEqual({ lines: 2, done: 1 });
   });
 });

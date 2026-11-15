@@ -3,7 +3,7 @@
   // it went, and ↵; then whether it went as predicted, y, p or n (↵: just the words). It's the
   // day's answer, the line done, and the reminder answered: one undo. Esc puts it away.
   import { untrack } from "svelte";
-  import { answerDrafts } from "$shared/challenge";
+  import { answerDrafts } from "$shared/daythreads";
   import type { Matched } from "$shared/events";
   import type { Id } from "$shared/model";
   import { perform } from "./history";

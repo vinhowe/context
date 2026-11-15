@@ -93,10 +93,10 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   decline: ({ data }, { model, isNew }) => (isNew(data.entry) ? [] : choiceAsWas(model, data.entry, data.day)),
   uncommit: ({ data }, { model }) =>
     model.plans.item(data.day, data.entry) ? choiceAsWas(model, data.entry, data.day) : [],
-  mark: ({ data }, { model }) => {
-    const item = model.plans.item(data.day, data.entry);
-    return item ? [{ type: "mark", data: { ...data, outcome: item.outcome ?? null } }] : [];
-  },
+  // (A mark stands on its own, a day thread's line having no commit: daythreads.ts.)
+  mark: ({ data }, { model }) => [
+    { type: "mark", data: { ...data, outcome: model.plans.outcomeOn(data.day, data.entry) ?? null } },
+  ],
   pin: ({ data }, { model, isNew }) =>
     isNew(data.entry) || (data.thread !== null && isNew(data.thread)) ? [] : pinAsWas(model, data.entry, data.thread),
   unpin: ({ data }, { model }) =>

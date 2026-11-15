@@ -4,7 +4,7 @@
 // ping answers), as the answer line writes it; a click opens the sidebar at it, its answer line
 // open; once the reminder's answered or changed, wherever, it goes. Only those due while it's running: one due before shows at its row instead.
 import { Notification } from "electron";
-import { answerDrafts } from "$shared/challenge";
+import { answerDrafts } from "$shared/daythreads";
 import { titleOf, type Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
 import type { EventLog } from "./store.js";

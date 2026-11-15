@@ -46,6 +46,19 @@ export class Plans {
   readonly waiting = new Map<Id, string>();
   /** entry → the days it has a choice on: `days` the other way round, kept in step with it. */
   private readonly byEntry = new Map<Id, Map<string, DayItem>>();
+  /** entry → day → how it went that day, whether or not it had a choice on it (a day's thread
+   *  holds its lines by filing, daythreads.ts: a `mark` stands on its own). */
+  private readonly outcomes = new Map<Id, Map<string, DayOutcome>>();
+
+  /** How it went on that day, if said. */
+  outcomeOn(day: string, entry: Id): DayOutcome | undefined {
+    return this.outcomes.get(entry)?.get(day);
+  }
+
+  /** Every day it was marked done on (whether it's still on that day: daythreads.ts doneDays). */
+  markedDone(entry: Id): string[] {
+    return [...(this.outcomes.get(entry) ?? [])].filter(([, o]) => o === "done").map(([d]) => d);
+  }
   /** An entry's choice for a day. */
   item(day: string, entry: Id): DayItem | undefined {
     return this.days.get(day)?.get(entry);
@@ -97,6 +110,10 @@ export class Plans {
   }
 
   mark({ at, data }: Envelope<"mark">): void {
+    let said = this.outcomes.get(data.entry);
+    if (!said) this.outcomes.set(data.entry, (said = new Map<string, DayOutcome>()));
+    if (data.outcome) said.set(data.day, data.outcome);
+    else said.delete(data.day);
     const item = this.item(data.day, data.entry);
     if (!item) return;
     item.outcome = data.outcome ?? undefined;
