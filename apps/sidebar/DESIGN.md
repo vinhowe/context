@@ -302,7 +302,8 @@ The original brief asked for:
   one, the window opens out at once over the screen beside the strip, each pane the strip's width, the one
   you're in kept at the edge for as long as it can be (`panecolumns.ts`), and the strip stays as
   it was (`main/wm.ts` `widened`; the user: "widen but don't change the footprint … it stays on
-  top temporarily"). **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
+  top temporarily"); the tasks' bubbles are put away while it's open, since it covers their row.
+  **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
   commit to one): the month, the week, today, tomorrow and the day after; `gl` again leaves the
   one you're in.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
