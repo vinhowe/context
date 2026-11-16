@@ -533,8 +533,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
-  gets out of the way and comes back when that Space is gone. Right ⌘ twice still brings it up
-  over the fullscreen app.
+  gets out of the way and comes back when that Space is gone, the tasks' bubbles with it (a
+  fullscreen app has no room kept clear for them). Right ⌘ twice still brings it up over the
+  fullscreen app, the bubbles too, while it's there.
 - **Notification banners:** macOS draws them over the top of the sidebar. What's in it starts below
   any banner over it, the strip staying its own color above, and goes back when they go
   (Notification Center's banners are read through Accessibility, `native/banners.m`), while you're

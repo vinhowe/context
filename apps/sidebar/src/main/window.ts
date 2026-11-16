@@ -128,6 +128,8 @@ export class SidebarWindow {
     w.webContents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" && this.globalKey(w, input)) event.preventDefault();
     });
+    w.on("show", () => this.layoutHeard.forEach((fn) => fn()));
+    w.on("hide", () => this.layoutHeard.forEach((fn) => fn()));
     // Floating: it's a drawer, so losing focus puts it away (unless ⌥Tab is showing).
     w.on("focus", () => {
       summonReached("window");
@@ -221,15 +223,17 @@ export class SidebarWindow {
     for (const fn of this.layoutHeard) fn();
   }
 
-  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed). */
+  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed), and
+   *  each time the window is shown or put away. */
   onLayout(fn: () => void): void {
     this.layoutHeard.push(fn);
   }
 
-  /** Hidden, or undocked: the tasks' border and bubbles are put away too (border.ts). */
+  /** Hidden, undocked, or out of a fullscreen app's way: the tasks' bubbles are put away too
+   *  (border.ts), and over a fullscreen app come back only while the sidebar is summoned there. */
   away(): boolean {
     const { hidden, pinned } = this.o.prefs.get();
-    return hidden || !pinned;
+    return hidden || !pinned || (this.underFullscreen && !this.win.isVisible());
   }
 
   private applyPinned(): void {

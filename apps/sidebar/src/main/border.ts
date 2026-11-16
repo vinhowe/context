@@ -1,5 +1,5 @@
-// The tasks, in view over everything (every Space, fullscreen apps too) while the sidebar is
-// docked (hidden or undocked, they're put away with it, and the room is given back): along the
+// The tasks, in view over everything (every Space) while the sidebar is docked (hidden, undocked
+// or out of a fullscreen app's way, they're put away with it, and the room is given back): along the
 // bottom of the sidebar's display, in the room the window manager keeps clear for it
 // (wm.ts), the last few tasks and the current one (borderpage.ts). The mouse passes through,
 // except over a bubble: hovering one previews it, clicking an earlier one goes back to it. Nothing
