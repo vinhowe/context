@@ -63,14 +63,25 @@ export function keptTitle(title: string): string | null {
 /** The sites whose pages the off-ramp stands in front of. */
 const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com"]);
 
-/** Whether the off-ramp stands in front of a page (offramp.ts): any of X's, YouTube's, Instagram's
- *  or LinkedIn's (the user: feeds or not), but a video or a post, which has its pre-flight instead. */
-export function rampHere(href: string): boolean {
-  let u: URL;
+/** The sites let through for now, no off-ramp and no pre-flight (the user, 2026-11-17: temporarily
+ *  allow LinkedIn and X); emptied, they're covered again. */
+const OPEN_FOR_NOW = new Set(["x.com", "twitter.com", "linkedin.com"]);
+
+const hostOf = (href: string): string | null => {
   try {
-    u = new URL(href);
+    return new URL(href).hostname.replace(/^(www|m|mobile)\./, "");
   } catch {
-    return false;
+    return null;
   }
-  return RAMPED.has(u.hostname.replace(/^(www|m|mobile)\./, "")) && keptUrl(href) === null;
+};
+
+/** Whether a page is let through for now (OPEN_FOR_NOW). */
+export const openForNow = (href: string): boolean => OPEN_FOR_NOW.has(hostOf(href) ?? "");
+
+/** Whether the off-ramp stands in front of a page (offramp.ts): any of X's, YouTube's, Instagram's
+ *  or LinkedIn's (the user: feeds or not), but a video or a post, which has its pre-flight instead,
+ *  and not on a site let through for now. */
+export function rampHere(href: string): boolean {
+  const host = hostOf(href);
+  return host !== null && RAMPED.has(host) && !OPEN_FOR_NOW.has(host) && keptUrl(href) === null;
 }

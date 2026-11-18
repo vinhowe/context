@@ -13,7 +13,7 @@ import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
 import { Stopwatch } from "./stopwatch";
 import type { Allowance } from "./allowance";
 import { pageName } from "./pagename";
-import { keptTitle, keptUrl } from "./pages";
+import { keptTitle, keptUrl, openForNow } from "./pages";
 import { saidOn } from "./said";
 
 /** An earlier page on this site in the tab's history (the Navigation API lists only this site's;
@@ -98,7 +98,7 @@ class PreFlight {
    *  already, moved on by itself, stays as it was. */
   private arrived(): void {
     this.was = location.href;
-    const url = keptUrl(this.was);
+    const url = openForNow(this.was) ? null : keptUrl(this.was);
     if (url && this.page && this.cover.up()) {
       this.page.moved = true;
       return;
