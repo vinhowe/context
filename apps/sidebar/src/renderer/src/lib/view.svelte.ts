@@ -23,6 +23,7 @@ import { kindOf, logOf, threadsTop, type DayAt } from "./today";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
+import { forwarding } from "./forward";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
 /** A thread's entries: a buffer's are those of every thread made as it (buffers.ts). */
@@ -201,18 +202,32 @@ class View {
     const c = this.current;
     return c ? this.threads.filter((t) => c.filings.has(t.id)) : [];
   });
-  /** For F: the threads this one is already in (picking removes), then everything else. */
+  /** Where you've been in this pane, like a browser's back list (null = Today). Every navigation
+   *  records where it came from; going back doesn't. */
+  readonly visited: (Id | null)[] = [];
 }
 
-export const view = new View();
+export type { View };
+export const makeView = (): View => new View();
+
+const at = $state({ view: new View() });
+/** The view of the pane with the keyboard (panes.svelte.ts): what the keys act on. */
+export const view: View = forwarding(() => at.view);
+/** The pane with the keyboard's view itself (read reactively, it follows a move between panes). */
+export const focusedView = (): View => at.view;
+export function focusView(v: View): void {
+  at.view = v;
+}
 
 /** Tracking on: the view follows the recorded focus (including focus changes from elsewhere,
- *  like ⌥Tab or the away rule). Called while the app sets up. Before the screen updates, so a
- *  focus that arrives moves the view in the same update, not after drawing where it was. */
+ *  like ⌥Tab or the away rule), in the pane with the keyboard. Called while the app sets up.
+ *  Before the screen updates, so a focus that arrives moves the view in the same update, not
+ *  after drawing where it was. (Read from the model, so moving between panes isn't a change.) */
 export function followFocus(): void {
   $effect.pre(() => {
-    const f = view.focused?.id ?? null;
-    const on = view.tracking;
+    track(store.rev);
+    const f = store.model.current?.id ?? null;
+    const on = store.model.tracking;
     untrack(() => {
       // (Into a thread; a visit ending doesn't move the view: q goes to Today itself.)
       if (on && f) view.id = f;
@@ -221,9 +236,6 @@ export function followFocus(): void {
 }
 
 // ---- navigation between threads ------------------------------------------------------------
-// Where you've been this session, like a browser's back list (null = Today). Every
-// navigation records where it came from; going back doesn't.
-const visited: (Id | null)[] = [];
 
 /** Go somewhere (null = Today). Tracking on, with the keyboard here: a visit (seen.ts), or out of
  *  it. Otherwise only the view changes. */
@@ -242,7 +254,7 @@ export function switchTo(id: Id): void {
 export async function goInto(id: Id): Promise<void> {
   view.pins = false;
   if (id === view.inThread?.id) return;
-  visited.push(view.inThread?.id ?? null);
+  view.visited.push(view.inThread?.id ?? null);
   await goTo(id);
 }
 
@@ -250,7 +262,7 @@ export async function goInto(id: Id): Promise<void> {
  *  the same rules. */
 export async function createAndGo(name: string, parent?: Id): Promise<void> {
   view.pins = false;
-  visited.push(view.inThread?.id ?? null);
+  view.visited.push(view.inThread?.id ?? null);
   const id = await act.newThread(name, { parent });
   await goTo(id);
 }
@@ -288,7 +300,7 @@ export async function leave(): Promise<void> {
     return;
   }
   const t = titleOf(c);
-  visited.push(c.id);
+  view.visited.push(c.id);
   await goTo(null);
   flash(view.tracking ? `Left ${t}, [[-]] to go back` : "Today, [[-]] to go back");
 }
@@ -338,7 +350,7 @@ export async function back(): Promise<void> {
   }
   let prev: Id | null | undefined;
   do {
-    prev = visited.pop();
+    prev = view.visited.pop();
   } while (prev && stale(prev));
   if (prev) await goTo(prev);
   else if (view.id) await goTo(null);

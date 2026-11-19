@@ -293,17 +293,17 @@ The original brief asked for:
   and Pins due (2026-11-10). From the switch, a day's `commit` (not a habit's), `uncommit`,
   `arrange` and `todo` are read by nothing; habits keep theirs.
 - **Panes, as vim's windows** (`lib/panes.svelte.ts`; the user, 2026-11-10: "thread splits should
-  be possible … the multi pane navigation situation should be very fast and vim like"). Side by
-  side, each a thread or a part of a day, one with the keyboard: that one is the live view (the
-  one `view` and outline, so every key works as ever), and the others show their name, notes and
-  rows (`PanePreview.svelte`) until you move in, keeping the row you had selected. `⌃w v` splits,
-  `⌃w h` `⌃w l` (`⌃h` `⌃l`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b` move, `⌃w c` closes, `⌃w o` keeps one,
-  each also with ⌃ held, as vim takes them (the user: "shift w is a pain after ctrl w"). With more than
-  one, the window opens out at once over the screen beside the strip, each pane the strip's width, the one
-  you're in kept at the edge for as long as it can be (`panecolumns.ts`), and the strip stays as
-  it was (`main/wm.ts` `widened`; the user: "widen but don't change the footprint … it stays on
-  top temporarily"); the tasks' bubbles are put away while it's open, since it covers their row.
-  **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
+  be possible … the multi pane navigation situation should be very fast and vim like"), stacked
+  in the strip (the user, 2026-11-18: "always stacked"), each a thread or a day's, week's or
+  month's thread, and each fully live: a pane is its own view, outline and rendered rows
+  (`lib/Pane.svelte` gives them to its components), so each keeps its selection, folds and
+  scroll. The keys act on the one with the keyboard: `view` and `outline` are that pane's
+  (`lib/forward.ts`), so every key works there as ever, and a click in another pane gives it the
+  keyboard first. With several, what's the same in each (focus tracking, the ⌥Tab stack) is left
+  out of their headers, and the panes without the keyboard have their names dimmed. `⌃w s` (`⌃w v`)
+  splits, `⌃w j` `⌃w k` (`⌃j` `⌃k`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b` move, `⌃w c` closes,
+  `⌃w o` keeps one, each also with ⌃ held, as vim takes them (the user: "shift w is a pain after
+  ctrl w"). A private thread in any pane makes the whole page private. **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
   commit to one): the month, the week, today, tomorrow and the day after; `gl` again leaves the
   one you're in.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
@@ -779,7 +779,8 @@ apps/sidebar/
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
     lib/daykeys.ts, spankeys.ts   c x dd > X and :defer; wd ww wm
-    lib/panes.svelte.ts   panes as vim's windows, and glance
+    lib/panes.svelte.ts, Pane.svelte   panes as vim's windows, each its own view and outline; glance
+    lib/forward.ts        `view` and `outline`: the pane with the keyboard's
     lib/filter.ts         the / filter (stance and words), the preview's other side, history
     pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes
     lib/pinkeys.ts, pinview.ts   P, :pin, :unpin, ↵ on a pin; the pins view's groups and words

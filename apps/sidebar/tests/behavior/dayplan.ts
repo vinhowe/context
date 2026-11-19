@@ -183,8 +183,8 @@ S("Esc, q: on today's thread", k("Escape", "q"));
 S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
 S("↵ then ⌘↵: sent, and on today's thread", k("Enter", "Meta+Enter"));
 S(
-  "Esc, gl, ⌃w h ⌃w h: glance, in the month's pane, its thread not made yet",
-  k("Escape", "g", "l", "Control+w", "h", "Control+w", "h"),
+  "Esc, gl, ⌃w k ⌃w k: glance, in the month's pane, its thread not made yet",
+  k("Escape", "g", "l", "Control+w", "k", "Control+w", "k"),
 );
 S(
   "o, blog posts, ⌘↵: the month's thread made, with it in",
@@ -194,14 +194,14 @@ S(
 );
 S("ww on it: moved to the week's thread, off the month's", row("blog posts"), k("w", "w"));
 S(
-  "⌃w l, wd on it: in the week's pane; moved to today's thread, off the week's",
-  k("Control+w", "l"),
+  "⌃w j, wd on it: in the week's pane; moved to today's thread, off the week's",
+  k("Control+w", "j"),
   row("blog posts"),
   k("w", "d"),
 );
 S(
-  "⌃w l, wm on it: in today's pane; back on the month's, off the day",
-  k("Control+w", "l"),
+  "⌃w j, wm on it: in today's pane; back on the month's, off the day",
+  k("Control+w", "j"),
   row("blog posts"),
   k("w", "m"),
 );

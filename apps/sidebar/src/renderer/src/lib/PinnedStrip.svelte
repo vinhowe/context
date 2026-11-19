@@ -5,7 +5,7 @@
   // row),
   // showing its entry formatted as the log does, up to four lines of it; a click
   // jumps to it in the log (so does gp, then the next); with more than three, the rest are a click
-  // (or g') away.
+  // (or g') away. With several panes, the overall pins aren't said again in each pane not made yet.
   import { stanceOf } from "$shared/model";
   import { renderMarkdown } from "./md";
   import { withRefs } from "./refchips";
@@ -16,22 +16,26 @@
   import { store } from "./store.svelte";
   import { tally } from "./tally";
   import { track } from "./track";
-  import { togglePins, view } from "./view.svelte";
+  import { togglePins } from "./view.svelte";
+  import { panes, thisPane } from "./panes.svelte";
   import Keys from "./Keys.svelte";
   import Pin from "@lucide/svelte/icons/pin";
 
+  const { view } = thisPane();
+
   const SHOWN = 3;
 
+  const strip = $derived(panes.list.length > 1 && !view.current ? [] : view.strip);
   const lines = $derived.by(() => {
     track(store.rev);
     const m = store.model;
-    return view.strip.slice(0, SHOWN).map((p) => {
+    return strip.slice(0, SHOWN).map((p) => {
       const e = m.get(p.entry);
       const stance = e && stanceOf(e);
       return { id: p.entry, html: renderMarkdown(withRefs(m, e?.text ?? "")), term: termOf(m, p, view.today), stance };
     });
   });
-  const more = $derived(view.strip.length - SHOWN);
+  const more = $derived(strip.length - SHOWN);
 </script>
 
 {#if lines.length}

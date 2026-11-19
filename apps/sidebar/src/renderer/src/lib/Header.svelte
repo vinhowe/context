@@ -7,9 +7,9 @@
   import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
-  import { outline } from "./selection.svelte";
+  import { hasKeys, panes, thisPane } from "./panes.svelte";
   import { tally } from "./tally";
-  import { switchTo, toggleTracking, view } from "./view.svelte";
+  import { switchTo, toggleTracking } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
@@ -22,6 +22,13 @@
   import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
+
+  const pane = thisPane();
+  const { view, outline } = pane;
+  /** Several panes: what's the same in each (focus tracking, the ⌥Tab stack) isn't said in each,
+   *  and a pane without the keyboard has its name dimmed. */
+  const many = $derived(panes.list.length > 1);
+  const here = $derived(hasKeys(pane));
 
   const threadCount = $derived(view.topThreads.length);
   /** The thread on screen: for planning or kept out (read again at each change to the log). */
@@ -41,7 +48,13 @@
 <header class="shrink-0 px-2 pt-1.5 pb-1">
   <div class="flex items-start gap-1.5">
     {#if view.head}
-      <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">{view.head.title}</h1>
+      <h1
+        class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words {many && !here
+          ? 'text-muted-foreground'
+          : 'text-foreground'}"
+      >
+        {view.head.title}
+      </h1>
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
           >{view.head.outcome === "done" ? "finished" : "let go"}</span
@@ -98,24 +111,28 @@
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{dayTitle(view.date, view.today)}</span>
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
-      <h1 class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words text-foreground">
+      <h1
+        class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words {many && !here
+          ? 'text-muted-foreground'
+          : 'text-foreground'}"
+      >
         {bufferName(view.span, view.date)}
       </h1>
     {/if}
-    <button
-      class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
-        ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
-        : 'text-muted-foreground hover:bg-muted'}"
-      title={view.tracking
-        ? "Focus tracking on (T to turn off)"
-        : "Focus tracking off (T to turn on, t to record by hand)"}
-      use:tally={"focus.tracking"}
-      onclick={() => void toggleTracking()}
-      >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
-    >
+    {#if !many}<button
+        class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
+          ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
+          : 'text-muted-foreground hover:bg-muted'}"
+        title={view.tracking
+          ? "Focus tracking on (T to turn off)"
+          : "Focus tracking off (T to turn on, t to record by hand)"}
+        use:tally={"focus.tracking"}
+        onclick={() => void toggleTracking()}
+        >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
+      >{/if}
   </div>
   {#if view.over}<SectionChips />{/if}
-  {#if !view.tracking && view.focused && view.focused.id !== view.current?.id}
+  {#if !many && !view.tracking && view.focused && view.focused.id !== view.current?.id}
     {@const focused = view.focused}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
       <span class="shrink-0 text-muted-foreground/70">still in</span>
@@ -142,7 +159,7 @@
       <Keys keys="_" class="h-3.5 shrink-0" />
     </div>
   {/if}
-  {#if view.behind.length}
+  {#if !many && view.behind.length}
     <div
       class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground"
       title="Option-Tab: hold Option and tap Tab to walk this stack. Control-6: back to the previous thread. Space: find."

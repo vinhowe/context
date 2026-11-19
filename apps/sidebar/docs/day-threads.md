@@ -48,10 +48,10 @@ top, as crossed ones do in any thread); everywhere else `x` crosses, as now.
 
 ## Panes, all live
 
-One `view` and one `outline` now; a pane becomes a pair of them (with its own folds, filter,
-editing and draft), given to its components by Svelte context. Keys act on the pane with the
-keyboard; the others are drawn the same way and stay as they were. Main widens the window to the
-panes' number, each the strip's width. Renderer-only.
+A pane is its own view, outline and rendered rows (with its own folds and selection), given to
+its components by Svelte context; `view` and `outline` are the pane with the keyboard's, so keys
+act there. The others are drawn the same way and stay as they were. Stacked in the strip (the
+user, 2026-11-18: "always stacked"), so the window never widens. Renderer-only. Built 2026-11-18.
 
 ## Facts (shared, for the phone)
 
@@ -109,7 +109,7 @@ The shared rules (796e5e8) and the Mac's Today on them: the day's, week's and mo
 opened as threads, `x` and `dd` in a day's thread, `c` and `:today` and `#today` filing there, an
 older build's commits filed (`lib/filecommits.ts`), the threads view's attention counting a
 thread put in a day's thread (`held.ts`, threads.cases.json), and the challenge reminder on the
-earliest open day (the phone's follow-up). Panes all live are next.
+earliest open day (the phone's follow-up). Panes all live, stacked, followed (2026-11-18).
 
 ## Build order
 

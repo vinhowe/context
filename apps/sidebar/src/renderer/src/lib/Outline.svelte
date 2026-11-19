@@ -9,13 +9,13 @@
   import type { VimMode } from "./editor";
   import { arrivalKey, isPinSection, isRow, openAndEmpty, type Line, type Mark, type Row } from "./outline";
   import { termOf } from "./pinview";
-  import { inview, sized } from "./inview.svelte";
-  import { keepShown, outline, setOpen } from "./selection.svelte";
+  import { keepShown, setOpen } from "./selection.svelte";
+  import { hasKeys, thisPane } from "./panes.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
   import { focusRoot, ui } from "./ui.svelte";
-  import { switchTo, view } from "./view.svelte";
+  import { switchTo } from "./view.svelte";
   import EntryView from "./Entry.svelte";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
@@ -30,6 +30,12 @@
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
+
+  const pane = thisPane();
+  const { view, outline, inview } = pane;
+  const sized = inview.sized;
+  /** This pane has the keyboard: its selection shows as the one keys act on, and it edits. */
+  const here = $derived(hasKeys(pane));
 
   // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
   // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
@@ -55,7 +61,7 @@
       if (at !== lastView) {
         outline.selectedKey = arriveAt(at, arrive);
         lastView = at;
-        ui.editing = null;
+        if (here) ui.editing = null;
       } else if (outline.selectedKey === null) {
         outline.selectedKey = arrive;
       } else if (outline.selectedKey === prevLast) {
@@ -66,7 +72,7 @@
   });
 
   // A row the filter hides can't stay selected.
-  $effect(keepShown);
+  $effect(() => keepShown(outline));
 
   // Keep the selection in sight (the newest row: scrolled to the very bottom). In a long log, the
   // rows around it are rendered first (inview.svelte.ts), and where it scrolled to is taken in at
@@ -137,7 +143,7 @@
         heading={line.heading}
         folded={line.folded}
         selected={line.key === outline.selLine?.key}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
         top={i === 0}
         onselect={() => {
           outline.selectedKey = line.key;
@@ -147,7 +153,7 @@
     </div>
   {:else if "tasks" in line || "task" in line}
     {@const selected = line.key === outline.selLine?.key}
-    {@const focused = ui.windowFocused && !ui.composerFocused && !ui.overlay}
+    {@const focused = here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
     {@const onselect = () => {
       outline.selectedKey = line.key;
       focusRoot();
@@ -174,7 +180,7 @@
         words={line.words}
         expanded={line.expanded}
         selected={line.key === outline.selLine?.key}
-        focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
         onselect={() => {
           outline.selectedKey = line.key;
           focusRoot();
@@ -207,7 +213,7 @@
       today={view.today}
       selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
       timed={outline.timeBreak(i)}
-      focused={ui.windowFocused && !ui.composerFocused && !ui.overlay}
+      focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
       onselect={() => {
         if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
         outline.selectedKey = row.key;
@@ -215,7 +221,7 @@
       }}
       ontoggle={() => setOpen(row.key, !row.expanded)}
       onjump={switchTo}
-      editor={ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
+      editor={here && ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
     />
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}

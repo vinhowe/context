@@ -13,10 +13,13 @@
   import { keepNotesPlace, notesPlace } from "./notesplace";
   import { tally } from "./tally";
   import { ui } from "./ui.svelte";
-  import { view } from "./view.svelte";
+  import { hasKeys, thisPane } from "./panes.svelte";
   import Editor from "./Editor.svelte";
   import Keys from "./Keys.svelte";
   import Maximize2 from "@lucide/svelte/icons/maximize-2";
+
+  const pane = thisPane();
+  const { view } = pane;
 
   // (The notes alone: the name stays the header, changed with :rename.)
   const save = (notes: string): void => void saveNotes(notes);
@@ -31,7 +34,7 @@
     track(store.rev);
     return renderMarkdown(withRefs(store.model, view.body));
   });
-  const editing = $derived(ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
+  const editing = $derived(hasKeys(pane) && ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
 </script>
 
 {#if view.current && !view.over}

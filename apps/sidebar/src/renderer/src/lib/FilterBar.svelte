@@ -6,11 +6,12 @@
   import X from "@lucide/svelte/icons/x";
   import { clearFilter, startFilter } from "./filters.svelte";
   import { scopeWords } from "./scope";
-  import { outline } from "./selection.svelte";
+  import { thisPane } from "./panes.svelte";
   import { tally } from "./tally";
   import { closeOverlay, focusRoot, ui } from "./ui.svelte";
-  import { view } from "./view.svelte";
   import FilterLine from "./FilterLine.svelte";
+
+  const { view, outline } = thisPane();
 
   const typing = $derived(ui.overlay?.kind === "filter" ? ui.overlay : undefined);
   const a = $derived(outline.applied);

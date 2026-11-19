@@ -4,7 +4,7 @@
 // as vim's windows.
 import { k, row, S, t } from "./script.ts";
 
-S("Esc, q, gl, ⌃w h: glance, in the week's pane", k("Escape", "q", "g", "l", "Control+w", "h"));
+S("Esc, q, gl, ⌃w k: glance, in the week's pane", k("Escape", "q", "g", "l", "Control+w", "k"));
 S("b: the week's thread made, its notes open to write", k("b"));
 S("words, Esc Esc: the week's notes, at its top", t("blog first, the course when stuck"), k("Escape", "Escape"));
 S("o, a line, ⌘↵: in the week's thread", k("o", "Meta+a"), t("draft the intro"), k("Meta+Enter", "Escape", "Escape"));
@@ -12,24 +12,24 @@ S("o, another, ⌘↵", k("o", "Meta+a"), t("call mom"), k("Meta+Enter", "Escape
 S("K on call mom: up a row, the week in your order", row("call mom"), k("K"));
 S("u four times: the order and both lines gone, the notes kept", k("u", "u", "u", "u"));
 S(
-  "⌃w l, b, words, Esc Esc: in today's pane, the day's notes",
-  k("Control+w", "l", "b"),
+  "⌃w j, b, words, Esc Esc: in today's pane, the day's notes",
+  k("Control+w", "j", "b"),
   t("slow morning"),
   k("Escape", "Escape"),
 );
 S("u: the day's notes as they were", k("u"));
 
-// ---- Panes (panes.svelte.ts): side by side, as vim's windows; one has the keyboard.
+// ---- Panes (panes.svelte.ts): stacked, as vim's windows, each live; one has the keyboard.
 S(
-  "⌃w l: tomorrow's pane; o, a line, ⌘↵: in tomorrow's thread",
-  k("Control+w", "l", "o", "Meta+a"),
+  "⌃w j: tomorrow's pane; o, a line, ⌘↵: in tomorrow's thread",
+  k("Control+w", "j", "o", "Meta+a"),
   t("pack for the trip"),
   k("Meta+Enter", "Escape", "Escape"),
 );
-S("⌃w o: only tomorrow's pane, the window a strip again", k("Control+w", "o"));
-S("q, ⌃w v: today split in two, in the new one", k("q", "Control+w", "v"));
+S("⌃w o: only tomorrow's pane", k("Control+w", "o"));
+S("q, ⌃w s: today split in two, in the new one, below", k("q", "Control+w", "s"));
 S("Space, blog, ↵: a thread in the new pane, today in the other", k("Space"), t("blog renamed"), k("Enter"));
-S("⌃w h: back in today's pane; ⌃h does nothing more", k("Control+w", "h", "Control+h"));
+S("⌃w k: back in today's pane; ⌃k does nothing more", k("Control+w", "k", "Control+k"));
 S("⌃w w: round to the thread's pane", k("Control+w", "w"));
 S(
   "⌃w p: back to today's, the one before; ⌃w ⌃p, ⌃ held: the thread's again",

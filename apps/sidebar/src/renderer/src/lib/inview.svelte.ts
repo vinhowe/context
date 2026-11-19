@@ -7,10 +7,9 @@ import { untrack } from "svelte";
 import { rootDayBreak, rootTimeBreak, type Layout, type Line } from "./outline";
 import type { RootLayout } from "./rootlayout";
 import { onResize } from "./resize";
-import { outline } from "./selection.svelte";
+import type { Outline } from "./selection.svelte";
 import { guess, offsetOf, spanOf, type Span } from "./span";
 import { track } from "./track";
-import { view } from "./view.svelte";
 
 /** Logs with more rows than this render only what's in view. */
 const WHOLE = 40;
@@ -38,13 +37,16 @@ function marksBefore(i: number, { rows, layout, root, logged }: Around): number 
 /** Where you are, and what's filtered there, so arriving somewhere (or a filter coming or going)
  *  starts where the selection will land: a thread or a filter's log at its newest rows (the end),
  *  Today and the pins view at the top. */
-function placeOf(): string {
+function placeOf(outline: Outline): string {
+  const { view } = outline;
   const at = view.over ?? view.current?.id ?? `day:${view.looking ?? ""}`;
   const a = outline.applied;
   return a ? `${at} ${a.deep ? "/" : "g/"}${a.line}` : at;
 }
 
 class InView {
+  constructor(private readonly outline: Outline) {}
+
   /** The log's scroll position and height, as last seen (px). */
   private top = $state(0);
   height = $state(800);
@@ -53,22 +55,22 @@ class InView {
   /** Measured heights by row key; `seen` changes when one does. */
   private readonly sizes = new Map<string, number>();
   private seen = $state(0);
-  readonly on = $derived(outline.rows.length > WHOLE);
+  readonly on = $derived.by(() => this.outline.rows.length > WHOLE);
   /** Every row's guessed height (worked out once per change to the rows), then with the
    *  measured ones in. */
   private guesses = $derived.by(() => {
     if (!this.on) return [];
     const around: Around = {
-      rows: outline.rows,
-      layout: outline.layout,
-      root: outline.rootLayout,
-      logged: outline.logged,
+      rows: this.outline.rows,
+      layout: this.outline.layout,
+      root: this.outline.rootLayout,
+      logged: this.outline.logged,
     };
     return around.rows.map((r, i) => guess(r) + marksBefore(i, around));
   });
   private heights = $derived.by(() => {
     track(this.seen);
-    return outline.rows.map((r, i) => this.sizes.get(r.key) ?? this.guesses[i] ?? 0);
+    return this.outline.rows.map((r, i) => this.sizes.get(r.key) ?? this.guesses[i] ?? 0);
   });
   /** Just arrived somewhere, or jumped: until that's drawn, only the rows in view are rendered,
    *  and the ones around them come after. */
@@ -77,22 +79,22 @@ class InView {
   /** The rows rendered, and the space the others take (a span that hasn't changed is the same
    *  object, so the rows aren't sliced again for nothing). */
   readonly span = $derived.by((): Span => {
-    const n = outline.rows.length;
-    const here = this.place === placeOf();
-    const top = here ? this.top : outline.logged ? Infinity : 0;
+    const n = this.outline.rows.length;
+    const here = this.place === placeOf(this.outline);
+    const top = here ? this.top : this.outline.logged ? Infinity : 0;
     const margin = here && !this.settling ? MARGIN : 0;
     const s = this.on ? spanOf(this.heights, top, this.height, margin) : { from: 0, to: n, above: 0, below: 0 };
     const l = this.last;
     if (s.from !== l.from || s.to !== l.to || s.above !== l.above || s.below !== l.below) this.last = s;
     return this.last;
   });
-  readonly rows = $derived(outline.rows.slice(this.span.from, this.span.to));
+  readonly rows = $derived.by(() => this.outline.rows.slice(this.span.from, this.span.to));
 
   /** The log scrolled (or was scrolled) to `top`. */
   scrolled(top: number): void {
-    if (this.place !== placeOf()) this.settle();
+    if (this.place !== placeOf(this.outline)) this.settle();
     this.top = top;
-    this.place = placeOf();
+    this.place = placeOf(this.outline);
   }
 
   private settle(): void {
@@ -115,14 +117,14 @@ class InView {
       const { from, to } = this.span;
       if (!this.on || (i >= from && i < to)) return;
       this.settle();
-      this.scrolled(i >= outline.rows.length - 1 ? Infinity : offsetOf(this.heights, i) - this.height / 3);
+      this.scrolled(i >= this.outline.rows.length - 1 ? Infinity : offsetOf(this.heights, i) - this.height / 3);
     });
   }
-}
 
-export const inview = new InView();
-
-/** use:sized={key}: keep this rendered row's height. */
-export function sized(node: HTMLElement, key: string): { destroy: () => void } {
-  return { destroy: onResize(node, () => inview.measured(key, node.getBoundingClientRect().height)) };
+  /** use:inview.sized={key}: keep this rendered row's height. */
+  readonly sized = (node: HTMLElement, key: string): { destroy: () => void } => ({
+    destroy: onResize(node, () => this.measured(key, node.getBoundingClientRect().height)),
+  });
 }
+export type { InView };
+export const makeInView = (o: Outline): InView => new InView(o);

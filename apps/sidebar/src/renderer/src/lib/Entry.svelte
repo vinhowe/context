@@ -31,12 +31,15 @@
   import Details from "./Details.svelte";
   import Pictures from "./Pictures.svelte";
   import { ui } from "./ui.svelte";
-  import { view } from "./view.svelte";
+  import { hasKeys, thisPane } from "./panes.svelte";
   import WritingMark from "./WritingMark.svelte";
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
   import ThreadTitle from "./ThreadTitle.svelte";
   import Keys from "./Keys.svelte";
+
+  const pane = thisPane();
+  const { view } = pane;
 
   const OVERALL = "Pinned overall, above any one thread";
   const {
@@ -251,7 +254,7 @@
       {@render prose()}
     {/if}
     <!-- A challenge being answered (X): its answer line, under it. -->
-    {#if ui.answering === entry.id}<AnswerLine
+    {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
         entry={entry.id}
         day={answerDay(store.model, entry.id, view.today)}
       />{/if}

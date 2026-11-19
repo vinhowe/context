@@ -25,9 +25,12 @@ import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
 import { flash, focusRoot, ui } from "./ui.svelte";
-import { view } from "./view.svelte";
+import { focusedView, type View } from "./view.svelte";
+import { forwarding } from "./forward";
 
 class Outline {
+  constructor(readonly view: View) {}
+
   /** Open folds (and long entries shown in full), by row key. */
   expanded = $state<string[]>([]);
   selectedKey = $state<string | null>(null);
@@ -36,23 +39,27 @@ class Outline {
   /** The sections on screen, the folded ones' entries left out (sections.svelte.ts). */
   folding = $derived.by(() => {
     track(store.rev);
-    const top = view.current ? [] : view.pins ? view.pinGroups : view.top.sections;
+    const top = this.view.current ? [] : this.view.pins ? this.view.pinGroups : this.view.top.sections;
     return foldedTop(top, folds.folded);
   });
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
-    const built = buildRows(view.seen, view.current, this.folding.sections, this.expanded);
-    if (view.current || !view.over) return built;
+    const built = buildRows(this.view.seen, this.view.current, this.folding.sections, this.expanded);
+    if (this.view.current || !this.view.over) return built;
     // In the day's log, the day's tasks among its rows (unless it's folded); then, in the log and
     // the threads and pins views, each section's heading as a line (headings.ts).
-    const marks = view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, view.date);
+    const marks = this.view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, this.view.date);
     const rows = withTasks(built, marks, this.expanded);
-    return withHeadings(rows, { folded: this.folding.counts, kept: [], waiting: view.pins ? {} : view.top.waiting });
+    return withHeadings(rows, {
+      folded: this.folding.counts,
+      kept: [],
+      waiting: this.view.pins ? {} : this.view.top.waiting,
+    });
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */
-  applied = $derived(view.over ? undefined : appliedAt(view.inThread?.id ?? null));
+  applied = $derived.by(() => (this.view.over ? undefined : appliedAt(this.view.inThread?.id ?? null)));
   /** Every filing it looks through, oldest first (scope.ts). */
   scope = $derived.by(() => {
     track(store.rev);
@@ -63,11 +70,13 @@ class Outline {
   found = $derived.by(() => {
     track(store.rev);
     const { applied: a, scope } = this;
-    return a && scope ? matching(store.model, a.filter, scope).filter((f) => !view.hidden.has(f.entry.id)) : undefined;
+    return a && scope
+      ? matching(store.model, a.filter, scope).filter((f) => !this.view.hidden.has(f.entry.id))
+      : undefined;
   });
   /** The rows shown: with a filter, one per filing it shows, as one log (each row in its filing's
    *  thread), with what's open beneath them. */
-  rows = $derived(this.found ? filingRows(view.seen, this.found, this.expanded) : this.allRows);
+  rows = $derived.by(() => (this.found ? filingRows(this.view.seen, this.found, this.expanded) : this.allRows));
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** Time spent shows among a thread's entries, except while filtered: then it would sit among
@@ -75,18 +84,18 @@ class Outline {
    *  the shown rows'. */
   layout = $derived.by(() => {
     track(store.rev);
-    const c = view.current;
+    const c = this.view.current;
     if (this.found) return buildLayout([], this.rows);
     // (A thread in your order isn't a timeline: no days, sittings or time spent among its rows.)
     if (!c || store.model.orders.of(c.id)) return buildLayout([], []);
     return buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows);
   });
   /** A log of its own (a thread's, or a filter's), not a view's sections. */
-  logged = $derived(!!view.current || !!this.found);
+  logged = $derived.by(() => !!this.view.current || !!this.found);
   /** Over a thread (the threads view, the log): what's waiting for later days at the end of each
    *  section (the pins view: its groups' headings). */
-  rootLayout = $derived(
-    buildRootLayout(this.logged ? [] : this.rows, this.logged || view.pins ? {} : view.top.waiting),
+  rootLayout = $derived.by(() =>
+    buildRootLayout(this.logged ? [] : this.rows, this.logged || this.view.pins ? {} : this.view.top.waiting),
   );
   /** V: where a run of rows starts (the selected row is its other end); null: none. */
   anchor = $state<string | null>(null);
@@ -125,9 +134,21 @@ class Outline {
   timeBreak(i: number): boolean {
     return this.logged ? this.layout.rowTime.has(i) : rootTimeBreak(this.rows, i);
   }
+
+  /** The filter the selection was last kept for (keepShown). */
+  keptFor: Applied | undefined;
 }
 
-export const outline = new Outline();
+export type { Outline };
+export const makeOutline = (v: View): Outline => new Outline(v);
+
+const at = $state({ outline: new Outline(focusedView()) });
+/** The outline of the pane with the keyboard (panes.svelte.ts): what the keys act on. */
+export const outline: Outline = forwarding(() => at.outline);
+export const focusedOutline = (): Outline => at.outline;
+export function focusOutline(o: Outline): void {
+  at.outline = o;
+}
 
 export function moveTo(i: number): void {
   const { rows } = outline;
@@ -150,24 +171,21 @@ export function selectEntry(id: Id): void {
   if (r) outline.selectedKey = r.key;
 }
 
-/** The filter the selection was last kept for. */
-let keptFor: Applied | undefined;
-
 /** The selected row hidden by the filter (or, as a filter comes, changes or goes, not among the
  *  rows at all): select the nearest one still shown in the thread's log, else where arriving
- *  lands (a log's newest row, a day's too; the pins view's first). */
-export function keepShown(): void {
-  const { selectedKey: key, rows, applied } = outline;
-  const changed = applied !== keptFor;
-  keptFor = applied;
-  if (key === null || (!outline.found && !changed) || rows.some((r) => r.key === key)) return;
-  const near = view.current ? nearestShown(outline.allRows, rows, key) : null;
-  outline.selectedKey = near ?? landing(rows);
+ *  lands (a log's newest row, a day's too; the pins view's first). In pane `o`. */
+export function keepShown(o: Outline): void {
+  const { selectedKey: key, rows, applied } = o;
+  const changed = applied !== o.keptFor;
+  o.keptFor = applied;
+  if (key === null || (!o.found && !changed) || rows.some((r) => r.key === key)) return;
+  const near = o.view.current ? nearestShown(o.allRows, rows, key) : null;
+  o.selectedKey = near ?? landing(o, rows);
 }
 
 /** Where arriving lands: a log's newest row (a day is a log too), the pins view's first. */
-const landing = (rows: Line[]): string | null =>
-  outline.logged || !view.over ? (rows.at(-1)?.key ?? null) : arrivalKey(rows);
+const landing = (o: Outline, rows: Line[]): string | null =>
+  o.logged || !o.view.over ? (rows.at(-1)?.key ?? null) : arrivalKey(rows);
 
 /** Whether the filter hides an entry that's in the thread on screen (or at Today, in no thread). */
 export function hiddenByFilter(entry: Id): boolean {
