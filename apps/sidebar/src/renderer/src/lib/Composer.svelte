@@ -157,6 +157,9 @@
         ><span class="truncate">a new thread for this task</span><X class="size-3 shrink-0 opacity-60" /></button
       >
     {/if}
+    {#if compose.into}
+      <span class="max-w-36 truncate rounded-sm bg-secondary px-1 text-primary">{compose.into}</span>
+    {/if}
     {#each compose.chips as d, i (d.id)}
       {#if d.extra}
         <button
@@ -175,7 +178,7 @@
         >
       {/if}
     {:else}
-      {#if !compose.naming}<span class="italic">no thread</span>{/if}
+      {#if !compose.naming && !compose.into}<span class="italic">no thread</span>{/if}
     {/each}
     {#if ui.composerFocused}
       <span class="flex items-center gap-1 px-1 text-muted-foreground/70"

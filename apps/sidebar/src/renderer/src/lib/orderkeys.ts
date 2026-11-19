@@ -4,6 +4,7 @@
 // is a thread like any (docs/day-threads.md): its order is the one its lines are in.
 import type { Id } from "$shared/model";
 import { movedIn } from "$shared/threadorder";
+import { threadHere } from "./glancekeys";
 import { perform } from "./history";
 import { isRow } from "./outline";
 import { keepSelected, outline } from "./selection.svelte";
@@ -19,9 +20,9 @@ async function reorder(thread: Id, shown: readonly Id[], entry: Id, by: 1 | -1):
   await keepSelected(() => perform("move", [{ type: "order", data: { thread, order: next } }]));
 }
 
-/** J / K in the thread on screen. */
+/** J / K in the thread on screen (at glance, the section's you're in). */
 export async function moveInThread(by: 1 | -1): Promise<void> {
-  const thread = view.current?.id;
+  const thread = threadHere();
   const r = outline.selRow;
   if (!thread || !r) return;
   if (outline.found) {
@@ -38,7 +39,7 @@ export async function moveInThread(by: 1 | -1): Promise<void> {
 
 /** :bytime: the thread back in the order things were written. */
 export async function byTimeCommand(): Promise<void> {
-  const thread = view.current?.id;
+  const thread = threadHere();
   if (!thread || !store.model.orders.of(thread)) {
     flash("It's in the order things were written already");
     return;

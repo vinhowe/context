@@ -30,10 +30,11 @@ top, as crossed ones do in any thread); everywhere else `x` crosses, as now.
 
 ## The shape
 
-- **Today is the day's thread**, "Tuesday, November 10" (`buffer {span: "day"}`, made with the first
-  thing written in it). `q` opens it; `[` `]` the day before or after. The thread header is the only
-  header (its title, its notes, `your order`). Nothing else is at Today: no sections, From
-  yesterday, budget or "2 of 4 done".
+- **The day is its own thread**, "Tuesday, November 10" (`buffer {span: "day"}`, made with the first
+  thing written in it). The thread header is the only header (its title, its notes, `your order`).
+- **Today is collapsed glance** (2026-11-18): the month's, the week's, the day's and the next two
+  days' threads as folds, each heading saying how much is in it; the week and the day open on
+  arriving (`q`). ↵ on a heading opens that thread on its own; `[` `]` move glance by a day.
 - **A line is on a day by being filed in that day's thread.** Written there (`o` `O` `p`, the entry
   box), it's an entry filed in it. Anything else put on a day (`wd`: a thread's entry, a thread, a
   challenge, an aim) is filed there as itself, and stays where it was too. Off the day (`dd`):
@@ -42,16 +43,16 @@ top, as crossed ones do in any thread); everywhere else `x` crosses, as now.
 - **The week and the month** are their threads, as built; `ww` `wm` `wd` move a row between the
   three (unfile, file).
 - **The day's log** (`gL`) stays a view of its own.
-- **Glance** (`gl`): the month's thread, the week's, today's, tomorrow's and the day after's, as
-  live panes. A buffer thread not made yet shows its name and nothing in it; the first thing written
-  makes it.
+- **Glance wide** (`gl`): the month's thread, the week's, today's, tomorrow's and the day after's, as
+  live panes side by side, the window wide. A buffer thread not made yet shows its name and nothing
+  in it; the first thing written makes it.
 
 ## Panes, all live
 
 A pane is its own view, outline and rendered rows (with its own folds and selection), given to
 its components by Svelte context; `view` and `outline` are the pane with the keyboard's, so keys
-act there. The others are drawn the same way and stay as they were. Stacked in the strip (the
-user, 2026-11-18: "always stacked"), so the window never widens. Renderer-only. Built 2026-11-18.
+act there. The others are drawn the same way and stay as they were. Splits stack in the strip;
+only glance wide (`gl`) widens the window. Built 2026-11-18.
 
 ## Facts (shared, for the phone)
 
@@ -109,7 +110,8 @@ The shared rules (796e5e8) and the Mac's Today on them: the day's, week's and mo
 opened as threads, `x` and `dd` in a day's thread, `c` and `:today` and `#today` filing there, an
 older build's commits filed (`lib/filecommits.ts`), the threads view's attention counting a
 thread put in a day's thread (`held.ts`, threads.cases.json), and the challenge reminder on the
-earliest open day (the phone's follow-up). Panes all live, stacked, followed (2026-11-18).
+earliest open day (the phone's follow-up). Panes all live followed, then collapsed glance as the
+top and glance wide (2026-11-18).
 
 ## Build order
 

@@ -7,7 +7,8 @@
 // (taskfollow.svelte.ts), so it would be under the box nearly everywhere. With no thread on
 // screen, an unnamed task's first entry names it by its first words, and makes its thread
 // (taskthreads.ts).
-import { bufferFor } from "$shared/buffers";
+import { bufferFor, bufferName, bufferOf, type Span } from "$shared/buffers";
+import { glanceSpot } from "./glancekeys";
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import type { EditorView } from "@codemirror/view";
 import { dayName, parseTerm } from "$shared/when";
@@ -50,6 +51,13 @@ class Compose {
   dests = $derived.by(() => {
     const c = view.current;
     return c ? [c.id, ...this.extra.filter((d) => d !== c.id)] : this.extra;
+  });
+  /** At the top, the day's, week's or month's thread what's written goes into, by name. */
+  into = $derived.by(() => {
+    track(store.rev);
+    const spot = intoSpot();
+    const made = spot && bufferOf(store.model, spot.span, spot.day);
+    return made ? titleOf(made) : spot ? bufferName(spot.span, spot.day) : null;
   });
   /** An unnamed task, no thread on screen: what's sent names it, by its first words. */
   naming = $derived(!view.inThread && !view.over && !this.offTask && this.task?.thread === null);
@@ -131,12 +139,20 @@ function namedBy(text: string): ReturnType<typeof naming> | undefined {
   return task && name ? naming(store.model, task.id, name) : undefined;
 }
 
-/** At Today with no thread made yet for the day (or its week, month: docs/day-threads.md), the one
- *  what's written makes and goes into; anywhere else, none (it goes where you are, compose.dests). */
+/** At the top, the day's (or week's, month's) thread what's written goes into: at glance, the one
+ *  of the section you're in (glancekeys.ts); made first if it isn't yet (docs/day-threads.md).
+ *  Anywhere else, none (it goes where you are, compose.dests); with p, today's (onDay files it). */
 function partOf(): { to: Id[]; before: Draft[] } {
-  if (view.current || view.id || view.over) return { to: [], before: [] };
-  const { thread, drafts } = bufferFor(store.model, view.span, view.date);
+  const spot = intoSpot();
+  if (!spot) return { to: [], before: [] };
+  const { thread, drafts } = bufferFor(store.model, spot.span, spot.day);
   return { to: [thread], before: drafts };
+}
+
+/** The day's, week's or month's thread at the top that what's written goes into, if any. */
+function intoSpot(): { span: Span; day: string } | undefined {
+  if (view.current || view.id || view.over || (compose.today && view.atGlance)) return undefined;
+  return glanceSpot() ?? { span: view.span, day: view.date };
 }
 
 /** Where an entry of `text` goes, the day it's on, and the facts that come first (an unnamed

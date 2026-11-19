@@ -1,8 +1,23 @@
-// Last, the week's and the day's threads (docs/day-threads.md), reached by glance (gl: the month,
-// the week, today, tomorrow and the day after, as panes): notes written with b (making the thread
-// if it isn't made yet), lines written with o, in your order with J and K; one undo each. Then panes
-// as vim's windows.
+// Last, the week's and the day's threads (docs/day-threads.md). First collapsed glance, the strip's
+// top: each a fold, the week and today open on arriving, ↵ on a heading into that thread. Then
+// glance wide (gl: the month, the week, today, tomorrow and the day after, as panes): notes written
+// with b (making the thread if it isn't made yet), lines written with o, in your order with J and K;
+// one undo each. Then panes as vim's windows.
 import { k, row, S, t } from "./script.ts";
+
+S("Esc, q: glance, the week and today open, the month and the next two days folded", k("Escape", "q"));
+S("gg, l: the month opens", k("g", "g", "l"));
+S("h: the month folded again", k("h"));
+S("j, ↵: into the week's thread on its own, not made yet", k("j", "Enter"));
+S("q: glance again", k("q"));
+S(
+  "o, a line, ⌘↵: written in today's thread, the section you're in",
+  k("o", "Meta+a"),
+  t("water the plants"),
+  k("Meta+Enter", "Escape", "Escape"),
+);
+S("u: gone again", k("u"));
+S("gl: glance wide; gl again: collapsed glance back, as it was", k("g", "l"), k("g", "l"));
 
 S("Esc, q, gl, ⌃w k: glance, in the week's pane", k("Escape", "q", "g", "l", "Control+w", "k"));
 S("b: the week's thread made, its notes open to write", k("b"));

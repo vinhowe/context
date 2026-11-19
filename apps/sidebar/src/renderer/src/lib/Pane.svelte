@@ -8,13 +8,19 @@
   import { untrack } from "svelte";
   import { clickInto, givePane, type Pane } from "./panes.svelte";
 
-  const props: { pane: Pane; last: boolean } = $props();
+  /** `width`: side by side (wide), each this wide; none: stacked. */
+  const props: { pane: Pane; last: boolean; width?: number | undefined } = $props();
   // (Each pane is drawn by its own component, keyed by the pane: it never changes under it.)
   givePane(untrack(() => props.pane));
 </script>
 
 <div
-  class="flex min-h-0 flex-1 flex-col {props.last ? '' : 'border-b border-sidebar-border'}"
+  style:width={props.width ? `${String(props.width)}px` : undefined}
+  class="flex min-h-0 flex-col {props.width ? 'shrink-0' : 'flex-1'} {props.last
+    ? ''
+    : props.width
+      ? 'border-r border-sidebar-border'
+      : 'border-b border-sidebar-border'}"
   onmousedowncapture={() => clickInto(props.pane)}
 >
   <Header />

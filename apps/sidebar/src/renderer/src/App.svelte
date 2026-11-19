@@ -29,13 +29,24 @@
     if (secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
   });
+  // Wide (gl): the window grows over the screen to hold the panes side by side, each the strip's
+  // width (main/wm.ts widened); the strip's width is the window's while it isn't wide.
+  let width = $state(window.innerWidth);
+  let strip = $state(window.innerWidth);
+  const wide = $derived(panes.wide && panes.list.length > 1);
+  $effect(() => {
+    if (!wide) strip = width;
+  });
+  $effect(() => {
+    window.sidebar.setColumns(wide ? panes.list.length : 1);
+  });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
     if (view.id) sawThread(view.id);
   });
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} bind:innerWidth={width} />
 
 <div
   bind:this={ui.root}
@@ -44,10 +55,17 @@
   class="relative flex h-screen min-w-0 flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
   {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
-  <!-- The panes, stacked (panes.svelte.ts), the one with the keyboard among them. -->
-  {#each panes.list as pane, i (pane)}
-    <Pane {pane} last={i === panes.list.length - 1} />
-  {/each}
+  <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
+       wide (gl), side by side, each the strip's width, the window grown over the screen. -->
+  <div
+    class="flex min-h-0 flex-1 {wide ? 'flex-row' : 'flex-col'} {ui.status?.side === 'left'
+      ? 'justify-start'
+      : 'justify-end'}"
+  >
+    {#each panes.list as pane, i (pane)}
+      <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
+    {/each}
+  </div>
   <Composer />
   <ModeLine />
 

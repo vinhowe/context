@@ -94,6 +94,9 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
   obey("win:yield", () => {
     sidebar.yieldFocus();
   });
+  obey("win:columns", (n) => {
+    sidebar.setColumns(n);
+  });
   obey("win:dom-focus", (focused) => {
     sidebar.setDomFocus(focused);
   });

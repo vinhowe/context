@@ -7,12 +7,15 @@
 import { isFeature, type Feature } from "./features";
 
 const VIEWS = ["today", "past", "future", "thread", "pins", "threads", "log"] as const;
-/** The selected row: one of the day's sections, a pin's row (Today's Pins due, or the pins
- *  view), or anywhere else a thread or an entry. */
+/** The selected row: one of glance's sections (and older ones: yesterday, plan, starting, done,
+ *  also, suggested), a pin's row (the pins view), or anywhere else a thread or an entry. */
 const ROWS = [
   "yesterday",
   "month",
   "week",
+  "today",
+  "next",
+  "after",
   "plan",
   "starting",
   "done",

@@ -54,10 +54,11 @@
   }
 
   $effect(() => {
-    const at = view.over ?? view.id ?? `${view.span}:${view.looking ?? "today"}`;
+    const at = view.over ?? view.id ?? `${view.glance ? "glance" : view.span}:${view.looking ?? "today"}`;
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
-      const arrive = view.current || !view.over ? last : arrivalKey(outline.rows);
+      // (At glance, the day's heading.)
+      const arrive = view.atGlance ? "section:today" : view.current || !view.over ? last : arrivalKey(outline.rows);
       if (at !== lastView) {
         outline.selectedKey = arriveAt(at, arrive);
         lastView = at;
@@ -142,6 +143,7 @@
       <SectionHeading
         heading={line.heading}
         folded={line.folded}
+        said={line.said}
         selected={line.key === outline.selLine?.key}
         focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
         top={i === 0}

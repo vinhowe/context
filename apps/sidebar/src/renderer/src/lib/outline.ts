@@ -13,7 +13,15 @@ import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 import { isDaySection, PIN_GROUPS, type Section } from "./sectionnames";
-export { isDaySection, isPinSection, SECTION_NAMES, SECTIONS, type PinGroup, type Section } from "./sectionnames";
+export {
+  isDaySection,
+  isPinSection,
+  SECTION_NAMES,
+  SECTIONS,
+  type DaySection,
+  type PinGroup,
+  type Section,
+} from "./sectionnames";
 
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), and the pins view. */
@@ -85,11 +93,14 @@ const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >
 const AREAS = "areas";
 const QUIET = `${AREAS}/quiet`;
 /** Sections whose rows are keyed under their own name: By area (an entry can show above as
- *  well), and the week's, the month's and the day's log (an entry on the day can be in them too). */
+ *  well), glance's (an entry can be on the day and in the week too), and the day's log. */
 const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
   month: "month",
   week: "week",
+  today: "today",
+  next: "next",
+  after: "after",
   log: "log",
 };
 

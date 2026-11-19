@@ -1,10 +1,11 @@
 // What you're looking at vs. the thread you're in. With focus tracking on (the default) they're
 // the same: going somewhere records a focus. With it off, going somewhere only changes the view,
 // and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
-// Tracking itself is a fact in the log, so it's the same on every device. At the top is Today: a
-// day's own thread (docs/day-threads.md), or its week's or month's, opened like any thread, empty
-// until something's written in it ([ and ] step through days). g' shows every pin, gt the threads
-// and gL the day's log, each over wherever you are, and the same again goes back there.
+// Tracking itself is a fact in the log, so it's the same on every device. At the top is glance
+// (glance.ts): the month's, the week's, the day's and the next two days' threads, each a section
+// that folds ([ and ] step through days); ↵ on a heading opens that one thread on its own
+// (docs/day-threads.md), made or not. g' shows every pin, gt the threads and gL the day's log,
+// each over wherever you are, and the same again goes back there.
 import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { bufferOf, queueOf, type Span } from "$shared/buffers";
@@ -24,6 +25,8 @@ import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
 import { forwarding } from "./forward";
+import { glanceSaid, glanceTop } from "./glance";
+import { folds } from "./sections.svelte";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
 /** A thread's entries: a buffer's are those of every thread made as it (buffers.ts). */
@@ -58,11 +61,18 @@ class View {
     track(store.rev);
     return store.model.current;
   });
-  /** The thread you're looking at: at Today, the day's (or week's, month's) buffer thread, if it's
-   *  been made (none over it: the pins view, the threads view, the log). */
+  /** At the top, collapsed glance (glance.ts); false: one day's, week's or month's thread, as
+   *  `span` and `date` say (↵ on glance's heading, and gl's panes). */
+  glance = $state(true);
+  /** At the top, with glance on screen. */
+  get atGlance(): boolean {
+    return !this.id && !this.over && this.glance;
+  }
+  /** The thread you're looking at: at the top, one day's (or week's, month's) buffer thread, if
+   *  it's been made (none at glance, or over it: the pins view, the threads view, the log). */
   current = $derived.by(() => {
     track(store.rev);
-    if (this.over) return undefined;
+    if (this.over || this.atGlance) return undefined;
     const e = this.id ? store.model.get(this.id) : bufferOf(store.model, this.span, this.date);
     return e && !e.deleted ? e : undefined;
   });
@@ -157,8 +167,14 @@ class View {
   top = $derived.by(() => {
     track(store.rev);
     if (this.threadsView) return threadsTop(store.model, this.at, this.areas);
+    if (this.atGlance) return { sections: glanceTop(store.model, this.date), waiting: {} };
     const log = this.over === "log" ? [{ section: "log" as const, entries: logOf(store.model, this.date) }] : [];
     return { sections: log, waiting: {} };
+  });
+  /** At glance, what each section's heading says: its thread's name and how much is in it. */
+  said = $derived.by(() => {
+    track(store.rev);
+    return this.atGlance ? glanceSaid(store.model, this.date, this.today, this.seen.closed) : {};
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -283,17 +299,19 @@ export function toggleLog(): void {
   view.over = view.over === "log" ? null : "log";
 }
 
-/** q: to Today, the day it is, its own thread (with tracking on, that also means you're in no
- *  thread). From the pins, threads or log view, back to where you were. */
+/** q: to the top, glance for the day it is, the week and the day open (with tracking on, that
+ *  also means you're in no thread). From the pins, threads or log view, back to where you were. */
 export async function leave(): Promise<void> {
   if (view.over) {
     view.over = null;
     return;
   }
   const c = view.inThread;
-  const away = view.looking ?? (view.span === "day" ? null : view.span);
+  const away = view.looking !== null || !view.glance;
   view.looking = null;
   view.span = "day";
+  view.glance = true;
+  folds.arrive();
   if (!c) {
     if (away) ui.message = null;
     else flash("Already at Today");

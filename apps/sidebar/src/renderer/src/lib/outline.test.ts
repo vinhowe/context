@@ -52,23 +52,31 @@ function rowsOf(m: Model, sections: [Section, string[]][]) {
 describe("Today's outline", () => {
   const m = model("a", "b", "c", "d");
 
-  it("heads each section where it starts (but the day's Plan), and says what's waiting at the end of its own", () => {
+  it("heads each section where it starts, and says what's waiting at the end of its own", () => {
     const rows = rowsOf(m, [
-      ["plan", ["a"]],
+      ["today", ["a"]],
       ["recent", ["b"]],
       ["unfiled", ["c", "d"]],
     ]);
     expect(rows.map((r) => [r.key, r.section])).toEqual([
-      ["/a", "plan"],
+      ["today/a", "today"],
       ["/b", "recent"],
       ["/c", "unfiled"],
       ["/d", "unfiled"],
     ]);
     const waiting = { recent: 2, unfiled: 1 };
     const lines = withHeadings(rows, { folded: {}, kept: [], waiting });
-    expect(lines.map((l) => l.key)).toEqual(["/a", "section:recent", "/b", "section:unfiled", "/c", "/d"]);
+    expect(lines.map((l) => l.key)).toEqual([
+      "section:today",
+      "today/a",
+      "section:recent",
+      "/b",
+      "section:unfiled",
+      "/c",
+      "/d",
+    ]);
     const { before, after } = buildRootLayout(lines, waiting);
-    expect([...before]).toEqual([[3, [{ key: "waiting:recent", waiting: 2 }]]]);
+    expect([...before]).toEqual([[4, [{ key: "waiting:recent", waiting: 2 }]]]);
     expect(after).toEqual([{ key: "waiting:unfiled", waiting: 1 }]);
   });
 
@@ -89,13 +97,13 @@ describe("Today's outline", () => {
       ["unfiled", ["c"]],
     ];
     expect(arrivalKey(rowsOf(m, unplanned))).toBe("/c");
-    expect(arrivalKey(rowsOf(m, [["plan", ["a", "b"]]]))).toBe("/a");
+    expect(arrivalKey(rowsOf(m, [["today", ["a", "b"]]]))).toBe("today/a");
     expect(arrivalKey([])).toBeNull();
   });
 
   it("puts day headings only among the entries in no thread", () => {
     const rows = rowsOf(m, [
-      ["plan", ["a"]],
+      ["today", ["a"]],
       ["unfiled", ["b", "c"]],
     ]);
     expect(rows.map((_, i) => rootDayBreak(rows, i))).toEqual([false, true, true]);
@@ -150,7 +158,7 @@ describe("Times in the log", () => {
       ["d", at(10, 0)],
     ]);
     const rows = rowsOf(m, [
-      ["plan", ["a"]],
+      ["today", ["a"]],
       ["unfiled", ["b", "c", "d"]],
     ]);
     expect(rows.map((_, i) => rootTimeBreak(rows, i))).toEqual([false, true, false, true]);
@@ -219,7 +227,7 @@ describe("Pins in the outline", () => {
   const loose: TopSection = { section: "unfiled", entries: [get("b")] };
 
   it("shows a pin as filed in its thread; in the pins view, its key says which thread", () => {
-    const today = buildRows(m, undefined, [pinned("plan", ["a", "t"]), loose], []);
+    const today = buildRows(m, undefined, [pinned("recent", ["a", "t"]), loose], []);
     expect(today.filter(isRow).map((r) => [r.key, r.context])).toEqual([
       ["/a", "t"],
       ["/b", null],

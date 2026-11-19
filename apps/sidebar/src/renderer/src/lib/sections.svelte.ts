@@ -1,20 +1,18 @@
-// Today's sections (and the threads view's, and the pins view's groups), folded or not: a folded
-// section keeps its heading, with how much is in it, and shows nothing else until it's opened (a
-// click on the heading or its chip, zf in it, zR for all). Done and From yesterday start folded,
-// until they're opened.
-// Kept on this device (a way of seeing, so localStorage, not the log).
-import type { Section, TopSection } from "./outline";
+// Glance's sections (and the threads view's, and the pins view's groups), folded or not: a
+// folded section keeps its heading, saying how much is in it, and shows nothing else until it's
+// opened (a click on the heading or its chip, l, za, zR for all). Glance's are as they were left
+// until you arrive there again, when the week and the day are open and the rest folded
+// (glance.ts); the others are kept on this device (a way of seeing, so localStorage, not the log).
+import { FOLDED_ON_ARRIVAL } from "./glance";
+import { isDaySection, type Section, type TopSection } from "./outline";
 
 const KEY = "sidebar.foldedSections";
-const OPENED = "sidebar.openedSections";
-/** Folded until they're opened: what's done today (it's out of the way of what's left), and what
- *  yesterday left open (an offer, not part of today: the user, 2026-11-05). */
-const FOLDED_FIRST: readonly Section[] = ["done", "yesterday"];
 
 function load(key: string): Section[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(v) ? v.filter((s): s is Section => typeof s === "string") : [];
+    const all = Array.isArray(v) ? v.filter((s): s is Section => typeof s === "string") : [];
+    return all.filter((s) => !isDaySection(s));
   } catch {
     return [];
   }
@@ -30,11 +28,11 @@ function keep(key: string, list: Section[]): void {
 
 class Folds {
   private shut = $state<Section[]>(load(KEY));
-  private opened = $state<Section[]>(load(OPENED));
+  private glance = $state<Section[]>([...FOLDED_ON_ARRIVAL]);
 
   /** Every folded section. */
   get folded(): Section[] {
-    return [...this.shut, ...FOLDED_FIRST.filter((s) => !this.opened.includes(s))];
+    return [...this.shut, ...this.glance];
   }
 
   has(s: Section | null): boolean {
@@ -42,13 +40,18 @@ class Folds {
   }
 
   set(s: Section, fold: boolean): void {
-    if (FOLDED_FIRST.includes(s)) {
-      this.opened = fold ? this.opened.filter((x) => x !== s) : [...new Set([...this.opened, s])];
-      keep(OPENED, this.opened);
+    const add = (list: Section[]) => (fold ? [...new Set([...list, s])] : list.filter((x) => x !== s));
+    if (isDaySection(s)) {
+      this.glance = add(this.glance);
       return;
     }
-    this.shut = fold ? [...new Set([...this.shut, s])] : this.shut.filter((x) => x !== s);
+    this.shut = add(this.shut);
     keep(KEY, this.shut);
+  }
+
+  /** Arriving at glance: the week and the day open, the rest folded. */
+  arrive(): void {
+    this.glance = [...FOLDED_ON_ARRIVAL];
   }
 }
 

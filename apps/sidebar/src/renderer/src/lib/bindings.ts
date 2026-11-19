@@ -55,8 +55,8 @@ const stanceKeys = Object.fromEntries(
   ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), on("stance.set", () => setSelectedStance(n))]),
 );
 
-/** ⌃w and a key, as vim's window commands, each also with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). The
- *  panes are stacked: j and k go down and up. */
+/** ⌃w and a key, as vim's window commands, each also with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). Stacked,
+ *  j and k go down and up; wide (gl), h and l go left and right (either pair works either way). */
 function paneKeys(): Bindings {
   const up = () => void movePane(panes.at - 1);
   const down = () => void movePane(panes.at + 1);
@@ -68,6 +68,8 @@ function paneKeys(): Bindings {
     ["o", on("pane.only", onlyPane)],
     ["k", on("pane.move", up)],
     ["j", on("pane.move", down)],
+    ["h", on("pane.move", up)],
+    ["l", on("pane.move", down)],
     ["w", on("pane.move", () => void movePane(panes.at + 1, true))],
     ["p", on("pane.move", () => void previousPane())],
     ["t", on("pane.move", () => void movePane(0))],
@@ -83,6 +85,8 @@ function paneKeys(): Bindings {
     "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
     "<C-k>": on("pane.move", up),
     "<C-j>": on("pane.move", down),
+    "<C-h>": on("pane.move", up),
+    "<C-l>": on("pane.move", down),
   };
 }
 

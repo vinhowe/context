@@ -86,8 +86,9 @@ The original brief asked for:
   filter and Today's log stay as written, being about when.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a
   reversible merge, which can be explored separately if it's ever needed.
-- **Root view:** the zoomed-out view, "Today", is the day's own thread (the user, 2026-11-10:
-  "Today should be a full featured thread"; Days, below). **The day's log** (`gL`), everything
+- **Root view:** the zoomed-out view, "Today", is collapsed glance (the user, 2026-11-18: "I want
+  the default view on the panel to be collapsed glance"; Days, below): the day's own thread among
+  the month's, the week's and the next two days', each a fold. **The day's log** (`gL`), everything
   written that day from every thread and none, in the order it was written, with chips for its
   threads, is a view over it (`today.ts`). Any day reads the same way (`[` `]`).
 - **The threads view** (`gt`, `:threads`, or "N in no thread"), over the day you were on (`c`
@@ -261,10 +262,19 @@ The original brief asked for:
 - **Today is the day's own thread** (the user, 2026-11-10 to 14: "Today should be a full featured
   thread", "I don't really want separate weird specialized headers"): "Saturday, November 21, 2026",
   a buffer thread (`src/shared/buffers.ts`: `buffer {thread, span: "day", of}`, made with the
-  first thing written in it), opened like any thread, with the header any thread has. `q` opens
-  today's; `[` `]` the day before or after; a day not made yet shows its name and nothing in it
-  (`view.svelte.ts`: `view.id` null and `view.span`, the thread for `view.date`). There's nothing
-  else at Today: no sections, no From yesterday, no budget or count.
+  first thing written in it), opened like any thread, with the header any thread has.
+- **Collapsed glance is the top** (`lib/glance.ts`; the user, 2026-11-18: "a typical vim-foldable
+  situ with summaries when collapsed … so we can easily show week and day"): the month's thread,
+  the week's, the day's and the next two days', each a section of the outline that folds (`h` `l`
+  `za`, a click), its heading the thread's name (the days by their nearness: "Today, Wed Nov 18")
+  and how much is in it ("1 of 3 done", "2 lines", "nothing yet"). Arriving (`q`) opens the week
+  and the day and folds the rest (`sections.svelte.ts`, not kept: the user chose "week and
+  today"). A row is its entry as filed in its section's thread, so the keys on it act there (`x`
+  done that day, `dd` off it, `J` `K`, `ww` `wm` `wd`); writing (`o`, `b`) goes into the thread
+  of the section you're in (`glancekeys.ts`), made first if it isn't yet. ↵ on a heading opens
+  that thread on its own, as any thread (not made yet: `view.glance` false, `view.span` and
+  `view.date` saying which, its name and nothing in it); `q` comes back. `[` `]` move glance by a
+  day. There's nothing else at Today: no From yesterday, no budget.
 - **A line is on a day by being filed in its thread** (`src/shared/daythreads.ts`, held to
   `daythreads.cases.json`, which the phone holds to too; from `DAY_THREADS_FROM`, 2026-11-17, when
   both devices switched): written there (`o`, the entry box), put there as itself (`c` on today,
@@ -294,18 +304,22 @@ The original brief asked for:
   `arrange` and `todo` are read by nothing; habits keep theirs.
 - **Panes, as vim's windows** (`lib/panes.svelte.ts`; the user, 2026-11-10: "thread splits should
   be possible … the multi pane navigation situation should be very fast and vim like"), stacked
-  in the strip (the user, 2026-11-18: "always stacked"), each a thread or a day's, week's or
-  month's thread, and each fully live: a pane is its own view, outline and rendered rows
+  in the strip, each a thread or a day's, week's or month's thread (or glance), and each fully live: a pane is its own view, outline and rendered rows
   (`lib/Pane.svelte` gives them to its components), so each keeps its selection, folds and
   scroll. The keys act on the one with the keyboard: `view` and `outline` are that pane's
   (`lib/forward.ts`), so every key works there as ever, and a click in another pane gives it the
   keyboard first. With several, what's the same in each (focus tracking, the ⌥Tab stack) is left
   out of their headers, and the panes without the keyboard have their names dimmed. `⌃w s` (`⌃w v`)
-  splits, `⌃w j` `⌃w k` (`⌃j` `⌃k`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b` move, `⌃w c` closes,
-  `⌃w o` keeps one, each also with ⌃ held, as vim takes them (the user: "shift w is a pain after
-  ctrl w"). A private thread in any pane makes the whole page private. **Glance** (`gl`) is hardcoded, not a spec yet (the user didn't want to
-  commit to one): the month, the week, today, tomorrow and the day after; `gl` again leaves the
-  one you're in.
+  splits, `⌃w j` `⌃w k` (`⌃j` `⌃k`; wide, `⌃w h` `⌃w l`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b`
+  move, `⌃w c` closes, `⌃w o` keeps one, each also with ⌃ held, as vim takes them (the user:
+  "shift w is a pain after ctrl w"). A private thread in any pane makes the whole page private.
+  **Glance wide** (`gl`; the user, 2026-11-18: "gl should still be wide fullscreen") is hardcoded,
+  not a spec yet: the month, the week, today, tomorrow and the day after as panes side by side,
+  the window opened out at once over the screen beside the strip, each pane the strip's width,
+  while the strip windows are kept out of stays as it was (`main/wm.ts` `widened`; the user:
+  "widen but don't change the footprint … it stays on top temporarily"); the task bubbles are put
+  away while it's wide, since it covers their row. `gl` again puts back the panes you had before
+  (collapsed glance, usually), each as you left it.
 - **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
   user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
   unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
@@ -779,7 +793,8 @@ apps/sidebar/
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
     lib/actions.ts        every write goes through here (undoable ones via history.perform)
     lib/daykeys.ts, spankeys.ts   c x dd > X and :defer; wd ww wm
-    lib/panes.svelte.ts, Pane.svelte   panes as vim's windows, each its own view and outline; glance
+    lib/panes.svelte.ts, Pane.svelte   panes as vim's windows, each its own view and outline; gl
+    lib/glance.ts, glancekeys.ts   collapsed glance, the top: its sections, headings, where keys act
     lib/forward.ts        `view` and `outline`: the pane with the keyboard's
     lib/filter.ts         the / filter (stance and words), the preview's other side, history
     pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes

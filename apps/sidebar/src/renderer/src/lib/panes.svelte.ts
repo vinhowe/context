@@ -1,13 +1,14 @@
 // Panes, as vim's windows (the user, 2026-11-10: "thread splits should be possible … the multi pane
-// navigation situation should be very fast and vim like"), stacked in the strip (the user,
-// 2026-11-18: "always stacked"): each a thread, or a day's, week's or month's thread, and each
-// fully live, with its own view, outline, selection, folds and scroll (docs/day-threads.md, Panes,
-// all live). The keys act on the one with the keyboard (`view` and `outline` are its own); the
-// others are drawn the same way and stay as they were. As in vim: ⌃w s (or v) splits, ⌃w j k
-// (⌃j ⌃k) move down and up, ⌃w w goes round, ⌃w p back to the one you were in last, ⌃w t b to
-// the first and last, ⌃w c closes, ⌃w o leaves only the one you're in; each as well with ⌃ still
-// held (⌃w ⌃w, ⌃w ⌃p). gl is glance (hardcoded, for now: the user didn't want to commit to a
-// spec): the month, the week, today, tomorrow and the day after; gl again, back to the one you're in.
+// navigation situation should be very fast and vim like"): each a thread, or a day's, week's or
+// month's thread, and each fully live, with its own view, outline, selection, folds and scroll
+// (docs/day-threads.md, Panes, all live). The keys act on the one with the keyboard (`view` and
+// `outline` are its own); the others are drawn the same way and stay as they were. In the strip
+// they stack (the user, 2026-11-18); gl opens glance wide (the user: "gl should still be wide
+// fullscreen"): the month, the week, today, tomorrow and the day after as panes side by side, the
+// window grown over the screen beside the strip (main/wm.ts widened); gl again, back to the one
+// you're in. As in vim: ⌃w s (or v) splits, ⌃w j k (⌃j ⌃k) move down and up, ⌃w h l (⌃h ⌃l)
+// left and right, ⌃w w goes round, ⌃w p back to the one you were in last, ⌃w t b to the first and
+// last, ⌃w c closes, ⌃w o leaves only the one you're in; each as well with ⌃ still held.
 import { getContext, setContext } from "svelte";
 import type { Id } from "$shared/model";
 import { addDays } from "$shared/plan";
@@ -33,6 +34,7 @@ const paneWith = (v: View, o: Outline): Pane => ({ view: v, outline: o, inview: 
 
 function makePane(target: Target): Pane {
   const v = makeView();
+  v.glance = false;
   if ("thread" in target) v.id = target.thread;
   else [v.span, v.looking] = [target.span, target.day];
   return paneWith(v, makeOutline(v));
@@ -48,7 +50,10 @@ class Panes {
   at = $state(0);
   /** The one it had before (⌃w p goes back there); -1: none. */
   last = $state(-1);
-  glancing = $state(false);
+  /** Side by side, the window grown over the screen (gl); otherwise stacked in the strip. */
+  wide = $state(false);
+  /** The panes before gl, which gl again puts back (each as it was left). */
+  before: { list: Pane[]; at: number } | null = null;
 }
 
 export const panes = new Panes();
@@ -102,12 +107,12 @@ export function clickInto(p: Pane): void {
  *  the new one. */
 export function splitPane(): void {
   const p = makePane(view.id ? { thread: view.id } : { span: view.span, day: view.looking });
+  p.view.glance = view.glance;
   p.view.over = view.over;
   p.outline.expanded = [...focusedOutline().expanded];
   p.outline.selectedKey = focusedOutline().selectedKey;
   panes.list = panes.list.toSpliced(panes.at + 1, 0, p);
   panes.last = panes.at;
-  panes.glancing = false;
   void focusPane(panes.at + 1);
 }
 
@@ -122,29 +127,40 @@ export async function closePane(): Promise<void> {
   const back = panes.last > gone ? panes.last - 1 : panes.last;
   const to = back >= 0 && back < panes.list.length ? back : Math.min(gone, panes.list.length - 1);
   panes.last = -1;
-  if (panes.list.length < 2) panes.glancing = false;
+  if (panes.list.length < 2) panes.wide = false;
   await focusPane(to);
 }
 
 /** ⌃w o: only the pane you're in. */
 export function onlyPane(): void {
+  panes.before = null;
   panes.list = panes.list.slice(panes.at, panes.at + 1);
   panes.at = 0;
   panes.last = -1;
-  panes.glancing = false;
+  panes.wide = false;
 }
 
-/** gl: the month, the week, today, tomorrow and the day after, you in today's; again: back to the
- *  one you're in. */
+/** gl: the month, the week, today, tomorrow and the day after, wide, you in today's; again: back
+ *  to the panes you had before (collapsed glance, usually), each as you left it. */
 export async function glance(): Promise<void> {
-  if (panes.glancing) {
+  const was = panes.before;
+  if (panes.wide && was) {
+    panes.before = null;
+    panes.list = was.list;
+    panes.last = -1;
+    panes.wide = false;
+    await focusPane(Math.min(was.at, was.list.length - 1));
+    return;
+  }
+  if (panes.wide) {
     onlyPane();
     return;
   }
+  panes.before = { list: panes.list, at: panes.at };
   const day = (span: Span, n = 0): Pane => makePane({ span, day: n ? addDays(view.today, n) : null });
   panes.list = [day("month"), day("week"), day("day"), day("day", 1), day("day", 2)];
   panes.last = -1;
-  panes.glancing = true;
+  panes.wide = true;
   await focusPane(2);
 }
 

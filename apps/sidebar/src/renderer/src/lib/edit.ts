@@ -5,7 +5,8 @@ import { tick } from "svelte";
 import { withBody, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
-import { isRow } from "./outline";
+import { enterSection } from "./glancekeys";
+import { isDaySection, isRow } from "./outline";
 import { nameLater } from "./pedals";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry, toggleFold } from "./selection.svelte";
@@ -31,7 +32,12 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
  *  By area's quiet line, open or fold it. */
 export function enterSelected(): void {
   const r = outline.selRow;
-  if (outline.selLine && !r) {
+  const line = outline.selLine;
+  if (line && "heading" in line && isDaySection(line.heading)) {
+    void enterSection(line.heading); // glance's heading: into its thread
+    return;
+  }
+  if (line && !r) {
     toggleFold();
     return;
   }

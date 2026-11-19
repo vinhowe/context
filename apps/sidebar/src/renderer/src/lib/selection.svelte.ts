@@ -3,6 +3,7 @@
 // it; the selection follows the tail as entries arrive. (Named apart from Outline.svelte: macOS
 // file names ignore case, so ./outline.svelte would find the component.)
 import { withHeadings } from "./headings";
+import { GLANCE } from "./glance";
 import { folds, foldedTop } from "./sections.svelte";
 import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
@@ -46,15 +47,16 @@ class Outline {
   allRows = $derived.by(() => {
     track(store.rev);
     const built = buildRows(this.view.seen, this.view.current, this.folding.sections, this.expanded);
-    if (this.view.current || !this.view.over) return built;
-    // In the day's log, the day's tasks among its rows (unless it's folded); then, in the log and
-    // the threads and pins views, each section's heading as a line (headings.ts).
+    if (this.view.current || (!this.view.over && !this.view.atGlance)) return built;
+    // In the day's log, the day's tasks among its rows (unless it's folded); then, at glance and in
+    // the log and the threads and pins views, each section's heading as a line (headings.ts).
     const marks = this.view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, this.view.date);
     const rows = withTasks(built, marks, this.expanded);
     return withHeadings(rows, {
       folded: this.folding.counts,
-      kept: [],
+      kept: this.view.atGlance ? GLANCE : [],
       waiting: this.view.pins ? {} : this.view.top.waiting,
+      said: this.view.said,
     });
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
@@ -264,7 +266,7 @@ const notAFold = (r: Line): boolean => "task" in r || "heading" in r;
  *  (a task's line, nothing). */
 function moreOn(r: Line): void {
   if ("heading" in r) {
-    if (r.folded) folds.set(r.heading, false);
+    if (r.folded !== undefined) folds.set(r.heading, false);
     else move(1);
   }
 }
@@ -283,7 +285,7 @@ export function closeFold(): void {
 export function toggleFold(): void {
   const r = outline.selLine;
   if (!r) return;
-  if ("heading" in r) folds.set(r.heading, !r.folded);
+  if ("heading" in r) folds.set(r.heading, r.folded === undefined);
   else setOpen(r.key, !r.expanded);
 }
 

@@ -21,12 +21,15 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
 - **Focus is the person's**, not the device's: a focus from any device moves you, and focus
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
-- **Today** is the top view: the day's own thread, "Saturday, November 21, 2026" (docs/day-threads.md),
-  opened like any thread, with its notes, its lines in your order (`J` `K`), and what's done that
-  day under "N closed" at its top (`x`). A line is on a day by being filed in its thread: written
-  there, or put there with `c` (on today) or `wd`. The week and the month are threads of their own
-  ("Week of November 15, 2026", "November 2026"), in glance (`gl`) beside the day; `wd` `ww` `wm`
-  move a row between the three. None is made until something's written in it. `gL` shows the day's
+- **Today** is the top view, collapsed glance: the month's thread, the week's, the day's own
+  ("Saturday, November 21, 2026", docs/day-threads.md) and the next two days', each a section that
+  folds as vim's folds do, its heading saying how much is in it ("1 of 3 done", "2 lines",
+  "nothing yet"); the week and the day are open when you arrive. Keys on a line act in its
+  thread (`x` done that day, `dd` off it, `J` `K` your order), writing goes into the thread of the
+  section you're in, and ↵ on a heading opens that thread on its own, with its notes, as any
+  thread. A line is on a day by being filed in its thread: written there, or put there with `c`
+  (on today) or `wd`; `wd` `ww` `wm` move a row between the day, the week and the month. None is
+  made until something's written in it. `gl` opens the five wide, as panes side by side. `gL` shows the day's
   log instead, a timeline: what was written, the stretches of attention, and what was done, where
   each happened. The threads view (`gt`) has the unfinished threads twice over,
   and the entries in no thread. *Recent* is by attention: what had your attention today, then the
@@ -128,16 +131,16 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `F` | put a thread into another (also `:in <thread>`): the thread you're in; at Today or in the threads view, the thread row selected; with a run chosen by `V`, every thread in it, in one undo. The ones it's already in come first (picking one takes it out), then where its tasks began, the likeliest parents |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
-| `q` | leave the thread: the view becomes Today, the day's own thread (from another day, or a view over it: back to today's; from the pins, threads or log view, back to where you were) |
+| `q` | leave the thread: the view becomes Today, collapsed glance for the day it is, the week and the day open (from another day, or one day's thread on its own: back to it; from the pins, threads or log view, back to where you were) |
 | `gL` | the day's log: everything written that day from every thread, it opens at the bottom, on the newest row, as a log does (from a thread, today's); `gL` again, or `q`, back to the day's plan |
-| `gl` | glance: the month, the week, today, tomorrow and the day after, as panes stacked in the strip, you in today's; `gl` again: only the one you're in |
+| `gl` | glance wide: the month, the week, today, tomorrow and the day after, as panes side by side, the window opened out over the screen beside the strip (the task bubbles put away meanwhile), you in today's; `gl` again: back to the panes you had (collapsed glance, usually), as you left them |
 | `⌃w s` (`⌃w v`) | split the pane you're in, as vim does: the same below it, you in the new one. Each pane is a thread, or a day's, week's or month's thread, and each is fully live, with its own selection, folds and scroll; the keys act on the one with the keyboard, and the others stay as they were |
-| `⌃w j` `⌃w k` (`⌃j` `⌃k`) | into the pane below or above (`⌃w w` / `⌃w W`: round), or click in one; `⌃w p` back to the one you were in last, `⌃w t` / `⌃w b` the first and the last. As in vim, every `⌃w` command works with ⌃ still held (`⌃w ⌃w`, `⌃w ⌃p`) |
+| `⌃w j` `⌃w k` (`⌃j` `⌃k`) | into the pane below or above (wide, `⌃w h` `⌃w l`, `⌃h` `⌃l`: left or right; `⌃w w` / `⌃w W`: round), or click in one; `⌃w p` back to the one you were in last, `⌃w t` / `⌃w b` the first and the last. As in vim, every `⌃w` command works with ⌃ still held (`⌃w ⌃w`, `⌃w ⌃p`) |
 | `⌃w c` (`⌃w q`) / `⌃w o` | close the pane you're in / keep only the one you're in |
 | `gt` | the threads view: the threads by attention (Recent) and by structure (By area), then entries in no thread (also `:threads`, or "N in no thread"). Over the day you were on, so `c` plans for it; `gt` or `q` goes back. |
-| `}` / `{` | at Today (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
-| headings | each section's heading is a line j/k stop on: `h`, `za` or ↵ (or a click) fold it to its heading and count, `l` opens it (on an open one, steps in); `h` on a row at Today goes to its heading; `zf` folds the section you're in; `zR` opens them all. Folded sections stay folded on this device |
-| `[` / `]` | at Today: the day before / after, each its own thread (a day not made yet shows its name and nothing in it); `q` comes back |
+| `}` / `{` | at Today, collapsed glance (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
+| headings | each section's heading is a line j/k stop on: `h` or `za` (or a click) fold it to its heading and count, `l` opens it (on an open one, steps in); `h` on a row at Today goes to its heading; `zf` folds the section you're in; `zR` opens them all. ↵ folds too, except on glance's headings, where it goes into that thread on its own. Glance's folds are as you left them until you arrive again (`q`); the others stay folded on this device |
+| `[` / `]` | at Today: glance for the day before / after (in one day's thread on its own: that thread's day before / after, a day not made yet showing its name and nothing in it); `q` comes back |
 | `c` | the selected row (or the thread you're in) on today's thread, as itself: it stays where it was too |
 | `p` | the entry box, saying on today: what you write is filed where you are and in today's thread too |
 | `wd` `ww` `wm` | move the selected row (or a run chosen by `V`) to the day, the week or the month of the day on screen (in a thread: today's): off the list it was on, onto that one, one undo. On a line from yesterday, moving it lets it go there; on any other row it's only put on. `x` on a week's or month's row says it isn't something to tick |
@@ -159,8 +162,8 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes; on a task's line in the log, the box to name it (an unnamed one, or another thread for a named one) |
 | `e` | edit in normal mode |
-| `o` `O` | write a new entry where you are (at Today, in the day's thread, made by the first thing written; each place keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
-| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the day's thread's notes (made first if it isn't yet), as any thread's |
+| `o` `O` | write a new entry where you are (at Today, in the thread of the section you're in, the day's before any, made by the first thing written; each place keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
+| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the notes of the section you're in: into its thread on its own first (made if it isn't yet), as any thread's |
 | `s` | capture into this thread |
 | `f` | also file into another thread |
 | `dd` | remove from the thread it's shown under |

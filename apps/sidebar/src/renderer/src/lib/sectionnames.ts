@@ -1,12 +1,12 @@
-// Today's sections, and the threads view's and the pins view's (outline.ts lays their rows out):
-// what they're called, in what order, and which are about the day or are pins.
-/** The sections about the day, whose rows show how it's going. */
-export type DaySection = "month" | "week" | "plan" | "yesterday" | "done";
+// Glance's sections, and the threads view's and the pins view's (outline.ts lays their rows out):
+// what they're called, in what order, and which are about the days or are pins.
+/** Glance's sections (glance.ts): the month's thread, the week's, the day's and the next two. */
+export type DaySection = "month" | "week" | "today" | "next" | "after";
 /** The pins view's groups: due, then by the entry's stance, then the pins of
  *  finished threads. */
 export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
-/** Today's sections, then the threads view's and the pins view's. */
+/** Glance's sections, then the threads view's and the pins view's. */
 export type Section = DaySection | "log" | "recent" | "areas" | "unfiled" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
@@ -22,9 +22,9 @@ const PIN_GROUP_ORDER: PinGroup[] = [
 export const SECTIONS: Section[] = [
   "month",
   "week",
-  "plan",
-  "yesterday",
-  "done",
+  "today",
+  "next",
+  "after",
   "log",
   "recent",
   "areas",
@@ -32,14 +32,14 @@ export const SECTIONS: Section[] = [
   ...PIN_GROUP_ORDER,
 ];
 export const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
-const DAY_SECTIONS = new Set<Section | null>(["month", "week", "plan", "yesterday", "done"]);
+const DAY_SECTIONS = new Set<Section | null>(["month", "week", "today", "next", "after"]);
 
 export const SECTION_NAMES: Record<Section, string> = {
   month: "This month",
   week: "This week",
-  plan: "Plan",
-  yesterday: "From yesterday",
-  done: "Done",
+  today: "Today",
+  next: "Tomorrow",
+  after: "The day after",
   log: "Log",
   recent: "Recent",
   areas: "By area",

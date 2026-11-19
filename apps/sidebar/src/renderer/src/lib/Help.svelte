@@ -43,7 +43,7 @@
     [
       "Today",
       [
-        [["q"], "leave the thread, to Today (from another day too)"],
+        [["q"], "leave the thread, to Today: glance, the week and the day open"],
         [["[", "]"], "the day before / after"],
         [["c"], "commit to the day (45m 15:00 what done means)"],
         [["wd", "ww", "wm"], "move to the day, the week, the month (off where it was)"],
@@ -71,9 +71,10 @@
         [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
         [["gt"], "the threads: Recent, By area, and what's in no thread"],
         [["gL"], "the day's log: everything written that day (again, or q: back to the Plan)"],
-        [["gl"], "glance: the month, the week, today, tomorrow and the day after, stacked (again: one)"],
+        [["gl"], "glance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)"],
+        [["↵"], "on a glance heading: into that thread on its own"],
         [["⌃w s"], "split the pane you're in: the same below it"],
-        [["⌃w j", "⌃w k", "⌃j", "⌃k"], "into the pane below / above (⌃w w: round)"],
+        [["⌃w j", "⌃w k", "⌃j", "⌃k"], "into the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)"],
         [["⌃w p"], "back to the pane you were in last (⌃w t, ⌃w b: the first, the last)"],
         [["⌃w ⌃w"], "any ⌃w command works with ⌃ still held, as in vim"],
         [["⌃w c", "⌃w o"], "close the pane you're in / only the one you're in"],
