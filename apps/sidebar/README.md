@@ -182,7 +182,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | Keys | Action |
 |---|---|
 | ⌘↵ or `:w` | save |
-| `Esc` | insert → normal → back to the outline |
+| `Esc` | insert → normal → back to the outline, on the row you were on (the newest, if it's gone) |
 | `j` / `k` past the first or last line | save and carry on in the next / previous entry |
 | `:q!` | discard |
 | `[[` | refer to an entry, found by what it says: the list shows each match's thread and when it was written; ↵ or ⇥ writes `[[ID]]`, its id alone, drawn everywhere as a chip with the entry's title now (struck through when it's crossed off or done). The cursor steps over a chip as one thing; `gd` on it saves and goes to the entry, and a click on a chip in a row, the notes or a pin does the same |

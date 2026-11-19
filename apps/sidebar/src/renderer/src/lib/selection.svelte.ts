@@ -234,9 +234,11 @@ export async function keepSelected<T>(change: () => Promise<T>): Promise<T> {
   return out;
 }
 
-/** From the entry box to the outline: land on the newest row, which then follows the tail. */
+/** From the entry box to the outline: back on the row you were on (the user, 2026-11-18: "it should
+ *  put me back where I was"); if it's gone, the newest. */
 export function toOutline(): void {
-  outline.selectedKey = outline.rows.at(-1)?.key ?? null;
+  const { rows, selectedKey: key } = outline;
+  if (!rows.some((r) => r.key === key)) outline.selectedKey = rows.at(-1)?.key ?? null;
   focusRoot();
 }
 
