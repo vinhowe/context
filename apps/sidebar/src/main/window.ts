@@ -8,7 +8,7 @@ import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
-import { computeLayout, sidebarDisplay, widened, type Layout, type NativeWM } from "./wm.js";
+import { computeLayout, sidebarDisplay, type Layout, type NativeWM } from "./wm.js";
 
 const TRUST_POLL_MS = 2000;
 const FULLSCREEN_POLL_MS = 1000;
@@ -47,7 +47,6 @@ export class SidebarWindow {
   private trustPoll: NodeJS.Timeout | null = null;
   private layoutHeard: (() => void)[] = [];
   /** How many panes wide the window is (one: the strip). */
-  private columns = 1;
 
   constructor(private readonly o: WindowOptions) {
     const prefs = o.prefs.get();
@@ -177,18 +176,9 @@ export class SidebarWindow {
    *  a banner never covers what you're working in (the user's call, 2026-10-21). */
   private place(): void {
     if (this.win.isDestroyed()) return;
-    const strip = widened(this.layout.strip, this.o.prefs.get().side, this.columns);
+    const { strip } = this.layout;
     this.win.setBounds(strip);
     this.push("win:inset", clearOfBanners(strip, this.banners).y - strip.y);
-  }
-
-  /** The renderer's panes on screen: the window as wide as they are, over what's beside it. */
-  setColumns(n: number): void {
-    if (n === this.columns) return;
-    this.columns = n;
-    // (At once: macOS's animated resize stretches the window's old picture rather than drawing it.)
-    this.place();
-    this.heard();
   }
 
   /** Where notification banners are now (native/banners.m). */
@@ -228,18 +218,17 @@ export class SidebarWindow {
     for (const fn of this.layoutHeard) fn();
   }
 
-  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed), the
-   *  window is shown or put away, or it widens over panes or narrows again. */
+  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed), and
+   *  each time the window is shown or put away. */
   onLayout(fn: () => void): void {
     this.layoutHeard.push(fn);
   }
 
-  /** Hidden, undocked, widened over panes (it covers their row), or out of a fullscreen app's way:
-   *  the tasks' bubbles are put away too (border.ts), and over a fullscreen app come back only
-   *  while the sidebar is summoned there. */
+  /** Hidden, undocked, or out of a fullscreen app's way: the tasks' bubbles are put away too
+   *  (border.ts), and over a fullscreen app come back only while the sidebar is summoned there. */
   away(): boolean {
     const { hidden, pinned } = this.o.prefs.get();
-    return hidden || !pinned || this.columns > 1 || (this.underFullscreen && !this.win.isVisible());
+    return hidden || !pinned || (this.underFullscreen && !this.win.isVisible());
   }
 
   private applyPinned(): void {

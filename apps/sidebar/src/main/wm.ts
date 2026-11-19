@@ -90,14 +90,6 @@ export function computeLayout(display: Display, side: Side, width: number): Layo
   return { display, strip, usable };
 }
 
-/** The window over `columns` panes of the strip's width (the renderer's panes, panes.svelte.ts):
- *  growing away from the screen's edge, over other windows, while the strip they're kept out of
- *  stays as it is. */
-export function widened(strip: Rectangle, side: Side, columns: number): Rectangle {
-  const width = strip.width * Math.max(1, columns);
-  return { ...strip, width, x: side === "right" ? strip.x + strip.width - width : strip.x };
-}
-
 /** The sidebar lives on the primary display (the one with the menu bar). */
 export function sidebarDisplay(): Display {
   return screen.getPrimaryDisplay();

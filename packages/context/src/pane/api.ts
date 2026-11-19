@@ -127,7 +127,6 @@ export const panelApi: SidebarApi = {
   inPrivate: nothing,
   onInset: on("win:inset"),
   reportFocus: nothing,
-  setColumns: nothing,
   summonDrawn: nothing,
   onCycle: on("win:cycle"),
   setLayout: () => Promise.resolve(status),
