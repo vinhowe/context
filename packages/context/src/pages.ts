@@ -63,7 +63,7 @@ export function keptTitle(title: string): string | null {
 /** The sites whose pages the off-ramp stands in front of. */
 const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com"]);
 
-/** The sites let through for now, no off-ramp and no pre-flight (the user, 2026-11-17: temporarily
+/** The sites let through for now, no off-ramp, no pre-flight, no side panel needed (the user, 2026-11-17: temporarily
  *  allow LinkedIn and X); emptied, they're covered again. */
 const OPEN_FOR_NOW = new Set(["x.com", "twitter.com", "linkedin.com"]);
 

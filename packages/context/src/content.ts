@@ -2,7 +2,7 @@
 // in front (visible, Chrome the key window) with something happening, scrolling, typing, pointing,
 // or a video playing (looking.ts). What it sees goes to the service worker, which sends it on;
 // today's time on the app shows at the bottom of the page (overlay.ts); it's all covered until
-// Context's side panel is open (gate.ts); and a video or a post has a pre-flight: stash it for
+// Context's side panel is open (gate.ts), but on a site let through for now (pages.ts); and a video or a post has a pre-flight: stash it for
 // later, or wait thirty seconds (preflight.ts), as does every link followed from Hacker News
 // (hnlinks.ts); and the site's other pages are covered with "this or that?" from the reading list,
 // the way off it (offramp.ts). A wait, either one, buys five minutes on the site (allowance.ts).
@@ -16,6 +16,7 @@ import { preflight } from "./preflight";
 import { overlay } from "./overlay";
 import { appOf } from "./sites";
 import { gate } from "./gate";
+import { openForNow } from "./pages";
 import { Allowance } from "./allowance";
 
 /** How often the other tabs' time is asked again (the page's own look counts live). */
@@ -107,6 +108,11 @@ function watch(app: string): void {
       allowed.tick();
     });
   }
+  if (!openForNow(location.href)) gated(app, link);
+}
+
+/** Covered until Context's side panel is open, asked each second. */
+function gated(app: string, link: Link): void {
   const g = gate(app, async () => (await link.tell({ type: "open panel" })) === true);
   link.whenStopped(g.remove);
   link.every(1000, () => {
