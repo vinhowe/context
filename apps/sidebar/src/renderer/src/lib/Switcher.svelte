@@ -15,9 +15,6 @@
   import Keys from "./Keys.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
-  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import CircleDot from "@lucide/svelte/icons/circle-dot";
-  import { planningOf } from "./openkeys";
 
   const {
     picker,
@@ -122,15 +119,6 @@
     if (row?.kind === "thread") void picker.alt?.run(row.entry.id);
   }
 
-  /** ⌘⌫: the picker's leaving out, on the highlighted row (it goes from the list). */
-  function drop(e: KeyboardEvent): boolean {
-    const row = rows[sel];
-    if (!(e.metaKey && e.key === "Backspace" && picker.drop && row?.kind === "thread")) return false;
-    e.preventDefault();
-    void picker.drop.run(row.entry.id);
-    return true;
-  }
-
   /** What ↵ does, with what's held: ⌥ the other action, ⇧ or ⌘ make a thread. */
   function onEnter(e: KeyboardEvent): void {
     if (e.altKey && picker.alt) alt();
@@ -140,7 +128,6 @@
   function onkeydown(e: KeyboardEvent): void {
     e.stopPropagation();
     const step = listStep(e);
-    if (drop(e)) return;
     if (step) {
       e.preventDefault();
       const n = rows.length;
@@ -162,11 +149,6 @@
 </script>
 
 {#snippet thread(e: Entry)}
-  {#if planningOf(e) === "out"}<span class="flex shrink-0 text-muted-foreground/60" title="Not for planning"
-      ><CircleDashed class="size-3" /></span
-    >{:else if planningOf(e) === "for"}<span class="flex shrink-0 text-sky-600 dark:text-sky-400" title="For planning"
-      ><CircleDot class="size-3" /></span
-    >{/if}
   <span
     class="min-w-0 flex-1 truncate font-body {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
@@ -231,10 +213,9 @@
     {/each}
     {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
   </div>
-  {#if picker.alt ?? picker.drop}
+  {#if picker.alt}
     <div class="flex items-center gap-1 border-t border-border px-2 py-0.5 text-[0.625rem] text-muted-foreground/70">
-      {#if picker.alt}<Keys keys="⌥↵" class="h-3.5" />{picker.alt.hint}{/if}{#if picker.alt && picker.drop},{/if}
-      {#if picker.drop}<Keys keys="⌘⌫" class="h-3.5" />{picker.drop.hint}{/if}
+      <Keys keys="⌥↵" class="h-3.5" />{picker.alt.hint}
     </div>
   {/if}
 </div>

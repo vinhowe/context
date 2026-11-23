@@ -22,7 +22,6 @@ import { putOnToday, removeSelected, startDefer, startDone, toggleDoneSelected }
 import { moveInThread } from "./orderkeys";
 import { compose } from "./compose.svelte";
 import { startLead } from "./duekeys";
-import { toggleOpen } from "./openkeys";
 import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
@@ -158,7 +157,6 @@ const BINDINGS: Bindings = {
   wd: on("span.move", () => void moveToSpan("day")),
   ww: on("span.move", () => void moveToSpan("week")),
   wm: on("span.move", () => void moveToSpan("month")),
-  "+": on("thread.open", () => void toggleOpen()),
   L: on("plan.lead", startLead),
   J: on("plan.move", () => void moveInThread(1)),
   K: on("plan.move", () => void moveInThread(-1)),

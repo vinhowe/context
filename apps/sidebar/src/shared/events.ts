@@ -33,8 +33,8 @@ export interface EventData {
   /** From earlier logs: a stance said from a thread, the entry's all the same (feel.ts). New
    *  ones say feel. */
   restance: { entry: Id; thread: Id; stance: Stance | null };
-  /** A thread, for planning (made so, or :open); on false, kept out of planning (`+`), no outcome
-   *  said. Either way it's a thread. */
+  /** A thread, open (made so, or :open, a finished one taken up again). `on: false`, from earlier
+   *  logs, kept one "out of planning"; that's gone (2026-11-23) and it reads as open. */
   open: { entry: Id; on?: boolean };
   resolve: { entry: Id; outcome: Outcome };
   /** Crossed off where it's filed (a list's item got, something on the reading list read): done

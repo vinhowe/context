@@ -70,13 +70,12 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     // There's no fact for "back to a plain entry", so making a plain entry a thread can't be undone.
     if (!e || e.state === "none") return null;
     if (e.state === "resolved") return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome ?? "done" } }];
-    return [{ type: "open", data: { entry: e.id, ...(e.state === "closed" ? { on: false } : {}) } }];
+    return [{ type: "open", data: { entry: e.id } }];
   },
   resolve: ({ data }, { model, isNew }) => {
     if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
     if (e?.state === "open") return [{ type: "open", data: { entry: e.id } }];
-    if (e?.state === "closed") return [{ type: "open", data: { entry: e.id, on: false } }];
     if (e?.state === "resolved" && e.outcome) return [{ type: "resolve", data: { entry: e.id, outcome: e.outcome } }];
     return null;
   },

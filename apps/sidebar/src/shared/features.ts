@@ -48,7 +48,7 @@ export const AREAS = {
     "thread.rename": ":rename",
     "thread.names": ":names, which threads' first lines are their names",
     "thread.notes": ":notes (or the notes' ⤢): the thread's notes in a window of their own",
-    "thread.open": "+: a thread kept out of planning, or back in (:open: open, a finished one too)",
+    "thread.open": ":open: a finished thread open again",
     "thread.finish": ":finish",
     "thread.let-go": ":letgo :drop",
     "thread.delete": ":delete",

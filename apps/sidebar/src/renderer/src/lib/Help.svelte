@@ -58,7 +58,7 @@
         [[":today"], "something onto the day's plan in one go (Breakfast 30m)"],
         [[":due"], "when it's due (fri, oct 20 5d), and so when it starts to ask; none: not due"],
         [["L", ":lead"], "how long before it's due you'd start (5d), whosever the date"],
-        [["+", ":open"], "a thread for planning, or kept out of it (C won't suggest it)"],
+        [[":open"], "a finished thread, open again"],
         [["l", "↵"], "on “N quiet threads” (By area): open it like a fold"],
       ],
     ],

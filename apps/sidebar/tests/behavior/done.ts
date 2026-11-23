@@ -1,9 +1,9 @@
-// More of the script, after planning.ts: kept out of planning (+), crossing off in a thread, and a
-// thread's notes.
+// More of the script, after planning.ts: + (once "for planning", now nothing), crossing off in a
+// thread, and a thread's notes.
 import { cmd, js, k, S, t } from "./script.ts";
 
-S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("brand new"), k("Enter"), k("+"));
-S("+ again: for planning again", k("+"));
+S("Into Brand new", k("Space"), t("brand new"), k("Enter"));
+S('+: nothing (no "for planning" any more)', k("+"));
 S("q: Today", k("q"));
 S(
   "Into Groceries, zM (its threads, open by default, folded), G, x: the newest crossed off, under “1 closed” at the top",

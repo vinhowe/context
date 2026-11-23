@@ -330,11 +330,8 @@ What follows is how it works when it's on.
   "widen but don't change the footprint … it stays on top temporarily"); the task bubbles are put
   away while it's wide, since it covers their row. `gl` again puts back the panes you had before
   (collapsed glance, usually), each as you left it.
-- **Not everything is a pursuit.** Writing in a thread doesn't make it something to plan: the
-  user writes in threads they don't pursue (a running note on X, a list). Threads are for planning
-  unless you say; `+` keeps one out (`open {entry, on: false}`: a thread, not open, no outcome
-  said); `+` again, or :open, puts it back. Shown as "not
-  for planning", with a dashed circle (`openkeys.ts`, `ThreadTitle.svelte`).
+- **No "for planning" flag** (removed 2026-11-23, the user: "gut and retroactively clear out").
+  A thread is open or finished; `open {entry, on: false}` in earlier logs reads as open.
 - **Nothing is buried:** in a view of sections (the threads view, the pins view, the log), a summary
   line under the title names each section and how much is in it (a click goes there). Each heading
   is a line j/k stop on (`headings.ts`); `}` and `{` go from heading to heading; on a heading `h`,

@@ -57,7 +57,7 @@ export interface Entry {
   /** Entries filed into this one (non-empty ⇒ it's a thread). */
   members: Set<Id>;
   /** A plain entry; a thread you're pursuing; one you're not (no outcome said); one finished. */
-  state: "none" | "open" | "closed" | "resolved";
+  state: "none" | "open" | "resolved";
   outcome?: Outcome;
   focusedAt?: string;
   /** Latest thing that happened in or to it (edit, filing into it, focus). */

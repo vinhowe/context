@@ -58,7 +58,9 @@ export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => voi
   open: (m, { at, data }) => {
     const e = m.entries.get(data.entry);
     if (!e) return;
-    e.state = data.on === false ? "closed" : "open";
+    // (on: false, from earlier logs, kept a thread "out of planning": that distinction is gone, the
+    // user 2026-11-23, so it reads as open too.)
+    e.state = "open";
     e.outcome = undefined;
     e.activeAt = at;
   },

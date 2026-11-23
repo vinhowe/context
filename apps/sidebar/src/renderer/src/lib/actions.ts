@@ -7,8 +7,8 @@ import { perform } from "./history";
 import { pinOnSend } from "./pinning";
 import { namedEntry } from "$shared/titles";
 
-/** A new thread, so named (docs/outliner.md), open: for planning, unless you say otherwise (+,
- *  openkeys.ts). `parent`: filed inside that thread. (Going there is a visit of its own.) */
+/** A new thread, so named (docs/outliner.md), open. `parent`: filed inside that thread. (Going
+ *  there is a visit of its own.) */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = namedEntry(id, name);
@@ -111,9 +111,9 @@ export function deleteEntry(entry: Id, label: string): Promise<string[]> {
   return perform(label, [{ type: "delete", data: { entry } }]);
 }
 
-/** A thread for planning (`on`), or kept out of it, with no outcome said. Undoable. */
-export function setOpen(entry: Id, on: boolean): Promise<string[]> {
-  return perform(on ? "open" : "not open", [{ type: "open", data: { entry, ...(on ? {} : { on: false }) } }]);
+/** Open (a finished thread taken up again). Undoable. */
+export function reopen(entry: Id): Promise<string[]> {
+  return perform("open", [{ type: "open", data: { entry } }]);
 }
 
 export function resolve(entry: Id, outcome: Outcome): Promise<string[]> {

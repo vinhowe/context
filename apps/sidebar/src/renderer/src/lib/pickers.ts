@@ -33,8 +33,6 @@ export interface Picker {
   detail?: Map<Id, string>;
   /** ⌥↵ on a row: something else to do with it (C's: set the start of something due). */
   alt?: { hint: string; run: (id: Id) => Promise<void> };
-  /** ⌘⌫ on a row: leave it out from now on (C's: keep a thread out of planning). */
-  drop?: { hint: string; run: (id: Id) => Promise<void> };
   choose: (id: Id) => Promise<void> | void;
   create: (name: string) => Promise<void>;
 }
@@ -151,7 +149,7 @@ function basePicker(sw: Switch): Picker {
   }
 }
 
-const created = (name: string): void => flash(`Created “${name}”: [[+]] keeps it out of planning`);
+const created = (name: string): void => flash(`Created “${name}”`);
 const newThreadLabel = (name: string): string => `New thread “${name}”`;
 
 function goPicker(): Picker {

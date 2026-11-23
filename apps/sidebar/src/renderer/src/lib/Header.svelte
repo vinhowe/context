@@ -18,9 +18,6 @@
   import SectionChips from "./SectionChips.svelte";
   import Timer from "@lucide/svelte/icons/timer";
   import TimerOff from "@lucide/svelte/icons/timer-off";
-  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import CircleDot from "@lucide/svelte/icons/circle-dot";
-  import { planningOf, toggleOpen } from "./openkeys";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
@@ -34,13 +31,6 @@
   const here = $derived(hasKeys(pane));
 
   const threadCount = $derived(view.topThreads.length);
-  /** The thread on screen: for planning or kept out (read again at each change to the log). */
-  const planning = $derived.by(() => {
-    track(store.rev);
-    // (A day's, week's or month's thread isn't something to plan.)
-    const c = view.current;
-    return c && !store.model.buffers.has(c.id) ? planningOf(c) : undefined;
-  });
   /** Its name: one said, a period's (quiet), or none (its text says what it is). */
   const name = $derived.by(() => {
     track(store.rev);
@@ -80,17 +70,6 @@
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
           >{view.head.outcome === "done" ? "finished" : "let go"}</span
-        >
-      {/if}
-      {#if planning}
-        {@const out = planning === "out"}
-        <button
-          class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-[0.625rem] whitespace-nowrap {out
-            ? 'bg-muted text-muted-foreground hover:text-foreground'
-            : 'bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:bg-sky-500/20 dark:text-sky-300'}"
-          title={out ? "Kept out of planning: + puts it back" : "Can be suggested for planning: + keeps it out"}
-          onclick={() => void toggleOpen()}
-          >{#if out}<CircleDashed class="size-3" />not for planning{:else}<CircleDot class="size-3" />for planning{/if}</button
         >
       {/if}
       {#if view.secret}
