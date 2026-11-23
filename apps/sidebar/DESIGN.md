@@ -276,8 +276,11 @@ What follows is how it works when it's on.
 - **Collapsed glance is the top** (`lib/glance.ts`; the user, 2026-11-18: "a typical vim-foldable
   situ with summaries when collapsed … so we can easily show week and day"): the month's thread,
   the week's, the day's and the next two days', each a section of the outline that folds (`h` `l`
-  `za`, a click), its heading the thread's name (the days by their nearness: "Today, Wed Nov 18")
-  and how many lines are in it, a number in a small box. Arriving (`q`) opens the week
+  `za`, a click). It's a view, drawn as an outline (docs/outliner.md): no title of its own; each
+  heading is a row like any other (`GlanceHeading.svelte`), its bullet ringed when it's folded with
+  something in it, the thread's name (the days by their nearness: "Today, Wed Nov 18") in the
+  interface's font, fixed (not an entry: it can't be edited or moved), and its lines a level in
+  under it, real entries. Arriving (`q`) opens the week
   and the day and folds the rest (`sections.svelte.ts`, not kept: the user chose "week and
   today"). A row is its entry as filed in its section's thread, so the keys on it act there (`x`
   done that day, `dd` off it, `J` `K`, `ww` `wm` `wd`); writing (`o`, `b`) goes into the thread
@@ -640,6 +643,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Every row has a bullet,** in one column, so text lines up whether or not a row holds
   anything (as outliners do); a folded thread with something in it has its dot ringed, and a
   click on a thread's dot opens or folds it. A child's bullet sits under its parent's text.
+- **A thread's row is drawn as any row:** its text (capped as a long entry is; its more lines are
+  inside it, `↵`), no name apart, no count or age; the name is for chips, pickers and the header.
 - **Long entries** are capped with a fade and expand in place.
 - **Fonts, bundled (offline):** what the user wrote (entries, a thread's text, names and titles
   wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For

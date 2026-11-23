@@ -16,7 +16,6 @@
   import { onResize } from "./resize";
   import type { Detail } from "./plantext";
   import { answerDay, doneOn } from "$shared/daythreads";
-  import { ago } from "./time";
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
@@ -35,7 +34,6 @@
   import WritingMark from "./WritingMark.svelte";
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
-  import ThreadTitle from "./ThreadTitle.svelte";
   import Bullet from "./Bullet.svelte";
   import { INDENT } from "./indent";
   import Keys from "./Keys.svelte";
@@ -137,9 +135,6 @@
   const meta = $derived.by(() => {
     track(rev);
     return {
-      title: titleOf(entry),
-      count: entry.members.size,
-      activeAt: entry.activeAt,
       resolved: entry.state === "resolved" || entry.crossed === true || doneHere(),
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
@@ -160,7 +155,9 @@
       meta.edited ||
       !!pinned ||
       !!pinThread ||
-      ui.writing.includes(entry.id),
+      ui.writing.includes(entry.id) ||
+      mirror.length > 0 ||
+      inAreas.length > 0,
   );
   /** At the right: a pin's term. */
   const side = $derived(term ? [term] : []);
@@ -169,6 +166,9 @@
   // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off, now
   // (so following the tail scrolls past what it adds) and whenever its size changes. Text this
   // short can't reach the cap, so it isn't measured until it's laid out anyway.
+  /** Shown in full (l on a long entry). A thread's `expanded` is its fold, so its text stays capped:
+   *  its more lines are inside it (↵). */
+  const whole = $derived(expanded && !threadRow);
   const mayOverflow = (text: string): boolean =>
     text.length > 160 || text.split("\n").length > 4 || text.includes("![");
   let proseEl = $state<HTMLDivElement>();
@@ -176,14 +176,14 @@
   let long = $state(false);
   let hiddenLines = $state(0);
   $effect(() => {
-    track(html, expanded);
+    track(html, whole);
     const el = proseEl;
     if (!el) return;
     const measure = () => {
       const lh = parseFloat(getComputedStyle(el).lineHeight) || 19.5;
       const cap = 240; // max-h-60
       long = el.scrollHeight > cap + 1;
-      overflowing = !expanded && el.scrollHeight > el.clientHeight + 1;
+      overflowing = !whole && el.scrollHeight > el.clientHeight + 1;
       hiddenLines = Math.max(1, Math.round((el.scrollHeight - cap) / lh));
     };
     if (mayOverflow(entry.text)) measure(); // (short ones can't: the observer still checks)
@@ -198,27 +198,28 @@
     <div
       bind:this={proseEl}
       use:linkIcons={html}
-      class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
+      class="prose-entry {threadRow ? titleTone : ''} {!whole ? 'max-h-60 overflow-hidden' : ''} {!whole && overflowing
         ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
         : ''}"
     >
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
       {@html html}
     </div>
-    {#if overflowing || (expanded && long)}
+    {#if overflowing || (whole && long)}
       <button
         class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
         use:tally={"fold.toggle"}
         onclick={(e) => {
           e.stopPropagation();
-          ontoggle();
+          if (threadRow) onjump(entry.id);
+          else ontoggle();
         }}
       >
-        {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
+        {#if whole}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
           1
             ? ""
             : "s"}{/if}
-        <Keys keys={expanded ? "h" : "l"} class="h-3.5" />
+        <Keys keys={threadRow ? "↵" : whole ? "h" : "l"} class="h-3.5" />
       </button>
     {/if}
   {/if}
@@ -229,6 +230,7 @@
   data-entry={entry.id}
   class="group relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {tint} {original ? pinBorder(stance) : ''}"
   {onclick}
+  ondblclick={threadRow ? () => onjump(entry.id) : undefined}
 >
   {#if selected}
     <div
@@ -238,18 +240,7 @@
   <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{depth * INDENT}px">
     <Bullet folded={threadRow && !expanded && entry.members.size > 0} ontoggle={threadRow ? ontoggle : undefined} />
     <div class="min-w-0 flex-1">
-      {#if threadRow && !editor}
-        <div class="relative flex min-w-0 items-baseline gap-1">
-          <ThreadTitle {entry} title={meta.title} tone={titleTone} {onjump} />
-          {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
-          {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
-          <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-            ><Details list={side} strong={false} /><span class="rounded-sm bg-muted px-1" title="entries"
-              >{meta.count}</span
-            ><span title="last activity">{ago(meta.activeAt)}</span></span
-          >
-        </div>
-      {:else if editor}
+      {#if editor}
         {@render editor()}
       {:else}
         {@render prose()}
@@ -262,6 +253,8 @@
       <Pictures attachments={meta.attachments} />
       {#if hasNotes}
         <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+          {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
+          {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
           {#if pinThread && "none" in pinThread}
             <span class="rounded-sm bg-muted px-1" title={pinThread.title}>{pinThread.none}</span>
           {:else if pinThread}
@@ -298,7 +291,7 @@
       {/if}
     </div>
   </div>
-  {#if side.length && !threadRow}
+  {#if side.length}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
       ><Details list={side} strong={false} /></span
     >

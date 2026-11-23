@@ -1,0 +1,44 @@
+<script lang="ts">
+  // A glance section's heading (glance.ts), drawn as an outline row: a view's fixed part, not an
+  // entry, so it can't be edited or moved, but it's a row like any other: its bullet (ringed when
+  // folded with something in it), its thread's name, and its entries under it, a level in. za, h
+  // and l on it (or a click) fold it or open it again; ↵ goes into its thread.
+  import type { Said } from "./glance";
+  import type { Section } from "./outline";
+  import { toggleSection } from "./sectionkeys";
+  import { tally } from "./tally";
+  import Bullet from "./Bullet.svelte";
+  import LineMark from "./LineMark.svelte";
+
+  const {
+    heading,
+    folded,
+    said,
+    selected,
+    focused,
+    onselect,
+  }: {
+    heading: Section;
+    folded: boolean;
+    said: Said;
+    selected: boolean;
+    focused: boolean;
+    onselect: () => void;
+  } = $props();
+</script>
+
+<LineMark {selected} {focused} entry="heading">
+  <button
+    type="button"
+    class="flex w-full gap-1 py-0.5 text-left font-medium text-foreground"
+    title="{folded ? 'Folded: open it (l or za)' : 'Fold it (h or za)'}, ↵ to go in"
+    use:tally={"fold.section"}
+    onclick={() => {
+      onselect();
+      toggleSection(heading);
+    }}
+  >
+    <Bullet folded={folded && said.count > 0} />
+    <span class="min-w-0 flex-1 break-words">{said.name}</span>
+  </button>
+</LineMark>

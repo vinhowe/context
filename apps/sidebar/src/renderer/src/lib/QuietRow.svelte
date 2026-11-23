@@ -4,8 +4,7 @@
   // so keys about entries pass it by.
   import { QUIET_DAYS } from "./recency";
   import { tally } from "./tally";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Bullet from "./Bullet.svelte";
 
   const {
     count,
@@ -52,9 +51,7 @@
       ontoggle();
     }}
   >
-    <span class="flex w-3 shrink-0 justify-center"
-      >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</span
-    >
+    <Bullet folded={!expanded} />
     {count}
     {words ?? (count === 1 ? "quiet thread" : "quiet threads")}
   </button>

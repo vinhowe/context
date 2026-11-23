@@ -8,7 +8,7 @@ import { bufferName, bufferOf, queueOf, type Span } from "$shared/buffers";
 import { linesOn } from "$shared/daythreads";
 import type { Entry, Model } from "$shared/model";
 import { addDays } from "$shared/plan";
-import type { DaySection, TopSection } from "./outline";
+import type { DaySection, Section, TopSection } from "./outline";
 import { dayTitle } from "./plantext";
 
 interface Part {
@@ -28,6 +28,9 @@ const PARTS: readonly Part[] = [
 
 /** Glance's sections, in order. */
 export const GLANCE: readonly DaySection[] = PARTS.map((p) => p.section);
+
+/** One of glance's sections: its rows sit a level in, under its heading (GlanceHeading.svelte). */
+export const isGlance = (s: Section | null): boolean => GLANCE.some((g) => g === s);
 
 /** Closed until opened, each time you arrive (the user: "week and today" open). */
 export const FOLDED_ON_ARRIVAL: readonly DaySection[] = ["month", "next", "after"];

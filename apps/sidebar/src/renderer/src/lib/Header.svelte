@@ -24,7 +24,7 @@
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
 
   const pane = thisPane();
-  const { view, outline } = pane;
+  const { view } = pane;
   /** Several panes: what's the same in each (focus tracking) isn't said in each,
    *  and a pane without the keyboard has its name dimmed. */
   const many = $derived(panes.list.length > 1);
@@ -94,9 +94,6 @@
             : 'text-muted-foreground'}">{view.chip.text}</span
         >
       {/if}
-      <span class="mt-0.5 rounded-sm bg-muted px-1 text-[0.625rem] tabular-nums text-muted-foreground" title="entries"
-        >{outline.topCount}</span
-      >
     {:else if view.pins}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Pins</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{pinCount(view.pinGroups)}</span>
@@ -110,8 +107,9 @@
     {:else if view.over === "log"}
       <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Log</h1>
       <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{dayTitle(view.date, view.today)}</span>
-    {:else}
-      <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
+    {:else if !view.atGlance}
+      <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.
+           Glance, a view, has no title: its headings are its rows.) -->
       <h1
         class="min-w-0 flex-1 font-semibold break-words {many && !here ? 'text-muted-foreground' : 'text-foreground'}"
       >

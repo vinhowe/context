@@ -27,6 +27,8 @@
   import TaskFold from "./TaskFold.svelte";
   import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
+  import GlanceHeading from "./GlanceHeading.svelte";
+  import { isGlance } from "./glance";
   import RootMarkLine from "./RootMarkLine.svelte";
   import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
@@ -39,6 +41,8 @@
   const sized = inview.sized;
   /** This pane has the keyboard: its selection shows as the one keys act on, and it edits. */
   const here = $derived(hasKeys(pane));
+  /** How far in a row sits: at glance, a level under its section's heading. */
+  const depthOf = (row: Row): number => row.depth + (view.atGlance && isGlance(row.section) ? 1 : 0);
 
   // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
   // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
@@ -141,12 +145,25 @@
   {/each}
   {#if isRow(line)}
     {@render entryRow(line, i)}
+  {:else if "heading" in line && line.said}
+    <div data-row={line.key}>
+      <GlanceHeading
+        heading={line.heading}
+        folded={line.folded !== undefined}
+        said={line.said}
+        selected={line.key === outline.selLine?.key}
+        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        onselect={() => {
+          outline.selectedKey = line.key;
+          focusRoot();
+        }}
+      />
+    </div>
   {:else if "heading" in line}
     <div data-row={line.key}>
       <SectionHeading
         heading={line.heading}
         folded={line.folded}
-        said={line.said}
         selected={line.key === outline.selLine?.key}
         focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
         top={i === 0}
@@ -208,7 +225,7 @@
       entry={row.entry}
       rev={store.rev}
       context={row.context}
-      depth={row.depth}
+      depth={depthOf(row)}
       threadRow={row.thread}
       expanded={row.expanded}
       term={termOfRow(row)}
@@ -230,7 +247,7 @@
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
-        <div class="flex items-center gap-1" style:padding-left="{(row.depth + 1) * INDENT}px">
+        <div class="flex items-center gap-1" style:padding-left="{(depthOf(row) + 1) * INDENT}px">
           {#if row.section === "areas"}<span class="mr-1.5 italic">No threads in it</span><Keys keys="↵" />go in
           {:else}<span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write{/if}
         </div>
