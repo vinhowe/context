@@ -48,6 +48,8 @@ export interface Entry {
   createdAt: string;
   createdBy: string;
   versions: number;
+  /** Its short name, if it has one (`title`; docs/outliner.md): otherwise its first line. */
+  title?: string;
   /** Threads this entry is filed into. */
   filings: Map<Id, Filing>;
   /** Entries filed into this one (non-empty ⇒ it's a thread). */

@@ -46,6 +46,7 @@ export const AREAS = {
     "range.start": "V: a run of entries for S",
     "thread.in": "F, :in",
     "thread.rename": ":rename",
+    "thread.names": ":names, which threads' first lines are their names",
     "thread.notes": ":notes (or the notes' ⤢): the thread's notes in a window of their own",
     "thread.open": "+: a thread kept out of planning, or back in (:open: open, a finished one too)",
     "thread.finish": ":finish",

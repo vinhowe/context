@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { picturesName, withBody } from "./titles";
+import { bodyOf, picturesName, renaming, titleOf, withBody } from "./titles";
 
 const photo = { ext: "jpg" };
 const sketch = { ext: "png" };
@@ -33,5 +33,32 @@ describe("a thread's notes, edited apart from its name", () => {
   });
   it("with no notes, just the name", () => {
     expect(withBody(e("Groceries\n\nold"), "  ")).toBe("Groceries");
+  });
+});
+
+describe("a name apart from the text (title, docs/outliner.md)", () => {
+  const e = (text: string, title?: string) =>
+    ({ id: "E", text, attachments: [], ...(title ? { title } : {}) }) as unknown as Parameters<typeof withBody>[0];
+  it("a name that is the first line: the line stays out of the body", () => {
+    expect(titleOf(e("Gym\n\nlegs on friday", "Gym"))).toBe("Gym");
+    expect(bodyOf(e("Gym\n\nlegs on friday", "Gym"))).toBe("legs on friday");
+  });
+  it("a name that isn't: the whole text is the body, and editing it keeps no line back", () => {
+    const named = e("Maybe the drift is the cost of switching\nmore on this", "Drift");
+    expect(titleOf(named)).toBe("Drift");
+    expect(bodyOf(named)).toBe("Maybe the drift is the cost of switching\nmore on this");
+    expect(withBody(named, "rewritten")).toBe("rewritten");
+  });
+  it("renaming: the first line too where it's the name, so the phone follows", () => {
+    expect(renaming(e("Gym\n\nlegs", "Gym"), "Fitness")).toEqual([
+      { type: "title", data: { entry: "E", title: "Fitness" } },
+      { type: "edit", data: { entry: "E", text: "Fitness\n\nlegs" } },
+    ]);
+    expect(renaming(e("Gym"), "Fitness")).toHaveLength(2);
+    expect(renaming(e("Blog\n\nnotes"), "Blog outline")).toHaveLength(2);
+    expect(renaming(e("a thought\nthat goes on", "Thought"), "Idea")).toEqual([
+      { type: "title", data: { entry: "E", title: "Idea" } },
+    ]);
+    expect(renaming(e("Gym"), "Gym")).toHaveLength(1);
   });
 });

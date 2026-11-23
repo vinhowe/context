@@ -7,6 +7,7 @@
   import { ui } from "./ui.svelte";
   import { view } from "./view.svelte";
   import Help from "./Help.svelte";
+  import NamesPicker from "./NamesPicker.svelte";
   import Switcher from "./Switcher.svelte";
 
   const picker = $derived.by(() => {
@@ -28,6 +29,10 @@
       tags={view.dayTags}
       onclose={cancelFinder}
     />
+  </div>
+{:else if ui.overlay?.kind === "names"}
+  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col">
+    <NamesPicker />
   </div>
 {:else if ui.overlay?.kind === "help"}
   <div class="absolute inset-x-1.5 top-9 bottom-7 z-10">

@@ -20,7 +20,14 @@
   import CloudOff from "@lucide/svelte/icons/cloud-off";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 
-  const OVERLAY_MODE = { command: "CMD", filter: "FILTER", switcher: "FIND", cycle: "SWITCH", help: "HELP" } as const;
+  const OVERLAY_MODE = {
+    command: "CMD",
+    filter: "FILTER",
+    switcher: "FIND",
+    cycle: "SWITCH",
+    help: "HELP",
+    names: "NAMES",
+  } as const;
 
   function modeOf(): string {
     if (ui.overlay) return OVERLAY_MODE[ui.overlay.kind];

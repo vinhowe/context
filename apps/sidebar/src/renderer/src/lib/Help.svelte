@@ -36,6 +36,7 @@
         [["t"], "record: I'm in this thread now"],
         [[":e name"], "go to or create"],
         [[":rename"], "rename"],
+        [[":names"], "which threads' first lines are names"],
         [["x"], "in a thread, on an entry: cross it off (under “N closed” at the top); again: not"],
         [[":finish", ":letgo"], "finish for good / let go"],
       ],

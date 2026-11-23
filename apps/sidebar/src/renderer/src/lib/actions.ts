@@ -59,6 +59,11 @@ export function editText(entry: Id, text: string): Promise<string[]> {
   return perform("edit", [{ type: "edit", data: { entry, text } }]);
 }
 
+/** :rename: its name (and its first line, where that's its name: titles.ts renaming). */
+export function rename(drafts: Draft[]): Promise<string[]> {
+  return perform("rename", drafts);
+}
+
 export function fileInto(entry: Id, thread: Id): Promise<string[]> {
   return perform("file", [{ type: "file", data: { entry, thread } }]);
 }

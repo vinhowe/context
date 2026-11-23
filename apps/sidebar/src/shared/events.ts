@@ -24,6 +24,8 @@ export interface Attachment {
 export interface EventData {
   create: { entry: Id; text: string; attachments?: Attachment[] };
   edit: { entry: Id; text: string };
+  /** A short name for it, apart from its text (docs/outliner.md); null: none, its first line. */
+  title: { entry: Id; title: string | null };
   /** (`stance`: from earlier logs only; it's the entry's, feel.ts. New ones say feel.) */
   /** `day`: what it's about is that day (words about a habit's day, written the next morning, say). */
   file: { entry: Id; thread: Id; stance?: Stance; day?: string };

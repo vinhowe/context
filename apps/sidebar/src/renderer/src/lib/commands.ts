@@ -1,6 +1,7 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
-import { titleOf, withTitle, type Entry, type Id } from "$shared/model";
+import { titleOf, type Entry, type Id } from "$shared/model";
+import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
 import { commandWord } from "$shared/usage";
@@ -103,7 +104,7 @@ async function deleteThread(thread: Entry): Promise<void> {
 }
 
 async function rename(thread: Entry, arg: string): Promise<void> {
-  if (arg) await act.editText(thread.id, withTitle(thread, arg));
+  if (arg) await act.rename(renaming(thread, arg));
 }
 
 /** :private: the thread on screen private, or (if it is) not any more. */
@@ -148,6 +149,13 @@ const COMMANDS: Command[] = [
   { f: "threads.view", names: ["threads", "unfiled"], run: () => void (view.over = "threads") },
   { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
+  {
+    f: "thread.names",
+    names: ["names"],
+    run: () => {
+      ui.overlay = { kind: "names" };
+    },
+  },
   { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
   { f: "thread.open", names: ["open"], run: () => openCommand() },
   {

@@ -238,15 +238,19 @@ function reclaimEditor(e: KeyboardEvent): boolean {
 /** Not the outline's key: typed into a field, or meant for an open editor. */
 const notOutlines = (e: KeyboardEvent): boolean => typing(e.target) || reclaimEditor(e);
 
+/** Esc, ? or q: help closed. */
+function helpKey(e: KeyboardEvent): void {
+  if (e.key !== "Escape" && e.key !== "?" && e.key !== "q") return;
+  e.preventDefault();
+  closeOverlay();
+}
+
 export function onKeydown(e: KeyboardEvent): void {
   if (notOutlines(e)) return;
   const kind = ui.overlay?.kind;
-  if (kind === "help") {
-    if (e.key === "Escape" || e.key === "?" || e.key === "q") {
-      e.preventDefault();
-      closeOverlay();
-    }
-  } else if (kind !== "cycle") {
+  if (kind === "names") return; // (NamesPicker.svelte takes its own keys.)
+  if (kind === "help") helpKey(e);
+  else if (kind !== "cycle") {
     // (While ⌥Tab cycles, main drives the overlay.)
     const tok = keyToken(e);
     if (!tok) return;
