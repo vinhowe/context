@@ -5,7 +5,6 @@ import {
   arrivalKey,
   buildLayout,
   buildRows,
-  closedUnder,
   filingRows,
   isRow,
   nearestShown,
@@ -15,6 +14,7 @@ import {
   type TopSection,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
+import { closedUnder } from "./openfolds";
 
 /** Entries written at the given times. */
 function modelAt(written: [string, string][]): Model {
@@ -278,5 +278,36 @@ describe("Folds", () => {
     const [top, ...inside] = rows.filter(isRow);
     expect(top?.earlier).toBeUndefined();
     expect(inside.map((r) => r.entry.id)).toEqual(ids);
+  });
+});
+
+describe("the thread on screen, as an outliner", () => {
+  const m = modelAt([
+    ["t", at(9, 0)],
+    ["s", at(9, 1)],
+    ["x", at(9, 2)],
+  ]);
+  const filings: [string, string][] = [
+    ["s", "t"],
+    ["x", "s"],
+  ];
+  filings.forEach(([entry, thread], i) =>
+    m.apply({
+      id: `O${String(i)}`,
+      v: 1,
+      at: at(9, 5),
+      actor: "you",
+      device: "test",
+      type: "file",
+      data: { entry, thread },
+    }),
+  );
+  const keys = (open: Parameters<typeof buildRows>[3]): string[] =>
+    buildRows(m, m.get("t"), [], open).map((r) => r.key);
+  it("opens its threads by default, their children inline", () => {
+    expect(keys([])).toEqual(["t/s", "t/s/x"]);
+  });
+  it("keeps one folded once you've folded it", () => {
+    expect(keys({ expanded: [], shut: ["t/s"] })).toEqual(["t/s"]);
   });
 });

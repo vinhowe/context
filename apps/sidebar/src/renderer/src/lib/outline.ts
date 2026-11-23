@@ -120,6 +120,10 @@ export type Seen = Pick<Model, "members"> & {
 const entriesOf = (model: Seen, thread: Id): readonly Entry[] =>
   model.inOrder ? model.inOrder(thread, model.members(thread)) : model.members(thread);
 
+/** The folds open (and in the thread on screen, those its threads open by default are shut in:
+ *  folding.ts). */
+type Open = string[] | { expanded: string[]; shut: string[] };
+
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
 class Rows {
@@ -129,12 +133,17 @@ class Rows {
   areas: Areas | undefined;
   /** Recent: the threads shown under each thread, rather than at the top. */
   under: ReadonlyMap<Id, readonly Entry[]> | undefined;
+  /** The thread on screen's rows: its threads open unless `shut` (folding.ts). */
+  byDefault = false;
   private readonly model: Seen;
   private readonly open: Set<string>;
+  private readonly shut: Set<string>;
 
-  constructor(model: Seen, expanded: string[]) {
+  constructor(model: Seen, open: Open) {
+    const { expanded, shut } = Array.isArray(open) ? { expanded: open, shut: [] } : open;
     this.model = model;
     this.open = new Set(expanded);
+    this.shut = new Set(shut);
   }
 
   private get byArea(): Areas | undefined {
@@ -150,8 +159,7 @@ class Rows {
     for (const e of this.inSight(entries)) {
       const thread = this.folds(e);
       const key = `${path}/${e.id}`;
-      // Containment can loop; never open a thread inside itself.
-      const expanded = this.open.has(key) && !(thread && path.split("/").includes(e.id));
+      const expanded = this.opens(key, thread, path);
       const row: Row = {
         key,
         entry: e,
@@ -167,6 +175,12 @@ class Rows {
       this.add(nested, depth + 1, e.id, key);
       if (thread && expanded) this.inside(row, nested);
     }
+  }
+
+  /** Is the fold at `key` open? Containment can loop: never a thread inside itself. */
+  private opens(key: string, thread: boolean, path: string): boolean {
+    const open = this.byDefault && thread ? !this.shut.has(key) : this.open.has(key);
+    return open && !(thread && path.split("/").includes(key.slice(key.lastIndexOf("/") + 1)));
   }
 
   /** Less what's out of sight (private, seen from outside). */
@@ -210,18 +224,20 @@ class Rows {
 
 /** The thread's entries (`current`), then each of the `top` sections' entries (a thread's: Linked
  *  from; at Today or in the pins view, theirs), with the `expanded` folds opened. */
-export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
-  const rows = new Rows(model, expanded);
+export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], open: Open): Line[] {
+  const rows = new Rows(model, open);
   if (current) {
     const all = entriesOf(model, current.id);
     const closed = (e: Entry): boolean => model.closed?.(current.id, e) ?? e.crossed === true;
     rows.closed(all.filter(closed), current.id);
+    rows.byDefault = true;
     rows.add(
       all.filter((e) => !closed(e)),
       0,
       current.id,
       current.id,
     );
+    rows.byDefault = false;
   }
   for (const s of top) {
     rows.section = s.section;
@@ -339,21 +355,4 @@ export function rootTimeBreak(rows: Line[], i: number): boolean {
   if (!isRow(r) || r.depth !== 0 || r.section !== "unfiled") return false;
   const prev = topAbove(rows, i);
   return !isRow(prev) || rootDayBreak(rows, i) || gapBefore(Date.parse(prev.entry.createdAt), r.entry.createdAt);
-}
-
-/** zM: the open folds left once everything open under `rows`' top-level rows is closed. (A
- *  top-level row's key is its first two parts: `/entry` at Today, `thread/entry` in a thread or
- *  the pins view.) */
-export function closedUnder(rows: Line[], expanded: string[]): string[] {
-  const tops = new Set(rows.filter((r) => r.depth === 0).map((r) => r.key));
-  return expanded.filter((k) => !tops.has(k.split("/").slice(0, 2).join("/")));
-}
-
-/** Open folds plus more keys, each once. */
-export const withKeys = (expanded: string[], keys: string[]): string[] => [...new Set([...expanded, ...keys])];
-
-/** An open fold with nothing in it (rows only exist for entries, so say so explicitly). */
-export function openAndEmpty(rows: Line[], i: number): boolean {
-  const r = rows[i];
-  return isRow(r) && r.thread && r.expanded && rows[i + 1]?.depth !== r.depth + 1;
 }

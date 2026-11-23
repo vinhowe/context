@@ -7,9 +7,11 @@
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isPinSection, isRow, openAndEmpty, type Line, type Mark, type Row } from "./outline";
+  import { arrivalKey, isPinSection, isRow, type Line, type Mark, type Row } from "./outline";
+  import { openAndEmpty } from "./openfolds";
   import { termOf } from "./pinview";
-  import { keepShown, setOpen } from "./selection.svelte";
+  import { keepShown } from "./selection.svelte";
+  import { setOpen } from "./folding";
   import { hasKeys, thisPane } from "./panes.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";

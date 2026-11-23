@@ -13,19 +13,17 @@ import {
   arrivalKey,
   buildLayout,
   buildRows,
-  closedUnder,
   filingRows,
   isRow,
   nearestShown,
   rootDayBreak,
   rootTimeBreak,
-  withKeys,
   type Line,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
-import { flash, focusRoot } from "./ui.svelte";
+import { focusRoot } from "./ui.svelte";
 import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
 import { setOf } from "./readonly";
@@ -37,6 +35,8 @@ class Outline {
 
   /** Open folds (and long entries shown in full), by row key. */
   expanded = $state<string[]>([]);
+  /** In the thread on screen, the folds you closed: its threads open by default (folding.ts). */
+  shut = $state<string[]>([]);
   selectedKey = $state<string | null>(null);
   /** The log's scroll box (half-page moves are measured against it). */
   log = $state<HTMLElement>();
@@ -54,7 +54,8 @@ class Outline {
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
-    const built = buildRows(this.view.seen, this.view.current, this.folding.sections, this.expanded);
+    const open = { expanded: this.expanded, shut: this.shut };
+    const built = buildRows(this.view.seen, this.view.current, this.folding.sections, open);
     const headed = (rows: Line[]): Line[] =>
       withHeadings(rows, {
         folded: this.folding.counts,
@@ -244,68 +245,4 @@ export function toOutline(): void {
   const { rows, selectedKey: key } = outline;
   if (!rows.some((r) => r.key === key)) outline.selectedKey = rows.at(-1)?.key ?? null;
   focusRoot();
-}
-
-// ---- folds ---------------------------------------------------------------------------------
-export function setOpen(key: string, open: boolean): void {
-  const { expanded } = outline;
-  outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
-}
-
-/** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
- *  already open, step into it. */
-export function openFold(): void {
-  const r = outline.selLine;
-  if (!r) return;
-  if (notAFold(r)) return moreOn(r);
-  if (!r.expanded) setOpen(r.key, true);
-  else if (isRow(r) && !r.thread) return;
-  else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
-  else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
-  else flash("Empty thread, [[↵]] to go in and write there");
-}
-
-/** A line that isn't an entry's fold: a task line, a section's heading. */
-const notAFold = (r: Line): boolean => "task" in r || "heading" in r;
-
-/** l on a line that's no thread's fold: a folded section's heading opens (an open one steps in),
- *  (a task's line, nothing). */
-function moreOn(r: Line): void {
-  if ("heading" in r) {
-    if (r.folded !== undefined) folds.set(r.heading, false);
-    else move(1);
-  }
-}
-
-/** h: fold an open thread (or a section, on its heading); otherwise go to what this row sits
- *  under: its thread, or at Today, its section's heading. */
-export function closeFold(): void {
-  const r = outline.selLine;
-  if (!r) return;
-  if ("heading" in r) folds.set(r.heading, true);
-  else if (r.expanded) setOpen(r.key, false);
-  else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
-  else if (!outline.logged && r.section) outline.selectedKey = `section:${r.section}`;
-}
-
-export function toggleFold(): void {
-  const r = outline.selLine;
-  if (!r) return;
-  if ("heading" in r) folds.set(r.heading, r.folded === undefined);
-  else setOpen(r.key, !r.expanded);
-}
-
-/** zR opens every visible fold (repeat to go deeper); zM closes them all. */
-export function openAllVisible(): void {
-  const { expanded, rows } = outline;
-  for (const s of folds.folded) folds.set(s, false); // folded sections too
-  outline.expanded = withKeys(
-    expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r))).map((r) => r.key),
-  );
-}
-
-export function closeAll(): void {
-  const { found, allRows, rows } = outline;
-  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
 }

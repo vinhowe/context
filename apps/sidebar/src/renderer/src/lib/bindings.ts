@@ -10,17 +10,8 @@ import { editRow, enterSelected } from "./edit";
 import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
-import {
-  closeAll,
-  closeFold,
-  halfPage,
-  move,
-  moveTo,
-  openAllVisible,
-  openFold,
-  outline,
-  toggleFold,
-} from "./selection.svelte";
+import { halfPage, move, moveTo, outline } from "./selection.svelte";
+import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./folding";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";

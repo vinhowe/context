@@ -3,7 +3,7 @@
   // in its own words, foregrounded and whole (scrolling on its own when long); its name, if it has
   // one, is the header's. b, or a double-click, edits them in place with the
   // full editor, back where you were in them (notesplace.ts). ⤢ (or :notes) opens them in a window of
-  // their own. Empty, a quiet line says how to start.
+  // their own. Empty, nothing shows (b starts it).
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
@@ -16,7 +16,6 @@
   import { ui } from "./ui.svelte";
   import { hasKeys, thisPane } from "./panes.svelte";
   import Editor from "./Editor.svelte";
-  import Keys from "./Keys.svelte";
   import Maximize2 from "@lucide/svelte/icons/maximize-2";
 
   const pane = thisPane();
@@ -38,7 +37,7 @@
   const editing = $derived(hasKeys(pane) && ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
 </script>
 
-{#if view.current && !view.over}
+{#if view.current && !view.over && (editing || view.body)}
   <section class="group relative shrink-0 px-2 pt-0.5 pb-1.5">
     {#if editing}
       <!-- Where you were in them last (none: never been in them, so writing at their end). -->
@@ -70,10 +69,6 @@
         title="The notes in a window of their own (:notes)"
         onclick={() => view.current && window.sidebar.openWriting(view.current.id)}><Maximize2 class="size-3" /></button
       >
-    {:else}
-      <div class="flex items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        <Keys keys="b" class="h-3.5" />notes
-      </div>
     {/if}
   </section>
 {/if}

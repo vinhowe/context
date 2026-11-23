@@ -6,10 +6,11 @@ S("Into Brand new; +: kept out of planning, the header says so", k("Space"), t("
 S("+ again: for planning again", k("+"));
 S("q: Today", k("q"));
 S(
-  "Into Groceries, G, x: the newest crossed off, under “1 closed” at the top",
+  "Into Groceries, zM (its threads, open by default, folded), G, x: the newest crossed off, under “1 closed” at the top",
   k("Space"),
   t("groceries"),
   k("Enter"),
+  k("z", "M"),
   k("G"),
   k("x"),
 );

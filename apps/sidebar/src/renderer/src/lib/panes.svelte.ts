@@ -110,6 +110,7 @@ export function splitPane(): void {
   p.view.glance = view.glance;
   p.view.over = view.over;
   p.outline.expanded = [...focusedOutline().expanded];
+  p.outline.shut = [...focusedOutline().shut];
   p.outline.selectedKey = focusedOutline().selectedKey;
   panes.list = panes.list.toSpliced(panes.at + 1, 0, p);
   panes.last = panes.at;

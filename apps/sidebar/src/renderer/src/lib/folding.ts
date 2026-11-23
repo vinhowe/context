@@ -1,0 +1,87 @@
+// The fold keys (l h za zR zM, and a click on a fold's arrow): which folds are open. Most open
+// when you open them (outline.expanded); in the thread on screen, its threads are open until you
+// fold them (outline.shut), as an outliner's are (docs/outliner.md).
+import { isRow, type Line } from "./outline";
+import { closedUnder, withKeys } from "./openfolds";
+import { folds } from "./sections.svelte";
+import { move, outline } from "./selection.svelte";
+import { flash } from "./ui.svelte";
+
+/** Opens by default: a thread in the thread on screen, as an outliner's are (the user,
+ *  2026-11-23: "They should by default be expanded"); not under "N closed". */
+function byDefault(r: Line | undefined): boolean {
+  const c = outline.view.current;
+  return !!c && isRow(r) && r.thread && r.key.startsWith(`${c.id}/`) && !r.key.startsWith(`${c.id}/closed`);
+}
+
+export function setOpen(key: string, open: boolean): void {
+  if (byDefault(outline.rows.find((r) => r.key === key))) {
+    outline.shut = open ? outline.shut.filter((k) => k !== key) : withKeys(outline.shut, [key]);
+    return;
+  }
+  const { expanded } = outline;
+  outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
+}
+
+/** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
+ *  already open, step into it. */
+export function openFold(): void {
+  const r = outline.selLine;
+  if (!r) return;
+  if (notAFold(r)) return moreOn(r);
+  if (!r.expanded) setOpen(r.key, true);
+  else if (isRow(r) && !r.thread) return;
+  else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
+  else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
+  else flash("Empty thread, [[↵]] to go in and write there");
+}
+
+/** A line that isn't an entry's fold: a task line, a section's heading. */
+const notAFold = (r: Line): boolean => "task" in r || "heading" in r;
+
+/** l on a line that's no thread's fold: a folded section's heading opens (an open one steps in),
+ *  (a task's line, nothing). */
+function moreOn(r: Line): void {
+  if ("heading" in r) {
+    if (r.folded !== undefined) folds.set(r.heading, false);
+    else move(1);
+  }
+}
+
+/** h: fold an open thread (or a section, on its heading); otherwise go to what this row sits
+ *  under: its thread, or at Today, its section's heading. */
+export function closeFold(): void {
+  const r = outline.selLine;
+  if (!r) return;
+  if ("heading" in r) folds.set(r.heading, true);
+  else if (r.expanded) setOpen(r.key, false);
+  else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
+  else if (!outline.logged && r.section) outline.selectedKey = `section:${r.section}`;
+}
+
+export function toggleFold(): void {
+  const r = outline.selLine;
+  if (!r) return;
+  if ("heading" in r) folds.set(r.heading, r.folded === undefined);
+  else setOpen(r.key, !r.expanded);
+}
+
+/** zR opens every visible fold (repeat to go deeper); zM closes them all. */
+export function openAllVisible(): void {
+  const { expanded, rows } = outline;
+  for (const s of folds.folded) folds.set(s, false); // folded sections too
+  outline.shut = [];
+  outline.expanded = withKeys(
+    expanded,
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r))).map((r) => r.key),
+  );
+}
+
+export function closeAll(): void {
+  const { found, allRows, rows } = outline;
+  outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
+  outline.shut = withKeys(
+    outline.shut,
+    allRows.filter(byDefault).map((r) => r.key),
+  );
+}
