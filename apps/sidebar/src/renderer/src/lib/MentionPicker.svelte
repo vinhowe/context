@@ -47,7 +47,7 @@
           <Plus class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">New thread “{item.name}”</span>
         {:else if item.kind === "thread"}
-          <span class="min-w-0 flex-1 truncate">{titleOf(item.entry)}</span>
+          <span class="min-w-0 flex-1 truncate font-body">{titleOf(item.entry)}</span>
           {#if twins.has(nameKey(titleOf(item.entry)))}<span
               class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
               >{nameContext(store.model, item.entry, Date.now())}</span

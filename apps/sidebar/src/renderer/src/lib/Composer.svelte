@@ -168,11 +168,11 @@
           title="Remove"
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
-          ><span class="truncate">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
+          ><span class="truncate font-body">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
       {:else}
         <span
-          class="max-w-36 truncate rounded-sm px-1 {i === 0
+          class="max-w-36 truncate rounded-sm px-1 font-body {i === 0
             ? 'bg-secondary text-primary'
             : 'bg-muted text-foreground/80'}">{d.title}</span
         >

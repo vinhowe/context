@@ -29,7 +29,7 @@
           onclick={() => {
             used("click.visit", "click");
             switchTo(to);
-          }}><span class="truncate">{titleOf(store.model.get(to))}</span></Badge
+          }}><span class="truncate font-body">{titleOf(store.model.get(to))}</span></Badge
         >
       {:else}
         <span class="shrink-0">{span.how === "idle" ? "away" : "no thread"}</span>

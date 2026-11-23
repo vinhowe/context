@@ -25,7 +25,7 @@
 >
   {#each named.slice(0, SHOWN) as a, i (a.id)}
     <button
-      class="min-w-0 max-w-24 truncate hover:text-foreground hover:underline"
+      class="min-w-0 max-w-24 truncate font-body hover:text-foreground hover:underline"
       aria-label="Into {a.title}"
       use:tally={"click.area-dot"}
       onclick={(e) => {

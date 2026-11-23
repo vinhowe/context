@@ -9,7 +9,6 @@
   import { namesFor, unnamed } from "./naming";
   import { store } from "./store.svelte";
   import { closeOverlay, flash } from "./ui.svelte";
-  import { claude } from "./claudecopy";
 
   const rows = untrack(() => unnamed(store.model));
   const checked = new SvelteSet(rows.filter((r) => r.short).map((r) => r.id));
@@ -27,7 +26,7 @@
     closeOverlay();
     if (!drafts.length) return;
     await perform("names", drafts);
-    flash(claude(`${String(drafts.length)} named, u to undo`));
+    flash(`${String(drafts.length)} named, u to undo`);
   }
 
   function move(to: number): void {
@@ -57,9 +56,9 @@
 <svelte:window {onkeydown} />
 
 <div class="flex max-h-full flex-col rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg">
-  <div class="mb-1 font-claude text-xs text-muted-foreground">Which of these are names?</div>
+  <div class="mb-1 text-xs text-muted-foreground">Which of these are names?</div>
   {#if !rows.length}
-    <div class="py-1 font-claude text-xs text-muted-foreground">Every thread has a name</div>
+    <div class="py-1 text-xs text-muted-foreground">Every thread has a name</div>
   {/if}
   <div bind:this={list} class="scroll-quiet min-h-0 overflow-y-auto">
     {#each rows as r, i (r.id)}
@@ -79,5 +78,5 @@
       </button>
     {/each}
   </div>
-  <div class="mt-1 font-claude text-[0.625rem] text-muted-foreground">x check, ↵ name, Esc leave</div>
+  <div class="mt-1 text-[0.625rem] text-muted-foreground">x check, ↵ name, Esc leave</div>
 </div>

@@ -60,7 +60,7 @@
       <span class="shrink-0 text-muted-foreground/70">in</span>
       {#each view.parents as p (p.id)}
         <button
-          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 font-body hover:bg-muted hover:text-foreground"
           use:tally={"click.parent"}
           onclick={() => switchTo(p.id)}>{p.title}</button
         >
@@ -157,7 +157,7 @@
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
       <span class="shrink-0 text-muted-foreground/70">still in</span>
       <button
-        class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+        class="min-w-0 truncate rounded-sm bg-muted/60 px-1 font-body hover:bg-muted hover:text-foreground"
         use:tally={"click.still-in"}
         onclick={() => switchTo(focused.id)}>{titleOf(focused)}</button
       >

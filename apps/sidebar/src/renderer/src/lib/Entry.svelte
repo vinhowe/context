@@ -266,7 +266,7 @@
         {:else if pinThread}
           {@const t = pinThread}
           <button
-            class="max-w-40 truncate rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
+            class="max-w-40 truncate rounded-sm bg-muted px-1 font-body text-foreground/80 hover:bg-accent"
             title="{term ? 'Pinned' : 'Filed'} in {t.title}"
             use:tally={term ? "click.pin-thread" : "click.row-thread"}
             onclick={(e) => {
@@ -288,7 +288,7 @@
               e.stopPropagation();
               used("click.also-in", "click");
               onjump(t.id);
-            }}><span class="truncate">{t.title}</span></Badge
+            }}><span class="truncate font-body">{t.title}</span></Badge
           >
         {/each}
         {#if meta.via}<span class="italic">via {meta.via}</span>{/if}

@@ -29,11 +29,13 @@
           takeLink(found);
         }}
       >
-        <span class="min-w-0 flex-1 truncate {found.entry.crossed ? 'line-through text-muted-foreground' : ''}"
+        <span
+          class="min-w-0 flex-1 truncate font-body {found.entry.crossed ? 'line-through text-muted-foreground' : ''}"
           >{titleOf(found.entry)}</span
         >
         <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80"
-          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1">{titleOf(found.thread)}</span
+          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 font-body"
+              >{titleOf(found.thread)}</span
             >{/if}{stamp(found.entry.createdAt)}</span
         >
       </div>

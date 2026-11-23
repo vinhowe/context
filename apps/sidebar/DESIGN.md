@@ -641,9 +641,10 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **One size of text.** The focused entry's name and text are the size its children are: in an
   outline, indentation says where a line sits. A thread's name wraps, never cut to one line.
 - **Long entries** are capped with a fade and expand in place.
-- **Fonts, bundled (offline):** what's written (entries, a thread's text and names, the editor) in
-  Source Serif Pro, its x-height matched to Inter's; the interface around it in Inter. For now,
-  the copy Claude wrote is in Comic Relief (`claudecopy.ts`), so the user can tell it apart.
+- **Fonts, bundled (offline):** what the user wrote (entries, a thread's text, names and titles
+  wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For
+  now, the interface's own copy, which the user didn't write and may change, is in Comic Relief;
+  key chips stay Inter (back to Inter for all of it once the copy is the user's: `--font-sans`).
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. The selected row (or the
   one under the mouse) shows its own time at the right. No time column.

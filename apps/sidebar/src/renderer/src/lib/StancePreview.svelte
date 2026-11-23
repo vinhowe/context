@@ -57,7 +57,7 @@
       <div class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-foreground/80">
         {#if x.stance}<Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[x.stance]}">{x.stance}</Badge>{/if}
         {#if x.pinned}<Pin class="size-3 shrink-0 text-muted-foreground" />{/if}
-        <span class="min-w-0 flex-1 truncate">{x.title}</span>
+        <span class="min-w-0 flex-1 truncate font-body">{x.title}</span>
         <span class="shrink-0 text-[0.625rem] tabular-nums text-muted-foreground/70">{ago(x.at, ui.now)}</span>
       </div>
     {:else}

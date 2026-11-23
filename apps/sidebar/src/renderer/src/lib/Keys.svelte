@@ -44,7 +44,7 @@
   });
 </script>
 
-<Kbd class={cn("h-4 gap-px px-1", className)}>
+<Kbd class={cn("h-4 gap-px px-1 font-keys", className)}>
   {#each parts as part, i (i)}
     {#if "icon" in part}
       <part.icon class="size-2.5" strokeWidth={2.25} />

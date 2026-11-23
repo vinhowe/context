@@ -1,6 +1,5 @@
 // Glance's sections, and the threads view's and the pins view's (outline.ts lays their rows out):
 // what they're called, in what order, and which are about the days or are pins.
-import { claude } from "./claudecopy";
 /** Glance's sections (glance.ts): the month's thread, the week's, the day's and the next two. */
 export type DaySection = "month" | "week" | "today" | "next" | "after";
 /** The pins view's groups: due, then by the entry's stance, then the pins of
@@ -46,7 +45,7 @@ export const SECTION_NAMES: Record<Section, string> = {
   recent: "Recent",
   areas: "By area",
   unfiled: "No thread",
-  links: claude("Linked from"),
+  links: "Linked from",
   due: "Due",
   overall: "Overall",
   stance5: "Stance 5",

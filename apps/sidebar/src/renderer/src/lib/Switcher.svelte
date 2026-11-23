@@ -168,7 +168,7 @@
       ><CircleDot class="size-3" /></span
     >{/if}
   <span
-    class="min-w-0 flex-1 truncate {e.state === 'resolved'
+    class="min-w-0 flex-1 truncate font-body {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
       : ''}">{titleOf(e)}</span
   >

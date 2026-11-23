@@ -19,7 +19,6 @@
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
-  import { claude, claudeFont } from "./claudecopy";
 
   const OVERLAY_MODE = {
     command: "CMD",
@@ -27,7 +26,7 @@
     switcher: "FIND",
     cycle: "SWITCH",
     help: "HELP",
-    names: claude("NAMES"),
+    names: "NAMES",
   } as const;
 
   function modeOf(): string {
@@ -70,7 +69,7 @@
     <CommandLine />
   {:else}
     {#if ui.windowFocused}
-      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone} {claudeFont(mode)}">{mode}</span>
+      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
       {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
         <span class="rounded-sm bg-muted px-1" title="Markdown as typed (:plain again for live preview)">plain</span>
       {/if}
@@ -83,7 +82,7 @@
     <span
       class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn'
         ? 'text-amber-600 dark:text-amber-400'
-        : 'text-foreground/80'} {claudeFont(ui.message?.text)}"
+        : 'text-foreground/80'}"
       >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
