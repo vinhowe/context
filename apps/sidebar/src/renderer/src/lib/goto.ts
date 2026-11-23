@@ -7,7 +7,7 @@ import type { Entry, Id } from "$shared/model";
 import { isRow, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { flash, focusRoot } from "./ui.svelte";
+import { flash, focusRoot, ui } from "./ui.svelte";
 import { goInto, leave, view } from "./view.svelte";
 
 /** The thread an entry was first filed into, of those still in view. */
@@ -21,7 +21,8 @@ export async function goToSelected(): Promise<void> {
   const r = outline.selRow;
   if (!r) return;
   const thread = r.context ?? firstThread(r.entry);
-  if (thread && thread === view.current?.id) flash("Already where it lives");
+  // Already where it lives: into it, as an outliner zooms into a bullet (docs/outliner.md).
+  if (thread && thread === view.current?.id) await goInto(r.entry.id);
   else if (thread) await into(thread, r.entry.id);
   else if (r.thread) flash("A thread of its own, in no other: [[↵]] goes in");
   else await toNoThread(r.entry.id);
@@ -66,4 +67,19 @@ async function toNoThread(entry: Id): Promise<void> {
   if (row) outline.selectedKey = row.key;
   if (!row || outline.found) flash(row ? "In no thread" : "In no thread: it shows above, in the day");
   focusRoot();
+}
+
+/** _: up to a thread this one is in: the one you were in last (where you came from), or the
+ *  only one; several, none been in: pick. None: Today. */
+export function goUp(): void {
+  if (!view.inThread) {
+    flash("Already at Today");
+    return;
+  }
+  const parents = view.parents.filter((p) => !store.model.get(p.id)?.deleted);
+  const came = view.stack.find((t) => parents.some((p) => p.id === t.id));
+  const to = came ?? (parents.length === 1 ? parents[0] : undefined);
+  if (to) void goInto(to.id);
+  else if (!parents.length) void leave();
+  else ui.overlay = { kind: "switcher", purpose: "up", back: "root" };
 }

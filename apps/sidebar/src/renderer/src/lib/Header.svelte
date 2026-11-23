@@ -1,8 +1,10 @@
 <script lang="ts">
-  // Where you are: the thread's title and how today sees it (at Today, the day's thread, or its
-  // name until it's made: docs/day-threads.md; or the pins, threads or log view), focus tracking,
-  // the thread you're still in while looking elsewhere, the threads this one is in, the ⌥Tab stack
-  // behind you, and the thread's notes. Names wrap rather than clip.
+  // Where you are: in a thread, the threads it's in first (as an outliner's path; `_` goes up),
+  // then its name, small, if it has one (a day's, week's or month's is its period's, not to be
+  // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
+  // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
+  // (docs/day-threads.md), or the pins, threads or log view. Then focus tracking, the thread
+  // you're still in while looking elsewhere, and the ⌥Tab stack behind you. Names wrap.
   import { titleOf } from "$shared/model";
   import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
@@ -38,6 +40,12 @@
     const c = view.current;
     return c && !store.model.buffers.has(c.id) ? planningOf(c) : undefined;
   });
+  /** Its name: one said, a period's (quiet), or none (its text says what it is). */
+  const name = $derived.by(() => {
+    track(store.rev);
+    const c = view.current;
+    return c?.title ? { text: c.title, derived: store.model.buffers.has(c.id) } : null;
+  });
   /** The thread on screen is in your order (threadorder.ts), not as written. */
   const ordered = $derived.by(() => {
     track(store.rev);
@@ -46,14 +54,27 @@
 </script>
 
 <header class="shrink-0 px-2 pt-1.5 pb-1">
+  {#if view.parents.length}
+    <div class="mb-0.5 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
+      <span class="shrink-0 text-muted-foreground/70">in</span>
+      {#each view.parents as p (p.id)}
+        <button
+          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
+          use:tally={"click.parent"}
+          onclick={() => switchTo(p.id)}>{p.title}</button
+        >
+      {/each}
+      <Keys keys="_" class="h-3.5 shrink-0" />
+    </div>
+  {/if}
   <div class="flex items-start gap-1.5">
     {#if view.head}
       <h1
-        class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words {many && !here
+        class="line-clamp-2 min-w-0 flex-1 text-xs font-semibold break-words {(many && !here) || name?.derived
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >
-        {view.head.title}
+        {name?.text ?? ""}
       </h1>
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
@@ -144,19 +165,6 @@
       <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"
         ><Keys keys="t" class="h-3.5" />here instead</span
       >
-    </div>
-  {/if}
-  {#if view.parents.length}
-    <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
-      <span class="shrink-0 text-muted-foreground/70">in</span>
-      {#each view.parents as p (p.id)}
-        <button
-          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 hover:bg-muted hover:text-foreground"
-          use:tally={"click.parent"}
-          onclick={() => switchTo(p.id)}>{p.title}</button
-        >
-      {/each}
-      <Keys keys="_" class="h-3.5 shrink-0" />
     </div>
   {/if}
   {#if !many && view.behind.length}

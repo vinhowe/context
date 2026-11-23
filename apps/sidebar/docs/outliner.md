@@ -41,11 +41,21 @@ and moving to any parent or child should be easy.
 
 ## Steps
 
-1. `title`, entries drawn by their name or first line, `:rename` setting it, and a picker for which
-   of today's threads' first lines are names (the short ones checked to begin with; nothing
-   written to the real log before the user has looked).
-2. The focused view: document, children as an outline, backlinks, parents in the header, and
-   keys up to a parent and into a child.
+1. Built (ee3813a): `title`, entries drawn by their name or first line, `:rename` setting it, and
+   `:names`, which says which threads' first lines are names (the short ones checked to begin
+   with).
+2. Built: the focused view.
+   - With no name said, an entry's whole text is its document (`titles.ts`); its first line labels
+     it wherever a short label is needed. `:rename` on one leaves its text as it is.
+   - A day's, week's or month's thread has its period's name (`buffer` sets it), drawn quiet in the
+     header; `:rename` there says no.
+   - The header: the threads it's in first, then its name, small, then its text, the size rows are.
+   - Children: always an outline (no days, sittings or time among them, in any thread); a fold
+     shows all it holds, in that thread's order (By area's folds stay a peek of the newest).
+   - Linked from: backlinks (`refs.ts` `Backlinks`, kept as texts are written; `backlinks.ts`), a
+     section after the children that folds as any does; `f` on one files it here.
+   - `gd` on a thread's own entry goes into it (an outliner's zoom); `_` goes up to the parent you
+     came from (the one in the ⌥Tab stack), or the only one, else offers them.
 3. The root view, in place of glance.
 
 Later, not blocking: the phone reads `title`; perhaps a new log epoch (the hub's log name) that

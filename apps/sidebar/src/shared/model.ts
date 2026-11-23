@@ -27,6 +27,7 @@ import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
 import { Buffers, BUFFER_APPLY } from "./buffers";
+import { Backlinks } from "./refs";
 import { Todos, TODO_APPLY } from "./todos";
 
 export type * from "./events";
@@ -48,7 +49,8 @@ export interface Entry {
   createdAt: string;
   createdBy: string;
   versions: number;
-  /** Its short name, if it has one (`title`; docs/outliner.md): otherwise its first line. */
+  /** Its short name, if it has one (`title`, or a day's, week's or month's thread its period's:
+   *  docs/outliner.md); otherwise its first line labels it. */
   title?: string;
   /** Threads this entry is filed into. */
   filings: Map<Id, Filing>;
@@ -154,6 +156,8 @@ export class Model {
   readonly reports = new Reports();
   /** Threads put in your order (threadorder.ts). */
   readonly orders = new ThreadOrders();
+  /** Which entries refer to which (refs.ts): backlinks. */
+  readonly backlinks = new Backlinks();
   /** The day's, the week's and the month's buffers (buffers.ts). */
   readonly buffers = new Buffers();
   /** Which lines are to-dos (todos.ts). */

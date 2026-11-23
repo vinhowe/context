@@ -376,18 +376,6 @@ export async function back(): Promise<void> {
   else if (prev === undefined) flash("Nothing to go back to");
 }
 
-/** _: up to a thread this one is in. One: go there. Several: pick. None: Today. */
-export function goUp(): void {
-  if (!view.inThread) {
-    flash("Already at Today");
-    return;
-  }
-  const [first, ...more] = view.parents.filter((p) => !store.model.get(p.id)?.deleted);
-  if (!first) void leave();
-  else if (!more.length) switchTo(first.id);
-  else ui.overlay = { kind: "switcher", purpose: "up", back: "root" };
-}
-
 /** ⌃6: the previous thread. */
 export function alternate(): void {
   const prev = view.stack.find((t) => t.id !== view.current?.id);

@@ -67,7 +67,11 @@ The original brief asked for:
 
 - **A thread is an entry** that has entries filed into it, or that was opened as a pursuit, or
   that was focused. Nobody declares a type; it emerges from use.
-- **Title and notes:** a thread's first line is its title, and the rest is its notes.
+- **Name and text** (docs/outliner.md, 2026-11-23): an entry's name is optional and apart from its
+  text (`title`; a day's, week's or month's thread has its period's). Its text is its document; a
+  name that is its first line (as the phone shows names) stays out of it. With no name, its first
+  line labels it wherever a short label is needed. A thread made by its name (`:new`, `N`, `S`, the
+  finder, a task) is named so; `:names` names older ones by their first lines.
 - **Promotion and collapse are free.** A capture you keep adding to becomes a thread. A resolved
   thread collapses to a line.
 
@@ -79,9 +83,9 @@ The original brief asked for:
 - **A thread reads as written until you put it in your order** (`src/shared/threadorder.ts`; the
   user, 2026-11-08: reorderable, "like all threads"). `J` `K` move an entry among its rows, and
   `order {thread, order}` says the whole order, the latest standing; entries it doesn't name
-  (written or filed in since) follow it as written, so what's new is still at the end. An
-  arranged thread isn't a timeline: no day or sitting dividers, nor time spent, among its rows,
-  and a "your order" chip in the header says so. `:bytime` (an empty order) puts it back as
+  (written or filed in since) follow it as written, so what's new is still at the end. No thread
+  is a timeline (an outline, docs/outliner.md): no day or sitting dividers, nor time spent, among
+  its rows (the day's log says when), and a "your order" chip in the header says it's arranged. `:bytime` (an empty order) puts it back as
   written. Each thread has its own order, so an entry in two threads has a place in each; a
   filter and Today's log stay as written, being about when.
 - **No bidirectional "with" relation.** Mirroring two threads into each other amounts to a

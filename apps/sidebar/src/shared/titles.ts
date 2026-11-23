@@ -1,7 +1,7 @@
-// An entry's text as title and body: its name (`title`, docs/outliner.md) if it has one, or else
-// its first non-empty line; the rest its body (a thread's notes). A name that is the first line
-// (as the phone still shows it) leaves that line out of the body; one that isn't (an offshoot's
-// paragraph, named) leaves the whole text as the body.
+// An entry's name and its document (docs/outliner.md). Its name is the one said (`title`; a day's,
+// week's or month's thread has its period's), or, wherever a short label is needed, its first
+// non-empty line. Its document is its text: all of it, unless its name is its first line (as the
+// phone still shows names), which then stays out of the document and is kept as it's edited.
 import type { Draft } from "./events";
 import { imagesIn, withoutImages } from "./imagerefs";
 import type { Entry } from "./model";
@@ -18,8 +18,8 @@ export function titleOf(e: Entry | undefined): string {
   return lineOf(firstLine(withoutImages(e.text))) || picturesName([...e.attachments, ...imagesIn(e.text)]);
 }
 
-/** Is its first line its name (said, or by default)? */
-const lineIsName = (e: Entry): boolean => !e.title || lineOf(firstLine(e.text)) === e.title;
+/** Is its first line its name? (With no name said, its first line is where its text begins.) */
+const lineIsName = (e: Entry): boolean => !!e.title && lineOf(firstLine(e.text)) === e.title;
 
 /** An entry with no words, by its pictures (the phone's Entry.name): a sketch is a PNG (the phone
  *  draws them white on black), a photo anything else; photos first, "a sketch" after "and";
@@ -37,7 +37,7 @@ export function picturesName(attachments: readonly { ext: string }[]): string {
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : "Nothing";
 }
 
-/** Everything after the title line (all of it, when its name isn't its first line). */
+/** Its document: everything after the name's line, or all of it when that isn't its name. */
 export function bodyOf(e: Entry | undefined): string {
   if (!e) return "";
   if (!lineIsName(e)) return e.text.trim();
@@ -65,8 +65,14 @@ export function withTitle(e: Entry, title: string): string {
   return body ? `${title}\n\n${body}` : title;
 }
 
-/** Named `title`: the name, and the first line too where that is its name (one said, or none
- *  said yet), so the phone, which shows first lines, follows. */
+/** A new entry so named: its name, as its text and its title (a thread made by its name). */
+export const namedEntry = (entry: string, name: string): Draft[] => [
+  { type: "create", data: { entry, text: name } },
+  { type: "title", data: { entry, title: name } },
+];
+
+/** Named `title`: the name, and the first line too where that is its name, so the phone, which
+ *  shows first lines, follows. With no name said yet, the text stays as it is. */
 export function renaming(e: Entry, title: string): Draft[] {
   const drafts: Draft[] = [{ type: "title", data: { entry: e.id, title } }];
   const text = withTitle(e, title);

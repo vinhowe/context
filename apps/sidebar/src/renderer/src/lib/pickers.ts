@@ -57,8 +57,15 @@ export function openIn(): void {
 
 /** f: also file the selected entry into another thread. */
 export function fileSelected(): void {
-  const e = outline.selected;
-  if (e) openSwitcher({ purpose: "file", entry: e.id });
+  const r = outline.selRow;
+  if (r?.section === "links" && view.current) void fileHere(r.entry.id, view.current.id);
+  else if (outline.selected) openSwitcher({ purpose: "file", entry: outline.selected.id });
+}
+
+/** f on a backlink (backlinks.ts): filed in the thread on screen, its last child. */
+async function fileHere(entry: Id, thread: Id): Promise<void> {
+  await act.fileInto(entry, thread);
+  flash(`Filed in ${titleOf(store.model.get(thread))}, u to undo`);
 }
 
 /** m: move the selected entry out of the thread it's shown under and into another. An entry in

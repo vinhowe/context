@@ -104,7 +104,8 @@ async function deleteThread(thread: Entry): Promise<void> {
 }
 
 async function rename(thread: Entry, arg: string): Promise<void> {
-  if (arg) await act.rename(renaming(thread, arg));
+  if (store.model.buffers.has(thread.id)) flash("Its name is its date's", "warn");
+  else if (arg) await act.rename(renaming(thread, arg));
 }
 
 /** :private: the thread on screen private, or (if it is) not any more. */

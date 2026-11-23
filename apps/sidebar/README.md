@@ -127,7 +127,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `S` | split the selected entry off into a thread of its own, and go in: named by its first words (like Discord's threads; edit the title like any thread's), filed where it was (the thread it's shown in; at Today, the one thread it's in), and it moves in. With a run chosen by `V`, all of them, named by the first. One undo. |
 | `V` | start a run of rows for `S` (entries) or `F` (threads) at the selected one: `j`/`k` stretch it, `Esc` (or any other key) lets it go. The mode line says VISUAL. |
 | `-` | back to where you were (repeat to keep going back; with nothing left, Today) |
-| `_` | up to a thread this one is in (if it's in several, pick one; if none, Today) |
+| `_` | up to a thread this one is in: the one you came from, or its only one (several, none been in: pick one; none: Today) |
 | `F` | put a thread into another (also `:in <thread>`): the thread you're in; at Today or in the threads view, the thread row selected; with a run chosen by `V`, every thread in it, in one undo. The ones it's already in come first (picking one takes it out), then where its tasks began, the likeliest parents |
 | `T` | focus tracking on/off (status chip shows it). On: going to a thread records that you're in it (⌥Tab stack, time). Off: looking around changes only the view (⌥Tab still follows what you look at); the chip names the thread you're still in. Writing always goes into what's on screen. |
 | `t` | record by hand that you're in the thread on screen (at Today: in no thread) |
@@ -152,20 +152,20 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `>` | put off from today until a day, with an optional reason (`:defer fri waiting on Sam`; the reason is written in it as an entry) |
 | `dd` | in a day's thread: off that day; anywhere else, out of the thread it's shown under; on a pin's own row, unpinned |
 | `P` | pin the selected entry in the thread it's shown under, or renew its pin: opens `:pin ` with the term to keep (a week for a new or due pin); edit it to `2w`, `10d`, `oct 31`, `fri` or `always`. At Today, where rows aren't in a thread, it pins overall: a loose entry, or a whole thread, above any one pursuit (`#pin` while writing at Today does the same). `:unpin` unpins. |
-| `gd` | to where the selected entry lives, selected and scrolled to there: inside an open fold, or in a filter's results, the thread it's shown under; at Today (the plan, the log), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
+| `gd` | in a thread, on one of its entries: into that entry, as an outliner zooms into a bullet (docs/outliner.md). Elsewhere, to where the selected entry lives, selected and scrolled to there: inside an open fold, or in a filter's results, the thread it's shown under; at Today (the plan, the log), the thread it was first filed into (its "also in" chips name the others); a loose entry, its row in No thread |
 | `gp` | to the next pin in the pinned strip under the header: a thread's pins (at Today, the overall ones), due first, always in view however far the log scrolls; clicking a line there does the same, and "+N more pinned" (past three) opens the pins view |
 | `g'` | the pins view: every pin from every thread, due ones first, then the overall ones, then by stance in their thread (5 to 1, none), then finished threads' pins, each with its thread (or "overall") and term. `↵` goes into the pin's thread with it selected (an overall loose entry: Today, with it selected), `P` renews, `dd` unpins, `g'` or `q` goes back. |
 | `j` `k` `gg` `G` | move |
-| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold is a peek: its newest ten entries, with "N earlier, ↵ to go in" above them. In Today's By area, a fold holds the threads inside it instead, latest activity first. `l` or `↵` on "N quiet threads" opens that line like a fold |
+| `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold shows all a thread holds, in its order, as an outliner's does. In Today's By area, a fold holds the threads inside it instead, latest activity first, a peek of the newest ten with "N earlier, ↵ to go in" above them. `l` or `↵` on "N quiet threads" opens that line like a fold |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
 | | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes; on a task's line in the log, the box to name it (an unnamed one, or another thread for a named one) |
 | `e` | edit in normal mode |
 | `o` `O` | write a new entry where you are (at Today, in the thread of the section you're in, the day's before any, made by the first thing written; each place keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back) |
-| `b` | edit the thread's notes: back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the notes of the section you're in: into its thread on its own first (made if it isn't yet), as any thread's |
+| `b` | edit the thread's text (its document: all of it, or with a name that is its first line, the rest): back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the notes of the section you're in: into its thread on its own first (made if it isn't yet), as any thread's |
 | `s` | capture into this thread |
-| `f` | also file into another thread |
+| `f` | also file into another thread; on a row under "Linked from" (an entry that refers to this thread), file it here, its last child |
 | `dd` | remove from the thread it's shown under |
 | `D` | delete the entry (on a thread row: the thread; what was filed only there moves to the top). `:delete` deletes the thread you're in. Undo with `u`. |
 | `u` / `⌃r` | undo / redo (also ⌘Z / ⌘⇧Z): new entries, edits, filing, stance, new threads, renames, resolves, captures. Undo appends the reversing facts; nothing in the log is rewritten. Thread switching isn't undone. |

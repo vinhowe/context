@@ -25,10 +25,11 @@ import {
 import { buildRootLayout } from "./rootlayout";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
-import { flash, focusRoot, ui } from "./ui.svelte";
+import { flash, focusRoot } from "./ui.svelte";
 import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
 import { setOf } from "./readonly";
+import { childrenFirst, linksOf } from "./backlinks";
 
 class Outline {
   constructor(readonly view: View) {}
@@ -41,24 +42,32 @@ class Outline {
   /** The sections on screen, the folded ones' entries left out (sections.svelte.ts). */
   folding = $derived.by(() => {
     track(store.rev);
-    const top = this.view.current ? [] : this.view.pins ? this.view.pinGroups : this.view.top.sections;
+    const { current, hidden } = this.view;
+    const top = current
+      ? linksOf(store.model, current, hidden)
+      : this.view.pins
+        ? this.view.pinGroups
+        : this.view.top.sections;
     return foldedTop(top, folds.folded);
   });
   /** Every row, filter or not. */
   allRows = $derived.by(() => {
     track(store.rev);
     const built = buildRows(this.view.seen, this.view.current, this.folding.sections, this.expanded);
-    if (this.view.current || (!this.view.over && !this.view.atGlance)) return built;
+    const headed = (rows: Line[]): Line[] =>
+      withHeadings(rows, {
+        folded: this.folding.counts,
+        kept: this.view.atGlance ? GLANCE : [],
+        waiting: this.view.pins || this.view.current ? {} : this.view.top.waiting,
+        said: this.view.said,
+      });
+    // In a thread, its children, then Linked from (backlinks.ts).
+    if (this.view.current) return childrenFirst(built, headed);
+    if (!this.view.over && !this.view.atGlance) return built;
     // In the day's log, the day's tasks among its rows (unless it's folded); then, at glance and in
     // the log and the threads and pins views, each section's heading as a line (headings.ts).
     const marks = this.view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, this.view.date);
-    const rows = withTasks(built, marks, this.expanded);
-    return withHeadings(rows, {
-      folded: this.folding.counts,
-      kept: this.view.atGlance ? GLANCE : [],
-      waiting: this.view.pins ? {} : this.view.top.waiting,
-      said: this.view.said,
-    });
+    return headed(withTasks(built, marks, this.expanded));
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */
@@ -82,17 +91,9 @@ class Outline {
   rows = $derived.by(() => (this.found ? filingRows(this.view.seen, this.found, this.expanded) : this.allRows));
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
-  /** Time spent shows among a thread's entries, except while filtered: then it would sit among
-   *  entries picked from all over (and in a pane of Context's side panel). Days and sittings are
-   *  the shown rows'. */
-  layout = $derived.by(() => {
-    track(store.rev);
-    const c = this.view.current;
-    if (this.found) return buildLayout([], this.rows);
-    // (A thread in your order isn't a timeline: no days, sittings or time spent among its rows.)
-    if (!c || store.model.orders.of(c.id)) return buildLayout([], []);
-    return buildLayout(ui.bare ? [] : store.model.spansIn(c.id), this.rows);
-  });
+  /** A filter's rows show the days and sittings they're from. A thread is an outline
+   *  (docs/outliner.md): no days, sittings or time spent among its rows; the day's log says when. */
+  layout = $derived(buildLayout([], this.found ? this.rows : []));
   /** A log of its own (a thread's, or a filter's), not a view's sections. */
   logged = $derived.by(() => !!this.view.current || !!this.found);
   /** Over a thread (the threads view, the log): what's waiting for later days at the end of each

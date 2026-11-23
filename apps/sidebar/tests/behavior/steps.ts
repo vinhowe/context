@@ -6,7 +6,8 @@
 // are written is in script.ts.
 import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t, written } from "./script.ts";
 
-S("start");
+// The sample's threads named by their first lines, as :names does (docs/outliner.md).
+S("start", cmd("names"), k("Enter"));
 S("j", k("j"));
 S("k k k", k("k", "k", "k"));
 S("gg", k("g", "g"));

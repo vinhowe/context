@@ -58,7 +58,8 @@ export interface Row {
   mirror?: readonly Id[];
 }
 
-/** An open fold is a peek: its newest entries, the rest a line saying so (going in shows all). */
+/** An area's open fold is a peek: its newest threads, the rest a line saying so (going in shows
+ *  all). A thread's shows all it holds, in its order, as an outliner's does. */
 const FOLD_SHOWN = 10;
 
 /** Time spent in the thread, shown among its entries (`day`: it starts a new day; `time`: it
@@ -102,6 +103,7 @@ const KEYED_APART: Partial<Record<Section, string>> = {
   next: "next",
   after: "after",
   log: "log",
+  links: "links",
 };
 
 /** What rows are made from: the model's threads' entries, and what's out of sight (private
@@ -179,13 +181,13 @@ class Rows {
     return mirror.length ? { mirror } : {};
   }
 
-  /** An open fold: the newest of what's in it (By area: of the threads in it), less the threads
-   *  already shown under it (Recent). */
+  /** An open fold: what's in it (By area: the newest threads in it), less the threads already
+   *  shown under it (Recent). */
   private inside(row: Row, nested: readonly Entry[]): void {
     const by = this.byArea;
     const all = (by ? by.inside(row.entry.id) : entriesOf(this.model, row.entry.id)).filter((e) => !nested.includes(e));
-    if (all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
-    this.add(by ? all.slice(0, FOLD_SHOWN) : all.slice(-FOLD_SHOWN), row.depth + 1, row.entry.id, row.key);
+    if (by && all.length > FOLD_SHOWN) row.earlier = all.length - FOLD_SHOWN;
+    this.add(by ? all.slice(0, FOLD_SHOWN) : all, row.depth + 1, row.entry.id, row.key);
   }
 
   /** In a thread, what's crossed off: one quiet line at the top, "3 closed", opened like a fold. */
@@ -206,8 +208,8 @@ class Rows {
   }
 }
 
-/** The thread's entries (`current`), or at Today (or in the pins view) each of the `top`
- *  sections' entries, with the `expanded` folds opened. */
+/** The thread's entries (`current`), then each of the `top` sections' entries (a thread's: Linked
+ *  from; at Today or in the pins view, theirs), with the `expanded` folds opened. */
 export function buildRows(model: Seen, current: Entry | undefined, top: TopSection[], expanded: string[]): Line[] {
   const rows = new Rows(model, expanded);
   if (current) {
@@ -220,22 +222,22 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
       current.id,
       current.id,
     );
-  } else
-    for (const s of top) {
-      rows.section = s.section;
-      rows.areas = s.areas;
-      rows.under = s.under;
-      // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
-      // can be pinned in two threads, so its key says which; at Today, each entry shows once,
-      // except in By area (keyed apart), which is the structure whatever shows above.
-      const keyed = PIN_GROUPS.has(s.section);
-      const path = KEYED_APART[s.section] ?? "";
-      s.entries.forEach((e, i) => {
-        const context = s.threads?.[i] ?? null;
-        rows.add([e], 0, context, keyed && context ? context : path);
-      });
-      rows.quiet(s.quiet ?? []);
-    }
+  }
+  for (const s of top) {
+    rows.section = s.section;
+    rows.areas = s.areas;
+    rows.under = s.under;
+    // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
+    // can be pinned in two threads, so its key says which; at Today, each entry shows once,
+    // except in By area (keyed apart), which is the structure whatever shows above.
+    const keyed = PIN_GROUPS.has(s.section);
+    const path = KEYED_APART[s.section] ?? "";
+    s.entries.forEach((e, i) => {
+      const context = s.threads?.[i] ?? null;
+      rows.add([e], 0, context, keyed && context ? context : path);
+    });
+    rows.quiet(s.quiet ?? []);
+  }
   return rows.out;
 }
 

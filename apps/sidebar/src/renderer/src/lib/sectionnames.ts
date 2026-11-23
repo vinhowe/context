@@ -6,8 +6,8 @@ export type DaySection = "month" | "week" | "today" | "next" | "after";
  *  finished threads. */
 export type PinGroup =
   "due" | "overall" | "stance5" | "stance4" | "stance3" | "stance2" | "stance1" | "nostance" | "finished";
-/** Glance's sections, then the threads view's and the pins view's. */
-export type Section = DaySection | "log" | "recent" | "areas" | "unfiled" | PinGroup;
+/** Glance's sections, then the threads view's, a thread's backlinks and the pins view's. */
+export type Section = DaySection | "log" | "recent" | "areas" | "unfiled" | "links" | PinGroup;
 const PIN_GROUP_ORDER: PinGroup[] = [
   "due",
   "overall",
@@ -29,6 +29,7 @@ export const SECTIONS: Section[] = [
   "recent",
   "areas",
   "unfiled",
+  "links",
   ...PIN_GROUP_ORDER,
 ];
 export const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
@@ -44,6 +45,7 @@ export const SECTION_NAMES: Record<Section, string> = {
   recent: "Recent",
   areas: "By area",
   unfiled: "No thread",
+  links: "Linked from",
   due: "Due",
   overall: "Overall",
   stance5: "Stance 5",

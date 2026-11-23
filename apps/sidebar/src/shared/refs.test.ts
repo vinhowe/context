@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { refsIn, refTo } from "./refs";
+import { Backlinks, refsIn, refTo } from "./refs";
 
 describe("references to entries", () => {
   it("are the id alone, written and read back where they are", () => {
@@ -12,5 +12,18 @@ describe("references to entries", () => {
   });
   it("aren't words in brackets", () => {
     expect(refsIn("[[a note]] [x](y) [[]]")).toEqual([]);
+  });
+});
+
+describe("backlinks", () => {
+  it("follow what each text refers to now", () => {
+    const b = new Backlinks();
+    b.set("A", "see [[T]] and [[U]], [[T]] again");
+    b.set("B", "also [[T]]");
+    b.set("T", "itself [[T]]");
+    expect(b.of("T")).toEqual(["A", "B"]);
+    b.set("A", "only [[U]] now");
+    expect(b.of("T")).toEqual(["B"]);
+    expect(b.of("U")).toEqual(["A"]);
   });
 });

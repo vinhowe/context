@@ -40,7 +40,8 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     const e = model.get(data.entry);
     return e ? [{ type: "edit", data: { entry: e.id, text: e.text } }] : null;
   },
-  title: ({ data }, { model }) => {
+  title: ({ data }, { model, isNew }) => {
+    if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
     return e ? [{ type: "title", data: { entry: e.id, title: e.title ?? null } }] : null;
   },

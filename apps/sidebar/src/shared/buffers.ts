@@ -137,6 +137,9 @@ export const isQueued = (m: Model, entry: Id, span: Span, day: string): boolean 
 export const BUFFER_APPLY = {
   buffer: (m: Model, ev: Envelope<"buffer">): void => {
     m.buffers.buffer(ev);
+    // Its name is its period's, said by the locale (docs/outliner.md), never its text's.
+    const e = ev.data.thread ? m.entries.get(ev.data.thread) : undefined;
+    if (e && !e.title) e.title = nameOf(ev.data.span, ev.data.of);
   },
 };
 

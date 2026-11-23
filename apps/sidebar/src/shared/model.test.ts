@@ -81,10 +81,11 @@ describe("Model", () => {
     expect(stanceOf(e)).toBeUndefined();
   });
 
-  it("edits bump versions; title and body split on the first line", () => {
+  it("edits bump versions; a name that is the first line keeps it out of the notes", () => {
     const m = run(
       { type: "create", data: { entry: "T", text: "# PhD apps" } },
       { type: "edit", data: { entry: "T", text: "# PhD apps\n\nWhy: research I chose." } },
+      { type: "title", data: { entry: "T", title: "PhD apps" } },
     );
     const t = m.get("T")!;
     expect(t.versions).toBe(2);

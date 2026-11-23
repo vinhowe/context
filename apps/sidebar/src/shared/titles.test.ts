@@ -24,8 +24,9 @@ describe("an entry with no words is named by its pictures, as the phone names it
   });
 });
 
-describe("a thread's notes, edited apart from its name", () => {
-  const e = (text: string) => ({ text, attachments: [] }) as unknown as Parameters<typeof withBody>[0];
+describe("a named thread's notes, edited apart from its name", () => {
+  const e = (text: string) =>
+    ({ text, attachments: [], title: "Groceries" }) as unknown as Parameters<typeof withBody>[0];
   it("keep the name line as written, a blank line, then the notes", () => {
     expect(withBody(e("# Groceries\n\nold notes"), "  one shop on Saturday\n- oat milk ")).toBe(
       "# Groceries\n\none shop on Saturday\n- oat milk",
@@ -49,16 +50,21 @@ describe("a name apart from the text (title, docs/outliner.md)", () => {
     expect(bodyOf(named)).toBe("Maybe the drift is the cost of switching\nmore on this");
     expect(withBody(named, "rewritten")).toBe("rewritten");
   });
+  it("no name said: the whole text is its document, and its first line labels it", () => {
+    expect(titleOf(e("Gym\n\nlegs on friday"))).toBe("Gym");
+    expect(bodyOf(e("Gym\n\nlegs on friday"))).toBe("Gym\n\nlegs on friday");
+    expect(withBody(e("Gym"), "Gym, legs on friday")).toBe("Gym, legs on friday");
+  });
   it("renaming: the first line too where it's the name, so the phone follows", () => {
     expect(renaming(e("Gym\n\nlegs", "Gym"), "Fitness")).toEqual([
       { type: "title", data: { entry: "E", title: "Fitness" } },
       { type: "edit", data: { entry: "E", text: "Fitness\n\nlegs" } },
     ]);
-    expect(renaming(e("Gym"), "Fitness")).toHaveLength(2);
-    expect(renaming(e("Blog\n\nnotes"), "Blog outline")).toHaveLength(2);
+    expect(renaming(e("Gym"), "Fitness")).toHaveLength(1);
+    expect(renaming(e("Blog\n\nnotes"), "Blog outline")).toHaveLength(1);
     expect(renaming(e("a thought\nthat goes on", "Thought"), "Idea")).toEqual([
       { type: "title", data: { entry: "E", title: "Idea" } },
     ]);
-    expect(renaming(e("Gym"), "Gym")).toHaveLength(1);
+    expect(renaming(e("Gym", "Gym"), "Gym")).toHaveLength(1);
   });
 });

@@ -85,7 +85,7 @@ export const AREAS = {
     "edit.plain": ":plain, in the : line or while writing: markdown as typed, on this device (again: live preview)",
   },
   Filing: {
-    "file.also": "f",
+    "file.also": "f (on a backlink: filed here)",
     "file.move": "m",
     "row.remove": "dd: out of the thread; at Today off the plan, not that day, skipped or unpinned",
     "row.delete": "D",
@@ -121,7 +121,7 @@ export const AREAS = {
     "pin.pin": "P, :pin",
     "pin.unpin": ":unpin",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
-    "goto.entry": "gd: to where the selected entry lives, selected there",
+    "goto.entry": "gd: to where the selected entry lives, selected there; in its own thread, into it",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
     "threads.view": 'gt, :threads, or "N in no thread": Recent, By area and No thread',

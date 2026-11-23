@@ -258,7 +258,7 @@ describe("Pins in the outline", () => {
 });
 
 describe("Folds", () => {
-  it("open as a peek: the newest ten, with how many earlier ones are left out", () => {
+  it("open as an outliner's do: all a thread holds, in its order", () => {
     const ids = Array.from({ length: 13 }, (_, i) => `e${String(i).padStart(2, "0")}`);
     const m = modelAt([["T", at(8, 0)], ...ids.map((id, i): [string, string] => [id, at(9, i)])]);
     ids.forEach((entry, i) =>
@@ -276,7 +276,7 @@ describe("Folds", () => {
     if (!T) throw new Error("no T");
     const rows = buildRows(m, undefined, [{ section: "recent", entries: [T] }], ["/T"]);
     const [top, ...inside] = rows.filter(isRow);
-    expect(top?.earlier).toBe(3);
-    expect(inside.map((r) => r.entry.id)).toEqual(ids.slice(3));
+    expect(top?.earlier).toBeUndefined();
+    expect(inside.map((r) => r.entry.id)).toEqual(ids);
   });
 });

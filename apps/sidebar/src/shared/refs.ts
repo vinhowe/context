@@ -19,3 +19,23 @@ export const refsIn = (text: string): Ref[] =>
 
 /** A reference to an entry, to write. */
 export const refTo = (entry: string): string => `[[${entry}]]`;
+
+/** Who refers to whom (`[[ID]]` in an entry's text), kept as texts are written and edited: an
+ *  entry's backlinks (docs/outliner.md). */
+export class Backlinks {
+  private readonly to = new Map<string, Set<string>>();
+  private readonly from = new Map<string, readonly string[]>();
+
+  /** `entry`'s text is now `text`. */
+  set(entry: string, text: string): void {
+    for (const t of this.from.get(entry) ?? []) this.to.get(t)?.delete(entry);
+    const refs = [...new Set(refsIn(text).map((r) => r.entry))].filter((t) => t !== entry);
+    this.from.set(entry, refs);
+    for (const t of refs) this.to.set(t, (this.to.get(t) ?? new Set()).add(entry));
+  }
+
+  /** The entries whose text refers to `entry`. */
+  of(entry: string): readonly string[] {
+    return [...(this.to.get(entry) ?? [])];
+  }
+}

@@ -8,6 +8,7 @@
 import { newId } from "./ids";
 import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "./model";
 import { named } from "./names";
+import { namedEntry } from "./titles";
 import { freshColor, type Task } from "./tasks";
 
 /** The live thread called `name` (of several, the most recently active: nothing's offered here). */
@@ -26,7 +27,7 @@ export function naming(m: Model, task: Id, name: string): { thread: Id; drafts: 
   if (there) return { thread: there.id, drafts: [{ type: "name", data: { task, entry: there.id } }] };
   const entry = newId();
   const drafts: Draft[] = [
-    { type: "create", data: { entry, text: name } },
+    ...namedEntry(entry, name),
     { type: "open", data: { entry } },
     { type: "name", data: { task, entry } },
   ];

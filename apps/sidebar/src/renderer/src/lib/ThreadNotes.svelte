@@ -1,6 +1,7 @@
 <script lang="ts">
-  // A thread's notes, at its top (docs/outline.md): the thread's plan, in its own words, foregrounded
-  // and whole (scrolling on its own when long). b, or a double-click, edits them in place with the
+  // A thread's text, at its top (docs/outliner.md, docs/outline.md): what it's about and its plan,
+  // in its own words, foregrounded and whole (scrolling on its own when long); its name, if it has
+  // one, is the header's. b, or a double-click, edits them in place with the
   // full editor, back where you were in them (notesplace.ts). ⤢ (or :notes) opens them in a window of
   // their own. Empty, a quiet line says how to start.
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
@@ -21,7 +22,7 @@
   const pane = thisPane();
   const { view } = pane;
 
-  // (The notes alone: the name stays the header, changed with :rename.)
+  // (Its text alone: a name that is its first line stays the header's, changed with :rename.)
   const save = (notes: string): void => void saveNotes(notes);
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
@@ -38,7 +39,7 @@
 </script>
 
 {#if view.current && !view.over}
-  <section class="group relative shrink-0 border-t border-border px-2 pt-1 pb-1">
+  <section class="group relative shrink-0 px-2 pt-0.5 pb-1.5">
     {#if editing}
       <!-- Where you were in them last (none: never been in them, so writing at their end). -->
       {@const place = notesPlace(view.current.id)}
@@ -56,7 +57,7 @@
     {:else if view.body}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-xs/relaxed text-foreground/90"
+        class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-sm/relaxed text-foreground"
         use:tally={["edit.notes", "dblclick"]}
         ondblclick={editBody}
         onclick={followRef}

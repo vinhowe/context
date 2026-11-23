@@ -5,12 +5,13 @@ import type { Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
+import { namedEntry } from "$shared/titles";
 
-/** A new thread, open: for planning, unless you say otherwise (+, openkeys.ts). `parent`: filed
- *  inside that thread. (Going there is a visit of its own: view.svelte.ts.) */
+/** A new thread, so named (docs/outliner.md), open: for planning, unless you say otherwise (+,
+ *  openkeys.ts). `parent`: filed inside that thread. (Going there is a visit of its own.) */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
   const id = newId();
-  const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
+  const drafts: Draft[] = namedEntry(id, name);
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
   await perform(`new thread “${name}”`, drafts);
@@ -84,7 +85,7 @@ export function moveEntry(entry: Id, from: Id, to: Id): Promise<string[]> {
  *  any, and they move into it from there. One undo. */
 export async function splitOff(name: string, entries: readonly Id[], parent: Id | null): Promise<Id> {
   const id = newId();
-  const drafts: Draft[] = [{ type: "create", data: { entry: id, text: name } }];
+  const drafts: Draft[] = namedEntry(id, name);
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
   for (const e of entries) {

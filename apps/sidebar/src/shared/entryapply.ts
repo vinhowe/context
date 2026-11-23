@@ -22,11 +22,13 @@ export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => voi
       state: "none",
       activeAt: at,
     });
+    m.backlinks.set(data.entry, data.text);
   },
   edit: (m, { at, data }) => {
     const e = m.entries.get(data.entry);
     if (!e) return;
     e.text = data.text;
+    m.backlinks.set(e.id, data.text);
     e.versions++;
     e.activeAt = at;
   },
