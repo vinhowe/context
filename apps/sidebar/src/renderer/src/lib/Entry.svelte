@@ -16,7 +16,7 @@
   import { onResize } from "./resize";
   import type { Detail } from "./plantext";
   import { answerDay, doneOn } from "$shared/daythreads";
-  import { ago, stamp } from "./time";
+  import { ago } from "./time";
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
@@ -55,7 +55,6 @@
     mirror = [],
     today,
     selected,
-    timed = false,
     focused,
     editor,
     onselect,
@@ -80,8 +79,6 @@
     /** The day it is (a pin is due from the end of its term). */
     today: string;
     selected: boolean;
-    /** Its time is shown just above it (it starts a sitting), so it needn't say it again. */
-    timed?: boolean;
     focused: boolean;
     editor?: Snippet;
     onselect: () => void;
@@ -299,16 +296,6 @@
   {#if side.length && !threadRow}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
       ><Details list={side} strong={false} /></span
-    >
-  {:else if !threadRow && !editor && !timed}
-    <!-- When it was written, on the selected row (or under the mouse), over the end of its first
-         line. Opaque, in the row's own color, so the text runs under it. -->
-    <span
-      class="pointer-events-none absolute top-0.5 right-0 rounded-sm bg-sidebar {selected
-        ? ''
-        : 'hidden group-hover:block'}"
-      ><span class="block rounded-sm px-1.5 tabular-nums text-muted-foreground/70 {tint}">{stamp(entry.createdAt)}</span
-      ></span
     >
   {/if}
 </div>

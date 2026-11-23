@@ -643,8 +643,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   now, the interface's own copy, which the user didn't write and may change, is in Comic Relief;
   key chips stay Inter (back to Inter for all of it once the copy is the user's: `--font-sans`).
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
-  after the last entry or visit. Within a sitting, order says enough. The selected row (or the
-  one under the mouse) shows its own time at the right. No time column.
+  after the last entry or visit. Within a sitting, order says enough. No time on a row, not even
+  the selected one (it once floated over the text; the user disliked it), and no time column.
 
 ## 3a. The phone
 

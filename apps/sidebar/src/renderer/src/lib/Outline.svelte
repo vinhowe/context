@@ -216,7 +216,6 @@
       mirror={row.mirror}
       today={view.today}
       selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
-      timed={outline.timeBreak(i)}
       focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
       onselect={() => {
         if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
