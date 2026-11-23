@@ -1,6 +1,7 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { fileCommits } from "./filecommits";
+import { timeTracking } from "$shared/timetracking";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
 import * as act from "./actions";
@@ -131,6 +132,8 @@ function keepLeftOver(): void {
 }
 
 function onLoaded(): void {
+  // (Time tracking is off for now, timetracking.ts: focus tracking too, if it was on.)
+  if (!timeTracking() && store.model.tracking) void act.setTracking(false);
   keepLeftOver();
   fileCommits();
   void unfileBreaks();
@@ -146,6 +149,7 @@ export function connect(): () => void {
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
   window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
+  // (Main sends no pedals while time tracking is off, timetracking.ts.)
   window.sidebar.onPedal(onPedal);
   window.sidebar.onBoxAnswer((a) => void onBoxAnswer(a));
   window.sidebar.onInset((px) => (ui.inset = px));

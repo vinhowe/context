@@ -1,5 +1,6 @@
 // Strip geometry + the native window manager (native/wm.m). Without the addon (non-mac, or not
 // built yet) everything degrades to "the sidebar is just a window".
+import { timeTracking } from "$shared/timetracking";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { screen, type Display, type Rectangle } from "electron";
@@ -71,8 +72,9 @@ export interface Layout {
   usable: Rectangle;
 }
 
-/** Room kept clear along the bottom for the tasks' bubbles (borderpage.ts lays them out in it). */
-const BUBBLE_ROOM = 40;
+/** Room kept clear along the bottom for the tasks' bubbles (borderpage.ts lays them out in it);
+ *  none while time tracking is off (timetracking.ts). */
+const BUBBLE_ROOM = timeTracking() ? 40 : 0;
 
 /** The strip hugs one edge of the display's work area (menu bar and Dock excluded); other windows
  *  get the rest, less the bubbles' room along the bottom. */

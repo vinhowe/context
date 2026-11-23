@@ -120,6 +120,12 @@ The original brief asked for:
 
 ### Tasks: the pedals
 
+**Off for now, with all time tracking** (`src/shared/timetracking.ts`; the user, 2026-11-23: "for
+now just wholesale disable ... really any time tracking"): no pedals, task box, bubbles or room
+kept for them, no tasks in the day's log, and no focus tracking (`T`, `t`, the header's timer), so
+no visits either: looking around moves the view and ⌥Tab (Focus belongs to the person, below).
+What follows is how it works when it's on.
+
 - **Two pedals, F13 and F16, as reflexes.** A task is a stretch of attention, named or not, in a
   thread or not; one is current, or none. F13 starts one. F16 opens a box to pick an earlier one
   to go back to, the last one first and chosen (↵), or, pressed again while it's open, leaves

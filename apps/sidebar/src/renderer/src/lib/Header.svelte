@@ -6,6 +6,7 @@
   // (docs/day-threads.md), or the pins, threads or log view. Then focus tracking, the thread
   // you're still in while looking elsewhere, and the ⌥Tab stack behind you. Names wrap.
   import { titleOf } from "$shared/model";
+  import { timeTracking } from "$shared/timetracking";
   import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
@@ -140,7 +141,7 @@
         {bufferName(view.span, view.date)}
       </h1>
     {/if}
-    {#if !many}<button
+    {#if !many && timeTracking()}<button
         class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
           ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
           : 'text-muted-foreground hover:bg-muted'}"
@@ -153,7 +154,7 @@
       >{/if}
   </div>
   {#if view.over}<SectionChips />{/if}
-  {#if !many && !view.tracking && view.focused && view.focused.id !== view.current?.id}
+  {#if timeTracking() && !many && !view.tracking && view.focused && view.focused.id !== view.current?.id}
     {@const focused = view.focused}
     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
       <span class="shrink-0 text-muted-foreground/70">still in</span>

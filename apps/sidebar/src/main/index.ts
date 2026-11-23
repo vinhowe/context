@@ -6,6 +6,7 @@ import { app, globalShortcut, net, powerMonitor, protocol, screen } from "electr
 import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Feature } from "$shared/features";
 import type { PedalAct } from "$shared/ipc";
+import { timeTracking } from "$shared/timetracking";
 import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
@@ -269,7 +270,8 @@ function start(): void {
   writing.restore(); // the writing windows that were open, back where they were
   registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  const pedal16 = watchPedals(sidebar, place.data);
+  // (The pedals and their tasks, only with time tracking on: timetracking.ts.)
+  const pedal16 = timeTracking() ? watchPedals(sidebar, place.data) : () => undefined;
   registerShortcuts(log, sidebar, cycle, () => {
     pedal16("right ⌥");
   });

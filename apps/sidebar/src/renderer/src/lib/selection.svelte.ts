@@ -30,6 +30,7 @@ import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
 import { setOf } from "./readonly";
 import { childrenFirst, linksOf } from "./backlinks";
+import { timeTracking } from "$shared/timetracking";
 
 class Outline {
   constructor(readonly view: View) {}
@@ -66,7 +67,8 @@ class Outline {
     if (!this.view.over && !this.view.atGlance) return built;
     // In the day's log, the day's tasks among its rows (unless it's folded); then, at glance and in
     // the log and the threads and pins views, each section's heading as a line (headings.ts).
-    const marks = this.view.over !== "log" || folds.has("log") ? [] : taskMarks(store.model, this.view.date);
+    const off = this.view.over !== "log" || folds.has("log") || !timeTracking();
+    const marks = off ? [] : taskMarks(store.model, this.view.date);
     return headed(withTasks(built, marks, this.expanded));
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,

@@ -191,8 +191,9 @@ S("click row", js(`document.querySelector("main [data-entry]")?.click()`));
 S("help button", { click: "button[title='Keys (?)']" });
 S("help button again", { click: "button[title='Keys (?)']" });
 S("dock button", { click: "button[title$='(Option-P)']" });
-S("tracking button", { click: "header button[title^='Focus tracking']" });
-S("tracking button again", { click: "header button[title^='Focus tracking']" });
+// (Time tracking is off for now, timetracking.ts: no button, and T says so.)
+S("T: time tracking is off for now", k("T"));
+S("T again: still off", k("T"));
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));
 S("sync offline", emit("sync:changed", { state: "offline", pending: 3, lastSync: "2026-11-21T14:00:00.000Z" }));
 S("sync pending", emit("sync:changed", { state: "online", pending: 2 }));

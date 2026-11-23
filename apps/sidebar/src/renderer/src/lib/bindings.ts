@@ -25,6 +25,7 @@ import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
 import { goToSelected, goUp } from "./goto";
+import { timeTracking } from "$shared/timetracking";
 import { jumpToPin, startPin } from "./pinkeys";
 import { putOnToday, removeSelected, startDefer, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
@@ -133,8 +134,14 @@ const BINDINGS: Bindings = {
   "-": on("nav.back", () => void back()),
   _: on("nav.up", goUp),
   F: on("thread.in", openIn),
-  t: on("focus.record", () => void recordFocus()),
-  T: on("focus.tracking", () => void toggleTracking()),
+  t: on(
+    "focus.record",
+    tracked(() => void recordFocus()),
+  ),
+  T: on(
+    "focus.tracking",
+    tracked(() => void toggleTracking()),
+  ),
   H: on("window.hide", () => void setLayout({ hidden: true })),
   q: on("nav.today", () => void leave()),
   f: on("file.also", fileSelected),
@@ -236,6 +243,14 @@ function reclaimEditor(e: KeyboardEvent): boolean {
 
 /** Not the outline's key: typed into a field, or meant for an open editor. */
 const notOutlines = (e: KeyboardEvent): boolean => typing(e.target) || reclaimEditor(e);
+
+/** A key of time tracking's, which is off for now (timetracking.ts). */
+function tracked(run: () => void): () => void {
+  return () => {
+    if (timeTracking()) run();
+    else flash("Time tracking is off for now");
+  };
+}
 
 /** Esc, ? or q: help closed. */
 function helpKey(e: KeyboardEvent): void {
