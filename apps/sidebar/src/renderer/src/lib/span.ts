@@ -41,7 +41,8 @@ const LINE = 19.5;
 /** Characters on a line of an entry, about (at the sidebar's width). */
 const PER_LINE = 48;
 
-/** A row not seen yet: about how tall it will be, from its text (wrapped), its notes line and its images. */
+/** A row not seen yet: about how tall it will be, from its text (wrapped, and capped as long
+ *  entries are), its notes line and its images. */
 export function guess(row: Line): number {
   if (!isRow(row) || row.thread) return 25;
   const e = row.entry;
@@ -56,7 +57,7 @@ function textHeight(text: string): number {
   if (h === undefined) {
     const lines = text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / PER_LINE)), 0);
     if (heightOf.size > 20_000) heightOf.clear();
-    heightOf.set(text, (h = 6 + lines * LINE));
+    heightOf.set(text, (h = 6 + Math.min(240, lines * LINE)));
   }
   return h;
 }

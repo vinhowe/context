@@ -33,7 +33,7 @@ import { timeTracking } from "$shared/timetracking";
 class Outline {
   constructor(readonly view: View) {}
 
-  /** Open folds, by row key. */
+  /** Open folds (and long entries shown in full), by row key. */
   expanded = $state<string[]>([]);
   /** In the thread on screen, the folds you closed: its threads open by default (folding.ts). */
   shut = $state<string[]>([]);

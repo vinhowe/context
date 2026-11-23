@@ -50,8 +50,9 @@ and moving to any parent or child should be easy.
    - A day's, week's or month's thread has its period's name (`buffer` sets it), drawn quiet in the
      header; `:rename` there says no.
    - The header: the threads it's in first, then its name, then its text, all the size rows are.
-   - Nothing cut short, one size of text (the user: "the only thing we should change is
-     indentation levels"): an entry is shown whole (no "N more lines"), a thread row's name wraps.
+   - One size of text (the user: "the only thing we should change is indentation levels"); a
+     thread row's name wraps. A long entry keeps its "N more lines" cap, `l` to see it all (the
+     user liked that one).
    - Children: always an outline (no days, sittings or time among them, in any thread); a fold
      shows all it holds, in that thread's order (By area's folds stay a peek of the newest).
    - Linked from: backlinks (`refs.ts` `Backlinks`, kept as texts are written; `backlinks.ts`), a

@@ -87,7 +87,7 @@
       [
         [["j", "k", "gg", "G"], "move"],
         [["⌃d", "⌃u"], "half page"],
-        [["l", "h"], "open / fold a thread"],
+        [["l", "h"], "open / fold a thread or a long entry"],
         [["za", "zR", "zM"], "toggle, open all, close all"],
         [["↵"], "go into thread / append to entry"],
       ],

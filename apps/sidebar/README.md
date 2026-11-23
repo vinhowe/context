@@ -157,6 +157,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `j` `k` `gg` `G` | move |
 | `l` / `h` | open a thread's fold (again: step in) / fold, or go to the parent row. A fold shows all a thread holds, in its order, as an outliner's does. In Today's By area, a fold holds the threads inside it instead, latest activity first, a peek of the newest ten with "N earlier, ↵ to go in" above them. `l` or `↵` on "N quiet threads" opens that line like a fold |
 | `za` `zR` `zM` | toggle fold / open all visible / close all |
+| | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes; on a task's line in the log, the box to name it (an unnamed one, or another thread for a named one) |
 | `e` | edit in normal mode |

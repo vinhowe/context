@@ -10,7 +10,7 @@ export const AREAS = {
     "move.line": "j k, ↓ ↑",
     "move.ends": "gg G",
     "move.half-page": "⌃d ⌃u",
-    "fold.open": "l, →, zo: open a fold (again: step in)",
+    "fold.open": "l, →, zo: open a fold (again: step in), or a long entry in full",
     "fold.close": "h, ←, zc: fold, or up to the thread row",
     "fold.toggle": "za, or clicking a fold's arrow or “N more lines”",
     "fold.open-all": "zR",

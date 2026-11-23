@@ -13,6 +13,7 @@
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
   import { hasRefs, withRefs } from "./refchips";
+  import { onResize } from "./resize";
   import type { Detail } from "./plantext";
   import { answerDay, doneOn } from "$shared/daythreads";
   import { ago, stamp } from "./time";
@@ -23,6 +24,8 @@
   import { pinBorder, STANCE_TONE, stanceRow } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import AreaNames from "./AreaNames.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
@@ -33,6 +36,7 @@
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
   import ThreadTitle from "./ThreadTitle.svelte";
+  import Keys from "./Keys.svelte";
 
   const pane = thisPane();
   const { view } = pane;
@@ -163,16 +167,61 @@
   const side = $derived(term ? [term] : []);
   const titleTone = $derived(meta.resolved ? "text-muted-foreground line-through" : "");
 
+  // Long entries are capped (max-h-60) unless expanded; measure whether this one is cut off, now
+  // (so following the tail scrolls past what it adds) and whenever its size changes. Text this
+  // short can't reach the cap, so it isn't measured until it's laid out anyway.
+  const mayOverflow = (text: string): boolean =>
+    text.length > 160 || text.split("\n").length > 4 || text.includes("![");
+  let proseEl = $state<HTMLDivElement>();
+  let overflowing = $state(false);
+  let long = $state(false);
+  let hiddenLines = $state(0);
+  $effect(() => {
+    track(html, expanded);
+    const el = proseEl;
+    if (!el) return;
+    const measure = () => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 19.5;
+      const cap = 240; // max-h-60
+      long = el.scrollHeight > cap + 1;
+      overflowing = !expanded && el.scrollHeight > el.clientHeight + 1;
+      hiddenLines = Math.max(1, Math.round((el.scrollHeight - cap) / lh));
+    };
+    if (mayOverflow(entry.text)) measure(); // (short ones can't: the observer still checks)
+    return onResize(el, measure);
+  });
+
   const onclick = (e: MouseEvent): void => rowClick(e, onselect);
 </script>
 
 {#snippet prose()}
   {#if meta.hasText}
-    <!-- Whole, as an outliner's points are (the user, 2026-11-23: "Why do we truncate a point?"). -->
-    <div use:linkIcons={html} class="prose-entry">
+    <div
+      bind:this={proseEl}
+      use:linkIcons={html}
+      class="prose-entry {!expanded ? 'max-h-60 overflow-hidden' : ''} {!expanded && overflowing
+        ? '[mask-image:linear-gradient(to_bottom,black_70%,transparent)]'
+        : ''}"
+    >
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
       {@html html}
     </div>
+    {#if overflowing || (expanded && long)}
+      <button
+        class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
+        use:tally={"fold.toggle"}
+        onclick={(e) => {
+          e.stopPropagation();
+          ontoggle();
+        }}
+      >
+        {#if expanded}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
+          1
+            ? ""
+            : "s"}{/if}
+        <Keys keys={expanded ? "h" : "l"} class="h-3.5" />
+      </button>
+    {/if}
   {/if}
 {/snippet}
 

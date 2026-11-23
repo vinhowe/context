@@ -23,13 +23,14 @@ export function setOpen(key: string, open: boolean): void {
   outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
 }
 
-/** l: open the selected thread's fold (or the quiet line); if it's already open, step into it. */
+/** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
+ *  already open, step into it. */
 export function openFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if (notAFold(r)) return moreOn(r);
-  if (isRow(r) && !r.thread) return; // (an entry is shown whole: nothing to open)
   if (!r.expanded) setOpen(r.key, true);
+  else if (isRow(r) && !r.thread) return;
   else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
   else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
   else flash("Empty thread, [[↵]] to go in and write there");
