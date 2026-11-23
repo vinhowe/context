@@ -60,12 +60,9 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox): void {
 /** What was in front during tasks (attention.ts). */
 export function registerAttentionIpc(history: WindowHistory | null, holds: Holds): void {
   answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => ({ windows: [], ms: 0 })));
-  // A private thread on a page: nothing of the screen kept meanwhile, and its window out of any
-  // screenshot or screen share (each window as its own page says; otherwise capturable, so the
-  // user can send screenshots: 2026-11-23).
-  ipcMain.on("attention:private", (e, on: unknown) => {
+  // A private thread on a page: nothing of the screen kept meanwhile (and see registerCaptureIpc).
+  obey("attention:private", (on: unknown) => {
     holds.set("private", on === true);
-    BrowserWindow.fromWebContents(e.sender)?.setContentProtection(on === true);
   });
 }
 
@@ -82,6 +79,15 @@ export function registerServerIpc(on: Server | null): void {
     if (server === on) return "there";
     restartOn(server);
     return "restarting";
+  });
+}
+
+/** A window with a private thread on its page is out of any screenshot or screen share; otherwise
+ *  it can be captured, so the user can send screenshots (2026-11-23). Each window as its own page
+ *  says. Always on: not only with the pedals (registerAttentionIpc). */
+function registerCaptureIpc(): void {
+  ipcMain.on("attention:private", (e, on: unknown) => {
+    BrowserWindow.fromWebContents(e.sender)?.setContentProtection(on === true);
   });
 }
 
@@ -148,6 +154,7 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
     return assetName(storeAsset(log.assetsDir, Buffer.from(bytes), ext));
   });
   registerWindowIpc(sidebar);
+  registerCaptureIpc();
   obey("diag:report", (problem) => {
     report({ ...problem, source: "renderer" });
   });
