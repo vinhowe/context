@@ -71,7 +71,7 @@
   <div class="flex items-start gap-1.5">
     {#if view.head}
       <h1
-        class="line-clamp-2 min-w-0 flex-1 text-xs font-semibold break-words {(many && !here) || name?.derived
+        class="min-w-0 flex-1 font-semibold break-words {(many && !here) || name?.derived
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >
@@ -134,9 +134,7 @@
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
-        class="line-clamp-2 min-w-0 flex-1 text-sm font-semibold break-words {many && !here
-          ? 'text-muted-foreground'
-          : 'text-foreground'}"
+        class="min-w-0 flex-1 font-semibold break-words {many && !here ? 'text-muted-foreground' : 'text-foreground'}"
       >
         {bufferName(view.span, view.date)}
       </h1>

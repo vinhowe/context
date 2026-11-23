@@ -1,7 +1,6 @@
 <script lang="ts">
-  // A thread row's start (Entry.svelte): its fold arrow, how the day's going with it, and its
-  // title, which goes in. (Whether it's for planning is the header's to say, in it.)
-  import type { Component } from "svelte";
+  // A thread row's start (Entry.svelte): its fold arrow and its name (wrapped, as any point is),
+  // which goes in.
   import type { Entry, Id } from "$shared/model";
   import { tally } from "./tally";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -12,7 +11,6 @@
     title,
     expanded,
     tone,
-    PlanIcon,
     ontoggle,
     onjump,
   }: {
@@ -20,15 +18,13 @@
     title: string;
     expanded: boolean;
     tone: string;
-    /** How the day's going with it, if it's on the plan. */
-    PlanIcon?: Component<{ class?: string }>;
     ontoggle: () => void;
     onjump: (id: Id) => void;
   } = $props();
 </script>
 
 <button
-  class="flex w-3 shrink-0 justify-center self-center text-muted-foreground hover:text-foreground"
+  class="flex h-lh w-3 shrink-0 items-center justify-center self-start text-muted-foreground hover:text-foreground"
   title="l / h to open and fold"
   use:tally={"fold.toggle"}
   onclick={(e) => {
@@ -37,9 +33,8 @@
   }}
   >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
 >
-{#if PlanIcon}<PlanIcon class="size-3 shrink-0 self-center text-muted-foreground" />{/if}
 <button
-  class="min-w-0 flex-1 truncate text-left font-medium hover:underline {tone}"
+  class="min-w-0 flex-1 text-left break-words hover:underline {tone}"
   title="Enter to go in"
   use:tally={["row.enter", "dblclick"]}
   ondblclick={(e) => {

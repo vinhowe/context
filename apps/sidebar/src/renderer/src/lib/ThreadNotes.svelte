@@ -56,7 +56,7 @@
     {:else if view.body}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
-        class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-sm/relaxed text-foreground"
+        class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-foreground"
         use:tally={["edit.notes", "dblclick"]}
         ondblclick={editBody}
         onclick={followRef}

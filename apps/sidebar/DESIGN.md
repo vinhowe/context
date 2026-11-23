@@ -638,7 +638,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Never use the centered dot "·"** anywhere in the UI. Separate items with chips, pills,
   spacing or commas.
 - **Counts** sit in a small rounded pill.
-- **Long entries** are capped with a fade and expand in place.
+- **One size of text, and nothing cut short.** An entry is shown whole, a thread's name wraps,
+  and the focused entry's name and text are the size its children are: in an outline, only
+  indentation says where a line sits.
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. The selected row (or the
   one under the mouse) shows its own time at the right. No time column.
