@@ -131,6 +131,7 @@ export const AREAS = {
     "pane.move": "⌃w j k h l, ⌃j ⌃k ⌃h ⌃l, ⌃w w W p t b (⌃ held or not): into another pane, or a click in it",
     "pane.close": "⌃w c (or q): the pane you're in closed",
     "pane.only": "⌃w o: only the pane you're in",
+    "pane.popout": "⌃w T or :window: the pane you're in, in a window of its own",
   },
   Filter: {
     // (filter.open meant / while / covered only the thread's own entries; that's g/ now, so the

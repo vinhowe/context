@@ -1,6 +1,7 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
 import { endRange, splitOff, startRange } from "./threadof";
+import { popOut } from "./popout";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
 import type { Feature } from "$shared/features";
@@ -73,6 +74,7 @@ function paneKeys(): Bindings {
       ]),
     ),
     "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
+    "<C-w>T": on("pane.popout", () => void popOut()),
     "<C-k>": on("pane.move", up),
     "<C-j>": on("pane.move", down),
     "<C-h>": on("pane.move", up),

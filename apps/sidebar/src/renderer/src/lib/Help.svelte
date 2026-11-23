@@ -79,6 +79,7 @@
         [["⌃w p"], "back to the pane you were in last (⌃w t, ⌃w b: the first, the last)"],
         [["⌃w ⌃w"], "any ⌃w command works with ⌃ still held, as in vim"],
         [["⌃w c", "⌃w o"], "close the pane you're in / only the one you're in"],
+        [["⌃w T", ":window"], "the pane you're in, in a window of its own"],
         [["dd"], "on a pin in g': unpin"],
       ],
     ],

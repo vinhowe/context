@@ -45,6 +45,7 @@ const api = {
   openBox: (show: Commands["box:open"][0]) => tell("box:open", show),
   showTask: (task: Commands["task:shown"][0]) => tell("task:shown", task),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
+  popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
   inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),

@@ -1,6 +1,6 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
 import { join } from "node:path";
-import { clipboard, ipcMain, shell } from "electron";
+import { clipboard, ipcMain, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
 import type { Commands, Requests, Server } from "$shared/ipc";
 import { MAX_ASSET, storeAsset } from "./assets.js";
@@ -23,12 +23,26 @@ type Handler<K extends keyof Requests> = (
   ...args: Requests[K]["args"]
 ) => Requests[K]["result"] | Promise<Requests[K]["result"]>;
 
-function answer<K extends keyof Requests>(channel: K, fn: Handler<K>): void {
-  ipcMain.handle(channel, (_e, ...args: unknown[]) => fn(...(args as Requests[K]["args"])));
+/** A request only the sidebar's own page acts on; from a window of its own (popout.ts), `elsewise`. */
+interface Only<K extends keyof Requests> {
+  from: (sender: WebContents) => boolean;
+  elsewise: Handler<K>;
 }
 
-function obey<K extends keyof Commands>(channel: K, fn: (...args: Commands[K]) => void): void {
-  ipcMain.on(channel, (_e, ...args: unknown[]) => {
+function answer<K extends keyof Requests>(channel: K, fn: Handler<K>, only?: Only<K>): void {
+  ipcMain.handle(channel, (e, ...args: unknown[]) =>
+    (only && !only.from(e.sender) ? only.elsewise : fn)(...(args as Requests[K]["args"])),
+  );
+}
+
+/** `only`: a command about the sidebar's own window, which another window's page doesn't give. */
+function obey<K extends keyof Commands>(
+  channel: K,
+  fn: (...args: Commands[K]) => void,
+  only?: (sender: WebContents) => boolean,
+): void {
+  ipcMain.on(channel, (e, ...args: unknown[]) => {
+    if (only && !only(e.sender)) return;
     fn(...(args as Commands[K]));
   });
 }
@@ -67,6 +81,51 @@ export function registerServerIpc(on: Server | null): void {
   });
 }
 
+/** The sidebar's own window: its layout, the keyboard, its width, its focus. Its page's alone, not a
+ *  window of its own's (popout.ts). */
+function registerWindowIpc(sidebar: SidebarWindow): void {
+  const mine = (sender: WebContents): boolean => sidebar.owns(sender);
+  answer("wm:set", (change) => sidebar.setLayout(change), { from: mine, elsewise: () => sidebar.status() });
+  answer("wm:status", () => sidebar.status());
+  answer("wm:debug", () => sidebar.debug());
+
+  obey(
+    "win:take-keyboard",
+    () => {
+      sidebar.summon({ kind: "composer" });
+    },
+    mine,
+  );
+  obey(
+    "win:yield",
+    () => {
+      sidebar.yieldFocus();
+    },
+    mine,
+  );
+  obey(
+    "win:columns",
+    (n) => {
+      sidebar.setColumns(n);
+    },
+    mine,
+  );
+  obey(
+    "win:dom-focus",
+    (focused) => {
+      sidebar.setDomFocus(focused);
+    },
+    mine,
+  );
+  obey(
+    "win:summon-drawn",
+    () => {
+      summonReached("drawn");
+    },
+    mine,
+  );
+}
+
 export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {
   answer("store:load", () => {
     startReached("log");
@@ -84,25 +143,7 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
     if (!/^[a-z0-9]{1,8}$/.test(ext) || !(bytes instanceof Uint8Array) || bytes.length > MAX_ASSET) return null;
     return assetName(storeAsset(log.assetsDir, Buffer.from(bytes), ext));
   });
-  answer("wm:set", (change) => sidebar.setLayout(change));
-  answer("wm:status", () => sidebar.status());
-  answer("wm:debug", () => sidebar.debug());
-
-  obey("win:take-keyboard", () => {
-    sidebar.summon({ kind: "composer" });
-  });
-  obey("win:yield", () => {
-    sidebar.yieldFocus();
-  });
-  obey("win:columns", (n) => {
-    sidebar.setColumns(n);
-  });
-  obey("win:dom-focus", (focused) => {
-    sidebar.setDomFocus(focused);
-  });
-  obey("win:summon-drawn", () => {
-    summonReached("drawn");
-  });
+  registerWindowIpc(sidebar);
   obey("diag:report", (problem) => {
     report({ ...problem, source: "renderer" });
   });

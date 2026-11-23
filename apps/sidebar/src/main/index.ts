@@ -28,6 +28,7 @@ import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
 import { dockUp } from "./dock.js";
 import { WritingWindows } from "./writing.js";
+import { PopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync } from "./server.js";
@@ -227,6 +228,18 @@ function startUsage(dir: string, device: string): UsageLog {
   return u;
 }
 
+/** Windows of their own (popout.ts): the same page as the sidebar's, given the log's events. */
+function startPopOuts(log: EventLog): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  const popOuts = new PopOuts({
+    preload: join(here, "../preload/index.mjs"),
+    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+  });
+  log.onChange((evs) => {
+    popOuts.push("store:events", evs);
+  });
+}
+
 function start(): void {
   startReached("ready");
   watchMainStalls();
@@ -261,6 +274,7 @@ function start(): void {
       sidebar.push("write:open", entries);
     },
   });
+  startPopOuts(log);
   watchReminders(log, (entry) => answerAt(sidebar, entry));
   log.onChange((evs) => {
     sidebar.push("store:events", evs);

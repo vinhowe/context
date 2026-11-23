@@ -124,6 +124,7 @@ export const panelApi: SidebarApi = {
   openBox: nothing,
   showTask: nothing,
   openWriting: nothing,
+  popOut: nothing, // (a pane in the browser panel has no windows of its own)
   inPrivate: nothing,
   onInset: on("win:inset"),
   reportFocus: nothing,

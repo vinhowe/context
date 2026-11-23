@@ -256,6 +256,7 @@ function installWindowApi(): void {
     report: tell("report"),
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
+    popOut: tell("popOut"),
     copy: tell("copy"),
     // Usage counts aren't anything the user sees: kept apart from the calls, for the list of
     // features the run never uses.

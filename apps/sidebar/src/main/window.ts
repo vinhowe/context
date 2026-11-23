@@ -1,6 +1,6 @@
 // The sidebar window: where it sits, whether it's pinned, hidden, or out of the way of another
 // app's fullscreen Space, and handing the keyboard over and back.
-import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle } from "electron";
+import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle, type WebContents } from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
@@ -57,6 +57,11 @@ export class SidebarWindow {
 
   private get native(): NativeWM | null {
     return this.o.native;
+  }
+
+  /** A request came from the sidebar's own page (not a window of its own: popout.ts). */
+  owns(sender: WebContents): boolean {
+    return !this.win.isDestroyed() && sender === this.win.webContents;
   }
 
   push<K extends keyof Pushes>(channel: K, payload: Pushes[K]): void {

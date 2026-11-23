@@ -1,6 +1,7 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { fileCommits } from "./filecommits";
+import { openedAt, poppedOut } from "./popout";
 import { timeTracking } from "$shared/timetracking";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
@@ -131,7 +132,15 @@ function keepLeftOver(): void {
   flash(`Kept what you were writing in “${titleOf(e)}”`);
 }
 
+/** A window of its own (popout.ts): at its thread. The sidebar's chores on loading (what a crash
+ *  left, commits to file, breaks) are the sidebar's, done once. */
+function onLoadedApart(): void {
+  view.id = openedAt();
+  focusRoot();
+}
+
 function onLoaded(): void {
+  if (poppedOut) return onLoadedApart();
   // (Time tracking is off for now, timetracking.ts: focus tracking too, if it was on.)
   if (!timeTracking() && store.model.tracking) void act.setTracking(false);
   keepLeftOver();

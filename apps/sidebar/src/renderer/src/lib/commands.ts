@@ -1,6 +1,7 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
 import { titleOf, type Entry, type Id } from "$shared/model";
+import { popOut } from "./popout";
 import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
@@ -159,6 +160,7 @@ const COMMANDS: Command[] = [
   },
   { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
   { f: "thread.open", names: ["open"], run: () => openCommand() },
+  { f: "pane.popout", names: ["window"], run: () => popOut() },
   {
     f: "thread.notes",
     names: ["notes"],

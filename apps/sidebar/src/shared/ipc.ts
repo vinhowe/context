@@ -173,6 +173,8 @@ export interface Commands {
   "win:dom-focus": [focused: boolean];
   /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */
   "win:summon-drawn": [];
+  /** A window of its own (main/popout.ts), at this thread ("": glance). */
+  "win:pop-out": [thread: string];
   /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
   "open:external": [url: string];
