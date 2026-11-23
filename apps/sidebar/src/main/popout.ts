@@ -3,20 +3,35 @@
 // the sidebar is. The sidebar stays as it is; a window is moved and closed as any window is.
 // Requests about the sidebar's own window (the keyboard, its width, its layout) are the sidebar's
 // alone (ipc.ts).
+import { join } from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
 import type { Pushes } from "$shared/ipc";
+import type { EventLog } from "./store.js";
 
 const WIDTH = 720;
 const HEIGHT = 820;
 /** Each new one this far down and right of the last, so they don't sit exactly on top. */
 const STEP = 24;
 
-export interface PopOutOptions {
+/** Windows of their own, the same page as the sidebar's (main's build, in `here`), given the log's
+ *  events. */
+export function startPopOuts(log: EventLog, here: string): void {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  const popOuts = new PopOuts({
+    preload: join(here, "../preload/index.mjs"),
+    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+  });
+  log.onChange((evs) => {
+    popOuts.push("store:events", evs);
+  });
+}
+
+interface PopOutOptions {
   preload: string;
   page: { url: string } | { file: string };
 }
 
-export class PopOuts {
+class PopOuts {
   private readonly wins = new Set<BrowserWindow>();
 
   constructor(private readonly o: PopOutOptions) {
