@@ -117,7 +117,8 @@ export class SidebarWindow {
     });
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true });
     w.setHiddenInMissionControl(true);
-    w.setContentProtection(true); // never in a screen capture, nor shared
+    // Out of screen captures until its page says it isn't in a private thread (ipc.ts).
+    w.setContentProtection(true);
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
     watchRenderer(w.webContents);

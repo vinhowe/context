@@ -1,6 +1,6 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
 import { join } from "node:path";
-import { clipboard, ipcMain, shell, type WebContents } from "electron";
+import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
 import type { Commands, Requests, Server } from "$shared/ipc";
 import { MAX_ASSET, storeAsset } from "./assets.js";
@@ -60,8 +60,12 @@ export function registerTaskIpc(border: TaskBorder, box: PedalBox): void {
 /** What was in front during tasks (attention.ts). */
 export function registerAttentionIpc(history: WindowHistory | null, holds: Holds): void {
   answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => ({ windows: [], ms: 0 })));
-  obey("attention:private", (on: unknown) => {
+  // A private thread on a page: nothing of the screen kept meanwhile, and its window out of any
+  // screenshot or screen share (each window as its own page says; otherwise capturable, so the
+  // user can send screenshots: 2026-11-23).
+  ipcMain.on("attention:private", (e, on: unknown) => {
     holds.set("private", on === true);
+    BrowserWindow.fromWebContents(e.sender)?.setContentProtection(on === true);
   });
 }
 

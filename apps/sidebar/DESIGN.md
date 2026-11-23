@@ -441,8 +441,10 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   there. An entry also filed somewhere public is private all the same: private wins.
 - **In it, everything shows**, with "private" in the header (no hidden state), and while you're
   there nothing of the screen is kept: no window history, time that doesn't
-  count, as with the pedal box open (`main/holds.ts`). The sidebar itself is never in any
-  screenshot or screen share (content protection), private or not. The page marks itself
+  count, as with the pedal box open (`main/holds.ts`), and its window is out of any screenshot or
+  screen share (content protection, each window as its own page says; otherwise it can be
+  captured, so the user can send screenshots; the writing window stays out of them always). The
+  page marks itself
   (`<html data-private>`), and the tools that look at it refuse: `scripts/cdp.ts` takes no
   screenshot and evaluates nothing (so the deploy's screenshot is skipped too).
 - **A change, not navigation:** undo puts it back; `:private` again ends it.

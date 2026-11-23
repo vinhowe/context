@@ -58,7 +58,8 @@ class PopOuts {
       show: false,
       webPreferences: { preload: this.o.preload, sandbox: false },
     });
-    win.setContentProtection(true); // as the sidebar: never in a screen capture, nor shared
+    // As the sidebar: out of screen captures until its page says it isn't in a private thread.
+    win.setContentProtection(true);
     win.webContents.on("will-navigate", (e) => {
       e.preventDefault(); // links open in the browser, not here
     });
