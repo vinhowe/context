@@ -8,6 +8,7 @@
   import { closeOverlay, ui } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
+  import { claude, claudeFont } from "./claudecopy";
 
   const groups: [string, [string[], string][]][] = [
     [
@@ -30,13 +31,13 @@
         [["S"], "split this entry off into a thread of its own, and go in"],
         [["V"], "a run of entries for S (j k stretch it, Esc lets go)"],
         [["-"], "back (again: further back)"],
-        [["_"], "up to the thread you came from (or another it's in)"],
+        [["_"], claude("up to the thread you came from (or another it's in)")],
         [["F"], "put this thread in another (↵ toggles)"],
-        [["T"], "focus tracking on / off (off for now)"],
-        [["t"], "record: I'm in this thread now (off for now)"],
+        [["T"], claude("focus tracking on / off (off for now)")],
+        [["t"], claude("record: I'm in this thread now (off for now)")],
         [[":e name"], "go to or create"],
         [[":rename"], "rename"],
-        [[":names"], "which threads' first lines are names"],
+        [[":names"], claude("which threads' first lines are names")],
         [["x"], "in a thread, on an entry: cross it off (under “N closed” at the top); again: not"],
         [[":finish", ":letgo"], "finish for good / let go"],
       ],
@@ -68,7 +69,7 @@
         [["P", ":pin"], "pin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)"],
         [[":unpin"], "unpin"],
         [["gp"], "to a pin in the strip at the top (again: the next)"],
-        [["gd"], "to where the selected entry lives; already there, into it"],
+        [["gd"], claude("to where the selected entry lives; already there, into it")],
         [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
         [["gt"], "the threads: Recent, By area, and what's in no thread"],
         [["gL"], "the day's log: everything written that day (again, or q: back to the Plan)"],
@@ -112,7 +113,7 @@
         [["o", "O"], "write a new entry; on the Plan, the week or the month: a new line under the row (O: above)"],
         [["b"], "edit thread notes (at Today: the day's, week's or month's)"],
         [["s"], "capture into this thread"],
-        [["f"], "also file into… (Linked from: file here)"],
+        [["f"], claude("also file into… (Linked from: file here)")],
         [["m"], "move to another thread"],
         [["dd"], "remove from thread"],
         [["J", "K"], "move an entry down or up: the thread in your order (:bytime: as written)"],
@@ -213,7 +214,7 @@
           <span class="flex w-[5.5rem] shrink-0 flex-wrap gap-0.5">
             {#each keys as k (k)}<Keys keys={k} />{/each}
           </span>
-          <span class="text-muted-foreground">{what}</span>
+          <span class="text-muted-foreground {claudeFont(what)}">{what}</span>
         </div>
       {/each}
     </div>

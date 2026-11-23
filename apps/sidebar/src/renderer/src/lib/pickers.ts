@@ -1,6 +1,7 @@
 // The thread finder, per purpose: what it lists, what its prompt and create row say, and what
 // picking or creating does. Switcher.svelte shows a picker without knowing what it's for.
 import type { FinderPurpose } from "$shared/features";
+import { claude } from "./claudecopy";
 import { titleOf, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { moveEntryTo } from "./changes";
@@ -65,7 +66,7 @@ export function fileSelected(): void {
 /** f on a backlink (backlinks.ts): filed in the thread on screen, its last child. */
 async function fileHere(entry: Id, thread: Id): Promise<void> {
   await act.fileInto(entry, thread);
-  flash(`Filed in ${titleOf(store.model.get(thread))}, u to undo`);
+  flash(claude(`Filed in ${titleOf(store.model.get(thread))}, u to undo`));
 }
 
 /** m: move the selected entry out of the thread it's shown under and into another. An entry in

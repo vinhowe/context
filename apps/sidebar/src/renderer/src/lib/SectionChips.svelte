@@ -5,6 +5,7 @@
   // the chips don't fit: a section coming or going never moves the log below it (the user: adding
   // to the plan made it jerk down).
   import { SECTION_NAMES } from "./outline";
+  import { claudeFont } from "./claudecopy";
   import { thisPane } from "./panes.svelte";
   import { openSection, sectionCounts } from "./sectionkeys";
   import { folds } from "./sections.svelte";
@@ -28,7 +29,10 @@
       onclick={() => {
         used("section.chip", "click");
         void openSection(c.s);
-      }}>{SECTION_NAMES[c.s]}<span class="tabular-nums text-foreground/60">{c.n}</span></button
+      }}
+      ><span class={claudeFont(SECTION_NAMES[c.s])}>{SECTION_NAMES[c.s]}</span><span
+        class="tabular-nums text-foreground/60">{c.n}</span
+      ></button
     >
   {/each}
 </div>

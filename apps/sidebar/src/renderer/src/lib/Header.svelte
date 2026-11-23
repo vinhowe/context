@@ -71,7 +71,7 @@
   <div class="flex items-start gap-1.5">
     {#if view.head}
       <h1
-        class="min-w-0 flex-1 font-semibold break-words {(many && !here) || name?.derived
+        class="min-w-0 flex-1 font-body font-semibold break-words {(many && !here) || name?.derived
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >

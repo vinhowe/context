@@ -2,6 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/inter";
+/* Bundled, so they work offline: what's written (font-body), and the copy Claude wrote (font-claude). */
+@import "@fontsource/source-serif-pro/400.css";
+@import "@fontsource/source-serif-pro/400-italic.css";
+@import "@fontsource/source-serif-pro/600.css";
+@import "@fontsource/source-serif-pro/600-italic.css";
+@import "@fontsource/source-serif-pro/700.css";
+@import "@fontsource/source-serif-pro/700-italic.css";
+@import "@fontsource/comic-relief/400.css";
+@import "@fontsource/comic-relief/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -143,13 +152,26 @@ body {
 }
 
 /* Entry prose: markdown, tightened for a narrow column. */
+/* What's written is in Source Serif, the interface around it in Inter; the serif's small letters
+   made as tall as Inter's (its x-height, 0.546), so the two read as one size. */
+@utility font-body {
+  font-family: "Source Serif Pro", serif;
+  font-size-adjust: 0.546;
+}
+/* The copy Claude wrote (claudecopy.ts), told apart at a glance (the user asked, 2026-11-23). */
+@utility font-claude {
+  font-family: "Comic Relief", var(--font-sans);
+}
 .prose-entry {
+  @apply font-body;
   overflow-wrap: anywhere;
   user-select: text;
 }
 /* A reference to an entry ($shared/refs.ts): the entry's title now, as a chip. */
 .ref-chip {
   display: inline-block;
+  font-family: var(--font-sans);
+  font-size-adjust: none;
   max-width: 18em;
   overflow: hidden;
   text-overflow: ellipsis;

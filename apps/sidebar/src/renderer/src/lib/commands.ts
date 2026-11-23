@@ -1,6 +1,7 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
 import { titleOf, type Entry, type Id } from "$shared/model";
+import { claude } from "./claudecopy";
 import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
@@ -104,7 +105,7 @@ async function deleteThread(thread: Entry): Promise<void> {
 }
 
 async function rename(thread: Entry, arg: string): Promise<void> {
-  if (store.model.buffers.has(thread.id)) flash("Its name is its date's", "warn");
+  if (store.model.buffers.has(thread.id)) flash(claude("Its name is its date's"), "warn");
   else if (arg) await act.rename(renaming(thread, arg));
 }
 

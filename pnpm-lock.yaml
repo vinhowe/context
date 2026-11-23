@@ -114,6 +114,12 @@ importers:
 
   apps/sidebar:
     dependencies:
+      '@fontsource/comic-relief':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/source-serif-pro':
+        specifier: 5.3.0
+        version: 5.3.0
       dompurify:
         specifier: ^3.2.3
         version: 3.4.14
@@ -837,11 +843,17 @@ packages:
   '@fontsource/barlow-semi-condensed@5.3.0':
     resolution: {integrity: sha512-EdpQ1GlLMofGqDsQhEw+g6DonNKmzt21p8y/oNbTl4BFzEkqYkFyE2fj25YGxmZBL/LZZGAxe74FlvEWcgc31w==}
 
+  '@fontsource/comic-relief@5.3.0':
+    resolution: {integrity: sha512-MC00QAh/tMpwmdcQwcaDfUQg28izTrmj3UfjAzTL8OeZKuVhlwLN21KH2MbRNJ8BjD08alVTPaUUB6Z19PtRWw==}
+
   '@fontsource/crimson-pro@5.3.0':
     resolution: {integrity: sha512-PXQH0NGma2wwskZAySBH+s/ezAYBwyDH0I4oRURBu9u81nNUCm5DcNCJaUS9H0UR1y8qlslLfVRU6mnDBpffrA==}
 
   '@fontsource/fraunces@5.3.0':
     resolution: {integrity: sha512-LEHTOBiZufQzAvnAe2rZ8ZknbDS28Q9kzwb0L+gZJEmjLGr8hhZ/5NuHXwDuHBWhVXYoiGGXmrb0H6Ko/RrHTg==}
+
+  '@fontsource/source-serif-pro@5.3.0':
+    resolution: {integrity: sha512-YFHaHYBYSgjh2TFvK6r5Rj1B+BQ3GW3VTlS/FyWT5K44OlJTNU2kGjVh66c2nUqIUxPtgJEt+JJNMMaMShtM+A==}
 
   '@hono/node-server@2.1.1':
     resolution: {integrity: sha512-ELuehkj5VCBdgEw9zs+ivkKwyzzUCSQuE96YmiPvn1ECBoZCczbFXJLeEGMTYjphP6gydh4pHMqEYPVMYUVgQg==}
@@ -3738,9 +3750,13 @@ snapshots:
 
   '@fontsource/barlow-semi-condensed@5.3.0': {}
 
+  '@fontsource/comic-relief@5.3.0': {}
+
   '@fontsource/crimson-pro@5.3.0': {}
 
   '@fontsource/fraunces@5.3.0': {}
+
+  '@fontsource/source-serif-pro@5.3.0': {}
 
   '@hono/node-server@2.1.1(hono@4.13.4)':
     dependencies:

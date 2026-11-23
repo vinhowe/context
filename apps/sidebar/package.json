@@ -17,6 +17,8 @@
     "gateway": "node --import ./src/report/resolve.ts src/gateway/main.ts"
   },
   "dependencies": {
+    "@fontsource/comic-relief": "5.3.0",
+    "@fontsource/source-serif-pro": "5.3.0",
     "dompurify": "^3.2.3",
     "marked": "^15.0.4",
     "ws": "^8.18.0"

@@ -85,7 +85,13 @@ function defineEx(): void {
 const theme = EditorView.theme({
   "&": { color: "var(--foreground)", backgroundColor: "transparent", fontSize: "12px" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.625", overflow: "auto" },
+  // What's written, in the body font (app.css font-body).
+  ".cm-scroller": {
+    fontFamily: '"Source Serif Pro", serif',
+    fontSizeAdjust: "0.546",
+    lineHeight: "1.625",
+    overflow: "auto",
+  },
   ".cm-content": { padding: "0", caretColor: "var(--foreground)" },
   ".cm-line": { padding: "0" },
   ".cm-placeholder": { color: "var(--muted-foreground)" },

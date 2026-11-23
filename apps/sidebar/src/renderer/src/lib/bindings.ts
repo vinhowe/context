@@ -1,6 +1,7 @@
 // The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
 // inputs handle their own keys; these only see keys meant for the outline.
 import { endRange, splitOff, startRange } from "./threadof";
+import { claude } from "./claudecopy";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
 import type { Feature } from "$shared/features";
@@ -239,7 +240,7 @@ const notOutlines = (e: KeyboardEvent): boolean => typing(e.target) || reclaimEd
 function tracked(run: () => void): () => void {
   return () => {
     if (timeTracking()) run();
-    else flash("Time tracking is off for now");
+    else flash(claude("Time tracking is off for now"));
   };
 }
 

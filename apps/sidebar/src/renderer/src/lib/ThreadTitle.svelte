@@ -34,7 +34,7 @@
   >{#if expanded}<ChevronDown class="size-3" />{:else}<ChevronRight class="size-3" />{/if}</button
 >
 <button
-  class="min-w-0 flex-1 text-left break-words hover:underline {tone}"
+  class="min-w-0 flex-1 text-left font-body break-words hover:underline {tone}"
   title="Enter to go in"
   use:tally={["row.enter", "dblclick"]}
   ondblclick={(e) => {
