@@ -2,7 +2,8 @@
 // each: text, focus (and what's typed in a focused input), selection, calls into main, scroll, a
 // normalized DOM (hashed), and optionally a screenshot hash. The clock is frozen, the time zone
 // is pinned (days are local dates), the platform is a Mac (so Mod is ⌘), and window.sidebar is
-// the stub, so runs are repeatable.
+// the stub, so runs are repeatable. Nothing sleeps: each action is followed by the page being
+// quiet (quiet.ts), so a run is as fast as the page.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -23,6 +24,7 @@ import "./done.ts"; // and what's done today, under Done
 import "./order.ts"; // and a thread in your order
 import "./buffers.ts"; // and the day's, week's and month's buffers
 import "./outliner.ts"; // and last, a thread as an outliner
+import { QUIET } from "./quiet.ts";
 import { STUB } from "./stub.ts";
 
 /** What one step left on screen. */
@@ -48,7 +50,7 @@ export interface Trace {
 }
 
 export interface DriveOptions {
-  /** The built renderer: apps/sidebar/out/renderer. */
+  /** The built renderer (build.ts). */
   root: string;
   height?: number;
   shots?: boolean;
@@ -79,8 +81,12 @@ async function serve(page: Page, root: string): Promise<void> {
 }
 
 async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; close: () => Promise<void> }> {
-  const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  // Painted as it's quiet, not at leisure: a screenshot is the same for the same page only if each
+  // tile is drawn whole, not patched where it changed.
+  const args = o.shots ? ["--disable-partial-raster"] : [];
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args });
   const page = await browser.newPage({ viewport: { width: 340, height: o.height ?? 820 }, timezoneId: ZONE });
+  for (const install of QUIET) await page.context().addInitScript(install); // before the clock
   await page.clock.install({ time: new Date(Date.parse(START) - 1000) });
   await page.clock.pauseAt(new Date(START)); // from here, time moves only with runFor
   // CodeMirror reads the platform when it loads: be a Mac, so Mod is ⌘ as on photon.
@@ -96,30 +102,12 @@ async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; cl
   return { page, close: () => browser.close() };
 }
 
-async function settle(page: Page, ms: number): Promise<void> {
-  await page.waitForTimeout(10);
-  await page.clock.runFor(ms);
-  await page.waitForTimeout(10);
-}
+/** Until what the browser does on its own time is done (quiet.ts): no sleeping, and the frozen
+ *  clock stays where it is. */
+const quiet = (page: Page): Promise<number> => page.evaluate(() => window.__quiet());
 
-/** The log's stand-in space for rows out of view (inview.svelte.ts) is guessed from the rows
- *  measured so far, and the browser measures them on its own time, so wait (real time: the frozen
- *  clock stays where it is) until that space and the scroll stop changing. */
-async function measured(page: Page): Promise<void> {
-  const space = (): Promise<string> =>
-    page.evaluate(() => {
-      const main = document.querySelector("main");
-      const stands = main ? [...main.querySelectorAll("div[style^='height']")] : [];
-      return `${stands.map((d) => d.getAttribute("style") ?? "").join()} ${String(main?.scrollTop ?? 0)}`;
-    });
-  let last = await space();
-  for (let n = 0; n < 20; n++) {
-    await page.waitForTimeout(16);
-    const now = await space();
-    if (now === last) return;
-    last = now;
-  }
-}
+/** Quiet, the frozen clock moved on `ms` (each timer due by then firing), quiet. */
+const settle = (page: Page, ms: number): Promise<number> => page.evaluate((m) => window.__settle(m), ms);
 
 /** Keys pressed only if `when` (code, in the page) holds. */
 async function keysIf(page: Page, a: { keysIf: string[]; when: string }): Promise<void> {
@@ -131,7 +119,7 @@ async function keysIf(page: Page, a: { keysIf: string[]; when: string }): Promis
 async function upTo(page: Page, found: string): Promise<void> {
   for (let n = 0; n < 20 && !(await page.evaluate(`!!(${found})`)); n++) {
     const top = Number(await page.evaluate(`(document.querySelector("main").scrollTop -= 400)`));
-    await page.waitForTimeout(16);
+    await quiet(page);
     if (top <= 0) break;
   }
 }
@@ -217,8 +205,7 @@ export async function drive(o: DriveOptions): Promise<Trace> {
     if (process.env.BEHAVIOR_STEPS) console.error(`#${String(i)} ${step.label}`);
     for (const a of step.do) await act(page, a);
     await settle(page, 200);
-    await page.waitForTimeout(50);
-    await measured(page);
+    await page.evaluate(() => window.__hover());
     const seen = await page.evaluate(look);
     const shot = o.shots ? sha(await page.screenshot()) : undefined;
     // (The renderer's own stall reports depend on how busy the machine is, not on the step.)

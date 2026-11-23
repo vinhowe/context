@@ -1,8 +1,8 @@
-// The renderer's behavior test: 419 steps through every key, picker and command, compared with
-// what they showed last time it was right. Slow (about a minute), so it's run on purpose, never
-// from a hook:
+// The renderer's behavior test: about 600 steps through every key, picker and command, compared
+// with what they showed last time it was right. Too slow for a hook (some seconds, and a few more
+// to build the renderer when it has changed), so it's run on purpose:
 //
-//   pnpm test:behavior                 build this tree's renderer; compare with golden.json
+//   pnpm test:behavior                 build this tree's renderer (build.ts); compare with golden.json
 //   pnpm test:behavior --update        after an intended change: record it (commit it with the change)
 //   pnpm test:behavior --against <ref> side by side with another commit, live (adds screenshots)
 //
@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FEATURES } from "../../src/shared/features.ts";
+import { built } from "./build.ts";
 import { drive, type Snapshot, type Trace } from "./drive.ts";
 
 const HERE = import.meta.dirname;
@@ -19,11 +20,6 @@ const APP = resolve(HERE, "../..");
 const REPO = resolve(APP, "../..");
 const GOLDEN = join(HERE, "golden.json");
 const FIELDS = ["scroll", "text", "focus", "input", "selected", "calls", "dom", "shot"] as const;
-
-function build(app: string): string {
-  execFileSync("pnpm", ["exec", "electron-vite", "build"], { cwd: app, stdio: "ignore" });
-  return join(app, "out/renderer");
-}
 
 /** Another commit's sidebar, buildable: a detached worktree sharing this tree's node_modules. */
 function checkout(ref: string): { app: string; remove: () => void } {
@@ -83,8 +79,8 @@ async function against(ref: string, height: number): Promise<number> {
   const other = checkout(ref);
   try {
     const [was, now] = await Promise.all([
-      drive({ root: build(other.app), height, shots: true }),
-      drive({ root: build(APP), height, shots: true }),
+      drive({ root: built(other.app), height, shots: true }),
+      drive({ root: built(APP), height, shots: true }),
     ]);
     return report(
       compare(was.steps, now.steps),
@@ -101,7 +97,7 @@ async function main(argv: string[]): Promise<number> {
   const height = flag("--height") >= 0 ? Number(argv[flag("--height") + 1]) : 820;
   const ref = flag("--against") >= 0 ? argv[flag("--against") + 1] : undefined;
   if (ref) return against(ref, height);
-  const now = await drive({ root: build(APP), height });
+  const now = await drive({ root: built(APP), height });
   unused(now);
   if (argv.includes("--update")) {
     writeFileSync(GOLDEN, JSON.stringify(now.steps, null, 1) + "\n");
