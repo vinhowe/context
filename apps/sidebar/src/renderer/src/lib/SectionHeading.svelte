@@ -53,7 +53,7 @@
           class="size-3 shrink-0 text-muted-foreground/70"
         />{/if}
       <span class="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{said.name}</span>
-      <span class="shrink-0 font-normal tabular-nums text-muted-foreground/70">{said.summary}</span>
+      <span class="shrink-0 rounded-sm bg-muted px-1 font-normal tabular-nums text-muted-foreground">{said.count}</span>
     {:else}
       {SECTION_NAMES[heading]}{#if folded}<span class="font-normal tabular-nums text-muted-foreground/70">{folded}</span
         ><ChevronRight class="size-3 text-muted-foreground/70" />{/if}

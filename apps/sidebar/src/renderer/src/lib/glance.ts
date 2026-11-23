@@ -1,12 +1,12 @@
 // Collapsed glance, the strip's root (the user, 2026-11-18: "I want the default view on the panel
 // to be collapsed glance"): the month's thread, the week's, the day's, the next day's and the one
-// after, each a section that folds as vim's folds do, its heading saying how much is in it ("1 of
-// 3 done", "2 lines", "nothing yet"). The week and the day are open when you arrive. Each row is
+// after, each a section that folds as vim's folds do, its heading counting what's in it (a number
+// in a small box: the user, 2026-11-23). The week and the day are open when you arrive. Each row is
 // its entry as filed in that thread, so the keys on a row act there (x, dd, J K, ww wm wd), and
 // writing goes into the thread of the section you're in. gl opens the same five wide, as panes.
 import { bufferName, bufferOf, queueOf, type Span } from "$shared/buffers";
 import { linesOn } from "$shared/daythreads";
-import type { Entry, Id, Model } from "$shared/model";
+import type { Entry, Model } from "$shared/model";
 import { addDays } from "$shared/plan";
 import type { DaySection, TopSection } from "./outline";
 import { dayTitle } from "./plantext";
@@ -52,11 +52,11 @@ export function glanceTop(m: Model, date: string): TopSection[] {
   });
 }
 
-/** What a heading says: the thread's name (the days near today by their nearness), and how much
- *  is in it. */
+/** What a heading says: the thread's name (the days near today by their nearness), and how many
+ *  lines are in it. */
 export interface Said {
   name: string;
-  summary: string;
+  count: number;
 }
 
 function nameOf(span: Span, day: string, today: string): string {
@@ -66,26 +66,12 @@ function nameOf(span: Span, day: string, today: string): string {
   return span === "week" ? name.replace(year, "") : name.replace(` ${today.slice(0, 4)}`, "");
 }
 
-function summaryOf(entries: readonly Entry[], done: (e: Entry) => boolean): string {
-  const n = entries.length;
-  const d = entries.filter(done).length;
-  if (!n) return "nothing yet";
-  return d ? `${String(d)} of ${String(n)} done` : `${String(n)} line${n === 1 ? "" : "s"}`;
-}
-
-/** Each section's heading, for the day on screen (`closed`: done in that thread). */
-export function glanceSaid(
-  m: Model,
-  date: string,
-  today: string,
-  closed: (thread: Id, e: Entry) => boolean,
-): Partial<Record<DaySection, Said>> {
+/** Each section's heading, for the day on screen. */
+export function glanceSaid(m: Model, date: string, today: string): Partial<Record<DaySection, Said>> {
   const said: Partial<Record<DaySection, Said>> = {};
   for (const p of PARTS) {
     const day = addDays(date, p.after);
-    const thread = bufferOf(m, p.span, day)?.id;
-    const done = (e: Entry): boolean => e.state === "resolved" || (!!thread && closed(thread, e));
-    said[p.section] = { name: nameOf(p.span, day, today), summary: summaryOf(entriesOf(m, p.span, day), done) };
+    said[p.section] = { name: nameOf(p.span, day, today), count: entriesOf(m, p.span, day).length };
   }
   return said;
 }

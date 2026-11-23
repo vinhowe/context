@@ -277,7 +277,7 @@ What follows is how it works when it's on.
   situ with summaries when collapsed … so we can easily show week and day"): the month's thread,
   the week's, the day's and the next two days', each a section of the outline that folds (`h` `l`
   `za`, a click), its heading the thread's name (the days by their nearness: "Today, Wed Nov 18")
-  and how much is in it ("1 of 3 done", "2 lines", "nothing yet"). Arriving (`q`) opens the week
+  and how many lines are in it, a number in a small box. Arriving (`q`) opens the week
   and the day and folds the rest (`sections.svelte.ts`, not kept: the user chose "week and
   today"). A row is its entry as filed in its section's thread, so the keys on it act there (`x`
   done that day, `dd` off it, `J` `K`, `ww` `wm` `wd`); writing (`o`, `b`) goes into the thread
@@ -318,7 +318,7 @@ What follows is how it works when it's on.
   (`lib/Pane.svelte` gives them to its components), so each keeps its selection, folds and
   scroll. The keys act on the one with the keyboard: `view` and `outline` are that pane's
   (`lib/forward.ts`), so every key works there as ever, and a click in another pane gives it the
-  keyboard first. With several, what's the same in each (focus tracking, the ⌥Tab stack) is left
+  keyboard first. With several, what's the same in each (focus tracking) is left
   out of their headers, and the panes without the keyboard have their names dimmed. `⌃w s` (`⌃w v`)
   splits, `⌃w j` `⌃w k` (`⌃j` `⌃k`; wide, `⌃w h` `⌃w l`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b`
   move, `⌃w c` closes, `⌃w o` keeps one, each also with ⌃ held, as vim takes them (the user:

@@ -238,7 +238,8 @@ S(
     `[...document.querySelectorAll("header div")].find((d) => d.firstElementChild?.textContent === "in")?.querySelector("button")?.click()`,
   ),
 );
-S("behind chip click", js(`document.querySelector("header div[title^='Option-Tab'] button")?.click()`));
+// (The header's ⌥Tab chips went, 2026-11-23: ⌃6 goes back instead.)
+S("⌃6: the previous thread", kd("6", "Digit6", { ctrlKey: true }));
 S("focus mark badge click", js(`document.querySelector("main [data-slot=badge]")?.click()`));
 S("thread row chevron", k("q"), chevron("kid"));
 S("thread row dblclick", dblclick("kid"));

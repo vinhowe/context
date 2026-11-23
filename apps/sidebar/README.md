@@ -23,8 +23,7 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
   tracking (`track`) is on or off everywhere at once. Time spent in a thread shows in its log.
 - **Today** is the top view, collapsed glance: the month's thread, the week's, the day's own
   ("Saturday, November 21, 2026", docs/day-threads.md) and the next two days', each a section that
-  folds as vim's folds do, its heading saying how much is in it ("1 of 3 done", "2 lines",
-  "nothing yet"); the week and the day are open when you arrive. Keys on a line act in its
+  folds as vim's folds do, its heading counting its lines in a small box; the week and the day are open when you arrive. Keys on a line act in its
   thread (`x` done that day, `dd` off it, `J` `K` your order), writing goes into the thread of the
   section you're in, and ↵ on a heading opens that thread on its own, with its notes, as any
   thread. A line is on a day by being filed in its thread: written there, or put there with `c`

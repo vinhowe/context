@@ -175,7 +175,7 @@ class View {
   /** At glance, what each section's heading says: its thread's name and how much is in it. */
   said = $derived.by(() => {
     track(store.rev);
-    return this.atGlance ? glanceSaid(store.model, this.date, this.today, this.seen.closed) : {};
+    return this.atGlance ? glanceSaid(store.model, this.date, this.today) : {};
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -204,14 +204,6 @@ class View {
       ...later.map(([entry, opens]): [Id, string] => [entry, `until ${dayName(opens, this.today)}`]),
       ...linesOn(store.model, this.today).map((e): [Id, string] => [e.id, "today"]),
     ]);
-  });
-  /** The ⌥Tab stack behind the thread on screen. */
-  behind = $derived.by(() => {
-    track(store.rev);
-    return this.stack
-      .filter((t) => t.id !== this.current?.id)
-      .slice(0, 4)
-      .map((t) => ({ id: t.id, title: titleOf(t) }));
   });
   /** For _ (up): the threads this one is in, most recently visited first. */
   upItems = $derived.by(() => {

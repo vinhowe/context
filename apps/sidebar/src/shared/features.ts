@@ -168,7 +168,6 @@ export const AREAS = {
     "click.row": "selecting a row",
     "click.still-in": "the thread you're still in, in the header",
     "click.parent": "a thread this one is in, in the header",
-    "click.stack": "the ⌥Tab stack in the header",
     "click.also-in": "an entry's other threads",
     "click.pin-thread": "a pin's thread",
     "click.row-thread": "a filtered row's thread",

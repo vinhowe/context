@@ -3,8 +3,8 @@
   // then its name, small, if it has one (a day's, week's or month's is its period's, not to be
   // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
-  // (docs/day-threads.md), or the pins, threads or log view. Then focus tracking, the thread
-  // you're still in while looking elsewhere, and the ⌥Tab stack behind you. Names wrap.
+  // (docs/day-threads.md), or the pins, threads or log view. Then focus tracking and the thread
+  // you're still in while looking elsewhere (off for now: timetracking.ts). Names wrap.
   import { titleOf } from "$shared/model";
   import { timeTracking } from "$shared/timetracking";
   import { pinCount } from "./pinview";
@@ -28,7 +28,7 @@
 
   const pane = thisPane();
   const { view, outline } = pane;
-  /** Several panes: what's the same in each (focus tracking, the ⌥Tab stack) isn't said in each,
+  /** Several panes: what's the same in each (focus tracking) isn't said in each,
    *  and a pane without the keyboard has its name dimmed. */
   const many = $derived(panes.list.length > 1);
   const here = $derived(hasKeys(pane));
@@ -166,23 +166,6 @@
       <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"
         ><Keys keys="t" class="h-3.5" />here instead</span
       >
-    </div>
-  {/if}
-  {#if !many && view.behind.length}
-    <div
-      class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground"
-      title="Option-Tab: hold Option and tap Tab to walk this stack. Control-6: back to the previous thread. Space: find."
-    >
-      <Keys keys="⌥⇥" />
-      {#each view.behind as t, i (t.id)}
-        <button
-          class="max-w-full truncate rounded-sm px-1 hover:bg-muted hover:text-foreground {i === 0
-            ? 'bg-muted text-foreground/80'
-            : 'bg-muted/50'}"
-          use:tally={"click.stack"}
-          onclick={() => switchTo(t.id)}>{t.title}</button
-        >
-      {/each}
     </div>
   {/if}
 </header>
