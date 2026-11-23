@@ -36,6 +36,8 @@
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
   import ThreadTitle from "./ThreadTitle.svelte";
+  import Bullet from "./Bullet.svelte";
+  import { INDENT } from "./indent";
   import Keys from "./Keys.svelte";
 
   const pane = thisPane();
@@ -233,65 +235,68 @@
       class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
     ></div>
   {/if}
-  <div class="min-w-0 flex-1" style:padding-left="{depth * 12}px">
-    {#if threadRow && !editor}
-      <div class="relative flex min-w-0 items-baseline gap-1">
-        <ThreadTitle {entry} title={meta.title} {expanded} tone={titleTone} {ontoggle} {onjump} />
-        {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
-        {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
-        <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-          ><Details list={side} strong={false} /><span class="rounded-sm bg-muted px-1" title="entries"
-            >{meta.count}</span
-          ><span title="last activity">{ago(meta.activeAt)}</span></span
-        >
-      </div>
-    {:else if editor}
-      {@render editor()}
-    {:else}
-      {@render prose()}
-    {/if}
-    <!-- A challenge being answered (X): its answer line, under it. -->
-    {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
-        entry={entry.id}
-        day={answerDay(store.model, entry.id, view.today)}
-      />{/if}
-    <Pictures attachments={meta.attachments} />
-    {#if hasNotes}
-      <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        {#if pinThread && "none" in pinThread}
-          <span class="rounded-sm bg-muted px-1" title={pinThread.title}>{pinThread.none}</span>
-        {:else if pinThread}
-          {@const t = pinThread}
-          <button
-            class="max-w-40 truncate rounded-sm bg-muted px-1 font-body text-foreground/80 hover:bg-accent"
-            title="{term ? 'Pinned' : 'Filed'} in {t.title}"
-            use:tally={term ? "click.pin-thread" : "click.row-thread"}
-            onclick={(e) => {
-              e.stopPropagation();
-              onjump(t.id);
-            }}>{t.title}</button
+  <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{depth * INDENT}px">
+    <Bullet folded={threadRow && !expanded && entry.members.size > 0} ontoggle={threadRow ? ontoggle : undefined} />
+    <div class="min-w-0 flex-1">
+      {#if threadRow && !editor}
+        <div class="relative flex min-w-0 items-baseline gap-1">
+          <ThreadTitle {entry} title={meta.title} tone={titleTone} {onjump} />
+          {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
+          {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
+          <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
+            ><Details list={side} strong={false} /><span class="rounded-sm bg-muted px-1" title="entries"
+              >{meta.count}</span
+            ><span title="last activity">{ago(meta.activeAt)}</span></span
           >
-        {/if}
-        {#if stance}
-          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
-        {/if}
-        {#if pinned}<PinMark {pinned} {original} />{/if}
-        <WritingMark id={entry.id} />
-        {#each alsoIn as t (t.id)}
-          <Badge
-            variant="outline"
-            class="h-4 max-w-40 cursor-default rounded-sm px-1 hover:bg-muted"
-            onclick={(e: MouseEvent) => {
-              e.stopPropagation();
-              used("click.also-in", "click");
-              onjump(t.id);
-            }}><span class="truncate font-body">{t.title}</span></Badge
-          >
-        {/each}
-        {#if meta.via}<span class="italic">via {meta.via}</span>{/if}
-        {#if meta.edited && !threadRow}<span>edited</span>{/if}
-      </div>
-    {/if}
+        </div>
+      {:else if editor}
+        {@render editor()}
+      {:else}
+        {@render prose()}
+      {/if}
+      <!-- A challenge being answered (X): its answer line, under it. -->
+      {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
+          entry={entry.id}
+          day={answerDay(store.model, entry.id, view.today)}
+        />{/if}
+      <Pictures attachments={meta.attachments} />
+      {#if hasNotes}
+        <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+          {#if pinThread && "none" in pinThread}
+            <span class="rounded-sm bg-muted px-1" title={pinThread.title}>{pinThread.none}</span>
+          {:else if pinThread}
+            {@const t = pinThread}
+            <button
+              class="max-w-40 truncate rounded-sm bg-muted px-1 font-body text-foreground/80 hover:bg-accent"
+              title="{term ? 'Pinned' : 'Filed'} in {t.title}"
+              use:tally={term ? "click.pin-thread" : "click.row-thread"}
+              onclick={(e) => {
+                e.stopPropagation();
+                onjump(t.id);
+              }}>{t.title}</button
+            >
+          {/if}
+          {#if stance}
+            <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+          {/if}
+          {#if pinned}<PinMark {pinned} {original} />{/if}
+          <WritingMark id={entry.id} />
+          {#each alsoIn as t (t.id)}
+            <Badge
+              variant="outline"
+              class="h-4 max-w-40 cursor-default rounded-sm px-1 hover:bg-muted"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                used("click.also-in", "click");
+                onjump(t.id);
+              }}><span class="truncate font-body">{t.title}</span></Badge
+            >
+          {/each}
+          {#if meta.via}<span class="italic">via {meta.via}</span>{/if}
+          {#if meta.edited && !threadRow}<span>edited</span>{/if}
+        </div>
+      {/if}
+    </div>
   </div>
   {#if side.length && !threadRow}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"

@@ -637,6 +637,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Counts** sit in a small rounded pill.
 - **One size of text.** The focused entry's name and text are the size its children are: in an
   outline, indentation says where a line sits. A thread's name wraps, never cut to one line.
+- **Every row has a bullet,** in one column, so text lines up whether or not a row holds
+  anything (as outliners do); a folded thread with something in it has its dot ringed, and a
+  click on a thread's dot opens or folds it. A child's bullet sits under its parent's text.
 - **Long entries** are capped with a fade and expand in place.
 - **Fonts, bundled (offline):** what the user wrote (entries, a thread's text, names and titles
   wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For
