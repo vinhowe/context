@@ -2,8 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/inter";
-/* Bundled, so they work offline: what you wrote (font-body); the interface's copy, which you didn't
-   (Comic Relief, --font-sans); key chips (font-keys). */
+/* Bundled, so they work offline: what you write (font-body); the interface's copy, which you didn't
+   write, placeholders too (Comic Relief, --font-sans); key chips and what's typed into a finder,
+   a search, a command or a filter (Inter, --font-plain). */
 @import "@fontsource/source-serif-pro/400.css";
 @import "@fontsource/source-serif-pro/400-italic.css";
 @import "@fontsource/source-serif-pro/600.css";
@@ -86,9 +87,9 @@
 
 @theme inline {
   /* The interface's copy is in Comic Relief for now: the user didn't write it, and may change it
-     (2026-11-23). Inter is the fallback, and stays for key chips. */
+     (2026-11-23). Inter is the fallback, and --font-plain. */
   --font-sans: "Comic Relief", "Inter Variable", sans-serif;
-  --font-keys: "Inter Variable", sans-serif;
+  --font-plain: "Inter Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -135,6 +136,13 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  input {
+    font-family: var(--font-plain);
+  }
+  input::placeholder {
+    font-family: var(--font-sans);
+    font-size-adjust: none;
   }
   html {
     @apply font-sans;

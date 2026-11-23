@@ -640,8 +640,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **Long entries** are capped with a fade and expand in place.
 - **Fonts, bundled (offline):** what the user wrote (entries, a thread's text, names and titles
   wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For
-  now, the interface's own copy, which the user didn't write and may change, is in Comic Relief;
-  key chips stay Inter (back to Inter for all of it once the copy is the user's: `--font-sans`).
+  now, the interface's own copy, which the user didn't write and may change, placeholders
+  included, is in Comic Relief (back to Inter once the copy is the user's: `--font-sans`). Key
+  chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`).
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. No time on a row, not even
   the selected one (it once floated over the text; the user disliked it), and no time column.

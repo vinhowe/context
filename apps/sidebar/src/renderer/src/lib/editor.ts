@@ -85,16 +85,11 @@ function defineEx(): void {
 const theme = EditorView.theme({
   "&": { color: "var(--foreground)", backgroundColor: "transparent", fontSize: "12px" },
   "&.cm-focused": { outline: "none" },
-  // What's written, in the body font (app.css font-body).
-  ".cm-scroller": {
-    fontFamily: '"Source Serif Pro", serif',
-    fontSizeAdjust: "0.546",
-    lineHeight: "1.625",
-    overflow: "auto",
-  },
+  ".cm-scroller": { lineHeight: "1.625", overflow: "auto" },
   ".cm-content": { padding: "0", caretColor: "var(--foreground)" },
   ".cm-line": { padding: "0" },
-  ".cm-placeholder": { color: "var(--muted-foreground)" },
+  // (A placeholder is the interface's copy, in its font, whatever's typed: app.css.)
+  ".cm-placeholder": { color: "var(--muted-foreground)", fontFamily: "var(--font-sans)", fontSizeAdjust: "none" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--foreground)", borderLeftWidth: "1.5px" },
   ".cm-fat-cursor": { background: "var(--primary) !important", color: "var(--primary-foreground) !important" },
   "&:not(.cm-focused) .cm-fat-cursor": {
@@ -207,6 +202,12 @@ export interface EditorOptions {
   oneLine?: boolean;
 }
 
+/** What's typed: what you write in the body font (app.css font-body); a command or a filter, plain. */
+const bodyFont = EditorView.theme({
+  ".cm-scroller": { fontFamily: '"Source Serif Pro", serif', fontSizeAdjust: "0.546" },
+});
+const plainFont = EditorView.theme({ ".cm-scroller": { fontFamily: "var(--font-plain)" } });
+
 export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
   defineEx();
   const { hooks } = opts;
@@ -221,6 +222,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         theme,
+        opts.oneLine ? plainFont : bodyFont,
         opts.oneLine
           ? []
           : [
