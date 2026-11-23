@@ -27,6 +27,7 @@ import { flash, ui } from "./ui.svelte";
 import { forwarding } from "./forward";
 import { glanceSaid, glanceTop } from "./glance";
 import { folds } from "./sections.svelte";
+import { mapOf, setOf } from "./readonly";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
 /** A thread's entries: a buffer's are those of every thread made as it (buffers.ts). */
@@ -89,7 +90,7 @@ class View {
   });
   secret = $derived(!!this.current && this.privateScope.has(this.current.id));
   /** What's out of sight from here: everything private, unless you're in it. */
-  hidden: ReadonlySet<Id> = $derived(this.secret ? new Set<Id>() : this.privateScope);
+  hidden: ReadonlySet<Id> = $derived(this.secret ? setOf<Id>() : this.privateScope);
   /** Private threads, for the finder to show to their whole name typed. */
   hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
   /** The model as the outline sees it: what's out of sight left out (outline.ts). */
@@ -199,7 +200,7 @@ class View {
   dayTags = $derived.by(() => {
     track(store.rev);
     const later = [...store.model.plans.waiting].filter(([, opens]) => opens > this.today);
-    return new Map<Id, string>([
+    return mapOf<Id, string>([
       ...later.map(([entry, opens]): [Id, string] => [entry, `until ${dayName(opens, this.today)}`]),
       ...linesOn(store.model, this.today).map((e): [Id, string] => [e.id, "today"]),
     ]);

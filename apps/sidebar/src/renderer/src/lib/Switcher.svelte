@@ -33,7 +33,7 @@
     currentId?: Id;
     now: number;
     /** A word on some threads: "today" (on today's plan), "until Fri" (put off). */
-    tags?: Map<Id, string>;
+    tags?: ReadonlyMap<Id, string>;
     onclose: () => void;
   } = $props();
 

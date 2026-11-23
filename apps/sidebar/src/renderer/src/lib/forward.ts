@@ -9,7 +9,8 @@ export function forwarding<T extends object>(target: () => T): T {
     get(_, key) {
       const t = target();
       const v: unknown = Reflect.get(t, key, t);
-      return typeof v === "function" ? v.bind(t) : v;
+      const bound: unknown = typeof v === "function" ? v.bind(t) : v;
+      return bound;
     },
     set(_, key, value) {
       const t = target();

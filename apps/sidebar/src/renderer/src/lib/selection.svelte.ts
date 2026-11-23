@@ -28,6 +28,7 @@ import { track } from "./track";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
+import { setOf } from "./readonly";
 
 class Outline {
   constructor(readonly view: View) {}
@@ -104,9 +105,9 @@ class Outline {
   /** The run's top-level rows, by key (empty: none, or its start isn't shown any more). */
   range = $derived.by(() => {
     const a = this.anchor === null ? -1 : this.rows.findIndex((r) => r.key === this.anchor);
-    if (a < 0) return new Set<string>();
+    if (a < 0) return setOf<string>();
     const [from, to] = [Math.min(a, this.selIndex), Math.max(a, this.selIndex)];
-    return new Set(
+    return setOf(
       this.rows
         .slice(from, to + 1)
         .filter((r) => isRow(r) && r.depth === 0)

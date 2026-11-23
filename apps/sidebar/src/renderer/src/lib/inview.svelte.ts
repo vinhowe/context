@@ -53,6 +53,7 @@ class InView {
   /** The place `top` is about. */
   private place = $state("");
   /** Measured heights by row key; `seen` changes when one does. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, read through `seen`
   private readonly sizes = new Map<string, number>();
   private seen = $state(0);
   readonly on = $derived.by(() => this.outline.rows.length > WHOLE);
