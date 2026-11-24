@@ -5,7 +5,7 @@
   import { cancelEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { INDENT } from "./indent";
-  import { besideNew, keepNew, leaveNew } from "./newrow";
+  import { besideNew, keepNew, leaveNew, shiftNew } from "./newrow";
   import { ui, type NewRow } from "./ui.svelte";
   import Bullet from "./Bullet.svelte";
   import Editor from "./Editor.svelte";
@@ -23,13 +23,14 @@
     <div class="min-w-0 flex-1">
       <Editor
         bind:this={ui.editor}
-        doc=""
+        doc={placed.text ?? ""}
         insert="end"
         onsave={(text: string) => (keeping = keepNew(text, false))}
         onnext={(text: string) => void keepNew(text, true)}
         oncancel={cancelEdit}
         hasneighbor={(dir: 1 | -1) => !!besideNew(placed, dir)}
         onboundary={(dir: 1 | -1) => void leaveNew(keeping, placed, dir)}
+        onshift={(text: string, dir: 1 | -1) => shiftNew(placed, text, dir)}
         {onmode}
       />
     </div>

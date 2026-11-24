@@ -74,12 +74,6 @@ export async function putOnToday(): Promise<void> {
   flash(`${titleOf(store.model.get(entry))}: on today, u to undo`);
 }
 
-/** >: the command line on `defer `, to say until when (and why). */
-export function startDefer(): void {
-  const entry = selectedEntry();
-  if (entry) ui.overlay = { kind: "command", text: "defer ", entry };
-}
-
 /** :defer <day> [reason]: out of the way until then, with the reason written in it, and off today's
  *  thread if it's on it. */
 export async function deferCommand(arg: string, opened?: Id): Promise<void> {

@@ -537,6 +537,11 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   next (the user's choice, against the outliner habit: entries are often paragraphs). The entry
   box is `n`, for writing with `#` into other threads too, or from the pins, threads and log
   views.
+- **A level in or out** (`nesting.ts`): `⇥` / `>>` put the row under the row above it at its
+  level, as its last; `⇧⇥` / `<<` take it out, right after the row it was under. Only the parent
+  it's shown under changes (a row can have several). The order it lands in is written whole.
+  Writing or editing, `⇥` / `⇧⇥` do the same and writing goes on; a row being written just moves
+  (nothing's kept until it is). `>` was put off; it's `:defer` now (used once in 49 days).
 - **Two levels, as Logseq's vim mode** (the user chose it over one buffer, to keep the single-key
   row commands): moving between rows, and editing one. Editing, `j` / `k` past a row's edge carry
   on into the next row that way, any row, over headings, a new row kept first (`edit.ts`

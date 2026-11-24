@@ -57,6 +57,7 @@ export const AREAS = {
     "write.new": "o O: a new row, written in place",
     "write.next": "⇧↵ writing a row: the next row",
     "write.box": "n: the entry box",
+    "row.indent": "Tab ⇧Tab, >> <<: a row a level in or out",
     "write.send": "⌘↵ or :w in the entry box",
     "write.drop-link": "a link dropped anywhere on the sidebar: into the entry box",
     "write.picture": "⌘V or a drop of a picture in an editor: kept, and shown where it was put",
@@ -104,7 +105,7 @@ export const AREAS = {
     "plan.move": "J K: an entry down or up in the thread on screen (a day's too), in your order from then on",
     "plan.done": "x: in a day's thread, done that day (or not any more); elsewhere, crossed off",
     "plan.done-saying": "X on a challenge: its answer line",
-    "plan.defer": ">, :defer",
+    "plan.defer": ":defer",
     "plan.add": "p: the entry box, on today (in a day's thread, o and O write there)",
     "challenge.predict":
       ":predict calmer, more present: how it'll feel, said before trying it (a challenge); :predict alone: none",

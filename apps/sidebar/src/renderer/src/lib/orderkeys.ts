@@ -12,9 +12,12 @@ import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 
+/** The thread's entries, in its order. */
+export const orderOf = (thread: Id): Id[] => view.seen.inOrder(thread, view.seen.members(thread)).map((e) => e.id);
+
 /** `entry` down or up among the thread's entries that are `shown`. */
 async function reorder(thread: Id, shown: readonly Id[], entry: Id, by: 1 | -1): Promise<void> {
-  const all = view.seen.inOrder(thread, view.seen.members(thread)).map((e) => e.id);
+  const all = orderOf(thread);
   const next = movedIn(all, shown, entry, by);
   if (!next) return;
   await keepSelected(() => perform("move", [{ type: "order", data: { thread, order: next } }]));

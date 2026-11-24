@@ -13,10 +13,11 @@ import { isGlance, spotOf } from "./glance";
 import { editableFrom, editInto, handoff } from "./edit";
 import { glanceSpot } from "./glancekeys";
 import { perform } from "./history";
+import { orderOf } from "./orderkeys";
 import { isDaySection, isRow, type Line, type Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { focusComposer, focusRoot, ui, type NewRow } from "./ui.svelte";
+import { flash, focusComposer, focusRoot, ui, type NewRow } from "./ui.svelte";
 import { view } from "./view.svelte";
 
 type Into = NewRow["into"];
@@ -51,12 +52,15 @@ function besideRow(r: Row, before: boolean): NewRow {
   return { kind: "new", into, anchor: r.entry.id, before, at, above: before, depth: levelOf(r) };
 }
 
-/** On "Linked from" (backlinks aren't the thread's): the thread's last row, before that. */
+/** On "Linked from" (backlinks aren't the thread's): the thread's last row, before that, after
+ *  its last row and what's open under it. */
 function lastChild(thread: Id): NewRow {
   const rows = outline.rows;
   const last = rows.findLast((l) => isRow(l) && !l.section);
+  const top = rows.findLast((l): l is Row => isRow(l) && !l.section && l.depth === 0);
   const at = last ? last.key : (rows[0]?.key ?? null);
-  return { kind: "new", into: { thread }, anchor: null, before: false, at, above: !last && !!at, depth: 0 };
+  const anchor = top?.entry.id ?? null;
+  return { kind: "new", into: { thread }, anchor, before: false, at, above: !last && !!at, depth: 0 };
 }
 
 const inLinks = (line: Line | undefined): boolean =>
@@ -79,9 +83,6 @@ export function openNew(before: boolean): void {
   if (view.over) focusComposer();
   else ui.editing = placeFor(outline.selLine, before);
 }
-
-/** The thread's entries, in its order. */
-const orderOf = (thread: Id): Id[] => view.seen.inOrder(thread, view.seen.members(thread)).map((e) => e.id);
 
 /** The thread a row goes in, and the facts that make it first if it's a period's not made yet. */
 function threadFor(into: Into): { thread: Id | null; making: Draft[] } {
@@ -138,4 +139,36 @@ export async function leaveNew(keeping: Promise<boolean>, row: NewRow, dir: 1 | 
     const next = besideNew(row, dir);
     if (next) editInto(next, dir);
   }
+}
+
+/** Tab on a row being written: under the row it follows, as its last. */
+function newIn(row: NewRow): NewRow | undefined {
+  if (!row.anchor || row.before) return undefined;
+  return { ...row, into: { thread: row.anchor }, anchor: null, depth: row.depth + 1 };
+}
+
+/** ⇧Tab on a row being written: out of the row it's under, right after it (and what's in it). */
+function newOut(row: NewRow): NewRow | undefined {
+  const into = row.into && "thread" in row.into ? row.into.thread : null;
+  const i = outline.rows.findIndex((l) => isRow(l) && l.entry.id === into && levelOf(l) === row.depth - 1);
+  const p = outline.rows[i];
+  if (!isRow(p) || !p.context) return undefined;
+  const at = endOf(i);
+  return {
+    ...row,
+    into: { thread: p.context },
+    anchor: p.entry.id,
+    before: false,
+    at,
+    above: false,
+    depth: row.depth - 1,
+  };
+}
+
+/** Tab / ⇧Tab on a row being written: where it'll go, a level in or out, what's written kept. */
+export function shiftNew(row: NewRow, text: string, dir: 1 | -1): void {
+  const moved = dir > 0 ? newIn(row) : newOut(row);
+  if (!moved)
+    flash(dir > 0 ? "Nothing above it at its level to go under" : "It's at the top level here already", "warn");
+  ui.editing = { ...(moved ?? row), text };
 }

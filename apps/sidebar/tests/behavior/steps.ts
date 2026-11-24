@@ -245,7 +245,7 @@ S("q: out of the threads view, today's thread with Job apps in it", k("q"));
 S("x on it: done today", row("Job apps"), k("x"));
 S("x again: not done", k("x"));
 S("u: done again", k("u"));
-S("> opens the line", k(">"));
+S(": defer opens the line", k(":"), t("defer "));
 S("fri waiting on Sam: put off, off today's thread", t("fri waiting on Sam"), k("Enter"));
 S("finder: until Fri", k("Space"), t("job"));
 S("into it: the reason, until Fri", k("Enter"));

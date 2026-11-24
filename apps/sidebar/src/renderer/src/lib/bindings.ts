@@ -9,6 +9,7 @@ import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editRow, enterSelected } from "./edit";
 import { openNew } from "./newrow";
+import { indent, outdent } from "./nesting";
 import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
@@ -19,7 +20,7 @@ import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
 import { goToSelected, goUp } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
-import { putOnToday, removeSelected, startDefer, startDone, toggleDoneSelected } from "./daykeys";
+import { putOnToday, removeSelected, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
 import { compose } from "./compose.svelte";
 import { startLead } from "./duekeys";
@@ -147,7 +148,10 @@ const BINDINGS: Bindings = {
   K: on("plan.move", () => void moveInThread(-1)),
   x: on("plan.done", () => void toggleDoneSelected()),
   X: on("plan.done-saying", startDone),
-  ">": on("plan.defer", startDefer),
+  "<Tab>": on("row.indent", () => void indent()),
+  "<S-Tab>": on("row.indent", () => void outdent()),
+  ">>": on("row.indent", () => void indent()),
+  "<<": on("row.indent", () => void outdent()),
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),

@@ -39,10 +39,10 @@ S(
   k("Meta+Enter", "Escape", "Escape"),
 );
 S(":finish in it", cmd("finish"));
-S("> on a thread: waiting for later days", k("q"), row("Sub one"), k(">"), t("fri"), k("Enter"));
+S(":defer on a thread: waiting for later days", k("q"), row("Sub one"), k(":"), t("defer fri"), k("Enter"));
 
 // ---- The command line is vim too
-S("q, > on a row of today's thread: the line, in insert mode", k("q"), row("email Sam about the framing"), k(">"));
+S("q, : on a row of today's thread, defer: the line", k("q"), row("email Sam about the framing"), k(":"), t("defer "));
 S("Esc: normal mode, still open", k("Escape"));
 S("a and a day: typed after it", k("a"), t("fri"));
 S("Enter from insert: run", k("Enter"));

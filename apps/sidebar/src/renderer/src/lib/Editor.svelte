@@ -4,7 +4,8 @@
   // neighboring entry, so a thread edits like one buffer. # files it into a thread there and then
   // (mention.svelte.ts), as in the entry box; [[ refers to an entry, found by what it says
   // (linkpick.svelte.ts), drawn as a chip, and gd on a chip goes to it (refwidget.ts). ⇧↵ (with
-  // `onnext`) keeps it and starts a new row after it (newrow.ts); ↵ is a new line.
+  // `onnext`) keeps it and starts a new row after it (newrow.ts); ↵ is a new line. Tab / ⇧Tab
+  // (with `onshift`) take its row a level in or out (nesting.ts).
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import type { Id } from "$shared/model";
@@ -31,6 +32,7 @@
     ondraft,
     onplace,
     onnext,
+    onshift,
   }: {
     /** The entry edited (for # to file it). */
     entry?: Id;
@@ -53,6 +55,8 @@
     onplace?: (at: number) => void;
     /** ⇧↵: closed with the text as it is, for a new row to start after it. */
     onnext?: (text: string) => void;
+    /** Tab / ⇧Tab: closed with the text as it is, for its row to go a level in or out. */
+    onshift?: (text: string, dir: 1 | -1) => void;
   } = $props();
 
   let el: HTMLDivElement;
@@ -66,6 +70,29 @@
     onplace?.(view.state.selection.main.head);
     if (save) onsave(view.state.doc.toString());
     else oncancel();
+  }
+
+  /** Tab / ⇧Tab: done here, and the row a level in or out (nesting.ts). */
+  function shift(dir: 1 | -1): boolean {
+    if (!done && view && onshift) {
+      done = true;
+      used("row.indent");
+      onshift(view.state.doc.toString(), dir);
+    }
+    return true;
+  }
+
+  /** The keys this editor takes ahead of vim: ⇧↵, Tab and ⇧Tab, where they're wanted. */
+  function rowKeys(): { key: string; run: () => boolean }[] {
+    return [
+      ...(onnext ? [{ key: "Shift-Enter", run: next }] : []),
+      ...(onshift
+        ? [
+            { key: "Tab", run: () => shift(1) },
+            { key: "Shift-Tab", run: () => shift(-1) },
+          ]
+        : []),
+    ];
   }
 
   /** ⇧↵: done here, and on to a new row. */
@@ -94,7 +121,7 @@
       insert,
       cursor,
       hooks: {
-        keys: onnext ? [{ key: "Shift-Enter", run: next }] : undefined,
+        keys: rowKeys(),
         submit: () => finish(true),
         leave: () => finish(true),
         discard: () => finish(false),

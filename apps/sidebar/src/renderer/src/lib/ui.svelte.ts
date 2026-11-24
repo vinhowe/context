@@ -44,6 +44,8 @@ export interface NewRow {
   at: string | null;
   above: boolean;
   depth: number;
+  /** What's written in it so far, when it's moved (Tab / ⇧Tab) before it's kept. */
+  text?: string;
 }
 
 type Editing =

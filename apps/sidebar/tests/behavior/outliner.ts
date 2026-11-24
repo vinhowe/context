@@ -99,3 +99,13 @@ S("j: down into it again; k k: up two rows", k("j", "k", "k"));
 S("Esc: back to moving between rows", k("Escape"));
 S("G, o, Esc with nothing written, k: nothing kept, editing the row above", k("G", "o", "Escape", "k"));
 S("Esc", k("Escape"));
+
+// ---- A level in or out (nesting.ts): Tab / ⇧Tab, >> / <<, writing too.
+S("Tab on butter: under the row above it, its last", k("Tab"));
+S("⇧Tab: out again, right after that row", k("Shift+Tab"));
+S(">> in, << out", k(">", ">", "<", "<"));
+S("gg, Tab on the first row: nothing above it to go under, said", k("g", "g", "Tab"));
+S("G, o, words, Tab: the row being written goes under the one above", k("G", "o"), t("salt"), k("Tab"));
+S("⇧Tab: out again, still being written; Esc Esc: kept", k("Shift+Tab", "Escape", "Escape"));
+S("i, Tab: saved, a level in, still editing it", k("i", "Tab"));
+S("Esc Esc, u: out a level again", k("Escape", "Escape", "u"));

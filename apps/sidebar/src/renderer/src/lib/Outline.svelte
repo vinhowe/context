@@ -32,6 +32,7 @@
   import { INDENT } from "./indent";
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
+  import { shiftEditing } from "./nesting";
 
   const pane = thisPane();
   const { view, outline, inview } = pane;
@@ -129,12 +130,13 @@
       ondraft={keepEditing}
       hasneighbor={hasNeighbor}
       onnext={(text: string) => void saveEdit(text).then(() => openNew(false))}
+      onshift={(text: string, dir: 1 | -1) => void shiftEditing(text, dir)}
     />
   {/if}
 {/snippet}
 
 {#snippet newRow()}
-  {#if ui.editing?.kind === "new"}<NewRow row={ui.editing} onmode={setMode} />{/if}
+  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow row={ui.editing} onmode={setMode} />{/key}{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
