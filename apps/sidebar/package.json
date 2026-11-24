@@ -14,7 +14,8 @@
     "test:behavior": "node tests/behavior/run.ts",
     "test:perf": "node --experimental-strip-types --no-warnings --import ./tests/perf/resolve.ts tests/perf/run.ts",
     "usage": "node --import ./src/report/resolve.ts src/report/cli.ts",
-    "gateway": "node --import ./src/report/resolve.ts src/gateway/main.ts"
+    "gateway": "node --import ./src/report/resolve.ts src/gateway/main.ts",
+    "translate-log": "node --import ./src/report/resolve.ts src/translate/cli.ts"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.1.4",
