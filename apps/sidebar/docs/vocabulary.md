@@ -1,7 +1,7 @@
 # The log's vocabulary, version 2 (2026-11-24)
 
 The user, 2026-11-24, for the rebuild (docs/livestore.md): ground up rather than carrying every old
-form forward; drop habits and focus; move looks out of the log. The old log is translated once
+form forward; drop habits and focus; looks gone from the hub, the old ones too, for now. The old log is translated once
 into this one (`scripts/translate-log.ts`), and kept as it was, read only, beside it.
 
 ## The envelope
@@ -34,5 +34,6 @@ fact is made and when one arrives (`src/shared/livestore/facts.ts`).
   `intend` `break` `unbreak` `estimate` `start` `stop`; habits (`habit` `stand` `withdraw`
   `close`, and a `commit` taken on as a habit); focus (`focus` `unfocus`: tasks took their place);
   a `commit` that was an old break (`app`); a type nobody knows.
-- **Moved out**: `look`, the Chrome extension's record of time on a site, said every minute
-  while it lasts (80% of the old log). Its own stream at the hub, not facts in the log.
+- **Dropped, for now: looks** (`look`), the Chrome extension's record of time on a site, said every
+  minute while it lasts: 80% of the old log. The old hub's log keeps them (taking them out of the
+  middle would move every device's place in it); the new one never has them.

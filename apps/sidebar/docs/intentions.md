@@ -35,12 +35,12 @@ the right moment and brings back the answer.
 So these are one thing, an **intention**: words, a span it's for (a day, a week, or none), what
 it's for (optional), a prediction (optional), and answers.
 
-| | What it says | When it comes back | The answer |
-|---|---|---|---|
-| A day line | do this | that day | done, or how it went |
-| A week aim | this matters, about 8h | all week | how the week went |
-| A challenge | do this; I predict you'll feel this | the day you try it | what you felt, against the prediction |
-| A thread's next step | when I'm back here, do this | when you're back | done |
+|                      | What it says                        | When it comes back | The answer                            |
+| -------------------- | ----------------------------------- | ------------------ | ------------------------------------- |
+| A day line           | do this                             | that day           | done, or how it went                  |
+| A week aim           | this matters, about 8h              | all week           | how the week went                     |
+| A challenge          | do this; I predict you'll feel this | the day you try it | what you felt, against the prediction |
+| A thread's next step | when I'm back here, do this         | when you're back   | done                                  |
 
 **The test against tiny systems:** a new feature is a new view of intentions, or a new optional
 part of one, never a new kind of thing. Something that can't be said that way is a reason to stop
@@ -52,7 +52,7 @@ and rethink, not to add a system.
   time unless you say one. Crossed off, dropped, moved to another day. A line is what that day is
   about, so it ends with its day: one not done isn't on the next by itself, nothing piles over
   (the user, 2026-11-05: "we can borrow yesterday's aims etc but they shouldn't pile over").
-  Yesterday's open lines are offered, folded under *From yesterday*, to borrow, finish or let go;
+  Yesterday's open lines are offered, folded under _From yesterday_, to borrow, finish or let go;
   ignored, they aren't offered the day after.
 - **Week aims, in your abstract words**: "blog", "cs452 project", "phone off after 10": what's in
   the week's buffer. Set whenever it occurs to you. An aim doesn't carry into the next week by
@@ -81,7 +81,7 @@ and rethink, not to add a system.
   default. It should be super easy to move things between them … basically free text. I don't
   want to impose any constraint on these really. We can figure out how to build on this as I
   analyze my usage patterns"; then "both … a free text part and a queue"). Three parts of a
-  day, *This month*, *This week* and the Plan, one at a time at Today (the user, 2026-11-10: the
+  day, _This month_, _This week_ and the Plan, one at a time at Today (the user, 2026-11-10: the
   three stacked there were "limp"; Today is the day's own thread). Each is a thread for its period, made the first
   time anything's written in it: its notes are the free text, what's filed in it the queue, in
   your order. The day's queue is the Plan. A line is free text: the words as written, nothing read
@@ -96,7 +96,7 @@ and rethink, not to add a system.
   is `uncommit`. Plain until made a to-do (2026-11-08): **new** `todo {entry, on}`; only a to-do
   is ticked and counted (`shared/todos.ts`).
 - A week aim: an entry filed in the week's buffer (below). Until 2026-11-08 it was `intend {entry,
-  week, minutes?, off?}`, which is in the log and read by nothing now (phone build 190 and the Mac
+week, minutes?, off?}`, which is in the log and read by nothing now (phone build 190 and the Mac
   both file aims in the buffer; lengths went with it).
 - A buffer (2026-11-08): **new** `buffer {thread, span, of}`, that thread is the day's
   ("2026-11-08"), the week's (its Sunday) or the month's ("2026-11") buffer, written with its
@@ -147,7 +147,7 @@ user, 2026-11-05):
 - the cards: the band, the table window (`:deal`), and the phone's deal;
 - the morning ritual as it is: choosing threads for the day (the phone's, and the choosing line and
   finder here);
-- settling what carried over (the old *From yesterday*: it's back, as an offer with nothing to
+- settling what carried over (the old _From yesterday_: it's back, as an offer with nothing to
   settle), and the phone's end-of-day review (its bar, its
   notification and its screen: the user, 2026-11-04);
 - lengths by default (a line can still say one).
@@ -175,7 +175,7 @@ said about a line stands. Tasks, switching and habits are untouched.
 3. Week aims: a week view, lines filed under aims, the Sunday reminder (aims in `intend` at
    first, in the week's buffer from 2026-11-08).
 4. The phone's picking.
-5. Removing the old ritual: the choosing line, *From yesterday*'s settling, lengths by default.
+5. Removing the old ritual: the choosing line, _From yesterday_'s settling, lengths by default.
 
 Since 2026-11-14 a day is its own thread, and its lines are filed in it (docs/day-threads.md),
 which replaces the day facts below for days from 2026-11-17.

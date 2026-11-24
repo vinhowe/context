@@ -1,5 +1,5 @@
 // pnpm translate-log <old events.jsonl> <out dir>: the old log into vocabulary 2 (translate.ts),
-// written as <out>/events.jsonl and <out>/looks.jsonl, and what became of each type, said.
+// written as <out>/events.jsonl, and what became of each type, said.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { translate } from "./translate";
@@ -20,8 +20,7 @@ const t = translate(old);
 mkdirSync(to, { recursive: true });
 const lines = (fs: readonly object[]) => fs.map((f) => JSON.stringify(f) + "\n").join("");
 writeFileSync(join(to, "events.jsonl"), lines(t.log));
-writeFileSync(join(to, "looks.jsonl"), lines(t.looks));
-console.log(`${String(old.length)} old facts: ${String(t.log.length)} in the log, ${String(t.looks.length)} looks`);
+console.log(`${String(old.length)} old facts: ${String(t.log.length)} in the log`);
 for (const [type, what] of Object.entries(t.report).sort(([a], [b]) => a.localeCompare(b)))
   console.log(
     `  ${type.padEnd(10)} ${Object.entries(what)

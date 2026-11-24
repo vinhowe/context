@@ -58,7 +58,7 @@ only glance wide (`gl`) widens the window. Built 2026-11-18.
 
 - **New:** nothing. A day's line is `file {entry, thread}` into the day's buffer thread (made first
   with `create` and `buffer {thread, span: "day", of}`); done that day is `mark {entry, day,
-  outcome: "done"}` (the thread's day); its place is the thread's `order`; off the day, `unfile`.
+outcome: "done"}` (the thread's day); its place is the thread's `order`; off the day, `unfile`.
 - **The switch is a day both devices agree on** (`DAY_THREADS_FROM` in `src/shared/daythreads.ts`:
   phone, point D). From it, a day's lines are its thread's members; before it, a day's thread shows
   nothing of the old plan (its facts stay in the log). Lines committed to that day or later before

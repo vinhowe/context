@@ -1,5 +1,5 @@
 // The old log into vocabulary 2, once (docs/vocabulary.md): in the old order, so it adds up to what
-// the old projection showed; dead facts dropped, old forms reshaped, looks moved out. Every fact
+// the old projection showed; dead facts dropped (looks too), old forms reshaped. Every fact
 // that comes out is checked against its type's schema; nothing is invented but a stance said with
 // a filing, which becomes a fact of its own.
 import type { Ev } from "../shared/events";
@@ -10,7 +10,6 @@ type Fact = Omit<Ev, "v">;
 
 export interface Translation {
   log: Fact[];
-  looks: Fact[];
   /** For each old type, what became of its facts: "kept", "reshaped", "moved", or why dropped. */
   report: Record<string, Record<string, number>>;
 }
@@ -55,6 +54,7 @@ const record = (v: unknown): Record<string, unknown> => (typeof v === "object" &
 
 /** Why an old fact goes, or null if it stays (as itself or reshaped). */
 function droppedFor(e: Old, data: Record<string, unknown>): string | null {
+  if (e.type === "look") return "dropped: looks";
   if (DEAD.has(e.type)) return "dropped: read by nothing";
   if (HABITS.has(e.type)) return "dropped: habits";
   if (FOCUS.has(e.type)) return "dropped: focus";
@@ -64,7 +64,7 @@ function droppedFor(e: Old, data: Record<string, unknown>): string | null {
 }
 
 class Translator {
-  readonly out: Translation = { log: [], looks: [], report: {} };
+  readonly out: Translation = { log: [], report: {} };
   private readonly entries = new Set<string>();
   private readonly filed = new Set<string>();
 
@@ -83,10 +83,6 @@ class Translator {
   take(e: Old): void {
     const data = record(e.data);
     const base = { id: e.id, at: e.at, actor: typeof e.actor === "string" ? e.actor : "you", device: e.device };
-    if (e.type === "look") {
-      this.out.looks.push({ ...base, type: "look", data });
-      return this.tally("look", "moved");
-    }
     const dropped = droppedFor(e, data);
     if (dropped) return this.tally(e.type, dropped);
     this.reshape(e, data, base);

@@ -7,13 +7,13 @@ over SQLite, with Drizzle for queries. This says how, why, and what was measured
 
 ## What was measured (photon's log: 32,714 facts, 15 MB; neutron)
 
-| | |
-|---|---|
-| Today: replaying the log into the projection in memory (`Timeline`) | 60 ms |
-| LiveStore: committing the whole log, in memory or on disk | 4.8 s, then ~18 s more while its eventlog is written |
-| LiveStore: opening a store already on disk | ~1 s |
-| LiveStore: opening after a table or materializer changed (rebuilt from its eventlog) | 8 s |
-| A query over the tables (group by thread) | 1–2 ms |
+|                                                                                      |                                                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Today: replaying the log into the projection in memory (`Timeline`)                  | 60 ms                                                |
+| LiveStore: committing the whole log, in memory or on disk                            | 4.8 s, then ~18 s more while its eventlog is written |
+| LiveStore: opening a store already on disk                                           | ~1 s                                                 |
+| LiveStore: opening after a table or materializer changed (rebuilt from its eventlog) | 8 s                                                  |
+| A query over the tables (group by thread)                                            | 1–2 ms                                               |
 
 26,188 of the facts are `look`s from the Chrome extension. 10 of the 32,714 arrived out of time
 order.
@@ -100,8 +100,7 @@ order is still one order, agreed by all.
 
 ## Open
 
-- A `look` costs LiveStore as much as any fact, and they're 80% of the log: they could live
-  elsewhere (they're the extension's record of time on sites, read by `looks.ts`).
+- Looks: gone from the new log, the old ones too (the user, 2026-11-24, docs/vocabulary.md).
 - LiveStore is beta (0.5; minor releases may break, and a storage format change rebuilds every
   device's copy). Pinned to exact versions.
 - No compaction yet, in LiveStore (on its roadmap) or here.

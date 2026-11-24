@@ -20,7 +20,7 @@ describe("translate", () => {
     expect(t.log[0]).not.toHaveProperty("v");
   });
 
-  it("drops the dead, habits and focus; moves looks out", () => {
+  it("drops the dead, habits, focus and looks", () => {
     const t = translate([
       old("canvas", { item: "x" }),
       old("habit", { entry: "a", from: "2026-10-01", per: "day" }),
@@ -30,7 +30,7 @@ describe("translate", () => {
       null,
     ]);
     expect(t.log).toEqual([]);
-    expect(t.looks.map((f) => f.type)).toEqual(["look"]);
+    expect(t.report.look).toEqual({ "dropped: looks": 1 });
     expect(t.report["(unreadable)"]).toEqual({ dropped: 1 });
     expect(t.report.levitate).toEqual({ "dropped: doesn't check": 1 });
   });
