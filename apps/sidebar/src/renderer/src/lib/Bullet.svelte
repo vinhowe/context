@@ -3,7 +3,8 @@
   // whether or not it holds anything. A folded thread with something in it: the dot ringed. On a
   // thread, a click opens or folds it (as l and h do). The selected row's bullet is the mark that
   // it's selected (larger; the accent while the sidebar has the keyboard), as outliners do, rather
-  // than a bar in the margin.
+  // than a bar in the margin. The dot is centered on the text's small letters, not the line's box
+  // (a serif sits low in it): set in the text's font, at its middle (vertical-align: middle).
   import { tally } from "./tally";
 
   const {
@@ -21,12 +22,12 @@
 </script>
 
 {#snippet dot()}
-  <span class="rounded-full {dotTone}"></span>
+  <span class="inline-block rounded-full align-middle {dotTone}"></span>
 {/snippet}
 
 {#if ontoggle}
   <button
-    class="flex h-lh w-3 shrink-0 items-center justify-center self-start"
+    class="block w-3 shrink-0 self-start text-center font-body"
     title="l / h to open and fold"
     use:tally={"fold.toggle"}
     onclick={(e) => {
@@ -35,5 +36,5 @@
     }}>{@render dot()}</button
   >
 {:else}
-  <span class="flex h-lh w-3 shrink-0 items-center justify-center self-start">{@render dot()}</span>
+  <span class="block w-3 shrink-0 self-start text-center font-body">{@render dot()}</span>
 {/if}
