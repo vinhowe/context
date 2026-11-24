@@ -85,3 +85,17 @@ S(
   k("Escape", "Escape"),
 );
 S("u: gone again", k("u"));
+
+// ---- Editing moves between rows as one buffer (edit.ts handoff): any row, the new one too.
+S(
+  "into Groceries, G, o, words, Esc, k: kept, and editing the row above",
+  k("Space"),
+  t("groceries"),
+  k("Enter", "G", "o"),
+  t("butter"),
+  k("Escape", "k"),
+);
+S("j: down into it again; k k: up two rows", k("j", "k", "k"));
+S("Esc: back to moving between rows", k("Escape"));
+S("G, o, Esc with nothing written, k: nothing kept, editing the row above", k("G", "o", "Escape", "k"));
+S("Esc", k("Escape"));

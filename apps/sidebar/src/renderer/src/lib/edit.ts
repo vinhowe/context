@@ -1,12 +1,13 @@
 // Editing in place: the selected entry where it sits in the outline, or the thread's notes. One
-// editor is open at a time (ui.editing). j/k past its edge save and carry on in the neighbor,
-// so a thread edits like one vim buffer.
+// editor is open at a time (ui.editing). j/k past its edge save and carry on in the next row
+// that way (any row, over headings; a new row too: newrow.ts), so the outline edits like one vim
+// buffer, as Logseq's vim mode does: Esc goes back to moving between rows.
 import { tick } from "svelte";
 import { withBody, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
-import { isDaySection, isRow } from "./outline";
+import { isDaySection, isRow, type Row } from "./outline";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry } from "./selection.svelte";
 import { toggleFold } from "./folding";
@@ -94,17 +95,29 @@ export function cancelEdit(): void {
   focusRoot();
 }
 
-/** Is there an entry (not a thread row) to carry on into that way? If not, j/k stay plain vim. */
-export function hasNeighbor(dir: 1 | -1): boolean {
-  const next = outline.rows[outline.selIndex + dir];
-  return isRow(next) && !next.thread;
+/** The next row past line `from` that way that can be edited here: any entry or thread row,
+ *  over headings and the like (not one open in a writing window). */
+export function editableFrom(from: number, dir: 1 | -1): Row | undefined {
+  const rows = outline.rows;
+  for (let i = from + dir; i >= 0 && i < rows.length; i += dir) {
+    const line = rows[i];
+    if (isRow(line) && !ui.writing.includes(line.entry.id)) return line;
+  }
+  return undefined;
 }
 
-/** j/k past an entry's edge while editing: carry on editing the neighbor (in normal mode). */
+/** Is there a row to carry on into that way? If not, j/k stay plain vim. */
+export const hasNeighbor = (dir: 1 | -1): boolean => !!editableFrom(outline.selIndex, dir);
+
+/** Editing `row`, in normal mode, come to from above (its start) or below (its end). */
+export function editInto(row: Row, dir: 1 | -1): void {
+  outline.selectedKey = row.key;
+  ui.editing = { kind: "entry", key: row.key, id: row.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
+}
+
+/** j/k past an entry's edge while editing: carry on editing the next row that way, so the
+ *  outline edits like one vim buffer. */
 export function handoff(dir: 1 | -1): void {
-  const next = outline.rows[outline.selIndex + dir];
-  if (!next) return;
-  outline.selectedKey = next.key;
-  if (isRow(next) && !next.thread)
-    ui.editing = { kind: "entry", key: next.key, id: next.entry.id, insert: false, cursor: dir > 0 ? "start" : "end" };
+  const next = editableFrom(outline.selIndex, dir);
+  if (next) editInto(next, dir);
 }

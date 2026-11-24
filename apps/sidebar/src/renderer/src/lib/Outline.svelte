@@ -134,7 +134,7 @@
 {/snippet}
 
 {#snippet newRow()}
-  {#if ui.editing?.kind === "new"}<NewRow depth={ui.editing.depth} onmode={setMode} />{/if}
+  {#if ui.editing?.kind === "new"}<NewRow row={ui.editing} onmode={setMode} />{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}

@@ -537,6 +537,10 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   next (the user's choice, against the outliner habit: entries are often paragraphs). The entry
   box is `n`, for writing with `#` into other threads too, or from the pins, threads and log
   views.
+- **Two levels, as Logseq's vim mode** (the user chose it over one buffer, to keep the single-key
+  row commands): moving between rows, and editing one. Editing, `j` / `k` past a row's edge carry
+  on into the next row that way, any row, over headings, a new row kept first (`edit.ts`
+  `editableFrom`), so it's one buffer while you're in it; `Esc` goes back to rows.
 - **While writing:** `#` in the entry box picks extra threads or a stance.
 - **No word is reserved.** What `#` offers is a menu, and what's picked decides what it means,
   so actions like `#pin` and `#3` never take a name away from a thread:

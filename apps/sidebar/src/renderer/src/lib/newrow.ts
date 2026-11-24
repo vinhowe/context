@@ -10,6 +10,7 @@ import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { placedIn } from "$shared/threadorder";
 import { isGlance, spotOf } from "./glance";
+import { editableFrom, editInto, handoff } from "./edit";
 import { glanceSpot } from "./glancekeys";
 import { perform } from "./history";
 import { isDaySection, isRow, type Line, type Row } from "./outline";
@@ -101,15 +102,16 @@ function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
   return drafts;
 }
 
-/** The new row kept (Esc, ⌘↵, a click away), and selected; `next` (⇧↵): another after it. */
-export async function keepNew(text: string, next: boolean): Promise<void> {
+/** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (⇧↵): another
+ *  after it. False if nothing was written, so nothing kept. */
+export async function keepNew(text: string, next: boolean): Promise<boolean> {
   const row = ui.editing;
-  if (row?.kind !== "new") return;
+  if (row?.kind !== "new") return false;
   ui.editing = null;
   const words = text.trim();
   if (!words) {
     focusRoot();
-    return;
+    return false;
   }
   const entry = newId();
   await perform("new entry", factsFor(row, entry, words));
@@ -118,4 +120,22 @@ export async function keepNew(text: string, next: boolean): Promise<void> {
   if (kept) outline.selectedKey = kept.key;
   if (next) openNew(false);
   else focusRoot();
+  return true;
+}
+
+/** The row next to where a new row is drawn, that way: it sits between two lines. */
+export function besideNew(row: NewRow, dir: 1 | -1): Row | undefined {
+  const i = row.at === null ? outline.rows.length - 1 : outline.rows.findIndex((l) => l.key === row.at);
+  const below = row.above ? i : i + 1; // (the index of the line under it)
+  return editableFrom(dir > 0 ? below - 1 : below, dir);
+}
+
+/** j/k past a new row's edge: it's kept (`keeping`), and editing carries on that way, from it
+ *  if it was kept, else from where it was. */
+export async function leaveNew(keeping: Promise<boolean>, row: NewRow, dir: 1 | -1): Promise<void> {
+  if (await keeping) handoff(dir);
+  else {
+    const next = besideNew(row, dir);
+    if (next) editInto(next, dir);
+  }
 }

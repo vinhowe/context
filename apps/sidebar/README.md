@@ -158,7 +158,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | | Long entries are capped at about 12 lines with "N more lines"; `l` / `za` shows one in full, `h` caps it again. |
 | `↵` | go into a thread row; on an entry, append to it |
 | `i` / `a` | edit the selected entry in place (start / end); on a thread row, its title and notes |
-| `e` | edit in normal mode |
+| `e` | edit in normal mode. Editing, `j` / `k` past a row's first or last line go on into the next row that way (any row, over headings; a new row from `o` is kept first), so the outline edits as one buffer; `Esc` goes back to moving between rows |
 | `o` `O` | a new row after the selected one (`O`: before it), written in place: filed in the thread that row is shown in, at that place in its order. On glance's heading, that thread's first row (made by the first thing written); on "Linked from", the thread's last row. While writing, `↵` is a new line in the row and `⇧↵` keeps it and starts the next row (also from an entry being edited with `i` / `a`); `Esc` `Esc` keeps it; nothing written, nothing kept. In the pins, threads and log views, the entry box |
 | `n` | write in the entry box: where you are (at Today, in the thread of the section you're in, the day's before any), or with `#` into other threads too; each place keeps its own unsent draft in the box: going elsewhere puts it aside, coming back brings it back |
 | `b` | edit the thread's text (its document: all of it, or with a name that is its first line, the rest): back where you were in them last, in normal mode (on this device); the first time, writing at their end. At Today, the notes of the section you're in: into its thread on its own first (made if it isn't yet), as any thread's |
