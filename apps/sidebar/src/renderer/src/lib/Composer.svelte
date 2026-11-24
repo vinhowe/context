@@ -4,6 +4,7 @@
   // stance, what the other self said in the thread (⇥ filters the thread to that). Each thread
   // (and no thread) has its own draft in it: going to another puts this one aside
   // (compose.svelte.ts).
+  import { nameFontOf } from "./namefont";
   import { onDestroy, onMount, untrack } from "svelte";
   import { writeComposer } from "./writewindow";
   import { keepBoxChoices, keepBoxText } from "./drafts";
@@ -158,11 +159,11 @@
           title="Remove"
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
-          ><span class="truncate font-body">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
+          ><span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
       {:else}
         <span
-          class="max-w-36 truncate rounded-sm px-1 font-body {i === 0
+          class="max-w-36 truncate rounded-sm px-1 {nameFontOf(d.id)} {i === 0
             ? 'bg-secondary text-primary'
             : 'bg-muted text-foreground/80'}">{d.title}</span
         >

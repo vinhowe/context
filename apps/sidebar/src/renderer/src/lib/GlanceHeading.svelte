@@ -38,7 +38,7 @@
       toggleSection(heading);
     }}
   >
-    <Bullet folded={folded && said.count > 0} mark={selected ? (focused ? "focused" : "selected") : undefined} />
-    <span class="min-w-0 flex-1 font-body break-words">{said.name}</span>
+    <Bullet plain folded={folded && said.count > 0} mark={selected ? (focused ? "focused" : "selected") : undefined} />
+    <span class="min-w-0 flex-1 font-plain break-words">{said.name}</span>
   </button>
 </LineMark>

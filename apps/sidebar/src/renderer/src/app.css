@@ -196,6 +196,10 @@ body {
   color: var(--foreground);
   cursor: pointer;
 }
+/* A reference to a named entry: its name, so sans, as names are everywhere (namefont.ts). */
+.ref-name {
+  font-family: var(--font-plain);
+}
 .ref-done {
   color: var(--muted-foreground);
   text-decoration: line-through;

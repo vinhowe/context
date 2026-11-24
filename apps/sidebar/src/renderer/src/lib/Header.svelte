@@ -4,6 +4,7 @@
   // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
   // (docs/day-threads.md), or the pins, threads or log view. Names wrap.
+  import { nameFontOf } from "./namefont";
   import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
@@ -45,7 +46,7 @@
       <span class="shrink-0 text-muted-foreground/70">in</span>
       {#each view.parents as p (p.id)}
         <button
-          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 font-body hover:bg-muted hover:text-foreground"
+          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
           use:tally={"click.parent"}
           onclick={() => switchTo(p.id)}>{p.title}</button
         >
@@ -56,7 +57,7 @@
   <div class="flex items-start gap-1.5">
     {#if view.head}
       <h1
-        class="min-w-0 flex-1 font-body font-semibold break-words {(many && !here) || name?.derived
+        class="min-w-0 flex-1 font-plain font-semibold break-words {(many && !here) || name?.derived
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >
@@ -105,7 +106,7 @@
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
-        class="min-w-0 flex-1 font-body font-semibold break-words {many && !here
+        class="min-w-0 flex-1 font-plain font-semibold break-words {many && !here
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >

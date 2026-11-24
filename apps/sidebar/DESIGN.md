@@ -581,14 +581,17 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **A thread's row is drawn as any row:** its text (capped as a long entry is; its more lines are
   inside it, `↵`), no name apart, no count or age; the name is for chips, pickers and the header.
 - **Long entries** are capped with a fade and expand in place.
-- **Fonts, bundled (offline):** what the user wrote (entries, a thread's text, names and titles
-  wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For
-  now, the interface's own copy, which the user didn't write and may change, placeholders
+- **Fonts, bundled (offline):** serif for prose, sans for names (the user, 2026-11-23). Prose,
+  what the user wrote to be read as text (entries, a thread's notes, the editor), is in Source
+  Serif Pro, its x-height matched to Inter's. A name, a title said (a named thread's; a day's,
+  week's or month's), is in Inter wherever it's shown: its row (the name, then its notes in
+  serif), the header, chips, `[[` references, the finder and the pickers (`namefont.ts`). An entry
+  with no name is labelled by its first line, which is prose, so serif even in a picker: named
+  and unnamed tell apart at a glance. For now, the interface's own copy, which the user didn't write and may change, placeholders
   included, is in Comic Relief (back to Inter once the copy is the user's: `--font-sans`). Key
   chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`). So is what's
   generated whole, with no wording to choose: dates, times, counts. It isn't copy, so copy review
-  doesn't offer it. A thread's name is serif wherever it's shown, a day's or week's ("Wed Nov 25")
-  too, as a glance heading or a row or the header.
+  doesn't offer it.
 - **Copy review** (the user, 2026-11-23): ⌥-click on a line of the interface's copy opens a note
   (`copyreview.ts`, `CopyNote.svelte`) with its words, to change in place: ↵ keeps it (unchanged)
   or says the new words. Either way it's drawn in sans at once (a changed one in its new words),

@@ -19,7 +19,7 @@ export function titleOf(e: Entry | undefined): string {
 }
 
 /** Is its first line its name? (With no name said, its first line is where its text begins.) */
-const lineIsName = (e: Entry): boolean => !!e.title && lineOf(firstLine(e.text)) === e.title;
+export const lineIsName = (e: Entry): boolean => !!e.title && lineOf(firstLine(e.text)) === e.title;
 
 /** An entry with no words, by its pictures (the phone's Entry.name): a sketch is a PNG (the phone
  *  draws them white on black), a photo anything else; photos first, "a sketch" after "and";

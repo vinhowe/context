@@ -2,6 +2,7 @@
   // The areas a thread in Today's Recent sits inside, named after its title, the biggest first
   // (areas.ts): a click on one goes into it. Kept quiet however many there are: two names at
   // most, each cut short, and "+N" for the rest (hovering names them all).
+  import { nameFontOf } from "./namefont";
   import { titleOf, type Id } from "$shared/model";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
@@ -25,7 +26,7 @@
 >
   {#each named.slice(0, SHOWN) as a, i (a.id)}
     <button
-      class="min-w-0 max-w-24 truncate font-body hover:text-foreground hover:underline"
+      class="min-w-0 max-w-24 truncate {nameFontOf(a.id)} hover:text-foreground hover:underline"
       aria-label="Into {a.title}"
       use:tally={"click.area-dot"}
       onclick={(e) => {

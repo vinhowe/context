@@ -7,8 +7,10 @@
   // and says its term on the right, and so does a filter's row
   // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
+  import { nameFontOf } from "./namefont";
   import type { Snippet } from "svelte";
-  import { stanceOf, titleOf, type Entry, type Id } from "$shared/model";
+  import { bodyOf, stanceOf, titleOf, type Entry, type Id } from "$shared/model";
+  import { lineIsName } from "$shared/titles";
   import { pinnedHere } from "./pinmark";
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
@@ -86,15 +88,20 @@
     onjump: (thread: Id) => void;
   } = $props();
 
+  /** A named thread's row: its name, in sans (namefont.ts), then its notes, prose. */
+  const nameLed = $derived.by(() => {
+    track(rev);
+    return threadRow && lineIsName(entry);
+  });
   // Rendered markdown, keyed by version so edits re-render and nothing else does.
   let renderedKey = "";
   let rendered = "";
   const html = $derived.by(() => {
     track(rev);
     // (A reference is drawn as its entry is now: drawn again at any change to the log.)
-    const key = `${entry.id}:${entry.versions}:${hasRefs(entry.text) ? rev : ""}`;
+    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? rev : ""}`;
     if (key !== renderedKey) {
-      rendered = renderMarkdown(withRefs(store.model, entry.text));
+      rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text));
       renderedKey = key;
     }
     return rendered;
@@ -194,7 +201,8 @@
 </script>
 
 {#snippet prose()}
-  {#if meta.hasText}
+  {#if nameLed}<div data-name class="font-plain break-words {titleTone}">{entry.title}</div>{/if}
+  {#if meta.hasText && (!nameLed || html)}
     <div
       bind:this={proseEl}
       use:linkIcons={html}
@@ -237,6 +245,7 @@
 >
   <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{depth * INDENT}px">
     <Bullet
+      plain={nameLed}
       folded={threadRow && !expanded && entry.members.size > 0}
       mark={selected ? (focused ? "focused" : "selected") : undefined}
       ontoggle={threadRow ? ontoggle : undefined}
@@ -262,7 +271,7 @@
           {:else if pinThread}
             {@const t = pinThread}
             <button
-              class="max-w-40 truncate rounded-sm bg-muted px-1 font-body text-foreground/80 hover:bg-accent"
+              class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
               title="{term ? 'Pinned' : 'Filed'} in {t.title}"
               use:tally={term ? "click.pin-thread" : "click.row-thread"}
               onclick={(e) => {
@@ -284,7 +293,7 @@
                 e.stopPropagation();
                 used("click.also-in", "click");
                 onjump(t.id);
-              }}><span class="truncate font-body">{t.title}</span></Badge
+              }}><span class="truncate {nameFontOf(t.id)}">{t.title}</span></Badge
             >
           {/each}
           {#if meta.via}<span class="italic">via {meta.via}</span>{/if}

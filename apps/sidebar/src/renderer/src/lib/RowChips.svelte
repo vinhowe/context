@@ -2,6 +2,7 @@
   // What # has said for a row being written (rowchoices.ts), under it, as the entry box shows
   // its draft's: the other threads it'll be in, its stance, a pin, on today. # again on a thread
   // or a stance takes it back.
+  import { nameFontOf } from "./namefont";
   import { titleOf } from "$shared/model";
   import { STANCE_TONE } from "./stance";
   import { store } from "./store.svelte";
@@ -12,7 +13,7 @@
 
 <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
   {#each choices.extra as id (id)}
-    <span class="max-w-36 truncate rounded-sm bg-muted px-1 font-body text-foreground/80"
+    <span class="max-w-36 truncate rounded-sm bg-muted px-1 {nameFontOf(id)} text-foreground/80"
       >{titleOf(store.model.get(id))}</span
     >
   {/each}

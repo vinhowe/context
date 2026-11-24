@@ -48,7 +48,7 @@ const shownRow = (title: string): string =>
   `[...document.querySelectorAll("main [data-row]")]
     .sort((a, b) => a.dataset.row.split("/").length - b.dataset.row.split("/").length)
     .map((r) => r.querySelector("[data-entry]"))
-    .find((e) => e?.querySelector(".prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})`;
+    .find((e) => e?.querySelector("[data-name], .prose-entry")?.innerText.trim().split("\\n")[0] === ${JSON.stringify(title)})`;
 const rowOf = (title: string): string =>
   `((${shownRow(title)}) ?? (() => { throw new Error(${JSON.stringify(`no row “${title}”`)}); })())`;
 /** A thread at Today is in the threads view: if the row isn't on screen, gt (pressed as you

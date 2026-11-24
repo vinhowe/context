@@ -6,7 +6,7 @@
 import { EditorSelection, EditorState, StateField, type Extension, type RangeSet } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { refsIn } from "$shared/refs";
-import { refLook, type RefLook } from "./refchips";
+import { chipClass, refLook, type RefLook } from "./refchips";
 import { store } from "./store.svelte";
 
 class Chip extends WidgetType {
@@ -17,11 +17,12 @@ class Chip extends WidgetType {
     super();
   }
   override eq(other: Chip): boolean {
-    return other.entry === this.entry && other.look.title === this.look.title && other.look.done === this.look.done;
+    const [a, b] = [other.look, this.look];
+    return other.entry === this.entry && a.title === b.title && a.done === b.done && a.named === b.named;
   }
   override toDOM(): HTMLElement {
     const el = document.createElement("span");
-    el.className = this.look.done ? "ref-chip ref-done" : "ref-chip";
+    el.className = chipClass(this.look);
     el.dataset.ref = this.entry;
     el.textContent = this.look.title;
     return el;

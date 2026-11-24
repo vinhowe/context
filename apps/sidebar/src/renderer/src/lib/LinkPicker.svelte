@@ -1,6 +1,7 @@
 <script lang="ts">
   // The `[[` picker under an editor (linkpick.svelte.ts): entries found by what they say, each with
   // where it lives and when it was written, so two that say the same are told apart.
+  import { nameFont } from "./namefont";
   import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
@@ -30,11 +31,12 @@
         }}
       >
         <span
-          class="min-w-0 flex-1 truncate font-body {found.entry.crossed ? 'line-through text-muted-foreground' : ''}"
-          >{titleOf(found.entry)}</span
+          class="min-w-0 flex-1 truncate {nameFont(found.entry)} {found.entry.crossed
+            ? 'line-through text-muted-foreground'
+            : ''}">{titleOf(found.entry)}</span
         >
         <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80"
-          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 font-body"
+          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}"
               >{titleOf(found.thread)}</span
             >{/if}{stamp(found.entry.createdAt)}</span
         >

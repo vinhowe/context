@@ -1,6 +1,7 @@
 <script lang="ts">
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
+  import { nameFont } from "./namefont";
   import { onMount, tick, untrack } from "svelte";
   import { CHILD_BIAS } from "./kin";
   import { view } from "./view.svelte";
@@ -150,7 +151,7 @@
 
 {#snippet thread(e: Entry)}
   <span
-    class="min-w-0 flex-1 truncate font-body {e.state === 'resolved'
+    class="min-w-0 flex-1 truncate {nameFont(e)} {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
       : ''}">{titleOf(e)}</span
   >

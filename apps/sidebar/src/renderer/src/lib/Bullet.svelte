@@ -13,7 +13,15 @@
     folded,
     mark,
     ontoggle,
-  }: { folded: boolean; mark?: "focused" | "selected" | undefined; ontoggle?: () => void } = $props();
+    plain = false,
+  }: {
+    folded: boolean;
+    mark?: "focused" | "selected" | undefined;
+    ontoggle?: () => void;
+    /** The row's text starts with a name, in sans (namefont.ts): set in that font instead. */
+    plain?: boolean;
+  } = $props();
+  const font = $derived(plain ? "font-plain" : "font-body");
   const dotTone = $derived(
     mark === "focused"
       ? `size-[7px] bg-primary ${folded ? "ring-[3px] ring-primary/30" : ""}`
@@ -29,7 +37,7 @@
 
 {#if ontoggle}
   <button
-    class="block w-3 shrink-0 self-start text-center font-body"
+    class="block w-3 shrink-0 self-start text-center {font}"
     title="l / h to open and fold"
     use:tally={"fold.toggle"}
     onclick={(e) => {
@@ -38,5 +46,5 @@
     }}>{@render dot()}</button
   >
 {:else}
-  <span class="block w-3 shrink-0 self-start text-center font-body">{@render dot()}</span>
+  <span class="block w-3 shrink-0 self-start text-center {font}">{@render dot()}</span>
 {/if}

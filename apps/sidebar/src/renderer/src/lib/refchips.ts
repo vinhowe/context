@@ -8,12 +8,18 @@ import { titleOf, type Model } from "$shared/model";
 export interface RefLook {
   title: string;
   done: boolean;
+  /** Its title is a name said, so drawn in sans (namefont.ts); else its first line, prose. */
+  named: boolean;
 }
+
+/** A chip's classes, for how it looks. */
+export const chipClass = (look: RefLook | undefined): string =>
+  `ref-chip${look?.done ? " ref-done" : ""}${look?.named ? " ref-name" : ""}`;
 
 export function refLook(m: Model, entry: string): RefLook | undefined {
   const e = m.get(entry);
   if (!e || e.deleted) return undefined;
-  return { title: titleOf(e) || "(empty)", done: e.crossed === true || e.state === "resolved" };
+  return { title: titleOf(e) || "(empty)", done: e.crossed === true || e.state === "resolved", named: !!e.title };
 }
 
 const escape = (s: string): string =>
@@ -28,7 +34,7 @@ export function withRefs(m: Model, text: string): string {
   let at = 0;
   for (const r of refsIn(text)) {
     const look = refLook(m, r.entry);
-    const chip = `<span data-ref="${escape(r.entry)}" class="ref-chip${look?.done ? " ref-done" : ""}">`;
+    const chip = `<span data-ref="${escape(r.entry)}" class="${chipClass(look)}">`;
     out += text.slice(at, r.from) + (look ? `${chip}${escape(look.title)}</span>` : text.slice(r.from, r.to));
     at = r.to;
   }

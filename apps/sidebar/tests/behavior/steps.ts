@@ -231,7 +231,9 @@ S("thread row chevron", k("q"), chevron("kid"));
 S("thread row dblclick", dblclick("kid"));
 S(
   "notes dblclick",
-  js(`document.querySelector("section .prose-entry")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`),
+  js(
+    `document.querySelector("section [data-name], section .prose-entry")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`,
+  ),
 );
 S("Esc Esc", k("Escape", "Escape"));
 S("long scroll: G then gg", k("G"), k("g", "g"));
