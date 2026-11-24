@@ -79,7 +79,11 @@ order is still one order, agreed by all.
    translated to vocabulary 2 (docs/vocabulary.md), looks dropped, the Chrome extension gone; the
    hub on SQLite; main without a log (pictures go up as they're kept and come down as they're
    shown, reminders worked out here and shown by main, captures written here). **Done.**
-6. Photon: the new hub on neutron seeded from the translated log, then the sidebar.
+6. Live (2026-11-24): the prod hub on neutron seeded from the translated log (its old data kept
+   in `~/.local/share/note-hub.v1`), running from this branch's worktree (a systemd drop-in,
+   `note-hub.service.d/livestore.conf`, until the branch lands); the sidebar on photon from this
+   branch, its first open from the hub in a few seconds. The phone and the dev hub are on the old
+   ones until they're moved.
 7. Stage 2, a part at a time.
 
 ## Found on the way
