@@ -7,7 +7,6 @@
       {
         "id": "f0001",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -19,7 +18,6 @@
       {
         "id": "f0002",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -31,7 +29,6 @@
       {
         "id": "f0003",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -43,7 +40,6 @@
       {
         "id": "f0004",
         "type": "create",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -55,7 +51,6 @@
       {
         "id": "f0005",
         "type": "create",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -67,7 +62,6 @@
       {
         "id": "f0006",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -79,7 +73,6 @@
       {
         "id": "f0007",
         "type": "create",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -91,7 +84,6 @@
       {
         "id": "f0008",
         "type": "create",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -103,7 +95,6 @@
       {
         "id": "f0009",
         "type": "file",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -115,7 +106,6 @@
       {
         "id": "f0010",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -127,7 +117,6 @@
       {
         "id": "f0011",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -139,7 +128,6 @@
       {
         "id": "f0012",
         "type": "file",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -151,7 +139,6 @@
       {
         "id": "f0013",
         "type": "create",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -163,7 +150,6 @@
       {
         "id": "f0014",
         "type": "create",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -175,7 +161,6 @@
       {
         "id": "f0015",
         "type": "file",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -187,7 +172,6 @@
       {
         "id": "f0016",
         "type": "create",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -199,7 +183,6 @@
       {
         "id": "f0017",
         "type": "create",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -211,7 +194,6 @@
       {
         "id": "f0018",
         "type": "file",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -223,7 +205,6 @@
       {
         "id": "f0019",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -235,7 +216,6 @@
       {
         "id": "f0020",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -247,7 +227,6 @@
       {
         "id": "f0021",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -259,7 +238,6 @@
       {
         "id": "f0022",
         "type": "create",
-        "v": 1,
         "at": "2026-08-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -271,7 +249,6 @@
       {
         "id": "f0023",
         "type": "create",
-        "v": 1,
         "at": "2026-08-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -283,7 +260,6 @@
       {
         "id": "f0024",
         "type": "file",
-        "v": 1,
         "at": "2026-08-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -339,14 +315,13 @@
     }
   },
   {
-    "name": "Held: a one-off fades the next day; one written in on many days holds through a quiet spell; being in it holds it only that day",
+    "name": "Held: a one-off fades the next day; one written in on many days holds through a quiet spell",
     "today": "2026-10-10",
     "now": "2026-10-10T18:00:00.000Z",
     "facts": [
       {
         "id": "f0025",
         "type": "create",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -358,7 +333,6 @@
       {
         "id": "f0026",
         "type": "create",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -370,7 +344,6 @@
       {
         "id": "f0027",
         "type": "file",
-        "v": 1,
         "at": "2026-09-20T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -382,7 +355,6 @@
       {
         "id": "f0028",
         "type": "create",
-        "v": 1,
         "at": "2026-09-22T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -394,7 +366,6 @@
       {
         "id": "f0029",
         "type": "file",
-        "v": 1,
         "at": "2026-09-22T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -406,7 +377,6 @@
       {
         "id": "f0030",
         "type": "create",
-        "v": 1,
         "at": "2026-09-25T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -418,7 +388,6 @@
       {
         "id": "f0031",
         "type": "file",
-        "v": 1,
         "at": "2026-09-25T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -430,7 +399,6 @@
       {
         "id": "f0032",
         "type": "create",
-        "v": 1,
         "at": "2026-09-28T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -442,7 +410,6 @@
       {
         "id": "f0033",
         "type": "file",
-        "v": 1,
         "at": "2026-09-28T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -454,7 +421,6 @@
       {
         "id": "f0034",
         "type": "create",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -466,7 +432,6 @@
       {
         "id": "f0035",
         "type": "file",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -478,7 +443,6 @@
       {
         "id": "f0036",
         "type": "create",
-        "v": 1,
         "at": "2026-10-02T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -490,7 +454,6 @@
       {
         "id": "f0037",
         "type": "file",
-        "v": 1,
         "at": "2026-10-02T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -502,7 +465,6 @@
       {
         "id": "f0038",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -514,7 +476,6 @@
       {
         "id": "f0039",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -526,7 +487,6 @@
       {
         "id": "f0040",
         "type": "file",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -538,7 +498,6 @@
       {
         "id": "f0041",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -550,7 +509,6 @@
       {
         "id": "f0042",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -562,7 +520,6 @@
       {
         "id": "f0043",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -573,80 +530,7 @@
       },
       {
         "id": "f0044",
-        "type": "focus",
-        "v": 1,
-        "at": "2026-09-30T18:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter"
-        }
-      },
-      {
-        "id": "f0045",
-        "type": "unfocus",
-        "v": 1,
-        "at": "2026-09-30T19:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter",
-          "reason": "idle",
-          "since": "2026-09-30T19:00:00.000Z"
-        }
-      },
-      {
-        "id": "f0046",
-        "type": "focus",
-        "v": 1,
-        "at": "2026-10-04T18:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter"
-        }
-      },
-      {
-        "id": "f0047",
-        "type": "unfocus",
-        "v": 1,
-        "at": "2026-10-04T19:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter",
-          "reason": "idle",
-          "since": "2026-10-04T19:00:00.000Z"
-        }
-      },
-      {
-        "id": "f0048",
-        "type": "focus",
-        "v": 1,
-        "at": "2026-10-09T18:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter"
-        }
-      },
-      {
-        "id": "f0049",
-        "type": "unfocus",
-        "v": 1,
-        "at": "2026-10-09T19:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "Twitter",
-          "reason": "idle",
-          "since": "2026-10-09T19:00:00.000Z"
-        }
-      },
-      {
-        "id": "f0050",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T15:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -656,9 +540,8 @@
         }
       },
       {
-        "id": "f0051",
+        "id": "f0045",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T15:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -668,9 +551,8 @@
         }
       },
       {
-        "id": "f0052",
+        "id": "f0046",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T15:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -680,9 +562,8 @@
         }
       },
       {
-        "id": "f0053",
+        "id": "f0047",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -692,9 +573,8 @@
         }
       },
       {
-        "id": "f0054",
+        "id": "f0048",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -704,9 +584,8 @@
         }
       },
       {
-        "id": "f0055",
+        "id": "f0049",
         "type": "file",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -716,9 +595,8 @@
         }
       },
       {
-        "id": "f0056",
+        "id": "f0050",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -728,9 +606,8 @@
         }
       },
       {
-        "id": "f0057",
+        "id": "f0051",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -740,9 +617,8 @@
         }
       },
       {
-        "id": "f0058",
+        "id": "f0052",
         "type": "file",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -752,9 +628,8 @@
         }
       },
       {
-        "id": "f0059",
+        "id": "f0053",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -764,9 +639,8 @@
         }
       },
       {
-        "id": "f0060",
+        "id": "f0054",
         "type": "create",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -776,9 +650,8 @@
         }
       },
       {
-        "id": "f0061",
+        "id": "f0055",
         "type": "file",
-        "v": 1,
         "at": "2026-08-31T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -796,7 +669,7 @@
         "Old2": "2026-08-31T18:00:00.000Z",
         "Old3": "2026-08-31T18:00:00.000Z",
         "Printer": "2026-10-07T18:00:00.000Z",
-        "Twitter": "2026-10-09T19:00:00.000Z"
+        "Twitter": "2026-09-10T18:00:00.000Z"
       },
       "held": {
         "Blog": "2026-10-13T18:00:00.000Z",
@@ -817,9 +690,9 @@
       "under": {},
       "areas": [
         "Fresh",
-        "Twitter",
         "Printer",
         "Blog",
+        "Twitter",
         "Old1",
         "Old2",
         "Old3"
@@ -830,14 +703,13 @@
     }
   },
   {
-    "name": "Attention: a visit (ended, or still going), an edit, a plan made (or a day's thread put in) and its day come, a pin; finished, deleted and put off threads aside",
+    "name": "Attention: an edit, a plan made (or a day's thread put in) and its day come, a pin; finished, deleted and put off threads aside",
     "today": "2026-10-10",
     "now": "2026-10-10T18:00:00.000Z",
     "facts": [
       {
-        "id": "f0062",
+        "id": "f0056",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -847,9 +719,8 @@
         }
       },
       {
-        "id": "f0063",
+        "id": "f0057",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -859,9 +730,8 @@
         }
       },
       {
-        "id": "f0064",
+        "id": "f0058",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -871,9 +741,8 @@
         }
       },
       {
-        "id": "f0065",
+        "id": "f0059",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -883,9 +752,8 @@
         }
       },
       {
-        "id": "f0066",
+        "id": "f0060",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -895,9 +763,8 @@
         }
       },
       {
-        "id": "f0067",
+        "id": "f0061",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -907,9 +774,8 @@
         }
       },
       {
-        "id": "f0068",
+        "id": "f0062",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -919,9 +785,8 @@
         }
       },
       {
-        "id": "f0069",
+        "id": "f0063",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -931,9 +796,8 @@
         }
       },
       {
-        "id": "f0070",
+        "id": "f0064",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -943,9 +807,8 @@
         }
       },
       {
-        "id": "f0071",
+        "id": "f0065",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -955,9 +818,8 @@
         }
       },
       {
-        "id": "f0072",
+        "id": "f0066",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -967,9 +829,8 @@
         }
       },
       {
-        "id": "f0073",
+        "id": "f0067",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -979,9 +840,8 @@
         }
       },
       {
-        "id": "f0074",
+        "id": "f0068",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -991,9 +851,8 @@
         }
       },
       {
-        "id": "f0075",
+        "id": "f0069",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1003,9 +862,8 @@
         }
       },
       {
-        "id": "f0076",
+        "id": "f0070",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1015,9 +873,8 @@
         }
       },
       {
-        "id": "f0077",
+        "id": "f0071",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1027,9 +884,8 @@
         }
       },
       {
-        "id": "f0078",
+        "id": "f0072",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1039,9 +895,8 @@
         }
       },
       {
-        "id": "f0079",
+        "id": "f0073",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1051,9 +906,8 @@
         }
       },
       {
-        "id": "f0080",
+        "id": "f0074",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1063,9 +917,8 @@
         }
       },
       {
-        "id": "f0081",
+        "id": "f0075",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1075,9 +928,8 @@
         }
       },
       {
-        "id": "f0082",
+        "id": "f0076",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1087,9 +939,8 @@
         }
       },
       {
-        "id": "f0083",
+        "id": "f0077",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1099,9 +950,8 @@
         }
       },
       {
-        "id": "f0084",
+        "id": "f0078",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1111,9 +961,8 @@
         }
       },
       {
-        "id": "f0085",
+        "id": "f0079",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1123,9 +972,8 @@
         }
       },
       {
-        "id": "f0086",
+        "id": "f0080",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1135,9 +983,8 @@
         }
       },
       {
-        "id": "f0087",
+        "id": "f0081",
         "type": "create",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1147,9 +994,8 @@
         }
       },
       {
-        "id": "f0088",
+        "id": "f0082",
         "type": "file",
-        "v": 1,
         "at": "2026-09-10T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1159,33 +1005,8 @@
         }
       },
       {
-        "id": "f0089",
-        "type": "focus",
-        "v": 1,
-        "at": "2026-10-05T18:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "P"
-        }
-      },
-      {
-        "id": "f0090",
-        "type": "unfocus",
-        "v": 1,
-        "at": "2026-10-06T18:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "P",
-          "reason": "idle",
-          "since": "2026-10-06T17:00:00.000Z"
-        }
-      },
-      {
-        "id": "f0091",
+        "id": "f0083",
         "type": "edit",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1195,9 +1016,8 @@
         }
       },
       {
-        "id": "f0092",
+        "id": "f0084",
         "type": "commit",
-        "v": 1,
         "at": "2026-09-30T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1207,9 +1027,8 @@
         }
       },
       {
-        "id": "f0093",
+        "id": "f0085",
         "type": "create",
-        "v": 1,
         "at": "2026-10-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1219,9 +1038,8 @@
         }
       },
       {
-        "id": "f0094",
+        "id": "f0086",
         "type": "buffer",
-        "v": 1,
         "at": "2026-10-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1232,9 +1050,8 @@
         }
       },
       {
-        "id": "f0095",
+        "id": "f0087",
         "type": "file",
-        "v": 1,
         "at": "2026-10-01T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1244,9 +1061,8 @@
         }
       },
       {
-        "id": "f0096",
+        "id": "f0088",
         "type": "pin",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1257,20 +1073,8 @@
         }
       },
       {
-        "id": "f0097",
-        "type": "focus",
-        "v": 1,
-        "at": "2026-10-10T16:00:00.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "U"
-        }
-      },
-      {
-        "id": "f0098",
+        "id": "f0089",
         "type": "resolve",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1280,9 +1084,8 @@
         }
       },
       {
-        "id": "f0099",
+        "id": "f0090",
         "type": "schedule",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1292,9 +1095,8 @@
         }
       },
       {
-        "id": "f0100",
+        "id": "f0091",
         "type": "delete",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1305,11 +1107,11 @@
     ],
     "out": {
       "activity": {
-        "P": "2026-10-06T17:00:00.000Z",
+        "P": "2026-09-10T18:00:00.000Z",
         "Q": "2026-10-08T18:00:00.000Z",
         "R": "2026-10-07T10:00:00.000Z",
         "S": "2026-10-09T18:00:00.000Z",
-        "U": "~",
+        "U": "2026-09-10T18:00:00.000Z",
         "W": "2026-09-10T18:00:00.000Z",
         "Y": "2026-09-10T18:00:00.000Z"
       },
@@ -1323,19 +1125,19 @@
         "Y": "2026-10-13T10:00:00.000Z"
       },
       "recent": [
-        "U",
         "Y",
         "S",
         "R",
-        "Q"
+        "Q",
+        "P"
       ],
       "under": {},
       "areas": [
-        "U",
         "S",
         "Q",
         "R",
         "P",
+        "U",
         "W",
         "Y"
       ],
@@ -1350,9 +1152,8 @@
     "now": "2026-10-10T18:00:00.000Z",
     "facts": [
       {
-        "id": "f0101",
+        "id": "f0092",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T10:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1362,9 +1163,8 @@
         }
       },
       {
-        "id": "f0102",
+        "id": "f0093",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T10:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1374,9 +1174,8 @@
         }
       },
       {
-        "id": "f0103",
+        "id": "f0094",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T10:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1386,9 +1185,8 @@
         }
       },
       {
-        "id": "f0104",
+        "id": "f0095",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T09:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1398,9 +1196,8 @@
         }
       },
       {
-        "id": "f0105",
+        "id": "f0096",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T09:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1410,9 +1207,8 @@
         }
       },
       {
-        "id": "f0106",
+        "id": "f0097",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T09:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1422,9 +1218,8 @@
         }
       },
       {
-        "id": "f0107",
+        "id": "f0098",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T08:24:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1434,9 +1229,8 @@
         }
       },
       {
-        "id": "f0108",
+        "id": "f0099",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T08:24:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1446,9 +1240,8 @@
         }
       },
       {
-        "id": "f0109",
+        "id": "f0100",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T08:24:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1458,9 +1251,8 @@
         }
       },
       {
-        "id": "f0110",
+        "id": "f0101",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T07:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1470,9 +1262,8 @@
         }
       },
       {
-        "id": "f0111",
+        "id": "f0102",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T07:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1482,9 +1273,8 @@
         }
       },
       {
-        "id": "f0112",
+        "id": "f0103",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T07:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1494,9 +1284,8 @@
         }
       },
       {
-        "id": "f0113",
+        "id": "f0104",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T06:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1506,9 +1295,8 @@
         }
       },
       {
-        "id": "f0114",
+        "id": "f0105",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T06:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1518,9 +1306,8 @@
         }
       },
       {
-        "id": "f0115",
+        "id": "f0106",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T06:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1530,9 +1317,8 @@
         }
       },
       {
-        "id": "f0116",
+        "id": "f0107",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T04:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1542,9 +1328,8 @@
         }
       },
       {
-        "id": "f0117",
+        "id": "f0108",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T04:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1554,9 +1339,8 @@
         }
       },
       {
-        "id": "f0118",
+        "id": "f0109",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T04:48:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1566,9 +1350,8 @@
         }
       },
       {
-        "id": "f0119",
+        "id": "f0110",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T03:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1578,9 +1361,8 @@
         }
       },
       {
-        "id": "f0120",
+        "id": "f0111",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T03:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1590,9 +1372,8 @@
         }
       },
       {
-        "id": "f0121",
+        "id": "f0112",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T03:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1602,9 +1383,8 @@
         }
       },
       {
-        "id": "f0122",
+        "id": "f0113",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1614,9 +1394,8 @@
         }
       },
       {
-        "id": "f0123",
+        "id": "f0114",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1626,9 +1405,8 @@
         }
       },
       {
-        "id": "f0124",
+        "id": "f0115",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1638,9 +1416,8 @@
         }
       },
       {
-        "id": "f0125",
+        "id": "f0116",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1650,9 +1427,8 @@
         }
       },
       {
-        "id": "f0126",
+        "id": "f0117",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1662,9 +1438,8 @@
         }
       },
       {
-        "id": "f0127",
+        "id": "f0118",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1760,9 +1535,8 @@
     "now": "2026-10-10T18:00:00.000Z",
     "facts": [
       {
-        "id": "f0128",
+        "id": "f0119",
         "type": "create",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1772,9 +1546,8 @@
         }
       },
       {
-        "id": "f0129",
+        "id": "f0120",
         "type": "create",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1784,9 +1557,8 @@
         }
       },
       {
-        "id": "f0130",
+        "id": "f0121",
         "type": "file",
-        "v": 1,
         "at": "2026-10-08T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1796,9 +1568,8 @@
         }
       },
       {
-        "id": "f0131",
+        "id": "f0122",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1808,9 +1579,8 @@
         }
       },
       {
-        "id": "f0132",
+        "id": "f0123",
         "type": "create",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1820,9 +1590,8 @@
         }
       },
       {
-        "id": "f0133",
+        "id": "f0124",
         "type": "file",
-        "v": 1,
         "at": "2026-10-07T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1832,9 +1601,8 @@
         }
       },
       {
-        "id": "f0134",
+        "id": "f0125",
         "type": "create",
-        "v": 1,
         "at": "2026-10-06T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1844,9 +1612,8 @@
         }
       },
       {
-        "id": "f0135",
+        "id": "f0126",
         "type": "create",
-        "v": 1,
         "at": "2026-10-06T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1856,9 +1623,8 @@
         }
       },
       {
-        "id": "f0136",
+        "id": "f0127",
         "type": "file",
-        "v": 1,
         "at": "2026-10-06T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1868,9 +1634,8 @@
         }
       },
       {
-        "id": "f0137",
+        "id": "f0128",
         "type": "create",
-        "v": 1,
         "at": "2026-10-05T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1880,9 +1645,8 @@
         }
       },
       {
-        "id": "f0138",
+        "id": "f0129",
         "type": "create",
-        "v": 1,
         "at": "2026-10-05T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1892,9 +1656,8 @@
         }
       },
       {
-        "id": "f0139",
+        "id": "f0130",
         "type": "file",
-        "v": 1,
         "at": "2026-10-05T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1904,9 +1667,8 @@
         }
       },
       {
-        "id": "f0140",
+        "id": "f0131",
         "type": "create",
-        "v": 1,
         "at": "2026-10-04T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1916,9 +1678,8 @@
         }
       },
       {
-        "id": "f0141",
+        "id": "f0132",
         "type": "create",
-        "v": 1,
         "at": "2026-10-04T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1928,9 +1689,8 @@
         }
       },
       {
-        "id": "f0142",
+        "id": "f0133",
         "type": "file",
-        "v": 1,
         "at": "2026-10-04T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1940,9 +1700,8 @@
         }
       },
       {
-        "id": "f0143",
+        "id": "f0134",
         "type": "create",
-        "v": 1,
         "at": "2026-10-03T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1952,9 +1711,8 @@
         }
       },
       {
-        "id": "f0144",
+        "id": "f0135",
         "type": "create",
-        "v": 1,
         "at": "2026-10-03T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1964,9 +1722,8 @@
         }
       },
       {
-        "id": "f0145",
+        "id": "f0136",
         "type": "file",
-        "v": 1,
         "at": "2026-10-03T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1976,9 +1733,8 @@
         }
       },
       {
-        "id": "f0146",
+        "id": "f0137",
         "type": "create",
-        "v": 1,
         "at": "2026-10-02T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -1988,9 +1744,8 @@
         }
       },
       {
-        "id": "f0147",
+        "id": "f0138",
         "type": "create",
-        "v": 1,
         "at": "2026-10-02T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2000,9 +1755,8 @@
         }
       },
       {
-        "id": "f0148",
+        "id": "f0139",
         "type": "file",
-        "v": 1,
         "at": "2026-10-02T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2012,9 +1766,8 @@
         }
       },
       {
-        "id": "f0149",
+        "id": "f0140",
         "type": "create",
-        "v": 1,
         "at": "2026-07-12T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2024,9 +1777,8 @@
         }
       },
       {
-        "id": "f0150",
+        "id": "f0141",
         "type": "create",
-        "v": 1,
         "at": "2026-07-12T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2036,9 +1788,8 @@
         }
       },
       {
-        "id": "f0151",
+        "id": "f0142",
         "type": "file",
-        "v": 1,
         "at": "2026-07-12T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2048,9 +1799,8 @@
         }
       },
       {
-        "id": "f0152",
+        "id": "f0143",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2060,9 +1810,8 @@
         }
       },
       {
-        "id": "f0153",
+        "id": "f0144",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2072,9 +1821,8 @@
         }
       },
       {
-        "id": "f0154",
+        "id": "f0145",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2084,9 +1832,8 @@
         }
       },
       {
-        "id": "f0155",
+        "id": "f0146",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2096,9 +1843,8 @@
         }
       },
       {
-        "id": "f0156",
+        "id": "f0147",
         "type": "file",
-        "v": 1,
         "at": "2026-10-06T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2108,9 +1854,8 @@
         }
       },
       {
-        "id": "f0157",
+        "id": "f0148",
         "type": "file",
-        "v": 1,
         "at": "2026-10-06T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2205,9 +1950,8 @@
     "now": "2026-10-10T18:00:00.000Z",
     "facts": [
       {
-        "id": "f0158",
+        "id": "f0149",
         "type": "create",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2217,9 +1961,8 @@
         }
       },
       {
-        "id": "f0159",
+        "id": "f0150",
         "type": "create",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2229,9 +1972,8 @@
         }
       },
       {
-        "id": "f0160",
+        "id": "f0151",
         "type": "file",
-        "v": 1,
         "at": "2026-10-09T18:00:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2241,9 +1983,8 @@
         }
       },
       {
-        "id": "f0161",
+        "id": "f0152",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2253,9 +1994,8 @@
         }
       },
       {
-        "id": "f0162",
+        "id": "f0153",
         "type": "buffer",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2266,9 +2006,8 @@
         }
       },
       {
-        "id": "f0163",
+        "id": "f0154",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2278,9 +2017,8 @@
         }
       },
       {
-        "id": "f0164",
+        "id": "f0155",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2290,9 +2028,8 @@
         }
       },
       {
-        "id": "f0165",
+        "id": "f0156",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2302,9 +2039,8 @@
         }
       },
       {
-        "id": "f0166",
+        "id": "f0157",
         "type": "buffer",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2315,9 +2051,8 @@
         }
       },
       {
-        "id": "f0167",
+        "id": "f0158",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2327,9 +2062,8 @@
         }
       },
       {
-        "id": "f0168",
+        "id": "f0159",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2339,9 +2073,8 @@
         }
       },
       {
-        "id": "f0169",
+        "id": "f0160",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2351,9 +2084,8 @@
         }
       },
       {
-        "id": "f0170",
+        "id": "f0161",
         "type": "buffer",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2364,9 +2096,8 @@
         }
       },
       {
-        "id": "f0171",
+        "id": "f0162",
         "type": "create",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2376,9 +2107,8 @@
         }
       },
       {
-        "id": "f0172",
+        "id": "f0163",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T13:12:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2388,9 +2118,8 @@
         }
       },
       {
-        "id": "f0173",
+        "id": "f0164",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T15:36:00.000Z",
         "actor": "you",
         "device": "cases",
@@ -2400,9 +2129,8 @@
         }
       },
       {
-        "id": "f0174",
+        "id": "f0165",
         "type": "file",
-        "v": 1,
         "at": "2026-10-10T15:36:00.000Z",
         "actor": "you",
         "device": "cases",

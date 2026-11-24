@@ -24,7 +24,7 @@ const fact = (type: string, data: Record<string, unknown>): Ev =>
   ({
     id: `d${String(++n).padStart(4, "0")}`,
     type,
-    v: 1,
+
     at: `2026-11-17T12:00:${String(n % 60).padStart(2, "0")}.000Z`,
     actor: "you",
     device: "cases",

@@ -17,12 +17,13 @@ const on =
 
 const api = {
   storeOptions: () => invoke("store:options"),
-  onCommit: on("store:commit"),
   linkTitle: (url: string) => invoke("link:title", url),
   linkIcon: (url: string) => invoke("link:icon", url),
   useServer: (server: Requests["server:use"]["args"][0]) => invoke("server:use", server),
 
-  capture: (request: Requests["capture:region"]["args"][0]) => invoke("capture:region", request),
+  capture: (caption: boolean) => invoke("capture:region", caption),
+  remindUp: (ups: Commands["remind:up"][0]) => tell("remind:up", ups),
+  onRemindSaid: on("remind:said"),
   storeAsset: (bytes: Uint8Array, ext: string) => invoke("asset:store", bytes, ext),
   onCaptured: on("capture:done"),
 

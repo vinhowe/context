@@ -45,7 +45,7 @@ S("': everything emotionally relevant, everywhere", k("'"));
 S("j k G gg: moving in the results", k("j", "k", "G"), k("g", "g"));
 S("' again: Today's sections", k("'"));
 S("g/loose: only what's in no thread", filter(["g", "/"], "loose"));
-S("gd on one: in no thread, at Today", row("cap loose note two, with a link"), k("g", "d"));
+S("gd on one: in no thread, at Today", row("cap two"), k("g", "d"));
 S("/ ↵ on an empty line: no filter", k("/"), k("Meta+a", "Backspace"), k("Enter"));
 
 // ---- ? matches fuzzily too

@@ -1,8 +1,8 @@
 // The gateway's copy of the log: the hub's events, pulled over its HTTP side (hub/src/http.ts)
 // before each answer, so the threads it finds are the ones there are now; and its own facts,
-// sent there. The hub is trusted (it's this machine's); only the shape of its answers is checked.
-import type { Draft, Ev } from "../shared/model";
-import { Timeline } from "../shared/timeline";
+// sent there. In the hub's order, as every device has them; each fact checked (facts.ts).
+import { checkFact } from "../shared/livestore/facts";
+import { Model, type Draft, type Ev } from "../shared/model";
 import type { Stamped } from "./go";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -15,9 +15,7 @@ interface Pulled {
 
 function readPulled(v: unknown): Pulled {
   if (!isRecord(v) || !Array.isArray(v.events) || typeof v.seq !== "number") throw new Error("not the hub's answer");
-  const events = (v.events as unknown[]).filter(
-    (e): e is Ev => isRecord(e) && typeof e.id === "string" && typeof e.type === "string" && typeof e.at === "string",
-  );
+  const events = (v.events as unknown[]).flatMap((e) => checkFact(e) ?? []);
   return { events, seq: v.seq, ...(typeof v.hub === "string" ? { hub: v.hub } : {}) };
 }
 
@@ -28,7 +26,9 @@ async function hubJson(url: string, init?: RequestInit): Promise<unknown> {
 }
 
 export class HubLog {
-  private timeline = new Timeline();
+  model = new Model();
+  /** The facts taken in (its own, sent, come back from the hub too). */
+  private ids = new Set<string>();
   private seq = 0;
   private hub: string | undefined;
   private readonly url: string;
@@ -40,8 +40,12 @@ export class HubLog {
     this.actor = actor;
   }
 
-  get model() {
-    return this.timeline.model;
+  private take(evs: Ev[]): void {
+    for (const e of evs) {
+      if (this.ids.has(e.id)) continue;
+      this.ids.add(e.id);
+      this.model.apply(e);
+    }
   }
 
   /** Everything the hub has that this hasn't. A hub whose log was started again (the dev hub,
@@ -49,13 +53,14 @@ export class HubLog {
   async pull(): Promise<void> {
     const got = readPulled(await hubJson(`${this.url}/events?after=${String(this.seq)}`));
     if (got.hub !== undefined && this.hub !== undefined && got.hub !== this.hub) {
-      this.timeline = new Timeline();
+      this.model = new Model();
+      this.ids = new Set();
       this.seq = 0;
       this.hub = got.hub;
       return this.pull();
     }
     this.hub = got.hub;
-    this.timeline.add(got.events);
+    this.take(got.events);
     this.seq = got.seq;
   }
 
@@ -68,10 +73,10 @@ export class HubLog {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ events }),
     });
-    this.timeline.add(events);
+    this.take(events);
   }
 }
 
 function envelope(id: string, draft: Draft, by: { actor: string; device: string }, at: string): Ev {
-  return { id, v: 1, at, actor: by.actor, device: by.device, ...draft };
+  return { id, at, actor: by.actor, device: by.device, ...draft };
 }

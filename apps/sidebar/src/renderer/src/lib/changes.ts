@@ -2,7 +2,10 @@
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
 import { assetName } from "@note-agent/hub/protocol";
 import { imagesIn } from "$shared/imagerefs";
-import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
+import { newId } from "$shared/ids";
+import { titleOf, type Attachment, type Draft, type Id, type Stance } from "$shared/model";
+import { hereNow } from "$shared/taskthreads";
+import { editCaption } from "./edit";
 import * as act from "./actions";
 import * as history from "./history";
 import { outline, selectNeighbor } from "./selection.svelte";
@@ -50,22 +53,23 @@ export async function undoRedo(dir: "undo" | "redo"): Promise<void> {
   else flash(`${dir === "undo" ? "Undid" : "Redid"} ${res.label}`);
 }
 
-/** A capture appended by the main process: remember it so u can take it back. */
-export function recordCapture(entry: Id): void {
-  const e = store.model.get(entry);
-  if (!e) return;
-  const applied: Draft[] = [
-    { type: "create", data: { entry, text: e.text, attachments: [...e.attachments] } },
-    ...[...e.filings.keys()].map((thread): Draft => ({ type: "file", data: { entry, thread } })),
-  ];
-  history.record("capture", applied, [{ type: "delete", data: { entry } }]);
+/** A picture captured (main kept it): an entry of its own, filed in the thread on screen, else
+ *  where you are now (the current task's thread); u takes it back. */
+export function captured(attachment: Attachment): Id {
+  const entry = newId();
+  const thread = view.current?.id ?? hereNow(store.model)?.id;
+  void history.perform("capture", [
+    { type: "create", data: { entry, text: "", attachments: [attachment] } },
+    ...(thread ? [{ type: "file", data: { entry, thread } } satisfies Draft] : []),
+  ]);
+  return entry;
 }
 
 /** s: capture a screen region into the thread on screen, then write its caption. */
 export async function capture(): Promise<void> {
-  const res = await window.sidebar.capture({ thread: view.current?.id, caption: true });
-  if (res.cancelled) flash("Capture cancelled");
-  else if (res.entry) recordCapture(res.entry);
+  const res = await window.sidebar.capture(true);
+  if ("attachment" in res) await editCaption(captured(res.attachment));
+  else flash("Capture cancelled");
 }
 
 /** 1–5, 0: the selected entry's stance in the thread it's shown under. */

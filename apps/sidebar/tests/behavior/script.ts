@@ -29,9 +29,6 @@ export const t = (type: string): Action => ({ type });
 export const js = (code: string): Action => ({ js: code });
 export const emit = (channel: string, payload: unknown): Action =>
   js(`window.__test.emit(${JSON.stringify(channel)}, ${JSON.stringify(payload)})`);
-/** An entry written during the run, found by its text (its id is made at runtime). */
-export const written = (text: string): string =>
-  `window.__test.log.find((e) => e.type === "create" && e.data.text === ${JSON.stringify(text)})?.data.entry`;
 /** A keydown the browser itself would swallow (⌃R, ⌃6), dispatched straight to the focus. */
 export const kd = (key: string, code: string, mods: Record<string, boolean> = {}): Action =>
   js(
@@ -40,7 +37,7 @@ export const kd = (key: string, code: string, mods: Record<string, boolean> = {}
 export const cmd = (line: string): Action[] => [...k(":"), t(line), ...k("Enter")];
 /** A fact from another device. */
 export const remote = (id: string, type: string, at: string, data: unknown): Action =>
-  emit("store:events", [{ id, type, v: 1, at, actor: "you", device: "other", data }]);
+  emit("store:events", [{ id, type, at, actor: "you", device: "other", data }]);
 
 /** The row titled `title` (a thread's name, or an entry's first line), as code that finds its
  *  element or throws: a top-level one first, else one shown under another (as in Recent). */

@@ -60,7 +60,7 @@ export function onDay(m: Model, entry: Id, day: string, now = new Date()): Draft
 export function offDay(m: Model, entry: Id, day: string, now = new Date()): Draft[] {
   const ts = day >= DAY_THREADS_FROM ? queuedIn(m, entry, "day", day) : [];
   if (!ts.length) return [];
-  const committed = m.plans.item(day, entry)?.choice === "in" && !m.plans.item(day, entry)?.habit;
+  const committed = m.plans.item(day, entry)?.choice === "in";
   return [
     ...ts.map((thread): Draft => ({ type: "unfile", data: { entry, thread } })),
     ...(committed ? [{ type: "uncommit", data: { entry, day } } as Draft] : []),
@@ -89,7 +89,7 @@ export function filingCommits(m: Model, now = new Date()): Draft[] {
   for (const [day, items] of m.plans.days) {
     if (day < DAY_THREADS_FROM) continue;
     for (const item of items.values()) {
-      if (item.choice !== "in" || item.habit || item.app || isOnDay(m, item.entry, day)) continue;
+      if (item.choice !== "in" || isOnDay(m, item.entry, day)) continue;
       const known = made.get(day);
       const { thread, drafts } = known ? { thread: known, drafts: [] } : bufferFor(m, "day", day, now);
       made.set(day, thread);

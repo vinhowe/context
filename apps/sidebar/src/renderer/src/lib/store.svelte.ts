@@ -29,6 +29,11 @@ class Store {
   ready = $state(false);
   sync = $state<SyncStatus>({ state: "off", pending: 0 });
 
+  /** This device: what its facts say they came from. */
+  get device(): string {
+    return this.options?.device ?? "";
+  }
+
   /** Replaced wholesale when a rebase means reading the log again, so always read it through the
    *  store. */
   get model(): Model {
@@ -50,7 +55,6 @@ class Store {
     this.feed = new FactFeed((query, bindValues) => rowsOf(live.query({ query, bindValues })));
     if (o.hub) this.watchSync(live, o);
     live.subscribe(CHANGED, () => this.catchUp());
-    window.sidebar.onCommit((drafts) => this.append(drafts));
     if (this.early.length) this.commit(this.early.splice(0));
     this.catchUp();
     this.ready = true;
@@ -76,10 +80,7 @@ class Store {
   append(drafts: Draft[]): string[] {
     const at = new Date().toISOString();
     const device = this.options?.device ?? "";
-    const skip = this.options?.skip ?? [];
-    const evs = drafts
-      .filter((d) => !skip.includes(d.type))
-      .map((d): Ev => ({ id: newId(), v: 1, at, actor: "you", device, ...d }));
+    const evs = drafts.map((d): Ev => ({ id: newId(), at, actor: "you", device, ...d }));
     if (!this.live) this.early.push(...evs);
     else this.commit(evs);
     return evs.map((e) => e.id);

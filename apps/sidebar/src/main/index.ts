@@ -1,17 +1,17 @@
 // The sidebar's main process: startup wiring. The window and its placement live in window.ts,
-// ⌥Tab in cycle.ts, IPC in ipc.ts, the log in store.ts, sync in sync.ts.
+// ⌥Tab in cycle.ts, IPC in ipc.ts, pictures in assets.ts (the log is the renderer's: docs/livestore.md).
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, globalShortcut, net, protocol, screen } from "electron";
+import { fileURLToPath } from "node:url";
+import { app, globalShortcut, protocol, screen } from "electron";
 import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Feature } from "$shared/features";
-import { captureInto } from "./capture.js";
+import { Assets, httpOf } from "./assets.js";
+import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerServerIpc } from "./ipc.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
-import { EventLog } from "./store.js";
 import { watchMainStalls } from "./stalls.js";
 import { startReached } from "./startup.js";
 import { UsageLog, usedMain } from "./usage.js";
@@ -23,7 +23,7 @@ import { startPopOuts } from "./popout.js";
 import { watchCopy } from "./copy.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
-import { chosen, placeOf, startSync, storeOptions } from "./server.js";
+import { chosen, deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative } from "./wm.js";
@@ -87,7 +87,7 @@ function bindSummon(sidebar: SidebarWindow): void {
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
-function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
+function registerShortcuts(assets: Assets, sidebar: SidebarWindow, cycle: Cycle): void {
   bindSummon(sidebar);
   bind("Alt+Tab", "cycle.step", () => {
     cycle.step(1);
@@ -96,8 +96,8 @@ function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle):
     cycle.step(-1);
   });
   bind("Alt+S", "capture", () => {
-    void captureInto(log, undefined, (drafts) => sidebar.push("store:commit", drafts)).then((r) => {
-      if (r.entry) sidebar.push("capture:done", r.entry);
+    void capture(assets).then((r) => {
+      if ("attachment" in r) sidebar.push("capture:done", r.attachment);
     });
   });
   bind("Alt+P", "window.dock", () => sidebar.setLayout({ pinned: !sidebar.status().pinned }));
@@ -143,12 +143,14 @@ function start(): void {
   // the first key after a while would wait on it (a frame held back for seconds).
   native?.noNap();
   const place = placeOf(chosen(), { userData: app.getPath("userData"), logs: app.getPath("logs") });
-  const log = new EventLog(place.data);
-  usage = startUsage(place.usage, log.device);
-  protocol.handle("asset", (req) => {
+  const device = deviceName();
+  usage = startUsage(place.usage, device);
+  const assets = new Assets(join(place.data, "assets"), place.hub ? httpOf(place.hub) : null);
+  protocol.handle("asset", async (req) => {
     const name = new URL(req.url).hostname;
     if (!ASSET_NAME.test(name)) return new Response("bad asset", { status: 400 });
-    return net.fetch(pathToFileURL(join(log.assetsDir, name)).toString());
+    const bytes = await assets.fetch(name);
+    return bytes ? new Response(new Uint8Array(bytes)) : new Response("no such picture", { status: 404 });
   });
 
   servePages(here);
@@ -172,16 +174,14 @@ function start(): void {
   startPopOuts(here);
   watchCopy();
   watchReminders(
-    log,
     (entry) => answerAt(sidebar, entry),
-    (drafts) => sidebar.push("store:commit", drafts),
+    (said) => sidebar.push("remind:said", said),
   );
-  startSync(log, place);
-  registerIpc(log, storeOptions(log.device, place), sidebar, usage);
+  registerIpc(assets, storeOptions(device, place), sidebar, usage);
   writing.restore(); // the writing windows that were open, back where they were
   registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  registerShortcuts(log, sidebar, cycle);
+  registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
   native?.watchBanners((banners) => {

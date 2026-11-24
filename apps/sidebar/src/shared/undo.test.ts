@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Model, stanceOf, type Draft, type Ev } from "./model";
-import { inverseOf } from "./undo";
+import { hereNow } from "./taskthreads";
+import { inverseOf, isUndoable } from "./undo";
 import { newId } from "./ids";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 const stamp = (d: Draft): Ev => {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
+  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 };
 const apply = (m: Model, batch: Draft[]) => batch.forEach((d) => m.apply(stamp(d)));
 
@@ -17,7 +18,7 @@ function snapshot(m: Model) {
     threads: m
       .threads()
       .map((e) => e.id)
-      .sort(), // which, not their order: focus isn't undone
+      .sort(), // which, not their order
     unfiled: m.unfiled().map((e) => e.id),
     entries: live
       .map((e) => ({
@@ -41,8 +42,8 @@ function base(): Model {
     { type: "file", data: { entry: "C", thread: "R" } },
     { type: "open", data: { entry: "C" } },
     { type: "create", data: { entry: "e1", text: "first thought" } },
-    { type: "file", data: { entry: "e1", thread: "R", stance: 2 } },
-    { type: "focus", data: { thread: "R" } },
+    { type: "file", data: { entry: "e1", thread: "R" } },
+    { type: "feel", data: { entry: "e1", stance: 2 } },
   ]);
   return m;
 }
@@ -64,18 +65,18 @@ function roundTrip(action: Draft[]) {
 }
 
 describe("inverseOf", () => {
-  it("new entry (create + file) ↔ delete / restore", () =>
+  it("new entry (create + file + feel) ↔ delete / restore", () =>
     roundTrip([
       { type: "create", data: { entry: "n", text: "new" } },
-      { type: "file", data: { entry: "n", thread: "R", stance: 4 } },
+      { type: "file", data: { entry: "n", thread: "R" } },
+      { type: "feel", data: { entry: "n", stance: 4 } },
     ]));
 
-  it("new sub-thread (create, file, open, focus)", () =>
+  it("new sub-thread (create, file, open)", () =>
     roundTrip([
       { type: "create", data: { entry: "s", text: "Sub" } },
       { type: "file", data: { entry: "s", thread: "R" } },
       { type: "open", data: { entry: "s" } },
-      { type: "focus", data: { thread: "s" } },
     ]));
 
   it("edit ↔ previous text", () => roundTrip([{ type: "edit", data: { entry: "e1", text: "changed" } }]));
@@ -85,7 +86,7 @@ describe("inverseOf", () => {
     roundTrip([{ type: "unfile", data: { entry: "e1", thread: "R" } }]));
   it("unfile and back leaves the entry's stance as it was (it's the entry's, not the filing's)", () => {
     const m = base();
-    apply(m, [{ type: "restance", data: { entry: "e1", thread: "R", stance: 4 } }]);
+    apply(m, [{ type: "feel", data: { entry: "e1", stance: 4 } }]);
     const before = snapshot(m);
     const inv = inverseOf([{ type: "unfile", data: { entry: "e1", thread: "R" } }], m);
     apply(m, [{ type: "unfile", data: { entry: "e1", thread: "R" } }]);
@@ -93,19 +94,20 @@ describe("inverseOf", () => {
     expect(snapshot(m)).toEqual(before);
     expect(m.get("e1")?.stance).toEqual({ felt: 2, read: 4 });
   });
-  it("move to another thread, stance and all", () =>
+  it("move to another thread", () =>
     roundTrip([
-      { type: "file", data: { entry: "e1", thread: "C", stance: 2 } },
+      { type: "file", data: { entry: "e1", thread: "C" } },
       { type: "unfile", data: { entry: "e1", thread: "R" } },
     ]));
-  it("restance", () => roundTrip([{ type: "restance", data: { entry: "e1", thread: "R", stance: 5 } }]));
+  it("feel ↔ the stance as it was", () => roundTrip([{ type: "feel", data: { entry: "e1", stance: 5 } }]));
   it("resolve a pursuit ↔ open", () => roundTrip([{ type: "resolve", data: { entry: "C", outcome: "done" } }]));
 
-  it("deleting the current thread takes you out of it; undo brings it back", () => {
+  it("deleting the thread you're in takes you out of it; undo brings it back", () => {
     const m = base();
+    apply(m, [{ type: "task", data: { color: 0, from: null, name: "R" } }]);
     const inv = inverseOf([{ type: "delete", data: { entry: "R" } }], m)!;
     apply(m, [{ type: "delete", data: { entry: "R" } }]);
-    expect(m.current).toBeUndefined();
+    expect(hereNow(m)).toBeUndefined();
     expect(m.threads().map((e) => e.id)).toEqual(["C"]); // its child stays rather than vanishing
     apply(m, inv);
     expect(
@@ -114,11 +116,12 @@ describe("inverseOf", () => {
         .map((e) => e.id)
         .sort(),
     ).toEqual(["C", "R"]);
+    expect(hereNow(m)?.id).toBe("R");
   });
 
   it("navigation alone isn't something to undo; opening a plain entry has no inverse", () => {
     const m = base();
-    expect(inverseOf([{ type: "focus", data: { thread: "C" } }], m)).toEqual([]);
+    expect(isUndoable([{ type: "task", data: { color: 0, from: null, name: "C" } }])).toBe(false);
     apply(m, [{ type: "create", data: { entry: "p", text: "plain" } }]);
     expect(inverseOf([{ type: "open", data: { entry: "p" } }], m)).toBeNull();
   });

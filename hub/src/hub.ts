@@ -155,10 +155,12 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const port = (server.address() as AddressInfo).port;
   say(`listening on ${host}:${port}`);
 
+  let closing: Promise<void> | null = null;
   return {
     port,
+    // (Once, however many times asked: the log can be closed only the once.)
     close: () =>
-      new Promise<void>((resolve) => {
+      (closing ??= new Promise<void>((resolve) => {
         clearInterval(heartbeat);
         for (const ws of relay.peers.keys()) ws.terminate();
         wss.close();
@@ -166,8 +168,8 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
           events.close();
           resolve();
         });
-        // (Kept-alive HTTP connections, a panel asking every few seconds, would hold it open.)
+        // (Kept-alive HTTP connections would hold it open.)
         server.closeAllConnections();
-      }),
+      })),
   };
 }

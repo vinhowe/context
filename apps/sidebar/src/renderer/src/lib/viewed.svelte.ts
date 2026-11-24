@@ -29,9 +29,9 @@ export function sawThread(id: Id): void {
   }
 }
 
-/** The stack: threads looked at here, then the log's. */
+/** The stack: threads looked at here. */
 export function viewedStack(m: Model): readonly Entry[] {
-  const ids = [...viewed.ids, ...m.stack().map((e) => e.id)];
+  const ids = viewed.ids;
   return ids
     .filter((id, i) => ids.indexOf(id) === i)
     .map((id) => m.get(id))

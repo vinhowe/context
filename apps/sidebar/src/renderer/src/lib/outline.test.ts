@@ -22,7 +22,7 @@ function modelAt(written: [string, string][]): Model {
   written.forEach(([entry, at], i) =>
     m.apply({
       id: `E${String(i)}`,
-      v: 1,
+
       at,
       actor: "you",
       device: "test",
@@ -128,7 +128,7 @@ describe("Times in the log", () => {
       ["t", at(9, 0)],
       ["a", at(9, 10)],
     ]);
-    m.apply({ id: "E9", v: 1, at: at(9, 0), actor: "you", device: "test", type: "open", data: { entry: "t" } });
+    m.apply({ id: "E9", at: at(9, 0), actor: "you", device: "test", type: "open", data: { entry: "t" } });
     const rows = rowsOf(m, [["unfiled", ["t", "a"]]]);
     expect(rows.filter(isRow).map((r) => r.thread)).toEqual([true, false]);
     const { rowDay, rowTime } = buildLayout(rows);
@@ -168,7 +168,7 @@ describe("A filtered thread", () => {
   filings.forEach(([entry, thread], i) =>
     m.apply({
       id: `F${String(i)}`,
-      v: 1,
+
       at: at(9, 5),
       actor: "you",
       device: "test",
@@ -249,7 +249,7 @@ describe("Folds", () => {
     ids.forEach((entry, i) =>
       m.apply({
         id: `F${String(i)}`,
-        v: 1,
+
         at: at(10, i),
         actor: "you",
         device: "test",
@@ -279,7 +279,7 @@ describe("the thread on screen, as an outliner", () => {
   filings.forEach(([entry, thread], i) =>
     m.apply({
       id: `O${String(i)}`,
-      v: 1,
+
       at: at(9, 5),
       actor: "you",
       device: "test",

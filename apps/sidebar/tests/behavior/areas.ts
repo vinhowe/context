@@ -14,7 +14,7 @@ let n = 0;
 const ev = (from: number, type: string, data: unknown) => ({
   id: `A${String(n).padStart(2, "0")}`,
   type,
-  v: 1,
+
   at: new Date(from + n++ * 60_000).toISOString(),
   actor: "you",
   device: "other",

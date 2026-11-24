@@ -25,7 +25,6 @@ function batchesOf(evs: Ev[]): Batch[] {
 }
 
 const has = (b: Batch, type: string): boolean => b.evs.some((e) => e.type === type);
-const only = (b: Batch, types: string[]): boolean => b.evs.every((e) => types.includes(e.type));
 const first = <K extends Ev["type"]>(b: Batch, type: K): Extract<Ev, { type: K }> | undefined =>
   b.evs.find((e): e is Extract<Ev, { type: K }> => e.type === type);
 const created = (b: Batch): Set<string> => new Set(b.evs.flatMap((e) => (e.type === "create" ? [e.data.entry] : [])));
@@ -33,10 +32,6 @@ const filesNew = (b: Batch) => b.evs.flatMap((e) => (e.type === "file" && create
 
 /** What a change was, in plain words; the first that fits (order matters). */
 const KINDS: [label: string, fits: (b: Batch) => boolean][] = [
-  ["focus tracking switched", (b) => has(b, "track")],
-  ["the away rule ended a visit", (b) => first(b, "unfocus")?.data.reason === "idle"],
-  ["left a thread", (b) => only(b, ["unfocus"])],
-  ["went to a thread", (b) => only(b, ["focus"])],
   ["captures", (b) => !!first(b, "create")?.data.attachments?.length],
   ["new threads inside another", (b) => has(b, "open") && has(b, "create") && filesNew(b).length > 0],
   ["new threads", (b) => has(b, "open") && has(b, "create")],
@@ -57,7 +52,7 @@ const KINDS: [label: string, fits: (b: Batch) => boolean][] = [
   ["moved (m)", (b) => has(b, "file") && has(b, "unfile")],
   ["filed into another thread", (b) => has(b, "file")],
   ["taken out of a thread", (b) => has(b, "unfile")],
-  ["stance changed", (b) => has(b, "feel") || has(b, "restance")],
+  ["stance changed", (b) => has(b, "feel")],
   ["deleted", (b) => has(b, "delete")],
   ["brought back (undo of a delete)", (b) => has(b, "restore")],
   ["opened as a pursuit", (b) => has(b, "open")],
@@ -70,7 +65,7 @@ const KINDS: [label: string, fits: (b: Batch) => boolean][] = [
 const WRITTEN: [label: string, fits: (b: Batch) => boolean][] = [
   ["  in no thread", (b) => filesNew(b).length === 0],
   ["  into two threads or more", (b) => filesNew(b).length > 1],
-  ["  with a stance", (b) => filesNew(b).some((e) => e.data.stance !== undefined)],
+  ["  with a stance", (b) => has(b, "feel")],
   ["  pinned as written (#pin)", (b) => has(b, "pin")],
 ];
 

@@ -7,7 +7,7 @@ function model(drafts: Draft[]): Model {
   const m = new Model();
   drafts.forEach((d, i) => {
     const at = new Date(NOW - (drafts.length - i) * 60_000).toISOString();
-    m.apply({ id: `E${String(i).padStart(25, "0")}`, v: 1, at, actor: "you", device: "test", ...d });
+    m.apply({ id: `E${String(i).padStart(25, "0")}`, at, actor: "you", device: "test", ...d });
   });
   return m;
 }

@@ -8,7 +8,7 @@ import { linesUnder, weekAsks, weekOf } from "./weeks";
 let clock = Date.parse("2026-11-08T15:00:00Z");
 const stamp = (d: Draft): Ev => {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
+  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 };
 const run = (m: Model, ...drafts: Draft[]): Model => {
   for (const d of drafts) m.apply(stamp(d));

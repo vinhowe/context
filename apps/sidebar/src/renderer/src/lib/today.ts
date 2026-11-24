@@ -3,7 +3,7 @@
 // by attention (Recent), then by structure (By area, areas.ts), then the entries in no thread; the
 // day's log (gL) is everything written that day, from every thread.
 import { isThread, type Entry, type Model } from "$shared/model";
-import { dayOf, waitingUntil, isBreak } from "$shared/plan";
+import { dayOf, waitingUntil } from "$shared/plan";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
@@ -56,7 +56,6 @@ export function logOf(m: Model, day: string): Entry[] {
         !m.buffers.has(e.id) &&
         !inBuffer(m, e) &&
         !m.tasks.isName(e.id) &&
-        !isBreak(m, e.id) &&
         dayOf(Date.parse(e.createdAt)) === day,
     )
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));

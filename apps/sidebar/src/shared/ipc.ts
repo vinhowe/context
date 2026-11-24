@@ -2,7 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
-import type { Draft, EventType, Id } from "./model";
+import type { Attachment, Id } from "./model";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -18,7 +18,6 @@ export interface CopySaid {
 export type SummonTarget =
   | { kind: "composer" }
   | { kind: "outline" }
-  | { kind: "caption"; entry: Id }
   /** A challenge asking (main/remind.ts): at it, its answer line open. */
   | { kind: "answer"; entry: Id };
 
@@ -55,8 +54,6 @@ export interface StoreOptions {
   server: Server | null;
   /** Kept in the page's own storage (OPFS, shared by its windows), or in memory only (a test). */
   storage: "opfs" | "memory";
-  /** Facts this place doesn't write (the Chrome panel: where you are, and tasks). */
-  skip?: EventType[];
 }
 
 export interface SyncStatus {
@@ -69,13 +66,17 @@ export interface SyncStatus {
   lastSync?: string;
 }
 
-interface CaptureRequest {
-  thread?: Id;
-  caption?: boolean;
-}
-export interface CaptureResult {
-  entry?: Id;
-  cancelled?: boolean;
+/** A screen capture: the picture, kept (the renderer writes its entry), or nothing. */
+export type CaptureResult = { attachment: Attachment } | { cancelled: true };
+
+/** A reminder to show as a notification (main/remind.ts), as the renderer says it (remind.ts). */
+export interface RemindUp {
+  /** Its entry and when it asks: one notification each, once. */
+  key: string;
+  entry: Id;
+  day: string;
+  title: string;
+  body: string;
 }
 
 interface ProblemReport {
@@ -96,7 +97,8 @@ export interface Requests {
   /** :dev, :prod: start again on that hub. "there": already on it; "test": a test's data dir
    *  (SIDEBAR_DATA) decides, not this. */
   "server:use": { args: [server: Server]; result: "restarting" | "there" | "test" };
-  "capture:region": { args: [request: CaptureRequest]; result: CaptureResult };
+  /** `caption`: take the keyboard back after, to caption it. */
+  "capture:region": { args: [caption: boolean]; result: CaptureResult };
   /** A picture pasted or dropped into an editor, kept in the asset store: its name there
    *  (`<sha>.<ext>`), or null if it's not a picture or too big. */
   "asset:store": { args: [bytes: Uint8Array, ext: string]; result: string | null };
@@ -139,6 +141,8 @@ export interface Commands {
   "open:asset": [name: string];
   "clipboard:write": [text: string];
   /** Usage counts since the last send (main checks them again). */
+  /** The reminders due here to show as notifications now (main shows each once). */
+  "remind:up": [ups: RemindUp[]];
   "usage:record": [counts: Count[]];
 }
 
@@ -153,12 +157,11 @@ export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 
 /** Main tells the renderer. */
 export interface Pushes {
-  /** Facts main made (a capture, a reminder's answer), for the renderer to commit: its store is
-   *  this device's one writer (docs/livestore.md). */
-  "store:commit": Draft[];
+  /** What was said in reply to a reminder's notification (main/remind.ts). */
+  "remind:said": { entry: Id; day: string; words: string };
   "wm:changed": SidebarStatus;
-  /** A capture taken from the global shortcut landed as this entry. */
-  "capture:done": Id;
+  /** A capture taken from the global shortcut: its picture, kept (the renderer writes its entry). */
+  "capture:done": Attachment;
   /** ⇧Esc: the keyboard is about to go back to the previous app. */
   "win:yielding": null;
   "win:summon": SummonTarget;

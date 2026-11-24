@@ -11,7 +11,7 @@ function apply(m: Model, drafts: Draft[]): void {
     m.apply({
       ...d,
       id: `e${String(n).padStart(4, "0")}`,
-      v: 1,
+
       at: `2026-10-10T10:00:${String(n % 60).padStart(2, "0")}Z`,
       actor: "you",
       device: "phone",
@@ -33,14 +33,9 @@ describe("the day in order (arrange)", () => {
     expect(planFor(m, "2026-10-10").map((i) => i.entry)).toEqual(["b", "d", "a", "c"]);
   });
 
-  it("a commit keeps its part of the day; time for an app, from an earlier log, is never on it", () => {
+  it("a commit keeps its part of the day", () => {
     const m = new Model();
-    apply(m, [
-      create("a"),
-      create("b"),
-      { type: "commit", data: { entry: "a", day: "2026-10-10", limit: 15, part: "afternoon" } },
-      { type: "commit", data: { entry: "b", day: "2026-10-10", limit: 15, app: "instagram" } },
-    ]);
+    apply(m, [create("a"), { type: "commit", data: { entry: "a", day: "2026-10-10", limit: 15, part: "afternoon" } }]);
     expect(planFor(m, "2026-10-10")).toMatchObject([{ entry: "a", limit: 15, part: "afternoon" }]);
   });
 });

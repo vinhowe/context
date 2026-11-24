@@ -6,11 +6,10 @@ import { tick } from "svelte";
 import { titleOf } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit, leftOver } from "./drafts";
-import { unfileBreaks } from "./breaks";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
-import type { Id } from "$shared/model";
-import { recordCapture } from "./changes";
-import { editCaption } from "./edit";
+import type { Attachment, Id } from "$shared/model";
+import { captured } from "./changes";
+import { watchReminders } from "./remind";
 import { hiddenByFilter, selectEntry } from "./selection.svelte";
 import { openSwitcher } from "./pickers";
 import { store } from "./store.svelte";
@@ -47,8 +46,7 @@ async function onSummon(t: SummonTarget): Promise<void> {
   await tick();
   if (t.kind === "composer") summonComposer();
   else if (t.kind === "outline") summonOutline();
-  else if (t.kind === "answer") await answerAt(t.entry);
-  else await editCaption(t.entry);
+  else await answerAt(t.entry);
   // The frame after the next has been drawn: what you see (for main's timing log).
   requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));
 }
@@ -111,8 +109,8 @@ function watchFocus(): void {
   window.sidebar.reportFocus(document.hasFocus());
 }
 
-function onCaptured(entry: Id): void {
-  recordCapture(entry);
+function onCaptured(attachment: Attachment): void {
+  const entry = captured(attachment);
   selectEntry(entry);
   flash(hiddenByFilter(entry) ? "Captured, hidden by the filter" : "Captured");
 }
@@ -138,8 +136,7 @@ function onLoaded(): void {
   if (poppedOut) return onLoadedApart();
   keepLeftOver();
   fileCommits();
-  void unfileBreaks();
-  view.id = store.model.current?.id ?? null; // start in the thread you're in (the log's latest focus)
+  watchReminders();
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();
 }

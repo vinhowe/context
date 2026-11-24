@@ -4,10 +4,10 @@
 // mode-line buttons, pushes from main, and every `:` command. Add steps at the end of the last
 // file drive.ts loads, so existing steps keep their numbers in the golden record. How actions
 // are written is in script.ts.
-import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t, written } from "./script.ts";
+import { chevron, cmd, dblclick, emit, js, k, kd, remote, row, S, t } from "./script.ts";
 
 // The sample's threads named by their first lines, as :names does (docs/outliner.md).
-S("start", cmd("names"), k("Enter"));
+S("start", cmd("names"), k("Enter"), k("Space"), t("blog"), k("Enter"));
 S("j", k("j"));
 S("k k k", k("k", "k", "k"));
 S("gg", k("g", "g"));
@@ -154,12 +154,9 @@ S("s capture", k("s"));
 S("summon composer in Brand new", emit("win:summon", { kind: "composer" }));
 S("Esc out, n and submit", k("Escape", "n"), t("rootless"), k("Meta+Enter"));
 S("Esc", k("Escape"));
-S(
-  "summon caption for the entry just written",
-  js(`window.__test.emit("win:summon", { kind: "caption", entry: ${written("rootless")} })`),
-);
-S("caption type + save", t("cap "), k("Meta+Enter"));
-S("captured push", emit("capture:done", "e6"));
+S("s, a picture taken: its entry in the thread, its caption open", js(`window.__test.picture = "b"`), k("s"));
+S("caption type + save", t("cap one"), k("Meta+Enter"));
+S("captured push", emit("capture:done", { kind: "image", sha: "d".repeat(64), ext: "png" }));
 S("u after captured", k("u"));
 S("cycle start", emit("win:cycle", { phase: "start", delta: 1 }));
 S("cycle step", emit("win:cycle", { phase: "step", delta: 1 }));
@@ -198,7 +195,7 @@ S(
     {
       id: "R1",
       type: "focus",
-      v: 1,
+
       at: "2026-11-21T15:00:00.000Z",
       actor: "you",
       device: "other",
@@ -217,8 +214,8 @@ S(
 S("write, submit with no thread", t("rootless entry"), k("Meta+Enter"));
 S("chip at root while focused", t("x"));
 S("Esc Esc", k("Escape", "Escape"));
-S("summon caption at root", emit("win:summon", { kind: "caption", entry: "e7" }));
-S("caption save", t("cap "), k("Meta+Enter"));
+S("s at root, a picture taken: in no thread, its caption open", js(`window.__test.picture = "c"`), k("s"));
+S("caption save", t("cap two"), k("Meta+Enter"));
 S(":wm", cmd("wm"));
 S("go to Groceries", k("Space"), t("groc"), k("Enter"));
 S(

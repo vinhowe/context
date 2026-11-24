@@ -12,7 +12,6 @@ import { DATA } from "./facts";
 /** A fact, as an event carries it. */
 const Carried = Schema.Struct({
   id: Schema.String,
-  v: Schema.optional(Schema.Number),
   at: Schema.String,
   actor: Schema.String,
   device: Schema.String,

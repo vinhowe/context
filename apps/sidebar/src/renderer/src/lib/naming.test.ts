@@ -7,7 +7,7 @@ const run = (...drafts: Draft[]): Model => {
   drafts.forEach((d, i) =>
     m.apply({
       id: String(i).padStart(4, "0"),
-      v: 1,
+
       at: `2026-11-23T00:00:${String(i).padStart(2, "0")}Z`,
       actor: "you",
       device: "d",

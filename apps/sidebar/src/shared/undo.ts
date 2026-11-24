@@ -4,9 +4,7 @@
 // drafts that would put things back. Undo appends the inverse; redo appends the inverse of that
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
-// Navigation (focus / unfocus / track) is not undone, the way vim's undo leaves your cursor alone.
-import { HABIT_UNDO } from "./habitundo";
-import { WORK_UNDO } from "./work";
+// Moving between tasks is not undone, the way vim's undo leaves your cursor alone.
 import { DUE_UNDO } from "./due";
 import { REPORT_UNDO } from "./report";
 import { CHALLENGE_UNDO } from "./challenge";
@@ -27,7 +25,7 @@ type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
 /** The drafts that reverse one draft, or null when it can't be reversed. */
 type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
 
-const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop", "wait", "look"]);
+const NAVIGATION = new Set<EventType>(["task", "back", "leave", "drop"]);
 /** Tasks' facts: moving around (a message to Claude, once a pedal), unless a batch is a row's Start or Stop
  *  (W14: `isUndoable(batch, { tasks: true })`). */
 const TASKS = new Set<EventType>(["task", "back", "leave"]);
@@ -51,19 +49,13 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
     const e = model.get(data.entry);
     if (!e) return null;
     if (e.filings.has(data.thread)) return [];
-    // (A stance said as it was filed, in earlier logs, is the entry's: put that back too.)
-    return [
-      { type: "unfile", data: { entry: e.id, thread: data.thread } },
-      ...(data.stance ? stanceAsWas(e.id, ctx) : []),
-    ];
+    return [{ type: "unfile", data: { entry: e.id, thread: data.thread } }];
   },
   unfile: ({ data }, { model }) => {
     const f = model.get(data.entry)?.filings.get(data.thread);
     if (!f) return []; // wasn't filed: nothing to put back
     return [{ type: "file", data: { entry: data.entry, thread: f.thread, ...(f.day ? { day: f.day } : {}) } }];
   },
-  // A stance is the entry's (feel.ts), whichever fact said it.
-  restance: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
   open: ({ data }, { model, isNew }) => {
     if (isNew(data.entry)) return [];
     const e = model.get(data.entry);
@@ -90,9 +82,6 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   },
   restore: ({ data }, { model }) =>
     model.get(data.entry)?.deleted ? [{ type: "delete", data: { entry: data.entry } }] : [],
-  focus: nothing,
-  unfocus: nothing,
-  track: nothing,
   commit: ({ data }, { model, isNew }) => (isNew(data.entry) ? [] : choiceAsWas(model, data.entry, data.day)),
   decline: ({ data }, { model, isNew }) => (isNew(data.entry) ? [] : choiceAsWas(model, data.entry, data.day)),
   uncommit: ({ data }, { model }) =>
@@ -112,23 +101,13 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   leave: ({ data }, { model }) => model.tasks.asNow(data.at ?? new Date().toISOString()),
   name: nothing,
   drop: nothing,
-  wait: nothing,
-  look: nothing,
   feel: ({ data }, ctx) => stanceAsWas(data.entry, ctx),
   private: ({ data }, { model }) => [
     { type: "private", data: { thread: data.thread, on: model.privacy.has(data.thread) } },
   ],
-  // (Canvas's, read by nothing now.)
-  canvas: () => null,
-  take: nothing,
-  mute: nothing,
-  ...HABIT_UNDO,
-  ...WORK_UNDO,
   ...DUE_UNDO,
   ...REPORT_UNDO,
   ...CHALLENGE_UNDO,
-  // (The phone's week aims: never written now.)
-  intend: nothing,
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
   ...TODO_UNDO,
@@ -141,11 +120,6 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
       data: { from: data.from, ...(model.arrangement.saidFor(data.from) ?? model.arrangement.divisionOn(data.from)) },
     },
   ],
-  // (The cards' record: never written now.)
-  cohere: nothing,
-  // (Time for an app: never written now.)
-  break: nothing,
-  unbreak: nothing,
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []
@@ -179,7 +153,7 @@ function choiceAsWas(model: Model, entry: Id, day: string): Draft[] {
 
 /** A commit with everything the item says. */
 function commitAsWas(item: DayItem, day: string): Extract<Draft, { type: "commit" }>["data"] {
-  const { entry, limit, at, aim, part, app, with: alongside, habit } = item;
+  const { entry, limit, at, aim, part, with: alongside } = item;
   return {
     entry,
     day,
@@ -187,9 +161,7 @@ function commitAsWas(item: DayItem, day: string): Extract<Draft, { type: "commit
     ...(at ? { at } : {}),
     ...(aim ? { aim } : {}),
     ...(part ? { part } : {}),
-    ...(app ? { app } : {}),
     ...(alongside ? { with: alongside } : {}),
-    ...(habit ? { habit } : {}),
   };
 }
 

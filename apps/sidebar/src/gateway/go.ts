@@ -4,7 +4,7 @@
 import { newId } from "../shared/ids";
 import { titleOf, type Draft, type Entry, type Id, type Model } from "../shared/model";
 import { nameContext } from "../shared/names";
-import { taskDraftsFor } from "../shared/taskthreads";
+import { hereNow, taskDraftsFor } from "../shared/taskthreads";
 import { findThread } from "./find";
 
 export interface Stamped {
@@ -29,7 +29,7 @@ export type GoResult =
  *  its latest task back, else a task begun in it and named by it; nothing if you're on it already.
  *  Not a visit: only the sidebar, while it has the keyboard, is seen. */
 export function focusFacts(m: Model, thread: Id, at: number): Stamped[] {
-  return taskDraftsFor(m, thread, m.current?.id ?? null).map((draft) => ({ id: newId(at), draft }));
+  return taskDraftsFor(m, thread, hereNow(m)?.id ?? null).map((draft) => ({ id: newId(at), draft }));
 }
 
 /** A new thread, as the finder makes one: opened as a pursuit, inside `parent` if there is one. */

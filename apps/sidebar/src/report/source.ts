@@ -2,6 +2,8 @@
 // reads photon's errors, or from a folder), and the hub's event log here on neutron. Everything
 // read is checked: a line that isn't what it should be is skipped and counted, never trusted.
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import type * as NodeSqlite from "node:sqlite";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isFeature } from "../shared/features";
@@ -121,10 +123,12 @@ export function parseUsage(text: string): Usage {
 }
 
 /** The hub's event log: the facts every device made. The model skips what it doesn't know. */
+/** The facts in a hub's database (`hub.db`) or a file of them, one to a line. */
 export function readEvents(file: string): Ev[] | { missing: string } {
   if (!existsSync(file)) return { missing: file };
   const out: Ev[] = [];
-  for (const line of readFileSync(file, "utf8").split("\n")) {
+  const lines = file.endsWith(".db") ? hubLines(file) : readFileSync(file, "utf8").split("\n");
+  for (const line of lines) {
     try {
       const e: unknown = JSON.parse(line);
       if (isEvent(e)) out.push(e);
@@ -133,6 +137,20 @@ export function readEvents(file: string): Ev[] | { missing: string } {
     }
   }
   return out;
+}
+
+/** A hub's events, in its order, as the lines they'd be in a file (read only). */
+function hubLines(file: string): string[] {
+  const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof NodeSqlite;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return db
+      .prepare("select body from events order by seq")
+      .all()
+      .flatMap((r) => (typeof r.body === "string" ? [r.body] : []));
+  } finally {
+    db.close();
+  }
 }
 
 function isEvent(e: unknown): e is Ev {

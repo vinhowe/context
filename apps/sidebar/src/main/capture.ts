@@ -1,14 +1,11 @@
-// Screen capture → asset store → an entry. macOS's own interactive picker (region / window / Esc
+// Screen capture → asset store (the renderer makes it an entry). macOS's own interactive picker (region / window / Esc
 // to cancel), so it behaves exactly like ⌘⇧4. Assets are content-addressed: <sha256>.<ext>.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { newId } from "$shared/ids";
 import type { CaptureResult } from "$shared/ipc";
-import type { Draft, Id } from "$shared/model";
-import { storeAsset } from "./assets.js";
-import type { EventLog } from "./store.js";
+import type { Assets } from "./assets.js";
 import { usedMain } from "./usage.js";
 
 function captureRegion(): Promise<Buffer | null> {
@@ -27,22 +24,12 @@ function captureRegion(): Promise<Buffer | null> {
   });
 }
 
-/** Capture into a thread (default: the one you're in) as a new entry, committed by the renderer. */
-export async function captureInto(
-  log: EventLog,
-  thread: Id | undefined,
-  commit: (drafts: Draft[]) => void,
-): Promise<CaptureResult> {
+/** A screen region, kept as a picture (the renderer writes its entry, where you are). */
+export async function capture(assets: Assets): Promise<CaptureResult> {
   const buf = await captureRegion();
   if (!buf) {
     usedMain("capture.cancel");
     return { cancelled: true };
   }
-  const attachment = storeAsset(log.assetsDir, buf);
-  const entry = newId();
-  const target = thread ?? log.model.current?.id;
-  const drafts: Draft[] = [{ type: "create", data: { entry, text: "", attachments: [attachment] } }];
-  if (target) drafts.push({ type: "file", data: { entry, thread: target } });
-  commit(drafts);
-  return { entry };
+  return { attachment: assets.store(buf) };
 }

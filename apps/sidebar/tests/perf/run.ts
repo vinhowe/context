@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
-import { Timeline } from "../../src/shared/timeline.ts";
+import { modelOf } from "../../src/shared/model.ts";
 import { openPage, start } from "./browser.ts";
 import { generate, SHAPES } from "./generate.ts";
 import { queries } from "./queries.ts";
@@ -43,8 +43,7 @@ function budgetOf(name: string): number | undefined {
 
 async function browser(size: Size, root: string): Promise<Stat[]> {
   const evs = generate(SHAPES[size], NOW);
-  const t = new Timeline();
-  t.add(evs);
+  const t = { model: modelOf(evs) };
   const { page, close } = await openPage(root, evs, NOW);
   try {
     const starts = [];

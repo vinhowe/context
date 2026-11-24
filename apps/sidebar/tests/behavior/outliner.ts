@@ -7,7 +7,7 @@ import { cmd, emit, js, k, row, S, t } from "./script.ts";
 const link = (n: number, type: string, data: unknown) => ({
   id: `L0${String(n)}`,
   type,
-  v: 1,
+
   at: "2026-11-21T15:00:00.000Z",
   actor: "you",
   device: "other",
@@ -133,6 +133,6 @@ S("a line written meanwhile: kept here, one not confirmed", k("G", "o"), t("writ
 S(
   "the hub back: it goes, and the count with it",
   js("window.__test.hubDown(false)"),
-  // (A second at a time: LiveStore tries again on a timer, after work of its own between.)
-  ...Array.from({ length: 6 }, () => ({ clock: 1000 })),
+  // (A second at a time: the hub is tried again each second, hubsync.ts.)
+  ...Array.from({ length: 8 }, () => ({ clock: 1000 })),
 );

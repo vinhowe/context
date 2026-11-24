@@ -23,13 +23,8 @@ export interface DayItem {
   aim?: Id;
   /** The part of the day it's for. */
   part?: string;
-  /** Time for an app, from an earlier log: history, never on a day's plan now (the user,
-   *  2026-11-05: only the phone's unlock sheet opens an app). */
-  app?: string;
   /** The item it's planned alongside (together.ts, W10). */
   with?: Id;
-  /** Taken on as a habit (habits.ts): kept rather than done. */
-  habit?: boolean;
   /** Done: when ("HH:MM", if said), whether ahead of its time, and when that was said. */
   doneAt?: string;
   early?: boolean;
@@ -89,15 +84,13 @@ export class Plans {
     item.at = data.at;
     item.aim = data.aim;
     item.part = data.part;
-    item.app = data.app;
     item.with = data.with;
-    item.habit = data.habit;
   }
 
   decline({ at, data }: Envelope<"decline">): void {
     const item = this.choose(data.day, data.entry, at);
     item.choice = "out";
-    item.limit = item.at = item.aim = item.part = item.app = item.with = item.habit = undefined;
+    item.limit = item.at = item.aim = item.part = item.with = undefined;
   }
 
   uncommit({ data }: Envelope<"uncommit">): void {
@@ -185,7 +178,7 @@ const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > 
  *  order (habits.ts). */
 export function planFor(m: Model, day: string): DayItem[] {
   const plan = [...(m.plans.days.get(day)?.values() ?? [])]
-    .filter((item) => item.choice === "in" && !item.habit && !item.app && visible(m.get(item.entry)))
+    .filter((item) => item.choice === "in" && visible(m.get(item.entry)))
     .sort(bySince);
   return inOrder(plan, m.arrangement.orderOf(day));
 }
@@ -215,4 +208,3 @@ export function waitingUntil(m: Model, entry: Id, today: string): string | undef
 
 /** Is this a break's entry from an earlier log (time for an app)? It stood for time in the plan, not
  *  something written: it isn't in the day's log, nor Unsorted. */
-export const isBreak = (m: Model, entry: Id): boolean => [...m.plans.daysOf(entry).values()].some((i) => !!i.app);

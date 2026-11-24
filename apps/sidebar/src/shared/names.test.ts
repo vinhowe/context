@@ -7,7 +7,7 @@ let clock = Date.parse("2026-10-12T15:00:00.000Z");
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 60_000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const thread = (m: Model, entry: string, text: string, parent?: string): void => {

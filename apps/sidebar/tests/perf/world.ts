@@ -39,7 +39,7 @@ export class World {
   emit<K extends EventType>(type: K, data: EventData[K], device = "photon"): boolean {
     if (this.done) return false;
     this.t += this.r.int(200, 4000);
-    const ev = { id: idAt(this.r, this.t), type, v: 1, at: new Date(this.t).toISOString(), actor: "you", device, data };
+    const ev = { id: idAt(this.r, this.t), type, at: new Date(this.t).toISOString(), actor: "you", device, data };
     this.evs.push(ev as Ev);
     return true;
   }
@@ -64,7 +64,8 @@ export class World {
   }
 
   file(entry: Id, thread: Id, stance?: Stance): void {
-    this.emit("file", { entry, thread, ...(stance ? { stance } : {}) });
+    this.emit("file", { entry, thread });
+    if (stance) this.emit("feel", { entry, stance });
     this.members.get(thread)?.push(entry);
   }
 
@@ -81,15 +82,13 @@ export class World {
     return id;
   }
 
+  /** Where the writing goes for a while (nothing in the log says so). */
   focus(thread: Id): void {
-    if (this.current !== thread && this.emit("focus", { thread })) this.current = thread;
+    this.current = thread;
   }
 
-  leave(reason?: "idle"): void {
-    if (!this.current) return;
-    const since = reason ? new Date(this.t - 20 * 60_000).toISOString() : undefined;
-    if (this.emit("unfocus", { thread: this.current, ...(reason ? { reason, ...(since ? { since } : {}) } : {}) }))
-      this.current = null;
+  leave(): void {
+    this.current = null;
   }
 
   /** A thread finished or let go: off the live list. */

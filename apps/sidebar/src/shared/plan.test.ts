@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Model, type Draft, type Ev } from "./model";
 import { addDays, dayOf, planFor, suggestions, waitingUntil } from "./plan";
-import { focusMinutes } from "./record";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 function stamp(d: Draft): Ev {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
+  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 }
 function run(...drafts: Draft[]): Model {
   const m = new Model();
@@ -100,20 +99,6 @@ describe("suggestions", () => {
     // Chosen on the day it came due and left unsettled: offered the day after, not suggested.
     m.apply(stamp(commit("a", addDays(TODAY, 1))));
     expect(today(m, addDays(TODAY, 2))).toEqual({ plan: [], suggested: [] });
-  });
-});
-
-describe("focus minutes", () => {
-  it("fill from visits to the thread, clipped to the day, an open one counting to now", () => {
-    clock = new Date(2026, 9, 3, 3, 50).getTime(); // before the day starts
-    const m = run(create("T"), create("U"), { type: "focus", data: { thread: "T" } });
-    clock = new Date(2026, 9, 3, 4, 30).getTime();
-    m.apply(stamp({ type: "focus", data: { thread: "U" } }));
-    clock = new Date(2026, 9, 3, 5, 0).getTime();
-    m.apply(stamp({ type: "focus", data: { thread: "T" } }));
-    const now = new Date(2026, 9, 3, 5, 25, 30).getTime();
-    expect(focusMinutes(m, "T", TODAY, now)).toBe(55); // 4:00–4:30, then 5:00–5:25
-    expect(focusMinutes(m, "U", TODAY, now)).toBe(30);
   });
 });
 

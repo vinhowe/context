@@ -3,13 +3,12 @@ import type { Draft } from "./events";
 import { Model } from "./model";
 import { freshColor, TASK_COLORS, timeIn, type Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
-import { ranOf } from "./counted";
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {
   return drafts.map((d) => {
     const id = `E${String(n++).padStart(4, "0")}`;
-    m.apply({ id, v: 1, at: new Date(Date.UTC(2026, 9, 8, 12, n)).toISOString(), actor: "you", device: "t", ...d });
+    m.apply({ id, at: new Date(Date.UTC(2026, 9, 8, 12, n)).toISOString(), actor: "you", device: "t", ...d });
     return id;
   });
 }
@@ -70,7 +69,6 @@ describe("the pedals' tasks", () => {
 
 /** At 2026-10-08 `h`:`m` local time (ISO). */
 const T = (h: number, m = 0): string => new Date(2026, 9, 8, h, m).toISOString();
-const DAY = "2026-10-08";
 
 describe("one way of tracking (W11 to W14)", () => {
   it("alongside, a task joins those current; leaving one, the others stay", () => {
@@ -93,32 +91,6 @@ describe("one way of tracking (W11 to W14)", () => {
     );
     expect(m.tasks.current).toBeUndefined();
     expect(timeIn(m.tasks.get(a ?? "")!)).toBe(5 * 3600_000); // "I stopped at 3", said over "at 4"
-  });
-
-  it("a row runs while a task named by it is current, sharing the clock with the others current", () => {
-    const m = new Model();
-    apply(
-      m,
-      { type: "create", data: { entry: "Blog", text: "Blog" } },
-      { type: "create", data: { entry: "Mail", text: "Mail" } },
-    );
-    const [blog] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10) } });
-    const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11) } });
-    apply(
-      m,
-      { type: "name", data: { task: blog ?? "", entry: "Blog" } },
-      { type: "name", data: { task: mail ?? "", entry: "Mail" } },
-      { type: "back", data: { task: blog ?? "", at: T(11, 30), alongside: true } },
-    );
-    // Blog 10:00 to 11:00 alone; Mail from 11:00, and Blog alongside it from 11:30, the two sharing.
-    expect(ranOf(m, DAY, "Blog")).toEqual([
-      { from: 600, to: 660 },
-      { from: 690, share: 2 },
-    ]);
-    expect(ranOf(m, DAY, "Mail")).toEqual([
-      { from: 660, to: 690 },
-      { from: 690, share: 2 },
-    ]);
   });
 
   it("undone, a row's start puts the tasks back as they were from its moment (W14)", () => {
@@ -150,6 +122,5 @@ describe("one way of tracking (W11 to W14)", () => {
     const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11), name: "Mail", alongside: true } });
     apply(m, { type: "leave", data: { task: mail ?? "", at: T(12) } });
     expect(ids(m.tasks.currents)).toEqual([blog]);
-    expect(ranOf(m, DAY, "Mail")).toEqual([{ from: 660, to: 720, share: 2 }]);
   });
 });

@@ -10,12 +10,13 @@
 import { startsWords } from "../shared/fuzzy";
 import { isThread, titleOf, type Entry, type Id, type Model } from "../shared/model";
 import { named, nameKey } from "../shared/names";
+import { hereNow } from "../shared/taskthreads";
 
 export type Found = { found: Entry; others?: Entry[] } | { ambiguous: Entry[] } | { none: true };
 
 /** Is it where you are: the thread you're in, inside it, holding it, or beside it in a parent? */
 function near(m: Model, t: Entry): boolean {
-  const here = m.current;
+  const here = hereNow(m);
   if (!here) return false;
   if (t.id === here.id || t.filings.has(here.id) || here.filings.has(t.id)) return true;
   return [...t.filings.keys()].some((p) => here.filings.has(p));

@@ -4,7 +4,7 @@
 // (areas.ts). And how long each stays in view: making a thread costs nothing, and it holds its
 // place by how often you come back to it (held.ts). Today's Recent is what had your attention
 // today, then what's still held, ignoring structure.
-import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
+import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { pinsAll } from "$shared/pins";
 import { dayOf, dayStart } from "$shared/plan";
 
@@ -18,14 +18,10 @@ export const RECENT_MAX = 15;
 export const QUIET_DAYS = 60;
 
 const DAY_MS = 24 * 60 * 60_000;
-/** A visit still going: later than any moment (times are ISO strings, compared as written). */
-const NOW = "~";
-
 /** The moment `days` days before `now`, as the times are written. */
 export const daysBefore = (now: number, days: number): string => new Date(now - days * DAY_MS).toISOString();
 
-/** When each live, unfinished thread last had your attention (an ISO time; "~": you're in it
- *  now). A day's plan counts from when it was made, and from the start of the day it was for
+/** When each live, unfinished thread last had your attention (an ISO time). A day's plan counts from when it was made, and from the start of the day it was for
  *  once that day has come (a mark is on that day). */
 export function activityOf(m: Model, today: string): Map<Id, string> {
   const out = new Map<Id, string>();
@@ -34,7 +30,6 @@ export function activityOf(m: Model, today: string): Map<Id, string> {
     const was = out.get(id);
     if (was !== undefined && at > was) out.set(id, at);
   };
-  for (const [thread, end] of lastVisits(m)) bump(thread, end);
   edited(m, bump);
   planned(m, today, [...out.keys()], bump);
   for (const p of pinsAll(m)) if (p.thread) bump(p.thread, p.since);
@@ -50,22 +45,6 @@ function edited(m: Model, bump: Bump): void {
     if (e.versions < 2 || e.deleted || isThread(e)) continue;
     for (const thread of e.filings.keys()) bump(thread, e.activeAt);
   }
-}
-
-/** When each thread's latest visit ended ("~": it hasn't), kept per model and taken in as visits
- *  are added: they're only ever added, in time order, and only the last one ever ends later. */
-const visitEnds = new WeakMap<Model, { seen: number; ends: Map<Id, string> }>();
-
-function lastVisits(m: Model): ReadonlyMap<Id, string> {
-  let kept = visitEnds.get(m);
-  if (!kept) visitEnds.set(m, (kept = { seen: 0, ends: new Map() }));
-  const { visits } = m;
-  for (let i = Math.max(0, kept.seen - 1); i < visits.length; i++) {
-    const v: Visit | undefined = visits[i];
-    if (v) kept.ends.set(v.thread, v.end ?? NOW);
-  }
-  kept.seen = visits.length;
-  return kept.ends;
 }
 
 /** On a day's plan: when it was chosen, and the day itself once it has come. */

@@ -6,7 +6,6 @@
 // inside it or it's inside, then anywhere), then by how recently anything happened in it. Each says
 // where it lives and when it was written, so two that say the same are told apart.
 import { hasWords, readWords, type Words } from "$shared/fuzzy";
-import { isBreak } from "$shared/plan";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 
 /** How many it offers. */
@@ -54,12 +53,7 @@ export function searchEntries(
   const w = readWords(q.split(/\s+/).filter(Boolean));
   // (Never the thread you're in itself: it's where the link goes.)
   const seen = (e: Entry): boolean =>
-    !e.deleted &&
-    e.id !== o.here &&
-    !o.hidden.has(e.id) &&
-    !o.besides?.has(e.id) &&
-    !isBreak(m, e.id) &&
-    !!e.text.trim();
+    !e.deleted && e.id !== o.here && !o.hidden.has(e.id) && !o.besides?.has(e.id) && !!e.text.trim();
   const scored = [...m.entries.values()].flatMap((e) => {
     if (!seen(e)) return [];
     const words = q ? wordScore(e, w, q) : nearScore(m, e, o.here) === 3 ? 1 : 0;

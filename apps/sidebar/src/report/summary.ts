@@ -5,8 +5,7 @@
 // unless asked for.
 import { FEATURES, infoOf, type Feature } from "../shared/features";
 import { dayOf } from "../shared/plan";
-import type { Line, Row } from "../shared/usage";
-import type { Situation } from "./chances";
+import type { Line } from "../shared/usage";
 import type { Usage } from "./source";
 
 export const TOO_NEW_DAYS = 7;
@@ -26,30 +25,6 @@ export interface FeatureUse {
   days: number;
 }
 
-/** A feature on a kind of row that's only there sometimes (dd on a carried row). */
-interface SituationDef {
-  label: string;
-  f: Feature;
-  row: Row;
-  chance: Situation;
-}
-
-const SITUATIONS: SituationDef[] = [
-  { label: "dd on a row from yesterday", f: "row.remove", row: "yesterday", chance: "yesterday" },
-  { label: "dd on a suggestion", f: "row.remove", row: "suggested", chance: "suggested" },
-  { label: "dd on the plan", f: "row.remove", row: "plan", chance: "plan" },
-  { label: "x on an Also row", f: "plan.done", row: "also", chance: "also" },
-  { label: "P on a pin that's due", f: "pin.pin", row: "pins-due", chance: "pins-due" },
-  { label: "dd on a pin that's due", f: "row.remove", row: "pins-due", chance: "pins-due" },
-];
-
-interface SituationUse {
-  label: string;
-  uses: number;
-  usedDays: number;
-  chanceDays: number;
-}
-
 export interface Summary {
   devices: string[];
   days: string[];
@@ -57,7 +32,6 @@ export interface Summary {
   features: FeatureUse[];
   /** In the table, but never in a build that ran here. */
   notYet: Feature[];
-  situations: SituationUse[];
   gone: { f: string; uses: number; last: string }[];
   skipped: number;
 }
@@ -93,16 +67,6 @@ function featureUse(f: Feature, lines: Line[], since: string, days: string[]): F
   };
 }
 
-function situationUse(s: SituationDef, lines: Line[], days: string[], chances: Map<string, Set<Situation>>) {
-  const mine = lines.filter((l) => l.f === s.f && l.row === s.row);
-  return {
-    label: s.label,
-    uses: sum(mine),
-    usedDays: new Set(mine.map((l) => dayOfMinute(l.m))).size,
-    chanceDays: days.filter((d) => chances.get(d)?.has(s.chance)).length,
-  };
-}
-
 function goneOf(u: Usage): Summary["gone"] {
   const ids = [...new Set(u.gone.map((g) => g.f))];
   return ids.map((f) => {
@@ -111,7 +75,7 @@ function goneOf(u: Usage): Summary["gone"] {
   });
 }
 
-export function summarize(u: Usage, chances: Map<string, Set<Situation>>, all = false): Summary {
+export function summarize(u: Usage, all = false): Summary {
   const lines = all ? u.lines : u.lines.filter((l) => l.by !== "cdp");
   const driven = all ? [] : u.lines.filter((l) => l.by === "cdp");
   const days = [...new Set(lines.map((l) => dayOfMinute(l.m)))].sort();
@@ -130,7 +94,6 @@ export function summarize(u: Usage, chances: Map<string, Set<Situation>>, all = 
       return s ? [featureUse(f, lines, s, days)] : [];
     }),
     notYet: FEATURES.filter((f) => !since(f)),
-    situations: SITUATIONS.map((s) => situationUse(s, lines, days, chances)),
     gone: goneOf(u),
     skipped: u.skipped,
   };

@@ -20,6 +20,8 @@ interface TestHooks {
   /** The hub (installHub): facts from another device, pushed as the phone pushes. */
   fromElsewhere?: (evs: Ev[]) => void;
   hub?: HubSide;
+  /** The next capture takes a picture (its sha's one hex digit): else it's cancelled. */
+  picture?: string;
   /** The hub unreachable (every connection dropped, and none taken) or back. */
   hubDown?: (down: boolean) => void;
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
@@ -28,7 +30,7 @@ interface TestHooks {
   /** What the page fetches or keeps through main (installContentApi). */
   contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
   /** The half of the API that deals with the log and sync (installStoreApi). */
-  storeApi?: Pick<SidebarApi, "storeOptions" | "onCommit" | "capture" | "onCaptured">;
+  storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
   taskApi?: Pick<
     SidebarApi,
     | "inPrivate"
@@ -38,6 +40,8 @@ interface TestHooks {
     | "writingTab"
     | "writingTabClosed"
     | "openWriting"
+    | "remindUp"
+    | "onRemindSaid"
   >;
 }
 
@@ -77,7 +81,7 @@ function seedLog(): void {
     log.push({
       id: `S${String(log.length).padStart(3, "0")}`,
       type,
-      v: 1,
+
       at,
       actor: "you",
       device: "seed",
@@ -92,7 +96,8 @@ function seedLog(): void {
   seed("create", { entry: "reci", text: "Recipes" }, 3970);
   seed("file", { entry: "reci", thread: "groc" }, 3970);
   seed("create", { entry: "e1", text: "First thought about the blog" }, 3000);
-  seed("file", { entry: "e1", thread: "blog", stance: 4 }, 3000);
+  seed("file", { entry: "e1", thread: "blog" }, 3000);
+  seed("feel", { entry: "e1", stance: 4 }, 3000);
   const long = Array.from({ length: 30 }, (_, i) => `line ${String(i + 1)} of a long entry`).join("\n");
   seed("create", { entry: "e2", text: long }, 1500);
   seed("file", { entry: "e2", thread: "blog" }, 1500);
@@ -105,8 +110,10 @@ function seedLog(): void {
   seed("create", { entry: "e6", text: "loose note one" }, 2900);
   seed("create", { entry: "e7", text: "loose note two, with a [link](https://example.com)" }, 100);
   seed("create", { entry: "e8", text: "bridge entry" }, 200);
-  seed("file", { entry: "e8", thread: "blog", stance: 5 }, 200);
-  seed("file", { entry: "e8", thread: "jobs", stance: 2 }, 200);
+  seed("file", { entry: "e8", thread: "blog" }, 200);
+  seed("feel", { entry: "e8", stance: 5 }, 200);
+  seed("file", { entry: "e8", thread: "jobs" }, 200);
+  seed("feel", { entry: "e8", stance: 2 }, 200);
   seed("file", { entry: "jobs", thread: "blog" }, 190);
   seed(
     "create",
@@ -114,10 +121,6 @@ function seedLog(): void {
     150,
   );
   seed("file", { entry: "e9", thread: "blog" }, 150);
-  seed("focus", { thread: "groc" }, 120);
-  seed("focus", { thread: "blog" }, 60);
-  seed("focus", { thread: "jobs" }, 30);
-  seed("focus", { thread: "blog" }, 10);
   seed("edit", { entry: "blog", text: "Blog outline\n\nNotes about **the blog**" }, 9);
 }
 
@@ -132,10 +135,12 @@ function installStoreApi(): void {
   };
   test.storeApi = {
     storeOptions: () => Promise.resolve(options),
-    onCommit: test.on("store:commit"),
-    capture: (request) => {
-      test.record("capture", request);
-      return Promise.resolve({ cancelled: true });
+    capture: (caption) => {
+      test.record("capture", { caption });
+      const digit = test.picture;
+      test.picture = undefined;
+      if (!digit) return Promise.resolve({ cancelled: true as const });
+      return Promise.resolve({ attachment: { kind: "image" as const, sha: digit.repeat(64), ext: "png" } });
     },
     onCaptured: test.on("capture:done"),
   };
@@ -161,6 +166,11 @@ function installTaskApi(): void {
     openWriting: (entry) => {
       test.record("openWriting", entry);
     },
+    // (The reminders due, to show: a step can see them asked.)
+    remindUp: (ups) => {
+      if (ups.length) test.record("remindUp", ups);
+    },
+    onRemindSaid: test.on("remind:said"),
   };
 }
 

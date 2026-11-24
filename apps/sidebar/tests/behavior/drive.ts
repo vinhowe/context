@@ -129,14 +129,14 @@ async function upTo(page: Page, found: string): Promise<void> {
 }
 
 /** Until the store's facts are with the hub (the mode line counts none waiting), unless it's out of
- *  reach: in real time, the frozen clock where it is. */
+ *  reach: what's due now run, the frozen clock where it is. */
 async function synced(page: Page): Promise<void> {
   for (let n = 0; n < 100; n++) {
     const waiting = await page.evaluate(
       () => !!document.querySelector("[data-pending]") && !document.querySelector("[data-offline]"),
     );
     if (!waiting) return;
-    await quiet(page);
+    await settle(page, 0); // (timers due now run; the clock stays where it is)
   }
 }
 
@@ -226,6 +226,7 @@ export async function drive(o: DriveOptions): Promise<Trace> {
         errors.push(`#${String(i)} ${String(e).split("\n")[0] ?? ""}`);
       });
     await settle(page, 200);
+    await synced(page); // (the settle can bring the hub back in reach, and what was waiting goes)
     await page.evaluate(() => window.__hover());
     const seen = await page.evaluate(look);
     const shot = o.shots ? sha(await page.screenshot()) : undefined;

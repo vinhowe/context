@@ -9,7 +9,7 @@ let clock = Date.parse("2026-09-20T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 1000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const pin = (entry: string, thread: string | null, until: string | null): Draft => ({
@@ -18,7 +18,8 @@ const pin = (entry: string, thread: string | null, until: string | null): Draft 
 });
 const filed = (entry: string, thread: string, stance?: Stance): Draft[] => [
   { type: "create", data: { entry, text: entry } },
-  { type: "file", data: { entry, thread, ...(stance ? { stance } : {}) } },
+  { type: "file", data: { entry, thread } },
+  ...(stance ? [{ type: "feel", data: { entry, stance } } satisfies Draft] : []),
 ];
 
 /** In thread T: a at 5 and b at 3 (held), c with no stance and d at 5 (both due). In F, which is

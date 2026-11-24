@@ -34,12 +34,6 @@ export function perform(label: string, drafts: Draft[], { tasks = false } = {}):
   return Promise.resolve(ids);
 }
 
-/** Record an action something else already appended (e.g. a capture made by the main process). */
-export function record(label: string, applied: Draft[], inverse: Draft[]): void {
-  push(undoStack, { label, applied, inverse });
-  redoStack.length = 0;
-}
-
 function step(from: Step[], to: Step[]): Promise<{ label: string } | { blocked: string } | null> {
   const s = from.pop();
   if (!s) return Promise.resolve(null);

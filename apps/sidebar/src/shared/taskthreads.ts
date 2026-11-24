@@ -48,6 +48,12 @@ const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >
 /** A switch to `thread` (a message to Claude, the gateway's): the facts that make it the task,
  *  its latest back, else one begun in it and named by it, in one; none if it's the task's own
  *  already. `from`: the thread you were in. */
+/** Where you are now: the current task's thread (none current: nowhere). */
+export function hereNow(m: Model): Entry | undefined {
+  const t = m.tasks.current;
+  return t ? threadOf(m, t) : undefined;
+}
+
 export function taskDraftsFor(m: Model, thread: Id, from: Id | null): Draft[] {
   const current = m.tasks.current;
   if (current && threadOf(m, current)?.id === thread) return [];

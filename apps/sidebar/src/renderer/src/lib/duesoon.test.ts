@@ -8,7 +8,7 @@ const TODAY = "2026-10-13"; // a Tuesday
 
 function log(...drafts: Draft[]): Model {
   const m = new Model();
-  for (const d of drafts) m.apply({ id: newId(), v: 1, at: AT, actor: "you", device: "t", ...d });
+  for (const d of drafts) m.apply({ id: newId(), at: AT, actor: "you", device: "t", ...d });
   return m;
 }
 const ids = (rows: { entry: { id: string }; due: string }[]) => rows.map((r) => [r.entry.id, r.due]);

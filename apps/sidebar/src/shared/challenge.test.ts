@@ -10,7 +10,7 @@ let clock = Date.parse("2026-11-05T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): Model {
   for (const d of drafts) {
     clock += 1000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "mac", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "mac", ...d });
   }
   return m;
 }

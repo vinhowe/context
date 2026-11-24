@@ -5,7 +5,6 @@
       {
         "id": "c0001",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:01.000Z",
         "actor": "you",
         "device": "cases",
@@ -17,7 +16,6 @@
       {
         "id": "c0002",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:02.000Z",
         "actor": "you",
         "device": "cases",
@@ -29,7 +27,6 @@
       {
         "id": "c0003",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:03.000Z",
         "actor": "you",
         "device": "cases",
@@ -41,7 +38,6 @@
       {
         "id": "c0004",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:04.000Z",
         "actor": "you",
         "device": "cases",
@@ -53,7 +49,6 @@
       {
         "id": "c0005",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:05.000Z",
         "actor": "you",
         "device": "cases",
@@ -65,7 +60,6 @@
       {
         "id": "c0006",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:06.000Z",
         "actor": "you",
         "device": "cases",
@@ -77,7 +71,6 @@
       {
         "id": "c0007",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:07.000Z",
         "actor": "you",
         "device": "cases",
@@ -101,7 +94,6 @@
       {
         "id": "c0008",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:08.000Z",
         "actor": "you",
         "device": "cases",
@@ -113,7 +105,6 @@
       {
         "id": "c0009",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:09.000Z",
         "actor": "you",
         "device": "cases",
@@ -125,7 +116,6 @@
       {
         "id": "c0010",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:10.000Z",
         "actor": "you",
         "device": "cases",
@@ -137,7 +127,6 @@
       {
         "id": "c0011",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:11.000Z",
         "actor": "you",
         "device": "cases",
@@ -149,7 +138,6 @@
       {
         "id": "c0012",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:12.000Z",
         "actor": "you",
         "device": "cases",
@@ -161,7 +149,6 @@
       {
         "id": "c0013",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:13.000Z",
         "actor": "you",
         "device": "cases",
@@ -173,7 +160,6 @@
       {
         "id": "c0014",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:14.000Z",
         "actor": "you",
         "device": "cases",
@@ -185,7 +171,6 @@
       {
         "id": "c0015",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:15.000Z",
         "actor": "you",
         "device": "cases",
@@ -210,7 +195,6 @@
       {
         "id": "c0016",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:16.000Z",
         "actor": "you",
         "device": "cases",
@@ -222,7 +206,6 @@
       {
         "id": "c0017",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:17.000Z",
         "actor": "you",
         "device": "cases",
@@ -234,7 +217,6 @@
       {
         "id": "c0018",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:18.000Z",
         "actor": "you",
         "device": "cases",
@@ -246,7 +228,6 @@
       {
         "id": "c0019",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:19.000Z",
         "actor": "you",
         "device": "cases",
@@ -258,7 +239,6 @@
       {
         "id": "c0020",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:20.000Z",
         "actor": "you",
         "device": "cases",
@@ -270,7 +250,6 @@
       {
         "id": "c0021",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:21.000Z",
         "actor": "you",
         "device": "cases",
@@ -282,7 +261,6 @@
       {
         "id": "c0022",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:22.000Z",
         "actor": "you",
         "device": "cases",
@@ -294,7 +272,6 @@
       {
         "id": "c0023",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:23.000Z",
         "actor": "you",
         "device": "cases",
@@ -307,7 +284,6 @@
       {
         "id": "c0024",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:24.000Z",
         "actor": "you",
         "device": "cases",
@@ -332,7 +308,6 @@
       {
         "id": "c0025",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:25.000Z",
         "actor": "you",
         "device": "cases",
@@ -344,7 +319,6 @@
       {
         "id": "c0026",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:26.000Z",
         "actor": "you",
         "device": "cases",
@@ -356,7 +330,6 @@
       {
         "id": "c0027",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:27.000Z",
         "actor": "you",
         "device": "cases",
@@ -368,7 +341,6 @@
       {
         "id": "c0028",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:28.000Z",
         "actor": "you",
         "device": "cases",
@@ -380,7 +352,6 @@
       {
         "id": "c0029",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:29.000Z",
         "actor": "you",
         "device": "cases",
@@ -392,7 +363,6 @@
       {
         "id": "c0030",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:30.000Z",
         "actor": "you",
         "device": "cases",
@@ -405,7 +375,6 @@
       {
         "id": "c0031",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:31.000Z",
         "actor": "you",
         "device": "cases",
@@ -429,7 +398,6 @@
       {
         "id": "c0032",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:32.000Z",
         "actor": "you",
         "device": "cases",
@@ -441,7 +409,6 @@
       {
         "id": "c0033",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:33.000Z",
         "actor": "you",
         "device": "cases",
@@ -453,7 +420,6 @@
       {
         "id": "c0034",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:34.000Z",
         "actor": "you",
         "device": "cases",
@@ -465,7 +431,6 @@
       {
         "id": "c0035",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:35.000Z",
         "actor": "you",
         "device": "cases",
@@ -477,7 +442,6 @@
       {
         "id": "c0036",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:36.000Z",
         "actor": "you",
         "device": "cases",
@@ -489,7 +453,6 @@
       {
         "id": "c0037",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:37.000Z",
         "actor": "you",
         "device": "cases",
@@ -501,7 +464,6 @@
       {
         "id": "c0038",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:38.000Z",
         "actor": "you",
         "device": "cases",
@@ -513,7 +475,6 @@
       {
         "id": "c0039",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:39.000Z",
         "actor": "you",
         "device": "cases",
@@ -526,7 +487,6 @@
       {
         "id": "c0041",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:41.000Z",
         "actor": "you",
         "device": "cases",
@@ -538,7 +498,6 @@
       {
         "id": "c0042",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:42.000Z",
         "actor": "you",
         "device": "cases",
@@ -563,7 +522,6 @@
       {
         "id": "c0043",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:43.000Z",
         "actor": "you",
         "device": "cases",
@@ -575,7 +533,6 @@
       {
         "id": "c0044",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:44.000Z",
         "actor": "you",
         "device": "cases",
@@ -587,7 +544,6 @@
       {
         "id": "c0045",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:45.000Z",
         "actor": "you",
         "device": "cases",
@@ -599,7 +555,6 @@
       {
         "id": "c0046",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:46.000Z",
         "actor": "you",
         "device": "cases",
@@ -611,7 +566,6 @@
       {
         "id": "c0047",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:47.000Z",
         "actor": "you",
         "device": "cases",
@@ -623,7 +577,6 @@
       {
         "id": "c0048",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:48.000Z",
         "actor": "you",
         "device": "cases",
@@ -635,7 +588,6 @@
       {
         "id": "c0049",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:49.000Z",
         "actor": "you",
         "device": "cases",
@@ -647,7 +599,6 @@
       {
         "id": "c0050",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:50.000Z",
         "actor": "you",
         "device": "cases",
@@ -660,7 +611,6 @@
       {
         "id": "c0051",
         "type": "cross",
-        "v": 1,
         "at": "2026-10-14T12:00:51.000Z",
         "actor": "you",
         "device": "cases",
@@ -683,7 +633,6 @@
       {
         "id": "c0052",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:52.000Z",
         "actor": "you",
         "device": "cases",
@@ -695,7 +644,6 @@
       {
         "id": "c0053",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:53.000Z",
         "actor": "you",
         "device": "cases",
@@ -707,7 +655,6 @@
       {
         "id": "c0054",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:54.000Z",
         "actor": "you",
         "device": "cases",
@@ -719,7 +666,6 @@
       {
         "id": "c0055",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:55.000Z",
         "actor": "you",
         "device": "cases",
@@ -731,7 +677,6 @@
       {
         "id": "c0056",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:56.000Z",
         "actor": "you",
         "device": "cases",
@@ -743,7 +688,6 @@
       {
         "id": "c0057",
         "type": "compare",
-        "v": 1,
         "at": "2026-10-14T12:00:57.000Z",
         "actor": "you",
         "device": "cases",
@@ -767,7 +711,6 @@
       {
         "id": "c0058",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:58.000Z",
         "actor": "you",
         "device": "cases",
@@ -779,7 +722,6 @@
       {
         "id": "c0059",
         "type": "create",
-        "v": 1,
         "at": "2026-10-14T12:00:59.000Z",
         "actor": "you",
         "device": "cases",
@@ -791,7 +733,6 @@
       {
         "id": "c0060",
         "type": "file",
-        "v": 1,
         "at": "2026-10-14T12:00:00.000Z",
         "actor": "you",
         "device": "cases",

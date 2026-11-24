@@ -15,41 +15,36 @@ const daysAgo = (days: number) => (clock = NOW - days * 24 * 60 * 60_000);
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 1000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
 const file = (entry: string, thread: string): Draft => ({ type: "file", data: { entry, thread } });
 const open = (entry: string): Draft => ({ type: "open", data: { entry } });
-const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
+/** The thread's own text edited (unchanged): its activity now, though not coming back to it. */
+const touch = (thread: string): Draft => ({ type: "edit", data: { entry: thread, text: thread } });
 /** Threads (opened, so they're threads with nothing in them yet). */
 const threads = (...ids: string[]): Draft[] => ids.flatMap((id) => [create(id), open(id)]);
 const idsOf = (es: readonly Entry[]) => es.map((e) => e.id);
 const at: DayAt = { day: SAT, today: SAT, now: NOW };
 
 describe("when a thread last had your attention", () => {
-  it("counts focus (now, while you're in it), writing in it, its plans and its pins", () => {
+  it("counts writing in it, its plans and its pins", () => {
     const m = new Model();
     daysAgo(30);
-    apply(m, ...threads("focused", "written", "planned", "pinned", "now", "done"));
+    apply(m, ...threads("written", "planned", "pinned", "done"));
     apply(m, create("note"), file("note", "written"), create("held"), file("held", "pinned"));
-    daysAgo(3);
-    apply(m, focus("focused"), { type: "unfocus", data: { thread: "focused" } });
     daysAgo(2);
     apply(m, { type: "edit", data: { entry: "note", text: "note, edited" } });
     apply(m, { type: "pin", data: { entry: "held", thread: "pinned", until: null } });
     apply(m, { type: "resolve", data: { entry: "done", outcome: "done" } });
     daysAgo(20);
     apply(m, { type: "commit", data: { entry: "planned", day: "2026-10-01" } });
-    daysAgo(0);
-    apply(m, focus("now"));
     const a = activityOf(m, SAT);
     const day = (iso: string | undefined) => iso?.slice(0, 10);
-    expect(day(a.get("focused"))).toBe("2026-09-30");
     expect(day(a.get("written"))).toBe("2026-10-01");
     expect(a.get("planned")).toBe(new Date(2026, 9, 1, 4).toISOString()); // the day it was for
     expect(day(a.get("pinned"))).toBe("2026-10-01");
-    expect(a.get("now")).toBe("~");
     expect(a.has("done")).toBe(false);
   });
 
@@ -62,11 +57,11 @@ describe("when a thread last had your attention", () => {
     daysAgo(0.5);
     apply(m, create("n1"), file("n1", "t05"));
     daysAgo(0);
-    apply(m, focus("t07"));
+    apply(m, touch("t07"));
     const some = recentOf(all(), areasIn(m, SAT), NOW);
     expect(some.length).toBe(RECENT_MIN);
     expect(idsOf(some).slice(0, 2)).toEqual(["t07", "t05"]); // today's, then the one held
-    apply(m, ...many.map(focus));
+    apply(m, ...many.map(touch));
     expect(recentOf(all(), areasIn(m, SAT), NOW).length).toBe(RECENT_MAX);
   });
 });
@@ -90,17 +85,6 @@ describe("how long a thread is held", () => {
     const iso = new Date(NOW).toISOString();
     expect((held.get("printer") ?? "") < iso).toBe(true);
     expect((held.get("blog") ?? "") > iso).toBe(true);
-  });
-
-  it("being in it doesn't hold it", () => {
-    const m = new Model();
-    daysAgo(30);
-    apply(m, ...threads("x"));
-    for (const d of [10, 6, 3]) {
-      daysAgo(d);
-      apply(m, focus("x"), { type: "unfocus", data: { thread: "x" } });
-    }
-    expect((heldOf(m, SAT, ["x"]).get("x") ?? "") < new Date(NOW).toISOString()).toBe(true);
   });
 });
 
@@ -142,7 +126,7 @@ describe("areas", () => {
 
   it("go newest first by what's inside them; folds hold threads only", () => {
     const a = areasIn(world(), SAT);
-    expect(idsOf(a.tops).slice(0, 2).sort()).toEqual(["A", "B"]); // Y, inside both, was just focused
+    expect(idsOf(a.tops).slice(0, 2).sort()).toEqual(["A", "B"]); // Y, inside both, was just written in
     expect(idsOf(a.inside("A"))).toEqual(["X"]);
     expect(a.within("A")).toBe(a.activity.get("Y"));
     expect(a.parents("X")).toEqual(["A", "B"]);
@@ -194,7 +178,7 @@ describe("Today's threads", () => {
     daysAgo(90);
     apply(m, ...threads("old1", "old2", "old3", "old4", "old5", "old6"));
     daysAgo(0);
-    apply(m, ...["G", "L3", "L1", "L2", "Y"].map(focus));
+    apply(m, ...["G", "L3", "L1", "L2", "Y"].map(touch));
     const lines = said(rowsOf(m, ["areas/A", "areas/B", "areas/quiet"]));
     expect(lines).toContain("areas/A/X areas also B");
     expect(lines).toContain("areas/B/X areas also A");

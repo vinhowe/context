@@ -59,9 +59,9 @@ The original brief asked for:
 
 | Layer | Size | Why |
 |---|---|---|
-| Concepts you have to understand | tiny: entry, thread, stance, open, focus | Overlapping concepts force a choice at every capture. Task vs. note vs. project vs. tag is the failure this avoids. |
+| Concepts you have to understand | tiny: entry, thread, stance, open | Overlapping concepts force a choice at every capture. Task vs. note vs. project vs. tag is the failure this avoids. |
 | Event vocabulary (facts in the log) | allowed to grow | A new fact type is cheap, as long as it really is a fact. |
-| Projections (views, stacks, visits) | unlimited | Derived, disposable, rebuilt by replaying the log. |
+| Projections (views, lists) | unlimited | Derived, disposable, rebuilt by replaying the log. |
 
 ### Everything is an entry
 
@@ -102,7 +102,7 @@ The original brief asked for:
     planned, pinned), then the threads still *held*, 5 to 15 of them. Making a thread costs
     nothing and nothing ever needs closing: each holds its place by how often you've come back
     to it, a day you made it, wrote or edited in it, filed a thread in it, planned it or pinned
-    there (being in it, a focus in the log, put it in view that day only). One come back to on one day is held a day past the last time; on n
+    there. One come back to on one day is held a day past the last time; on n
     days, 2n - 1 days, three weeks at most (`held.ts`). The longest held come first; a one-off
     fades the next day, and a pursuit holds through a quiet spell. Each names the *areas* it sits in (an
     area is a thread filed in no other; a loop nothing else holds counts as one): the biggest
@@ -113,31 +113,19 @@ The original brief asked for:
   - **By area**, by structure: every area as a fold (whatever shows above it too), opening onto
     their sub-threads; a thread in several areas appears under each, as a *mirror* ("also in
     X"). Areas untouched for 60 days fold into one "N quiet threads" line. All of it is derived
-    from filings, visits, edits, plans and pins (`recency.ts`, `areas.ts`); nothing new is
+    from filings, edits, plans and pins (`recency.ts`, `areas.ts`); nothing new is
     recorded.
   Entries filed nowhere follow, as "No thread": the inbox.
 
-### Time tracking: gone (2026-11-23)
+### Time tracking: gone (2026-11-23), and its facts (2026-11-24)
 
 **The sidebar tracks no time** (the user, 2026-11-23: "wholesale disable the bottom-of-screen time
-tracking facility and really any time tracking", then "get rid of the time tracking code so we can
-move fast"). Gone with it: the pedals (F13, F16, right ⌥ once) and their boxes, the tasks' bubbles
-along the bottom of the screen and the room kept for them, the day's tasks in Today's log, the
-window history of what was in front (and the holds that paused it), focus tracking (`T`, `t`,
-the header's timer and its "still in" line), visits recorded by the sidebar and time spent shown
-in a thread's log, the away rule, and the "a new thread for this task" chip in the entry box. Going
-somewhere only changes the view.
-
-**What stays, because the log and the other devices hold to it:** every event type
-(`task`, `back`, `leave`, `name`, `drop`, `focus`, `unfocus`, `track`, `wait`, `look`) still
-loads, and nothing written means anything new. The model still adds up tasks (`tasks.ts`) and
-visits (`visits.ts`), since the phone's day counts them (`counted.ts`, W11 to W14, held to
-`daytime.cases.json`) and Recent reads visits' days (`recency.ts`); an entry that named a task
-before names were threads stays out of No thread. A message to Claude in a thread is still a
-switch to that thread's task (the gateway's, `gateway/go.ts`, `shared/taskthreads.ts`), and `F`
-still offers first the threads its tasks began in (`parents.ts`). The sidebar starts in the
-thread the log last focused. `track` and `wait` are read by nothing now (`wait` was shown only by
-the bubbles); looks still count as seen on the phone. The history of how tasks worked is in
+tracking facility and really any time tracking"). With the rebuild (docs/vocabulary.md) its facts
+went from the log too: focus and visits, looks, breaks, estimates. What stays is tasks (`task`,
+`back`, `leave`, `name`, `drop`): a message to Claude in a thread is a switch to that thread's
+task (the gateway's, `gateway/go.ts`, `shared/taskthreads.ts`), `F` offers first the threads its
+tasks began in (`parents.ts`), and where you are, for the gateway and a capture, is the current
+task's thread (`hereNow`). The sidebar starts at Today. The history of how tasks worked is in
 `docs/the-model.md` and `docs/working-on-the-plan.md`.
 
 ### Stance (1–5)
@@ -176,14 +164,10 @@ the bubbles); looks still count as seen on the phone. The history of how tasks w
 - **Containers are never opened.** Groceries, recipes, people and filing-only threads therefore
   never nag you or show up as something to resume.
 
-### Focus belongs to the person
+### Where you are is the view's
 
-- **`focus` and `unfocus` record which thread you're in.** A focus from any device moves *you*.
-  The sidebar writes none now (its time tracking went, above): going to a thread only changes the
-  view, and it starts in the thread the log last focused. ⌥Tab and `-` walk the threads looked at
-  on this device (`viewed.svelte.ts`), then the log's focus stack.
-- **Visits** (spans of time in a thread) are derived from focus events, for the phone's day and
-  Recent; no thread's log shows them.
+Going to a thread changes the view, nothing else: no fact says it. ⌥Tab and `-` walk the threads
+looked at on this device (`viewed.svelte.ts`).
 
 ### Days: each its own thread (docs/day-threads.md)
 
@@ -232,8 +216,8 @@ the bubbles); looks still count as seen on the phone. The history of how tasks w
 - **What went** (the facts stay in the log): the Plan and its sections, From yesterday
   (`yesterday.ts`), Done, the Plan in time and its budget, limits filling with focus, aims,
   `:commit`, `:with`, `:left`, `:done`, `r` and `R`, `C` and to-dos; Suggested, Time to start, Also
-  and Pins due (2026-11-10). From the switch, a day's `commit` (not a habit's), `uncommit`,
-  `arrange` and `todo` are read by nothing; habits keep theirs.
+  and Pins due (2026-11-10). From the switch, a day's `commit`, `uncommit`, `arrange` and `todo`
+  are read by nothing here (the phone's).
 - **Panes, as vim's windows** (`lib/panes.svelte.ts`; the user, 2026-11-10: "thread splits should
   be possible … the multi pane navigation situation should be very fast and vim like"), stacked
   in the strip, each a thread or a day's, week's or month's thread (or glance), and each fully live: a pane is its own view, outline and rendered rows
@@ -261,43 +245,6 @@ the bubbles); looks still count as seen on the phone. The history of how tasks w
   off until a day, with the reason written into it as an entry (and off today's thread).
 - **One "done":** `x` is done for the day (in a day's thread) or crossed off; `:finish` resolves a
   thread for good.
-
-### Habits: what's kept rather than done
-
-Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said as the log's facts in
-`Log/HabitFacts.swift`); here the facts are understood (`src/shared/habits.ts`), not shown yet.
-
-- **Kept, not done.** Some things have no time and no place in the day's order: "No coffee",
-  "Floss", "Call family". They're kept, and settled at the end of the day (or week). A miss is a
-  slip in the record, never carried over: whatever leaves something owed is a task, and comes
-  back as one (carried over).
-- **A habit is an entry, taken on for a day** with the same `commit` as any plan, saying `habit`:
-  never a row in the day's order, never carried over. Taken on, it's *ongoing*: on one line at the
-  top of the day, however many there are, checked off whenever. One taken on for a day only is
-  just that, and counts only once checked off.
-- **A habit can repeat** (`habit {entry, from, per: day | week}`; `per: null` stops it), every day
-  or every week (a week runs Sunday to Saturday, and a weekly habit's day in the log is its
-  Sunday). Each morning (each Sunday) it waits in the drawer to be taken on, or not (`decline`: a
-  rest day). Left alone, the day doesn't count either way. A habit is a thread: its words go in it.
-- **Taken on for longer, it stands** (`stand {entry, from, until}`; `withdraw {entry, from}`, day
-  by day again). For two weeks, four, or for good, it holds every day without being taken out of
-  the drawer (the standing commitment), stays off the line, and is kept unless you say. When it
-  ends or is withdrawn, it's back in the drawer each morning, so an assumption can only go stale
-  for one term. In the list, what's standing sits at the very bottom, muted.
-- **The day in review.** At the day's end (or, not done then, at the end of the next morning's
-  planning) the day's habits are gone over: `mark` says kept (`done`), `slipped` or `skipped`. A
-  repeating habit was kept unless you say; anything else counts only once checked off: this is
-  its last chance, and the day's tasks' too. Closing the day is itself a fact (`close {day}`; `on:
-  false`, not after all), so "kept, you said so" and "kept, assumed" stay apart. A day runs from
-  4am, so a slip at 1am belongs to the day before.
-- **Words about a habit are entries in its thread** (why it slipped, why you started), filed with
-  the `day` they're about; a mark carries only its outcome. A habit's thread can sit beside what
-  it serves: a reading habit filed next to the reading list, not in it, keeps the list's pins a
-  shelf.
-- **What holds from a day on** (how often, standing) holds until a later word: an earlier day
-  keeps its own, as with where the parts of the day start.
-- **The record is derived:** each day's (or week's) outcome for each habit, its strip of the
-  last weeks, and what's in the drawer, standing or ongoing. Nothing derived is stored.
 
 ### Challenges: do this, and how it went against what you predicted
 
@@ -378,24 +325,19 @@ The user's principle, applied repeatedly:
   keeps a JSONL copy of the hub's, for what it reads.
 - **Envelope:** every event is `{ id, type, v, at, actor, device, data }`. Ids are ULID-shaped,
   and ids made within one millisecond count up.
-- **Naming:** event names are present tense (`create`, `file`, `focus`).
+- **Naming:** event names are present tense (`create`, `file`, `feel`). A fact whose shape
+  changes gets a new name, never a new meaning: the vocabulary is docs/vocabulary.md.
 - **Readers are tolerant.** They skip unknown types and dangling references, so old clients
   survive new logs.
 - **Log facts, derive interpretations.**
-  - A focus is a fact; a "session" is an interpretation, so sessions are never stored.
   - Nothing derived goes into an event.
   - Events never carry free text other than the text of the entry they create or edit.
 - **Never reuse a type for a new meaning.** Add a new type instead. Under-recording is the one
   mistake no migration can fix.
 - **Undo appends the inverse facts.** `inverseOf(batch, model)` in `src/shared/undo.ts` computes
-  them, and history is a linear stack, not vim's undo tree. Navigation (`focus`, `unfocus`,
-  `track`) isn't undoable.
+  them, and history is a linear stack, not vim's undo tree. Moving between tasks isn't undoable.
 
-**Built:** `create edit file unfile restance open resolve focus unfocus delete restore track`,
-`pin unpin`, `predict report remind` (and `cohere`, the cards' record, read by nothing),
-and for plans `commit decline uncommit mark schedule arrange divide` (`commit` with an optional
-`aim` entry, `part`, `app`, `into` and `habit`; `schedule` with `opens` only, so far), and for
-habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file` with a `day`).
+**Built:** vocabulary 2 (docs/vocabulary.md).
 
 **Designed, not built yet:**
 - `settle`: leave the raw queue without filing.
@@ -731,9 +673,9 @@ apps/sidebar/
     addon.m               the Node API (typed as NativeWM in src/main/wm.ts)
   src/shared/             runs in main and the renderer (and the tests)
     events.ts             the event vocabulary (the facts the log records)
-    model.ts, visits.ts   the projection: one small applier per event type; focus as visits
-    tasks.ts, counted.ts  tasks (the gateway's and the phone's), and where a day's attention was
-                          counted, for the phone's day; taskthreads.ts, a task's thread
+    model.ts              the projection: one small applier per event type
+    tasks.ts              tasks (the gateway's and the phone's); taskthreads.ts, a task's thread,
+                          and where you are now (the current task's)
     timeline.ts           main's copy's order (by time), replay when an event arrives late
     livestore/            the log as LiveStore holds it (docs/livestore.md): facts.ts (each
                           fact's data, checked), schema.ts (events, the facts table), feed.ts
@@ -742,11 +684,8 @@ apps/sidebar/
     daythreads.ts, buffers.ts   a day's lines in its thread, done that day, challenges asked;
                           the day's, week's and month's threads (daythreads.cases.json)
     weeks.ts              a day's week and month, the lines under an aim, when the week asks
-    aim.ts, record.ts     a commitment's aim (which entry the words become); what a day held:
-                          focus minutes, Also, what was written, where things moved to
+    aim.ts                a commitment's aim (which entry the words become)
     when.ts               reading what's typed after c and > (60m 15:00 afternoon, fri, oct 20)
-    daytime.ts, dayrows.ts  the day in time, by the phone's rules (docs/day-order-cases.md, held to
-                          daytime.cases.json); its rows from the log as the phone has them
     undo.ts               inverseOf (one inverter per event type) / isUndoable
     ipc.ts                the IPC contract: every channel and what crosses it
     features.ts, usage.ts every feature by a name that keeps its meaning; usage counts, checked
@@ -807,9 +746,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
   read `store.rev`. Always reach the model through `store.model`, never a cached reference: it's
   replaced wholesale on replay.
 - **Speed with a long history.** Every view asks again on every new fact, so what's asked must
-  be cheap: the model keeps its lists (threads, stack, members, no thread) until a fact that can
-  change them, the plans are indexed by entry, and a day's visits are found by halving
-  (`src/shared/indexes.test.ts` holds each to the long way). A log of more than 40 rows renders
+  be cheap: the model keeps its lists (threads, members, no thread) until a fact that can
+  change them, and the plans are indexed by entry (`src/shared/indexes.test.ts` holds each to the long way). A log of more than 40 rows renders
   only what's in and near view. `pnpm test:perf` times every common key on a year of generated
   use and a heavier log, against a frame (16 ms) per key; `tests/perf/check.ts` compares what a
   long log shows with another commit's.

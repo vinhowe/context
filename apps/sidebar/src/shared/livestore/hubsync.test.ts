@@ -41,7 +41,7 @@ let n = 0;
 const create = (device: string, text: string) =>
   events.create({
     id: `F${String(++n)}`,
-    v: 1,
+
     at: new Date().toISOString(),
     actor: "you",
     device,
@@ -102,13 +102,13 @@ describe("LiveStore over the hub", () => {
     ws.send(
       JSON.stringify({
         t: "push",
-        events: [{ id: "P1", type: "create", v: 1, at, actor: "you", device: "phone", data }],
+        events: [{ id: "P1", type: "create", at, actor: "you", device: "phone", data }],
       }),
     );
     ws.send(
       JSON.stringify({
         t: "push",
-        events: [{ id: "P2", type: "levitate", v: 1, at, actor: "you", device: "phone", data: {} }],
+        events: [{ id: "P2", type: "levitate", at, actor: "you", device: "phone", data: {} }],
       }),
     );
     await until(() => texts(a).length === 2);

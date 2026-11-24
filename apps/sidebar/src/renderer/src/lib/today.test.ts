@@ -12,7 +12,7 @@ const at = (d: number, h: number, min = 0) => (clock = new Date(2026, 9, d, h, m
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 1000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const create = (entry: string, thread?: string): Draft[] => [
@@ -23,23 +23,20 @@ const commit = (entry: string, day: string, aim?: string): Draft => ({
   type: "commit",
   data: { entry, day, ...(aim ? { aim } : {}) },
 });
-const focus = (thread: string): Draft => ({ type: "focus", data: { thread } });
 const ids = (sections: { section: string; entries: { id: string }[] }[]) =>
   sections.filter((s) => s.entries.length).map((s) => [s.section, s.entries.map((e) => e.id)]);
 
-/** Yesterday: A planned (aim "a1") and left unsettled, an hour in B. Today, an hour in A. C is
- *  a thread with no time; D, an entry in no thread. */
+/** Yesterday: A planned (aim "a1") and left unsettled, B opened. Today, a1 edited. C is a thread
+ *  only written in; D, an entry in no thread. */
 function history(): Model {
   const m = new Model();
   at(2, 8);
   apply(m, ...create("A"), ...create("B"), ...create("C"), ...create("c1", "C"), ...create("D"));
   apply(m, ...create("a1", "A"), commit("A", FRI, "a1"), ...create("wrote on fri", "A"));
   at(2, 9);
-  apply(m, focus("B"));
-  at(2, 10);
-  apply(m, { type: "unfocus", data: { thread: "B" } });
+  apply(m, { type: "open", data: { entry: "B" } });
   at(3, 9);
-  apply(m, focus("A"));
+  apply(m, { type: "edit", data: { entry: "a1", text: "a1, edited" } });
   return m;
 }
 const when = (day: string): DayAt => ({ day, today: SAT, now: new Date(2026, 9, 3, 10, 0).getTime() });
@@ -49,7 +46,7 @@ describe("the threads view", () => {
     const m = history();
     const top = threadsTop(m, when(SAT), areasIn(m, SAT));
     // A had your attention today; B and C were each come back to one day, and C was written in
-    // last (an hour in B yesterday doesn't hold it).
+    // last (opening B yesterday doesn't hold it, but puts it ahead of C by area).
     expect(ids(top.sections)).toEqual([
       ["recent", ["A", "C", "B"]],
       ["areas", ["A", "B", "C"]],

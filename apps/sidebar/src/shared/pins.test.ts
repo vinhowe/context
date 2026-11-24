@@ -8,7 +8,7 @@ let clock = Date.parse("2026-10-04T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 1000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const TODAY = "2026-10-04";

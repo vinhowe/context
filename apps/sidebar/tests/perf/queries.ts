@@ -5,20 +5,16 @@ import type { Ev, Model } from "../../src/shared/model.ts";
 import { pinsDue } from "../../src/shared/pins.ts";
 import { linesOn } from "../../src/shared/daythreads.ts";
 import { dayOf } from "../../src/shared/plan.ts";
-import { Timeline } from "../../src/shared/timeline.ts";
+import { modelOf } from "../../src/shared/model.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
 import { logOf, threadsTop, type DayAt } from "../../src/renderer/src/lib/today.ts";
 import { stat, time, type Stat } from "./stats.ts";
 
-function replayed(evs: Ev[]): Timeline {
-  const t = new Timeline();
-  t.add(evs);
-  return t;
-}
+const replayed = (evs: Ev[]): Model => modelOf(evs);
 
-/** One more event: at the end (applied), or an hour back (replayed). */
+/** One more event, at the end. */
 function arriving(evs: Ev[], now: number, back: number): Ev {
   const last = evs.at(-1);
   if (!last) throw new Error("empty log");
@@ -27,18 +23,18 @@ function arriving(evs: Ev[], now: number, back: number): Ev {
     ...last,
     id: `ZZ${String(back)}${String(Math.random()).slice(2, 10)}`,
     at,
-    type: "track",
-    data: { on: true },
+    type: "feel",
+    data: { entry: last.id, stance: null },
   };
 }
 
-/** Taking one event into a timeline that has the whole log (a fresh one each time). */
+/** Taking one event into a model that has the whole log (a fresh one each time). */
 function taking(name: string, evs: Ev[], ev: Ev): Stat {
   const samples: number[] = [];
   for (let i = 0; i < 6; i++) {
-    const t = replayed(evs);
+    const m = replayed(evs);
     const start = performance.now();
-    t.add([ev]);
+    m.apply(ev);
     samples.push(performance.now() - start);
   }
   return stat(name, samples.slice(1));
@@ -51,7 +47,6 @@ function loading(evs: Ev[], now: number): Stat[] {
     time("log: structured clone (IPC)", () => structuredClone(evs), 5),
     time("log: replay", () => replayed(evs), 5),
     taking("event: apply at the end", evs, arriving(evs, now, 0)),
-    taking("event: late, replays", evs, arriving(evs, now, 3_600_000)),
   ];
 }
 
@@ -105,7 +100,7 @@ function perRevision(evs: Ev[], m: Model, at: DayAt): Stat {
 }
 
 export function queries(evs: Ev[], now: number): Stat[] {
-  const m = replayed(evs).model;
+  const m = replayed(evs);
   const at: DayAt = { day: dayOf(now), today: dayOf(now), now };
   return [...loading(evs, now), perRevision(evs, m, at), ...todayQueries(m, at), ...threadQueries(m)];
 }

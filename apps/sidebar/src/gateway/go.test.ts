@@ -8,7 +8,7 @@ function model(drafts: Draft[]): Model {
   for (const d of drafts) {
     n++;
     const at = new Date(Date.UTC(2026, 9, 1, 0, 0, n)).toISOString();
-    m.apply({ id: `E${String(n).padStart(25, "0")}`, v: 1, at, actor: "you", device: "test", ...d });
+    m.apply({ id: `E${String(n).padStart(25, "0")}`, at, actor: "you", device: "test", ...d });
   }
   return m;
 }
@@ -69,7 +69,7 @@ describe("going to a thread by name", () => {
       ...thread("WORK", "Work"),
       ...thread("G1", "Groceries", "HOME"),
       ...thread("G2", "Groceries", "WORK"),
-      { type: "focus", data: { thread: "HOME" } },
+      { type: "task", data: { color: 0, from: null, name: "HOME" } },
     ]);
     expect(where(ran(inHome, ["groceries"]))).toBe("G1");
   });

@@ -3,7 +3,6 @@
 // columns by spacing.
 import { AREA_ORDER } from "../shared/features";
 import { dayStart } from "../shared/plan";
-import type { Situation } from "./chances";
 import { KIND_ORDER, type Seen } from "./outcomes";
 import { RARE_PER_DAY, TOO_NEW_DAYS, type FeatureUse, type Summary } from "./summary";
 
@@ -68,16 +67,6 @@ function areas(s: Summary): string[] {
   return ["By area", head, ...rows];
 }
 
-function chances(s: Summary): string[] {
-  return [
-    "When there was a chance",
-    ...s.situations.map(
-      (x) =>
-        `    ${x.label.padEnd(24)} had the chance on ${num(x.chanceDays)} of ${days(s.days.length)}, used on ${days(x.usedDays)}`,
-    ),
-  ];
-}
-
 function rest(s: Summary): string[] {
   return [
     ...(s.gone.length
@@ -95,32 +84,21 @@ export function printUsage(s: Summary, host: string): string[] {
   const left = s.driven.uses
     ? [`Left out: what an agent did over CDP on ${days(s.driven.days)} (${num(s.driven.uses)} uses); --all keeps it.`]
     : [];
-  const parts = [never(s), rarely(s), most(s), areas(s), chances(s), rest(s)].filter((p) => p.length);
+  const parts = [never(s), rarely(s), most(s), areas(s), rest(s)].filter((p) => p.length);
   return [`Sidebar usage on ${host}: ${span}`, ...left, ...parts.flatMap((p) => ["", ...p])];
 }
 
-const SITUATION_WORDS: [Situation, string][] = [
-  ["plan", "a plan"],
-  ["also", "Also"],
-  ["yesterday", "from yesterday"],
-  ["suggested", "suggested"],
-  ["pins-due", "pins due"],
-];
-
-/** What the event log shows happened (every device), and what Today had to act on. */
-export function printEvents(o: { events: number; outcomes: Map<string, Seen>; chances: Map<string, Set<Situation>> }) {
-  const all = [...o.chances.keys()];
-  const span = all.length ? `${date(all[0] ?? "")} to ${date(all.at(-1) ?? "")}` : "nothing yet";
+/** What the event log shows happened (every device), between its first day and its last. */
+export function printEvents(o: { events: number; outcomes: Map<string, Seen>; first?: string; last?: string }) {
+  const span = o.first && o.last ? `${date(o.first)} to ${date(o.last)}` : "nothing yet";
   const seen = KIND_ORDER.flatMap((k) => {
     const t = o.outcomes.get(k);
     return t ? [`    ${k.padEnd(44)} ${num(t.n).padStart(5)} on ${days(t.days.size)}, last ${date(t.last)}`] : [];
   });
   const unseen = KIND_ORDER.filter((k) => !o.outcomes.has(k) && !k.startsWith(" "));
-  const had = SITUATION_WORDS.map(([s, w]) => `${w} ${num([...o.chances.values()].filter((d) => d.has(s)).length)}`);
   return [
     `From the hub's event log (every device): ${span}, ${num(o.events)} events`,
     ...seen,
     ...(unseen.length ? [`  Never there: ${unseen.join(", ")}`] : []),
-    `  Days Today had something to act on, of ${days(all.length)}: ${had.join(", ")}`,
   ];
 }

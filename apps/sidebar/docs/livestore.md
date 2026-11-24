@@ -55,10 +55,9 @@ order is still one order, agreed by all.
   2. The projection moves into tables (entries, filings, ...), written by materializers and read
      with Drizzle (LiveStore's own query builder has no joins). Each `Model` part goes when nothing
      reads it.
-- **Main** stops being the renderer's store. What it writes (a capture, a reminder's answer) it
-  hands to the renderer to commit; what it reads (the current thread, reminders) it keeps from
-  its own hub connection, as now.
-- **The Chrome panel** runs the same renderer, so the same store and hub sync.
+- **Main** holds no log. A capture or a pasted picture it keeps and sends to the hub (a picture
+  from another device comes down the first time it's shown); the renderer writes the entry. The
+  reminders due here the renderer works out, main shows, and a reply comes back to be written.
 - **The phone**: later. It speaks the hub's old protocol meanwhile.
 
 ## Steps
@@ -76,7 +75,12 @@ order is still one order, agreed by all.
    against a hub of photon's log): the page at app://, the store in OPFS, an entry written and at
    the hub, reopened from where it was. Next: the hub on neutron (prod and dev) with checked
    pushes, then photon, the test data dir first, then the real log.
-5. Stage 2, a part at a time.
+5. Ground up (the user, 2026-11-24: no compatibility kept, cruft the thing to avoid): the log
+   translated to vocabulary 2 (docs/vocabulary.md), looks dropped, the Chrome extension gone; the
+   hub on SQLite; main without a log (pictures go up as they're kept and come down as they're
+   shown, reminders worked out here and shown by main, captures written here). **Done.**
+6. Photon: the new hub on neutron seeded from the translated log, then the sidebar.
+7. Stage 2, a part at a time.
 
 ## Found on the way
 
@@ -91,10 +95,10 @@ order is still one order, agreed by all.
   (`StoreInternalsSymbol`); the window's own count only covers what the leader hasn't taken.
 - Online, a fact waits for the hub a moment: the mode line showed the count for that moment, and
   at 340 px it wrapped and moved the outline. It counts only while the hub's out of reach.
-- Main still has its push side (sync.ts, `EventLog.append`), unused now that the renderer
-  writes: it goes once this settles.
-- The record's last step (595, `#` in a row) wasn't steady before this either: a row in or out
-  of the outline's window, run to run.
+- The record's step 595 (`#` in a row) wasn't steady before this either: a row in or out of the
+  outline's window, run to run. The hub coming back (598) was unsteady until hubsync.ts tried the
+  hub each second while it's out of reach (LiveStore's own retry waits up to half a minute) and
+  the harness waited for what's due, the clock where it was; once in a while it still differs.
 - The perf kit's scenes look for a thread at the top of Today, which is glance since 2026-11-18:
   they stopped working then (startup still times).
 

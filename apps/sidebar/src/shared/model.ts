@@ -1,8 +1,7 @@
 // The kernel's projection: what the log of facts (events.ts) adds up to.
 //
-// Everything is an entry. A thread is just an entry that other entries are filed into (or that
-// you've opened as a pursuit, or focused). Its title is the first line of its text; the rest is
-// its body.
+// Everything is an entry. A thread is just an entry that other entries are filed into, or that
+// you've opened as a pursuit. Its name is its own (`title`), else its first line labels it.
 //
 // Readers tolerate the unexpected: unknown event types and events naming unknown entries are
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
@@ -14,14 +13,10 @@ import { FEEL_APPLY, type Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
-import { Habits, HABIT_APPLY } from "./habits";
-import { Works, WORK_APPLY } from "./work";
-import { focus, unfocus, type Visit } from "./visits";
 import { ENTRY_APPLY } from "./entryapply";
 import { Dues, DUE_APPLY } from "./due";
 import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
-import { Looks, LOOK_APPLY } from "./looks";
 import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
@@ -30,14 +25,13 @@ import { Backlinks } from "./refs";
 import { Todos, TODO_APPLY } from "./todos";
 
 export type * from "./events";
-export type { Visit } from "./visits";
 export { bodyOf, titleOf, withBody, withTitle } from "./titles";
 export { stanceOf } from "./feel";
 
 interface Filing {
   thread: Id;
   at: string;
-  /** The day it's about, if it said (words about a habit's day). */
+  /** The day it's about, if it said (words about a day, written the day after). */
   day?: string;
 }
 
@@ -58,14 +52,11 @@ export interface Entry {
   /** A plain entry; a thread you're pursuing; one you're not (no outcome said); one finished. */
   state: "none" | "open" | "resolved";
   outcome?: Outcome;
-  focusedAt?: string;
-  /** Latest thing that happened in or to it (edit, filing into it, focus). */
+  /** Latest thing that happened in or to it (edit, filing into it). */
   activeAt: string;
   deleted?: boolean;
   /** Its stance, wherever it's filed (feel.ts). */
   stance?: Felt;
-  /** A habit, from some day on (habits.ts): a thread, where its words go. */
-  habit?: true;
   /** Crossed off (`cross`): done as an item, wherever it's filed. */
   crossed?: true;
 }
@@ -75,45 +66,16 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 /** How each fact changes the picture. */
 const APPLY: { [K in EventType]: Applier<K> } = {
   ...ENTRY_APPLY,
-  focus: (m, ev) => {
-    focus(m, ev);
-  },
-  unfocus: (m, { at, data }) => {
-    // Going idle is stamped when it's noticed; the visit really ended when you went away.
-    const idle = data.reason === "idle";
-    unfocus(m, { at: idle ? (data.since ?? at) : at, thread: data.thread, how: data.reason ?? "leave" });
-  },
-  // (Focus tracking on or off: read by nothing since 2026-11-23, when the sidebar's time tracking
-  // went. A focus still counts, whoever says it.)
-  track: () => undefined,
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
-  ...HABIT_APPLY,
-  ...WORK_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
   ...FEEL_APPLY,
   ...DUE_APPLY,
   ...RANK_APPLY,
-  // (Something waiting on you in a thread: read by nothing since 2026-11-23, when the tasks' row at
-  // the bottom of the screen that showed it went, with the sidebar's time tracking.)
-  wait: () => undefined,
-  ...LOOK_APPLY,
   ...CHALLENGE_APPLY,
-  // (The cards' record: read by nothing now.)
-  cohere: () => undefined,
-  // (What the school's Canvas said, and what was taken up or muted from it: read by nothing since
-  // 2026-11-10, when the Canvas integration went.)
-  canvas: () => undefined,
-  take: () => undefined,
-  mute: () => undefined,
-  // (Time for an app: read by nothing since 2026-11-05, when only the phone's sheet opens one.)
-  break: () => undefined,
-  unbreak: () => undefined,
   ...REPORT_APPLY,
-  // (The phone's week aims until 2026-11-08: read by nothing now, a week's are in its buffer.)
-  intend: () => undefined,
   ...ORDER_APPLY,
   ...BUFFER_APPLY,
   ...TODO_APPLY,
@@ -121,23 +83,13 @@ const APPLY: { [K in EventType]: Applier<K> } = {
 
 export class Model {
   readonly entries = new Map<Id, Entry>();
-  /** Threads by most recent focus, most recent first. mru[0] is the current thread. */
-  mru: Id[] = [];
-  /** False after an unfocus: the stack is kept, but nothing is current. */
-  inThread = false;
-  /** Every focus as a span of time, oldest first; the last is open while you're in a thread. */
-  readonly visits: Visit[] = [];
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans();
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
   readonly arrangement = new Arrangement();
-  /** Habits: how often each asks from a day on, what stands, which days are closed (habits.ts). */
-  readonly habits = new Habits();
-  /** What's said about working on each day's rows: started, stopped, what's left (work.ts). */
-  readonly works = new Works();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
-  /** Tasks, and which are under way (tasks.ts): the phone's day counts them (counted.ts). */
+  /** Tasks, and which are under way (tasks.ts). */
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
   readonly privacy = new Privacy();
@@ -145,8 +97,6 @@ export class Model {
   readonly dues = new Dues();
   /** Each list's scores, from its sittings' choices (ranking.ts). */
   readonly rankings = new Rankings();
-  /** Time spent on apps, seen (looks.ts). */
-  readonly looks = new Looks();
   /** Each challenge's prediction (challenge.ts). */
   readonly predictions = new Predictions();
   /** How the cards went, and when to be asked (report.ts). */
@@ -165,7 +115,7 @@ export class Model {
   private readonly kept = new Map<string, readonly Entry[]>();
 
   apply(ev: Ev): void {
-    const stale = staleAfter(this, ev);
+    const stale = staleAfter(ev);
     if (stale === "all") this.kept.clear();
     else for (const key of stale) this.kept.delete(key);
     // Unknown types (from a newer client) have no applier and are skipped.
@@ -177,12 +127,6 @@ export class Model {
     let list = this.kept.get(key);
     if (!list) this.kept.set(key, (list = make()));
     return list;
-  }
-
-  /** The visit you're in now, if any. */
-  openVisit(): Visit | undefined {
-    const v = this.visits[this.visits.length - 1];
-    return v && v.end === undefined ? v : undefined;
   }
 
   /** Any entry by id, including deleted ones (undo needs to see them). */
@@ -205,43 +149,24 @@ export class Model {
     return this.keep("live", () => [...this.entries.values()].filter((e) => !e.deleted));
   }
 
-  get current(): Entry | undefined {
-    return this.inThread ? this.get(this.mru[0]) : undefined;
-  }
-
-  /** Threads you've been in, most recent first (the app-switcher stack). */
-  stack(): readonly Entry[] {
-    return this.keep("stack", () =>
-      this.mru.map((id) => this.entries.get(id)).filter((e): e is Entry => e !== undefined && !e.deleted),
+  /** Every thread, by recent activity. Not the day's, week's and month's buffers (buffers.ts):
+   *  they're reached from Today. */
+  threads(): readonly Entry[] {
+    return this.keep("threads", () =>
+      this.live()
+        .filter((e) => isThread(e) && !this.buffers.has(e.id))
+        .sort((a, b) => cmpDesc(a.activeAt, b.activeAt)),
     );
   }
 
-  /** Every thread: the focus stack first, then the rest by recent activity. Not the day's, week's
-   *  and month's buffers (buffers.ts): they're reached from Today. */
-  threads(): readonly Entry[] {
-    return this.keep("threads", () => {
-      const seen = new Set(this.mru);
-      const rest = this.live()
-        .filter((e) => isThread(e) && !seen.has(e.id))
-        .sort((a, b) => cmpDesc(a.activeAt, b.activeAt));
-      return [...this.stack(), ...rest].filter((e) => !this.buffers.has(e.id));
-    });
-  }
-
-  /** A break's own entry (time for an app, the phone's): it stands for time in the plan, so it's
-   *  in no thread's log and not in No thread (a commit can make one: lists aren't kept across it). */
-  private isBreak(id: Id): boolean {
-    return [...this.plans.daysOf(id).values()].some((i) => !!i.app);
-  }
-
-  /** Entries filed into a thread, in the order they were written (not breaks). */
+  /** Entries filed into a thread, in the order they were written. */
   members(thread: Id): readonly Entry[] {
     return this.keep(`members ${thread}`, () => {
       const t = this.entries.get(thread);
       if (!t) return [];
       return [...t.members]
         .map((id) => this.entries.get(id))
-        .filter((e): e is Entry => e !== undefined && !e.deleted && !this.isBreak(e.id))
+        .filter((e): e is Entry => e !== undefined && !e.deleted)
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt) || cmpAsc(a.id, b.id));
     });
   }
@@ -250,26 +175,30 @@ export class Model {
   unfiled(): readonly Entry[] {
     return this.keep("unfiled", () =>
       this.live()
-        .filter((e) => !isThread(e) && !this.hasLiveParent(e) && !this.tasks.isName(e.id) && !this.isBreak(e.id))
+        .filter((e) => !isThread(e) && !this.hasLiveParent(e) && !this.tasks.isName(e.id))
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
     );
   }
 }
 
 /** The kept lists a fact can change (the rest are kept across it): an edit only moves its entry
- *  among the threads; focusing a thread reorders the threads and the stack (focusing what isn't
- *  a thread yet makes it one, which can change any list). */
-function staleAfter(m: Model, ev: Ev): readonly string[] | "all" {
+ *  among the threads. */
+function staleAfter(ev: Ev): readonly string[] | "all" {
   if (LISTLESS.has(ev.type)) return [];
   if (ev.type === "edit") return ["threads"];
-  if (ev.type !== "focus") return "all";
-  const t = m.entries.get(ev.data.thread);
-  return t && isThread(t) ? ["threads", "stack"] : "all";
+  return "all";
 }
 
 export function isThread(e: Entry): boolean {
-  return e.members.size > 0 || e.state !== "none" || e.focusedAt !== undefined || e.habit === true;
+  return e.members.size > 0 || e.state !== "none";
 }
 
 const cmpAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const cmpDesc = (a: string, b: string) => cmpAsc(b, a);
+
+/** The model of `evs`, applied in the order they come (the hub's). */
+export function modelOf(evs: Iterable<Ev>): Model {
+  const m = new Model();
+  for (const e of evs) m.apply(e);
+  return m;
+}

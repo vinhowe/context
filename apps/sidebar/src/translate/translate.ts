@@ -5,8 +5,10 @@
 import type { Ev } from "../shared/events";
 import { checkFact } from "../shared/livestore/facts";
 
-/** A fact of vocabulary 2: the old envelope less `v`. */
-type Fact = Omit<Ev, "v">;
+/** A fact of vocabulary 2. */
+type Fact = Ev;
+/** One about to be checked: any type, any data. */
+type Loose = Omit<Fact, "type" | "data"> & { type: string; data: unknown };
 
 export interface Translation {
   log: Fact[];
@@ -74,8 +76,9 @@ class Translator {
   }
 
   /** A fact out, checked; one that doesn't check is dropped and counted. */
-  private emit(from: string, f: Fact, what: string): void {
-    if (!checkFact({ ...f, v: 1 })) return this.tally(from, "dropped: doesn't check");
+  private emit(from: string, loose: Loose, what: string): void {
+    const f = checkFact(loose);
+    if (!f) return this.tally(from, "dropped: doesn't check");
     this.out.log.push(f);
     this.tally(from, what);
   }
@@ -89,7 +92,7 @@ class Translator {
   }
 
   private reshape(e: Old, data: Record<string, unknown>, base: Omit<Fact, "type" | "data">): void {
-    const f = (type: string, d: Record<string, unknown>) => ({ ...base, type, data: d }) as Fact;
+    const f = (type: string, d: Record<string, unknown>): Loose => ({ ...base, type, data: d });
     switch (e.type) {
       case "restance":
         return this.emit("restance", f("feel", { entry: data.entry, stance: data.stance }), "reshaped");
@@ -116,11 +119,7 @@ class Translator {
     this.filed.add(key);
     this.emit("file", { ...base, type: "file", data: rest }, stance === undefined ? "kept" : "reshaped");
     if (stance !== undefined && fresh)
-      this.emit(
-        "file",
-        { ...base, id: `${base.id}-f`, type: "feel", data: { entry: data.entry, stance } } as Fact,
-        "+ feel",
-      );
+      this.emit("file", { ...base, id: `${base.id}-f`, type: "feel", data: { entry: data.entry, stance } }, "+ feel");
   }
 }
 

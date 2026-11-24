@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEATURES } from "../shared/features";
-import type { Situation } from "./chances";
 import { date, printUsage } from "./print";
 import { report } from "./report";
 import { parseUsage, readFolder } from "./source";
@@ -34,11 +33,6 @@ function file(): string {
   return out.join("\n");
 }
 
-const CHANCES = new Map<string, Set<Situation>>([
-  [day(3), new Set<Situation>(["yesterday"])],
-  [day(4), new Set<Situation>(["plan", "yesterday"])],
-]);
-
 describe("reading usage files", () => {
   it("sorts counts, starts, catalogs and gone features, and skips the rest", () => {
     const u = parseUsage(file());
@@ -56,14 +50,14 @@ describe("reading usage files", () => {
 });
 
 describe("the reckoning", () => {
-  const s = summarize(parseUsage(file()), CHANCES);
+  const s = summarize(parseUsage(file()));
   const use = (f: string) => s.features.find((x) => x.f === f);
 
   it("counts days in use, leaving out what an agent did", () => {
     expect(s.days).toHaveLength(20);
     expect(s.driven).toEqual({ uses: 9, days: 1 });
     expect(use("undo")?.uses).toBe(0);
-    expect(summarize(parseUsage(file()), CHANCES, true).features.find((x) => x.f === "undo")?.uses).toBe(9);
+    expect(summarize(parseUsage(file()), true).features.find((x) => x.f === "undo")?.uses).toBe(9);
   });
 
   it("measures each feature from when it first ran here", () => {
@@ -73,19 +67,13 @@ describe("the reckoning", () => {
     expect(use("click.parent")).toMatchObject({ uses: 2, mouse: 2 });
   });
 
-  it("knows when there was a chance", () => {
-    const carried = s.situations.find((x) => x.label === "dd on a row from yesterday");
-    expect(carried).toEqual({ label: "dd on a row from yesterday", uses: 1, usedDays: 1, chanceDays: 2 });
-    expect(s.situations.find((x) => x.label === "dd on the plan")).toMatchObject({ uses: 0, chanceDays: 1 });
-  });
-
   it("keeps what the table has dropped", () => {
     expect(s.gone).toEqual([{ f: "old.thing", uses: 4, last: day(6) }]);
   });
 });
 
 describe("the report", () => {
-  const text = printUsage(summarize(parseUsage(file()), CHANCES), "photon").join("\n");
+  const text = printUsage(summarize(parseUsage(file())), "photon").join("\n");
 
   it("leads with what's never used, since it existed, and holds back on what's new", () => {
     expect(text).toContain(`Sidebar usage on photon: ${date(day(1))} to ${date(day(20))}, 20 days in use`);
@@ -99,7 +87,6 @@ describe("the report", () => {
     expect(text).toMatch(/Most used\n {4}move\.line +600, last Sep 20/);
     expect(text).toMatch(/ {2}Moving +8 +1 +7 +600 +0%/);
     expect(text).toContain("Left out: what an agent did over CDP on 1 day (9 uses); --all keeps it.");
-    expect(text).toMatch(/dd on a row from yesterday +had the chance on 2 of 20 days, used on 1 day/);
     expect(text).toMatch(/Not in the table any more\n {4}old\.thing +4, last Sep 6/);
   });
 

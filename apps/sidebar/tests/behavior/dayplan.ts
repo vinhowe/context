@@ -1,6 +1,6 @@
 // The day's thread, the week's and the month's (docs/day-threads.md): lines filed in today's thread
 // from another device (a second thread for the day made there at once, and both are the day's), put
-// in order and done; an older build's line, committed, filed into it; time for an app never on it.
+// in order and done; an older build's line, committed, filed into it.
 // Then each thread's own draft in the entry box, F putting threads in another after the fact; :today and #today; the month's and the week's threads in glance, and a
 // row moved between them; a challenge answered; and #thread mid-edit.
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
@@ -10,7 +10,7 @@ const planned = js(`(() => {
   const d = new Date(Date.now() - 4 * 3600e3);
   const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const at = new Date().toISOString();
-  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
+  const f = (id, type, data) => ({ id, type, at, actor: "you", device: "other", data });
   window.__test.emit("store:events", [
     f("dp0", "create", { entry: "dayt", text: "today, from the phone" }),
     f("dp0b", "buffer", { thread: "dayt", span: "day", of: day }),
@@ -38,7 +38,7 @@ const older = js(`(() => {
   const d = new Date(Date.now() - 4 * 3600e3);
   const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const at = new Date().toISOString();
-  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "old", data });
+  const f = (id, type, data) => ({ id, type, at, actor: "you", device: "old", data });
   window.__test.emit("store:events", [
     f("ob1", "create", { entry: "parcel", text: "Pick up the parcel" }),
     f("ob2", "commit", { entry: "parcel", day }),
@@ -47,20 +47,7 @@ const older = js(`(() => {
 
 S("An older build commits a line to today: filed into today's thread", older);
 
-/** Time for an app, as earlier logs said it (an entry committed with an `app`): history now, as
- *  only the phone's unlock sheet opens an app (the user, 2026-11-05). */
-const aBreak = js(`(() => {
-  const d = new Date(Date.now() - 4 * 3600e3);
-  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  const at = new Date().toISOString();
-  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
-  window.__test.emit("store:events", [
-    f("dp8", "create", { entry: "use-1", text: "Instagram" }),
-    f("dp9", "commit", { entry: "use-1", day, limit: 15, app: "instagram" }),
-  ]);
-})()`);
-
-S("Time for an app, as an earlier log said it: not on the day, nor in the log", aBreak);
+S("nothing: time for an app (a break) was here; breaks are gone (docs/vocabulary.md)", js("0"));
 
 const toBox = emit("win:summon", { kind: "composer" });
 const toOutline = emit("win:summon", { kind: "outline" });
@@ -88,7 +75,7 @@ S("q q, to Today", k("q", "q"));
 /** Two more lines on today from another device: Blog post, Read the paper. */
 const twoMore = js(`(() => {
   const at = new Date().toISOString();
-  const f = (id, type, data) => ({ id, type, v: 1, at, actor: "you", device: "other", data });
+  const f = (id, type, data) => ({ id, type, at, actor: "you", device: "other", data });
   window.__test.emit("store:events", [
     f("w10a", "create", { entry: "blogpost", text: "Blog post" }),
     f("w10b", "create", { entry: "paper", text: "Read the paper" }),

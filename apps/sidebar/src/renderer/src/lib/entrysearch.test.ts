@@ -8,7 +8,7 @@ function log(...drafts: Draft[]): Model {
   const m = new Model();
   for (const d of drafts) {
     clock += 60_000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
   }
   return m;
 }

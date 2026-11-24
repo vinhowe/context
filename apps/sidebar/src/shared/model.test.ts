@@ -6,7 +6,7 @@ import { newId } from "./ids";
 let clock = Date.parse("2026-10-02T09:00:00Z");
 function stamp(d: Draft): Ev {
   clock += 1000;
-  return { id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
+  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 }
 function run(...drafts: Draft[]): Model {
   const m = new Model();
@@ -15,32 +15,19 @@ function run(...drafts: Draft[]): Model {
 }
 
 describe("Model", () => {
-  it("a thread is an entry with members, an open state, or a focus", () => {
+  it("a thread is an entry with members or an open state", () => {
     const m = run(
       { type: "create", data: { entry: "T", text: "Job apps" } },
       { type: "create", data: { entry: "e1", text: "uneasy" } },
       { type: "create", data: { entry: "P", text: "Plain" } },
-      { type: "file", data: { entry: "e1", thread: "T", stance: 2 } },
+      { type: "file", data: { entry: "e1", thread: "T" } },
+      { type: "feel", data: { entry: "e1", stance: 2 } },
     );
     expect(isThread(m.get("T")!)).toBe(true);
     expect(isThread(m.get("e1")!)).toBe(false);
     expect(isThread(m.get("P")!)).toBe(false);
     expect(m.members("T").map((e) => e.id)).toEqual(["e1"]);
-    expect(stanceOf(m.get("e1")!)).toBe(2); // (said as it was filed, in earlier logs: the entry's)
-  });
-
-  it("focus maintains an MRU stack with the current thread on top", () => {
-    const m = run(
-      { type: "create", data: { entry: "A", text: "A" } },
-      { type: "create", data: { entry: "B", text: "B" } },
-      { type: "create", data: { entry: "C", text: "C" } },
-      { type: "focus", data: { thread: "A" } },
-      { type: "focus", data: { thread: "B" } },
-      { type: "focus", data: { thread: "C" } },
-      { type: "focus", data: { thread: "A" } },
-    );
-    expect(m.mru).toEqual(["A", "C", "B"]);
-    expect(m.current?.id).toBe("A");
+    expect(stanceOf(m.get("e1")!)).toBe(2);
   });
 
   it("multi-filing puts one entry in several threads; unfile removes one", () => {
@@ -48,8 +35,8 @@ describe("Model", () => {
       { type: "create", data: { entry: "A", text: "Blog" } },
       { type: "create", data: { entry: "B", text: "Apps" } },
       { type: "create", data: { entry: "x", text: "bridge" } },
-      { type: "file", data: { entry: "x", thread: "A", stance: 5 } },
-      { type: "file", data: { entry: "x", thread: "B", stance: 2 } },
+      { type: "file", data: { entry: "x", thread: "A" } },
+      { type: "file", data: { entry: "x", thread: "B" } },
       { type: "unfile", data: { entry: "x", thread: "A" } },
     );
     expect(m.members("A")).toEqual([]);
@@ -57,21 +44,21 @@ describe("Model", () => {
     expect([...m.get("x")!.filings.keys()]).toEqual(["B"]);
   });
 
-  it("a stance is the entry's: the felt one kept, the latest reading counting, whichever thread said it", () => {
+  it("a stance is the entry's: the felt one kept, the latest reading counting, wherever it's filed", () => {
     const m = run(
       { type: "create", data: { entry: "T", text: "T" } },
       { type: "create", data: { entry: "U", text: "U" } },
       { type: "create", data: { entry: "e", text: "e" } },
-      { type: "file", data: { entry: "e", thread: "T", stance: 2 } },
+      { type: "file", data: { entry: "e", thread: "T" } },
+      { type: "feel", data: { entry: "e", stance: 2 } },
       { type: "file", data: { entry: "e", thread: "U" } },
-      { type: "restance", data: { entry: "e", thread: "U", stance: 4 } },
+      { type: "feel", data: { entry: "e", stance: 4 } },
     );
     const e = m.get("e")!;
     expect(e.stance).toEqual({ felt: 2, read: 4 });
     expect(stanceOf(e)).toBe(4);
     m.apply({
       id: "z",
-      v: 1,
       at: "2026-10-10T00:00:00Z",
       actor: "you",
       device: "d",
@@ -111,62 +98,19 @@ describe("Model", () => {
     expect(m.entries.size).toBe(0);
   });
 
-  it("threads(): stack first, then the rest by activity; unfiled() is the raw queue", () => {
+  it("threads(): by activity, the latest first; unfiled() is the raw queue", () => {
     const m = run(
       { type: "create", data: { entry: "A", text: "A" } },
       { type: "create", data: { entry: "B", text: "B" } },
       { type: "create", data: { entry: "C", text: "C" } },
       { type: "open", data: { entry: "B" } },
       { type: "open", data: { entry: "C" } },
-      { type: "focus", data: { thread: "A" } },
+      { type: "open", data: { entry: "A" } },
+      { type: "edit", data: { entry: "B", text: "B, edited" } },
       { type: "create", data: { entry: "raw", text: "loose thought" } },
     );
-    expect(m.threads().map((e) => e.id)).toEqual(["A", "C", "B"]);
+    expect(m.threads().map((e) => e.id)).toEqual(["B", "A", "C"]);
     expect(m.unfiled().map((e) => e.id)).toEqual(["raw"]);
-  });
-});
-
-describe("unfocus", () => {
-  it("leaves the current thread but keeps the stack; the next focus re-enters", () => {
-    const m = run(
-      { type: "create", data: { entry: "A", text: "A" } },
-      { type: "focus", data: { thread: "A" } },
-      { type: "unfocus", data: { thread: "A" } },
-    );
-    expect(m.current).toBeUndefined();
-    expect(m.mru).toEqual(["A"]);
-    m.apply(stamp({ type: "focus", data: { thread: "A" } }));
-    expect(m.current?.id).toBe("A");
-  });
-});
-
-describe("visits", () => {
-  const at = (s: number) => new Date(Date.parse("2026-10-02T09:00:00Z") + s * 1000).toISOString();
-  const ev = (s: number, d: Draft): Ev => ({ id: newId(s), v: 1, at: at(s), actor: "you", device: "test", ...d });
-  function timeline(...steps: [number, Draft][]): Model {
-    const m = new Model();
-    m.apply(ev(0, { type: "create", data: { entry: "A", text: "A" } }));
-    m.apply(ev(0, { type: "create", data: { entry: "B", text: "B" } }));
-    for (const [s, d] of steps) m.apply(ev(s, d));
-    return m;
-  }
-
-  it("each focus is a span, ended by the next thread, leaving, or going away", () => {
-    const m = timeline(
-      [60, { type: "focus", data: { thread: "A" } }],
-      [600, { type: "focus", data: { thread: "A" } }], // already in it: same span
-      [1200, { type: "focus", data: { thread: "B" } }],
-      [1800, { type: "unfocus", data: { thread: "B" } }],
-      [2400, { type: "focus", data: { thread: "A" } }],
-      [9000, { type: "unfocus", data: { thread: "A", reason: "idle", since: at(4200) } }],
-      [9600, { type: "focus", data: { thread: "B" } }],
-    );
-    expect(m.visits).toMatchObject([
-      { thread: "A", start: at(60), end: at(1200), how: "switch", to: "B" },
-      { thread: "B", start: at(1200), end: at(1800), how: "leave" },
-      { thread: "A", start: at(2400), end: at(4200), how: "idle" }, // ended when you went away
-      { thread: "B", start: at(9600) }, // still in it
-    ]);
   });
 });
 
@@ -178,7 +122,6 @@ describe("sub-threads", () => {
       { type: "create", data: { entry: "F", text: "Replicate Fig. 3" } },
       { type: "file", data: { entry: "F", thread: "R" } },
       { type: "open", data: { entry: "F" } },
-      { type: "focus", data: { thread: "F" } },
       { type: "create", data: { entry: "loose", text: "no thread" } },
     );
     expect(m.members("R").map((e) => e.id)).toEqual(["F"]);

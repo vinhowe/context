@@ -7,7 +7,7 @@ let clock = new Date(2026, 9, 9, 9).getTime();
 function apply(m: Model, ...drafts: Draft[]): void {
   for (const d of drafts) {
     clock += 60_000;
-    m.apply({ id: newId(clock), v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
 }
 const create = (entry: string, ...threads: string[]): Draft[] => [
@@ -29,16 +29,16 @@ describe("Unsorted", () => {
 });
 
 describe("stance", () => {
-  it("is the entry's: said from any thread, or none, it's the same everywhere", () => {
+  it("is the entry's: filed in several threads, or none, it's the same everywhere", () => {
     const m = new Model();
     apply(m, ...create("t"), ...create("u"), ...create("both", "t", "u"), ...create("loose"));
-    apply(m, { type: "restance", data: { entry: "both", thread: "t", stance: 4 } });
+    apply(m, { type: "feel", data: { entry: "both", stance: 4 } });
     apply(m, { type: "feel", data: { entry: "loose", stance: 5 } });
     const both = m.get("both");
     const loose = m.get("loose");
     if (!both || !loose) throw new Error("not made");
     expect(stanceOf(both)).toBe(4);
-    apply(m, { type: "restance", data: { entry: "both", thread: "u", stance: 2 } });
+    apply(m, { type: "feel", data: { entry: "both", stance: 2 } });
     expect(stanceOf(both)).toBe(2);
     expect(stanceOf(loose)).toBe(5);
   });

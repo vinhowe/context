@@ -121,6 +121,42 @@ function pusher(url: string, device: string) {
   return { push, close: () => ws?.close() };
 }
 
+/** How soon to try the hub again while it's out of reach. */
+const PROBE_MS = 1000;
+
+/** Whether the hub's in reach, said to LiveStore: out of reach, a connection tried every second,
+ *  and in reach the moment one opens, which wakes LiveStore's pull at once (else it waits on its
+ *  own timer, which grows to half a minute). */
+function reach(url: string, device: string, said: (on: boolean) => void) {
+  let on = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const probe = () => {
+    timer = undefined;
+    if (on || stopped) return;
+    const ws = openSocket(url, Number.MAX_SAFE_INTEGER, device);
+    ws.addEventListener("open", () => {
+      ws.close();
+      set(true);
+    });
+    ws.addEventListener("close", () => {
+      if (!on && !stopped) timer ??= setTimeout(probe, PROBE_MS);
+    });
+  };
+  const set = (v: boolean) => {
+    on = v;
+    said(v);
+    if (!v && !stopped) timer ??= setTimeout(probe, PROBE_MS);
+  };
+  return {
+    set,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 export const makeHubSync =
   (o: HubSyncOptions = {}): SyncBackend.SyncBackendConstructor<Meta> =>
   ({ clientId, payload }) =>
@@ -128,9 +164,15 @@ export const makeHubSync =
       const url = o.url ?? urlIn(payload);
       if (!url) return yield* new UnknownError({ cause: "no hub to sync with (the sync payload's url)" });
       const isConnected = yield* SubscriptionRef.make(false);
-      const connected = (on: boolean) => Effect.runSync(SubscriptionRef.set(isConnected, on));
+      const reached = reach(url, clientId, (on) => Effect.runSync(SubscriptionRef.set(isConnected, on)));
+      const connected = reached.set;
       const pushes = pusher(url, clientId);
-      yield* Effect.addFinalizer(() => Effect.sync(pushes.close));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          pushes.close();
+          reached.stop();
+        }),
+      );
       return SyncBackend.of<Meta>({
         connect: Effect.void,
         pull: puller(url, clientId, connected),

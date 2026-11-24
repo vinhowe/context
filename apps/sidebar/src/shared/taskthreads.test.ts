@@ -10,7 +10,7 @@ function apply(m: Model, ...drafts: Draft[]): string {
   for (const d of drafts) {
     clock += 1000;
     id = newId(clock);
-    m.apply({ id, v: 1, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
+    m.apply({ id, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
   }
   return id;
 }

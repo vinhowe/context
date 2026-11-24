@@ -4,8 +4,7 @@
 // are the ones the phone follows; this test holds the sidebar to them too.
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Entry, Ev, Model } from "$shared/model";
-import { Timeline } from "$shared/timeline";
+import { modelOf, type Entry, type Ev, type Model } from "$shared/model";
 import { areasIn, type Areas } from "./areas";
 import { threadsTop } from "./today";
 
@@ -39,7 +38,7 @@ const ago = (days: number, hours = 0): string => new Date(Date.parse(NOW) - days
 
 let n = 0;
 const fact = (type: string, at: string, data: Record<string, unknown>): Ev =>
-  ({ id: `f${String(++n).padStart(4, "0")}`, type, v: 1, at, actor: "you", device: "cases", data }) as Ev;
+  ({ id: `f${String(++n).padStart(4, "0")}`, type, at, actor: "you", device: "cases", data }) as Ev;
 const create = (entry: string, at: string): Ev => fact("create", at, { entry, text: entry });
 const file = (entry: string, thread: string, at: string): Ev => fact("file", at, { entry, thread });
 /** A thread made `days` ago, with something written in it then. */
@@ -64,16 +63,16 @@ function sectionsOf(m: Model, areas: Areas): Pick<Out, "recent" | "under" | "are
 }
 
 function read(facts: Ev[]): Out {
-  const t = new Timeline();
-  t.add(facts);
-  const areas = areasIn(t.model, TODAY);
+  // (A case's facts as if they reached the hub in time order.)
+  const m = modelOf([...facts].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)));
+  const areas = areasIn(m, TODAY);
   const live = [...areas.threads].sort((a, b) => (a.id < b.id ? -1 : 1));
   const of = (f: (id: string) => readonly string[]): Record<string, string[]> =>
     Object.fromEntries(live.map((e): [string, string[]] => [e.id, [...f(e.id)]]).filter(([, v]) => v.length > 0));
   return {
     activity: Object.fromEntries([...areas.activity].sort()),
     held: Object.fromEntries([...areas.held].sort()),
-    ...sectionsOf(t.model, areas),
+    ...sectionsOf(m, areas),
     areasOf: of((id) => areas.areasOf(id)),
     inside: of((id) => ids(areas.inside(id))),
   };
@@ -98,7 +97,7 @@ function scenarios(): Omit<Case, "out">[] {
       ],
     },
     {
-      name: "Held: a one-off fades the next day; one written in on many days holds through a quiet spell; being in it holds it only that day",
+      name: "Held: a one-off fades the next day; one written in on many days holds through a quiet spell",
       ...at,
       facts: [
         ...thread("Blog", 20),
@@ -108,21 +107,15 @@ function scenarios(): Omit<Case, "out">[] {
         ]),
         ...thread("Printer", 3),
         ...thread("Twitter", 30),
-        ...[10, 6, 1].flatMap((d) => [
-          fact("focus", ago(d), { thread: "Twitter" }),
-          fact("unfocus", ago(d, -1), { thread: "Twitter", reason: "idle", since: ago(d, -1) }),
-        ]),
         ...thread("Fresh", 0.1),
         ...["Old1", "Old2", "Old3"].flatMap((id) => thread(id, 40)),
       ],
     },
     {
-      name: "Attention: a visit (ended, or still going), an edit, a plan made (or a day's thread put in) and its day come, a pin; finished, deleted and put off threads aside",
+      name: "Attention: an edit, a plan made (or a day's thread put in) and its day come, a pin; finished, deleted and put off threads aside",
       ...at,
       facts: [
         ...["P", "Q", "R", "S", "U", "V", "W", "X", "Y"].flatMap((id) => thread(id, 30)),
-        fact("focus", ago(5), { thread: "P" }),
-        fact("unfocus", ago(4), { thread: "P", reason: "idle", since: ago(4, 1) }),
         fact("edit", ago(2), { entry: "Q note", text: "Q, again" }),
         fact("commit", ago(10), { entry: "R", day: "2026-10-07" }),
         // (Put in a day's thread, as a day's line is now: the same.)
@@ -130,7 +123,6 @@ function scenarios(): Omit<Case, "out">[] {
         fact("buffer", ago(9), { thread: "day", span: "day", of: "2026-10-08" }),
         file("Y", "day", ago(9)),
         fact("pin", ago(1), { entry: "S note", thread: "S", until: null }),
-        fact("focus", ago(0, 2), { thread: "U" }),
         fact("resolve", ago(1), { entry: "V", outcome: "done" }),
         fact("schedule", ago(1), { entry: "W", opens: "2026-10-12" }),
         fact("delete", ago(1), { entry: "X" }),

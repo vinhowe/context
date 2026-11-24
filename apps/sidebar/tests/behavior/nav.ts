@@ -9,7 +9,7 @@ const eight = Array.from({ length: 8 }, (_, i) => {
   const ev = (n: number, type: string, data: unknown) => ({
     id: `N${String(i * 2 + n).padStart(2, "0")}`,
     type,
-    v: 1,
+
     at,
     actor: "you",
     device: "other",

@@ -95,7 +95,7 @@ function evening(w: World, day: string, plan: Id[]): void {
     const f = w.filed();
     if (f) w.emit("delete", { entry: f.entry });
   }
-  w.leave("idle");
+  w.leave();
 }
 
 /** The log of `shape`'s days, ending a minute or so before `now` (at Today, in no thread). */

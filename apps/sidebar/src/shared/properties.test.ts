@@ -3,11 +3,11 @@
 // back exactly what was there.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
+import { Model, modelOf, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
 import { planFor, suggestions } from "./plan";
-import { Timeline } from "./timeline";
+import { FactFeed, type ReadRows } from "./livestore/feed";
 import { inverseOf } from "./undo";
 
 // 100 random histories per property by default (milliseconds); FC_RUNS=20000 searches deeper.
@@ -18,9 +18,6 @@ const id = fc.constantFrom(...IDS);
 const stance = fc.constantFrom<Stance>(1, 2, 3, 4, 5);
 const DAYS = ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"] as const;
 const day = fc.constantFrom(...DAYS);
-/** Breaks are facts of their own, with ids of their own. */
-const BREAKS = ["use-1", "use-2"] as const;
-const brk = fc.constantFrom(...BREAKS);
 
 /** Planning: day choices, outcomes, deferrals. */
 const planning: fc.Arbitrary<Draft> = fc.oneof(
@@ -34,10 +31,7 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
         at: fc.constantFrom("09:00", "15:30"),
         aim: id,
         part: fc.constantFrom("morning", "evening"),
-        app: fc.constantFrom("instagram"),
-        into: fc.constantFrom(15, 45),
         with: id,
-        habit: fc.constant(true),
       },
       { requiredKeys: ["entry", "day"] },
     ),
@@ -50,44 +44,8 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
   fc.record({
     type: fc.constant("arrange"),
-    data: fc.record({ day, order: fc.shuffledSubarray([...IDS, ...BREAKS]) }),
+    data: fc.record({ day, order: fc.shuffledSubarray([...IDS]) }),
   }),
-  fc.record({
-    type: fc.constant("break"),
-    data: fc.record(
-      {
-        id: brk,
-        day,
-        app: fc.constantFrom("Instagram", "YouTube"),
-        minutes: fc.constantFrom(15, 30),
-        at: fc.constantFrom("09:00", "15:30"),
-        into: fc.constantFrom(15, 45),
-        why: fc.constantFrom("bored"),
-        ended: fc.constantFrom("09:10"),
-      },
-      { requiredKeys: ["id", "day", "app", "minutes"] },
-    ),
-  }),
-  fc.record({ type: fc.constant("unbreak"), data: fc.record({ id: brk }) }),
-  fc.record({
-    type: fc.constant("habit"),
-    data: fc.record({ entry: id, from: day, per: fc.constantFrom("day", "week", null) }),
-  }),
-  fc.record({
-    type: fc.constant("stand"),
-    data: fc.record({ entry: id, from: day, until: fc.option(day, { nil: null }) }),
-  }),
-  fc.record({ type: fc.constant("withdraw"), data: fc.record({ entry: id, from: day }) }),
-  fc.record({
-    type: fc.constant("estimate"),
-    data: fc.record({
-      entry: id,
-      day,
-      left: fc.option(fc.constantFrom(30, 90), { nil: null }),
-      at: fc.constant("11:00"),
-    }),
-  }),
-  fc.record({ type: fc.constant("close"), data: fc.record({ day, on: fc.boolean() }, { requiredKeys: ["day"] }) }),
   fc.record({
     type: fc.constant("divide"),
     data: fc.record({
@@ -110,16 +68,10 @@ const change: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constant("edit"), data: fc.record({ entry: id, text: fc.string({ maxLength: 6 }) }) }),
   fc.record({
     type: fc.constant("file"),
-    data: fc.record(
-      { entry: id, thread: id, stance: fc.option(stance, { nil: undefined }), day },
-      { requiredKeys: ["entry", "thread"] },
-    ),
+    data: fc.record({ entry: id, thread: id, day }, { requiredKeys: ["entry", "thread"] }),
   }),
   fc.record({ type: fc.constant("unfile"), data: fc.record({ entry: id, thread: id }) }),
-  fc.record({
-    type: fc.constant("restance"),
-    data: fc.record({ entry: id, thread: id, stance: fc.option(stance, { nil: null }) }),
-  }),
+  fc.record({ type: fc.constant("feel"), data: fc.record({ entry: id, stance: fc.option(stance, { nil: null }) }) }),
   fc.record({ type: fc.constant("open"), data: fc.record({ entry: id }) }),
   fc.record({
     type: fc.constant("resolve"),
@@ -130,12 +82,20 @@ const change: fc.Arbitrary<Draft> = fc.oneof(
   planning,
 );
 
-/** Navigation too: focus, leaving, tracking. */
+/** Moving between tasks too: a task begun (in a thread, or named by one), or leaving tasks. */
 const anything: fc.Arbitrary<Draft> = fc.oneof(
   { weight: 4, arbitrary: change },
-  { weight: 1, arbitrary: fc.record({ type: fc.constant("focus" as const), data: fc.record({ thread: id }) }) },
-  { weight: 1, arbitrary: fc.record({ type: fc.constant("unfocus" as const), data: fc.record({ thread: id }) }) },
-  { weight: 1, arbitrary: fc.record({ type: fc.constant("track" as const), data: fc.record({ on: fc.boolean() }) }) },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      type: fc.constant("task" as const),
+      data: fc.record(
+        { color: fc.constantFrom(0, 1), from: fc.option(id, { nil: null }), name: id },
+        { requiredKeys: ["color", "from"] },
+      ),
+    }),
+  },
+  { weight: 1, arbitrary: fc.record({ type: fc.constant("back" as const), data: fc.constant({}) }) },
 );
 
 const T0 = Date.parse("2026-10-03T09:00:00Z");
@@ -144,7 +104,6 @@ const creates: Draft[] = IDS.map((entry) => ({ type: "create", data: { entry, te
 function stamp(drafts: Draft[], device: string, seconds: number[]): Ev[] {
   return drafts.map((d, i) => ({
     id: `${device}${String(i).padStart(4, "0")}`,
-    v: 1,
     at: new Date(T0 + (seconds[i] ?? 0) * 1000).toISOString(),
     actor: "you",
     device,
@@ -152,7 +111,7 @@ function stamp(drafts: Draft[], device: string, seconds: number[]): Ev[] {
   }));
 }
 
-/** Everything a person could see, navigation included. */
+/** Everything a person could see, the tasks included. */
 function picture(m: Model) {
   return JSON.stringify({
     entries: [...m.entries.values()].map((e) => ({
@@ -160,9 +119,8 @@ function picture(m: Model) {
       filings: [...e.filings.values()],
       members: [...e.members].sort(),
     })),
-    mru: m.mru,
-    current: m.current?.id,
-    visits: m.visits,
+    tasks: m.tasks.list(),
+    current: m.tasks.currents.map((t) => t.id),
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),
     arranged: arranged(m),
@@ -181,35 +139,18 @@ function content(m: Model) {
     [...items.values()]
       .filter((i) => visible(i.entry))
       .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, part, app, habit, outcome }) => ({
-        entry,
-        choice,
-        limit,
-        at,
-        aim,
-        part,
-        app,
-        habit,
-        outcome,
-      })),
+      .map(({ entry, choice, limit, at, aim, part, outcome }) => ({ entry, choice, limit, at, aim, part, outcome })),
   ]);
   const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
   const pins = pinsAll(m)
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
-  const work = m.works.all().filter(([k]) => visible(k.split(" ")[1] ?? ""));
-  return { entries: entries(m), days, waiting, pins, arranged: arranged(m), work };
+  return { entries: entries(m), days, waiting, pins, arranged: arranged(m) };
 }
 
-/** Each day's order and where its parts start; each habit's rhythm and standing, and what's closed. */
+/** Each day's order and where its parts start. */
 function arranged(m: Model) {
-  return DAYS.map((d) => [
-    d,
-    m.arrangement.orderOf(d),
-    m.arrangement.divisionOn(d),
-    IDS.map((i) => [m.habits.perOn(i, d), m.habits.standingOn(i, d)]),
-    m.habits.isClosed(d),
-  ]);
+  return DAYS.map((d) => [d, m.arrangement.orderOf(d), m.arrangement.divisionOn(d)]);
 }
 
 function entries(m: Model) {
@@ -228,64 +169,75 @@ function entries(m: Model) {
     }));
 }
 
-/** One device's events: times that only move forward, often tied (a batch shares a time). */
-const deviceStream = (device: string) =>
-  fc.array(anything, { maxLength: 12 }).chain((drafts) =>
-    fc.array(fc.integer({ min: 0, max: 3 }), { minLength: drafts.length, maxLength: drafts.length }).map((steps) => {
-      let t = 1;
-      return stamp(
-        drafts,
-        device,
-        steps.map((s) => (t += s)),
-      );
-    }),
-  );
-
-/** A random arrival: device streams interleaved (each kept in its own order), cut into batches,
- *  with some events delivered twice. */
-function arrivals(streams: Ev[][], picks: number[], cuts: number[], repeats: number[]): Ev[][] {
-  const queues = streams.map((s) => [...s]);
-  const order: Ev[] = [];
-  for (const p of picks) {
-    const live = queues.filter((q) => q.length);
-    const next = live[p % Math.max(1, live.length)]?.shift();
-    if (next) order.push(next);
-  }
-  for (const q of queues) order.push(...q);
-  for (const r of repeats) {
-    const dup = order[r % Math.max(1, order.length)];
-    if (dup) order.push(dup);
-  }
-  const batches: Ev[][] = [];
-  let from = 0;
-  for (const c of [...cuts.map((c) => c % (order.length + 1)), order.length].sort((x, y) => x - y)) {
-    batches.push(order.slice(from, c));
-    from = Math.max(from, c);
-  }
-  return batches;
+/** A stand-in for the store's `facts` table (feed.ts): rows by rowid, a rebase taking this device's
+ *  unconfirmed rows out and putting them back after what came between. */
+function factsTable() {
+  const rows: { r: number; e: Ev }[] = [];
+  const read: ReadRows = (sql, bind) => {
+    const r = bind.r ?? 0;
+    const pick = sql.includes("rowid = $r") ? rows.filter((x) => x.r === r) : rows.filter((x) => x.r > r);
+    return pick.map((x) => ({
+      r: x.r,
+      id: x.e.id,
+      type: x.e.type,
+      at: x.e.at,
+      actor: x.e.actor,
+      device: x.e.device,
+      data: JSON.stringify(x.e.data),
+    }));
+  };
+  const next = () => (rows.at(-1)?.r ?? 0) + 1;
+  return {
+    read,
+    order: () => rows.map((x) => x.e),
+    add: (e: Ev) => rows.push({ r: next(), e }),
+    /** `theirs` came between: the last `mine` rows go after it. */
+    rebase: (mine: number, theirs: Ev[]) => {
+      const moved = rows.splice(Math.max(0, rows.length - mine));
+      for (const e of [...theirs, ...moved.map((x) => x.e)]) rows.push({ r: next(), e });
+    },
+  };
 }
 
-describe("sync convergence", () => {
-  it("any arrival order (interleaved, batched, repeated) gives the same picture", () => {
+describe("the store's facts, read as they come", () => {
+  it("rebases at any moment give the picture of the final order", () => {
+    const step = fc.record({
+      mine: fc.array(anything, { maxLength: 3 }),
+      theirs: fc.array(anything, { maxLength: 3 }),
+      rebase: fc.boolean(),
+      read: fc.boolean(),
+    });
     fc.assert(
-      fc.property(
-        fc.record({
-          laptop: deviceStream("laptop"),
-          phone: deviceStream("phone"),
-          picks: fc.array(fc.nat(), { maxLength: 30 }),
-          cuts: fc.array(fc.nat(), { maxLength: 4 }),
-          repeats: fc.array(fc.nat(), { maxLength: 3 }),
-        }),
-        ({ laptop, phone, picks, cuts, repeats }) => {
-          const base = stamp(creates, "seed", [0, 0, 0, 0]);
-          const once = new Timeline();
-          once.add([...base, ...laptop, ...phone]);
-          const trickled = new Timeline();
-          trickled.add(base);
-          for (const batch of arrivals([laptop, phone], picks, cuts, repeats)) trickled.add(batch);
-          expect(picture(trickled.model)).toBe(picture(once.model));
-        },
-      ),
+      fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
+        const table = factsTable();
+        const feed = new FactFeed(table.read);
+        for (const e of stamp(creates, "seed", [0, 0, 0, 0])) table.add(e);
+        let n = 0;
+        for (const s of steps) {
+          // (Each fact its own id: one id twice is a fact the hub already has, never a second.)
+          const own = (evs: Ev[]) => evs.map((e) => ({ ...e, id: `${e.device}-${e.at}` }));
+          const mine = own(
+            stamp(
+              s.mine,
+              "laptop",
+              s.mine.map(() => ++n),
+            ),
+          );
+          for (const e of mine) table.add(e);
+          const theirs = own(
+            stamp(
+              s.theirs,
+              "phone",
+              s.theirs.map(() => ++n),
+            ),
+          );
+          if (s.rebase) table.rebase(mine.length, theirs);
+          else for (const e of theirs) table.add(e);
+          if (s.read) feed.catchUp();
+        }
+        feed.catchUp();
+        expect(picture(feed.model)).toBe(picture(modelOf(table.order())));
+      }),
     );
   });
 });
@@ -356,7 +308,8 @@ describe("undo", () => {
       .tuple(fc.uniqueArray(id, { maxLength: 2 }), fc.option(stance, { nil: undefined }), fc.boolean())
       .map(([dests, s, pinned]): Draft[] => [
         { type: "create", data: { entry: "n", text: "new" } },
-        ...dests.map((thread): Draft => ({ type: "file", data: { entry: "n", thread, ...(s ? { stance: s } : {}) } })),
+        ...dests.map((thread): Draft => ({ type: "file", data: { entry: "n", thread } })),
+        ...(s ? [{ type: "feel", data: { entry: "n", stance: s } } as Draft] : []),
         ...(pinned && dests[0]
           ? [{ type: "pin", data: { entry: "n", thread: dests[0], until: "2026-10-11" } } as Draft]
           : []),
@@ -371,7 +324,6 @@ describe("undo", () => {
         { type: "create", data: { entry: "t", text: "Thread" } },
         ...(parent ? [{ type: "file", data: { entry: "t", thread: parent } } as Draft] : []),
         { type: "open", data: { entry: "t" } },
-        { type: "focus", data: { thread: "t" } },
       ]);
     // `x` on something not planned: on the plan and done, in one step.
     // (X: with what happened written into it first.)

@@ -9,20 +9,18 @@ function modelOf(...drafts: Draft[]): Model {
   drafts.forEach((d, i) =>
     m.apply({
       id: `E${String(i).padStart(3, "0")}`,
-      v: 1,
+
       at: `2026-10-01T09:${String(i).padStart(2, "0")}:00.000Z`,
       actor: "you",
       device: "test",
       ...d,
-    } as never),
+    }),
   );
   return m;
 }
 const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
-const file = (entry: string, thread: string, stance?: 1 | 2 | 3 | 4 | 5): Draft => ({
-  type: "file",
-  data: { entry, thread, ...(stance ? { stance } : {}) },
-});
+const file = (entry: string, thread: string): Draft => ({ type: "file", data: { entry, thread } });
+const feel = (entry: string, stance: 1 | 2 | 3 | 4 | 5): Draft => ({ type: "feel", data: { entry, stance } });
 const pin = (entry: string, thread: string | null): Draft => ({ type: "pin", data: { entry, thread, until: null } });
 
 // Research holds a and Sub (a thread holding b, and Research again: a loop); c is filed in both
@@ -38,10 +36,13 @@ const m = modelOf(
   create("e"),
   file("Sub", "Research"),
   file("Research", "Sub"),
-  file("a", "Research", 4),
+  file("a", "Research"),
+  feel("a", 4),
   file("b", "Sub"),
-  file("c", "Research", 5),
-  file("c", "Sub", 2),
+  file("c", "Research"),
+  feel("c", 5),
+  file("c", "Sub"),
+  feel("c", 2),
   file("e", "Other"),
   pin("e", null),
   pin("b", "Sub"),
@@ -105,7 +106,7 @@ describe("where a filter looks", () => {
     });
     gone.apply({
       id: "E999",
-      v: 1,
+
       at: "2026-10-01T10:00:00.000Z",
       actor: "you",
       device: "test",

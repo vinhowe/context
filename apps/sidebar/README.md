@@ -10,19 +10,15 @@ the hub: docs/livestore.md); main keeps a copy of the hub's, `events.jsonl`, in
 `~/Library/Application Support/note-sidebar/` (`SIDEBAR_DATA` moves it). Everything else is a
 projection of the log (`src/shared/model.ts`), which main and the renderer each replay.
 
-- **Events** are present tense: `create edit file unfile restance open resolve focus unfocus
-  delete restore track`, for day plans `commit decline uncommit mark schedule`, and for pins
-  `pin unpin`.
-  - Each carries `{id, type, v, at, actor, device, data}`.
+- **Events** are present tense, the vocabulary in docs/vocabulary.md.
+  - Each carries `{id, type, at, actor, device, data}`, its data checked against its type's
+    schema.
   - Readers skip anything they don't recognize.
-- **Threads.** A thread is an entry that has entries filed into it, or that was opened or
-  focused.
-  - Its first line is the title and the rest is its notes.
-  - The focus stack (most recently used first) comes from `focus` events.
+- **Threads.** A thread is an entry that has entries filed into it, or that was opened.
+  - Its name is its own (`title`), else its first line labels it; its text is its notes.
 - **Images** are stored under `assets/<sha256>.<ext>` and served as `asset://<sha>.<ext>`.
-- **Focus is the person's**, not the device's: a focus from any device moves you. The sidebar
-  tracks no time and records no focus of its own (DESIGN.md, Time tracking: gone); going somewhere
-  only changes the view.
+- **Going somewhere only changes the view**: no fact says where you are, and the sidebar tracks no
+  time (DESIGN.md, Time tracking: gone). It starts at Today.
 - **Today** is the top view, collapsed glance: the month's thread, the week's, the day's own
   ("Saturday, November 21, 2026", docs/day-threads.md) and the next two days', each a section that
   folds as vim's folds do, its heading counting its lines in a small box; the week and the day are open when you arrive. Keys on a line act in its
@@ -204,9 +200,6 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 There's one relation, "in", and it's loose: a thread in another shows up there as a fold you can
 open, and nothing else changes. No tree, no hiding, no silent re-filing: an entry goes exactly
 where you file it, and a thread can be in any number of others.
-
-After 30+ minutes idle, asleep or locked, you're no longer in a thread (an `unfocus` stamped with
-when you left).
 
 ## Dev loop
 

@@ -4,15 +4,13 @@
 // history): :dev and :prod start the sidebar again on the other, and nothing moves between them.
 // A test's data dir (SIDEBAR_DATA) is a place of its own, synced only with SIDEBAR_HUB.
 import { spawn } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { app, powerMonitor } from "electron";
+import { hostname } from "node:os";
+import { app } from "electron";
 import type { Server, StoreOptions } from "$shared/ipc";
-import { report } from "./diag.js";
 import { writeAtomic } from "./files.js";
 import { markRestart } from "./restart.js";
-import type { EventLog } from "./store.js";
-import { SyncClient } from "./sync.js";
 
 const HUBS: Record<Server, string> = { prod: "ws://neutron:9330/sync", dev: "ws://neutron:9331/sync" };
 
@@ -47,6 +45,9 @@ export function placeOf(server: Server, dirs: { userData: string; logs: string }
   return { server, data: dev, usage: join(dev, "usage"), hub: HUBS.dev };
 }
 
+/** This device's name: the store's client, and what its facts say they came from. */
+export const deviceName = (): string => hostname().replace(/\.local$/, "");
+
 /** Where the renderer's store keeps the log, and the hub it syncs with (docs/livestore.md). */
 export function storeOptions(device: string, place: Place): StoreOptions {
   return { device, store: place.server ?? "test", hub: place.hub || null, server: place.server, storage: "opfs" };
@@ -72,41 +73,4 @@ function restart(): void {
   }
   app.relaunch();
   app.exit(0);
-}
-
-/** The hub's log isn't the one this Mac's copy came from: it was started again. The dev hub is
- *  reset on purpose, so the dev copy goes and the sidebar starts again with the new one; prod's
- *  copy is never thrown away (sync stops, and says why). */
-function hubStartedAgain(place: Place): void {
-  if (place.server !== "dev") {
-    report({ source: "main", level: "error", message: "sync: the hub's log isn't the one this Mac knew; stopped" });
-    return;
-  }
-  for (const f of ["events.jsonl", "sync.json"]) rmSync(join(place.data, f), { force: true });
-  restart();
-}
-
-/** Sync main's copy of the log with the place's hub, if it has one. (Main reads it, for the
- *  reminders and where a capture goes; the renderer's store writes: docs/livestore.md.) */
-export function startSync(log: EventLog, place: Place): SyncClient | null {
-  if (!place.hub) return null;
-  const sync = new SyncClient({
-    url: place.hub,
-    log,
-    server: place.server ?? undefined,
-    onProblem: (message) => {
-      report({ source: "main", level: "warn", message: `sync: ${message}` });
-    },
-    onStartedAgain: () => {
-      hubStartedAgain(place);
-    },
-  });
-  sync.start();
-  powerMonitor.on("resume", () => {
-    sync.kick();
-  });
-  powerMonitor.on("unlock-screen", () => {
-    sync.kick();
-  });
-  return sync;
 }

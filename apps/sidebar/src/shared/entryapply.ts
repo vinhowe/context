@@ -1,9 +1,7 @@
 // How the facts about entries themselves change the picture (model.ts applies every fact): made,
 // edited, named, filed and unfiled, opened and resolved, crossed off, deleted and restored.
 import type { Envelope } from "./events";
-import { feel } from "./feel";
 import type { Model } from "./model";
-import { unfocus } from "./visits";
 
 type EntryFact = "create" | "edit" | "title" | "file" | "unfile" | "open" | "resolve" | "cross" | "delete" | "restore";
 
@@ -43,11 +41,7 @@ export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => voi
     const e = m.entries.get(data.entry);
     const t = m.entries.get(data.thread);
     if (!e || !t || e.id === t.id) return;
-    if (!e.filings.has(t.id)) {
-      e.filings.set(t.id, { thread: t.id, at, ...(data.day ? { day: data.day } : {}) });
-      // (Earlier logs said a stance as an entry was filed: it's the entry's, feel.ts.)
-      if (data.stance) feel(e, data.stance);
-    }
+    if (!e.filings.has(t.id)) e.filings.set(t.id, { thread: t.id, at, ...(data.day ? { day: data.day } : {}) });
     t.members.add(e.id);
     t.activeAt = at;
   },
@@ -77,12 +71,9 @@ export const ENTRY_APPLY: { [K in EntryFact]: (m: Model, ev: Envelope<K>) => voi
     if (data.on) e.crossed = true;
     else delete e.crossed;
   },
-  delete: (m, { at, data }) => {
+  delete: (m, { data }) => {
     const e = m.entries.get(data.entry);
-    if (!e) return;
-    e.deleted = true;
-    if (m.mru[0] === e.id) unfocus(m, { at, thread: e.id, how: "leave" });
-    m.mru = m.mru.filter((id) => id !== e.id);
+    if (e) e.deleted = true;
   },
   restore: (m, { data }) => {
     const e = m.entries.get(data.entry);

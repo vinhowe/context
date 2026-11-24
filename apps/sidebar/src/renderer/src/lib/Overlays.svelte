@@ -1,6 +1,6 @@
 <script lang="ts">
-  // What opens over the log: the finder and the ⌥Tab switcher, or help. The sidebar (App.svelte)
-  // and a pane of Context's side panel both lay it over their log.
+  // What opens over the log: the finder and the ⌥Tab switcher, or help (App.svelte lays it over the
+  // log).
   import { cancelFinder, cyclePicker, pickerFor } from "./pickers";
   import { store } from "./store.svelte";
   import { track } from "./track";

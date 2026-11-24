@@ -1,16 +1,14 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
-import { join } from "node:path";
 import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
 import type { Commands, Requests, Server, StoreOptions } from "$shared/ipc";
-import { MAX_ASSET, storeAsset } from "./assets.js";
-import { captureInto } from "./capture.js";
+import { MAX_ASSET, type Assets } from "./assets.js";
+import { capture } from "./capture.js";
 import { report } from "./diag.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { restartOn } from "./server.js";
-import type { EventLog } from "./store.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -112,20 +110,20 @@ function registerWindowIpc(sidebar: SidebarWindow): void {
   );
 }
 
-export function registerIpc(log: EventLog, store: StoreOptions, sidebar: SidebarWindow, usage: UsageLog): void {
+export function registerIpc(assets: Assets, store: StoreOptions, sidebar: SidebarWindow, usage: UsageLog): void {
   answer("store:options", () => {
     startReached("log");
     return store;
   });
-  answer("capture:region", async ({ thread, caption }) => {
-    const res = await captureInto(log, thread, (drafts) => sidebar.push("store:commit", drafts));
+  answer("capture:region", async (caption) => {
+    const res = await capture(assets);
     // The capture UI takes the keyboard away; come back to caption it.
-    if (res.entry && caption) sidebar.summon({ kind: "caption", entry: res.entry });
+    if ("attachment" in res && caption) sidebar.summon({ kind: "outline" });
     return res;
   });
   answer("asset:store", (bytes, ext) => {
     if (!/^[a-z0-9]{1,8}$/.test(ext) || !(bytes instanceof Uint8Array) || bytes.length > MAX_ASSET) return null;
-    return assetName(storeAsset(log.assetsDir, Buffer.from(bytes), ext));
+    return assetName(assets.store(Buffer.from(bytes), ext));
   });
   registerWindowIpc(sidebar);
   registerCaptureIpc();
@@ -136,7 +134,7 @@ export function registerIpc(log: EventLog, store: StoreOptions, sidebar: Sidebar
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
   });
   obey("open:asset", (name) => {
-    if (ASSET_NAME.test(name)) void shell.openPath(join(log.assetsDir, name));
+    if (ASSET_NAME.test(name)) void shell.openPath(assets.path(name));
   });
   obey("clipboard:write", (text) => {
     clipboard.writeText(text);

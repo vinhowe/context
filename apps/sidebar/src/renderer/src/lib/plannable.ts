@@ -2,7 +2,7 @@
 // something new: in this order, what's due soon (docs/due.md), what was put off until today, what's been on the plan in the last two weeks (the latest
 // day first), what's unsorted (in no thread, from the last week), then the threads, most recently
 // in first. Not what's finished, a break, nameless, or out of sight (private).
-import { isBreak, addDays, suggestions } from "$shared/plan";
+import { addDays, suggestions } from "$shared/plan";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { dueSoon } from "./duesoon";
 import { store } from "./store.svelte";
@@ -15,8 +15,7 @@ const BACK_DAYS = 14;
 function plannedLately(m: Model, day: string): Id[] {
   const out: Id[] = [];
   for (let back = 1; back <= BACK_DAYS; back++)
-    for (const [id, item] of m.plans.days.get(addDays(day, -back)) ?? [])
-      if (item.choice === "in" && !item.habit && !item.app) out.push(id);
+    for (const [id, item] of m.plans.days.get(addDays(day, -back)) ?? []) if (item.choice === "in") out.push(id);
   return out;
 }
 
@@ -37,7 +36,7 @@ function inOrder(m: Model, day: string): Entry[] {
 
 /** An entry, not finished, a break, private or nameless. */
 const nameable = (m: Model, e: Entry): boolean =>
-  !e.deleted && e.state !== "resolved" && !view.hidden.has(e.id) && !isBreak(m, e.id) && !!titleOf(e).trim();
+  !e.deleted && e.state !== "resolved" && !view.hidden.has(e.id) && !!titleOf(e).trim();
 
 /** What a line written onto `day` can be, by its name, each once. */
 export function plannable(day: string): Entry[] {
