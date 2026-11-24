@@ -34,7 +34,9 @@ S(":window at glance: glance in one", k("q"), cmd("window"));
 /** ⌥-click on the middle of the view's name ("Glance"), as the mouse would. */
 const altClickViewName = js(`(() => {
   const h = document.querySelector('header h1[title="A view, not a thread"]');
-  const t = [...h.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
+  const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  let t = w.nextNode();
+  while (t && !t.nodeValue.trim()) t = w.nextNode();
   const range = document.createRange();
   range.selectNodeContents(t);
   const r = range.getBoundingClientRect();
@@ -43,3 +45,16 @@ const altClickViewName = js(`(() => {
 S("⌥-click on Glance: a note on its words", altClickViewName);
 S("↵ unchanged: kept, in sans now", k("Enter"));
 S("⌥-click again, new words, ↵: said, shown at once", altClickViewName, t("Overview"), k("Enter"));
+/** ⌥-click on the empty entry box, where its placeholder is. */
+const altClickBox = js(`(() => {
+  const r = document.querySelector("footer .cm-content").getBoundingClientRect();
+  const at = document.elementFromPoint(r.left + 20, r.top + r.height / 2);
+  at.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true, clientX: r.left + 20, clientY: r.top + r.height / 2 }));
+})()`);
+S(
+  "the entry box: its draft deleted (dd), and left",
+  js(`document.querySelector("footer .cm-content").focus()`),
+  k("d", "d", "Escape"),
+);
+S("⌥-click on the empty entry box: a note on its placeholder", altClickBox);
+S("↵: kept", k("Enter"));

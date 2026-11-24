@@ -166,8 +166,11 @@ body {
 /* Entry prose: markdown, tightened for a narrow column. */
 /* What's written is in Source Serif, the interface around it in Inter; the serif's small letters
    made as tall as Inter's (its x-height, 0.546), so the two read as one size. */
-/* A line of the interface's copy the user has kept or changed (copyreview.ts): sans. */
-[data-copy="said"] {
+/* A line of the interface's copy the user has kept or changed (copyreview.ts): sans. "said" on the
+   page, "kept" in the code once it's been put there. */
+[data-copy],
+[data-copy]::placeholder,
+.cm-editor .cm-placeholder[data-copy] {
   font-family: var(--font-plain);
 }
 @utility font-body {

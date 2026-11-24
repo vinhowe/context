@@ -148,7 +148,7 @@
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
     <ArrowRight class="size-3 text-muted-foreground/70" />
     {#if compose.into}
-      <span class="max-w-36 truncate rounded-sm bg-secondary px-1 text-primary">{compose.into}</span>
+      <span class="max-w-36 truncate rounded-sm bg-secondary px-1 font-plain text-primary">{compose.into}</span>
     {/if}
     {#each compose.chips as d, i (d.id)}
       {#if d.extra}

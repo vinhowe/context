@@ -101,7 +101,7 @@
     {:else if view.over === "log"}
       <ViewName name="Log" detail={dayTitle(view.date, view.today)} plain />
     {:else if view.atGlance}
-      <ViewName name="Glance" />
+      <ViewName name="Glance" kept />
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
