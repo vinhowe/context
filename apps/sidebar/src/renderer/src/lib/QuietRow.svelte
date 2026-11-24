@@ -29,17 +29,13 @@
 <!-- (data-entry: so the behavior record sees it selected, like any row.) -->
 <div
   data-entry="quiet"
-  class="relative rounded-sm px-1.5 py-0.5 text-muted-foreground {selected
+  data-selected={selected || undefined}
+  class="relative rounded-sm py-0.5 pr-1.5 pl-0.5 text-muted-foreground {selected
     ? focused
       ? 'bg-muted'
       : 'bg-muted/50'
     : ''}"
 >
-  {#if selected}
-    <div
-      class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
-    ></div>
-  {/if}
   <button
     class="flex w-full items-center gap-1 text-left hover:text-foreground"
     title={words
@@ -51,7 +47,7 @@
       ontoggle();
     }}
   >
-    <Bullet folded={!expanded} />
+    <Bullet folded={!expanded} mark={selected ? (focused ? "focused" : "selected") : undefined} />
     {count}
     {words ?? (count === 1 ? "quiet thread" : "quiet threads")}
   </button>

@@ -212,7 +212,7 @@
     />
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}
-      <div class="flex px-1.5 pb-0.5 text-muted-foreground/60">
+      <div class="flex pr-1.5 pb-0.5 pl-0.5 text-muted-foreground/60">
         <div class="flex items-center gap-1" style:padding-left="{(depthOf(row) + 1) * INDENT}px">
           {#if row.section === "areas"}<span class="mr-1.5 italic">No threads in it</span><Keys keys="↵" />go in
           {:else}<span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write{/if}

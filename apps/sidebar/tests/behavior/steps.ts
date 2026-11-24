@@ -176,7 +176,7 @@ S(
   // (Up past threads' rows: it's an entry that's edited.)
   Array.from({ length: 10 }, () => ({
     keysIf: ["k"],
-    when: `!!document.querySelector('[data-entry] > div.absolute')?.parentElement?.querySelector('button[title="l / h to open and fold"]')`,
+    when: `!!document.querySelector('[data-entry][data-selected]')?.querySelector('button[title="l / h to open and fold"]')`,
   })),
   k("i"),
   t("edit "),

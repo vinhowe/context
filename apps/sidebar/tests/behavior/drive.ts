@@ -176,9 +176,9 @@ function look() {
     text: app?.innerText ?? "",
     focus: describe(active),
     input: active instanceof HTMLInputElement ? active.value : (line ?? undefined),
-    selected: [...document.querySelectorAll("[data-entry]")]
-      .filter((el) => el.querySelector(":scope > div.absolute"))
-      .map((el) => el.getAttribute("data-entry") ?? ""),
+    selected: [...document.querySelectorAll("[data-entry][data-selected]")].map(
+      (el) => el.getAttribute("data-entry") ?? "",
+    ),
     dom: app ? dom(app) : "",
     calls: window.__test.calls.slice(),
   };

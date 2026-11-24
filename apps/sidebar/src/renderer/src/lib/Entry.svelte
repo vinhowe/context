@@ -228,17 +228,19 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   data-entry={entry.id}
-  class="group relative flex items-baseline gap-1.5 rounded-sm px-1.5 py-0.5 {tint} {original ? pinBorder(stance) : ''}"
+  data-selected={selected || undefined}
+  class="group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 {tint} {original
+    ? pinBorder(stance)
+    : ''}"
   {onclick}
   ondblclick={threadRow ? () => onjump(entry.id) : undefined}
 >
-  {#if selected}
-    <div
-      class="absolute top-1 bottom-1 left-0 w-0.5 rounded-full {focused ? 'bg-primary' : 'bg-muted-foreground/40'}"
-    ></div>
-  {/if}
   <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{depth * INDENT}px">
-    <Bullet folded={threadRow && !expanded && entry.members.size > 0} ontoggle={threadRow ? ontoggle : undefined} />
+    <Bullet
+      folded={threadRow && !expanded && entry.members.size > 0}
+      mark={selected ? (focused ? "focused" : "selected") : undefined}
+      ontoggle={threadRow ? ontoggle : undefined}
+    />
     <div class="min-w-0 flex-1">
       {#if editor}
         {@render editor()}

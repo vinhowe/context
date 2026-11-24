@@ -557,7 +557,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   outline, indentation says where a line sits. A thread's name wraps, never cut to one line.
 - **Every row has a bullet,** in one column, so text lines up whether or not a row holds
   anything (as outliners do); a folded thread with something in it has its dot ringed, and a
-  click on a thread's dot opens or folds it. A child's bullet sits under its parent's text.
+  click on a thread's dot opens or folds it. A child's bullet sits under its parent's text. The
+  selected row is shown by its bullet (larger, the accent while the sidebar has the keyboard) and
+  a muted background, not a bar in a margin of its own.
 - **A thread's row is drawn as any row:** its text (capped as a long entry is; its more lines are
   inside it, `↵`), no name apart, no count or age; the name is for chips, pickers and the header.
 - **Long entries** are capped with a fade and expand in place.
