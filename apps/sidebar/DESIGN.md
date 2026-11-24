@@ -102,8 +102,7 @@ The original brief asked for:
     planned, pinned), then the threads still *held*, 5 to 15 of them. Making a thread costs
     nothing and nothing ever needs closing: each holds its place by how often you've come back
     to it, a day you made it, wrote or edited in it, filed a thread in it, planned it or pinned
-    there (being in it, and a task's time, put it in view that day only, so an app you spend
-    time in doesn't climb). One come back to on one day is held a day past the last time; on n
+    there (being in it, a focus in the log, put it in view that day only). One come back to on one day is held a day past the last time; on n
     days, 2n - 1 days, three weeks at most (`held.ts`). The longest held come first; a one-off
     fades the next day, and a pursuit holds through a quiet spell. Each names the *areas* it sits in (an
     area is a thread filed in no other; a loop nothing else holds counts as one): the biggest
@@ -118,101 +117,28 @@ The original brief asked for:
     recorded.
   Entries filed nowhere follow, as "No thread": the inbox.
 
-### Tasks: the pedals
+### Time tracking: gone (2026-11-23)
 
-**Off for now, with all time tracking** (`src/shared/timetracking.ts`; the user, 2026-11-23: "for
-now just wholesale disable ... really any time tracking"): no pedals, task box, bubbles or room
-kept for them, no tasks in the day's log, and no focus tracking (`T`, `t`, the header's timer), so
-no visits either: looking around moves the view and ⌥Tab (Focus belongs to the person, below).
-What follows is how it works when it's on.
+**The sidebar tracks no time** (the user, 2026-11-23: "wholesale disable the bottom-of-screen time
+tracking facility and really any time tracking", then "get rid of the time tracking code so we can
+move fast"). Gone with it: the pedals (F13, F16, right ⌥ once) and their boxes, the tasks' bubbles
+along the bottom of the screen and the room kept for them, the day's tasks in Today's log, the
+window history of what was in front (and the holds that paused it), focus tracking (`T`, `t`,
+the header's timer and its "still in" line), visits recorded by the sidebar and time spent shown
+in a thread's log, the away rule, and the "a new thread for this task" chip in the entry box. Going
+somewhere only changes the view.
 
-- **Two pedals, F13 and F16, as reflexes.** A task is a stretch of attention, named or not, in a
-  thread or not; one is current, or none. F13 starts one. F16 opens a box to pick an earlier one
-  to go back to, the last one first and chosen (↵), or, pressed again while it's open, leaves
-  tasks altogether ("untasked"). Not a stack: a quick detour you never closed doesn't become
-  where "back" goes; going back is choosing, and the last task is a keypress away. Without the
-  pedals, right ⌥ tapped once on its own is F16 (the picker starts a new task by the name typed,
-  so it covers F13 too; `main/keytaps.ts`).
-- **F13 opens a box to name the task**, a panel at the bottom of the screen above the bubbles,
-  in the sidebar's look (its finder's popover, Inter), the screen left in view (`main/box.ts`);
-  pressed again while it's open, it closes and the task stays unnamed. It lists the earlier tasks
-  too: going back to one instead drops the new one, and typing a name a task already has chooses
-  that task. Both boxes forgive slips ("episem" finds "eipsem"), and ⌘⌫ drops a task that was a
-  mistake. A task left unnamed that counted under ten seconds isn't listed anywhere.
-  **A named task is a thread** (`lib/taskthreads.ts`): naming one finds the live thread called
-  that (case aside) or makes one, so making a thread is as cheap as naming a task, and the hold
-  (`held.ts`) keeps one you never write in from crowding the views. The boxes list each thread
-  once, by its latest time (the 30 latest tasks), then every other thread, so typing reaches any
-  of them (picked, back to its latest task, or a task begins in it); `i` on a task's line in the
-  log names it, or names it again, in the same box with nothing to pick instead. A
-  task named before names were threads becomes one as you go back to it. **The sidebar and
-  the task move apart** (`lib/taskfollow.svelte.ts`, the user's call on 2026-10-15: following moved
-  the sidebar under you while reading and writing): the sidebar moves only when you move it, and
-  looking at a thread never changes the task. **Seen and vouched for** (`docs/the-model.md`): a
-  visit is the thread open in the sidebar while it has the keyboard, and no longer (`lib/seen.ts`:
-  giving the keyboard up is an `unfocus` said as a `yield`, and the sidebar stays where it is); a
-  start, a pedal, the
-  box and a message to Claude (the gateway writes it as a task switch) are vouched for and last
-  until the next switch or going away. A visit has the clock alone while it lasts. What you write
-  goes where you are (the task's thread isn't offered: the sidebar doesn't follow the task, so it
-  would be under the box nearly everywhere). At Today an unnamed task's
-  first entry names it by its first words and starts its thread (unless its chip's × sends it to
-  no thread, the task left unnamed). **Parents, after the fact** (`lib/parents.ts`): `F` puts a thread in another
-  from wherever it's shown (a thread row at Today or in the threads view, or several in a `V`
-  run, in one undo), and lists first what it's in, then where its tasks began, the likeliest
-  parents. No timing
-  anywhere: whether a box is open (or on its way) is all a press needs.
-- **Facts:** `task` (its color, and the thread you were in), `back` (to a task, or with none,
-  out of tasks), `name` (the thread that names it; one named before that is an entry, not in No
-  thread), `drop` (out
-  of every view). Navigation, so undo leaves them alone (`tasks.ts`).
-- **In view while the sidebar is docked** (`main/border.ts`; hidden or undocked, they're put
-  away with it, and windows get the room back): along the bottom, the last four tasks in bubbles, then the current one ("No task" with
-  none): dark glass pills with each task's color as a dot, the current one filled and glowing.
-  Hovering a bubble shows its top windows in a card above it; clicking an
-  earlier one goes back to it, and right-clicking one names it. When a task stops being current,
-  its card rises from its bubble for 4s: how long it counted, its top windows, and (unnamed) how
-  to name it. (No border around the screen any more: the user dropped it. No screenshots either:
-  the user had the task screenshots and their replays removed on 2026-10-16, and what they'd kept
-  deleted.) While the Dock is up, the bubbles step aside,
-  keeping their room (`main/dock.ts`). A task is called by its name,
-  else the window most in front while it was current ("Xcode, Context"), else when it was
-  ("10:40, 7m") (`taskwords.ts`). Each task's color is apart from the last six tasks'.
-- **Something waiting on you** (`src/shared/waits.ts`, the-model.md): `wait {from, thread, for:
-  news | null, about?}`, the latest per `from` standing; going to its thread (a visit, or a switch
-  to one of its tasks) ends it, and half a day lapses it. A watched page that changed says so
-  (Context, `about` the entry saying what). Its thread's latest task (or the thread itself, never
-  yet a task) moves next to the current one in the bubbles, a pill like the rest that bounces until
-  you go, with how long it's waited, muted ("4m") (the user's word: the bounce is the emphasis,
-  nothing more). While you're on it (its task current, no look at an app going on, no visit to
-  another thread: waits.ts onIt) it doesn't call you. Clicking one goes to it, and the pedals'
-  picker lists the waiting first (chosen, so F16 then Enter goes there): "waiting 4m", or what its
-  entry says ("Example streams changed"). It counts no time and moves no task by itself. (Claude Code
-  sessions said they waited on you too, from the thread hook's Stop and Notification, until the
-  user dropped it on 2026-10-21; those facts were taken out of the log.)
-- **Looks** (`src/shared/looks.ts`; Context, the Chrome extension, `packages/context`): time spent
-  on X, YouTube, Instagram, LinkedIn and Hacker News, seen without asking: the tab in front
-  (visible, Chrome the key window) with something happening, input or a video playing; 30s of
-  nothing, or out of sight, ends it, and back within 30s it goes on. `look {id, app, from, to}`,
-  said as it starts, every minute and as it ends, straight to the hub; apps named as the phone's
-  breaks name them, never threads. A break is time planned for an app, a look time spent (the user's
-  breaks are seconds long and never planned). Counted as seen, like a visit (counted.ts, the mobile
-  session's). The gate's questions went: they'd become the same taps every time.
-- **In Today's log** (`tasklog.ts`), each stretch a task was current that day sits where it began
-  among what was written (under ten seconds left out; one task's stretches one after another are
-  one line). Several together fold into one line, "12 tasks 14:12–16:21, desktop sidebar 36m,
-  …", opened with a click or zR.
-- **Taken from every app** by an event tap on a thread of its own (`native/pedals.m`), so main
-  stalling never holds up the keyboard. The pedal taps its key (it can't say when it's let go),
-  so only presses count.
-- **What was in front, kept on this Mac only** (never synced: private, and a lot): the front app
-  and window title every 2s, written when they change, a file a day, 90 days
-  (`main/attention.ts`). Tasks are tied to it by time: each task keeps its stretches as the
-  current one. The picker shows the chosen task's top windows on a line under the list.
-- **Room for the bubbles:** while docked, other windows stop 40px short of the bottom of the
-  work area (`native/wm_enforce.m` pulls their bottom edge up, or lifts them).
-- **Next:** a summary when a task closes (its top windows, and a cue to name it); the day's
-  tasks at Today.
+**What stays, because the log and the other devices hold to it:** every event type
+(`task`, `back`, `leave`, `name`, `drop`, `focus`, `unfocus`, `track`, `wait`, `look`) still
+loads, and nothing written means anything new. The model still adds up tasks (`tasks.ts`) and
+visits (`visits.ts`), since the phone's day counts them (`counted.ts`, W11 to W14, held to
+`daytime.cases.json`) and Recent reads visits' days (`recency.ts`); an entry that named a task
+before names were threads stays out of No thread. A message to Claude in a thread is still a
+switch to that thread's task (the gateway's, `gateway/go.ts`, `shared/taskthreads.ts`), and `F`
+still offers first the threads its tasks began in (`parents.ts`). The sidebar starts in the
+thread the log last focused. `track` and `wait` are read by nothing now (`wait` was shown only by
+the bubbles); looks still count as seen on the phone. The history of how tasks worked is in
+`docs/the-model.md` and `docs/working-on-the-plan.md`.
 
 ### Stance (1–5)
 
@@ -253,19 +179,11 @@ What follows is how it works when it's on.
 ### Focus belongs to the person
 
 - **`focus` and `unfocus` record which thread you're in.** A focus from any device moves *you*.
-- **Viewing and being in are different.** With focus tracking on, going to a thread while the
-  sidebar has the keyboard records a focus (a visit), and giving the keyboard up ends it. With it
-  off, browsing only changes the view, and `t` records a focus by hand. ⌥Tab and `-` walk the
-  threads looked at on this device (`viewed.svelte.ts`), not the log's focus stack.
-- **Tracking is itself an event** (`track`), so it's on or off on every device at once.
-- **Visits** (spans of time in a thread) are derived from focus events and shown in that thread's
-  log ("Focused for 38m, then Exercise"); a run of them with nothing written between, on one day,
-  is one line ("Focused 5 times, 52m in all") that a click opens (`focusruns.svelte.ts`).
-- **Away rule.** After 30+ minutes idle, asleep or locked, or with the app not running (detected
-  by a heartbeat), you leave the thread and the task you were on (back to none), both stamped
-  with when you actually went away; nothing restarts them, the next pedal, focus or start does.
-  A machine sitting idle only ends a focus, or a task, that *that* machine began
-  (`main/leaving.ts`): a task started on the phone runs on while the laptop is shut.
+  The sidebar writes none now (its time tracking went, above): going to a thread only changes the
+  view, and it starts in the thread the log last focused. ⌥Tab and `-` walk the threads looked at
+  on this device (`viewed.svelte.ts`), then the log's focus stack.
+- **Visits** (spans of time in a thread) are derived from focus events, for the phone's day and
+  Recent; no thread's log shows them.
 
 ### Days: each its own thread (docs/day-threads.md)
 
@@ -310,8 +228,7 @@ What follows is how it works when it's on.
 - **Challenges on days:** asked about the evening of the earliest day from today on whose thread
   holds it, not done there; putting on, taking off and answering move the reminder (`daythreads.ts`).
 - **The day's log** (`gL`, over wherever you are, like `gt`): everything written that day from
-  every thread, but what's in a week's or month's thread, in the order it was written, with the
-  day's tasks where they began (`tasklog.ts`).
+  every thread, but what's in a week's or month's thread, in the order it was written.
 - **What went** (the facts stay in the log): the Plan and its sections, From yesterday
   (`yesterday.ts`), Done, the Plan in time and its budget, limits filling with focus, aims,
   `:commit`, `:with`, `:left`, `:done`, `r` and `R`, `C` and to-dos; Suggested, Time to start, Also
@@ -323,8 +240,7 @@ What follows is how it works when it's on.
   (`lib/Pane.svelte` gives them to its components), so each keeps its selection, folds and
   scroll. The keys act on the one with the keyboard: `view` and `outline` are that pane's
   (`lib/forward.ts`), so every key works there as ever, and a click in another pane gives it the
-  keyboard first. With several, what's the same in each (focus tracking) is left
-  out of their headers, and the panes without the keyboard have their names dimmed. `⌃w s` (`⌃w v`)
+  keyboard first. With several, the panes without the keyboard have their names dimmed. `⌃w s` (`⌃w v`)
   splits, `⌃w j` `⌃w k` (`⌃j` `⌃k`; wide, `⌃w h` `⌃w l`), `⌃w w`, `⌃w p` (back), `⌃w t` `⌃w b`
   move, `⌃w c` closes, `⌃w o` keeps one, each also with ⌃ held, as vim takes them (the user:
   "shift w is a pain after ctrl w"). A private thread in any pane makes the whole page private.
@@ -332,8 +248,7 @@ What follows is how it works when it's on.
   not a spec yet: the month, the week, today, tomorrow and the day after as panes side by side,
   the window opened out at once over the screen beside the strip, each pane the strip's width,
   while the strip windows are kept out of stays as it was (`main/wm.ts` `widened`; the user:
-  "widen but don't change the footprint … it stays on top temporarily"); the task bubbles are put
-  away while it's wide, since it covers their row. `gl` again puts back the panes you had before
+  "widen but don't change the footprint … it stays on top temporarily"). `gl` again puts back the panes you had before
   (collapsed glance, usually), each as you left it.
 - **No "for planning" flag** (removed 2026-11-23, the user: "gut and retroactively clear out").
   A thread is open or finished; `open {entry, on: false}` in earlier logs reads as open.
@@ -442,9 +357,7 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
   threads' logs; the finder shows it only to its whole name typed, with nothing hinting it's
   there. An entry also filed somewhere public is private all the same: private wins.
 - **In it, everything shows**, with "private" in the header (no hidden state), and while you're
-  there nothing of the screen is kept: no window history, time that doesn't
-  count, as with the pedal box open (`main/holds.ts`), and its window is out of any screenshot or
-  screen share (content protection, each window as its own page says; otherwise it can be
+  there its window is out of any screenshot or screen share (content protection, each window as its own page says; otherwise it can be
   captured, so the user can send screenshots; the writing window stays out of them always). The
   page marks itself
   (`<html data-private>`), and the tools that look at it refuse: `scripts/cdp.ts` takes no
@@ -454,9 +367,8 @@ Built in the phone app (`~/dev/day-proto`: `HabitLog.swift`, read from and said 
 ### No hidden state
 
 The user's principle, applied repeatedly:
-- **Anything that changes behavior should be readable somewhere.** That's why focus visits
-  appear in the log, why tracking is an event rather than a local setting, and why sync status
-  sits in the mode line.
+- **Anything that changes behavior should be readable somewhere.** That's why a focus is an event
+  rather than a local setting, and why sync status sits in the mode line.
 - **When something is derived, the facts behind it are still recorded.**
 
 ### Event log rules
@@ -562,9 +474,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **It's a panel:** non-activating, on every Space, out of Mission Control and out of window
   cycling.
 - **Fullscreen:** when the sidebar's display shows another app's fullscreen Space, the sidebar
-  gets out of the way and comes back when that Space is gone, the tasks' bubbles with it (a
-  fullscreen app has no room kept clear for them). Right ⌘ twice still brings it up over the
-  fullscreen app, the bubbles too, while it's there.
+  gets out of the way and comes back when that Space is gone. Right ⌘ twice still brings it up
+  over the fullscreen app, while it's there.
 - **Notification banners:** macOS draws them over the top of the sidebar. What's in it starts below
   any banner over it, the strip staying its own color above, and goes back when they go
   (Notification Center's banners are read through Accessibility, `native/banners.m`), while you're
@@ -609,8 +520,8 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   closing it puts it away with its tabs, and they're there when it comes back, after a restart
   too, where it was, with anything typed and not yet saved.
 - **Moving between threads works like switching apps:**
-  - ⌥Tab: a stack in focus order (with focus tracking off, in the order you looked at threads on
-    this device, since nothing is recorded);
+  - ⌥Tab: a stack in the order you looked at threads on this device (nothing is recorded), then
+    the log's focus order;
   - Space: a fuzzy finder;
   - ⌃6: the previous thread;
   - `-`: back;
@@ -780,6 +691,8 @@ apps/sidebar/
   src/shared/             runs in main and the renderer (and the tests)
     events.ts             the event vocabulary (the facts the log records)
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
+    tasks.ts, counted.ts  tasks (the gateway's and the phone's), and where a day's attention was
+                          counted, for the phone's day; taskthreads.ts, a task's thread
     timeline.ts           canonical ordering, replay when an event arrives late
     plan.ts               4am days; what's waiting (put off); a day's facts before day threads
     daythreads.ts, buffers.ts   a day's lines in its thread, done that day, challenges asked;
@@ -798,7 +711,6 @@ apps/sidebar/
     index.ts              startup wiring only
     window.ts             the window: placement, pinning, hiding, fullscreen, summon/yield
     prefs.ts, cycle.ts    per-machine prefs; ⌥Tab
-    away.ts               the away rule (idle, sleep, app not running)
     ipc.ts                main's side of the contract
     store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
     sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
@@ -810,10 +722,10 @@ apps/sidebar/
     App.svelte            layout, overlays, wiring to main
     lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
     lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
-    lib/outline.ts, selection.svelte.ts   rows, focus marks, day/section headings; folds, selection
+    lib/outline.ts, selection.svelte.ts   rows, day/section headings; folds, selection
     lib/inview.svelte.ts, span.ts   a long log renders only the rows in and near view
     lib/today.ts          the threads view's sections and a day's log
-    lib/Outline, FocusMark, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
+    lib/Outline, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
     lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
     lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
     lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
@@ -896,8 +808,6 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
   in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
-  `SIDEBAR_AWAY_MS=60000` shortens the away rule's 30 minutes for testing it; the rule says what
-  it decided (and why) in `/tmp/sidebar.log` as `[away] …` lines.
 - **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
   real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
   `npx tsc -p .` in `hub/` (or `pnpm typecheck` at the root for everything).
@@ -928,8 +838,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 ## 6. Status
 
 **Built:** capture into threads (with stance, extra threads, screen capture), the outline with
-folds and in-place editing, thread switching, `in` association, focus tracking with visits in
-the log, undo, idle and away handling, the docked strip, panel behavior, fullscreen handling,
+folds and in-place editing, thread switching, `in` association, undo, the docked strip, panel
+behavior, fullscreen handling,
 sync with the hub, diagnostics, and Today (day plans with aims, limits filled by focus,
 deferral, carry-over, Also, and stepping through days).
 
@@ -957,6 +867,3 @@ deferral, carry-over, Also, and stepping through days).
   9310.
 - **Clock skew:** ordering uses each device's clock, so a badly skewed clock can win or lose
   "latest".
-- **Noisy visits:** brief focus visits (seconds long, from browsing with tracking on) clutter
-  thread logs. Quick returns within 2 minutes merge, but a filter for very short visits may be
-  needed.

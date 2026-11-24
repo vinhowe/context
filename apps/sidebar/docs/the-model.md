@@ -4,6 +4,11 @@ _Proposed 2026-10-13, and agreed with the user the same day but for what's under
 the desktop session. It sits over `working-on-the-plan.md`: where the two disagree, this is the
 intent, and the W rules get rewritten to follow it._
 
+_2026-11-23: the sidebar's time tracking went (DESIGN.md, Time tracking: gone): no pedals, box,
+bubbles, visits or focus tracking there. What's below still says how the log's tasks and visits
+add up where they're read (the phone's day, `counted.ts`), and a message to Claude is still a
+switch; where it speaks of the sidebar's part, it's history._
+
 ## Why
 
 The rules grew one case at a time: Done and the task you're in, going idle, compartmentalization

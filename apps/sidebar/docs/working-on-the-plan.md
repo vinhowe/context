@@ -154,6 +154,9 @@ _Agreed 2026-10-13. It settles the open question that was here (are the pedals' 
 from running rows?): they're one thing. It replaces `start` and `stop`; no earlier log needs to
 keep reading (the user asked for no backward compatibility)._
 
+_2026-11-23: the sidebar's pedals, box and visits went with its time tracking (DESIGN.md, Time
+tracking: gone); the rules below still say how the phone counts the log's tasks and visits._
+
 - **W11. Seen beats vouched for** (rewritten for `the-model.md`). A task is a thread you've said
   you're on: started (`r`, `R`, the phone's Start), a pedal, the box, a message to Claude. A visit
   is a thread open in the sidebar while it has the keyboard. Where attention is counted, at each
