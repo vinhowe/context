@@ -373,8 +373,9 @@ The user's principle, applied repeatedly:
 
 ### Event log rules
 
-- **One append-only JSONL log per device is the source of truth.** Everything else is rebuilt
-  from it.
+- **One append-only log is the source of truth.** Everything else is rebuilt from it. On the
+  Mac the renderer's store holds it (LiveStore, in the page's storage: docs/livestore.md); main
+  keeps a JSONL copy of the hub's, for what it reads.
 - **Envelope:** every event is `{ id, type, v, at, actor, device, data }`. Ids are ULID-shaped,
   and ids made within one millisecond count up.
 - **Naming:** event names are present tense (`create`, `file`, `focus`).
@@ -412,13 +413,19 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
 - **The hub stores without interpreting.** It holds events in arrival order and hands out
   everything after a sequence number. It never interprets events, so the vocabulary can grow
   without touching it.
-- **Devices push their own events until the hub acknowledges them.** What's still waiting is in
-  `sync.json` and survives restarts.
+- **Devices push their own events until the hub acknowledges them.** The sidebar's store
+  (LiveStore, `src/shared/livestore/hubsync.ts`) says where each push follows, and the hub takes it
+  whole or says it's `behind`; then the store pulls what came between and pushes again. What's
+  waiting is in the store and survives restarts; the mode line counts it while the hub's out of
+  reach.
 - **Offline is normal.** Writes wait, and reconnecting retries with backoff, immediately on wake.
-- **One order everywhere.** Every device applies events by `at`, then `device`, then the order
-  that device made them in (`src/shared/timeline.ts`). An event that arrives late triggers a
-  replay of the projection, so every device converges. Later facts win: the latest focus, the
-  latest edit.
+- **One order everywhere: the hub's** (docs/livestore.md, 2026-11-24). Events apply in the order
+  the hub received them; a device's own, not yet confirmed, follow what it has heard, and move
+  after whatever comes between (a rebase). A fact made offline applies when it reaches the hub,
+  not at its time; its `at` still says when it happened, for everything that reads time. Later
+  facts win: the latest focus, the latest edit. (Before, events applied by `at`, then `device`,
+  and a late one replayed the projection: `src/shared/timeline.ts`, which main still uses for its
+  copy.)
 - **Screenshots travel with their entries**, stored by sha256 on the hub.
 - **Test data stays local.** With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is set
   too.
@@ -450,9 +457,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   the thread last used in its folder (or the nearest around it, short of home); otherwise it's
   held back with Recent's threads numbered, and a number sent alone chooses one.
 - **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
-  log is started again, as the sandbox is on purpose (empty, or as a copy of prod): a device on
-  dev that hears a new name throws its dev copy away and takes the new log. Prod's copy is never
-  thrown away: a new name there stops sync and says so.
+  log is started again, as the sandbox is on purpose (empty, or as a copy of prod). The sidebar's
+  store, hearing a new name, stops syncing (it's offline, as far as it shows) and never throws
+  its copy away by itself; main's copy of dev's is thrown away and taken again.
 
 ## 3. The desktop surface
 
@@ -727,7 +734,10 @@ apps/sidebar/
     model.ts, visits.ts   the projection: one small applier per event type; focus as visits
     tasks.ts, counted.ts  tasks (the gateway's and the phone's), and where a day's attention was
                           counted, for the phone's day; taskthreads.ts, a task's thread
-    timeline.ts           canonical ordering, replay when an event arrives late
+    timeline.ts           main's copy's order (by time), replay when an event arrives late
+    livestore/            the log as LiveStore holds it (docs/livestore.md): facts.ts (each
+                          fact's data, checked), schema.ts (events, the facts table), feed.ts
+                          (the table into the Model), hubsync.ts (sync over the hub's websocket)
     plan.ts               4am days; what's waiting (put off); a day's facts before day threads
     daythreads.ts, buffers.ts   a day's lines in its thread, done that day, challenges asked;
                           the day's, week's and month's threads (daythreads.cases.json)
@@ -746,7 +756,8 @@ apps/sidebar/
     window.ts             the window: placement, pinning, hiding, fullscreen, summon/yield
     prefs.ts, cycle.ts    per-machine prefs; ⌥Tab
     ipc.ts                main's side of the contract
-    store.ts              EventLog: the JSONL file + timeline; append (local) / ingest (remote)
+    store.ts              EventLog: main's copy of the hub's log (JSONL + timeline), for reminders
+                          and where a capture goes; what main makes goes to the renderer to commit
     sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
     server.ts             dev or prod: where this Mac's log is, which hub, :dev/:prod
     capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
@@ -754,7 +765,8 @@ apps/sidebar/
   src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
   src/renderer/src/       Svelte 5 (runes)
     App.svelte            layout, overlays, wiring to main
-    lib/store.svelte.ts   the renderer's timeline; `rev` is the one reactive signal
+    lib/store.svelte.ts   the store: LiveStore, the facts read into the Model; `rev` is the one
+                          reactive signal (lib/livestore.ts opens it; livestore.worker.ts syncs)
     lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
     lib/outline.ts, selection.svelte.ts   rows, day/section headings; folds, selection
     lib/inview.svelte.ts, span.ts   a long log renders only the rows in and near view

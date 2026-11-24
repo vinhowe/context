@@ -59,11 +59,11 @@ function reading(): { list: Entry; among: Entry[]; in: Map<Id, Entry> } | null {
 let sitting: { items: Id[]; picks: number[] } | null = null;
 
 /** The sitting so far, as one fact (and a new one begins). */
-async function write(): Promise<void> {
+function write(): void {
   const s = sitting;
   const list = held();
   sitting = null;
-  if (s?.picks.length && list) await store.append([{ type: "compare", data: { thread: list.id, ...s } }]);
+  if (s?.picks.length && list) store.append([{ type: "compare", data: { thread: list.id, ...s } }]);
 }
 
 function pick(won: Id, lost: Id): void {
@@ -73,7 +73,7 @@ function pick(won: Id, lost: Id): void {
     return i >= 0 ? i : s.items.push(id) - 1;
   };
   s.picks.push(at(won), at(lost));
-  if (s.picks.length / 2 >= EVERY) void write();
+  if (s.picks.length / 2 >= EVERY) write();
 }
 
 /** The pairs shown so far, in any of this window's tabs (the latest OFFERED): each tab opened gets
@@ -147,7 +147,7 @@ function answer(msg: Record<string, unknown>): unknown {
   if (msg.type === "pair?") return pairAfter(lastOf(msg.last));
   if (msg.type === "top?") return topPage(typeof msg.page === "number" ? msg.page : 0);
   if (msg.type === "pick" && typeof msg.won === "string" && typeof msg.lost === "string") pick(msg.won, msg.lost);
-  if (msg.type === "sitting over") void write();
+  if (msg.type === "sitting over") write();
   return true;
 }
 
@@ -169,5 +169,7 @@ export async function rankFor(hold: string): Promise<void> {
       .then(respond);
     return true; // answered once the log's in
   });
-  addEventListener("pagehide", () => void write());
+  addEventListener("pagehide", () => {
+    write();
+  });
 }

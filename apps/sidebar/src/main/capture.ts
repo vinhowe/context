@@ -27,8 +27,12 @@ function captureRegion(): Promise<Buffer | null> {
   });
 }
 
-/** Capture into a thread (default: the one you're in) as a new entry. */
-export async function captureInto(log: EventLog, thread: Id | undefined): Promise<CaptureResult> {
+/** Capture into a thread (default: the one you're in) as a new entry, committed by the renderer. */
+export async function captureInto(
+  log: EventLog,
+  thread: Id | undefined,
+  commit: (drafts: Draft[]) => void,
+): Promise<CaptureResult> {
   const buf = await captureRegion();
   if (!buf) {
     usedMain("capture.cancel");
@@ -39,6 +43,6 @@ export async function captureInto(log: EventLog, thread: Id | undefined): Promis
   const target = thread ?? log.model.current?.id;
   const drafts: Draft[] = [{ type: "create", data: { entry, text: "", attachments: [attachment] } }];
   if (target) drafts.push({ type: "file", data: { entry, thread: target } });
-  log.append(drafts);
+  commit(drafts);
   return { entry };
 }

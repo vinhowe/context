@@ -48,8 +48,13 @@ const create = (device: string, text: string) =>
     data: { entry: text, text },
   });
 
+const rows = (s: Store<typeof schema>, query: string): unknown[] => {
+  const got: unknown = s.query({ query, bindValues: {} });
+  return Array.isArray(got) ? got : [];
+};
+
 const texts = (s: Store<typeof schema>) =>
-  s.query({ query: "select data from facts order by rowid", bindValues: {} }).map((f: unknown) => {
+  rows(s, "select data from facts order by rowid").map((f: unknown) => {
     const d: unknown = JSON.parse(typeof f === "object" && f !== null && "data" in f ? String(f.data) : "{}");
     return typeof d === "object" && d !== null && "text" in d ? d.text : "?";
   });

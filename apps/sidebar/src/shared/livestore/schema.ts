@@ -10,7 +10,7 @@ import type { EventType } from "../events";
 import { DATA } from "./facts";
 
 /** A fact, as an event carries it. */
-export const Carried = Schema.Struct({
+const Carried = Schema.Struct({
   id: Schema.String,
   v: Schema.optional(Schema.Number),
   at: Schema.String,
@@ -21,7 +21,7 @@ export const Carried = Schema.Struct({
   type: Schema.optional(Schema.String),
 });
 
-export const TYPES = Object.keys(DATA) as EventType[];
+const TYPES = Object.keys(DATA) as EventType[];
 
 const event = (name: string) => Events.synced({ name, schema: Carried });
 

@@ -6,23 +6,19 @@
 import { join } from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
 import type { Pushes } from "$shared/ipc";
-import type { EventLog } from "./store.js";
 
 const WIDTH = 720;
 const HEIGHT = 820;
 /** Each new one this far down and right of the last, so they don't sit exactly on top. */
 const STEP = 24;
 
-/** Windows of their own, the same page as the sidebar's (main's build, in `here`), given the log's
- *  events. */
-export function startPopOuts(log: EventLog, here: string): void {
+/** Windows of their own, the same page as the sidebar's (main's build, in `here`): each its own
+ *  session of the one store (docs/livestore.md). */
+export function startPopOuts(here: string): void {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
-  const popOuts = new PopOuts({
+  new PopOuts({
     preload: join(here, "../preload/index.mjs"),
     page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
-  });
-  log.onChange((evs) => {
-    popOuts.push("store:events", evs);
   });
 }
 

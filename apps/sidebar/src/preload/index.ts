@@ -16,14 +16,10 @@ const on =
   };
 
 const api = {
-  load: () => invoke("store:load"),
+  storeOptions: () => invoke("store:options"),
+  onCommit: on("store:commit"),
   linkTitle: (url: string) => invoke("link:title", url),
   linkIcon: (url: string) => invoke("link:icon", url),
-  append: (events: Requests["store:append"]["args"][0]) => invoke("store:append", events),
-  device: () => invoke("store:device"),
-  onEvents: on("store:events"),
-  syncStatus: () => invoke("sync:status"),
-  onSync: on("sync:changed"),
   useServer: (server: Requests["server:use"]["args"][0]) => invoke("server:use", server),
 
   capture: (request: Requests["capture:region"]["args"][0]) => invoke("capture:region", request),

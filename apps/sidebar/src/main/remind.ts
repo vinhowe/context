@@ -7,6 +7,7 @@ import { Notification } from "electron";
 import { answerDrafts } from "$shared/daythreads";
 import { titleOf, type Id } from "$shared/model";
 import { dayOf } from "$shared/plan";
+import type { Draft } from "$shared/model";
 import type { EventLog } from "./store.js";
 
 /** How often to look (a timer would sleep with the Mac and wake late). */
@@ -20,7 +21,7 @@ function said(log: EventLog, entry: Id): { title: string; body: string } {
   return { title: titleOf(m.get(entry)), body: predicted ? `You predicted: ${predicted}` : "How did it go?" };
 }
 
-export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
+export function watchReminders(log: EventLog, open: (entry: Id) => void, commit: (drafts: Draft[]) => void): void {
   if (!Notification.isSupported()) return;
   const since = Date.now();
   /** Each reminder asked, by entry and time; and the notifications up, by the same. */
@@ -30,7 +31,7 @@ export function watchReminders(log: EventLog, open: (entry: Id) => void): void {
     const n = new Notification({ ...said(log, entry), hasReply: true, replyPlaceholder: "How it went" });
     up.set(key, n);
     n.on("reply", (_e, words) => {
-      if (words.trim()) log.append(answerDrafts(log.model, { entry, day, words: words.trim() }));
+      if (words.trim()) commit(answerDrafts(log.model, { entry, day, words: words.trim() }));
     });
     n.on("click", () => {
       open(entry);

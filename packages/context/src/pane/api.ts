@@ -1,105 +1,38 @@
 // The sidebar's window onto main (`window.sidebar`, preload/index.ts), stood in for in a Chrome side
-// panel, where there's no main: the log from the hub (all of it at first, it's small, then what's
-// new every few seconds) and what you write back to it; links in a tab, their icons and titles from
-// the hub's previews (preview.ts), pictures pasted kept there (assets.ts); what's the Mac's alone (the
-// screen, the window) quietly nothing. What you write is entries, stances, filings and pins: a
-// visit or a task said from a pane isn't (time on X is counted by looks anyway).
+// panel, where there's no main: the sidebar's store keeps the log in the panel's storage and syncs it
+// with the hub itself (docs/livestore.md); links in a tab, their icons and titles from the hub's
+// previews (preview.ts), pictures pasted kept there (assets.ts); what's the Mac's alone (the screen,
+// the window) quietly nothing. What you write is entries, stances, filings and pins: a visit or a task
+// said from a pane isn't (time on X is counted by looks anyway).
 import type { SidebarApi } from "../../../../apps/sidebar/src/preload/index";
-import type { Ev, EventType } from "$shared/events";
-import type { Pushes, SidebarStatus, SyncStatus } from "$shared/ipc";
+import type { Pushes, SidebarStatus, StoreOptions } from "$shared/ipc";
 import { storeAsset } from "./assets";
 import { previewOf } from "./preview";
 
 const HUB = "http://neutron:9330";
-const EVERY_MS = 3000;
-/** Facts a pane doesn't write: where you are, and tasks (see above). */
-const NOT_HERE = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop"]);
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const store: StoreOptions = {
+  device: "chrome-panel",
+  store: "prod",
+  hub: "ws://neutron:9330/sync",
+  server: "prod",
+  storage: "opfs",
+  skip: ["focus", "unfocus", "track", "task", "back", "leave", "drop"],
+};
+
 const listeners: Partial<Record<string, ((payload: unknown) => void)[]>> = {};
 const on =
   <K extends keyof Pushes>(channel: K) =>
   (cb: (payload: Pushes[K]) => void): void => {
     (listeners[channel] ??= []).push(cb as (payload: unknown) => void);
   };
-function emit<K extends keyof Pushes>(channel: K, payload: Pushes[K]): void {
-  for (const cb of listeners[channel] ?? []) cb(payload);
-}
-
-let seq = 0;
-let sync: SyncStatus = { state: "connecting", pending: 0 };
-const setSync = (state: SyncStatus["state"]): void => {
-  if (sync.state === state) return;
-  sync = { state, pending: 0 };
-  emit("sync:changed", sync);
-};
-
-/** Which log the hub keeps (its name): a new one (the log rewritten) means starting over. */
-let hub: string | undefined;
-
-/** What's on the hub past `seq`. A hub with a new log: the pane loads again, from the start. */
-async function pull(): Promise<Ev[]> {
-  const v: unknown = await (await fetch(`${HUB}/events?after=${String(seq)}`)).json();
-  if (!isRecord(v) || !Array.isArray(v.events) || typeof v.seq !== "number") throw new Error("not the hub's answer");
-  if (typeof v.hub === "string") {
-    if (hub !== undefined && v.hub !== hub) location.reload();
-    hub = v.hub;
-  }
-  seq = v.seq;
-  return (v.events as unknown[]).filter(
-    (e): e is Ev => isRecord(e) && typeof e.id === "string" && typeof e.type === "string",
-  );
-}
-
-/** What's new, every few seconds, told as it comes. */
-function follow(): void {
-  setTimeout(() => {
-    pull()
-      .then((evs) => {
-        setSync("online");
-        if (evs.length) emit("store:events", evs);
-      })
-      .catch(() => setSync("offline"))
-      .finally(follow);
-  }, EVERY_MS);
-}
-
-async function load(): Promise<Ev[]> {
-  try {
-    const evs = await pull();
-    setSync("online");
-    return evs;
-  } finally {
-    follow();
-  }
-}
-
-/** The panel's facts, stamped as this panel's and applied by the sidebar's store already: sent
- *  (those the hub keeps), and told here. */
-async function append(evs: Ev[]): Promise<string[]> {
-  const sent = evs.filter((e) => !NOT_HERE.has(e.type));
-  if (sent.length) {
-    const res = await fetch(`${HUB}/events`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ events: sent }),
-    });
-    if (!res.ok) throw new Error(`the hub said ${String(res.status)}`);
-    emit("store:events", sent);
-  }
-  return sent.map((e) => e.id);
-}
 
 const nothing = (): void => undefined;
 const status: SidebarStatus = { pinned: true, side: "right", native: false, trusted: false };
 
 export const panelApi: SidebarApi = {
-  load,
-  append,
-  device: () => Promise.resolve("chrome-panel"),
-  onEvents: on("store:events"),
-  syncStatus: () => Promise.resolve(sync),
-  onSync: on("sync:changed"),
+  storeOptions: () => Promise.resolve(store),
+  onCommit: on("store:commit"),
   useServer: () => Promise.resolve("there" as const), // (the panel's hub is the real one, always)
   linkTitle: async (url) => (await previewOf(url)).title ?? null,
   linkIcon: async (url) => (await previewOf(url)).icon ?? null,

@@ -26,9 +26,7 @@
     "@livestore/adapter-web": "0.5.0",
     "@livestore/common": "0.5.0",
     "@livestore/livestore": "0.5.0",
-    "@livestore/wa-sqlite": "0.5.0",
     "dompurify": "^3.2.3",
-    "drizzle-orm": "0.45.4",
     "effect": "4.1.4",
     "marked": "^15.0.4",
     "ws": "^8.18.0"

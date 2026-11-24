@@ -23,7 +23,7 @@ import { startPopOuts } from "./popout.js";
 import { watchCopy } from "./copy.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
-import { chosen, placeOf, startSync } from "./server.js";
+import { chosen, placeOf, startSync, storeOptions } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative } from "./wm.js";
 
@@ -94,7 +94,7 @@ function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle):
     cycle.step(-1);
   });
   bind("Alt+S", "capture", () => {
-    void captureInto(log, undefined).then((r) => {
+    void captureInto(log, undefined, (drafts) => sidebar.push("store:commit", drafts)).then((r) => {
       if (r.entry) sidebar.push("capture:done", r.entry);
     });
   });
@@ -167,14 +167,15 @@ function start(): void {
       sidebar.push("write:open", entries);
     },
   });
-  startPopOuts(log, here);
+  startPopOuts(here);
   watchCopy();
-  watchReminders(log, (entry) => answerAt(sidebar, entry));
-  log.onChange((evs) => {
-    sidebar.push("store:events", evs);
-    writing.push("store:events", evs);
-  });
-  registerIpc(log, startSync(log, place, sidebar), sidebar, usage);
+  watchReminders(
+    log,
+    (entry) => answerAt(sidebar, entry),
+    (drafts) => sidebar.push("store:commit", drafts),
+  );
+  startSync(log, place);
+  registerIpc(log, storeOptions(log.device, place), sidebar, usage);
   writing.restore(); // the writing windows that were open, back where they were
   registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));

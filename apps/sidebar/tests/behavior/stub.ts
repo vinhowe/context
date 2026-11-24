@@ -6,7 +6,8 @@
 // IPC (so a Svelte proxy that would break on the Mac throws here too).
 import type { SidebarApi } from "../../src/preload/index";
 import type { Ev, EventData, EventType } from "../../src/shared/events";
-import type { Pushes, SidebarStatus } from "../../src/shared/ipc";
+import type { Pushes, SidebarStatus, StoreOptions } from "../../src/shared/ipc";
+import { installHub, installSocket, type HubSide } from "./hub.ts";
 
 interface TestHooks {
   log: Ev[];
@@ -14,18 +15,20 @@ interface TestHooks {
   calls: string[];
   /** The features usage counts said were used (not calls: nothing the user sees). */
   usage: string[];
-  /** Push from "main". */
-  emit: (channel: keyof Pushes, payload: unknown) => void;
+  /** Push from "main"; "store:events": facts from another device, through the hub. */
+  emit: (channel: keyof Pushes | "store:events", payload: unknown) => void;
+  /** The hub (installHub): facts from another device, pushed as the phone pushes. */
+  fromElsewhere?: (evs: Ev[]) => void;
+  hub?: HubSide;
+  /** The hub unreachable (every connection dropped, and none taken) or back. */
+  hubDown?: (down: boolean) => void;
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
   record: (name: string, args: unknown) => void;
   newId: () => string;
   /** What the page fetches or keeps through main (installContentApi). */
   contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
   /** The half of the API that deals with the log and sync (installStoreApi). */
-  storeApi?: Pick<
-    SidebarApi,
-    "load" | "append" | "device" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured"
-  >;
+  storeApi?: Pick<SidebarApi, "storeOptions" | "onCommit" | "capture" | "onCaptured">;
   taskApi?: Pick<
     SidebarApi,
     | "inPrivate"
@@ -53,6 +56,7 @@ function installHooks(): void {
     calls,
     usage: [],
     emit: (name, payload) => {
+      if (name === "store:events") window.__test.fromElsewhere?.(payload as Ev[]);
       for (const cb of listeners[name] ?? []) cb(payload);
     },
     on: (name) => (cb) => {
@@ -119,29 +123,16 @@ function seedLog(): void {
 
 function installStoreApi(): void {
   const test = window.__test;
-  // (Recorded as the drafts they were, so the record reads as before facts were stamped here.)
-  const append = (stamped: Ev[]) =>
-    new Promise<string[]>((resolve) => {
-      const evs = structuredClone(stamped);
-      test.record(
-        "append",
-        evs.map(({ id: _id, v: _v, at: _at, actor: _actor, device: _device, ...d }) => d),
-      );
-      test.log.push(...evs);
-      setTimeout(() => {
-        test.emit("store:events", evs);
-        setTimeout(() => {
-          resolve(evs.map((e) => e.id));
-        }, 0);
-      }, 0);
-    });
+  const options: StoreOptions = {
+    device: "test",
+    store: "test",
+    hub: "ws://hub.test/sync",
+    server: null,
+    storage: "memory",
+  };
   test.storeApi = {
-    load: () => Promise.resolve(structuredClone(test.log)),
-    append,
-    device: () => Promise.resolve("test"),
-    onEvents: test.on("store:events"),
-    syncStatus: () => Promise.resolve({ state: "online", pending: 0 }),
-    onSync: test.on("sync:changed"),
+    storeOptions: () => Promise.resolve(options),
+    onCommit: test.on("store:commit"),
     capture: (request) => {
       test.record("capture", request);
       return Promise.resolve({ cancelled: true });
@@ -255,4 +246,13 @@ function installWindowApi(): void {
 }
 
 /** Installed in this order. */
-export const STUB = [installHooks, seedLog, installStoreApi, installTaskApi, installContentApi, installWindowApi];
+export const STUB = [
+  installHooks,
+  seedLog,
+  installHub,
+  installSocket,
+  installStoreApi,
+  installTaskApi,
+  installContentApi,
+  installWindowApi,
+];

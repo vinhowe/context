@@ -188,8 +188,10 @@ S("help button", { click: "button[title='Keys (?)']" });
 S("help button again", { click: "button[title='Keys (?)']" });
 S("dock button", { click: "button[title$='(Option-P)']" });
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));
-S("sync offline", emit("sync:changed", { state: "offline", pending: 3, lastSync: "2026-11-21T14:00:00.000Z" }));
-S("sync pending", emit("sync:changed", { state: "online", pending: 2 }));
+// (The sync's state was told by main here; it's the store's now: the hub out of reach and back, at
+// the end of the script, outliner.ts.)
+S("nothing: the sync's state is at the end", js("0"));
+S("nothing again", js("0"));
 S(
   "remote focus event",
   emit("store:events", [

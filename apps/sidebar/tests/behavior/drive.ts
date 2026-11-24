@@ -62,6 +62,7 @@ const TYPES: Partial<Record<string, string>> = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
 };
 const START = "2026-11-21T15:00:00.000Z";
 /** Where the record was made (neutron's zone): 9am, a Saturday. */
@@ -99,6 +100,9 @@ async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; cl
   await serve(page, o.root);
   await page.goto("http://sidebar.test/");
   await settle(page, 500);
+  // (Until the store is open: LiveStore's boot runs on timers, which move only as the clock does.)
+  for (let n = 0; n < 50 && (await page.evaluate(() => !!document.querySelector("[data-loading]"))); n++)
+    await settle(page, 100);
   return { page, close: () => browser.close() };
 }
 
@@ -124,6 +128,18 @@ async function upTo(page: Page, found: string): Promise<void> {
   }
 }
 
+/** Until the store's facts are with the hub (the mode line counts none waiting), unless it's out of
+ *  reach: in real time, the frozen clock where it is. */
+async function synced(page: Page): Promise<void> {
+  for (let n = 0; n < 100; n++) {
+    const waiting = await page.evaluate(
+      () => !!document.querySelector("[data-pending]") && !document.querySelector("[data-offline]"),
+    );
+    if (!waiting) return;
+    await quiet(page);
+  }
+}
+
 async function act(page: Page, a: Action): Promise<void> {
   if (process.env.BEHAVIOR_STEPS) console.error(`   ${JSON.stringify(a).slice(0, 120)}`);
   if ("upTo" in a) return upTo(page, a.upTo);
@@ -134,6 +150,7 @@ async function act(page: Page, a: Action): Promise<void> {
   else if ("click" in a) await page.click(a.click);
   else if ("clock" in a) await page.clock.fastForward(a.clock);
   await settle(page, "wait" in a ? a.wait : 60);
+  await synced(page);
 }
 
 /** Read the page (runs in the browser, so everything it uses is inside it). */
@@ -203,7 +220,11 @@ export async function drive(o: DriveOptions): Promise<Trace> {
   for (const [i, step] of STEPS.entries()) {
     // BEHAVIOR_STEPS=1: say each step as it starts (to see which one a hang is in).
     if (process.env.BEHAVIOR_STEPS) console.error(`#${String(i)} ${step.label}`);
-    for (const a of step.do) await act(page, a);
+    for (const a of step.do)
+      await act(page, a).catch((e: unknown) => {
+        if (!process.env.BEHAVIOR_GO_ON) throw e;
+        errors.push(`#${String(i)} ${String(e).split("\n")[0] ?? ""}`);
+      });
     await settle(page, 200);
     await page.evaluate(() => window.__hover());
     const seen = await page.evaluate(look);

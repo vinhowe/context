@@ -95,11 +95,11 @@ export function installPerf(): void {
   window.__perf = { arm, result: () => armed?.done ?? Promise.resolve(NaN), remote, startup: {}, emitted: 0 };
 }
 
-/** When Today's first row is painted (from the page's start). */
+/** When Today's first row is painted, the store open (from the page's start). */
 export function watchStartup(): void {
   const frame = () =>
     requestAnimationFrame(() => {
-      if (!document.querySelector("main [data-row]")) return frame();
+      if (!document.querySelector("main [data-row]") || document.querySelector("[data-loading]")) return frame();
       document.body.getBoundingClientRect();
       window.__perf.startup.painted = performance.now();
     });
@@ -117,20 +117,16 @@ export function installSpeck(): void {
   addEventListener("perf-nudge", () => (speck.style.width = speck.style.width === "1px" ? "2px" : "1px"));
 }
 
-/** The log is the generated one, fetched (as main hands it over at startup), and every batch
- *  main pushes is counted (so a key can wait for its change to come back). */
+/** The hub's log is the generated one (fetched before the page's store asks for it), and every
+ *  batch from elsewhere is counted (so a key can wait for its change to come back). */
 export function withLog(): void {
   const test = window.__test;
-  const api = test.storeApi;
-  if (!api) throw new Error("installStoreApi runs first");
-  api.load = () =>
-    fetch("/perf-log.json")
-      .then((r) => r.json() as Promise<typeof test.log>)
-      .then((evs) => {
-        window.__perf.startup.loaded = performance.now();
-        test.log = evs;
-        return evs;
-      });
+  const get = new XMLHttpRequest();
+  get.open("GET", "/perf-log.json", false); // (before the store opens: the hub hands it out then)
+  get.send();
+  const evs = JSON.parse(get.responseText) as typeof test.log;
+  test.log.splice(0, test.log.length, ...evs);
+  window.__perf.startup.loaded = performance.now();
   const emit = test.emit;
   test.emit = (channel, payload) => {
     emit(channel, payload);

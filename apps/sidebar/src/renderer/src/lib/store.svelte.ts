@@ -1,79 +1,125 @@
-// The renderer's copy of the projection. Main owns the log; we take every event it has, then each
-// batch as it arrives: written here (applied here first: append), or come in from another device
-// through the hub. Events are
-// kept in the order every device agrees on, so one arriving late (from a device that was offline)
-// replays the projection rather than applying out of order. `rev` is the single reactive signal:
-// anything derived from the model reads it so it recomputes when facts arrive.
+// The renderer's store (docs/livestore.md): LiveStore holds the log, here in the page, kept in its
+// storage and synced with the hub; every fact a row of `facts`, read into the Model as rows arrive
+// (FactFeed), in the one order (the hub's, then this device's own not yet confirmed). This page is
+// the device's one writer: main hands over what it makes (store:commit). `rev` is the single
+// reactive signal: anything derived from the model reads it so it recomputes when facts arrive.
+import { Effect, Stream } from "effect";
+import { queryDb, Schema, StoreInternalsSymbol } from "@livestore/livestore";
 import { newId } from "$shared/ids";
 import type { Draft, Ev, Model } from "$shared/model";
-import { Timeline } from "$shared/timeline";
-import type { SyncStatus } from "$shared/ipc";
+import { FactFeed } from "$shared/livestore/feed";
+import { events } from "$shared/livestore/schema";
+import type { StoreOptions, SyncStatus } from "$shared/ipc";
+import { openStore, rowsOf, type LiveStore } from "./livestore";
+
+/** Something new in `facts` (a row added, or a rebase): its count and last rowid. */
+const CHANGED = queryDb({
+  query: "select count(*) as n, max(rowid) as m from facts",
+  schema: Schema.Array(Schema.Struct({ n: Schema.Number, m: Schema.NullOr(Schema.Number) })),
+});
 
 class Store {
-  private timeline = new Timeline();
-  /** The device this is (main says): what this window's facts are stamped as. */
-  private device = "";
+  private feed = new FactFeed(() => []);
+  private live: LiveStore | null = null;
+  private options: StoreOptions | null = null;
+  /** Facts made before the store was open, committed once it is. */
+  private early: Ev[] = [];
+  private readonly listeners: (() => void)[] = [];
   rev = $state(0);
   ready = $state(false);
   sync = $state<SyncStatus>({ state: "off", pending: 0 });
 
-  /** Replaced wholesale when a late event means replaying, so always read it through the store. */
+  /** Replaced wholesale when a rebase means reading the log again, so always read it through the
+   *  store. */
   get model(): Model {
-    return this.timeline.model;
+    return this.feed.model;
   }
 
   private loading: Promise<void> | null = null;
 
-  /** Once per page, however many parts of it ask (each writing tab does): the whole log comes
-   *  over from main only the once. */
+  /** Once per page, however many parts of it ask (each writing tab does). */
   init(): Promise<void> {
     return (this.loading ??= this.load());
   }
 
   private async load(): Promise<void> {
-    // Subscribe before loading so nothing that arrives in between is lost (the timeline drops
-    // anything it already has).
-    window.sidebar.onEvents((evs) => {
-      if (this.timeline.add(evs).added.length && this.ready) this.rev++;
-    });
-    window.sidebar.onSync((s) => (this.sync = s));
-    const [events, sync, device] = await Promise.all([
-      window.sidebar.load(),
-      window.sidebar.syncStatus(),
-      window.sidebar.device(),
-    ]);
-    this.timeline.add(events);
-    this.sync = sync;
-    this.device = device;
+    const o = await window.sidebar.storeOptions();
+    const live = await openStore(o);
+    this.options = o;
+    this.live = live;
+    this.feed = new FactFeed((query, bindValues) => rowsOf(live.query({ query, bindValues })));
+    if (o.hub) this.watchSync(live, o);
+    live.subscribe(CHANGED, () => this.catchUp());
+    window.sidebar.onCommit((drafts) => this.append(drafts));
+    if (this.early.length) this.commit(this.early.splice(0));
+    this.catchUp();
     this.ready = true;
     this.rev++;
   }
 
-  /** New facts: stamped and applied here at once, so what they change is on screen in the frame
-   *  that made them (no frame between, with the old state gone and the new not come: a flash),
-   *  then written by main. Nothing here waits for that: what follows a change follows it at once.
-   *  If main can't write them, the copy here is loaded again from its log, and that's reported. */
+  /** Read what's new in `facts` into the Model; true if anything was. */
+  private catchUp(): void {
+    if (!this.feed.catchUp().changed) return;
+    this.rev++;
+    for (const l of this.listeners) l();
+  }
+
+  /** Each time facts arrive or change (filecommits.ts). */
+  onFacts(fn: () => void): void {
+    this.listeners.push(fn);
+  }
+
+  /** New facts: stamped, committed, and read into the Model at once, so what they change is on
+   *  screen in the frame that made them (no frame between, with the old state gone and the new not
+   *  come: a flash). LiveStore keeps them in the page's storage before anything else, and pushes
+   *  them to the hub when it can. */
   append(drafts: Draft[]): string[] {
     const at = new Date().toISOString();
-    const evs = drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor: "you", device: this.device, ...d }));
-    if (this.timeline.add(evs).added.length) this.rev++;
-    window.sidebar.append(evs).catch((err: unknown) => this.unwritten(err));
+    const device = this.options?.device ?? "";
+    const skip = this.options?.skip ?? [];
+    const evs = drafts
+      .filter((d) => !skip.includes(d.type))
+      .map((d): Ev => ({ id: newId(), v: 1, at, actor: "you", device, ...d }));
+    if (!this.live) this.early.push(...evs);
+    else this.commit(evs);
     return evs.map((e) => e.id);
   }
 
-  /** Main couldn't write what was applied here: back to what its log says, and said. */
-  private async unwritten(err: unknown): Promise<void> {
-    const message = `not written, so undone here: ${err instanceof Error ? err.message : String(err)}`;
-    window.sidebar.report({ level: "error", message, where: "store" });
-    await this.reload();
+  private commit(evs: Ev[]): void {
+    this.live?.commit(...evs.map(({ type, ...carried }) => events[type](carried)));
+    this.catchUp();
   }
 
-  /** The copy here as main's log has it, from scratch. */
-  private async reload(): Promise<void> {
-    const fresh = new Timeline();
-    fresh.add(await window.sidebar.load());
-    this.timeline = fresh;
-    this.rev++;
+  /** How sync stands, for the mode line: whether the hub's in reach, and how many facts its
+   *  leader (or this window) holds that the hub hasn't confirmed. (The leader's sync state is LiveStore's own, not
+   *  its public API: the version is pinned exactly.) */
+  private watchSync(live: LiveStore, o: StoreOptions): void {
+    const server = o.server ?? undefined;
+    const leader = live[StoreInternalsSymbol].clientSession.leaderThread;
+    let online = false;
+    let upstream = 0;
+    let toLeader = 0;
+    const tell = () => {
+      const pending = upstream + toLeader;
+      this.sync = { state: online ? "online" : "offline", pending, ...(server ? { server } : {}) };
+    };
+    this.sync = { state: "connecting", pending: 0, ...(server ? { server } : {}) };
+    const watch = <A>(changes: Stream.Stream<A>, take: (a: A) => void) =>
+      Effect.runFork(
+        Stream.runForEach(changes, (a) =>
+          Effect.sync(() => {
+            take(a);
+            tell();
+          }),
+        ),
+      );
+    watch(live.networkStatus.changes, (s) => (online = s.isConnected));
+    watch(leader.syncState.changes, (s) => (upstream = s.pending.length));
+    // (Facts this window made that its leader hasn't taken yet: a moment, but not none.)
+    live.subscribeSyncStatus((s) => {
+      toLeader = s.pendingCount;
+      tell();
+    });
   }
 }
 

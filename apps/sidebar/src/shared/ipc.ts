@@ -2,7 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
-import type { Ev, Id } from "./model";
+import type { Draft, EventType, Id } from "./model";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -42,6 +42,23 @@ export interface LayoutChange {
 /** Neutron's hubs: the real log, and the sandbox (main/server.ts). */
 export type Server = "prod" | "dev";
 
+/** Where the renderer's store (LiveStore, docs/livestore.md) keeps the log, and the hub it syncs
+ *  with. */
+export interface StoreOptions {
+  /** This device: the store's client, and what its facts say they came from. */
+  device: string;
+  /** The store's name, one per hub ("prod", "dev"; a test's data dir: "test"). */
+  store: string;
+  /** The hub's websocket ("ws://host:port/sync"); null: none, the log stays here. */
+  hub: string | null;
+  /** Which hub (null: a test's own, SIDEBAR_DATA). */
+  server: Server | null;
+  /** Kept in the page's own storage (OPFS, shared by its windows), or in memory only (a test). */
+  storage: "opfs" | "memory";
+  /** Facts this place doesn't write (the Chrome panel: where you are, and tasks). */
+  skip?: EventType[];
+}
+
 export interface SyncStatus {
   state: "off" | "connecting" | "online" | "offline";
   /** Which hub (none: a test's own, SIDEBAR_DATA). */
@@ -70,18 +87,12 @@ interface ProblemReport {
 
 /** Renderer asks, main answers. */
 export interface Requests {
-  "store:load": { args: []; result: Ev[] };
+  /** Where the store keeps the log and syncs it. */
+  "store:options": { args: []; result: StoreOptions };
   /** A web page's title (null: none, or it couldn't be fetched). */
   "link:title": { args: [url: string]; result: string | null };
   /** The icon of the site a link is on, as a data URL (null: none). */
   "link:icon": { args: [url: string]; result: string | null };
-  /** This device's new facts, stamped in the renderer and applied there already
-   *  (store.svelte.ts): written, and told to every window (store:events; the one that made them
-   *  has them). The ids of those written (not ones it had). */
-  "store:append": { args: [events: Ev[]]; result: string[] };
-  /** The device this is, for the renderer to stamp its facts as. */
-  "store:device": { args: []; result: string };
-  "sync:status": { args: []; result: SyncStatus };
   /** :dev, :prod: start again on that hub. "there": already on it; "test": a test's data dir
    *  (SIDEBAR_DATA) decides, not this. */
   "server:use": { args: [server: Server]; result: "restarting" | "there" | "test" };
@@ -142,8 +153,9 @@ export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 
 /** Main tells the renderer. */
 export interface Pushes {
-  "store:events": Ev[];
-  "sync:changed": SyncStatus;
+  /** Facts main made (a capture, a reminder's answer), for the renderer to commit: its store is
+   *  this device's one writer (docs/livestore.md). */
+  "store:commit": Draft[];
   "wm:changed": SidebarStatus;
   /** A capture taken from the global shortcut landed as this entry. */
   "capture:done": Id;

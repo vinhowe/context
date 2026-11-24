@@ -16,6 +16,7 @@ const TYPES: Partial<Record<string, string>> = {
   ".css": "text/css",
   ".woff2": "font/woff2",
   ".json": "application/json",
+  ".wasm": "application/wasm",
 };
 
 export interface Session {
@@ -44,8 +45,9 @@ export async function openPage(root: string, evs: Ev[], now: number): Promise<Se
   await page.addInitScript(installSpeck);
   await page.addInitScript(installPerf);
   await page.addInitScript(watchStartup);
-  const [hooks, , storeApi, windowApi] = STUB;
-  for (const install of [hooks, storeApi, withLog, windowApi]) if (install) await page.addInitScript(install);
+  // (The stub, its seed log aside: the generated one is the hub's, filled before the hub starts.)
+  const [hooks, , ...rest] = STUB;
+  for (const install of [hooks, withLog, ...rest]) if (install) await page.addInitScript(install);
   const log = JSON.stringify(evs);
   await page.route("http://sidebar.test/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

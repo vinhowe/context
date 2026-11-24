@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
-import type { Commands, Requests, Server } from "$shared/ipc";
+import type { Commands, Requests, Server, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, storeAsset } from "./assets.js";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
@@ -11,7 +11,6 @@ import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { restartOn } from "./server.js";
 import type { EventLog } from "./store.js";
-import type { SyncClient } from "./sync.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -113,16 +112,13 @@ function registerWindowIpc(sidebar: SidebarWindow): void {
   );
 }
 
-export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: SidebarWindow, usage: UsageLog): void {
-  answer("store:load", () => {
+export function registerIpc(log: EventLog, store: StoreOptions, sidebar: SidebarWindow, usage: UsageLog): void {
+  answer("store:options", () => {
     startReached("log");
-    return log.events;
+    return store;
   });
-  answer("store:append", (events) => log.put(events).map((e) => e.id));
-  answer("store:device", () => log.device);
-  answer("sync:status", () => sync?.status ?? { state: "off" as const, pending: 0 });
   answer("capture:region", async ({ thread, caption }) => {
-    const res = await captureInto(log, thread);
+    const res = await captureInto(log, thread, (drafts) => sidebar.push("store:commit", drafts));
     // The capture UI takes the keyboard away; come back to caption it.
     if (res.entry && caption) sidebar.summon({ kind: "caption", entry: res.entry });
     return res;

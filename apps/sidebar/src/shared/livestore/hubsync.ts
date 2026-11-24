@@ -9,15 +9,23 @@ import { EventSequenceNumber, type LiveStoreEvent } from "@livestore/common/sche
 import { parseHub, type HubSaid } from "./hubsaid";
 import { toHub, toLive } from "./wire";
 
-type Meta = { hub: string };
+interface Meta {
+  hub: string;
+}
 type PullItem = SyncBackend.PullResItem<Meta>;
 type PullError = IsOfflineError | BackendIdMismatchError | UnknownError;
 type PushError = IsOfflineError | UnknownError | ServerAheadError;
 
 export interface HubSyncOptions {
-  /** The hub's websocket, "ws://host:port/sync". */
-  url: string;
+  /** The hub's websocket, "ws://host:port/sync" (else the store's sync payload says, `{ url }`:
+   *  the worker that syncs is built once, for any hub). */
+  url?: string;
 }
+
+const urlIn = (payload: unknown): string | undefined =>
+  typeof payload === "object" && payload !== null && "url" in payload && typeof payload.url === "string"
+    ? payload.url
+    : undefined;
 
 const offline = (cause: unknown) => new IsOfflineError({ cause });
 
@@ -69,7 +77,7 @@ const puller =
     );
 
 /** What the hub answered a push, for LiveStore. */
-function answered(m: HubSaid | null, first: LiveStoreEvent.Global.Encoded): Effect.Effect<void, PushError> {
+function answered(m: HubSaid | null, first: LiveStoreEvent.Global.Encoded): Effect.Effect<undefined, PushError> {
   if (!m) return Effect.fail(offline("closed"));
   if (m.t === "behind")
     return Effect.fail(
@@ -79,7 +87,7 @@ function answered(m: HubSaid | null, first: LiveStoreEvent.Global.Encoded): Effe
       }),
     );
   if (m.t === "error") return Effect.fail(new UnknownError({ cause: m.message }));
-  return Effect.void;
+  return Effect.succeed(undefined);
 }
 
 /** Pushes, one at a time (as LiveStore makes them), over a connection opened when first needed
@@ -98,9 +106,9 @@ function pusher(url: string, device: string) {
     return (ws = s);
   };
   const push = (batch: readonly LiveStoreEvent.Global.Encoded[]) =>
-    Effect.callback<void, PushError>((resume) => {
+    Effect.callback<undefined, PushError>((resume) => {
       const first = batch[0];
-      if (!first) return resume(Effect.void);
+      if (!first) return resume(Effect.succeed(undefined));
       const s = socket();
       const send = () => s.send(JSON.stringify({ t: "push", events: batch.map(toHub), after: first.seqNum - 1 }));
       if (s.readyState === WebSocket.OPEN) send();
@@ -114,16 +122,18 @@ function pusher(url: string, device: string) {
 }
 
 export const makeHubSync =
-  (o: HubSyncOptions): SyncBackend.SyncBackendConstructor<Meta> =>
-  ({ clientId }) =>
+  (o: HubSyncOptions = {}): SyncBackend.SyncBackendConstructor<Meta> =>
+  ({ clientId, payload }) =>
     Effect.gen(function* () {
+      const url = o.url ?? urlIn(payload);
+      if (!url) return yield* new UnknownError({ cause: "no hub to sync with (the sync payload's url)" });
       const isConnected = yield* SubscriptionRef.make(false);
       const connected = (on: boolean) => Effect.runSync(SubscriptionRef.set(isConnected, on));
-      const pushes = pusher(o.url, clientId);
+      const pushes = pusher(url, clientId);
       yield* Effect.addFinalizer(() => Effect.sync(pushes.close));
       return SyncBackend.of<Meta>({
         connect: Effect.void,
-        pull: puller(o.url, clientId, connected),
+        pull: puller(url, clientId, connected),
         push: pushes.push,
         ping: Effect.void,
         isConnected,

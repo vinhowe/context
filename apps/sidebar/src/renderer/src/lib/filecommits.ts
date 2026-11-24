@@ -12,5 +12,5 @@ function fileThem(): void {
 /** From the log as it loaded, and after each fact that arrives. */
 export function fileCommits(): void {
   fileThem();
-  window.sidebar.onEvents(() => setTimeout(fileThem, 0));
+  store.onFacts(() => setTimeout(fileThem, 0));
 }

@@ -5,9 +5,10 @@ CDP port) so both run side by side. For why it's shaped this way, read [DESIGN.m
 
 ## Model
 
-One append-only log, `events.jsonl`, in `~/Library/Application Support/note-sidebar/`. Override
-the location with `SIDEBAR_DATA`. Everything else is a projection of that log
-(`src/shared/model.ts`), which main and the renderer each replay.
+One append-only log, held by the renderer's store (LiveStore, in the page's storage, synced with
+the hub: docs/livestore.md); main keeps a copy of the hub's, `events.jsonl`, in
+`~/Library/Application Support/note-sidebar/` (`SIDEBAR_DATA` moves it). Everything else is a
+projection of the log (`src/shared/model.ts`), which main and the renderer each replay.
 
 - **Events** are present tense: `create edit file unfile restance open resolve focus unfocus
   delete restore track`, for day plans `commit decline uncommit mark schedule`, and for pins
@@ -60,16 +61,19 @@ the location with `SIDEBAR_DATA`. Everything else is a projection of that log
 Every device keeps its own full log and syncs it through the hub on neutron (`hub/`, systemd
 unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
 
-- This device's events are pushed until the hub acknowledges them; the ones still waiting are
-  listed in `sync.json` next to the log, and survive restarts. Offline works: they wait.
-- Everything else comes down, is added to the local log, and updates the window like any
-  other event. Images travel with the entries that use them.
-- Every device applies events in one order (time, then device, then the order made), so one
-  arriving late replays the projection and all devices end up showing the same thing
-  (`src/shared/timeline.ts`).
+- This device's events are pushed until the hub acknowledges them, by the renderer's store
+  (`src/shared/livestore/hubsync.ts`); the ones still waiting stay in the store and survive
+  restarts. Offline works: they wait. What main makes (a capture, a reminder's answer) it hands to
+  the renderer to commit.
+- Everything else comes down into the store, and updates the window like any other event. Images
+  travel with the entries that use them.
+- Every device applies events in one order, the hub's: the order it received them, a device's own
+  not yet confirmed after them (moved after what comes between). So all devices end up showing the
+  same thing; a fact made offline applies when it arrives, its `at` still saying when.
 - `SIDEBAR_HUB` points elsewhere. With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is
   set too, so test data never reaches the real hub.
-- The mode line shows a cloud: dim when synced, with a count while sending, amber when offline.
+- The mode line shows a cloud: dim when synced, amber when offline, with a count of what's
+  waiting to send. "Loading" while the store opens (the first time, the whole log from the hub).
 - While the sidebar has the keyboard, a frame runs round the whole window. Right ⌘⌘ brings the
   keyboard back to it.
 - **Dev and prod.** `:dev` starts the sidebar again on the sandbox hub (`ops/note-hub-dev.service`,
@@ -77,9 +81,8 @@ unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
   its own usage counts); `:prod` goes back. Nothing moves between
   them, and the mode line says "dev" all the while. The choice is this Mac's (`server.json`).
   On neutron, `scripts/dev-hub.sh reset` starts the sandbox again empty, `reset --prod` as a copy
-  of the real log. The hub names its log (`hub.json`), so devices on dev notice a reset: the
-  sidebar throws its dev copy away and starts again with the new one. Prod's copy is never thrown
-  away: if the real hub ever names another log, sync stops and says so.
+  of the real log. The hub names its log (`hub.json`), so devices notice a reset: the sidebar's
+  store stops syncing then (and keeps its copy: it's never thrown away by itself).
 - Both hubs are also behind Tailscale's HTTPS (`https://neutron.tailnet.ts.net:9430`, `:9431`
   for dev), which is how the phone reaches them.
 

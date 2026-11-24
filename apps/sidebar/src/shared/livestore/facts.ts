@@ -149,10 +149,9 @@ type Disagree = {
       : K
     : K;
 }[EventType];
-const agrees: [Disagree] extends [never] ? true : Disagree = true;
-const covers: Record<EventType, unknown> = DATA;
-void agrees;
-void covers;
+type Holds<T extends true> = T;
+type _Agree = Holds<[Disagree] extends [never] ? true : Disagree>;
+type _Covers = Holds<EventType extends keyof typeof DATA ? true : false>;
 
 const isType = (t: unknown): t is EventType => typeof t === "string" && Object.hasOwn(DATA, t);
 const isString = (v: unknown): v is string => typeof v === "string";
@@ -163,7 +162,7 @@ export function checkFact(v: unknown): Ev | null {
   if (typeof v !== "object" || v === null) return null;
   const e = v as Record<string, unknown>;
   if (!isType(e.type) || !isString(e.id) || !isString(e.at) || !isString(e.actor) || !isString(e.device)) return null;
-  const data = S.decodeUnknownOption(DATA[e.type] as S.Codec<unknown>)(e.data);
+  const data = S.decodeUnknownOption(DATA[e.type])(e.data);
   if (data._tag === "None") return null;
   return { id: e.id, type: e.type, v: 1, at: e.at, actor: e.actor, device: e.device, data: data.value } as Ev;
 }

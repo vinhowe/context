@@ -18,7 +18,6 @@
   import Rich from "./Rich.svelte";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
-  import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 
   const OVERLAY_MODE = {
     command: "CMD",
@@ -100,16 +99,22 @@
         title="On the dev hub: nothing written here reaches the real log (:prod goes back)">dev</span
       >
     {/if}
+    {#if !store.ready}
+      <span class="text-muted-foreground" data-loading title="The log is being opened (the first time, from the hub)"
+        >Loading</span
+      >
+    {/if}
     {#if sync.state !== "off"}
       <span
         class="flex items-center gap-0.5 {sync.state === 'offline'
           ? 'text-amber-600 dark:text-amber-400'
           : 'text-muted-foreground/60'}"
         title={syncTitle(sync, ui.now)}
-        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else if sync.pending}<CloudUpload
+        data-pending={sync.pending || undefined}
+        data-offline={sync.state === "offline" || undefined}
+        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
             class="size-3"
-          />{:else}<Cloud class="size-3" />{/if}{#if sync.pending}<span class="font-plain tabular-nums"
-            >{sync.pending}</span
+          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">{sync.pending}</span
           >{/if}</span
       >
     {/if}

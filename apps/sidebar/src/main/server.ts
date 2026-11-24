@@ -7,13 +7,12 @@ import { spawn } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { app, powerMonitor } from "electron";
-import type { Server } from "$shared/ipc";
+import type { Server, StoreOptions } from "$shared/ipc";
 import { report } from "./diag.js";
 import { writeAtomic } from "./files.js";
 import { markRestart } from "./restart.js";
 import type { EventLog } from "./store.js";
 import { SyncClient } from "./sync.js";
-import type { SidebarWindow } from "./window.js";
 
 const HUBS: Record<Server, string> = { prod: "ws://neutron:9330/sync", dev: "ws://neutron:9331/sync" };
 
@@ -46,6 +45,11 @@ export function placeOf(server: Server, dirs: { userData: string; logs: string }
     return { server, data: dirs.userData, usage: join(dirs.logs, "usage"), hub: env.SIDEBAR_HUB ?? HUBS.prod };
   const dev = join(dirs.userData, "dev");
   return { server, data: dev, usage: join(dev, "usage"), hub: HUBS.dev };
+}
+
+/** Where the renderer's store keeps the log, and the hub it syncs with (docs/livestore.md). */
+export function storeOptions(device: string, place: Place): StoreOptions {
+  return { device, store: place.server ?? "test", hub: place.hub || null, server: place.server, storage: "opfs" };
 }
 
 /** Starts the sidebar again on `server`. */
@@ -82,16 +86,14 @@ function hubStartedAgain(place: Place): void {
   restart();
 }
 
-/** Sync with the place's hub, if it has one. */
-export function startSync(log: EventLog, place: Place, sidebar: SidebarWindow): SyncClient | null {
+/** Sync main's copy of the log with the place's hub, if it has one. (Main reads it, for the
+ *  reminders and where a capture goes; the renderer's store writes: docs/livestore.md.) */
+export function startSync(log: EventLog, place: Place): SyncClient | null {
   if (!place.hub) return null;
   const sync = new SyncClient({
     url: place.hub,
     log,
     server: place.server ?? undefined,
-    onStatus: (s) => {
-      sidebar.push("sync:changed", s);
-    },
     onProblem: (message) => {
       report({ source: "main", level: "warn", message: `sync: ${message}` });
     },

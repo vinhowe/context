@@ -125,3 +125,14 @@ S(
 S("↵: Recipes chosen, a chip under the row, #reci gone from its words", k("Enter"));
 S("#3 ↵: stance 3; #pin 2w ↵: a pin", t(" #3"), k("Enter"), t(" #pin 2w"), k("Enter"));
 S("Esc Esc: kept, in Groceries and Recipes, felt, pinned", k("Escape", "Escape"));
+
+// ---- The store's sync (docs/livestore.md): the hub out of reach, a line written meanwhile kept
+// here and counted as not yet confirmed; the hub back, and it goes.
+S("the hub out of reach: offline in the mode line", js("window.__test.hubDown(true)"), { clock: 1000 });
+S("a line written meanwhile: kept here, one not confirmed", k("G", "o"), t("written offline"), k("Escape", "Escape"));
+S(
+  "the hub back: it goes, and the count with it",
+  js("window.__test.hubDown(false)"),
+  // (A second at a time: LiveStore tries again on a timer, after work of its own between.)
+  ...Array.from({ length: 6 }, () => ({ clock: 1000 })),
+);

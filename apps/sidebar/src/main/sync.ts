@@ -236,6 +236,8 @@ export class SyncClient {
       case "error":
         this.o.onProblem?.(`hub: ${msg.message}`);
         return;
+      case "behind": // (only a push that says where it follows hears this: main's never do)
+        return;
     }
   }
 

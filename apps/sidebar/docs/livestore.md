@@ -63,14 +63,34 @@ order is still one order, agreed by all.
 
 ## Steps
 
-1. The hub: checked pushes. Tests.
+1. The hub: checked pushes, and catching up says how far. Tests. **Done.**
 2. `livestore/`: events with schemas, the `facts` table, the hub sync backend; tested against a
-   real hub (node adapter, in memory).
-3. The renderer on LiveStore (stage 1). The behavior record runs on the in-memory adapter with
-   LiveStore's mock sync backend.
-4. Electron: `app://`, the shared worker; main hands its facts over. On photon against the test
-   data dir, then the real log.
+   real hub (node adapter, in memory). **Done.**
+3. The renderer on LiveStore (stage 1); main hands its facts over (`store:commit`); the Chrome
+   panel on the same store. **Done**: the behavior record runs on the in-memory adapter against a
+   hub in the page (`tests/behavior/hub.ts`, the real protocol), its steps waiting until the store
+   has nothing waiting; 599 steps, the same as before but for what was meant to change (main no
+   longer says the sync's state, so steps 166, 167 and 445 to 446 are empty now; three at the end
+   take the hub away and bring it back).
+4. Electron: `app://`, the shared worker. On photon against the test data dir, then the real log.
 5. Stage 2, a part at a time.
+
+## Found on the way
+
+- Opening a store with nothing in it, from a hub with a year of facts (the perf kit's: 30,431),
+  takes 15 s in the page; 54,953 take 27 s. Once per device (and after a storage format change).
+- A materializer may read only its fact: the first `facts` table said each row's sequence number,
+  and LiveStore refused it (the leader and the window disagreed). A row's place is its rowid.
+- The leader's count of facts the hub hasn't confirmed is LiveStore's own, not its public API
+  (`StoreInternalsSymbol`); the window's own count only covers what the leader hasn't taken.
+- Online, a fact waits for the hub a moment: the mode line showed the count for that moment, and
+  at 340 px it wrapped and moved the outline. It counts only while the hub's out of reach.
+- Main still has its push side (sync.ts, `EventLog.append`), unused now that the renderer
+  writes: it goes once this settles.
+- The record's last step (595, `#` in a row) wasn't steady before this either: a row in or out
+  of the outline's window, run to run.
+- The perf kit's scenes look for a thread at the top of Today, which is glance since 2026-11-18:
+  they stopped working then (startup still times).
 
 ## Open
 
