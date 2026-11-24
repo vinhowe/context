@@ -3,8 +3,10 @@
   // whether or not it holds anything. A folded thread with something in it: the dot ringed. On a
   // thread, a click opens or folds it (as l and h do). The selected row's bullet is the mark that
   // it's selected (larger; the accent while the sidebar has the keyboard), as outliners do, rather
-  // than a bar in the margin. The dot is centered on the text's small letters, not the line's box
-  // (a serif sits low in it): set in the text's font, at its middle (vertical-align: middle).
+  // than a bar in the margin. The dot sits at the text's optical middle: set in the text's font, at
+  // the middle of its small letters (vertical-align: middle), then raised toward its capitals' (a
+  // line of names and dates is mostly capitals and figures; at the small letters' middle it looked
+  // low).
   import { tally } from "./tally";
 
   const {
@@ -22,7 +24,7 @@
 </script>
 
 {#snippet dot()}
-  <span class="inline-block rounded-full align-middle {dotTone}"></span>
+  <span class="relative -top-[0.1em] inline-block rounded-full align-middle {dotTone}"></span>
 {/snippet}
 
 {#if ontoggle}
