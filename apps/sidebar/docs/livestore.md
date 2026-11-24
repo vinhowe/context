@@ -97,7 +97,8 @@ order is still one order, agreed by all.
    - What stands as the latest said, per thing (a prediction, a to-do, privacy, a thread's order,
      a due day), is one table (standing.ts), each part of the Model reading its kind from it.
    - A test holds LiveStore and node:sqlite to the same rows in every table, for any history.
-   - Next: the rest of the Model (buffers, pins, reports, rankings, the day's arrangement, plans,
+   - Pins (pinned.ts) and buffers (buffered.ts) have tables of their own.
+   - Next: the rest of the Model (challenge reports, rankings, the day's arrangement, plans,
      tasks), then the `facts` table and FactFeed, once the Model has nothing left to apply.
    - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
      from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.

@@ -7,7 +7,7 @@
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
-import { Pins, PIN_APPLY } from "./pins";
+import { Pins } from "./pins";
 import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
@@ -19,7 +19,7 @@ import { LISTLESS } from "./listless";
 import { Predictions } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
 import { ThreadOrders } from "./threadorder";
-import { Buffers, BUFFER_APPLY } from "./buffers";
+import { Buffers } from "./buffers";
 import { Backlinks } from "./refs";
 import { loadEntries, touched, type Projection } from "./livestore/projection";
 import { isKind, Standing, type Kind } from "./livestore/standing";
@@ -70,11 +70,9 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 const APPLY: { [K in EventType]?: Applier<K> } = {
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
-  ...PIN_APPLY,
   ...TASK_APPLY,
   ...RANK_APPLY,
   ...REPORT_APPLY,
-  ...BUFFER_APPLY,
 };
 
 /** More entries touched than this, and they're all read again (one query, not many). */
@@ -106,7 +104,7 @@ export class Model {
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
   readonly arrangement = new Arrangement();
   /** What's pinned where, and until when (pins.ts). */
-  readonly pins = new Pins();
+  readonly pins = new Pins(() => this.projection.rows("select * from pins order by rowid", {}));
   /** Tasks, and which are under way (tasks.ts). */
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
@@ -124,7 +122,7 @@ export class Model {
   /** Which entries refer to which (refs.ts): backlinks. */
   readonly backlinks = new Backlinks();
   /** The day's, the week's and the month's buffers (buffers.ts). */
-  readonly buffers = new Buffers();
+  readonly buffers = new Buffers(() => this.projection.rows("select * from buffers order by rowid", {}));
   /** Which lines are to-dos (todos.ts). */
   readonly todos = new Todos(this.stands.todo);
 
@@ -159,10 +157,7 @@ export class Model {
     for (const ev of evs) {
       this.projection.put(ev);
       if (ev.type === "create") this.made.add(ev.data.entry);
-      if (isKind(ev.type)) this.stands[ev.type].stale();
-      const stale = staleAfter(ev);
-      if (stale === "all") this.kept.clear();
-      else for (const key of stale) this.kept.delete(key);
+      this.staleAfter(ev);
       // Unknown types (from a newer client) have no applier and are skipped.
       const fn = (APPLY as Partial<Record<string, (m: Model, ev: Ev) => void>>)[ev.type];
       fn?.(this, ev);
@@ -170,6 +165,17 @@ export class Model {
     }
     if (ids.size > MANY) this.refresh(loadEntries(this.projection));
     else if (ids.size) this.refresh(loadEntries(this.projection, [...ids]), [...ids]);
+  }
+
+  /** What's kept that a fact can change, let go: the lists worked out here, and each part's
+   *  copy of its table. */
+  private staleAfter(ev: Ev): void {
+    const stale = staleAfter(ev);
+    if (stale === "all") this.kept.clear();
+    else for (const key of stale) this.kept.delete(key);
+    if (isKind(ev.type)) this.stands[ev.type].stale();
+    if (ev.type === "pin" || ev.type === "unpin") this.pins.stale();
+    if (ev.type === "buffer") this.buffers.stale();
   }
 
   /** Entries read from the projection: these replace what was kept of them (`ids`: those asked

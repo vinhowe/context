@@ -8,7 +8,7 @@
 //
 // A buffer is out of the threads view and the finders (they're reached from Today, by its day);
 // an entry filed in one is still in its own threads too.
-import type { Envelope, Id } from "./events";
+import type { Id } from "./events";
 import { newId } from "./ids";
 import type { Draft, Entry, Model } from "./model";
 import { dayStart } from "./plan";
@@ -21,52 +21,84 @@ export type Span = "day" | "week" | "month";
 const bufferKey = (span: Span, day: string): string =>
   span === "day" ? day : span === "week" ? weekOf(day) : monthOf(day);
 
-export class Buffers {
-  /** span and key → its thread now (where what's new goes, and whose order and notes stand) */
-  private readonly threads = new Map<string, Id>();
-  /** span and key → every thread that's been its buffer: two devices can each make one at once
-   *  (offline), and what's filed in either is that period's */
-  private readonly ever = new Map<string, Id[]>();
-  /** thread → its span and key */
-  private readonly buffers = new Map<Id, { span: Span; of: string }>();
+/** A row of the buffers table (livestore/buffered.ts), checked. */
+interface Row {
+  span: Span;
+  of: string;
+  thread: Id;
+  now: boolean;
+  latest: number;
+}
+const SPANS = new Set<unknown>(["day", "week", "month"]);
+function rowOf(v: unknown): Row | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (!SPANS.has(r.span) || typeof r.of !== "string" || typeof r.thread !== "string") return null;
+  return { span: r.span as Span, of: r.of, thread: r.thread, now: r.now === 1, latest: Number(r.latest) };
+}
 
-  buffer({ data }: Envelope<"buffer">): void {
-    const k = `${data.span} ${data.of}`;
-    // (null unsets the one now only: another device's, made at once, is still the period's.)
-    if (!data.thread) {
-      this.threads.delete(k);
-      return;
+/** The buffers as the table has them, read when asked (again after a `buffer`: `stale`). */
+export class Buffers {
+  private kept: {
+    /** span and key → its thread now (where what's new goes, and whose order and notes stand) */
+    threads: Map<string, Id>;
+    /** span and key → every thread that's been its buffer: two devices can each make one at once
+     *  (offline), and what's filed in either is that period's */
+    ever: Map<string, Id[]>;
+    /** thread → its span and key, as last said */
+    buffers: Map<Id, { span: Span; of: string }>;
+  } | null = null;
+
+  constructor(private readonly rows: () => readonly unknown[]) {}
+
+  stale(): void {
+    this.kept = null;
+  }
+
+  private get all() {
+    if (this.kept) return this.kept;
+    const k = {
+      threads: new Map<string, Id>(),
+      ever: new Map<string, Id[]>(),
+      buffers: new Map<Id, { span: Span; of: string; latest: number }>(),
+    };
+    for (const v of this.rows()) {
+      const r = rowOf(v);
+      if (!r) continue;
+      const key = `${r.span} ${r.of}`;
+      if (r.now) k.threads.set(key, r.thread);
+      k.ever.set(key, [...(k.ever.get(key) ?? []), r.thread]);
+      if ((k.buffers.get(r.thread)?.latest ?? -1) < r.latest)
+        k.buffers.set(r.thread, { span: r.span, of: r.of, latest: r.latest });
     }
-    this.threads.set(k, data.thread);
-    const all = this.ever.get(k) ?? [];
-    if (!all.includes(data.thread)) this.ever.set(k, [...all, data.thread]);
-    this.buffers.set(data.thread, { span: data.span, of: data.of });
+    return (this.kept = k);
   }
 
   of(span: Span, key: string): Id | undefined {
-    return this.threads.get(`${span} ${key}`);
+    return this.all.threads.get(`${span} ${key}`);
   }
 
   /** Every thread that's been that period's buffer, the one now last. */
   allOf(span: Span, key: string): readonly Id[] {
     const now = this.of(span, key);
-    const all = this.ever.get(`${span} ${key}`) ?? [];
+    const all = this.all.ever.get(`${span} ${key}`) ?? [];
     return now ? [...all.filter((t) => t !== now), now] : all;
   }
 
   /** Is that thread a buffer? */
   has(thread: Id): boolean {
-    return this.buffers.has(thread);
+    return this.all.buffers.has(thread);
   }
 
   /** A buffer thread's span and period, if it's one. */
   keyOf(thread: Id): { span: Span; of: string } | undefined {
-    return this.buffers.get(thread);
+    const b = this.all.buffers.get(thread);
+    return b && { span: b.span, of: b.of };
   }
 
   /** The day a day's buffer thread is for ("2026-11-17"), if it is one. */
   dayOf(thread: Id): string | undefined {
-    const b = this.buffers.get(thread);
+    const b = this.all.buffers.get(thread);
     return b?.span === "day" ? b.of : undefined;
   }
 }
@@ -133,14 +165,6 @@ export function queuedIn(m: Model, entry: Id, span: Span, day: string): Id[] {
 /** Is it queued on a span's buffer for that day (any of them)? */
 export const isQueued = (m: Model, entry: Id, span: Span, day: string): boolean =>
   queuedIn(m, entry, span, day).length > 0;
-
-/** The model's applier. */
-export const BUFFER_APPLY = {
-  buffer: (m: Model, ev: Envelope<"buffer">): void => {
-    // (Its name, its period's, is the projection's: livestore/entries.ts.)
-    m.buffers.buffer(ev);
-  },
-};
 
 /** Undoing a buffer's making writes no `buffer` fact: its thread's `create`, undone, deletes it, and
  *  a deleted thread is no period's (bufferOf, queueOf). So another device's, made at once, stays. */

@@ -39,6 +39,26 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, words: fc.constantFrom("", "it'll be fine") }),
   }),
   fc.record({ type: fc.constant("todo" as const), data: fc.record({ entry: id, on: fc.boolean() }) }),
+  fc.record({
+    type: fc.constant("buffer" as const),
+    data: fc.record({
+      thread: fc.option(id, { nil: null }),
+      span: fc.constantFrom("day" as const, "week" as const),
+      of: fc.constantFrom("2026-11-24", "2026-11-22"),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("pin" as const),
+    data: fc.record({
+      entry: id,
+      thread: fc.option(id, { nil: null }),
+      until: fc.constantFrom<string | null>(null, "2026-12-01"),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("unpin" as const),
+    data: fc.record({ entry: id, thread: fc.option(id, { nil: null }) }),
+  }),
   fc.record({ type: fc.constant("private" as const), data: fc.record({ thread: id, on: fc.boolean() }) }),
   fc.record({ type: fc.constant("order" as const), data: fc.record({ thread: id, order: fc.subarray(IDS) }) }),
   fc.record({

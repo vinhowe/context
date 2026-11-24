@@ -4,7 +4,7 @@
 // go. Pins stay few by upkeep, not by a rule, and nothing drops out unless you say so. The facts
 // are pin and unpin (events.ts); per entry and thread, the latest stands. The queries take the day
 // explicitly, so they're plain functions of the log and the clock.
-import type { Envelope, Id } from "./events";
+import type { Id } from "./events";
 import type { Model } from "./model";
 
 export interface Pin {
@@ -19,42 +19,48 @@ export interface Pin {
 
 const key = (thread: Id | null, entry: Id) => `${thread ?? ""} ${entry}`;
 
+/** A row of the pins table (livestore/pinned.ts), checked. */
+function pinFrom(v: unknown): Pin | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.entry !== "string" || typeof r.thread !== "string" || typeof r.since !== "string") return null;
+  return {
+    entry: r.entry,
+    thread: r.thread || null,
+    until: typeof r.until === "string" ? r.until : null,
+    since: r.since,
+  };
+}
+
+/** The pins as the table has them, read when asked (again after a pin or an unpin: `stale`). */
 export class Pins {
-  private readonly byKey = new Map<string, Pin>();
+  private kept: Map<string, Pin> | null = null;
+
+  constructor(private readonly rows: () => readonly unknown[]) {}
+
+  stale(): void {
+    this.kept = null;
+  }
+
+  private all(): Map<string, Pin> {
+    if (this.kept) return this.kept;
+    const out = new Map<string, Pin>();
+    for (const r of this.rows()) {
+      const p = pinFrom(r);
+      if (p) out.set(key(p.thread, p.entry), p);
+    }
+    return (this.kept = out);
+  }
 
   get(thread: Id | null, entry: Id): Pin | undefined {
-    return this.byKey.get(key(thread, entry));
+    return this.all().get(key(thread, entry));
   }
 
   /** Every pin, held or not (see `pinsAll`), in the order first pinned. */
   list(): Pin[] {
-    return [...this.byKey.values()];
-  }
-
-  pin({ at, data }: Envelope<"pin">): void {
-    const pin = this.get(data.thread, data.entry);
-    if (pin) pin.until = data.until;
-    else this.byKey.set(key(data.thread, data.entry), { ...data, since: at });
-  }
-
-  unpin({ data }: Envelope<"unpin">): void {
-    this.byKey.delete(key(data.thread, data.entry));
+    return [...this.all().values()];
   }
 }
-
-/** The model's appliers for pins (only for entries, and threads, it knows). */
-export const PIN_APPLY: {
-  pin: (m: Model, ev: Envelope<"pin">) => void;
-  unpin: (m: Model, ev: Envelope<"unpin">) => void;
-} = {
-  pin: (m, ev) => {
-    const { entry, thread } = ev.data;
-    if (m.exists(entry) && (thread === null || m.exists(thread))) m.pins.pin(ev);
-  },
-  unpin: (m, ev) => {
-    m.pins.unpin(ev);
-  },
-};
 
 /** A pin holds while its entry is in view and, in a thread, still filed there, the thread in view
  *  too. (Unfiling or deleting doesn't unpin: undo brings the pin back with them.) */
