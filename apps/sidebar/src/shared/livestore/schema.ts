@@ -4,9 +4,11 @@
 // where it's read (facts.ts), so a fact this version can't read never stops the log.
 //
 // Stage 1 of the projection: every fact a row of `facts`, in LiveStore's order (the hub's, then
-// this device's own not yet confirmed), which is read into the Model as before (feed.ts).
+// this device's own not yet confirmed), which is read into the Model as before (feed.ts). Stage 2:
+// the projection in tables of its own, a part at a time (entries.ts).
 import { Events, makeSchema, Schema, State } from "@livestore/livestore";
 import type { EventType } from "../events";
+import { entries, entryOps, filings } from "./entries";
 import { DATA } from "./facts";
 
 /** A fact, as an event carries it. */
@@ -57,11 +59,13 @@ const row = (type: string, a: typeof Carried.Type) =>
     .onConflict("id", "ignore");
 
 const materializers = State.SQLite.materializers(events, {
-  ...Object.fromEntries(TYPES.map((t) => [t, (a: typeof Carried.Type) => row(t, a)])),
+  ...Object.fromEntries(
+    TYPES.map((t) => [t, (a: typeof Carried.Type) => [row(t, a), ...entryOps(t, a.data, a.at, a.actor)]]),
+  ),
   other: (a: typeof Carried.Type) => row(a.type ?? "other", a),
 });
 
 export const schema = makeSchema({
   events,
-  state: State.SQLite.makeState({ tables: { facts }, materializers }),
+  state: State.SQLite.makeState({ tables: { facts, entries, filings }, materializers }),
 });

@@ -2,7 +2,7 @@
 
 The user, 2026-11-24: "I want to migrate to the new arch. Do the whole thing. We'll figure out
 phone later. Want a drizzle livestore spike." The new arch: event sourcing as a layer, LiveStore
-over SQLite, with Drizzle for queries. This says how, why, and what was measured. Branch
+over SQLite (Drizzle, asked for at first, left out: step 7). This says how, why, and what was measured. Branch
 `livestore`.
 
 ## What was measured (photon's log: 32,714 facts, 15 MB; neutron)
@@ -52,9 +52,8 @@ order is still one order, agreed by all.
 - **The projection**, in two stages:
   1. A `facts` table, every fact as a row in LiveStore's order, read into today's `Model`. The UI
      and every derivation stay as they are, and the behavior record guards the move.
-  2. The projection moves into tables (entries, filings, ...), written by materializers and read
-     with Drizzle (LiveStore's own query builder has no joins). Each `Model` part goes when nothing
-     reads it.
+  2. The projection moves into tables (entries, filings, ...), written by materializers as plain
+     SQL and read through LiveStore. Each `Model` part goes when nothing reads it.
 - **Main** holds no log. A capture or a pasted picture it keeps and sends to the hub (a picture
   from another device comes down the first time it's shown); the renderer writes the entry. The
   reminders due here the renderer works out, main shows, and a reply comes back to be written.
@@ -84,7 +83,13 @@ order is still one order, agreed by all.
    `note-hub.service.d/livestore.conf`, until the branch lands); the sidebar on photon from this
    branch, its first open from the hub in a few seconds. The phone and the dev hub are on the old
    ones until they're moved.
-7. Stage 2, a part at a time.
+7. Stage 2, a part at a time, LiveStore only (the user, 2026-11-24): its table definitions are
+   the one schema, its query builder the simple reads, raw SQL checked against a table's row schema
+   the few joins. Drizzle would have been a second schema, and its types would lie through
+   LiveStore (it converts rows in its own drivers). Begun: entries and filings as tables, kept by
+   materializers as plain SQL (entries.ts), held to the Model on any history (entries.test.ts);
+   nothing reads them yet. Next: the views that read entries and filings, then each part of the
+   Model in turn, and the `facts` table and FactFeed last.
 
 ## Found on the way
 

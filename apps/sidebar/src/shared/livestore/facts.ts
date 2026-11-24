@@ -111,6 +111,14 @@ type _Covers = Holds<EventType extends keyof typeof DATA ? true : false>;
 const isType = (t: unknown): t is EventType => typeof t === "string" && Object.hasOwn(DATA, t);
 const isString = (v: unknown): v is string => typeof v === "string";
 
+/** A fact's data checked against its type's schema: null if the type is unknown or it doesn't
+ *  say what its type does. */
+export function decodeData(type: string, data: unknown): unknown {
+  if (!isType(type)) return null;
+  const got = S.decodeUnknownOption(DATA[type])(data);
+  return got._tag === "None" ? null : got.value;
+}
+
 /** A fact from outside, checked: null if it isn't one this version knows (an unknown type, from a
  *  newer device, or data that doesn't say what its type does). */
 export function checkFact(v: unknown): Ev | null {
