@@ -75,6 +75,20 @@ export class EventStore {
     return { fresh, ids: valid.map((e) => e.id) };
   }
 
+  /** Store a batch that follows `after`, whole, or nothing: `behind` when the log is past
+   *  `after`; refused when an event isn't one or is held already (it would take a place the
+   *  device didn't count on). */
+  acceptAfter(after: number, incoming: unknown[]): { fresh: HubEvent[] } | { behind: number } | { refused: string } {
+    if (after !== this.seq) return { behind: this.seq };
+    const ids = new Set<string>();
+    for (const e of incoming) {
+      if (!isEvent(e)) return { refused: "not an event" };
+      if (this.ids.has(e.id) || ids.has(e.id)) return { refused: `already held: ${e.id}` };
+      ids.add(e.id);
+    }
+    return this.accept(incoming);
+  }
+
   /** Everything after `seq`, in batches of at most `chunk`, each tagged with its last seq. */
   *after(seq: number, chunk: number): Generator<{ events: HubEvent[]; seq: number }> {
     for (let i = Math.max(0, Math.min(seq, this.seq)); i < this.seq; i += chunk) {
@@ -85,13 +99,14 @@ export class EventStore {
 
   /** What a device asking from `seq` is sent: at least one batch, empty when it has everything,
    *  so it always hears which log this is. */
-  *catchUp(seq: number, chunk: number): Generator<{ events: HubEvent[]; seq: number; hub: string }> {
+  *catchUp(seq: number, chunk: number): Generator<{ events: HubEvent[]; seq: number; hub: string; head: number }> {
     let any = false;
+    const head = this.seq;
     for (const batch of this.after(seq, chunk)) {
       any = true;
-      yield { ...batch, hub: this.hub };
+      yield { ...batch, hub: this.hub, head };
     }
-    if (!any) yield { events: [], seq: this.seq, hub: this.hub };
+    if (!any) yield { events: [], seq: this.seq, hub: this.hub, head };
   }
 }
 

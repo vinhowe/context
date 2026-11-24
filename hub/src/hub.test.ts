@@ -51,7 +51,7 @@ async function device(base: string, name: string, after = 0) {
     until,
     received,
     lastSeq,
-    push: (events: HubEvent[]) => ws.send(JSON.stringify({ t: "push", events })),
+    push: (events: HubEvent[], after?: number) => ws.send(JSON.stringify({ t: "push", events, after })),
   };
 }
 
@@ -119,6 +119,25 @@ describe("hub", () => {
     const other = await hub();
     const elsewhere = (await fetch(`http://${other.base}/events?after=0`).then((r) => r.json())) as { hub: string };
     expect(elsewhere.hub).not.toBe(name);
+  });
+
+  it("takes a push that says where it follows only if nothing came between", async () => {
+    const { base } = await hub();
+    const a = await device(base, "a");
+    const b = await device(base, "b");
+    await a.until(() => a.heard.length > 0);
+    a.push([ev("a1"), ev("a2")], 0);
+    await a.until(() => a.heard.some((m) => m.t === "ack"));
+    b.push([ev("b1")], 0); // b hadn't heard a's
+    await b.until(() => b.heard.some((m) => m.t === "behind"));
+    expect(b.heard.find((m) => m.t === "behind")).toEqual({ t: "behind", seq: 2, after: 0 });
+    b.push([ev("b1")], 2);
+    await b.until(() => b.received().includes("b1"));
+    expect(b.received()).toEqual(["a1", "a2", "b1"]);
+    expect(b.lastSeq()).toBe(3);
+    a.push([ev("a1")], 3); // held already: its place would be wrong
+    await a.until(() => a.heard.some((m) => m.t === "error"));
+    expect(a.received()).toEqual(["a1", "a2", "b1"]);
   });
 
   it("refuses things that aren't events", async () => {

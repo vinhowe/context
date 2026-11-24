@@ -8,16 +8,23 @@ export interface HubEvent {
   type: string;
 }
 
-/** Device → hub. */
-export type ClientMessage<E = HubEvent> = { t: "hello"; device: string; after: number } | { t: "push"; events: E[] };
+/** Device → hub. A push that says `after` (the seq it follows) is taken only if the hub has
+ *  nothing past that (else `behind`, and nothing stored): so a device can know each of its
+ *  events' place in the one order before it counts them as kept (LiveStore, docs/livestore.md).
+ *  One that doesn't say (the phone) is taken as it comes. */
+export type ClientMessage<E = HubEvent> =
+  { t: "hello"; device: string; after: number } | { t: "push"; events: E[]; after?: number };
 
 /** Hub → device. `seq` is the hub's sequence number of the batch's last event. `hub` names this
  *  hub's log: it changes only when the log is started again (a dev hub reset), so a device that
  *  knew another one knows its own copy and its seq belong to a log that's gone. (A hub from
  *  before logs were named doesn't say.) */
 export type HubMessage<E = HubEvent> =
-  | { t: "events"; events: E[]; seq: number; hub?: string }
+  /** `head`, on catching up: how far the log went when it began (a device at it is caught up). */
+  | { t: "events"; events: E[]; seq: number; hub?: string; head?: number }
   | { t: "ack"; ids: string[] }
+  /** A push that said `after` when the hub was already at `seq`: nothing stored. */
+  | { t: "behind"; seq: number; after: number }
   | { t: "error"; message: string };
 
 /** Screenshots and other assets are stored by content: `<sha256>.<ext>`. */
@@ -54,6 +61,7 @@ export function parseClientMessage(raw: string): ClientMessage<unknown> | null {
       device: typeof m.device === "string" ? m.device : "?",
       after: typeof m.after === "number" ? m.after : 0,
     };
-  if (m.t === "push" && Array.isArray(m.events)) return { t: "push", events: m.events as unknown[] };
+  if (m.t === "push" && Array.isArray(m.events))
+    return { t: "push", events: m.events as unknown[], ...(typeof m.after === "number" ? { after: m.after } : {}) };
   return null;
 }

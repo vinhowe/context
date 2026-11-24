@@ -10,8 +10,9 @@
 //   ← { t: "events", events, seq, hub }  everything after `after` (at least one batch, maybe
 //                                      empty), then each new batch, live; seq is the seq of the
 //                                      batch's last event, hub names this log (see protocol.ts)
-//   → { t: "push", events }           this device's new events
+//   → { t: "push", events, after? }   this device's new events (after: the seq they follow)
 //   ← { t: "ack", ids }               stored (or already were)
+//   ← { t: "behind", seq, after }     a push after `after` when the log was at `seq`: not stored
 // HTTP, for scripts and agents (http.ts):
 //   GET  /health                      { events, devices, hub }
 //   GET  /events?after=N              { events, seq, hub }
@@ -24,7 +25,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { handler, MAX_BODY, type HttpContext } from "./http.js";
 import type { Fetcher } from "./pagefetch.js";
 import { Previews } from "./previews.js";
-import { parseClientMessage, type HubMessage } from "./protocol.js";
+import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
 import { AssetStore, EventStore } from "./store.js";
 
 export type { HubEvent, HubMessage } from "./protocol.js";
@@ -69,12 +70,25 @@ class Relay {
   /** Store what's new and tell every caught-up device. Returns the ids taken. */
   accept(incoming: unknown[], from: string): string[] {
     const { fresh, ids } = this.events.accept(incoming);
+    this.tell(fresh, from);
+    return ids;
+  }
+
+  /** A push that says where it follows: whole, or `behind` (or refused), nothing stored. */
+  private acceptAfter(ws: WebSocket, after: number, incoming: unknown[], from: string): void {
+    const r = this.events.acceptAfter(after, incoming);
+    if ("behind" in r) return send(ws, { t: "behind", seq: r.behind, after });
+    if ("refused" in r) return send(ws, { t: "error", message: r.refused });
+    send(ws, { t: "ack", ids: r.fresh.map((e) => e.id) });
+    this.tell(r.fresh, from);
+  }
+
+  private tell(fresh: HubEvent[], from: string): void {
     if (fresh.length) {
       const msg: HubMessage = { t: "events", events: fresh, seq: this.events.seq, hub: this.events.hub };
       for (const [ws, p] of this.peers) if (p.ready) send(ws, msg);
       this.say(`+${fresh.length} from ${from} (seq ${this.events.seq})`);
     }
-    return ids;
   }
 
   connect(ws: WebSocket): void {
@@ -93,6 +107,8 @@ class Relay {
   private receive(ws: WebSocket, peer: Peer, raw: string): void {
     const msg = parseClientMessage(raw);
     if (!msg) return send(ws, { t: "error", message: "not a message" });
+    if (msg.t === "push" && msg.after !== undefined)
+      return this.acceptAfter(ws, msg.after, msg.events, peer.device ?? "?");
     if (msg.t === "push") return send(ws, { t: "ack", ids: this.accept(msg.events, peer.device ?? "?") });
     peer.device = msg.device;
     this.say(`${msg.device} connected, has ${msg.after} of ${this.events.seq}`);
