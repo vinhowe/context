@@ -7359,7 +7359,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"<id49>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id49>\",\"order\":[\"<id51>\"]}}]"
   ],
-  "dom": "714cf333b997"
+  "dom": "15403bf7c652"
  },
  {
   "i": 583,
@@ -7373,7 +7373,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"<id49>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id28>\",\"<id36>\",\"<id46>\",\"<id47>\",\"<id49>\",\"<id51>\"]}}]"
   ],
-  "dom": "53373089223b"
+  "dom": "fa6e5cd6c8bc"
  },
  {
   "i": 584,
@@ -7388,7 +7388,7 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"<id49>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id49>\",\"order\":[\"<id51>\"]}}]",
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"<id49>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id28>\",\"<id36>\",\"<id46>\",\"<id47>\",\"<id49>\",\"<id51>\"]}}]"
   ],
-  "dom": "53373089223b"
+  "dom": "fa6e5cd6c8bc"
  },
  {
   "i": 585,
@@ -7440,7 +7440,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"<id51>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id51>\",\"order\":[\"<id52>\"]}}]"
   ],
-  "dom": "2f52db3278f8"
+  "dom": "6a5a48ad7d0f"
  },
  {
   "i": 589,
@@ -7449,11 +7449,11 @@
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\n\nRecipes\n\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nright\nto come here\nUndid in a level\nAX off",
   "focus": "div",
   "selected": [
-   "lk"
+   "<id52>"
   ],
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id51>\",\"order\":[]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"<id51>\"}}]"
   ],
-  "dom": "85abef64d987"
+  "dom": "f3ab2e3cf040"
  }
 ]

@@ -3,7 +3,6 @@
 // last; out, it leaves the row it's under for that row's own thread, right after it. Only the
 // parent it's shown under changes: its other threads keep it. One undo. Editing, the text is
 // saved first and editing carries on; a row being written (newrow.ts) moves before it's kept.
-import { tick } from "svelte";
 import type { Draft, Id } from "$shared/model";
 import { setOpen } from "./folding";
 import { perform } from "./history";
@@ -54,47 +53,51 @@ function moved(entry: Id, from: Id, to: Id, after: Id | null): Draft[] {
   ];
 }
 
-/** The row of `entry` under `parent` selected again, where it is now. */
-async function reselect(entry: Id, parent: Id): Promise<Row | undefined> {
-  await tick();
-  const rows = outline.rows.filter(isRow);
-  const row = rows.find((r) => r.entry.id === entry && r.context === parent) ?? rows.find((r) => r.entry.id === entry);
-  if (row) outline.selectedKey = row.key;
-  return row;
+/** Where a row will be once it's moved under the row at `parentKey` (a key is a path): selected
+ *  as the move's made, so the selection never loses it. */
+async function moveTo(entry: Id, parentKey: string, drafts: Draft[], label: string): Promise<void> {
+  const to = `${parentKey}/${entry}`;
+  outline.moving = { from: outline.selectedKey ?? "", to };
+  outline.selectedKey = to;
+  await perform(label, drafts);
 }
 
-/** Tab / >>: the selected row a level in. Its row now, if it moved. */
-export async function indent(): Promise<Row | undefined> {
+/** The key of the line a row's key is under (its path less its last step). */
+const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
+
+/** Tab / >>: the selected row a level in. */
+export async function indent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
   const above = siblingAbove(i);
   if (!isRow(r) || !r.context || !above) {
     flash("Nothing above it at its level to go under", "warn");
-    return undefined;
+    return;
   }
-  await perform("in a level", moved(r.entry.id, r.context, above.entry.id, null));
-  setOpen(above.key, true);
-  return reselect(r.entry.id, above.entry.id);
+  await moveTo(r.entry.id, above.key, moved(r.entry.id, r.context, above.entry.id, null), "in a level");
+  setOpen(above.key, true); // (a thread now, so its fold: open)
 }
 
-/** ⇧Tab / <<: the selected row a level out. Its row now, if it moved. */
-export async function outdent(): Promise<Row | undefined> {
+/** ⇧Tab / <<: the selected row a level out. */
+export async function outdent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
   const parent = parentRow(i);
   if (!isRow(r) || !r.context || !parent?.context) {
     flash("It's at the top level here already", "warn");
-    return undefined;
+    return;
   }
-  await perform("out a level", moved(r.entry.id, r.context, parent.context, parent.entry.id));
-  return reselect(r.entry.id, parent.context);
+  const drafts = moved(r.entry.id, r.context, parent.context, parent.entry.id);
+  return moveTo(r.entry.id, pathOf(parent.key), drafts, "out a level");
 }
 
 /** Tab / ⇧Tab editing a row: saved, moved, and editing it again where it is now (it stays put,
  *  still open, if it can't go). */
 export async function shiftEditing(text: string, dir: 1 | -1): Promise<void> {
   const insert = ui.vimMode === "insert" ? "end" : false;
+  const id = outline.selRow?.entry.id;
   await saveEdit(text);
-  const row = (await (dir > 0 ? indent() : outdent())) ?? outline.selRow;
-  if (row) ui.editing = { kind: "entry", key: row.key, id: row.entry.id, insert, cursor: "end" };
+  await (dir > 0 ? indent() : outdent());
+  const key = outline.selectedKey; // (where it is now, or will be in a moment)
+  if (id && key) ui.editing = { kind: "entry", key, id, insert, cursor: "end" };
 }

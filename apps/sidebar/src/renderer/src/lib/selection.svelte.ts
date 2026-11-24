@@ -36,6 +36,9 @@ class Outline {
   /** In the thread on screen, the folds you closed: its threads open by default (folding.ts). */
   shut = $state<string[]>([]);
   selectedKey = $state<string | null>(null);
+  /** A row being moved (a key is a path, so its key changes): selected where it's going, and
+   *  until it's there, shown selected where it was. */
+  moving: { from: string; to: string } | null = null;
   /** The log's scroll box (half-page moves are measured against it). */
   log = $state<HTMLElement>();
   /** The sections on screen, the folded ones' entries left out (sections.svelte.ts). */
@@ -116,8 +119,12 @@ class Outline {
   });
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;
-    const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
+    const key = this.selectedKey;
+    const i = key ? this.rows.findIndex((r) => r.key === key) : -1;
     if (i >= 0) return i;
+    // A row moving (nesting.ts): where it was, until it's where it's going.
+    const was = this.moving?.to === key ? this.rows.findIndex((r) => r.key === this.moving?.from) : -1;
+    if (was >= 0) return was;
     // None yet: the last line.
     return this.rows.length - 1;
   });
