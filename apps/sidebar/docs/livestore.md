@@ -1,0 +1,81 @@
+# The sidebar on LiveStore (2026-11-24)
+
+The user, 2026-11-24: "I want to migrate to the new arch. Do the whole thing. We'll figure out
+phone later. Want a drizzle livestore spike." The new arch: event sourcing as a layer, LiveStore
+over SQLite, with Drizzle for queries. This says how, why, and what was measured. Branch
+`livestore`.
+
+## What was measured (photon's log: 32,714 facts, 15 MB; neutron)
+
+| | |
+|---|---|
+| Today: replaying the log into the projection in memory (`Timeline`) | 60 ms |
+| LiveStore: committing the whole log, in memory or on disk | 4.8 s, then ~18 s more while its eventlog is written |
+| LiveStore: opening a store already on disk | ~1 s |
+| LiveStore: opening after a table or materializer changed (rebuilt from its eventlog) | 8 s |
+| A query over the tables (group by thread) | 1–2 ms |
+
+26,188 of the facts are `look`s from the Chrome extension. 10 of the 32,714 arrived out of time
+order.
+
+So: the first load (once per device) and a rebuild after a schema change cost seconds, not
+milliseconds, and photon is slower than neutron. Everything after is fast, and a write is durable
+locally before anything else (the gap the old design had).
+
+## The order: the hub's, not time's
+
+LiveStore's log has one total order, the sync server's; a device pulls before it pushes, and its
+own unconfirmed facts are rebased onto what it pulled (rolled back and applied again). Our hub
+already numbers facts as they arrive (`seq`), so that's the order. Before, facts applied by time,
+then device, then the order made, and a late fact replayed the projection from its place.
+
+What changes: a fact made offline applies when it reaches the hub, not at its time. Its `at` still
+says when it happened (a day's log, a fact's day: everything that reads `at` reads it as before).
+In photon's log 10 facts in 32,714 arrived late. **Every device still sees the same thing**: the
+order is still one order, agreed by all.
+
+## The shape
+
+- **The hub** keeps its log and its protocol, and checks a push that says where it follows
+  (`after`): if the hub has more than that, it stores nothing and answers `behind` (LiveStore's
+  `ServerAheadError`; the device pulls, rebases, pushes again). The phone's pushes, which don't
+  say, are taken as before. The hub keeps whatever an event carries, so LiveStore's session id
+  rides along (`session`), which LiveStore needs to recognise its own facts coming back.
+- **The renderer** holds the store: LiveStore's web adapter (OPFS, the leader in a shared worker,
+  so the pop-out and writing windows share it). Its sync backend (`livestore/hubsync.ts`) talks to
+  the hub directly over the websocket. The LiveStore client id is the device's name, so `device`
+  means what it did. In Electron the pages load from `app://` (a standard, secure scheme), since
+  OPFS and shared workers need a real origin.
+- **Each fact type is a LiveStore event of the same name** (`livestore/events.ts`), its data
+  checked by an Effect schema: data from outside starts unknown and is checked, which the old
+  store:append never did.
+- **The projection**, in two stages:
+  1. A `facts` table, every fact as a row in LiveStore's order, read into today's `Model`. The UI
+     and every derivation stay as they are, and the behavior record guards the move.
+  2. The projection moves into tables (entries, filings, ...), written by materializers and read
+     with Drizzle (LiveStore's own query builder has no joins). Each `Model` part goes when nothing
+     reads it.
+- **Main** stops being the renderer's store. What it writes (a capture, a reminder's answer) it
+  hands to the renderer to commit; what it reads (the current thread, reminders) it keeps from
+  its own hub connection, as now.
+- **The Chrome panel** runs the same renderer, so the same store and hub sync.
+- **The phone**: later. It speaks the hub's old protocol meanwhile.
+
+## Steps
+
+1. The hub: checked pushes. Tests.
+2. `livestore/`: events with schemas, the `facts` table, the hub sync backend; tested against a
+   real hub (node adapter, in memory).
+3. The renderer on LiveStore (stage 1). The behavior record runs on the in-memory adapter with
+   LiveStore's mock sync backend.
+4. Electron: `app://`, the shared worker; main hands its facts over. On photon against the test
+   data dir, then the real log.
+5. Stage 2, a part at a time.
+
+## Open
+
+- A `look` costs LiveStore as much as any fact, and they're 80% of the log: they could live
+  elsewhere (they're the extension's record of time on sites, read by `looks.ts`).
+- LiveStore is beta (0.5; minor releases may break, and a storage format change rebuilds every
+  device's copy). Pinned to exact versions.
+- No compaction yet, in LiveStore (on its roadmap) or here.

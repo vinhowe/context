@@ -17,9 +17,19 @@
     "gateway": "node --import ./src/report/resolve.ts src/gateway/main.ts"
   },
   "dependencies": {
+    "@effect/opentelemetry": "4.1.4",
+    "@effect/platform-browser": "4.1.4",
+    "@effect/platform-node": "4.1.4",
     "@fontsource/comic-relief": "5.3.0",
     "@fontsource/source-serif-pro": "5.3.0",
+    "@livestore/adapter-node": "0.5.0",
+    "@livestore/adapter-web": "0.5.0",
+    "@livestore/common": "0.5.0",
+    "@livestore/livestore": "0.5.0",
+    "@livestore/wa-sqlite": "0.5.0",
     "dompurify": "^3.2.3",
+    "drizzle-orm": "0.45.4",
+    "effect": "4.1.4",
     "marked": "^15.0.4",
     "ws": "^8.18.0"
   },

@@ -4,6 +4,22 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@livestore/common': 0.5.0
+  '@livestore/utils': 0.5.0
+  '@livestore/webmesh': 0.5.0
+  '@livestore/sqlite-wasm': 0.5.0
+  '@livestore/wa-sqlite': 0.5.0
+  '@livestore/devtools-web-common': 0.5.0
+  effect: 4.1.4
+  '@effect/opentelemetry': 4.1.4
+  '@effect/platform-browser': 4.1.4
+  '@effect/platform-bun': 4.1.4
+  '@effect/platform-node-shared': 4.1.4
+  '@effect/platform-node': 4.1.4
+  '@effect/vitest': 4.1.4
+  '@livestore/common-cf': 0.5.0
+
 importers:
 
   .:
@@ -114,15 +130,45 @@ importers:
 
   apps/sidebar:
     dependencies:
+      '@effect/opentelemetry':
+        specifier: 4.1.4
+        version: 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser':
+        specifier: 4.1.4
+        version: 4.1.4(effect@4.1.4)
+      '@effect/platform-node':
+        specifier: 4.1.4
+        version: 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
       '@fontsource/comic-relief':
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource/source-serif-pro':
         specifier: 5.3.0
         version: 5.3.0
+      '@livestore/adapter-node':
+        specifier: 0.5.0
+        version: 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/adapter-web':
+        specifier: 0.5.0
+        version: 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/common':
+        specifier: 0.5.0
+        version: 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/livestore':
+        specifier: 0.5.0
+        version: 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/wa-sqlite':
+        specifier: 0.5.0
+        version: 0.5.0
       dompurify:
         specifier: ^3.2.3
         version: 3.4.14
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@cloudflare/workers-types@4.20251118.0)(@opentelemetry/api@1.10.0)
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
       marked:
         specifier: ^15.0.4
         version: 15.0.12
@@ -449,6 +495,9 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
+  '@cloudflare/workers-types@4.20251118.0':
+    resolution: {integrity: sha512-O1BlPjaQlM5rsxf8rc8NwNrXduzXMCWZDsSelI1SEyt0zYuBYMzn0kNrrD2bXAtXeYCk6LrX98037AlVdGXBUw==}
+
   '@codemirror/autocomplete@6.20.3':
     resolution: {integrity: sha512-tlosUqb+3BbxCxZdu4tKeRghPFC+QM7q4X5YhKV2eCmPG+1r2F3f4AaSz5sCrFqUtX4Jh20VFTKecl16MgiV9g==}
 
@@ -484,6 +533,73 @@ packages:
 
   '@codemirror/view@6.43.9':
     resolution: {integrity: sha512-sTuUzTpPMFebRhg6dawChoKKgndIwfjmJgKVxBefPElcU2NwQ6AFroupk0SFqEerQyZOGRfDNnSN8Dw/lMAsXw==}
+
+  '@effect/opentelemetry@4.1.4':
+    resolution: {integrity: sha512-VJnookNrIWk0ZHl51DYMTRHXZrogR13kSSOJzcDxGhyUNDHvgWg217OY4R6bOrtdgM3mrPQiLRGNZ0a7bGyAJg==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.9.0 <2.0.0'
+      '@opentelemetry/api-logs': '>=0.203.0 <0.300.0'
+      '@opentelemetry/resources': '>=2.0.0 <3.0.0'
+      '@opentelemetry/sdk-logs': '>=0.203.0 <0.300.0'
+      '@opentelemetry/sdk-metrics': '>=2.0.0 <3.0.0'
+      '@opentelemetry/sdk-trace-base': '>=2.0.0 <3.0.0'
+      '@opentelemetry/sdk-trace-node': '>=2.0.0 <3.0.0'
+      '@opentelemetry/sdk-trace-web': '>=2.0.0 <3.0.0'
+      '@opentelemetry/semantic-conventions': '>=1.33.0 <2.0.0'
+      effect: 4.1.4
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      '@opentelemetry/api-logs':
+        optional: true
+      '@opentelemetry/resources':
+        optional: true
+      '@opentelemetry/sdk-logs':
+        optional: true
+      '@opentelemetry/sdk-metrics':
+        optional: true
+      '@opentelemetry/sdk-trace-base':
+        optional: true
+      '@opentelemetry/sdk-trace-node':
+        optional: true
+      '@opentelemetry/sdk-trace-web':
+        optional: true
+
+  '@effect/platform-browser@4.1.4':
+    resolution: {integrity: sha512-oh6SxR62VaU8xzpVloHRJwK4ADBXCzlnjgcvV6zHc9h4PwmdhQvlfrXFu38tvqJTgK31Z1VnzbkLtymWHbEUSA==}
+    peerDependencies:
+      effect: 4.1.4
+
+  '@effect/platform-bun@4.1.5':
+    resolution: {integrity: sha512-VzUugWhIKQSWp/xtFrYIrCISDcUXWrCFfxSkqg8ul0DZgo23WRqfz+38Y3mJ2NenUv5kUj14FnjLohm2t8ZGCw==}
+    peerDependencies:
+      effect: 4.1.4
+
+  '@effect/platform-node-shared@4.1.4':
+    resolution: {integrity: sha512-DWdfphHGOFJNj/mYadgpT3jIm8aRXDcPrQiGXFBH4p2H4XmA7iYMrPsI8NxVgZ7kNX0q1+FGJZJama0tINHRAg==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      effect: 4.1.4
+
+  '@effect/platform-node-shared@4.1.5':
+    resolution: {integrity: sha512-JzlrYe4uKaBFTWihBRXo2pDjkUVB39kQpKdGfXdbp7Co5sKT8hbcjOmdB5pg/WOYESdGTddd3fxD4lwlZELbZQ==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      effect: 4.1.4
+
+  '@effect/platform-node@4.1.4':
+    resolution: {integrity: sha512-h7QExTPq/RfYtHP/8tMlgfBvqYsuJKhxfkU6w0+NaF/ihqQ8Y3GH9t28ltupQjoqMM7P6W5gy8rOji7F0qVrmg==}
+    engines: {node: '>=22.19.0'}
+    peerDependencies:
+      effect: 4.1.4
+      redis: '>=5.1.0 <7.0.0'
+
+  '@effect/vitest@4.1.5':
+    resolution: {integrity: sha512-18u1013wkJtSelk1ZYLc/5aUnluTQyDfi2hAemkJW1GQ9qXw4mtPSiSf0AXZPhesmGCvG1Dk2C4JYD2sz+R72w==}
+    peerDependencies:
+      effect: 4.1.4
+      vitest: '>=5.0.0 <6.0.0'
 
   '@electron/get@2.0.3':
     resolution: {integrity: sha512-Qkzpg2s9GnVV2I2BjRksUi43U5e6+zaQMcjoJy0C+C5oxaKl+fmckGDQFtRpZpZV0NQekuZZ+tGz7EA9TVnQtQ==}
@@ -931,6 +1047,121 @@ packages:
   '@lezer/markdown@1.8.0':
     resolution: {integrity: sha512-X6w3A2NpyhdtGqTWRJB8gR4QDXBaFMbTOs780ZdZ15KKCfBXOQTKcB3Vr+W6tqJHVlealt53tLmHRvOqPTQgYA==}
 
+  '@livestore/adapter-node@0.5.0':
+    resolution: {integrity: sha512-w8zacUv2sIV/nscRamv6INSTicvK3jc6BhbBe18gnoCH7hBjIgnz8kFY2X/16sU5bkc1EOpGdddmT2z8aFRcVA==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/adapter-web@0.5.0':
+    resolution: {integrity: sha512-IAd8kjZ2wmly+KuZ15K4+v3TNYXjgR8/rAxgRuuGXEQWcX6oMlkuQGuNelydk+qa7NCzbJ+33M7PLD5HeyC4LQ==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/common-cf@0.5.0':
+    resolution: {integrity: sha512-7v2K9UmCuk5AYjBO+pUJtJZH8aIFTFNBtVqRtUWg7Hx3eRVj4XwGOHZJWWWDGvRTM1jGwecIY5CyqaEv0u6koQ==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/common@0.5.0':
+    resolution: {integrity: sha512-nB49e5/pmV/bHRAoz/9+uo2TuY+N1B8dOtQIImFgeECczXu2rwwZZ1PBx0i1sd9AceSTRIPfMpFb4xwTQbFTAg==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/livestore@0.5.0':
+    resolution: {integrity: sha512-0OtOMWSQ9TuvDkTK/+q/3dLeC2NmbBUsQi868ZkiSrR5MkaT/VkPJm+ld+XrF0MLQkupanjAC1pzsyq8GzW4Xw==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/sqlite-wasm@0.5.0':
+    resolution: {integrity: sha512-OuedAkfG96ND4iAJN3p10p4GOzEJWHbqCrv10oLk/A4VoUfdg4JBFJ1xBSo1imYoS72eKqCkDRmh9O5fDod7Tw==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/utils@0.5.0':
+    resolution: {integrity: sha512-WtejGrmwTLlvLVSN8EQt9YEbLNz+yvm1TtvYJZVWn1jbl9ERkI+KUfO1dhIaiFSGEMmEIrpiNHWXJeVr57MQNQ==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
+  '@livestore/wa-sqlite@0.5.0':
+    resolution: {integrity: sha512-+DYfVxLcj2TuqfH3x/rZvCh4ujZMWCUbXwDVZB7TeVfePELN78d1+pMZDHYSXh08Napm405B3PYmFxeh9Suw+g==}
+
+  '@livestore/webmesh@0.5.0':
+    resolution: {integrity: sha512-x5K8CBOlTt/HPWjtZMFa3zoWpoPYIoksMv2Rnu1pzVM3N5v8fZHzRUt4sHz01k4y50HBa5rTE4+zgwAwlPsLog==}
+    peerDependencies:
+      '@effect/opentelemetry': 4.1.4
+      '@effect/platform-browser': 4.1.4
+      '@effect/platform-bun': 4.1.4
+      '@effect/platform-node': 4.1.4
+      '@effect/platform-node-shared': 4.1.4
+      '@effect/vitest': 4.1.4
+      '@opentelemetry/api': ^1.9.0
+      '@opentelemetry/resources': ^2.2.0
+      '@standard-schema/spec': ^1.1.0
+      effect: 4.1.4
+
   '@lucide/svelte@1.51.0':
     resolution: {integrity: sha512-FNoBtfrnQS1LV7yRm8T8pF6OH72BzCyPOWrOmVcpqGGLFmQZndRB4h0qhzUKqPq2JNkSfF7f4tUaiCwdY4WFfg==}
     peerDependencies:
@@ -961,6 +1192,30 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || ^2.0.0-alpha.4
       '@emnapi/runtime': ^1.7.1 || ^2.0.0-alpha.4
+
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
+
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/core@2.12.1':
+    resolution: {integrity: sha512-3hr6Pj0/G0oVgIGb97IVcw9BjZ6eudonKjrmQxw7JquyU/XmVbJelkmyoU0sT/OvHGkv+r1tcrwv8MbSX7aKHw==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.0.0 <1.10.0'
+
+  '@opentelemetry/resources@2.12.1':
+    resolution: {integrity: sha512-IwrNcuLCvnJAnNLkXxx0Uw+rjBkVW6VGQrhd7PanNf0LavOzkTk9sDAjdqegM7p/VdxefNRrii6d+wBRJfz35g==}
+    engines: {node: ^18.19.0 || >=20.6.0}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.3.0 <1.10.0'
+
+  '@opentelemetry/semantic-conventions@1.45.0':
+    resolution: {integrity: sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw==}
+    engines: {node: '>=14'}
 
   '@oxc-parser/binding-android-arm-eabi@0.139.0':
     resolution: {integrity: sha512-22EsXTA3Vc7OvrF4bfT48PFln2UbxkVgrp/Tm32qLw76Dv7SmcInfClJe6yPYamnli6HiqasnESZ5ezN+X4ybg==}
@@ -1414,6 +1669,42 @@ packages:
     resolution: {integrity: sha512-6TYRFBxthmW0IULsZjik2Gu62jc17xPILlcSIXTXfrhDH4etIcissalZ+RO5oweMWidM3jJ38QJbkD2C6J0/LA==}
     engines: {node: '>=14'}
 
+  '@redis/bloom@6.4.0':
+    resolution: {integrity: sha512-haBv1OKeJoKxoAxwKEHPDKdoZaLIuWAKNr4VFRF2C3Rjjn7Ese5fijEW6295rMBIyddZfuIOcvH1aZ/yKzy8vQ==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
+  '@redis/json@6.4.0':
+    resolution: {integrity: sha512-Dtxn3c2u5H5r3MA6kMrFI6iSOo4BIwibwkep94BMBD5ba1Eik1UYIwInX9lZ10RdUT4+BD7ZS9lAoORBvXUEYg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/search@6.4.0':
+    resolution: {integrity: sha512-B4L2OD5BMwbOYewQ9KGJfukLUkRQz1gc91TEOxz76KLeJsLbHB0XXa7sKMNoB3JURPWvhuY0PE04fHQVYZPZKg==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
+  '@redis/time-series@6.4.0':
+    resolution: {integrity: sha512-5QpeIlX/r0h0//JfJ8h4/Il9i0SGHhnOkdcocOhFDp0pb8VgVCEkxeCkUx8IR3g3rlq+uiPIf4NCueveHS9Vbw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@redis/client': ^6.4.0
+
   '@replit/codemirror-vim-core@0.1.0':
     resolution: {integrity: sha512-1i6EBKpcNfDKvTmTh6N6g9lL6udD5t+uFNh4JCqozRnVlvUGOps7h/QzS2ne4zcvPUjvApKpmcP7Grc3fNbZiQ==}
 
@@ -1554,6 +1845,9 @@ packages:
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
+
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
   '@sveltejs/acorn-typescript@1.0.13':
     resolution: {integrity: sha512-wgKggnhZVL9Bfx1OaKKTrYY9BFRk6C8UAkQNUcIv1+llzYrIqy+RZm5HPKzn0NpEBvTVhTqB4kQyllZywsRBRQ==}
@@ -1723,6 +2017,9 @@ packages:
 
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@types/yauzl@2.10.3':
     resolution: {integrity: sha512-oJoftv0LSuaDZE3Le4DbKX+KS9G36NzOeSap90UIK0yMA/NhKJhqlSGtNDORNRaIbQfzjXDrQa0ytJ6mNRGz/Q==}
@@ -2054,12 +2351,110 @@ packages:
   dompurify@3.4.14:
     resolution: {integrity: sha512-dVoH9z+MY+C9IilgGCk3YfFqjLi3fChm2OiKJMzh6axrJ5qwxqWaZamgmHrpv22CN/KdbZJuGEGgfQoL00LTdg==}
 
+  drizzle-orm@0.45.4:
+    resolution: {integrity: sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ==}
+    peerDependencies:
+      '@aws-sdk/client-rds-data': '>=3'
+      '@cloudflare/workers-types': '>=4'
+      '@electric-sql/pglite': '>=0.2.0'
+      '@libsql/client': '>=0.10.0'
+      '@libsql/client-wasm': '>=0.10.0'
+      '@neondatabase/serverless': '>=0.10.0'
+      '@netlify/db': '>=0.4.0'
+      '@op-engineering/op-sqlite': '>=2'
+      '@opentelemetry/api': ^1.4.1
+      '@planetscale/database': '>=1.13'
+      '@prisma/client': '*'
+      '@tidbcloud/serverless': '*'
+      '@types/better-sqlite3': '*'
+      '@types/pg': '*'
+      '@types/sql.js': '*'
+      '@upstash/redis': '>=1.34.7'
+      '@vercel/postgres': '>=0.8.0'
+      '@xata.io/client': '*'
+      better-sqlite3: '>=7'
+      bun-types: '*'
+      expo-sqlite: '>=14.0.0'
+      gel: '>=2'
+      knex: '*'
+      kysely: '*'
+      mysql2: '>=2'
+      pg: '>=8'
+      postgres: '>=3'
+      prisma: '*'
+      sql.js: '>=1'
+      sqlite3: '>=5'
+    peerDependenciesMeta:
+      '@aws-sdk/client-rds-data':
+        optional: true
+      '@cloudflare/workers-types':
+        optional: true
+      '@electric-sql/pglite':
+        optional: true
+      '@libsql/client':
+        optional: true
+      '@libsql/client-wasm':
+        optional: true
+      '@neondatabase/serverless':
+        optional: true
+      '@netlify/db':
+        optional: true
+      '@op-engineering/op-sqlite':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+      '@planetscale/database':
+        optional: true
+      '@prisma/client':
+        optional: true
+      '@tidbcloud/serverless':
+        optional: true
+      '@types/better-sqlite3':
+        optional: true
+      '@types/pg':
+        optional: true
+      '@types/sql.js':
+        optional: true
+      '@upstash/redis':
+        optional: true
+      '@vercel/postgres':
+        optional: true
+      '@xata.io/client':
+        optional: true
+      better-sqlite3:
+        optional: true
+      bun-types:
+        optional: true
+      expo-sqlite:
+        optional: true
+      gel:
+        optional: true
+      knex:
+        optional: true
+      kysely:
+        optional: true
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+      postgres:
+        optional: true
+      prisma:
+        optional: true
+      sql.js:
+        optional: true
+      sqlite3:
+        optional: true
+
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
+
+  effect@4.1.4:
+    resolution: {integrity: sha512-Tgrv/9FN+TZYyOn8XSli+fVqAfwDrDAkiX5Uu9vztINb675VTQdhD0gWI5Kzvhlh9QqzjZvw72iugqw5pwoghQ==}
 
   electron-to-chromium@1.5.413:
     resolution: {integrity: sha512-F1XPKvt7HVfly5WND90ec16nFsdr4g5x/cVUP3EqjeyXynupabGDqpMa84wwvuYGDnldXLBz6DLXyZXWO9TPvw==}
@@ -2674,6 +3069,11 @@ packages:
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
+  nanoid@5.0.9:
+    resolution: {integrity: sha512-Aooyr6MXU6HpvvWXKoVoXwKMs/KyVakWwg7xQfv5/S/RIgJMy0Ifa45H9qqYy7pTCszrHzP21Uk4PZq2HpEM8Q==}
+    engines: {node: ^18 || >=20}
+    hasBin: true
+
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
@@ -2853,6 +3253,10 @@ packages:
     engines: {node: '>=14'}
     hasBin: true
 
+  pretty-bytes@7.0.1:
+    resolution: {integrity: sha512-285/jRCYIbMGDciDdrw0KPNC4LKEEwz/bwErcYNxSJOi4CpGUuLpb9gQpg3XJP0XYj9ldSRluXxih4lX2YN8Xw==}
+    engines: {node: '>=20'}
+
   proc-log@6.1.0:
     resolution: {integrity: sha512-iG+GYldRf2BQ0UDUAd6JQ/RwzaQy6mXmsk/IzlYyal4A4SNFw54MeH4/tLkF4I5WoWG9SQwuqWzS99jaFQHBuQ==}
     engines: {node: ^20.17.0 || >=22.9.0}
@@ -2879,6 +3283,9 @@ packages:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
     engines: {node: '>=20'}
 
+  qrcode-generator@2.0.4:
+    resolution: {integrity: sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==}
+
   qs@6.15.3:
     resolution: {integrity: sha512-O9gl3zCl5h5blw1KGUzQKhA5oUXSl8rwUIM5o0S3nCXMliSvy5Dzx7/DJcI+SwgICv+IneSZwhBh1oSyEHA71A==}
     engines: {node: '>=0.6'}
@@ -2898,6 +3305,10 @@ packages:
   readdirp@4.1.2:
     resolution: {integrity: sha512-GDhwkLfywWL2s6vEjyhri+eXmfH6j1L7JE27WhqLeYzoh/A3DBaYGEj2H/HFZCn/kMfim73FXxEJTw06WtxQwg==}
     engines: {node: '>= 14.18.0'}
+
+  redis@6.4.0:
+    resolution: {integrity: sha512-8Xk9zRovBNDzIO3xRi036QFgijIZKeIPjQJ5VhgxV8nxkxDP5GlE5se71G1I4TnUTojbCtmfKzXpioxlDhHJvg==}
+    engines: {node: '>= 20.0.0'}
 
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
@@ -3146,6 +3557,10 @@ packages:
     resolution: {integrity: sha512-LIY910g9TI13YS95lrMFrs8Rm/u/irgHeTWoKCoteeJ04CUJ92eEfj0rVn+7VKMPBpUPiUoBKfhNyLI23EE/KA==}
     engines: {node: '>=18.17'}
 
+  undici@8.13.1:
+    resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
+    engines: {node: '>=22.19.0'}
+
   universalify@0.1.2:
     resolution: {integrity: sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg==}
     engines: {node: '>= 4.0.0'}
@@ -3270,6 +3685,18 @@ packages:
 
   ws@8.21.3:
     resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3435,6 +3862,8 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@cloudflare/workers-types@4.20251118.0': {}
+
   '@codemirror/autocomplete@6.20.3':
     dependencies:
       '@codemirror/language': 6.13.1
@@ -3523,6 +3952,59 @@ snapshots:
       crelt: 1.0.7
       style-mod: 4.1.3
       w3c-keyname: 2.2.8
+
+  '@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)':
+    dependencies:
+      '@opentelemetry/semantic-conventions': 1.45.0
+      effect: 4.1.4
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+
+  '@effect/platform-browser@4.1.4(effect@4.1.4)':
+    dependencies:
+      effect: 4.1.4
+
+  '@effect/platform-bun@4.1.5(effect@4.1.4)':
+    dependencies:
+      '@effect/platform-node-shared': 4.1.4(effect@4.1.4)
+      effect: 4.1.4
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@effect/platform-node-shared@4.1.4(effect@4.1.4)':
+    dependencies:
+      '@types/ws': 8.18.2
+      effect: 4.1.4
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@effect/platform-node-shared@4.1.5(effect@4.1.4)':
+    dependencies:
+      '@types/ws': 8.18.2
+      effect: 4.1.4
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))':
+    dependencies:
+      '@effect/platform-node-shared': 4.1.4(effect@4.1.4)
+      effect: 4.1.4
+      redis: 6.4.0(@opentelemetry/api@1.10.0)
+      undici: 8.13.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))':
+    dependencies:
+      effect: 4.1.4
+      vitest: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
 
   '@electron/get@2.0.3':
     dependencies:
@@ -3842,6 +4324,136 @@ snapshots:
       '@lezer/common': 1.5.3
       '@lezer/highlight': 1.2.5
 
+  '@livestore/adapter-node@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/common': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/sqlite-wasm': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/webmesh': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/adapter-web@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/common': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/sqlite-wasm': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/webmesh': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/common-cf@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@cloudflare/workers-types': 4.20251118.0
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/common@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/webmesh': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@noble/hashes': 2.4.0
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/livestore@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/common': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/sqlite-wasm@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@cloudflare/workers-types': 4.20251118.0
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/common': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/common-cf': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@livestore/wa-sqlite': 0.5.0
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
+  '@livestore/utils@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+      nanoid: 5.0.9
+      pretty-bytes: 7.0.1
+      qrcode-generator: 2.0.4
+
+  '@livestore/wa-sqlite@0.5.0': {}
+
+  '@livestore/webmesh@0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)':
+    dependencies:
+      '@effect/opentelemetry': 4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4)
+      '@effect/platform-browser': 4.1.4(effect@4.1.4)
+      '@effect/platform-bun': 4.1.5(effect@4.1.4)
+      '@effect/platform-node': 4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@effect/platform-node-shared': 4.1.5(effect@4.1.4)
+      '@effect/vitest': 4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0))
+      '@livestore/utils': 0.5.0(@effect/opentelemetry@4.1.4(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(effect@4.1.4))(@effect/platform-browser@4.1.4(effect@4.1.4))(@effect/platform-bun@4.1.5(effect@4.1.4))(@effect/platform-node-shared@4.1.5(effect@4.1.4))(@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@effect/vitest@4.1.5(effect@4.1.4)(vitest@2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)))(@opentelemetry/api@1.10.0)(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0))(@standard-schema/spec@1.1.0)(effect@4.1.4)
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.10.0)
+      '@standard-schema/spec': 1.1.0
+      effect: 4.1.4
+
   '@lucide/svelte@1.51.0(svelte@5.56.10(@typescript-eslint/types@8.71.0))':
     dependencies:
       svelte: 5.56.10(@typescript-eslint/types@8.71.0)
@@ -3886,6 +4498,23 @@ snapshots:
       '@emnapi/runtime': 1.11.2
       '@tybys/wasm-util': 0.10.4
     optional: true
+
+  '@noble/hashes@2.4.0': {}
+
+  '@opentelemetry/api@1.10.0': {}
+
+  '@opentelemetry/core@2.12.1(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/resources@2.12.1(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 2.12.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/semantic-conventions@1.45.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.139.0':
     optional: true
@@ -4134,6 +4763,26 @@ snapshots:
     dependencies:
       oxc-parser: 0.139.0
 
+  '@redis/bloom@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
+    dependencies:
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+
+  '@redis/client@6.4.0(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+
+  '@redis/json@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
+    dependencies:
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+
+  '@redis/search@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
+    dependencies:
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+
+  '@redis/time-series@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))':
+    dependencies:
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+
   '@replit/codemirror-vim-core@0.1.0': {}
 
   '@replit/codemirror-vim@6.4.0(@codemirror/commands@6.11.0)(@codemirror/language@6.13.1)(@codemirror/search@6.7.1)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)':
@@ -4221,6 +4870,8 @@ snapshots:
     optional: true
 
   '@sindresorhus/is@4.6.0': {}
+
+  '@standard-schema/spec@1.1.0': {}
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.18.0)':
     dependencies:
@@ -4376,6 +5027,10 @@ snapshots:
   '@types/trusted-types@2.0.7': {}
 
   '@types/ws@8.18.1':
+    dependencies:
+      '@types/node': 22.20.1
+
+  '@types/ws@8.18.2':
     dependencies:
       '@types/node': 22.20.1
 
@@ -4725,6 +5380,11 @@ snapshots:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
+  drizzle-orm@0.45.4(@cloudflare/workers-types@4.20251118.0)(@opentelemetry/api@1.10.0):
+    optionalDependencies:
+      '@cloudflare/workers-types': 4.20251118.0
+      '@opentelemetry/api': 1.10.0
+
   dunder-proto@1.0.1:
     dependencies:
       call-bind-apply-helpers: 1.0.2
@@ -4732,6 +5392,8 @@ snapshots:
       gopd: 1.2.0
 
   ee-first@1.1.1: {}
+
+  effect@4.1.4: {}
 
   electron-to-chromium@1.5.413: {}
 
@@ -5394,6 +6056,8 @@ snapshots:
 
   nanoid@3.3.18: {}
 
+  nanoid@5.0.9: {}
+
   natural-compare@1.4.0: {}
 
   negotiator@1.1.0:
@@ -5609,6 +6273,8 @@ snapshots:
 
   prettier@3.9.9: {}
 
+  pretty-bytes@7.0.1: {}
+
   proc-log@6.1.0: {}
 
   progress@2.0.3: {}
@@ -5631,6 +6297,8 @@ snapshots:
     dependencies:
       hookified: 2.2.0
 
+  qrcode-generator@2.0.4: {}
+
   qs@6.15.3:
     dependencies:
       es-define-property: 1.0.1
@@ -5648,6 +6316,17 @@ snapshots:
       unpipe: 1.0.0
 
   readdirp@4.1.2: {}
+
+  redis@6.4.0(@opentelemetry/api@1.10.0):
+    dependencies:
+      '@redis/bloom': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/client': 6.4.0(@opentelemetry/api@1.10.0)
+      '@redis/json': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/search': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+      '@redis/time-series': 6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.10.0))
+    transitivePeerDependencies:
+      - '@node-rs/xxhash'
+      - '@opentelemetry/api'
 
   require-from-string@2.0.2: {}
 
@@ -5949,6 +6628,8 @@ snapshots:
 
   undici@6.28.0: {}
 
+  undici@8.13.1: {}
+
   universalify@0.1.2: {}
 
   unpipe@1.0.0: {}
@@ -6056,6 +6737,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.21.3: {}
+
+  ws@8.23.0: {}
 
   yallist@3.1.1: {}
 
