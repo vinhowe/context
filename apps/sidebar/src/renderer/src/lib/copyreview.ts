@@ -4,7 +4,7 @@
 // once: kept or changed, a line is drawn in sans, and a changed one says the new words. By the
 // text itself: a line is a text node of the interface (never what you wrote), matched exactly.
 import type { CopySaid } from "$shared/ipc";
-import { note } from "./copynote.svelte";
+import { note } from "./noteopen.svelte";
 import { focusRoot } from "./ui.svelte";
 
 const said = new Map<string, CopySaid>();

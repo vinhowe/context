@@ -1,7 +1,7 @@
 <script lang="ts">
   // The note ⌥-click opens on a line of the interface's copy (copyreview.ts): its words, to
   // change in place; ↵ keeps it as it is (unchanged) or says the new words, Esc leaves it.
-  import { note } from "./copynote.svelte";
+  import { note } from "./noteopen.svelte";
   import { closeNote, say } from "./copyreview";
 
   let words = $derived(note.open?.text ?? "");
