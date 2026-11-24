@@ -1083,49 +1083,49 @@
   "i": 86,
   "label": "q leave",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "073dcecd7398"
+  "dom": "d84391dbd44b"
  },
  {
   "i": 87,
   "label": "q again",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4450f2205405"
+  "dom": "ae3c82932861"
  },
  {
   "i": 88,
   "label": "root j k",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nAlready at Today",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "dbf37e19e0c2"
+  "dom": "a682eddcd397"
  },
  {
   "i": 89,
   "label": "root G gg",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nNovember 2026\nNORMAL\nAlready at Today",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nNovember 2026\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "93215328349b"
+  "dom": "6009a7185614"
  },
  {
   "i": 90,
@@ -1143,26 +1143,26 @@
   "i": 91,
   "label": "q, Space No thread row",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFIND\nToday,\n-\nto go back\nNo thread\n2\nBlog outline\n5\nnow\nJob apps\n3\nnow\nGroceries\n4\nnow\nSub one\n0\nnow\nRecipes\n2\nnow\nNewthing\n1\nnow",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFIND\nToday,\n-\nto go back\nNo thread\n2\nBlog outline\n5\nnow\nJob apps\n3\nnow\nGroceries\n4\nnow\nSub one\n0\nnow\nRecipes\n2\nnow\nNewthing\n1\nnow",
   "focus": "input \"Switch to thread…\"",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "62e64cdf7297"
+  "dom": "69009fca7d0b"
  },
  {
   "i": 92,
   "label": "finder at root",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFIND\nToday,\n-\nto go back\nNo thread\n2\nNew thread “no”",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFIND\nToday,\n-\nto go back\nNo thread\n2\nNew thread “no”",
   "focus": "input \"Switch to thread…\"",
   "input": "no",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "272df8a0ba43"
+  "dom": "6e26dc2ac8f1"
  },
  {
   "i": 93,
@@ -1558,7 +1558,7 @@
   "i": 126,
   "label": ":delete",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nDeleted thread “Fresh”, u to undo",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nDeleted thread “Fresh”, u to undo",
   "focus": "div",
   "selected": [
    "heading"
@@ -1566,13 +1566,13 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "af631acc8cd6"
+  "dom": "a36c9fa2e2fa"
  },
  {
   "i": 127,
   "label": "u",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid delete thread “Fresh”",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid delete thread “Fresh”",
   "focus": "div",
   "selected": [
    "heading"
@@ -1580,115 +1580,115 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "d5c215acc06d"
+  "dom": "0eaea6747e5b"
  },
  {
   "i": 128,
   "label": ":leave",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4450f2205405"
+  "dom": "ae3c82932861"
  },
  {
   "i": 129,
   "label": ":rename at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nNo current thread",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nNo current thread",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "c45dc3661513"
+  "dom": "9db53d24119d"
  },
  {
   "i": 130,
   "label": ":delete at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nNo current thread",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nNo current thread",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "c45dc3661513"
+  "dom": "9db53d24119d"
  },
  {
   "i": 131,
   "label": ":sub at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOpen a thread first",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOpen a thread first",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "e00dbb756036"
+  "dom": "d558883f582f"
  },
  {
   "i": 132,
   "label": ":in at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nF\nputs a thread in another: select one, or go into it",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nF\nputs a thread in another: select one, or go into it",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "67c1aea17c38"
+  "dom": "75854a0a5a81"
  },
  {
   "i": 133,
   "label": "N at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOpen a thread first",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOpen a thread first",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "e00dbb756036"
+  "dom": "d558883f582f"
  },
  {
   "i": 134,
   "label": "F at root, on a thread's row: the finder, to put that thread in another",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nF\nputs a thread in another: select one, or go into it",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nF\nputs a thread in another: select one, or go into it",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "67c1aea17c38"
+  "dom": "75854a0a5a81"
  },
  {
   "i": 135,
   "label": "Esc: closed, nothing put anywhere",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "56eeb3a975ef"
+  "dom": "be07a8560b30"
  },
  {
   "i": 136,
   "label": "_ at root",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nAlready at Today",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4450f2205405"
+  "dom": "ae3c82932861"
  },
  {
   "i": 137,
@@ -2088,19 +2088,19 @@
   "i": 170,
   "label": "q to root, summon: the entry box, to write with no thread",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "7f20bba37a97"
+  "dom": "29f89f587ef7"
  },
  {
   "i": 171,
   "label": "write, submit with no thread",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nAdded to Saturday, November 21, 2026\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nAdded to Saturday, November 21, 2026\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
@@ -2108,31 +2108,31 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"Saturday, November 21, 2026\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id7>\",\"span\":\"day\",\"of\":\"2026-11-21\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"rootless entry\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "2bd3c542c788"
+  "dom": "aa2ab74a3584"
  },
  {
   "i": 172,
   "label": "chip at root while focused",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nAdded to Saturday, November 21, 2026\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\n#\nthread or stance\nINSERT\nAdded to Saturday, November 21, 2026\nAX off\n2",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "d6198f4896fd"
+  "dom": "76b638bf73f7"
  },
  {
   "i": 173,
   "label": "Esc Esc",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nAdded to Saturday, November 21, 2026\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nAdded to Saturday, November 21, 2026\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "da587a41417e"
+  "dom": "c0cf0b7fc664"
  },
  {
   "i": 174,
@@ -2144,7 +2144,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "383b703a988f"
+  "dom": "59294e0238bd"
  },
  {
   "i": 175,
@@ -2158,7 +2158,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"e7\",\"text\":\"cap loose note two, with a [link](https://example.com)\"}}]"
   ],
-  "dom": "4a49c756ecd4"
+  "dom": "446f50b5f99b"
  },
  {
   "i": 176,
@@ -2170,7 +2170,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "4e34165f103f"
+  "dom": "f6c5c675d009"
  },
  {
   "i": 177,
@@ -2218,7 +2218,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "c0e745ed70f3"
+  "dom": "3ee4193c02a1"
  },
  {
   "i": 181,
@@ -2274,13 +2274,13 @@
   "i": 186,
   "label": "q to Today",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "db8a25a178c2"
+  "dom": "66bb47ae0b18"
  },
  {
   "i": 187,
@@ -2294,7 +2294,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"jobs\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "7c8e58ab7c8f"
+  "dom": "c08a9ab769e7"
  },
  {
   "i": 188,
@@ -2306,25 +2306,25 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "8dd679e8a65e"
+  "dom": "6cac52ace1eb"
  },
  {
   "i": 189,
   "label": "q: out of the threads view, today's thread with Job apps in it",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nOn today already\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nOn today already\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "f1f16d77977c"
+  "dom": "4e906c39b1ee"
  },
  {
   "i": 190,
   "label": "x on it: done today",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nDone today, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nDone today, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2332,13 +2332,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "59a716295d47"
+  "dom": "f230f780e331"
  },
  {
   "i": 191,
   "label": "x again: not done",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nNot done today, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nNot done today, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2346,13 +2346,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":null}}]"
   ],
-  "dom": "c2ac3f9cb7fc"
+  "dom": "93436bc4d7ff"
  },
  {
   "i": 192,
   "label": "u: done again",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUndid not done\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUndid not done\nAX off\n2",
   "focus": "div",
   "selected": [
    "jobs"
@@ -2360,26 +2360,26 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "19885487bcc0"
+  "dom": "74d69d66bc48"
  },
  {
   "i": 193,
   "label": "> opens the line",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\n:\ndefer ",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nJob apps\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\n:\ndefer ",
   "focus": "div in cm",
   "input": "defer ",
   "selected": [
    "jobs"
   ],
   "calls": [],
-  "dom": "a21dea69d950"
+  "dom": "ed707d8e3561"
  },
  {
   "i": 194,
   "label": "fri waiting on Sam: put off, off today's thread",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUntil Fri, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUntil Fri, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id8>"
@@ -2387,20 +2387,20 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"jobs\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"jobs\",\"thread\":\"<id7>\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-11-27\"}}]"
   ],
-  "dom": "cac73b4867b0"
+  "dom": "8f311f7bc291"
  },
  {
   "i": 195,
   "label": "finder: until Fri",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nFIND\nUntil Fri, u to undo\nAX off\n2\nJob apps\nuntil Fri\n4\nnow\nNew thread “job”",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nFIND\nUntil Fri, u to undo\nAX off\n2\nJob apps\nuntil Fri\n4\nnow\nNew thread “job”",
   "focus": "input \"Switch to thread…\"",
   "input": "job",
   "selected": [
    "<id8>"
   ],
   "calls": [],
-  "dom": "28b5361bd54c"
+  "dom": "51780af6b8bc"
  },
  {
   "i": 196,
@@ -2418,37 +2418,37 @@
   "i": 197,
   "label": "q: waiting for later days",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "db8a25a178c2"
+  "dom": "66bb47ae0b18"
  },
  {
   "i": 198,
   "label": "another device: put off until today",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "db8a25a178c2"
+  "dom": "66bb47ae0b18"
  },
  {
   "i": 199,
   "label": "in and q: lands on the newest row, at the bottom, as a log does",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "db8a25a178c2"
+  "dom": "66bb47ae0b18"
  },
  {
   "i": 200,
@@ -2480,37 +2480,37 @@
   "i": 202,
   "label": "q: buy flour on today's thread too",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "9a318bb18909"
+  "dom": "6588b8281f19"
  },
  {
   "i": 203,
   "label": ":defer today",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nPut it off to a day after today (dd: not today)\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nPut it off to a day after today (dd: not today)\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4df9b7f1281e"
+  "dom": "b7ac5006e772"
  },
  {
   "i": 204,
   "label": ":defer with no day",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nusage: :defer <day> [reason]\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nusage: :defer <day> [reason]\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4f2cf5720096"
+  "dom": "a4f5c1bccf2f"
  },
  {
   "i": 205,
@@ -2524,25 +2524,25 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id5>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "f42191b0a355"
+  "dom": "9eb5512281fb"
  },
  {
   "i": 206,
   "label": "q: Today, the day's thread, Fresh in it",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nFresh: on today, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nFresh: on today, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "8a62a4392313"
+  "dom": "d6b85d1ff4d8"
  },
  {
   "i": 207,
   "label": "x on Fresh: done today, gathered under closed",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nDone today, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nDone today, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -2550,13 +2550,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "924aa3a9a2e3"
+  "dom": "ffac98498a5e"
  },
  {
   "i": 208,
   "label": "u: not done",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUndid done\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nx\nSaturday, November 21, 2026\nNORMAL\nUndid done\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -2564,13 +2564,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-11-21\",\"outcome\":null}}]"
   ],
-  "dom": "009620d53da0"
+  "dom": "5d0a6923c4ac"
  },
  {
   "i": 209,
   "label": "o, a line, ⌘↵: written in the day's thread",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\n\nemail Sam about the framing\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\n\nemail Sam about the framing\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id5>"
@@ -2578,13 +2578,13 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"email Sam about the framing\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "9b71f09558e8"
+  "dom": "f22b321f5d3c"
  },
  {
   "i": 210,
   "label": "K on it: up a row, the day in your order",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id11>"
@@ -2592,13 +2592,13 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id7>\",\"order\":[\"<id5>\",\"<id8>\",\"<id11>\",\"<id10>\"]}}]"
   ],
-  "dom": "d03af82f6a80"
+  "dom": "7fb8af581806"
  },
  {
   "i": 211,
   "label": "dd on Fresh: off the day",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOff today, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nOff today, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id8>"
@@ -2606,13 +2606,13 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id5>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "2cf027cbc09f"
+  "dom": "e7bbab940f64"
  },
  {
   "i": 212,
   "label": "u: on it again",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid off the day\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid off the day\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id8>"
@@ -2620,7 +2620,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id5>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "bf7c1cf1a970"
+  "dom": "7f755d1c8119"
  },
  {
   "i": 213,
@@ -2638,37 +2638,37 @@
   "i": 214,
   "label": "q: Today, the day's own thread",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "6a677a1427be"
+  "dom": "46f0af27fd01"
  },
  {
   "i": 215,
   "label": "[: yesterday's thread, not made, so its name and nothing in it",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nYesterday, Fri Nov 20\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nWrite an entry…\n\nFriday, November 20, 2026\nNORMAL\nFri Nov 20,\nq\nback to today\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nYesterday, Fri Nov 20\nToday, Sat Nov 21\nTomorrow, Sun Nov 22\nWrite an entry…\n\nFriday, November 20, 2026\nNORMAL\nFri Nov 20,\nq\nback to today\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "d1cb0b5c3877"
+  "dom": "6964e85ede26"
  },
  {
   "i": 216,
   "label": "] ]: tomorrow's",
   "scroll": "0",
-  "text": "November\nWeek of November 22\nTomorrow, Sun Nov 22\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nSun Nov 22,\nq\nback to today\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 22\nTomorrow, Sun Nov 22\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nSun Nov 22,\nq\nback to today\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "37a7f39caa76"
+  "dom": "555512008f75"
  },
  {
   "i": 217,
@@ -2682,43 +2682,43 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id12>\",\"text\":\"Sunday, November 22, 2026\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id12>\",\"span\":\"day\",\"of\":\"2026-11-22\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id3>\",\"thread\":\"<id12>\"}}]"
   ],
-  "dom": "ee8265e89864"
+  "dom": "a6207a9233f2"
  },
  {
   "i": 218,
   "label": "q: out of the threads view, tomorrow's thread with kid",
   "scroll": "0",
-  "text": "November\nWeek of November 22\nTomorrow, Sun Nov 22\n\nkid\n\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nTo the day, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 22\nTomorrow, Sun Nov 22\n\nkid\n\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nTo the day, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "6ee6ff492727"
+  "dom": "f3dd77f739b3"
  },
  {
   "i": 219,
   "label": "x on kid: that day hasn't come",
   "scroll": "0",
-  "text": "November\nWeek of November 22\nTomorrow, Sun Nov 22\n\nkid\n\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nThat day hasn't come yet\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 22\nTomorrow, Sun Nov 22\n\nkid\n\nMon Nov 23\nTue Nov 24\nWrite an entry…\n\nSunday, November 22, 2026\nNORMAL\nThat day hasn't come yet\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id3>"
   ],
   "calls": [],
-  "dom": "5746b3697024"
+  "dom": "ad9a0f787c80"
  },
  {
   "i": 220,
   "label": "q: back to today",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\n1 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\n1 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "f9b23ef3fb44"
+  "dom": "28502c773aad"
  },
  {
   "i": 221,
@@ -2760,52 +2760,52 @@
   "calls": [
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id2>\",\"opens\":\"2026-11-27\"}}]"
   ],
-  "dom": "2e10483f252c"
+  "dom": "6178e045e53b"
  },
  {
   "i": 224,
   "label": "q, > on a row of today's thread: the line, in insert mode",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer ",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer ",
   "focus": "div in cm",
   "input": "defer ",
   "selected": [
    "<id11>"
   ],
   "calls": [],
-  "dom": "428fd5bc246a"
+  "dom": "240ca2c3b4fa"
  },
  {
   "i": 225,
   "label": "Esc: normal mode, still open",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer \n ",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer \n ",
   "focus": "div in cm",
   "input": "defer ",
   "selected": [
    "<id11>"
   ],
   "calls": [],
-  "dom": "5ee55572946c"
+  "dom": "5e310edafbbd"
  },
  {
   "i": 226,
   "label": "a and a day: typed after it",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer fri",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\n:\ndefer fri",
   "focus": "div in cm",
   "input": "defer fri",
   "selected": [
    "<id11>"
   ],
   "calls": [],
-  "dom": "ca4cd615f1fc"
+  "dom": "1e438b1e14ac"
  },
  {
   "i": 227,
   "label": "Enter from insert: run",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUntil Fri, u to undo\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUntil Fri, u to undo\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id10>"
@@ -2813,13 +2813,13 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"<id11>\",\"opens\":\"2026-11-27\"}}]"
   ],
-  "dom": "065784375eca"
+  "dom": "e393a1b424b9"
  },
  {
   "i": 228,
   "label": "u: not put off",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid defer\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid defer\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id10>"
@@ -2827,19 +2827,19 @@
   "calls": [
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id11>\",\"opens\":null}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "a4dba00b02ed"
+  "dom": "c0622f02979f"
  },
  {
   "i": 229,
   "label": "/ at Today: the line, on everything",
   "scroll": "0",
-  "text": "\n\neverywhere\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFILTER\nUndid defer\nAX off\n2",
+  "text": "Glance\n\n\neverywhere\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nFILTER\nUndid defer\nAX off\n2",
   "focus": "div in cm",
   "selected": [
    "<id10>"
   ],
   "calls": [],
-  "dom": "2e947ef17fb4"
+  "dom": "84f2876f4749"
  },
  {
   "i": 230,
@@ -3401,13 +3401,13 @@
   "i": 274,
   "label": "q: Today, no pins there (g' has them)",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "472ae2684137"
+  "dom": "1599e6212c89"
  },
  {
   "i": 275,
@@ -3419,7 +3419,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "1b503ea048dd"
+  "dom": "fbe33c4dc704"
  },
  {
   "i": 276,
@@ -3431,7 +3431,7 @@
    "e3"
   ],
   "calls": [],
-  "dom": "ba752eb9d562"
+  "dom": "102fc180624b"
  },
  {
   "i": 277,
@@ -3443,7 +3443,7 @@
    "e8"
   ],
   "calls": [],
-  "dom": "9b76cead740f"
+  "dom": "f49175e014dd"
  },
  {
   "i": 278,
@@ -3467,7 +3467,7 @@
    "e3"
   ],
   "calls": [],
-  "dom": "6af15c483514"
+  "dom": "d1f415be1357"
  },
  {
   "i": 280,
@@ -3493,7 +3493,7 @@
   "calls": [
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\"}}]"
   ],
-  "dom": "1d1c5d5e49a1"
+  "dom": "0c0b2ce34176"
  },
  {
   "i": 282,
@@ -3507,7 +3507,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"e8\",\"thread\":\"jobs\",\"until\":\"2026-11-21\"}}]"
   ],
-  "dom": "778986e76cbc"
+  "dom": "d0eafc93535c"
  },
  {
   "i": 283,
@@ -3520,7 +3520,7 @@
    "<id15>"
   ],
   "calls": [],
-  "dom": "214254cdf312"
+  "dom": "06d3670f747c"
  },
  {
   "i": 284,
@@ -3562,76 +3562,76 @@
   "i": 287,
   "label": "? opens with the search box",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\nwrite a new entry; on the Plan, the week or the month: a new line under the row (O: above)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n>\nput off until a day (> fri waiting on Sam)\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\nwrite a new entry; on the Plan, the week or the month: a new line under the row (O: above)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close",
   "focus": "input \"Search keys…\"",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "7720dd2583e7"
+  "dom": "57bc99d271f4"
  },
  {
   "i": 288,
   "label": "typing narrows it: pin",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "288f5d3f767b"
+  "dom": "00ca1a3ab9b8"
  },
  {
   "i": 289,
   "label": "every word must match: pin due",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nPINS\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\nEsc to close",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nPINS\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin due",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "8c9917ca8b95"
+  "dom": "a264c9cb5d85"
  },
  {
   "i": 290,
   "label": "nothing matches",
   "scroll": "0,0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nNo keys match “pin due zzz”\nEsc to close",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nHELP\nToday,\n-\nto go back\nAX off\n2\nNo keys match “pin due zzz”\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "pin due zzz",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "b173108928f8"
+  "dom": "71087b2cc438"
  },
  {
   "i": 291,
   "label": "Esc closes",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "472ae2684137"
+  "dom": "1599e6212c89"
  },
  {
   "i": 292,
   "label": "? ? still toggles",
   "scroll": "0",
-  "text": "November\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "472ae2684137"
+  "dom": "1599e6212c89"
  },
  {
   "i": 293,
@@ -3712,7 +3712,7 @@
    "reci"
   ],
   "calls": [],
-  "dom": "4fbe2f8aa2f3"
+  "dom": "3b25da726551"
  },
  {
   "i": 299,
@@ -3726,7 +3726,7 @@
   "calls": [
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":\"groc\",\"until\":\"2026-11-28\"}}]"
   ],
-  "dom": "65e9e66b7f41"
+  "dom": "87b57bd238a2"
  },
  {
   "i": 300,
@@ -3738,7 +3738,7 @@
    "e7"
   ],
   "calls": [],
-  "dom": "fe9ca317708d"
+  "dom": "6ba749f01133"
  },
  {
   "i": 301,
@@ -3752,7 +3752,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id18>\",\"text\":\"the whole point of all this\"}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id18>\",\"thread\":null,\"until\":\"2026-11-28\"}}]"
   ],
-  "dom": "b0cb663ca42b"
+  "dom": "5500fdc61311"
  },
  {
   "i": 302,
@@ -3764,19 +3764,19 @@
    "e3"
   ],
   "calls": [],
-  "dom": "d532ee0cbbc8"
+  "dom": "8f67aecb64bb"
  },
  {
   "i": 303,
   "label": "↵ on the loose one: Today, with it selected",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "666c27c2dcaa"
+  "dom": "c7b21c3c3f55"
  },
  {
   "i": 304,
@@ -3791,19 +3791,19 @@
    "append [{\"type\":\"unpin\",\"data\":{\"entry\":\"reci\",\"thread\":\"groc\"}}]",
    "append [{\"type\":\"pin\",\"data\":{\"entry\":\"reci\",\"thread\":\"groc\",\"until\":\"2026-11-28\"}}]"
   ],
-  "dom": "0f43f704d86b"
+  "dom": "30a22814e8ae"
  },
  {
   "i": 305,
   "label": "q back",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid unpin\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nUndid unpin\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "9db7a7b8c662"
+  "dom": "72ac691d9c5c"
  },
  {
   "i": 306,
@@ -3815,7 +3815,7 @@
    "<id18>"
   ],
   "calls": [],
-  "dom": "db6609871aa9"
+  "dom": "16f003750c27"
  },
  {
   "i": 307,
@@ -3827,43 +3827,43 @@
    "<id18>"
   ],
   "calls": [],
-  "dom": "16c7ffb494a7"
+  "dom": "93c218cee209"
  },
  {
   "i": 308,
   "label": "clear and leave, gL: back to the day's Plan",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nEsc\nto go back to your app\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "780fca5e6e85"
+  "dom": "71a178bd2a94"
  },
  {
   "i": 309,
   "label": "Today's strip: the overall pins; gp to the first",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nNovember 2026\nNORMAL\nNot in view here\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nNovember 2026\nNORMAL\nNot in view here\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "348b2db01aab"
+  "dom": "e6bdee168ba6"
  },
  {
   "i": 310,
   "label": "gp again: the next",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nNovember 2026\nNORMAL\nNot in view here\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nNovember 2026\nNORMAL\nNot in view here\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "348b2db01aab"
+  "dom": "e6bdee168ba6"
  },
  {
   "i": 311,
@@ -3925,7 +3925,7 @@
    "e3"
   ],
   "calls": [],
-  "dom": "ec852e17108f"
+  "dom": "0ecc38eb6c7e"
  },
  {
   "i": 316,
@@ -3954,14 +3954,14 @@
  {
   "i": 318,
   "label": "q, gg, and Groceries' fold at Today: all thirteen, in its order",
-  "scroll": "176",
+  "scroll": "175",
   "text": "Threads\n8 threads, 2 in no thread\nRecent\n3\nBy area\n3\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nEmpty\ngo in to write\n\nRecipes\n\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nNewthing\n\nBrand new\n\n2 waiting for later days\nBy area\n\nGroceries\n\nNewthing\n\nBrand new\n\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "body",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "c4f09607fa60"
+  "dom": "836b9d01c45c"
  },
  {
   "i": 319,
@@ -4014,14 +4014,14 @@
  {
   "i": 323,
   "label": "q; gd on a loose entry: its row in No thread, in the threads view",
-  "scroll": "176",
+  "scroll": "175",
   "text": "Threads\n8 threads, 2 in no thread\nRecent\n3\nBy area\n3\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nEmpty\ngo in to write\n\nRecipes\n\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nNewthing\n\nBrand new\n\n2 waiting for later days\nBy area\n\nGroceries\n\nNewthing\n\nBrand new\n\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "c4f09607fa60"
+  "dom": "836b9d01c45c"
  },
  {
   "i": 324,
@@ -4213,59 +4213,59 @@
   "i": 339,
   "label": "q; /brdge at Today: fuzzy, everywhere, each row naming its thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nbrdge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nbrdge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "65b37453f55b"
+  "dom": "f37acbc0f6c9"
  },
  {
   "i": 340,
   "label": "/=brdge: exactly, nothing",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=brdge\neverywhere\n0 of 40\n\nNothing matches the filter\n/\n change it\n\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=brdge\neverywhere\n0 of 40\n\nNothing matches the filter\n/\n change it\n\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "3e7c927efda5"
+  "dom": "c3195690a4ae"
  },
  {
   "i": 341,
   "label": "/=bridge: exactly",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=bridge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=bridge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "0c8979ea02ec"
+  "dom": "2a9305723c1a"
  },
  {
   "i": 342,
   "label": "into Job apps: its own filter (none); q: Today's again",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=bridge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n=bridge\neverywhere\n2 of 40\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "e8"
   ],
   "calls": [],
-  "dom": "0c8979ea02ec"
+  "dom": "2a9305723c1a"
  },
  {
   "i": 343,
   "label": "\": every pin, everywhere, overall ones named",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#pin\neverywhere\n9 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:12\n\ndrafted section one\n\nFresh\npinned\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#pin\neverywhere\n9 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:12\n\ndrafted section one\n\nFresh\npinned\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "60f12061b82d"
+  "dom": "df72ca6119e9"
  },
  {
   "i": 344,
@@ -4277,141 +4277,141 @@
    "e3"
   ],
   "calls": [],
-  "dom": "77b04bab5dc6"
+  "dom": "088526c065c2"
  },
  {
   "i": 345,
   "label": "g' again: back, still filtered",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#pin\neverywhere\n9 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:12\n\ndrafted section one\n\nFresh\npinned\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#pin\neverywhere\n9 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:12\n\ndrafted section one\n\nFresh\npinned\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "60f12061b82d"
+  "dom": "df72ca6119e9"
  },
  {
   "i": 346,
   "label": "\" again: no filter",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nFilter cleared\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nFilter cleared\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "11ee6ea977fd"
+  "dom": "936fb4f16efb"
  },
  {
   "i": 347,
   "label": "': everything emotionally relevant, everywhere",
-  "scroll": "87",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#1-5 #pin\neverywhere\n14 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:00\n\nedit new entry #x\n\nBlog renamed\n3\nJob apps\nNewthing\nedited\n\nedit new entry #x\n\nJob apps\n3\nBlog renamed\nNewthing\nedited\n\nedit new entry #x\n\nNewthing\n3\nBlog renamed\nJob apps\nedited\n\ndrafted section one\n\nFresh\npinned\n\nframing first\n\nBlog renamed\n2\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
+  "scroll": "106",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#1-5 #pin\neverywhere\n14 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:00\n\nedit new entry #x\n\nBlog renamed\n3\nJob apps\nNewthing\nedited\n\nedit new entry #x\n\nJob apps\n3\nBlog renamed\nNewthing\nedited\n\nedit new entry #x\n\nNewthing\n3\nBlog renamed\nJob apps\nedited\n\ndrafted section one\n\nFresh\npinned\n\nframing first\n\nBlog renamed\n2\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "b700c1495f1c"
+  "dom": "3d1e9ae66f7f"
  },
  {
   "i": 348,
   "label": "j k G gg: moving in the results",
   "scroll": "26",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#1-5 #pin\neverywhere\n14 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:00\n\nedit new entry #x\n\nBlog renamed\n3\nJob apps\nNewthing\nedited\n\nedit new entry #x\n\nJob apps\n3\nBlog renamed\nNewthing\nedited\n\nedit new entry #x\n\nNewthing\n3\nBlog renamed\nJob apps\nedited\n\ndrafted section one\n\nFresh\npinned\n\nframing first\n\nBlog renamed\n2\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n#1-5 #pin\neverywhere\n14 of 40\nWEDNESDAY\n\nRecipes\n\nGroceries\npinned\nTHURSDAY\n06:00\n\nX First thought about the blog more\n\nBlog renamed\n4\npinned\nedited\nYESTERDAY\n08:40\n\nmilk\n\nGroceries\npinned\nTODAY\n04:40\n\nbridge entry\n\nBlog renamed\n2\nJob apps\n\nbridge entry\n\nJob apps\n2\npinned\nBlog renamed\n08:00\n\nedit new entry #x\n\nBlog renamed\n3\nJob apps\nNewthing\nedited\n\nedit new entry #x\n\nJob apps\n3\nBlog renamed\nNewthing\nedited\n\nedit new entry #x\n\nNewthing\n3\nBlog renamed\nJob apps\nedited\n\ndrafted section one\n\nFresh\npinned\n\nframing first\n\nBlog renamed\n2\n\nkeep the reader in mind\n\nBlog renamed\npinned\n\nproud of how this reads\n\nBlog renamed\npinned\n\nsteady now\n\nBlog renamed\n3\npinned\nedited\n\nthe whole point of all this\n\noverall\npinned\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
   "focus": "div",
   "selected": [
    "reci"
   ],
   "calls": [],
-  "dom": "c5691cd44e8d"
+  "dom": "32420b79b097"
  },
  {
   "i": 349,
   "label": "' again: Today's sections",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nFilter cleared\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nFilter cleared\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "11ee6ea977fd"
+  "dom": "936fb4f16efb"
  },
  {
   "i": 350,
   "label": "g/loose: only what's in no thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nloose\nin no thread\n1 of 2\nTODAY\n06:20\n\ncap loose note two, with a link\n\nno thread\nedited\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nloose\nin no thread\n1 of 2\nTODAY\n06:20\n\ncap loose note two, with a link\n\nno thread\nedited\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nFilter cleared\nAX off\n2",
   "focus": "div",
   "selected": [
    "e7"
   ],
   "calls": [],
-  "dom": "f599ad0ac018"
+  "dom": "693fb022321f"
  },
  {
   "i": 351,
   "label": "gd on one: in no thread, at Today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nloose\nin no thread\n1 of 2\nTODAY\n06:20\n\ncap loose note two, with a link\n\nno thread\nedited\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nIn no thread\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nloose\nin no thread\n1 of 2\nTODAY\n06:20\n\ncap loose note two, with a link\n\nno thread\nedited\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nIn no thread\nAX off\n2",
   "focus": "div",
   "selected": [
    "e7"
   ],
   "calls": [],
-  "dom": "1f1643fbb3f4"
+  "dom": "53464e69361e"
  },
  {
   "i": 352,
   "label": "/ ↵ on an empty line: no filter",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nIn no thread\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nIn no thread\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "fde157dd9595"
+  "dom": "fc0a49bb15a9"
  },
  {
   "i": 353,
   "label": "? fltr: fuzzy",
   "scroll": "0,0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nHELP\nIn no thread\nAX off\n2\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nEDITING (VIM)\nwith a stance: filter the thread to the other side\nEsc to close",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nHELP\nIn no thread\nAX off\n2\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nEDITING (VIM)\nwith a stance: filter the thread to the other side\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "fltr",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "2807c6170059"
+  "dom": "46285b71619d"
  },
  {
   "i": 354,
   "label": "=fltr: exactly, nothing",
   "scroll": "0,0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nHELP\nIn no thread\nAX off\n2\nNo keys match “=fltr”\nEsc to close",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nHELP\nIn no thread\nAX off\n2\nNo keys match “=fltr”\nEsc to close",
   "focus": "input \"Search keys…\"",
   "input": "=fltr",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "8dd7a83de886"
+  "dom": "57d83fa58214"
  },
  {
   "i": 355,
   "label": "Esc closes",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nIn no thread\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nMonday, November 23, 2026\nNORMAL\nIn no thread\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "fde157dd9595"
+  "dom": "fc0a49bb15a9"
  },
  {
   "i": 356,
@@ -4539,61 +4539,61 @@
   "i": 366,
   "label": "q; another device: threads from yesterday in Recent; from a month ago, By area; the summer's, quiet",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "6a770c9eb99c"
+  "dom": "5c60b205802f"
  },
  {
   "i": 367,
   "label": "another device: a receipt written in Receipts; into Recent, naming Home and Work",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "6a770c9eb99c"
+  "dom": "5c60b205802f"
  },
  {
   "i": 368,
   "label": "l on Home: Garden, and Taxes, also in Work",
-  "scroll": "548",
+  "scroll": "547",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "home"
   ],
   "calls": [],
-  "dom": "47f8c6ad8770"
+  "dom": "3d465adcb760"
  },
  {
   "i": 369,
   "label": "l on Work: Taxes again, also in Home",
-  "scroll": "285",
+  "scroll": "284",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nEmpty\ngo in to write\n\nRecipes\n\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nTaxes\n\nalso in Home\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "work"
   ],
   "calls": [],
-  "dom": "d75f657fa32f"
+  "dom": "96ff4742ab0d"
  },
  {
   "i": 370,
   "label": "j, l: Receipts inside Taxes",
-  "scroll": "327",
+  "scroll": "326",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nEmpty\ngo in to write\n\nRecipes\n\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nTaxes\n\nalso in Home\n\nReceipts\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "taxs"
   ],
   "calls": [],
-  "dom": "5292d678cd92"
+  "dom": "de66b0877dae"
  },
  {
   "i": 371,
@@ -4611,85 +4611,85 @@
   "i": 372,
   "label": "q: Work, just been in, in Recent (folded); and in By area as it was, its fold still open",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nNovember\nWeek of November 15\nToday, Sat Nov 21\n\nFresh\n\nrootless entry\n\nemail Sam about the framing\n\nbuy flour\n\nRecipes\nTomorrow, Sun Nov 22\nMon Nov 23\nSelection deleted\nWrite an entry…\n\nSaturday, November 21, 2026\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "6a770c9eb99c"
+  "dom": "5c60b205802f"
  },
  {
   "i": 373,
   "label": "Chicken and Egg both areas, each also in the other; l on Chicken: Egg; j l: Chicken, which stays folded",
-  "scroll": "690",
+  "scroll": "689",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nTaxes\n\nalso in Home\n\nReceipts\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nChicken\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "chik"
   ],
   "calls": [],
-  "dom": "dc1257b277fe"
+  "dom": "fe8514d155b2"
  },
  {
   "i": 374,
   "label": "zM: every fold closed",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "a867640f381a"
+  "dom": "7eac88de02d8"
  },
  {
   "i": 375,
   "label": "clicking the quiet line: it opens",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\n\nOld trip\n\nOld hobby\n\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "quiet"
   ],
   "calls": [],
-  "dom": "9996ad230002"
+  "dom": "97348af31e2e"
  },
  {
   "i": 376,
   "label": "l: steps in, onto the first",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\n\nOld trip\n\nOld hobby\n\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "trip"
   ],
   "calls": [],
-  "dom": "f3ade7d28ac9"
+  "dom": "34b9976b0bb2"
  },
  {
   "i": 377,
   "label": "h: back to the line; h again: folded",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "quiet"
   ],
   "calls": [],
-  "dom": "95c53ce7f606"
+  "dom": "1ae187f3c1fb"
  },
  {
   "i": 378,
   "label": "↵ on it: open again",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\n\nOld trip\n\nOld hobby\n\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "quiet"
   ],
   "calls": [],
-  "dom": "9996ad230002"
+  "dom": "97348af31e2e"
  },
  {
   "i": 379,
@@ -4701,19 +4701,19 @@
    "quiet"
   ],
   "calls": [],
-  "dom": "7e4a34412ad5"
+  "dom": "5836b2e072c6"
  },
  {
   "i": 380,
   "label": "zM",
-  "scroll": "233",
+  "scroll": "232",
   "text": "Threads\n21 threads, 2 in no thread\nRecent\n8\nBy area\n11\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\nuntil Nov 28\nRecent\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nkid\n\nRecipes\n\npinned\n\npin\n\nNewthing\n\nBrand new\n\nReceipts\n\nHome,\nWork\n\nCooking\n\nLetters\n\nReading\n\n2 waiting for later days\nBy area\n\nGroceries\n\npin\n\nNewthing\n\nBrand new\n\nHome\n\nWork\n\nCooking\n\nLetters\n\nReading\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n2 quiet threads\nNo thread\nTODAY\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "quiet"
   ],
   "calls": [],
-  "dom": "95c53ce7f606"
+  "dom": "1ae187f3c1fb"
  },
  {
   "i": 381,
@@ -4731,37 +4731,37 @@
   "i": 382,
   "label": "q, and ten weeks later: Recent topped up to five, every area quiet",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "a7d9137a5d92"
+  "dom": "941541e2f695"
  },
  {
   "i": 383,
   "label": "another device: Errands, in Home, Work, Old hobby and Reading; in Recent: Home, Work +2",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "body",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "a7d9137a5d92"
+  "dom": "941541e2f695"
  },
  {
   "i": 384,
   "label": "o, a long entry that wraps (in place of Today's draft); Esc, k, then i and a mark: the mark is one shown row up, mid-line",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\n2 in no thread\nAX off\n2\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\n2 in no thread\nAX off\n2\ndocked\n?",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "5702da1fa76c"
+  "dom": "22dd2f6db059"
  },
  {
   "i": 385,
@@ -5014,7 +5014,7 @@
   "i": 404,
   "label": "q: Today without Home, nor what's in it in the log",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
@@ -5022,7 +5022,7 @@
   "calls": [
    "inPrivate false"
   ],
-  "dom": "4a62da6b239f"
+  "dom": "9555a5dcc05e"
  },
  {
   "i": 405,
@@ -5034,33 +5034,33 @@
    "<id18>"
   ],
   "calls": [],
-  "dom": "c6ee58109cfa"
+  "dom": "fe7af4094164"
  },
  {
   "i": 406,
   "label": "q; Space, hom: not found",
   "scroll": "0,0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nFIND\nToday,\n-\nto go back\nAX off\n2\nNew thread “hom”",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nFIND\nToday,\n-\nto go back\nAX off\n2\nNew thread “hom”",
   "focus": "input \"Switch to thread…\"",
   "input": "hom",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "b21fd8749f94"
+  "dom": "798456b1d031"
  },
  {
   "i": 407,
   "label": "its whole name: there it is",
   "scroll": "0,0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nFIND\nToday,\n-\nto go back\nAX off\n2\nHome\n5\nnow",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nFIND\nToday,\n-\nto go back\nAX off\n2\nHome\n5\nnow",
   "focus": "input \"Switch to thread…\"",
   "input": "home",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "03bcac844fce"
+  "dom": "3708d1b719df"
  },
  {
   "i": 408,
@@ -5095,25 +5095,25 @@
   "i": 410,
   "label": "q: Today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4a62da6b239f"
+  "dom": "9555a5dcc05e"
  },
  {
   "i": 411,
   "label": "zM: every fold at Today closed",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off\n2",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4a62da6b239f"
+  "dom": "9555a5dcc05e"
  },
  {
   "i": 412,
@@ -5127,7 +5127,7 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id23>\",\"stance\":4}}]"
   ],
-  "dom": "3bd5fde985c9"
+  "dom": "314937fb4bda"
  },
  {
   "i": 413,
@@ -5141,13 +5141,13 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id23>\",\"stance\":null}}]"
   ],
-  "dom": "0f24219ef3f1"
+  "dom": "21ce55984186"
  },
  {
   "i": 414,
   "label": "q: today's thread; on the long entry written there, 4: its stance",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nStance 4\nAX off\n2",
+  "text": "Glance\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nStance 4\nAX off\n2",
   "focus": "div",
   "selected": [
    "<id21>"
@@ -5155,7 +5155,7 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":4}}]"
   ],
-  "dom": "0c00f8504edf"
+  "dom": "94cbda40a64c"
  },
  {
   "i": 415,
@@ -5167,7 +5167,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "e398bdfac9ab"
+  "dom": "9506aea21db1"
  },
  {
   "i": 416,
@@ -5179,7 +5179,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a360dd1db6df"
+  "dom": "8b04b4c9b5e4"
  },
  {
   "i": 417,
@@ -5191,7 +5191,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a360dd1db6df"
+  "dom": "8b04b4c9b5e4"
  },
  {
   "i": 418,
@@ -5203,7 +5203,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "f5e93431b333"
+  "dom": "84d8a1159d6d"
  },
  {
   "i": 419,
@@ -5215,7 +5215,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a360dd1db6df"
+  "dom": "8b04b4c9b5e4"
  },
  {
   "i": 420,
@@ -5227,36 +5227,36 @@
    "heading"
   ],
   "calls": [],
-  "dom": "342eca3ad258"
+  "dom": "d6461d20258e"
  },
  {
   "i": 421,
   "label": "on the next heading, h: folded; l: open again; j: into it",
-  "scroll": "1183",
+  "scroll": "1182",
   "text": "Threads\n23 threads, 2 in no thread\nRecent\n6\nBy area\n5\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\n\nErrands\n\nHome,\nWork\n+2\nEmpty\ngo in to write\nBy area\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\n\npinned\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\n\npin\n\nNewthing\n\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nSAT, NOV 21, 2026\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nthe whole point of all this\n\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "3363359874ca"
+  "dom": "77cd4d58fd68"
  },
  {
   "i": 422,
   "label": "i, typing, then right ⌘⌘ (from another app): back in the edit, not the entry box",
-  "scroll": "1183",
+  "scroll": "1182",
   "text": "Threads\n23 threads, 2 in no thread\nRecent\n6\nBy area\n5\nNo thread\n2\nPinned\ngp\n\nthe whole point of all this\n\ndue Nov 28, 2026\n\nErrands\n\nHome,\nWork\n+2\nEmpty\ngo in to write\nBy area\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\n\npinned\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\n\npin\n\nNewthing\n\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nSAT, NOV 21, 2026\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\nxthe whole point of all this\npinned\nSelection deleted\nWrite an entry…\n\nno thread\nINSERT\nAX off\n2\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
    "<id18>"
   ],
   "calls": [],
-  "dom": "11c35798548f"
+  "dom": "f833c2dc5b8c"
  },
  {
   "i": 423,
   "label": "Esc Esc, then right ⌘⌘: the outline takes the keyboard (o writes)",
-  "scroll": "1183",
+  "scroll": "1182",
   "text": "Threads\n23 threads, 2 in no thread\nRecent\n6\nBy area\n5\nNo thread\n2\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nErrands\n\nHome,\nWork\n+2\nEmpty\ngo in to write\nBy area\n\nGroceries\n\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\n\npinned\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\n\npin\n\nNewthing\n\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nSAT, NOV 21, 2026\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nxthe whole point of all this\n\npinned\nedited\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nAX off\n2\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -5265,7 +5265,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id18>\",\"text\":\"xthe whole point of all this\"}}]"
   ],
-  "dom": "c4e11c206979"
+  "dom": "df08b9a70a7b"
  },
  {
   "i": 424,
@@ -5279,7 +5279,7 @@
   "calls": [
    "openWriting \"<id23>\""
   ],
-  "dom": "304660bb59e4"
+  "dom": "7d886da112bd"
  },
  {
   "i": 425,
@@ -5293,7 +5293,7 @@
   "calls": [
    "openWriting \"<id23>\""
   ],
-  "dom": "261c23253221"
+  "dom": "43c436b0491b"
  },
  {
   "i": 426,
@@ -5308,7 +5308,7 @@
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id26>\",\"text\":\"A longer thought\"}}]",
    "openWriting \"<id26>\""
   ],
-  "dom": "077e7e77505f"
+  "dom": "8ad8383c0093"
  },
  {
   "i": 427,
@@ -5320,7 +5320,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "d411d9625ace"
+  "dom": "71d547f9f4f6"
  },
  {
   "i": 428,
@@ -5332,7 +5332,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "52ef7f86d67f"
+  "dom": "db0c990bb615"
  },
  {
   "i": 429,
@@ -5344,7 +5344,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "fa6fe407bfc1"
+  "dom": "d22c319f01ca"
  },
  {
   "i": 430,
@@ -5356,7 +5356,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "35de1fea0793"
+  "dom": "29adfd7ec154"
  },
  {
   "i": 431,
@@ -5368,7 +5368,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "63b88e8e6487"
+  "dom": "2b9972e0cb8d"
  },
  {
   "i": 432,
@@ -5380,7 +5380,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "cef2418e2438"
+  "dom": "df5bd549aa35"
  },
  {
   "i": 433,
@@ -5392,7 +5392,7 @@
    "<id26>"
   ],
   "calls": [],
-  "dom": "7c1af0397a4e"
+  "dom": "0ed72a584d8f"
  },
  {
   "i": 434,
@@ -5406,7 +5406,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id27>\",\"text\":\"# Plan for the week\\nSome **bold** words and a [link](https://example.com)\\n- one\\n- two\"}}]"
   ],
-  "dom": "4d0ab855205e"
+  "dom": "a15e46c6014f"
  },
  {
   "i": 435,
@@ -5418,7 +5418,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "f1a8188c7746"
+  "dom": "5fb7bd894672"
  },
  {
   "i": 436,
@@ -5430,7 +5430,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "86ec58060ccf"
+  "dom": "59966c519877"
  },
  {
   "i": 437,
@@ -5442,7 +5442,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "24cd9c88b4d8"
+  "dom": "bf7a631a6f57"
  },
  {
   "i": 438,
@@ -5454,7 +5454,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "4be3eca4ee9b"
+  "dom": "b2444eada84f"
  },
  {
   "i": 439,
@@ -5466,7 +5466,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "2b575e1f8c22"
+  "dom": "c070176c0072"
  },
  {
   "i": 440,
@@ -5478,7 +5478,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "e9b6cd9ced17"
+  "dom": "faa3bcfa5f43"
  },
  {
   "i": 441,
@@ -5490,7 +5490,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "2b575e1f8c22"
+  "dom": "c070176c0072"
  },
  {
   "i": 442,
@@ -5502,7 +5502,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "f107cb24d9a4"
+  "dom": "16ae2eba6ba3"
  },
  {
   "i": 443,
@@ -5514,7 +5514,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "3779c8fd832a"
+  "dom": "8962c20b8f03"
  },
  {
   "i": 444,
@@ -5528,7 +5528,7 @@
   "calls": [
    "server \"dev\""
   ],
-  "dom": "e49880e7bfa9"
+  "dom": "39da95edc0c1"
  },
  {
   "i": 445,
@@ -5540,7 +5540,7 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "a1e5a2b1fff8"
+  "dom": "a44e6e463217"
  },
  {
   "i": 446,
@@ -5552,25 +5552,25 @@
    "<id27>"
   ],
   "calls": [],
-  "dom": "18ed84b4e6bb"
+  "dom": "fe8e712c98b2"
  },
  {
   "i": 447,
   "label": "Esc Esc, q, and lines on today from another device, in a thread of its own for the day: both threads are the day's",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4c96a7746bcb"
+  "dom": "0cc6cc2b0344"
  },
  {
   "i": 448,
   "label": "K on Write the report: up, the day in your order",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nWrite the report\n\nLunch with Ana\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nWrite the report\n\nLunch with Ana\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -5578,13 +5578,13 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id21>\",\"report\",\"ana\",\"run\"]}}]"
   ],
-  "dom": "1c0bb4b4abc4"
+  "dom": "05f9dfaf6fca"
  },
  {
   "i": 449,
   "label": "J: down again",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -5592,13 +5592,13 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id21>\",\"ana\",\"report\",\"run\"]}}]"
   ],
-  "dom": "1b9edd2e010f"
+  "dom": "706b27b4141d"
  },
  {
   "i": 450,
   "label": "x on Morning run: done today, under closed",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nDone today, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nDone today, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "run"
@@ -5606,13 +5606,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"run\",\"day\":\"2027-01-30\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "eeb3d0c9ce2d"
+  "dom": "6fd817b955f1"
  },
  {
   "i": 451,
   "label": "u: not done",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
   "focus": "div",
   "selected": [
    "run"
@@ -5620,13 +5620,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"run\",\"day\":\"2027-01-30\",\"outcome\":null}}]"
   ],
-  "dom": "9bb6dbc6797c"
+  "dom": "aa5e210fb3ae"
  },
  {
   "i": 452,
   "label": "An older build commits a line to today: filed into today's thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
   "focus": "div",
   "selected": [
    "run"
@@ -5634,31 +5634,31 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"parcel\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "3955f532508d"
+  "dom": "ee46b67cf38a"
  },
  {
   "i": 453,
   "label": "Time for an app, as an earlier log said it: not on the day, nor in the log",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
   "focus": "div",
   "selected": [
    "run"
   ],
   "calls": [],
-  "dom": "3955f532508d"
+  "dom": "ee46b67cf38a"
  },
  {
   "i": 454,
   "label": "A draft at Today, in no thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
   "focus": "div",
   "selected": [
    "run"
   ],
   "calls": [],
-  "dom": "fa76d311d902"
+  "dom": "abdfd9cab2ee"
  },
  {
   "i": 455,
@@ -5688,13 +5688,13 @@
   "i": 457,
   "label": "q: Today's draft is back",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "58d2bd2c8a2e"
+  "dom": "636549d50071"
  },
  {
   "i": 458,
@@ -5719,7 +5719,7 @@
    "errd"
   ],
   "calls": [],
-  "dom": "b7f38ed75e9f"
+  "dom": "d0f3ad463994"
  },
  {
   "i": 460,
@@ -5732,12 +5732,12 @@
    "errd"
   ],
   "calls": [],
-  "dom": "10e17a9e6aee"
+  "dom": "9edead9ca1df"
  },
  {
   "i": 461,
   "label": "groc, ↵: both in Groceries, in one undo",
-  "scroll": "1250",
+  "scroll": "1249",
   "text": "Threads\n23 threads, 4 in no thread\nRecent\n5\nBy area\n4\nNo thread\n4\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\n\npinned\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\n\npin\n\nNewthing\n\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nSAT, NOV 21, 2026\n06:20\n\ncap loose note two, with a link\n\nedited\n08:12\n\nxthe whole point of all this\n\npinned\nedited\nTODAY\n08:14\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nhalf a thought\nno thread\nNORMAL\nNow in Groceries\nAX off",
   "focus": "div",
   "selected": [
@@ -5746,7 +5746,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "fd0d44c83219"
+  "dom": "c713bbd40bf9"
  },
  {
   "i": 462,
@@ -5760,31 +5760,31 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"read\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "20ab545093d6"
+  "dom": "d91b4a9bab6f"
  },
  {
   "i": 463,
   "label": "q q, to Today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "58d2bd2c8a2e"
+  "dom": "636549d50071"
  },
  {
   "i": 464,
   "label": "q, and two more lines on today from another device: Blog post, Read the paper",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "0f73e5d59b3e"
+  "dom": "1f2c63905eb6"
  },
  {
   "i": 465,
@@ -5805,7 +5805,7 @@
   "i": 466,
   "label": ":today make partner breakfast: on today's thread, in one go",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nmake partner breakfast\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nmake partner breakfast: on today, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nmake partner breakfast\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nmake partner breakfast: on today, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "<id29>"
@@ -5813,13 +5813,13 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id29>\",\"text\":\"make partner breakfast\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id29>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "0c267b25c74c"
+  "dom": "6eb137b97e1e"
  },
  {
   "i": 467,
   "label": "u: gone again, one undo",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nMonday, February 1, 2027\nNORMAL\nUndid today\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nMonday, February 1, 2027\nNORMAL\nUndid today\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -5827,7 +5827,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id29>\"}}]"
   ],
-  "dom": "fa76b9d9e2dd"
+  "dom": "4c0da36e54f1"
  },
  {
   "i": 468,
@@ -5859,31 +5859,31 @@
   "i": 470,
   "label": "Esc, q: on today's thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "b8f061a53c42"
+  "dom": "c99135a53cf3"
  },
  {
   "i": 471,
   "label": "o, words and #tod: On today offered first",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nOn today\nNew thread “tod”\nSelection deleted\nhalf a thoughbook the dentist #todt\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nOn today\nNew thread “tod”\nSelection deleted\nhalf a thoughbook the dentist #todt\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nToday,\n-\nto go back\nAX off",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "8c32097a52c3"
+  "dom": "776d5b14606c"
  },
  {
   "i": 472,
   "label": "↵ then ⌘↵: sent, and on today's thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nAdded (no thread), on today\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nAdded (no thread), on today\nAX off",
   "focus": "div in cm @composer",
   "selected": [
    "heading"
@@ -5891,7 +5891,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id31>\",\"text\":\"half a thoughbook the dentist t\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id31>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "fd12249edf0a"
+  "dom": "61b7ca8199ce"
  },
  {
   "i": 473,
@@ -5987,7 +5987,7 @@
   "i": 479,
   "label": "gl, q: one pane again, today's thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -5995,13 +5995,13 @@
   "calls": [
    "setColumns 1"
   ],
-  "dom": "4dbad3bb624d"
+  "dom": "38148b32d155"
  },
  {
   "i": 480,
   "label": ":predict on a line of the day: a challenge",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -6009,38 +6009,38 @@
   "calls": [
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"report\",\"words\":\"lighter once it's sent\"}}]"
   ],
-  "dom": "724208208761"
+  "dom": "cb58d6db0fc1"
  },
  {
   "i": 481,
   "label": "X: its answer line, under it",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
   "focus": "input @outline \"How it went\"",
   "selected": [
    "report"
   ],
   "calls": [],
-  "dom": "96d29c12e6a2"
+  "dom": "d72bdf7fafd4"
  },
  {
   "i": 482,
   "label": "how it went, ↵: as predicted?",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nAs predicted?\ny yes\np partly\nn no\n↵ just the words\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nAs predicted?\ny yes\np partly\nn no\n↵ just the words\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
   "focus": "input @outline \"How it went\"",
   "input": "lighter, and quick",
   "selected": [
    "report"
   ],
   "calls": [],
-  "dom": "0aa4a861624e"
+  "dom": "43ac54435200"
  },
  {
   "i": 483,
   "label": "y: answered, yes, and done today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAnswered, yes, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAnswered, yes, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -6048,13 +6048,13 @@
   "calls": [
    "append [{\"type\":\"report\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"words\":\"lighter, and quick\",\"matched\":\"yes\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "367e087f615c"
+  "dom": "fa83d21ebb4e"
  },
  {
   "i": 484,
   "label": "u: not answered, not done",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nUndid answer\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nUndid answer\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -6062,13 +6062,13 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"outcome\":null}},{\"type\":\"report\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"words\":\"\"}}]"
   ],
-  "dom": "25311b5433d8"
+  "dom": "ba3ced5bfb09"
  },
  {
   "i": 485,
   "label": ":predict alone: not a challenge any more",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: no prediction, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: no prediction, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "report"
@@ -6076,7 +6076,7 @@
   "calls": [
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"report\",\"words\":\"\"}}]"
   ],
-  "dom": "6cdd99b4ec0d"
+  "dom": "ee391f595bb8"
  },
  {
   "i": 486,
@@ -6134,19 +6134,19 @@
   "i": 490,
   "label": "back, q to Today, then away: it stays at Today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "4eb9c427cdf7"
+  "dom": "850d4c2fb093"
  },
  {
   "i": 491,
   "label": "Esc, q, :today Groceries: Groceries itself on today's thread, not a new entry",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nGroceries: on today, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nGroceries: on today, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "groc"
@@ -6154,13 +6154,13 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"groc\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "11437f45db82"
+  "dom": "df57e801c61d"
  },
  {
   "i": 492,
   "label": ":today, a new name: something new, on today's thread",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\ncall the bank: on today, u to undo\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\ncall the bank: on today, u to undo\nAX off",
   "focus": "div",
   "selected": [
    "<id35>"
@@ -6168,7 +6168,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"call the bank\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id35>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "bc17f1755b76"
+  "dom": "e143d5a3a320"
  },
  {
   "i": 493,
@@ -6194,13 +6194,13 @@
   "i": 495,
   "label": "q: Today",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "d86fe7da1574"
+  "dom": "992d7f2610c8"
  },
  {
   "i": 496,
@@ -6619,37 +6619,37 @@
   "i": 528,
   "label": "Esc, q: glance, the week and today open, the month and the next two days folded",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "2f54d61f0d39"
+  "dom": "ad8479e95d4a"
  },
  {
   "i": 529,
   "label": "gg, l: the month opens",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\n\nblog posts\n\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\n\nblog posts\n\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "39b3310b9ce1"
+  "dom": "511470534ebe"
  },
  {
   "i": 530,
   "label": "h: the month folded again",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "186d5c4a9d49"
+  "dom": "29a06ebb713f"
  },
  {
   "i": 531,
@@ -6665,19 +6665,19 @@
   "i": 532,
   "label": "q: glance again",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "afb3a748224a"
+  "dom": "ba5de8546765"
  },
  {
   "i": 533,
   "label": "o, a line, ⌘↵: written in today's thread, the section you're in",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nwater the plants\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nEsc\nto go back to your app\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nwater the plants\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nEsc\nto go back to your app\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -6685,13 +6685,13 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id40>\",\"text\":\"water the plants\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "ca991967a418"
+  "dom": "0a0d8cbebeaa"
  },
  {
   "i": 534,
   "label": "u: gone again",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nUndid new entry\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nUndid new entry\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -6699,13 +6699,13 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id40>\"}}]"
   ],
-  "dom": "e49384adb0d2"
+  "dom": "d4ec8273e2c7"
  },
  {
   "i": 535,
   "label": "gl: glance wide; gl again: collapsed glance back, as it was",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nUndid new entry\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nUndid new entry\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -6714,7 +6714,7 @@
    "setColumns 5",
    "setColumns 1"
   ],
-  "dom": "e49384adb0d2"
+  "dom": "d4ec8273e2c7"
  },
  {
   "i": 536,
@@ -6891,84 +6891,84 @@
   "i": 547,
   "label": "q, ⌃w s: today split in two, in the new one, below",
   "scroll": "0,0",
-  "text": "January\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nGlance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading",
    "heading"
   ],
   "calls": [],
-  "dom": "a6c0c80d1185"
+  "dom": "0f761d744486"
  },
  {
   "i": 548,
   "label": "Space, blog, ↵: a thread in the new pane, today in the other",
   "scroll": "0,0,643",
-  "text": "January\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading",
    "<id17>"
   ],
   "calls": [],
-  "dom": "9dedec4e038b"
+  "dom": "f0c6e52d47fa"
  },
  {
   "i": 549,
   "label": "⌃w k: back in today's pane; ⌃k does nothing more",
   "scroll": "0,0,642",
-  "text": "January\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading",
    "<id17>"
   ],
   "calls": [],
-  "dom": "e84c6888e572"
+  "dom": "57a1b7d0ae96"
  },
  {
   "i": 550,
   "label": "⌃w w: round to the thread's pane",
   "scroll": "0,0,643",
-  "text": "January\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading",
    "<id17>"
   ],
   "calls": [],
-  "dom": "9dedec4e038b"
+  "dom": "f0c6e52d47fa"
  },
  {
   "i": 551,
   "label": "⌃w p: back to today's, the one before; ⌃w ⌃p, ⌃ held: the thread's again",
   "scroll": "0,0,643",
-  "text": "January\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\n\nSub one\n\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\n\nkid\n\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading",
    "<id17>"
   ],
   "calls": [],
-  "dom": "9dedec4e038b"
+  "dom": "f0c6e52d47fa"
  },
  {
   "i": 552,
   "label": "⌃w c: the thread's pane closed, today's alone",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "c53d3f8b8ac6"
+  "dom": "144e930a1775"
  },
  {
   "i": 553,
   "label": "gl, gl: glance, then back to the one pane",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
@@ -6977,19 +6977,19 @@
    "setColumns 5",
    "setColumns 1"
   ],
-  "dom": "84782f3f4c6b"
+  "dom": "e0b59bf83af5"
  },
  {
   "i": 554,
   "label": "an entry in Blog outline refers to Groceries, from another device",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\n4 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "84782f3f4c6b"
+  "dom": "e0b59bf83af5"
  },
  {
   "i": 555,
@@ -7073,7 +7073,7 @@
   "i": 561,
   "label": ":window at glance: glance in one",
   "scroll": "0",
-  "text": "Pinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
   "focus": "div",
   "selected": [
    "heading"
@@ -7081,6 +7081,6 @@
   "calls": [
    "popOut \"\""
   ],
-  "dom": "8bdf6edd83a0"
+  "dom": "2d69eb759811"
  }
 ]
