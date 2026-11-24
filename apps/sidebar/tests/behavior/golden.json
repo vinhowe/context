@@ -1089,7 +1089,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "05ffd4614935"
+  "dom": "cc7f48ddde85"
  },
  {
   "i": 87,
@@ -1101,7 +1101,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1b08bc4fafc8"
+  "dom": "84d4281d634e"
  },
  {
   "i": 88,
@@ -1113,7 +1113,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a3b476300900"
+  "dom": "b5d6f3422890"
  },
  {
   "i": 89,
@@ -1125,7 +1125,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "2840b084c187"
+  "dom": "c31e22eda8eb"
  },
  {
   "i": 90,
@@ -1149,7 +1149,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "ad2249b2bfc2"
+  "dom": "b86fa9563181"
  },
  {
   "i": 92,
@@ -1162,7 +1162,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "77b3db31c865"
+  "dom": "1d3515b40e13"
  },
  {
   "i": 93,
@@ -1566,7 +1566,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "122fef2d9889"
+  "dom": "a7bd43231b26"
  },
  {
   "i": 127,
@@ -1580,7 +1580,7 @@
   "calls": [
    "append [{\"type\":\"restore\",\"data\":{\"entry\":\"<id5>\"}}]"
   ],
-  "dom": "f1b7cc13c458"
+  "dom": "dd395a139295"
  },
  {
   "i": 128,
@@ -1592,7 +1592,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1b08bc4fafc8"
+  "dom": "84d4281d634e"
  },
  {
   "i": 129,
@@ -1604,7 +1604,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "6259b26505f8"
+  "dom": "ae6c47c2b54c"
  },
  {
   "i": 130,
@@ -1616,7 +1616,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "6259b26505f8"
+  "dom": "ae6c47c2b54c"
  },
  {
   "i": 131,
@@ -1628,7 +1628,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "adf574db615b"
+  "dom": "6e1ade3145bd"
  },
  {
   "i": 132,
@@ -1640,7 +1640,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "5f99c5bd490c"
+  "dom": "07083b2b3c7d"
  },
  {
   "i": 133,
@@ -1652,7 +1652,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "adf574db615b"
+  "dom": "6e1ade3145bd"
  },
  {
   "i": 134,
@@ -1664,7 +1664,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "5f99c5bd490c"
+  "dom": "07083b2b3c7d"
  },
  {
   "i": 135,
@@ -1676,7 +1676,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "bb418c18a191"
+  "dom": "ab06c9cec686"
  },
  {
   "i": 136,
@@ -1688,7 +1688,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1b08bc4fafc8"
+  "dom": "84d4281d634e"
  },
  {
   "i": 137,
@@ -2094,7 +2094,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "050642094d45"
+  "dom": "7e59ed6626b5"
  },
  {
   "i": 171,
@@ -2108,7 +2108,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id7>\",\"text\":\"Saturday, November 21, 2026\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id7>\",\"span\":\"day\",\"of\":\"2026-11-21\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id8>\",\"text\":\"rootless entry\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id8>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "8a0178c91754"
+  "dom": "e3cf01788860"
  },
  {
   "i": 172,
@@ -2120,7 +2120,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "24ee4a406bdd"
+  "dom": "7a4464b78bb4"
  },
  {
   "i": 173,
@@ -2132,7 +2132,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a42a6a401ba5"
+  "dom": "e9d0f79d0991"
  },
  {
   "i": 174,
@@ -2280,7 +2280,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "262fd59f7e0d"
+  "dom": "c6558bbd4de4"
  },
  {
   "i": 187,
@@ -2318,7 +2318,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "3f2ae37a0ff5"
+  "dom": "b994cc7edc73"
  },
  {
   "i": 190,
@@ -2332,7 +2332,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "fb8667cf5b84"
+  "dom": "e90f5454e2f0"
  },
  {
   "i": 191,
@@ -2346,7 +2346,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":null}}]"
   ],
-  "dom": "1fab08663996"
+  "dom": "6c66043bbf21"
  },
  {
   "i": 192,
@@ -2360,7 +2360,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"jobs\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "4e56b19f1a1b"
+  "dom": "f9757737d6d4"
  },
  {
   "i": 193,
@@ -2373,7 +2373,7 @@
    "jobs"
   ],
   "calls": [],
-  "dom": "68020cb08823"
+  "dom": "ae8ecc848ce2"
  },
  {
   "i": 194,
@@ -2387,7 +2387,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id9>\",\"text\":\"waiting on Sam\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id9>\",\"thread\":\"jobs\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"jobs\",\"thread\":\"<id7>\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"jobs\",\"opens\":\"2026-11-27\"}}]"
   ],
-  "dom": "aa5bddbc8800"
+  "dom": "a5afd316aeb1"
  },
  {
   "i": 195,
@@ -2400,7 +2400,7 @@
    "<id8>"
   ],
   "calls": [],
-  "dom": "b59ff9c3f901"
+  "dom": "b7e229e2dc5a"
  },
  {
   "i": 196,
@@ -2424,7 +2424,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "262fd59f7e0d"
+  "dom": "c6558bbd4de4"
  },
  {
   "i": 198,
@@ -2436,7 +2436,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "262fd59f7e0d"
+  "dom": "c6558bbd4de4"
  },
  {
   "i": 199,
@@ -2448,7 +2448,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "262fd59f7e0d"
+  "dom": "c6558bbd4de4"
  },
  {
   "i": 200,
@@ -2486,7 +2486,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "7d57491669dc"
+  "dom": "c84c42cd482f"
  },
  {
   "i": 203,
@@ -2498,7 +2498,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "33791b7a379e"
+  "dom": "979f33dd7c89"
  },
  {
   "i": 204,
@@ -2510,7 +2510,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "ab8b14353575"
+  "dom": "ec1f99a07789"
  },
  {
   "i": 205,
@@ -2536,7 +2536,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1b04e2acea09"
+  "dom": "54f80667155b"
  },
  {
   "i": 207,
@@ -2550,7 +2550,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-11-21\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "f2de015279e7"
+  "dom": "fcf4b5c19ecf"
  },
  {
   "i": 208,
@@ -2564,7 +2564,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"<id5>\",\"day\":\"2026-11-21\",\"outcome\":null}}]"
   ],
-  "dom": "1fc93ff0f81c"
+  "dom": "997ebe659e4b"
  },
  {
   "i": 209,
@@ -2578,7 +2578,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id11>\",\"text\":\"email Sam about the framing\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "06c8cf156076"
+  "dom": "351684f675ff"
  },
  {
   "i": 210,
@@ -2592,7 +2592,7 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id7>\",\"order\":[\"<id5>\",\"<id8>\",\"<id11>\",\"<id10>\"]}}]"
   ],
-  "dom": "a2f077b107fb"
+  "dom": "8787ea953238"
  },
  {
   "i": 211,
@@ -2606,7 +2606,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id5>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "94068acc825f"
+  "dom": "4ead844ab377"
  },
  {
   "i": 212,
@@ -2620,7 +2620,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id5>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "d9d6067e23d3"
+  "dom": "8e27859037fb"
  },
  {
   "i": 213,
@@ -2644,7 +2644,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "1c20adb161db"
+  "dom": "432d4ca03321"
  },
  {
   "i": 215,
@@ -2656,7 +2656,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "8e620c9db847"
+  "dom": "ebd424487b34"
  },
  {
   "i": 216,
@@ -2668,7 +2668,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "4c5e6acc1675"
+  "dom": "bfd1d0b68ef3"
  },
  {
   "i": 217,
@@ -2694,7 +2694,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a6adce7fa331"
+  "dom": "9a6241b7b1d4"
  },
  {
   "i": 219,
@@ -2706,7 +2706,7 @@
    "<id3>"
   ],
   "calls": [],
-  "dom": "91d95087b3ff"
+  "dom": "b275530b11fd"
  },
  {
   "i": 220,
@@ -2718,7 +2718,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "27f1a0a12095"
+  "dom": "256ebdf990b4"
  },
  {
   "i": 221,
@@ -2773,7 +2773,7 @@
    "<id11>"
   ],
   "calls": [],
-  "dom": "561946fe0556"
+  "dom": "823117388ce2"
  },
  {
   "i": 225,
@@ -2786,7 +2786,7 @@
    "<id11>"
   ],
   "calls": [],
-  "dom": "2cbe06951c72"
+  "dom": "4f6370964a13"
  },
  {
   "i": 226,
@@ -2799,7 +2799,7 @@
    "<id11>"
   ],
   "calls": [],
-  "dom": "91799b2613dc"
+  "dom": "84845d6afdb5"
  },
  {
   "i": 227,
@@ -2813,7 +2813,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}},{\"type\":\"schedule\",\"data\":{\"entry\":\"<id11>\",\"opens\":\"2026-11-27\"}}]"
   ],
-  "dom": "1bd0e0adb826"
+  "dom": "31e8cbab55b1"
  },
  {
   "i": 228,
@@ -2827,7 +2827,7 @@
   "calls": [
    "append [{\"type\":\"schedule\",\"data\":{\"entry\":\"<id11>\",\"opens\":null}},{\"type\":\"file\",\"data\":{\"entry\":\"<id11>\",\"thread\":\"<id7>\"}}]"
   ],
-  "dom": "6c7f1a0d3bbf"
+  "dom": "536573e3a223"
  },
  {
   "i": 229,
@@ -2839,7 +2839,7 @@
    "<id10>"
   ],
   "calls": [],
-  "dom": "6747bbc0a0a0"
+  "dom": "e190fc35f4a1"
  },
  {
   "i": 230,
@@ -3407,7 +3407,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "197e2fb9b8a3"
+  "dom": "c97bf83fc91f"
  },
  {
   "i": 275,
@@ -3568,7 +3568,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b60c67999ff4"
+  "dom": "b0c12e97e052"
  },
  {
   "i": 288,
@@ -3581,7 +3581,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "76e9d78f8389"
+  "dom": "7057cbe1de32"
  },
  {
   "i": 289,
@@ -3594,7 +3594,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "e29f417958ea"
+  "dom": "ae0131749060"
  },
  {
   "i": 290,
@@ -3607,7 +3607,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d1d099424f8b"
+  "dom": "36657b3711c5"
  },
  {
   "i": 291,
@@ -3619,7 +3619,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "197e2fb9b8a3"
+  "dom": "c97bf83fc91f"
  },
  {
   "i": 292,
@@ -3631,7 +3631,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "197e2fb9b8a3"
+  "dom": "c97bf83fc91f"
  },
  {
   "i": 293,
@@ -3776,7 +3776,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "99a259d8b2b8"
+  "dom": "0e31617cc21c"
  },
  {
   "i": 304,
@@ -3803,7 +3803,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "c240b4c8fe45"
+  "dom": "f6cfd6c8d38f"
  },
  {
   "i": 306,
@@ -3839,7 +3839,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "c214addb3ffb"
+  "dom": "8dbbf9bce01a"
  },
  {
   "i": 309,
@@ -3851,7 +3851,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "345e46853256"
+  "dom": "2e48229321a1"
  },
  {
   "i": 310,
@@ -3863,7 +3863,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "345e46853256"
+  "dom": "2e48229321a1"
  },
  {
   "i": 311,
@@ -4301,7 +4301,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b481632a612e"
+  "dom": "aba8da635ad3"
  },
  {
   "i": 347,
@@ -4337,7 +4337,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b481632a612e"
+  "dom": "aba8da635ad3"
  },
  {
   "i": 350,
@@ -4373,7 +4373,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "534231230e97"
+  "dom": "19def719a79d"
  },
  {
   "i": 353,
@@ -4386,7 +4386,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "94f1ee2c54dc"
+  "dom": "d9c482dcd2d7"
  },
  {
   "i": 354,
@@ -4399,7 +4399,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b5da6fd1822d"
+  "dom": "315b74e3d9a0"
  },
  {
   "i": 355,
@@ -4411,7 +4411,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "534231230e97"
+  "dom": "19def719a79d"
  },
  {
   "i": 356,
@@ -4545,7 +4545,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "dd935941cb3f"
+  "dom": "03e55848ec58"
  },
  {
   "i": 367,
@@ -4557,7 +4557,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "dd935941cb3f"
+  "dom": "03e55848ec58"
  },
  {
   "i": 368,
@@ -4617,7 +4617,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "dd935941cb3f"
+  "dom": "03e55848ec58"
  },
  {
   "i": 373,
@@ -4737,7 +4737,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "9821ef19d45a"
+  "dom": "76621d6655b5"
  },
  {
   "i": 383,
@@ -4749,7 +4749,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "9821ef19d45a"
+  "dom": "76621d6655b5"
  },
  {
   "i": 384,
@@ -4761,7 +4761,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "935327639bf5"
+  "dom": "2fc5ce98bd24"
  },
  {
   "i": 385,
@@ -4954,7 +4954,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id23>\",\"thread\":\"home\"}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id24>\"}}]"
   ],
-  "dom": "831e218f17e8"
+  "dom": "1d409c50cd06"
  },
  {
   "i": 400,
@@ -5022,7 +5022,7 @@
   "calls": [
    "inPrivate false"
   ],
-  "dom": "34707a6f1251"
+  "dom": "43bb0c29ac4d"
  },
  {
   "i": 405,
@@ -5047,7 +5047,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "663168bc2759"
+  "dom": "7bac012a126f"
  },
  {
   "i": 407,
@@ -5060,7 +5060,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "eb4e3b7fcc2f"
+  "dom": "b5aefd1144d3"
  },
  {
   "i": 408,
@@ -5101,7 +5101,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "34707a6f1251"
+  "dom": "43bb0c29ac4d"
  },
  {
   "i": 411,
@@ -5113,7 +5113,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "34707a6f1251"
+  "dom": "43bb0c29ac4d"
  },
  {
   "i": 412,
@@ -5155,7 +5155,7 @@
   "calls": [
    "append [{\"type\":\"feel\",\"data\":{\"entry\":\"<id21>\",\"stance\":4}}]"
   ],
-  "dom": "5a67e8913340"
+  "dom": "2256b437996d"
  },
  {
   "i": 415,
@@ -5564,7 +5564,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "36ed7de3c072"
+  "dom": "c00cf20c141b"
  },
  {
   "i": 448,
@@ -5578,7 +5578,7 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id21>\",\"report\",\"ana\",\"run\"]}}]"
   ],
-  "dom": "761d8b55c621"
+  "dom": "f3d453432ca7"
  },
  {
   "i": 449,
@@ -5592,7 +5592,7 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id21>\",\"ana\",\"report\",\"run\"]}}]"
   ],
-  "dom": "4f8bf9c901d6"
+  "dom": "2a7c96851dc4"
  },
  {
   "i": 450,
@@ -5606,7 +5606,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"run\",\"day\":\"2027-01-30\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "c61cb897a6c6"
+  "dom": "6cf5d3913907"
  },
  {
   "i": 451,
@@ -5620,7 +5620,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"run\",\"day\":\"2027-01-30\",\"outcome\":null}}]"
   ],
-  "dom": "29d2c52a0157"
+  "dom": "1758025f1b29"
  },
  {
   "i": 452,
@@ -5634,7 +5634,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"parcel\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "fa1957d01783"
+  "dom": "cde2ec1d74b8"
  },
  {
   "i": 453,
@@ -5646,7 +5646,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "fa1957d01783"
+  "dom": "cde2ec1d74b8"
  },
  {
   "i": 454,
@@ -5658,7 +5658,7 @@
    "run"
   ],
   "calls": [],
-  "dom": "90b6d38605d2"
+  "dom": "84e2f51923ec"
  },
  {
   "i": 455,
@@ -5694,7 +5694,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "4a2cd917f7d3"
+  "dom": "f6af1986a140"
  },
  {
   "i": 458,
@@ -5772,7 +5772,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "4a2cd917f7d3"
+  "dom": "f6af1986a140"
  },
  {
   "i": 464,
@@ -5784,7 +5784,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "e839e0cf8d61"
+  "dom": "692cb8f32a1c"
  },
  {
   "i": 465,
@@ -5813,7 +5813,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id29>\",\"text\":\"make partner breakfast\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id29>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "777240440751"
+  "dom": "e36b5f453f14"
  },
  {
   "i": 467,
@@ -5827,7 +5827,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id29>\"}}]"
   ],
-  "dom": "d62dd3b611bc"
+  "dom": "0a94298c7951"
  },
  {
   "i": 468,
@@ -5865,7 +5865,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "2415d854d042"
+  "dom": "8958d3ed52a5"
  },
  {
   "i": 471,
@@ -5877,7 +5877,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a7ea1ee22bb2"
+  "dom": "7535da8c9d19"
  },
  {
   "i": 472,
@@ -5891,7 +5891,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id31>\",\"text\":\"half a thoughbook the dentist t\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id31>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "51ddb2f9a196"
+  "dom": "c97830397a9f"
  },
  {
   "i": 473,
@@ -5905,7 +5905,7 @@
   "calls": [
    "setColumns 5"
   ],
-  "dom": "fd03183e4d4e"
+  "dom": "77637a8eec30"
  },
  {
   "i": 474,
@@ -5920,7 +5920,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id32>\",\"text\":\"January 2027\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id32>\",\"span\":\"month\",\"of\":\"2027-01\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id33>\",\"text\":\"blog posts\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id32>\"}}]"
   ],
-  "dom": "21cbdec1b7f5"
+  "dom": "f141c4da63ed"
  },
  {
   "i": 475,
@@ -5935,7 +5935,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id32>\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id34>\",\"text\":\"Week of January 24, 2027\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id34>\",\"span\":\"week\",\"of\":\"2027-01-24\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id34>\"}}]"
   ],
-  "dom": "c066ed1b0ed0"
+  "dom": "888c0cbba52d"
  },
  {
   "i": 476,
@@ -5949,7 +5949,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id34>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "9c64ca5f98a8"
+  "dom": "aa9c5a23d667"
  },
  {
   "i": 477,
@@ -5964,7 +5964,7 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"dayt\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id32>\"}}]"
   ],
-  "dom": "845a37f52e29"
+  "dom": "aa7e6836acd8"
  },
  {
   "i": 478,
@@ -5981,7 +5981,7 @@
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"dayt\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id34>\"}}]",
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id34>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id33>\",\"thread\":\"<id32>\"}}]"
   ],
-  "dom": "9de5a8dede93"
+  "dom": "ddb16eae5139"
  },
  {
   "i": 479,
@@ -5995,7 +5995,7 @@
   "calls": [
    "setColumns 1"
   ],
-  "dom": "7dccd6ad72ae"
+  "dom": "975e38af3dd2"
  },
  {
   "i": 480,
@@ -6009,7 +6009,7 @@
   "calls": [
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"report\",\"words\":\"lighter once it's sent\"}}]"
   ],
-  "dom": "93ce642ecdf2"
+  "dom": "3c773237ca2c"
  },
  {
   "i": 481,
@@ -6021,7 +6021,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "5dee67eee12d"
+  "dom": "362dd446d98c"
  },
  {
   "i": 482,
@@ -6034,7 +6034,7 @@
    "report"
   ],
   "calls": [],
-  "dom": "d8475231aff6"
+  "dom": "c56821146bf1"
  },
  {
   "i": 483,
@@ -6048,7 +6048,7 @@
   "calls": [
    "append [{\"type\":\"report\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"words\":\"lighter, and quick\",\"matched\":\"yes\"}},{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"outcome\":\"done\"}}]"
   ],
-  "dom": "619c277dfbac"
+  "dom": "5b4813516f61"
  },
  {
   "i": 484,
@@ -6062,7 +6062,7 @@
   "calls": [
    "append [{\"type\":\"mark\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"outcome\":null}},{\"type\":\"report\",\"data\":{\"entry\":\"report\",\"day\":\"2027-01-30\",\"words\":\"\"}}]"
   ],
-  "dom": "722892e60d76"
+  "dom": "5604c2e711f6"
  },
  {
   "i": 485,
@@ -6076,7 +6076,7 @@
   "calls": [
    "append [{\"type\":\"predict\",\"data\":{\"entry\":\"report\",\"words\":\"\"}}]"
   ],
-  "dom": "6040779a43ee"
+  "dom": "fb80cb4ea730"
  },
  {
   "i": 486,
@@ -6140,7 +6140,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "b10e76951a50"
+  "dom": "be5bcd60c82d"
  },
  {
   "i": 491,
@@ -6154,7 +6154,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"groc\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "9d53fc8df543"
+  "dom": "4015e2c286a3"
  },
  {
   "i": 492,
@@ -6168,7 +6168,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id35>\",\"text\":\"call the bank\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id35>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "410597ddae3e"
+  "dom": "b5e33574b16a"
  },
  {
   "i": 493,
@@ -6200,7 +6200,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "427f8b6e7fcc"
+  "dom": "d8239e9e6fb0"
  },
  {
   "i": 496,
@@ -6625,7 +6625,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "e4bf6b7b28ac"
+  "dom": "dff66ae2c81d"
  },
  {
   "i": 529,
@@ -6637,7 +6637,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "af4f52badd3c"
+  "dom": "2630d6a5c3e8"
  },
  {
   "i": 530,
@@ -6649,7 +6649,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "4aac0fd0c807"
+  "dom": "770b21270414"
  },
  {
   "i": 531,
@@ -6659,7 +6659,7 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "ce2200dc96d7"
+  "dom": "328f2d98c17b"
  },
  {
   "i": 532,
@@ -6671,7 +6671,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "bfd3f61e9171"
+  "dom": "3f12302f2cc0"
  },
  {
   "i": 533,
@@ -6685,7 +6685,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id40>\",\"text\":\"water the plants\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id40>\",\"thread\":\"dayt\"}}]"
   ],
-  "dom": "00934adf7844"
+  "dom": "c8c354bde848"
  },
  {
   "i": 534,
@@ -6699,7 +6699,7 @@
   "calls": [
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id40>\"}}]"
   ],
-  "dom": "21a6781cdac4"
+  "dom": "672f64126d1e"
  },
  {
   "i": 535,
@@ -6714,7 +6714,7 @@
    "setColumns 5",
    "setColumns 1"
   ],
-  "dom": "3ca193a70154"
+  "dom": "f79b290af2f0"
  },
  {
   "i": 536,
@@ -6729,7 +6729,7 @@
   "calls": [
    "setColumns 5"
   ],
-  "dom": "f4223f52e6bd"
+  "dom": "9de7b103cfc4"
  },
  {
   "i": 537,
@@ -6744,7 +6744,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Week of January 24, 2027\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id41>\",\"span\":\"week\",\"of\":\"2027-01-24\"}}]"
   ],
-  "dom": "7307247649a8"
+  "dom": "6c5b7373d71f"
  },
  {
   "i": 538,
@@ -6759,7 +6759,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Week of January 24, 2027\\n\\nblog first, the course when stuck\"}}]"
   ],
-  "dom": "7a7219a5de17"
+  "dom": "d62d1eaf9340"
  },
  {
   "i": 539,
@@ -6775,7 +6775,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id42>\",\"text\":\"draft the intro\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id42>\",\"thread\":\"<id41>\"}}]"
   ],
-  "dom": "7be1eaaf9ba1"
+  "dom": "60427bbdeee4"
  },
  {
   "i": 540,
@@ -6791,7 +6791,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id43>\",\"text\":\"call mom\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id43>\",\"thread\":\"<id41>\"}}]"
   ],
-  "dom": "91dc4a22d1f9"
+  "dom": "56eef7398bde"
  },
  {
   "i": 541,
@@ -6807,7 +6807,7 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id41>\",\"order\":[\"<id43>\",\"<id42>\"]}}]"
   ],
-  "dom": "8ffba0f5c530"
+  "dom": "78fc9bb4f971"
  },
  {
   "i": 542,
@@ -6825,7 +6825,7 @@
    "append [{\"type\":\"delete\",\"data\":{\"entry\":\"<id42>\"}}]",
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id41>\",\"text\":\"Week of January 24, 2027\"}}]"
   ],
-  "dom": "e82b765b5047"
+  "dom": "e37d67b3aa93"
  },
  {
   "i": 543,
@@ -6840,7 +6840,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"dayt\",\"text\":\"today, from the phoneslow morning\"}}]"
   ],
-  "dom": "a78dc547f1c6"
+  "dom": "f6490f20b928"
  },
  {
   "i": 544,
@@ -6855,7 +6855,7 @@
   "calls": [
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"dayt\",\"text\":\"today, from the phone\"}}]"
   ],
-  "dom": "b9aa0cd5bc1c"
+  "dom": "de4f16b4b380"
  },
  {
   "i": 545,
@@ -6871,7 +6871,7 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id44>\",\"text\":\"Sunday, January 31, 2027\"}},{\"type\":\"buffer\",\"data\":{\"thread\":\"<id44>\",\"span\":\"day\",\"of\":\"2027-01-31\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id45>\",\"text\":\"pack for the trip\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id45>\",\"thread\":\"<id44>\"}}]"
   ],
-  "dom": "b9a63b061801"
+  "dom": "1695bb6242f7"
  },
  {
   "i": 546,
@@ -6898,7 +6898,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "da74f8966eff"
+  "dom": "4006aa569b02"
  },
  {
   "i": 548,
@@ -6911,7 +6911,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "8533c40186bd"
+  "dom": "e061cde65e47"
  },
  {
   "i": 549,
@@ -6924,7 +6924,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "ee4a625994ea"
+  "dom": "7c743f355a69"
  },
  {
   "i": 550,
@@ -6937,7 +6937,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "8533c40186bd"
+  "dom": "e061cde65e47"
  },
  {
   "i": 551,
@@ -6950,7 +6950,7 @@
    "<id17>"
   ],
   "calls": [],
-  "dom": "8533c40186bd"
+  "dom": "e061cde65e47"
  },
  {
   "i": 552,
@@ -6962,7 +6962,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "047274decf81"
+  "dom": "e65b8e698e38"
  },
  {
   "i": 553,
@@ -6977,7 +6977,7 @@
    "setColumns 5",
    "setColumns 1"
   ],
-  "dom": "a3536f1ed28a"
+  "dom": "f20963d8f4d1"
  },
  {
   "i": 554,
@@ -6989,7 +6989,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "a3536f1ed28a"
+  "dom": "f20963d8f4d1"
  },
  {
   "i": 555,
@@ -7081,7 +7081,7 @@
   "calls": [
    "popOut \"\""
   ],
-  "dom": "42347608c135"
+  "dom": "7cad586b1e8f"
  },
  {
   "i": 562,
@@ -7094,7 +7094,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "ef1af34d2c4b"
+  "dom": "cada0d8a0478"
  },
  {
   "i": 563,
@@ -7108,7 +7108,7 @@
   "calls": [
    "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:05.940Z\"}"
   ],
-  "dom": "93108484d8e8"
+  "dom": "aab6a19f0fbf"
  },
  {
   "i": 564,
@@ -7122,7 +7122,7 @@
   "calls": [
    "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:06.320Z\",\"to\":\"Overview\"}"
   ],
-  "dom": "2db887c5e63b"
+  "dom": "76986dc16ead"
  },
  {
   "i": 565,
@@ -7134,7 +7134,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "298c6c757c9b"
+  "dom": "c9062148be67"
  },
  {
   "i": 566,
@@ -7147,7 +7147,7 @@
    "heading"
   ],
   "calls": [],
-  "dom": "e89f851ca115"
+  "dom": "c8d2f3adab23"
  },
  {
   "i": 567,
@@ -7161,6 +7161,6 @@
   "calls": [
    "copySay {\"text\":\"Write an entry…\",\"at\":\"2027-01-30T15:15:07.280Z\"}"
   ],
-  "dom": "ecc37024230c"
+  "dom": "c580aa08be65"
  }
 ]
