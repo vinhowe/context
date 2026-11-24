@@ -99,13 +99,15 @@
           : ''}"
       />
     {:else if view.over === "log"}
-      <ViewName name="Log" detail={dayTitle(view.date, view.today)} />
+      <ViewName name="Log" detail={dayTitle(view.date, view.today)} plain />
     {:else if view.atGlance}
       <ViewName name="Glance" />
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
-        class="min-w-0 flex-1 font-semibold break-words {many && !here ? 'text-muted-foreground' : 'text-foreground'}"
+        class="min-w-0 flex-1 font-plain font-semibold break-words {many && !here
+          ? 'text-muted-foreground'
+          : 'text-foreground'}"
       >
         {bufferName(view.span, view.date)}
       </h1>

@@ -567,7 +567,9 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   wherever they're shown, the editor) in Source Serif Pro, its x-height matched to Inter's. For
   now, the interface's own copy, which the user didn't write and may change, placeholders
   included, is in Comic Relief (back to Inter once the copy is the user's: `--font-sans`). Key
-  chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`).
+  chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`). So is what's
+  generated whole, with no wording to choose: dates, times, counts, a day's or week's thread name
+  ("Wed Nov 25"). It isn't copy, so copy review doesn't offer it.
 - **Copy review** (the user, 2026-11-23): ⌥-click on a line of the interface's copy opens a note
   (`copyreview.ts`, `CopyNote.svelte`) with its words, to change in place: ↵ keeps it (unchanged)
   or says the new words. Either way it's drawn in sans at once (a changed one in its new words),

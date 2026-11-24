@@ -9,6 +9,6 @@
 </script>
 
 <div class="flex items-center justify-center gap-1.5 px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70">
-  {#if day}<span class="font-medium tracking-wide uppercase">{dayLabel(day)}</span>{/if}
-  {#if time}<span class="tabular-nums">{clock(time)}</span>{/if}
+  {#if day}<span class="font-plain font-medium tracking-wide uppercase">{dayLabel(day)}</span>{/if}
+  {#if time}<span class="font-plain tabular-nums">{clock(time)}</span>{/if}
 </div>

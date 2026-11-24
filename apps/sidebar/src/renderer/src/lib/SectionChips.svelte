@@ -28,7 +28,7 @@
       onclick={() => {
         used("section.chip", "click");
         void openSection(c.s);
-      }}>{SECTION_NAMES[c.s]}<span class="tabular-nums text-foreground/60">{c.n}</span></button
+      }}>{SECTION_NAMES[c.s]}<span class="font-plain tabular-nums text-foreground/60">{c.n}</span></button
     >
   {/each}
 </div>

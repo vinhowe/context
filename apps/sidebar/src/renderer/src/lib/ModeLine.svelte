@@ -113,7 +113,8 @@
         title={syncTitle(sync, ui.now)}
         >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else if sync.pending}<CloudUpload
             class="size-3"
-          />{:else}<Cloud class="size-3" />{/if}{#if sync.pending}<span class="tabular-nums">{sync.pending}</span
+          />{:else}<Cloud class="size-3" />{/if}{#if sync.pending}<span class="font-plain tabular-nums"
+            >{sync.pending}</span
           >{/if}</span
       >
     {/if}

@@ -164,7 +164,7 @@
   {#if picker.detail?.has(e.id)}
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
   {:else}
-    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
+    <span class="flex shrink-0 items-center gap-1 font-plain tabular-nums text-muted-foreground/70"
       ><span class="rounded-sm bg-muted px-1" title="entries">{e.members.size}</span>{ago(e.activeAt, now)}</span
     >
   {/if}
@@ -199,7 +199,7 @@
       >
         {#if row.kind === "none"}
           <span class="min-w-0 flex-1 truncate italic">No thread</span>
-          <span class="shrink-0 text-[0.625rem] tabular-nums text-muted-foreground/70">{row.count}</span>
+          <span class="shrink-0 text-[0.625rem] font-plain tabular-nums text-muted-foreground/70">{row.count}</span>
         {:else if row.kind === "create"}
           <Plus class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">{picker.createLabel?.(row.name)}</span>
