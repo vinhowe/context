@@ -54,11 +54,19 @@ export class EventLog {
     if (bad) console.warn(`[log] skipped ${bad} unreadable line(s)`);
   }
 
-  /** This device's new facts: stamp, persist (one write for the batch), apply, notify. */
+  /** This device's new facts, made here (a capture, the gateway): stamp, then put. */
   append(drafts: Draft[], actor = "you"): Ev[] {
     if (drafts.length === 0) return [];
     const at = new Date().toISOString();
-    const evs = drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor, device: this.device, ...d }));
+    return this.put(drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor, device: this.device, ...d })));
+  }
+
+  /** This device's new facts, stamped (by the renderer, which has them applied already): persist
+   *  (one write for the batch), apply, notify. As this device's, whatever they say; ones it has
+   *  already, once. */
+  put(stamped: Ev[]): Ev[] {
+    const evs = stamped.filter((e) => !this.timeline.has(e.id)).map((e) => ({ ...e, device: this.device }));
+    if (!evs.length) return [];
     this.write(evs);
     this.timeline.add(evs);
     for (const l of this.listeners) l(evs, "local");

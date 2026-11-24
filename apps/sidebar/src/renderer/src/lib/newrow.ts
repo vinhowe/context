@@ -4,7 +4,6 @@
 // (the thread made as it's kept, if it isn't yet); on "Linked from", the thread's last row. ↵ is
 // a new line in it and ⇧↵ keeps it and starts the next (the user's choice); Esc keeps it; kept
 // empty, it's nothing. One undo.
-import { tick } from "svelte";
 import { bufferFor, bufferOf, type Span } from "$shared/buffers";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
@@ -129,12 +128,14 @@ export async function keepNew(text: string, next: boolean): Promise<boolean> {
     return false;
   }
   const entry = newId();
-  await perform("new entry", factsFor(row, entry, words));
-  await tick();
+  // (Applied here as it's made, store.svelte.ts: its row is among the rows already, as they're
+  // read, so it's selected in the same frame it appears in.)
+  const written = perform("new entry", factsFor(row, entry, words));
   const kept = outline.rows.find((l) => isRow(l) && l.entry.id === entry);
   if (kept) outline.selectedKey = kept.key;
   if (next) openNew(false);
   else focusRoot();
+  await written;
   return true;
 }
 

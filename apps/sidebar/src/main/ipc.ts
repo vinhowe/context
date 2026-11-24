@@ -118,7 +118,8 @@ export function registerIpc(log: EventLog, sync: SyncClient | null, sidebar: Sid
     startReached("log");
     return log.events;
   });
-  answer("store:append", (drafts) => log.append(drafts).map((e) => e.id));
+  answer("store:append", (events) => log.put(events).map((e) => e.id));
+  answer("store:device", () => log.device);
   answer("sync:status", () => sync?.status ?? { state: "off" as const, pending: 0 });
   answer("capture:region", async ({ thread, caption }) => {
     const res = await captureInto(log, thread);

@@ -2,7 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
-import type { Draft, Ev, Id } from "./model";
+import type { Ev, Id } from "./model";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -75,8 +75,12 @@ export interface Requests {
   "link:title": { args: [url: string]; result: string | null };
   /** The icon of the site a link is on, as a data URL (null: none). */
   "link:icon": { args: [url: string]; result: string | null };
-  /** Resolves with the new events' ids; the events themselves arrive as store:events. */
-  "store:append": { args: [drafts: Draft[]]; result: string[] };
+  /** This device's new facts, stamped in the renderer and applied there already
+   *  (store.svelte.ts): written, and told to every window (store:events; the one that made them
+   *  has them). The ids of those written (not ones it had). */
+  "store:append": { args: [events: Ev[]]; result: string[] };
+  /** The device this is, for the renderer to stamp its facts as. */
+  "store:device": { args: []; result: string };
   "sync:status": { args: []; result: SyncStatus };
   /** :dev, :prod: start again on that hub. "there": already on it; "test": a test's data dir
    *  (SIDEBAR_DATA) decides, not this. */

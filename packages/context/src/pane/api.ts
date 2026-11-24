@@ -5,8 +5,7 @@
 // screen, the window) quietly nothing. What you write is entries, stances, filings and pins: a
 // visit or a task said from a pane isn't (time on X is counted by looks anyway).
 import type { SidebarApi } from "../../../../apps/sidebar/src/preload/index";
-import type { Draft, Ev, EventType } from "$shared/events";
-import { newId } from "$shared/ids";
+import type { Ev, EventType } from "$shared/events";
 import type { Pushes, SidebarStatus, SyncStatus } from "$shared/ipc";
 import { storeAsset } from "./assets";
 import { previewOf } from "./preview";
@@ -75,10 +74,9 @@ async function load(): Promise<Ev[]> {
   }
 }
 
-/** Stamped as yours from this panel, sent, and told here at once (each draft has an id, even one not written). */
-async function append(drafts: Draft[]): Promise<string[]> {
-  const at = new Date().toISOString();
-  const evs = drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor: "you", device: "chrome-panel", ...d }));
+/** The panel's facts, stamped as this panel's and applied by the sidebar's store already: sent
+ *  (those the hub keeps), and told here. */
+async function append(evs: Ev[]): Promise<string[]> {
   const sent = evs.filter((e) => !NOT_HERE.has(e.type));
   if (sent.length) {
     const res = await fetch(`${HUB}/events`, {
@@ -89,7 +87,7 @@ async function append(drafts: Draft[]): Promise<string[]> {
     if (!res.ok) throw new Error(`the hub said ${String(res.status)}`);
     emit("store:events", sent);
   }
-  return evs.map((e) => e.id);
+  return sent.map((e) => e.id);
 }
 
 const nothing = (): void => undefined;
@@ -98,6 +96,7 @@ const status: SidebarStatus = { pinned: true, side: "right", native: false, trus
 export const panelApi: SidebarApi = {
   load,
   append,
+  device: () => Promise.resolve("chrome-panel"),
   onEvents: on("store:events"),
   syncStatus: () => Promise.resolve(sync),
   onSync: on("sync:changed"),

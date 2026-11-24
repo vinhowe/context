@@ -5,7 +5,7 @@
 // stub doesn't follow fails the type check. Every call structured-clones its arguments, like real
 // IPC (so a Svelte proxy that would break on the Mac throws here too).
 import type { SidebarApi } from "../../src/preload/index";
-import type { Draft, Ev, EventData, EventType } from "../../src/shared/events";
+import type { Ev, EventData, EventType } from "../../src/shared/events";
 import type { Pushes, SidebarStatus } from "../../src/shared/ipc";
 
 interface TestHooks {
@@ -22,7 +22,10 @@ interface TestHooks {
   /** What the page fetches or keeps through main (installContentApi). */
   contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
   /** The half of the API that deals with the log and sync (installStoreApi). */
-  storeApi?: Pick<SidebarApi, "load" | "append" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured">;
+  storeApi?: Pick<
+    SidebarApi,
+    "load" | "append" | "device" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured"
+  >;
   taskApi?: Pick<
     SidebarApi,
     | "inPrivate"
@@ -116,18 +119,14 @@ function seedLog(): void {
 
 function installStoreApi(): void {
   const test = window.__test;
-  const append = (drafts: Draft[]) =>
+  // (Recorded as the drafts they were, so the record reads as before facts were stamped here.)
+  const append = (stamped: Ev[]) =>
     new Promise<string[]>((resolve) => {
-      test.record("append", drafts);
-      const now = new Date().toISOString();
-      const evs = structuredClone(drafts).map((d): Ev => ({
-        id: test.newId(),
-        v: 1,
-        at: now,
-        actor: "you",
-        device: "test",
-        ...d,
-      }));
+      const evs = structuredClone(stamped);
+      test.record(
+        "append",
+        evs.map(({ id: _id, v: _v, at: _at, actor: _actor, device: _device, ...d }) => d),
+      );
       test.log.push(...evs);
       setTimeout(() => {
         test.emit("store:events", evs);
@@ -139,6 +138,7 @@ function installStoreApi(): void {
   test.storeApi = {
     load: () => Promise.resolve(structuredClone(test.log)),
     append,
+    device: () => Promise.resolve("test"),
     onEvents: test.on("store:events"),
     syncStatus: () => Promise.resolve({ state: "online", pending: 0 }),
     onSync: test.on("sync:changed"),
