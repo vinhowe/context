@@ -73,11 +73,6 @@
       {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
         <span class="rounded-sm bg-muted px-1" title="Markdown as typed (:plain again for live preview)">plain</span>
       {/if}
-    {:else if !ui.bare}
-      <span
-        class="flex h-4 items-center gap-1 rounded-sm bg-muted pr-1.5 pl-px font-medium whitespace-nowrap text-muted-foreground"
-        ><Keys keys="right ⌘⌘" class="h-3.5 rounded-[calc(var(--radius-sm)-1px)] bg-background/60" />to come here</span
-      >
     {/if}
     <span
       class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn'

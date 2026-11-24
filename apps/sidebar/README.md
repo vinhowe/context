@@ -70,8 +70,8 @@ unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
 - `SIDEBAR_HUB` points elsewhere. With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is
   set too, so test data never reaches the real hub.
 - The mode line shows a cloud: dim when synced, with a count while sending, amber when offline.
-- While the sidebar has the keyboard, a frame runs round the whole window; without it, the mode line
-  says how to come back (right ⌘⌘).
+- While the sidebar has the keyboard, a frame runs round the whole window. Right ⌘⌘ brings the
+  keyboard back to it.
 - **Dev and prod.** `:dev` starts the sidebar again on the sandbox hub (`ops/note-hub-dev.service`,
   `ws://neutron:9331/sync`), with a copy of the log of its own in `dev/` beside the real one (and
   its own usage counts); `:prod` goes back. Nothing moves between
