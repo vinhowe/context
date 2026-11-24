@@ -8,21 +8,22 @@
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
-import { Privacy, PRIVACY_APPLY } from "./privacy";
+import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
-import { Dues, DUE_APPLY } from "./due";
+import { Dues, type Said } from "./due";
 import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
-import { Predictions, CHALLENGE_APPLY } from "./challenge";
+import { Predictions } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
-import { ThreadOrders, ORDER_APPLY } from "./threadorder";
+import { ThreadOrders } from "./threadorder";
 import { Buffers, BUFFER_APPLY } from "./buffers";
 import { Backlinks } from "./refs";
 import { loadEntries, touched, type Projection } from "./livestore/projection";
-import { Todos, TODO_APPLY } from "./todos";
+import { isKind, Standing, type Kind } from "./livestore/standing";
+import { Todos } from "./todos";
 
 export type * from "./events";
 export { bodyOf, titleOf, withBody, withTitle } from "./titles";
@@ -71,21 +72,35 @@ const APPLY: { [K in EventType]?: Applier<K> } = {
   ...ARRANGE_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
-  ...PRIVACY_APPLY,
-  ...DUE_APPLY,
   ...RANK_APPLY,
-  ...CHALLENGE_APPLY,
   ...REPORT_APPLY,
-  ...ORDER_APPLY,
   ...BUFFER_APPLY,
-  ...TODO_APPLY,
 };
 
 /** More entries touched than this, and they're all read again (one query, not many). */
 const MANY = 200;
 
+/** Each kind's values, checked (what comes from the tables is checked too). */
+const isIds = (v: unknown): v is Id[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isSaid = (v: unknown): v is Said =>
+  typeof v === "object" &&
+  v !== null &&
+  ["day", "lead"].every(
+    (k) => !(k in v) || typeof (v as Record<string, unknown>)[k] === (k === "day" ? "string" : "number"),
+  );
+
 export class Model {
   readonly entries = new Map<Id, Entry>();
+  /** What stands, per kind (livestore/standing.ts): read when asked, again after a fact of it. */
+  private readonly said = (kind: Kind) =>
+    this.projection.rows("select key, value from standing where kind = $kind", { kind });
+  private readonly stands = {
+    predict: new Standing("predict", this.said, (v) => (typeof v === "string" ? v : null)),
+    todo: new Standing("todo", this.said, (v) => (v === true ? true : null)),
+    private: new Standing("private", this.said, (v) => (v === true ? true : null)),
+    order: new Standing("order", this.said, (v) => (isIds(v) ? v : null)),
+    due: new Standing("due", this.said, (v) => (isSaid(v) ? v : null)),
+  };
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans();
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
@@ -95,23 +110,23 @@ export class Model {
   /** Tasks, and which are under way (tasks.ts). */
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
-  readonly privacy = new Privacy();
+  readonly privacy = new Privacy(this.stands.private);
   /** What you've said is due, and when you'd start (due.ts). */
-  readonly dues = new Dues();
+  readonly dues = new Dues(this.stands.due);
   /** Each list's scores, from its sittings' choices (ranking.ts). */
   readonly rankings = new Rankings();
   /** Each challenge's prediction (challenge.ts). */
-  readonly predictions = new Predictions();
+  readonly predictions = new Predictions(this.stands.predict);
   /** How the cards went, and when to be asked (report.ts). */
   readonly reports = new Reports();
   /** Threads put in your order (threadorder.ts). */
-  readonly orders = new ThreadOrders();
+  readonly orders = new ThreadOrders(this.stands.order);
   /** Which entries refer to which (refs.ts): backlinks. */
   readonly backlinks = new Backlinks();
   /** The day's, the week's and the month's buffers (buffers.ts). */
   readonly buffers = new Buffers();
   /** Which lines are to-dos (todos.ts). */
-  readonly todos = new Todos();
+  readonly todos = new Todos(this.stands.todo);
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
@@ -144,6 +159,7 @@ export class Model {
     for (const ev of evs) {
       this.projection.put(ev);
       if (ev.type === "create") this.made.add(ev.data.entry);
+      if (isKind(ev.type)) this.stands[ev.type].stale();
       const stale = staleAfter(ev);
       if (stale === "all") this.kept.clear();
       else for (const key of stale) this.kept.delete(key);

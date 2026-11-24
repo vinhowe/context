@@ -1,12 +1,13 @@
-// The entries' tables (entries.ts) come out the same from LiveStore (the renderer's) as from
-// node:sqlite (local.ts: the tests', the gateway's), for any history of the facts about entries.
+// The projection's tables (ops.ts) come out the same from LiveStore (the renderer's) as from
+// node:sqlite (local.ts: the tests', the gateway's), row for row, for any history.
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { makeAdapter } from "@livestore/adapter-node";
 import { createStorePromise } from "@livestore/livestore";
-import { stanceOf, type Draft, type Ev, type Stance } from "../model";
+import type { Draft, Ev, Stance } from "../model";
+import { LocalProjection } from "./local";
+import { TABLES } from "./ops";
 import { events, schema } from "./schema";
-import { modelOf } from "$shared/livestore/local";
 
 const IDS = ["a", "b", "c", "t"];
 const id = fc.constantFrom(...IDS);
@@ -33,6 +34,21 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
   fc.record({ type: fc.constant("delete" as const), data: fc.record({ entry: id }) }),
   fc.record({ type: fc.constant("restore" as const), data: fc.record({ entry: id }) }),
   fc.record({ type: fc.constant("feel" as const), data: fc.record({ entry: id, stance }) }),
+  fc.record({
+    type: fc.constant("predict" as const),
+    data: fc.record({ entry: id, words: fc.constantFrom("", "it'll be fine") }),
+  }),
+  fc.record({ type: fc.constant("todo" as const), data: fc.record({ entry: id, on: fc.boolean() }) }),
+  fc.record({ type: fc.constant("private" as const), data: fc.record({ thread: id, on: fc.boolean() }) }),
+  fc.record({ type: fc.constant("order" as const), data: fc.record({ thread: id, order: fc.subarray(IDS) }) }),
+  fc.record({
+    type: fc.constant("due" as const),
+    data: fc.record({
+      entry: id,
+      day: fc.constantFrom<string | null | undefined>("2026-11-30", null, undefined),
+      lead: fc.constantFrom<number | undefined>(2, undefined),
+    }),
+  }),
 );
 
 const stamp = (drafts: Draft[]): Ev[] =>
@@ -48,74 +64,39 @@ const stamp = (drafts: Draft[]): Ev[] =>
     } as Ev;
   });
 
-const rows = (got: unknown): Record<string, unknown>[] =>
-  Array.isArray(got) ? (got as Record<string, unknown>[]) : [];
+const rows = (got: unknown): unknown[] => (Array.isArray(got) ? got : []);
+const dump = (q: (sql: string) => readonly unknown[]) =>
+  Object.keys(TABLES).map((t) => q(`select * from ${t} order by rowid`));
 
-/** What the tables say, in the Model's words. */
-async function fromTables(evs: Ev[]) {
+/** Every table, as LiveStore keeps it. */
+async function fromLiveStore(evs: Ev[]) {
   const store = await createStorePromise({
     adapter: makeAdapter({ storage: { type: "in-memory" } }),
     schema,
-    storeId: "entries",
+    storeId: "projection",
     disableDevtools: true,
   });
   try {
     for (const { type, ...carried } of evs) store.commit(events[type](carried));
-    const q = (sql: string) => rows(store.query({ query: sql, bindValues: {} }));
-    const filed = q("select entry, thread, at, day from filings order by entry, thread");
-    return q("select * from entries order by id").map((e) => ({
-      id: e.id,
-      text: e.text,
-      title: e.title ?? undefined,
-      attachments: JSON.parse(String(e.attachments)) as unknown,
-      createdAt: e.createdAt,
-      createdBy: e.createdBy,
-      versions: e.versions,
-      state: e.state,
-      outcome: e.outcome ?? undefined,
-      activeAt: e.activeAt,
-      deleted: e.deleted === 1,
-      crossed: e.crossed === 1,
-      stance: e.readSaid === 1 ? ((e.read as Stance | null) ?? undefined) : ((e.felt as Stance | null) ?? undefined),
-      filings: filed
-        .filter((f) => f.entry === e.id)
-        .map((f) => ({ thread: f.thread, at: f.at, ...(f.day ? { day: f.day } : {}) })),
-    }));
+    return dump((query) => rows(store.query({ query, bindValues: {} })));
   } finally {
     await store.shutdownPromise();
   }
 }
 
-/** What the Model says, over node:sqlite. */
-function fromModel(evs: Ev[]) {
-  return [...modelOf(evs).entries.values()]
-    .sort((x, y) => (x.id < y.id ? -1 : 1))
-    .map((e) => ({
-      id: e.id,
-      text: e.text,
-      title: e.title,
-      attachments: e.attachments,
-      createdAt: e.createdAt,
-      createdBy: e.createdBy,
-      versions: e.versions,
-      state: e.state,
-      outcome: e.outcome,
-      activeAt: e.activeAt,
-      deleted: e.deleted === true,
-      crossed: e.crossed === true,
-      stance: stanceOf(e),
-      filings: [...e.filings.values()]
-        .sort((x, y) => (x.thread < y.thread ? -1 : 1))
-        .map((f) => ({ thread: f.thread, at: f.at, ...(f.day ? { day: f.day } : {}) })),
-    }));
+/** Every table, as node:sqlite keeps it. */
+function fromNode(evs: Ev[]) {
+  const p = new LocalProjection();
+  for (const e of evs) p.put(e);
+  return dump((sql) => p.rows(sql, {}).map((r: unknown) => ({ ...(r as object) })));
 }
 
-describe("the entries' tables", () => {
-  it("are the same from LiveStore as from node:sqlite, for any history", async () => {
+describe("the projection's tables", () => {
+  it("are the same from LiveStore as from node:sqlite, row for row, for any history", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(draft, { maxLength: 30 }), async (drafts) => {
         const evs = stamp(drafts);
-        expect(await fromTables(evs)).toEqual(fromModel(evs));
+        expect(await fromLiveStore(evs)).toEqual(fromNode(evs));
       }),
       { numRuns: 60 },
     );

@@ -8,7 +8,7 @@
 // the projection in tables of its own, a part at a time (entries.ts).
 import { Events, makeSchema, Schema, State } from "@livestore/livestore";
 import type { EventType } from "../events";
-import { entries, entryOps, filings } from "./entries";
+import { factOps, TABLES } from "./ops";
 import { DATA } from "./facts";
 
 /** A fact, as an event carries it. */
@@ -60,12 +60,12 @@ const row = (type: string, a: typeof Carried.Type) =>
 
 const materializers = State.SQLite.materializers(events, {
   ...Object.fromEntries(
-    TYPES.map((t) => [t, (a: typeof Carried.Type) => [row(t, a), ...entryOps(t, a.data, a.at, a.actor)]]),
+    TYPES.map((t) => [t, (a: typeof Carried.Type) => [row(t, a), ...factOps(t, a.data, a.at, a.actor)]]),
   ),
   other: (a: typeof Carried.Type) => row(a.type ?? "other", a),
 });
 
 export const schema = makeSchema({
   events,
-  state: State.SQLite.makeState({ tables: { facts, entries, filings }, materializers }),
+  state: State.SQLite.makeState({ tables: { facts, ...TABLES }, materializers }),
 });

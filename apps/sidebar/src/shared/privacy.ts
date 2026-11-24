@@ -4,27 +4,24 @@
 // only to its whole name typed. In it (or a thread inside it), everything shows as usual, and
 // while you're there the window is out of screenshots (main/ipc.ts registerCaptureIpc). Saying so
 // is a change, not navigation: undo puts it back.
-import type { Envelope, Id } from "./events";
+import type { Id } from "./events";
 import type { Model } from "./model";
+import type { Standing } from "./livestore/standing";
 
+/** Which threads are private, as it stands (livestore/standing.ts). */
 export class Privacy {
-  private readonly on = new Set<Id>();
-
-  set({ data }: Envelope<"private">): void {
-    if (data.on) this.on.add(data.thread);
-    else this.on.delete(data.thread);
-  }
+  constructor(private readonly said: Standing<true>) {}
 
   /** Said to be private itself (not only inside one that is). */
   has(thread: Id): boolean {
-    return this.on.has(thread);
+    return this.said.get(thread) === true;
   }
 
   /** Everything private: the private threads and all within them (containment can loop: each
    *  is looked in once). */
   scope(m: Model): ReadonlySet<Id> {
     const out = new Set<Id>();
-    const todo = [...this.on];
+    const todo = this.said.keys();
     for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
       if (out.has(id)) continue;
       out.add(id);
@@ -33,9 +30,3 @@ export class Privacy {
     return out;
   }
 }
-
-export const PRIVACY_APPLY: { private: (m: Model, ev: Envelope<"private">) => void } = {
-  private: (m, ev) => {
-    m.privacy.set(ev);
-  },
-};

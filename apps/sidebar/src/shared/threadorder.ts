@@ -3,21 +3,17 @@
 // order}` says its entries' order, the latest standing whole. Entries it doesn't name (written
 // since, or filed in later) follow it, in the order they were written, so what's new is still at
 // the end. An empty order: back to the order they were written in.
-import type { Envelope, EventData, Id } from "./events";
+import type { EventData, Id } from "./events";
 import type { Draft, Entry, Model } from "./model";
+import type { Standing } from "./livestore/standing";
 
+/** Each thread's order, as last said (livestore/standing.ts). */
 export class ThreadOrders {
-  /** thread → its entries in order, as last said */
-  private readonly orders = new Map<Id, readonly Id[]>();
-
-  order({ data }: Envelope<"order">): void {
-    if (data.order.length) this.orders.set(data.thread, data.order);
-    else this.orders.delete(data.thread);
-  }
+  constructor(private readonly said: Standing<readonly Id[]>) {}
 
   /** The thread's order, if one's been said. */
   of(thread: Id): readonly Id[] | undefined {
-    return this.orders.get(thread);
+    return this.said.get(thread);
   }
 }
 
@@ -53,12 +49,6 @@ export function placedIn(all: readonly Id[], entry: Id, anchor: Id | null, befor
   if (at < 0 || i >= all.length) return undefined;
   return [...all.slice(0, i), entry, ...all.slice(i)];
 }
-
-export const ORDER_APPLY = {
-  order: (m: Model, ev: Envelope<"order">): void => {
-    m.orders.order(ev);
-  },
-};
 
 /** What puts a thread's order back as it is now (none: the order they were written in). */
 export const ORDER_UNDO = {

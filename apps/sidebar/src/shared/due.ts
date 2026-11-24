@@ -3,37 +3,32 @@
 // its lead time (three days unless said). From its start day it asks to be planned, until it's
 // planned, done, finished, or not due any more; "not today" (a decline) quiets it for the day.
 // The phone mirrors `asking` and `pastDue` (DueCases in day-proto, held to due.cases.json).
-import type { Envelope, EventData, Id } from "./events";
+import type { EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
+import type { Standing } from "./livestore/standing";
 import { addDays } from "./plan";
 import { daysOf, doneDays, doneOn } from "./daythreads";
 
 /** Days before it's due you start, unless you've said. */
 export const DEFAULT_LEAD = 3;
 
-interface Said {
+export interface Said {
   /** None: only a lead (once said of a Canvas item), so not due. */
   day?: string;
   lead?: number;
 }
 
 /** What you've said is due, and when you'd start. */
+/** What's due, as last said: the latest stands whole (livestore/standing.ts). */
 export class Dues {
-  private readonly said = new Map<Id, Said>();
-
-  /** The latest said stands whole; a null day: not due any more. */
-  say({ data }: Envelope<"due">): void {
-    const { entry, day, lead } = data;
-    if (day === null) this.said.delete(entry);
-    else this.said.set(entry, { ...(day === undefined ? {} : { day }), ...(lead === undefined ? {} : { lead }) });
-  }
+  constructor(private readonly said: Standing<Said>) {}
 
   get(entry: Id): Said | undefined {
     return this.said.get(entry);
   }
 
   entries(): Id[] {
-    return [...this.said.keys()];
+    return this.said.keys();
   }
 
   /** What puts it back as it is now. */
@@ -42,12 +37,6 @@ export class Dues {
     return s ? { entry, ...s } : { entry, day: null };
   }
 }
-
-export const DUE_APPLY: { due: (m: Model, ev: Envelope<"due">) => void } = {
-  due: (m, ev) => {
-    m.dues.say(ev);
-  },
-};
 
 export const DUE_UNDO = {
   due: ({ data }: { data: EventData["due"] }, { model }: { model: Model }): Draft[] => [

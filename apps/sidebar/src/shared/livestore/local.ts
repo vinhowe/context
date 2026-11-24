@@ -5,17 +5,15 @@ import { createRequire } from "node:module";
 import type * as NodeSqlite from "node:sqlite";
 import { createTable } from "@livestore/common/sql-queries";
 import { Model, type Ev } from "../model";
-import { entries, entryOps, filings } from "./entries";
+import { factOps, TABLES } from "./ops";
 import type { Bind, Projection } from "./projection";
 
 // (Required, not imported: Vite 5, which runs the tests, doesn't know node:sqlite yet.)
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof NodeSqlite;
 
-const TABLES = [entries, filings];
-
 /** The tables' `create` statements, their indexes too. */
 function ddl(): string[] {
-  return TABLES.flatMap((t) => {
+  return Object.values(TABLES).flatMap((t) => {
     const def = t.sqliteDef;
     const indexes = (def.indexes ?? []).map(
       (i) =>
@@ -27,11 +25,7 @@ function ddl(): string[] {
 
 /** Only the values a statement names (node:sqlite refuses the rest; LiveStore's SQLite doesn't). */
 const named = (sql: string, bind: Bind): Bind =>
-  Object.fromEntries(
-    Object.entries(bind).filter(
-      ([k]) => sql.includes(`$${k} `) || sql.includes(`$${k},`) || sql.includes(`$${k})`) || sql.endsWith(`$${k}`),
-    ),
-  );
+  Object.fromEntries(Object.entries(bind).filter(([k]) => new RegExp(`\\$${k}(?![\\w])`).test(sql)));
 
 export class LocalProjection implements Projection {
   private readonly db = new DatabaseSync(":memory:");
@@ -41,7 +35,7 @@ export class LocalProjection implements Projection {
   }
 
   put(e: Ev): void {
-    for (const op of entryOps(e.type, e.data, e.at, e.actor)) this.db.prepare(op.sql).run(named(op.sql, op.bindValues));
+    for (const op of factOps(e.type, e.data, e.at, e.actor)) this.db.prepare(op.sql).run(named(op.sql, op.bindValues));
   }
 
   rows(sql: string, bind: Bind): readonly unknown[] {

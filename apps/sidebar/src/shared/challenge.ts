@@ -1,29 +1,19 @@
 // Challenges (docs/intentions.md): "do this, and I predict you'll feel this". An entry with a
 // prediction standing (`predict`) is one; nothing else marks it. When it's asked about, and
 // answering it, are daythreads.ts's. The phone keeps the same rules.
-import type { Envelope, EventData, Id } from "./events";
+import type { EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
+import type { Standing } from "./livestore/standing";
 
+/** Each challenge's prediction, as it stands (livestore/standing.ts). */
 export class Predictions {
-  private readonly byEntry = new Map<Id, string>();
+  constructor(private readonly said: Standing<string>) {}
 
   /** Its prediction now ("": none). */
   of(entry: Id): string {
-    return this.byEntry.get(entry) ?? "";
-  }
-
-  predict({ data }: Envelope<"predict">): void {
-    if (data.words) this.byEntry.set(data.entry, data.words);
-    else this.byEntry.delete(data.entry);
+    return this.said.get(entry) ?? "";
   }
 }
-
-/** The model's applier (only for entries it knows). */
-export const CHALLENGE_APPLY = {
-  predict: (m: Model, ev: Envelope<"predict">): void => {
-    if (m.exists(ev.data.entry)) m.predictions.predict(ev);
-  },
-};
 
 export const CHALLENGE_UNDO = {
   predict: ({ data }: { data: EventData["predict"] }, { model }: { model: Model }): Draft[] => [

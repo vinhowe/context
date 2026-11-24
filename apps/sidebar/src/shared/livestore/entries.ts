@@ -4,7 +4,6 @@
 import { State } from "@livestore/livestore";
 import type { EventData } from "../events";
 import { nameOf } from "../buffers";
-import { decodeData } from "./facts";
 
 export const entries = State.SQLite.table({
   name: "entries",
@@ -124,10 +123,8 @@ const OPS: { [K in keyof EventData]?: (d: EventData[K], at: string, actor: strin
   ],
 };
 
-/** The statements a fact makes on the entries' tables (none for one that isn't theirs). */
-export function entryOps(type: string, data: unknown, at: string, actor: string): Op[] {
+/** The statements a checked fact makes on the entries' tables (none for one that isn't theirs). */
+export function entryOps(type: string, d: unknown, at: string, actor: string): Op[] {
   const make = (OPS as Record<string, ((d: never, at: string, actor: string) => Op[]) | undefined>)[type];
-  if (!make) return [];
-  const d = decodeData(type, data);
-  return d === null ? [] : make(d as never, at, actor);
+  return make ? make(d as never, at, actor) : [];
 }
