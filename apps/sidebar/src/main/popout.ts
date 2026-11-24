@@ -1,11 +1,11 @@
 // Windows of their own (⌃w T, :window): the outline in a plain, resizable window beside the
-// sidebar, the same page at #window/<thread> (empty: glance), on the same log, kept up to date as
-// the sidebar is. The sidebar stays as it is; a window is moved and closed as any window is.
+// sidebar, the same page at #window/<thread> (empty: glance), on the same store (each window its
+// own session of it). The sidebar stays as it is; a window is moved and closed as any window is.
 // Requests about the sidebar's own window (the keyboard, its width, its layout) are the sidebar's
 // alone (ipc.ts).
 import { join } from "node:path";
 import { BrowserWindow, ipcMain } from "electron";
-import type { Pushes } from "$shared/ipc";
+import { pageUrl } from "./pages.js";
 
 const WIDTH = 720;
 const HEIGHT = 820;
@@ -15,16 +15,12 @@ const STEP = 24;
 /** Windows of their own, the same page as the sidebar's (main's build, in `here`): each its own
  *  session of the one store (docs/livestore.md). */
 export function startPopOuts(here: string): void {
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  new PopOuts({
-    preload: join(here, "../preload/index.mjs"),
-    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
-  });
+  new PopOuts({ preload: join(here, "../preload/index.mjs"), page: pageUrl() });
 }
 
 interface PopOutOptions {
   preload: string;
-  page: { url: string } | { file: string };
+  page: string;
 }
 
 class PopOuts {
@@ -34,11 +30,6 @@ class PopOuts {
     ipcMain.on("win:pop-out", (_e, thread: unknown) => {
       this.open(typeof thread === "string" ? thread : "");
     });
-  }
-
-  /** What the log says now, to every window. */
-  push<K extends keyof Pushes>(channel: K, payload: Pushes[K]): void {
-    for (const w of this.wins) if (!w.isDestroyed()) w.webContents.send(channel, payload);
   }
 
   /** A new window at `thread` ("": glance), up and with the keyboard. */
@@ -66,8 +57,7 @@ class PopOuts {
       win.focus();
     });
     const hash = `window/${thread}`;
-    if ("url" in this.o.page) void win.loadURL(`${this.o.page.url}#${hash}`);
-    else void win.loadFile(this.o.page.file, { hash });
+    void win.loadURL(`${this.o.page}#${hash}`);
   }
 
   /** Below and right of the newest one, if there's one. */

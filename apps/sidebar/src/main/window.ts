@@ -23,7 +23,8 @@ export interface WindowOptions {
   native: NativeWM | null;
   preload: string;
   /** Dev server URL, or the built index.html. */
-  page: { url: string } | { file: string };
+  /** The page (pages.ts). */
+  page: string;
   /** While true, losing focus doesn't put a floating sidebar away (⌥Tab is showing). */
   holdOpen: () => boolean;
 }
@@ -140,8 +141,7 @@ export class SidebarWindow {
     w.on("blur", () => {
       if (!this.o.prefs.get().pinned && !this.o.holdOpen()) w.hide();
     });
-    if ("url" in this.o.page) void w.loadURL(this.o.page.url);
-    else void w.loadFile(this.o.page.file);
+    void w.loadURL(this.o.page);
     w.webContents.on("did-finish-load", () => {
       startReached("page");
       this.push("wm:changed", this.status());

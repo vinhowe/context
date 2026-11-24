@@ -24,6 +24,7 @@ import { watchCopy } from "./copy.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync, storeOptions } from "./server.js";
+import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative } from "./wm.js";
 
@@ -41,6 +42,7 @@ initDiagnostics();
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  APP_SCHEME,
 ]);
 
 if (process.env.SIDEBAR_DEBUG) {
@@ -149,19 +151,19 @@ function start(): void {
     return net.fetch(pathToFileURL(join(log.assetsDir, name)).toString());
   });
 
+  servePages(here);
   let cycle: Cycle | null = null;
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
   const sidebar = new SidebarWindow({
     prefs: new PrefsStore(app.getPath("userData")),
     native,
     preload: join(here, "../preload/index.mjs"),
-    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+    page: pageUrl(),
     holdOpen: () => cycle?.active ?? false,
   });
   cycle = new Cycle(sidebar, native);
   const writing = new WritingWindows({
     preload: join(here, "../preload/index.mjs"),
-    page: devUrl ? { url: devUrl } : { file: join(here, "../renderer/index.html") },
+    page: pageUrl(),
     dir: app.getPath("userData"),
     changed: (entries) => {
       sidebar.push("write:open", entries);

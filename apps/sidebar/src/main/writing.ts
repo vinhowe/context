@@ -9,7 +9,7 @@
 import { app, BrowserWindow, ipcMain, type Input, type Rectangle } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Pushes, WriteTabTo } from "$shared/ipc";
+import type { WriteTabTo } from "$shared/ipc";
 import { writeAtomic } from "./files.js";
 import { usedMain } from "./usage.js";
 
@@ -73,7 +73,7 @@ export class WritingWindows {
   constructor(
     private readonly o: {
       preload: string;
-      page: { url: string } | { file: string };
+      page: string;
       dir: string;
       /** Which entries are open in a tab now (for the sidebar). */
       changed: (entries: string[]) => void;
@@ -168,8 +168,7 @@ export class WritingWindows {
       e.preventDefault();
     });
     this.watch(win);
-    if ("url" in this.o.page) void win.loadURL(`${this.o.page.url}#write`);
-    else void win.loadFile(this.o.page.file, { hash: "write" });
+    void win.loadURL(`${this.o.page}#write`);
     win.webContents.on("did-finish-load", () => {
       this.tell();
     });
@@ -234,10 +233,5 @@ export class WritingWindows {
         console.warn("[writing] couldn't keep the writing window", e);
       }
     }, KEEP_MS);
-  }
-
-  /** What the page hears (the log's events, as the sidebar does). */
-  push<K extends keyof Pushes>(channel: K, payload: Pushes[K]): void {
-    if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 }
