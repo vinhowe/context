@@ -1,6 +1,7 @@
 <script lang="ts">
   // The `[[` picker under an editor (linkpick.svelte.ts): entries found by what they say, each with
   // where it lives and when it was written, so two that say the same are told apart.
+  import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
   import { linkPick, takeLink } from "./linkpick.svelte";
@@ -14,9 +15,8 @@
 
 {#if here}
   <div
-    class="absolute inset-x-0 z-20 {above
-      ? 'bottom-full mb-1'
-      : 'top-full mt-1'} overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
+    use:place={above}
+    class="absolute inset-x-0 z-20 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >
     {#each linkPick.items as found, i (found.entry.id)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->

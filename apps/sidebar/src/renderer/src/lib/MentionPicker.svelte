@@ -1,6 +1,8 @@
 <script lang="ts">
-  // The # picker, anchored above the entry box, or above an entry edited in place (`editor`: its
-  // editor; shown only for the # typed there). Its state and keys: mention.svelte.ts.
+  // The # picker: over the entry box, or under a row being written or edited in place (`editor`:
+  // its editor; shown only for the # typed there), over it if there's no room (pickerplace.ts).
+  // Its state and keys: mention.svelte.ts.
+  import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
   import { nameContext, nameKey, sharedNames } from "$shared/names";
@@ -21,7 +23,8 @@
 
 {#if here && mention.at && mention.shown}
   <div
-    class="absolute inset-x-1.5 bottom-full z-20 mb-1 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
+    use:place={!editor}
+    class="absolute inset-x-1.5 z-20 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >
     {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
