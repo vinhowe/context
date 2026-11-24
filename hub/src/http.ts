@@ -1,9 +1,7 @@
-// The hub's HTTP side, for scripts and agents (and asset transfer for devices), and link previews
-// (GET /preview?url=, POST /preview: previews.ts).
+// The hub's HTTP side, for scripts and agents (and asset transfer for devices).
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ASSET_NAME } from "./protocol.js";
-import type { Previews, Said } from "./previews.js";
 import type { AssetStore, EventStore } from "./store.js";
 
 export const MAX_BODY = 50 * 1024 * 1024;
@@ -23,8 +21,6 @@ export interface HttpContext {
   /** Store pushed events and tell connected devices; returns the ids taken. */
   accept: (incoming: unknown[], from: string) => string[];
   devices: () => string[];
-  /** Link previews (previews.ts). */
-  previews: Previews;
 }
 
 function json(res: ServerResponse, code: number, body: unknown): void {
@@ -81,41 +77,6 @@ async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerRes
   json(res, 200, { ids: ctx.accept(events as unknown[], "http"), seq: ctx.events.seq });
 }
 
-/** An http(s) address, or nothing (what's asked is checked, not trusted). */
-function webUrl(v: unknown): string | null {
-  if (typeof v !== "string" || !URL.canParse(v)) return null;
-  const u = new URL(v);
-  return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-
-/** What a page said of itself (POST /preview), its fields checked. */
-function saidOf(v: Record<string, unknown>): Said {
-  const str = (k: string): string | undefined => (typeof v[k] === "string" && v[k] ? v[k].slice(0, 2000) : undefined);
-  const [title, description, site] = [str("title"), str("description"), str("site")];
-  const image = webUrl(v.image);
-  return {
-    ...(title ? { title } : {}),
-    ...(description ? { description } : {}),
-    ...(site ? { site } : {}),
-    ...(image ? { image } : {}),
-  };
-}
-
-async function preview(ctx: HttpContext, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (req.method === "GET") {
-    const asked = webUrl(url.searchParams.get("url"));
-    if (asked) json(res, 200, await ctx.previews.of(asked));
-    else json(res, 400, { error: "expected ?url=<an http(s) address>" });
-    return;
-  }
-  const v: unknown = JSON.parse((await body(req)).toString("utf8"));
-  const asked = isRecord(v) ? webUrl(v.url) : null;
-  if (isRecord(v) && asked) json(res, 200, await ctx.previews.said(asked, saidOf(v)));
-  else json(res, 400, { error: "expected { url, title?, description?, image?, site? }" });
-}
-
 type Route = (ctx: HttpContext, req: IncomingMessage, res: ServerResponse, url: URL) => void | Promise<void>;
 
 const ROUTES: Partial<Record<string, Route>> = {
@@ -124,11 +85,10 @@ const ROUTES: Partial<Record<string, Route>> = {
   },
   "GET /events": (ctx, _req, res, url) => {
     const after = Math.max(0, Number(url.searchParams.get("after") ?? 0) || 0);
-    json(res, 200, { events: ctx.events.events.slice(after), seq: ctx.events.seq, hub: ctx.events.hub });
+    const events = [...ctx.events.after(after, 1000)].flatMap((b) => b.events);
+    json(res, 200, { events, seq: ctx.events.seq, hub: ctx.events.hub });
   },
   "POST /events": (ctx, req, res) => postEvents(ctx, req, res),
-  "GET /preview": preview,
-  "POST /preview": preview,
 };
 
 async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {

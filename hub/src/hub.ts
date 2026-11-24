@@ -1,4 +1,5 @@
-// The sync hub: one append-only copy of every device's events, handed out in the order received.
+// The sync hub: one append-only copy of every device's events (SQLite), handed out in the order
+// received.
 //
 // It doesn't interpret events (any JSON object with an id, a time and a type will do), so it
 // never needs changing when the event vocabulary grows. Each stored event gets a sequence number
@@ -23,8 +24,6 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handler, MAX_BODY, type HttpContext } from "./http.js";
-import type { Fetcher } from "./pagefetch.js";
-import { Previews } from "./previews.js";
 import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
 import { AssetStore, EventStore } from "./store.js";
 
@@ -35,8 +34,6 @@ export interface HubOptions {
   port?: number;
   host?: string;
   log?: (line: string) => void;
-  /** How link previews reach the web (tests stand one in). */
-  fetch?: Fetcher;
 }
 
 export interface Hub {
@@ -137,7 +134,6 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const ctx: HttpContext = {
     events,
     assets,
-    previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),
   };
@@ -167,6 +163,7 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
         for (const ws of relay.peers.keys()) ws.terminate();
         wss.close();
         server.close(() => {
+          events.close();
           resolve();
         });
         // (Kept-alive HTTP connections, a panel asking every few seconds, would hold it open.)
