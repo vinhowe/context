@@ -4,7 +4,7 @@
 // parent it's shown under changes: its other threads keep it. One undo. Editing, the text is
 // saved first and editing carries on; a row being written (newrow.ts) moves before it's kept.
 import type { Draft, Id } from "$shared/model";
-import { setOpen } from "./folding";
+import { openAsThread } from "./folding";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
 import { isRow, type Row } from "./outline";
@@ -53,11 +53,17 @@ function moved(entry: Id, from: Id, to: Id, after: Id | null): Draft[] {
   ];
 }
 
-/** Where a row will be once it's moved under the row at `parentKey` (a key is a path): selected
- *  as the move's made, so the selection never loses it. */
-async function moveTo(entry: Id, parentKey: string, drafts: Draft[], label: string): Promise<void> {
-  const to = `${parentKey}/${entry}`;
-  outline.moving = { from: outline.selectedKey ?? "", to };
+/** Where a row will be once it's moved `under` the row with that key (a key is a path): selected
+ *  as the move's made, so the selection never loses it (until it's there, it's where it was, or
+ *  `near`: the row it goes under or comes out of). */
+async function moveTo(
+  where: { entry: Id; under: string; near: string },
+  drafts: Draft[],
+  label: string,
+): Promise<void> {
+  const { entry, under, near } = where;
+  const to = `${under}/${entry}`;
+  outline.moving = { from: outline.selectedKey ?? "", to, near };
   outline.selectedKey = to;
   await perform(label, drafts);
 }
@@ -74,8 +80,9 @@ export async function indent(): Promise<void> {
     flash("Nothing above it at its level to go under", "warn");
     return;
   }
-  await moveTo(r.entry.id, above.key, moved(r.entry.id, r.context, above.entry.id, null), "in a level");
-  setOpen(above.key, true); // (a thread now, so its fold: open)
+  openAsThread(above.key);
+  const drafts = moved(r.entry.id, r.context, above.entry.id, null);
+  await moveTo({ entry: r.entry.id, under: above.key, near: above.key }, drafts, "in a level");
 }
 
 /** ⇧Tab / <<: the selected row a level out. */
@@ -88,7 +95,7 @@ export async function outdent(): Promise<void> {
     return;
   }
   const drafts = moved(r.entry.id, r.context, parent.context, parent.entry.id);
-  return moveTo(r.entry.id, pathOf(parent.key), drafts, "out a level");
+  return moveTo({ entry: r.entry.id, under: pathOf(parent.key), near: parent.key }, drafts, "out a level");
 }
 
 /** Tab / ⇧Tab editing a row: saved, moved, and editing it again where it is now (it stays put,

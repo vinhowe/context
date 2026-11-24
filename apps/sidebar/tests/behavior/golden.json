@@ -7455,5 +7455,33 @@
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id51>\",\"order\":[]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"<id51>\"}}]"
   ],
   "dom": "f3ab2e3cf040"
+ },
+ {
+  "i": 590,
+  "label": "q, Tab on Morning run: under the row above it, its fold open",
+  "scroll": "0",
+  "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [
+   "run"
+  ],
+  "calls": [
+   "append [{\"type\":\"file\",\"data\":{\"entry\":\"run\",\"thread\":\"report\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"run\",\"thread\":\"dayt\"}},{\"type\":\"order\",\"data\":{\"thread\":\"report\",\"order\":[\"run\"]}}]"
+  ],
+  "dom": "c6a1495b9f6d"
+ },
+ {
+  "i": 591,
+  "label": "⇧Tab: out again, right after it",
+  "scroll": "0",
+  "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [
+   "run"
+  ],
+  "calls": [
+   "append [{\"type\":\"file\",\"data\":{\"entry\":\"run\",\"thread\":\"dayt\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"run\",\"thread\":\"report\"}},{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id21>\",\"ana\",\"report\",\"run\",\"groc\",\"parcel\",\"blogpost\",\"paper\",\"<id30>\",\"<id31>\",\"<id35>\"]}}]"
+  ],
+  "dom": "8a648380fdb0"
  }
 ]

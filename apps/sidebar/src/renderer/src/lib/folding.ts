@@ -23,6 +23,16 @@ export function setOpen(key: string, open: boolean): void {
   outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
 }
 
+/** The fold at `key` open as a thread's, though it may not be one yet (a row about to have one
+ *  put under it: nesting.ts): in the thread on screen, threads open by default, so only not shut;
+ *  elsewhere, opened. */
+export function openAsThread(key: string): void {
+  const c = outline.view.current;
+  if (c && key.startsWith(`${c.id}/`) && !key.startsWith(`${c.id}/closed`))
+    outline.shut = outline.shut.filter((k) => k !== key);
+  else outline.expanded = withKeys(outline.expanded, [key]);
+}
+
 /** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
  *  already open, step into it. */
 export function openFold(): void {
