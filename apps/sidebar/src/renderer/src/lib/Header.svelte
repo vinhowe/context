@@ -22,6 +22,7 @@
   import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
+  import ViewName from "./ViewName.svelte";
 
   const pane = thisPane();
   const { view } = pane;
@@ -95,21 +96,20 @@
         >
       {/if}
     {:else if view.pins}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Pins</h1>
-      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{pinCount(view.pinGroups)}</span>
+      <ViewName name="Pins" detail={pinCount(view.pinGroups)} />
     {:else if view.threadsView}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Threads</h1>
-      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70"
-        >{threadCount} thread{threadCount === 1 ? "" : "s"}{view.unfiledCount
+      <ViewName
+        name="Threads"
+        detail="{threadCount} thread{threadCount === 1 ? '' : 's'}{view.unfiledCount
           ? `, ${view.unfiledCount} in no thread`
-          : ""}</span
-      >
+          : ''}"
+      />
     {:else if view.over === "log"}
-      <h1 class="flex-1 text-sm font-semibold text-muted-foreground">Log</h1>
-      <span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{dayTitle(view.date, view.today)}</span>
-    {:else if !view.atGlance}
-      <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.
-           Glance, a view, has no title: its headings are its rows.) -->
+      <ViewName name="Log" detail={dayTitle(view.date, view.today)} />
+    {:else if view.atGlance}
+      <ViewName name="Glance" />
+    {:else}
+      <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
         class="min-w-0 flex-1 font-semibold break-words {many && !here ? 'text-muted-foreground' : 'text-foreground'}"
       >

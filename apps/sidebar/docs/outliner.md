@@ -62,8 +62,9 @@ and moving to any parent or child should be easy.
 3. Built: glance as a view. One outline, no header code of its own: no title, its headings rows
    (fixed, a bullet, the period's name), its lines a level in under them. With it, the leftovers
    went: a thread's row is its text like any row (no name link, count or age), a bullet on every
-   row (the quiet line too), no count in the header. Next views: filter-like, fixed parts and
-   real entries under them.
+   row (the quiet line too), no count in the header. A view is named with a view's mark
+   ("Glance", "Threads", "Pins", "Log": `ViewName.svelte`), so it isn't taken for a thread. Next
+   views: filter-like, fixed parts and real entries under them.
 
 Later, not blocking: the phone reads `title`; perhaps a new log epoch (the hub's log name) that
 compacts the log, once this settles (the user expects something like LiveStore in time).

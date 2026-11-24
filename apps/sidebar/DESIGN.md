@@ -276,7 +276,9 @@ What follows is how it works when it's on.
 - **Collapsed glance is the top** (`lib/glance.ts`; the user, 2026-11-18: "a typical vim-foldable
   situ with summaries when collapsed … so we can easily show week and day"): the month's thread,
   the week's, the day's and the next two days', each a section of the outline that folds (`h` `l`
-  `za`, a click). It's a view, drawn as an outline (docs/outliner.md): no title of its own; each
+  `za`, a click). It's a view, drawn as an outline (docs/outliner.md), named "Glance" with a
+  view's mark (`ViewName.svelte`: a filter icon, in the interface's font, as the threads view,
+  the pins view and the log are named: a view gathers entries and isn't a thread); each
   heading is a row like any other (`GlanceHeading.svelte`), its bullet ringed when it's folded with
   something in it, the thread's name (the days by their nearness: "Today, Wed Nov 18") in the
   interface's font, fixed (not an entry: it can't be edited or moved), and its lines a level in

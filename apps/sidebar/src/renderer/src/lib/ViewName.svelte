@@ -1,0 +1,14 @@
+<script lang="ts">
+  // A view's name in the header (glance, the threads view, the pins view, the log): a view gathers
+  // entries and isn't a thread itself, so its name has a mark saying so and is the interface's own
+  // (not something you wrote, so not in the text's font, and not editable). `detail`: how much is
+  // in it, or which day.
+  import ListFilter from "@lucide/svelte/icons/list-filter";
+
+  const { name, detail }: { name: string; detail?: string } = $props();
+</script>
+
+<h1 class="flex min-w-0 flex-1 items-center gap-1 font-medium text-muted-foreground" title="A view, not a thread">
+  <ListFilter class="size-3 shrink-0" />{name}
+</h1>
+{#if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70">{detail}</span>{/if}
