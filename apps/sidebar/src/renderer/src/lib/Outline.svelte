@@ -30,6 +30,8 @@
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
   import { INDENT } from "./indent";
+  import NewRow from "./NewRow.svelte";
+  import { openNew } from "./newrow";
 
   const pane = thisPane();
   const { view, outline, inview } = pane;
@@ -103,6 +105,9 @@
   const setMode = (m: VimMode): void => {
     ui.vimMode = m;
   };
+  /** The row being written in place goes here: after this line (`above`: before it). */
+  const newAt = (key: string | null, above: boolean): boolean =>
+    here && ui.editing?.kind === "new" && ui.editing.at === key && ui.editing.above === above;
 </script>
 
 <!-- A heading is closer to the top of the log than to rows above it. (In a long log each row
@@ -123,14 +128,20 @@
       onboundary={handoff}
       ondraft={keepEditing}
       hasneighbor={hasNeighbor}
+      onnext={(text: string) => void saveEdit(text).then(() => openNew(false))}
     />
   {/if}
+{/snippet}
+
+{#snippet newRow()}
+  {#if ui.editing?.kind === "new"}<NewRow depth={ui.editing.depth} onmode={setMode} />{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
   {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}
+  {#if newAt(line.key, true)}{@render newRow()}{/if}
   {#if isRow(line)}
     {@render entryRow(line, i)}
   {:else if "heading" in line && line.said}
@@ -177,6 +188,7 @@
       />
     </div>
   {/if}
+  {#if newAt(line.key, false)}{@render newRow()}{/if}
 {/snippet}
 
 {#snippet entryRow(row: Row, i: number)}
@@ -242,6 +254,7 @@
       {@render block(row, i)}
     {/each}
   {/if}
+  {#if newAt(null, false)}{@render newRow()}{/if}
   {#each outline.rootLayout.after as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}

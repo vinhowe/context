@@ -483,7 +483,7 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   banner: it covers the sidebar like anything else.
 - **`H` hides it entirely** and stops window management. Right ⌘ twice brings it back.
 - **Keyboard:** right ⌘, tapped twice on its own, is the one global trigger: the sidebar takes the
-  keyboard, on the outline (or an edit left open); `o` writes (Siri's by default: give Siri another; without Accessibility, it's ⌥Space). ⇧Esc
+  keyboard, on the outline (or an edit left open); `n` writes in the entry box (Siri's by default: give Siri another; without Accessibility, it's ⌥Space). ⇧Esc
   hands the keyboard back to the app you came from, without the sidebar blinking.
 
 ### Vim-first, and text-first without being monospace
@@ -530,6 +530,13 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   - `N`: a new thread inside this one.
 - **Filing:** `f` files an entry into another thread too, `m` moves it, `dd` removes it from this
   thread, and `D` deletes it.
+- **Writing is in the outline** (`newrow.ts`, docs/outliner.md step 4): `o` / `O` open a new row
+  in place, the selected row's sibling, filed in the thread it's shown in at that place in its
+  order (one `order` fact when it isn't last anyway); on glance's heading, that thread's first;
+  on "Linked from", the thread's last. `↵` is a new line in the row, `⇧↵` keeps it and starts the
+  next (the user's choice, against the outliner habit: entries are often paragraphs). The entry
+  box is `n`, for writing with `#` into other threads too, or from the pins, threads and log
+  views.
 - **While writing:** `#` in the entry box picks extra threads or a stance.
 - **No word is reserved.** What `#` offers is a menu, and what's picked decides what it means,
   so actions like `#pin` and `#3` never take a name away from a thread:

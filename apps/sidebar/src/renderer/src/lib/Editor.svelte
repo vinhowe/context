@@ -3,7 +3,8 @@
   // from normal mode; :q! discards. j/k past the first/last line save and hand off to the
   // neighboring entry, so a thread edits like one buffer. # files it into a thread there and then
   // (mention.svelte.ts), as in the entry box; [[ refers to an entry, found by what it says
-  // (linkpick.svelte.ts), drawn as a chip, and gd on a chip goes to it (refwidget.ts).
+  // (linkpick.svelte.ts), drawn as a chip, and gd on a chip goes to it (refwidget.ts). ⇧↵ (with
+  // `onnext`) keeps it and starts a new row after it (newrow.ts); ↵ is a new line.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import type { Id } from "$shared/model";
@@ -13,6 +14,7 @@
   import { linkKey, watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
+  import { used } from "./usage";
 
   const {
     entry,
@@ -28,6 +30,7 @@
     hasneighbor,
     ondraft,
     onplace,
+    onnext,
   }: {
     /** The entry edited (for # to file it). */
     entry?: Id;
@@ -48,6 +51,8 @@
     ondraft?: (text: string) => void;
     /** Where the cursor was as it closed (to open there again: notesplace.ts). */
     onplace?: (at: number) => void;
+    /** ⇧↵: closed with the text as it is, for a new row to start after it. */
+    onnext?: (text: string) => void;
   } = $props();
 
   let el: HTMLDivElement;
@@ -61,6 +66,16 @@
     onplace?.(view.state.selection.main.head);
     if (save) onsave(view.state.doc.toString());
     else oncancel();
+  }
+
+  /** ⇧↵: done here, and on to a new row. */
+  function next(): boolean {
+    if (!done && view && onnext) {
+      done = true;
+      used("write.next");
+      onnext(view.state.doc.toString());
+    }
+    return true;
   }
 
   export function focus(): void {
@@ -79,6 +94,7 @@
       insert,
       cursor,
       hooks: {
+        keys: onnext ? [{ key: "Shift-Enter", run: next }] : undefined,
         submit: () => finish(true),
         leave: () => finish(true),
         discard: () => finish(false),

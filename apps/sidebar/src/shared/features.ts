@@ -54,7 +54,9 @@ export const AREAS = {
     "thread.delete": ":delete",
   },
   Writing: {
-    "write.new": "o O",
+    "write.new": "o O: a new row, written in place",
+    "write.next": "⇧↵ writing a row: the next row",
+    "write.box": "n: the entry box",
     "write.send": "⌘↵ or :w in the entry box",
     "write.drop-link": "a link dropped anywhere on the sidebar: into the entry box",
     "write.picture": "⌘V or a drop of a picture in an editor: kept, and shown where it was put",

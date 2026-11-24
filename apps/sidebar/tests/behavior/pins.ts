@@ -18,7 +18,7 @@ S("u: pinned again, always", k("u"));
 
 // ---- #pin in the entry box
 // (⌘A first: the entry box keeps whatever an earlier step left in it.)
-S("#pin: offered, for a week", k("o", "Meta+a"), t("keep the reader in mind #pin"));
+S("#pin: offered, for a week", k("n", "Meta+a"), t("keep the reader in mind #pin"));
 S("#pin 2w: only the pin, for two weeks", t(" 2w"));
 S("↵: the chip, pin 2w", k("Enter"));
 S("⌘↵: written, filed and pinned", k("Meta+Enter"));
@@ -54,7 +54,7 @@ S("P in the pins view: the line on its term", row("keep the reader in mind"), k(
 S("Esc Esc, q: back in the thread", k("Escape", "Escape"), k("q"));
 
 // ---- The stance preview: pins first
-S("#2: the 4–5 self here, the pinned entry first", k("o", "Meta+a"), t("#2"), k("Enter"));
+S("#2: the 4–5 self here, the pinned entry first", k("n", "Meta+a"), t("#2"), k("Enter"));
 S("⌘0, Esc: no stance, the outline", k("Meta+0"), k("Escape"));
 
 // ---- Searching ?
@@ -69,7 +69,7 @@ S("? ? still toggles", k("?"), k("?"));
 S("into Blog renamed", k("Space"), t("blog"), k("Enter"));
 S(
   "#pin 2w then ⌘↵ without picking: sent and pinned",
-  k("o", "Meta+a"),
+  k("n", "Meta+a"),
   t("proud of how this reads #pin 2w"),
   k("Meta+Enter"),
 );
@@ -89,11 +89,7 @@ S("u: the pin and the edit go together", k("u"));
 // ---- Pinning overall: no thread, above any one pursuit
 S("q to Today; P on a thread row: pin 1w", k("q"), row("Recipes"), k("P"));
 S("↵: Recipes pinned overall", k("Enter"));
-S(
-  "#pin at Today offers pinning overall (G: o on a Plan row is a Plan line)",
-  k("G", "o", "Meta+a"),
-  t("the whole point of all this #pin"),
-);
+S("#pin at Today offers pinning overall (G, then n)", k("G", "n", "Meta+a"), t("the whole point of all this #pin"));
 S("↵ then ⌘↵: a loose entry, pinned overall", k("Enter"), k("Meta+Enter"), k("Escape", "Escape"));
 S("g': the Overall group, after Due", k("g", "'"));
 S("↵ on the loose one: Today, with it selected", row("the whole point of all this"), k("Enter"));
@@ -103,7 +99,7 @@ S("q back", k("q"));
 // ---- The pin chip, in the day's log too (where o is the entry box, in no thread)
 S(
   "gL, #pin picked in the day's log: the chip says pin overall 1w",
-  k("g", "L", "o", "Meta+a"),
+  k("g", "L", "n", "Meta+a"),
   t("a thought #pin"),
   k("Enter"),
 );

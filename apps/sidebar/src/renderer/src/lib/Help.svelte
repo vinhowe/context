@@ -108,7 +108,8 @@
       [
         [["i", "a"], "edit in place (start / end)"],
         [["e"], "edit in normal mode"],
-        [["o", "O"], "write a new entry; on the Plan, the week or the month: a new line under the row (O: above)"],
+        [["o", "O"], "a new row after this one (O: before), written in place; ⇧↵ the next"],
+        [["n"], "write in the entry box"],
         [["b"], "edit thread notes (at Today: the day's, week's or month's)"],
         [["s"], "capture into this thread"],
         [["f"], "also file into… (Linked from: file here)"],

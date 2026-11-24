@@ -28,7 +28,7 @@ S(
 S("Esc k: off it, the line rendered, as Obsidian does", k("Escape", "k"));
 S("j: on it again, as written", k("j"));
 S("Esc: saved", k("Escape"));
-S("o, then [[pantry: entries found by what they say, each with its thread and when", k("o"), t("buy what [[pantry"));
+S("n, then [[pantry: entries found by what they say, each with its thread and when", k("n"), t("buy what [[pantry"));
 S("↵: a reference to it, its id alone, drawn as a chip with its title", k("Enter"));
 S("more words, ⌘↵: sent; its row shows the chip", t(" says"), k("Meta+Enter"));
 S(
@@ -49,7 +49,7 @@ const pastePicture = js(`(() => {
   dt.items.add(new File([bytes], "picture.png", { type: "image/png" }));
   document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
 })()`);
-S("o, words, ⌘V of a picture: kept, and in it goes where the cursor is", k("o"), t("the shelf: "), pastePicture);
+S("n, words, ⌘V of a picture: kept, and in it goes where the cursor is", k("n"), t("the shelf: "), pastePicture);
 S("⌘↵: sent; its row shows the picture among its words, named by them", k("Meta+Enter"));
 S(
   "Esc, into Recipes' notes (b, writing at their end), a list and ⇥: an item under it",

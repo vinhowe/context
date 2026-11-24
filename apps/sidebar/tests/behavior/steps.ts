@@ -38,7 +38,7 @@ S("Esc leave", k("Escape"));
 S("a then :q!", k("a"), t("zzz"), k("Escape"), k(":"), t("q!"), k("Enter"));
 S("b (body edit)", k("b"));
 S("body type + save", t(" plus"), k("Escape", "Escape"));
-S("o (composer)", k("o"));
+S("n (composer)", k("n"));
 S("type with #", t("new entry #"));
 S("# query jo", t("jo"));
 S("# down/up", k("ArrowDown", "ArrowUp", "Control+n", "Control+p"));
@@ -50,7 +50,7 @@ S("#3 stance", t(" #3"), k("Enter"));
 S("#newthing create", t(" #Newthing"), k("Enter"));
 S("ctrl-enter submit", k("Meta+Enter"));
 S("Esc empty composer", k("Escape"));
-S("O composer, ctrl+t dest", k("O"), k("Meta+t"));
+S("n composer, ctrl+t dest", k("n"), k("Meta+t"));
 S("dest finder type", t("rec"));
 S("dest Enter", k("Enter"));
 S("ctrl+1 stance", k("Meta+1"));
@@ -152,7 +152,7 @@ S("Esc normal", k("Escape"));
 S("s capture", k("s"));
 // (- at root went back to Brand new: the next steps are in a thread, so a summon writes.)
 S("summon composer in Brand new", emit("win:summon", { kind: "composer" }));
-S("Esc to normal, o and submit", k("Escape", "o"), t("rootless"), k("Meta+Enter"));
+S("Esc out, n and submit", k("Escape", "n"), t("rootless"), k("Meta+Enter"));
 S("Esc", k("Escape"));
 S(
   "summon caption for the entry just written",

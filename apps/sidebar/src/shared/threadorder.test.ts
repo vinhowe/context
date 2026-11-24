@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
 import { Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
-import { inThreadOrder, movedIn } from "./threadorder";
+import { inThreadOrder, movedIn, placedIn } from "./threadorder";
 
 let clock = Date.parse("2026-11-08T15:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -58,5 +58,20 @@ describe("a thread in your order", () => {
     const first = run(thread(), order("b", "a", "c"));
     expect(inverseOf([order("b", "a", "c")], thread())).toEqual([order()]);
     expect(shown(first)).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("a new row in place (placedIn)", () => {
+  const all = ["a", "b", "c"];
+  it("goes after the row, before it, or first", () => {
+    expect(placedIn(all, "n", "a", false)).toEqual(["a", "n", "b", "c"]);
+    expect(placedIn(all, "n", "b", true)).toEqual(["a", "n", "b", "c"]);
+    expect(placedIn(all, "n", null, true)).toEqual(["n", "a", "b", "c"]);
+  });
+  it("says nothing where it comes last anyway, or the row isn't there", () => {
+    expect(placedIn(all, "n", "c", false)).toBeUndefined();
+    expect(placedIn(all, "n", null, false)).toBeUndefined();
+    expect(placedIn([], "n", null, true)).toBeUndefined();
+    expect(placedIn(all, "n", "x", false)).toBeUndefined();
   });
 });

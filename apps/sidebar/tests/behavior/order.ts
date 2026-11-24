@@ -13,7 +13,7 @@ S(
 );
 S("K again: up another", k("K"));
 S("J: back down one", k("J"));
-S("o, a new entry, ⌘↵: at the end, as anything new is", k("o"), t("a new last thing"), k("Meta+Enter", "Escape"));
+S("n, a new entry, ⌘↵: at the end, as anything new is", k("n"), t("a new last thing"), k("Meta+Enter", "Escape"));
 S("u four times: as it was written, the chip gone", k("u", "u", "u", "u"));
 S("K, then :bytime: as written again, one undo away", row("first note again"), k("K"), cmd("bytime"));
 S(":bytime again: says it's as written already", cmd("bytime"));

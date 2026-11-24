@@ -2,7 +2,7 @@
 // editor is open at a time (ui.editing). j/k past its edge save and carry on in the neighbor,
 // so a thread edits like one vim buffer.
 import { tick } from "svelte";
-import { withBody, type Id } from "$shared/model";
+import { withBody, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
@@ -62,15 +62,18 @@ export async function editCaption(entry: Id): Promise<void> {
   if (r) ui.editing = { kind: "entry", key: r.key, id: entry, insert: "start" };
 }
 
+/** The entry being edited, if it's one already written (not a new row: newrow.ts). */
+const edited = (): Entry | undefined => (ui.editing && "id" in ui.editing ? store.model.get(ui.editing.id) : undefined);
+
 /** The notes edited (the thread's text after its name): saved with the name as it was. */
 export async function saveNotes(notes: string): Promise<void> {
-  const target = ui.editing && store.model.get(ui.editing.id);
+  const target = edited();
   if (!target) return saveEdit(notes);
   await saveEdit(withBody(target, notes));
 }
 
 export async function saveEdit(text: string): Promise<void> {
-  const target = ui.editing && store.model.get(ui.editing.id);
+  const target = edited();
   ui.editing = null;
   keepEdit(null);
   focusRoot();
@@ -82,7 +85,7 @@ export async function saveEdit(text: string): Promise<void> {
 export function keepEditing(text: string): void {
   const e = ui.editing;
   const target = e?.kind === "body" ? store.model.get(e.id) : undefined;
-  if (e) keepEdit({ id: e.id, text: target ? withBody(target, text) : text });
+  if (e && "id" in e) keepEdit({ id: e.id, text: target ? withBody(target, text) : text });
 }
 
 export function cancelEdit(): void {

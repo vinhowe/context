@@ -58,3 +58,30 @@ S(
 );
 S("⌥-click on the empty entry box: a note on its placeholder", altClickBox);
 S("↵: kept", k("Enter"));
+
+// ---- Writing in the outline (newrow.ts): o / O a new row in place, ⇧↵ the next, ↵ a new line.
+S("into Groceries; G, o: a new row after the last, being written", k("Space"), t("groceries"), k("Enter", "G", "o"));
+S("words, ⇧↵: kept, and the next row started after it", t("eggs"), k("Shift+Enter"));
+S(
+  "words, ↵ a second line, Esc Esc: kept, two lines",
+  t("bread"),
+  k("Enter"),
+  t("the seeded one"),
+  k("Escape", "Escape"),
+);
+S(
+  "gg, O, words, Esc Esc: a row before the first, the thread in your order",
+  k("g", "g", "O"),
+  t("first of all"),
+  k("Escape", "Escape"),
+);
+S("u: gone again", k("u"));
+S("o, Esc Esc with nothing written: nothing", k("o", "Escape", "Escape"));
+S("i on a row, ⇧↵: kept as it was, a new row after it", k("i", "Shift+Enter"), t("after that"), k("Escape", "Escape"));
+S(
+  "q, gg, o on the month's heading: its first row",
+  k("q", "g", "g", "o"),
+  t("this month, first"),
+  k("Escape", "Escape"),
+);
+S("u: gone again", k("u"));

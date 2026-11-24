@@ -3,6 +3,7 @@
 // signals all read and write it here.
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
+import type { Span } from "$shared/buffers";
 import type { Id } from "$shared/model";
 import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
@@ -31,9 +32,24 @@ type Overlay =
   /** The / line (`deep`) or g/, on a thread's filter (`place` null: Today's). */
   | { kind: "filter"; place: Id | null; deep: boolean };
 
+/** A row being written in place (o / O: newrow.ts). */
+export interface NewRow {
+  kind: "new";
+  /** The thread it goes in: one that's made, glance's period (made as it's kept), or none. */
+  into: { thread: Id } | { span: Span; day: string } | null;
+  /** The entry it goes after (`before`: before) in that thread's order; none: last (first). */
+  anchor: Id | null;
+  before: boolean;
+  /** Drawn after the line with this key (`above`: before it; none: at the end), this far in. */
+  at: string | null;
+  above: boolean;
+  depth: number;
+}
+
 type Editing =
   | { kind: "entry"; key: string; id: Id; insert: "start" | "end" | false; cursor?: "start" | "end" }
-  | { kind: "body"; id: Id };
+  | { kind: "body"; id: Id }
+  | NewRow;
 
 type Tone = "info" | "warn";
 

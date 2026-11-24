@@ -11,8 +11,8 @@ S("h: the month folded again", k("h"));
 S("j, ↵: into the week's thread on its own, not made yet", k("j", "Enter"));
 S("q: glance again", k("q"));
 S(
-  "o, a line, ⌘↵: written in today's thread, the section you're in",
-  k("o", "Meta+a"),
+  "n, a line, ⌘↵: written in today's thread, the section you're in",
+  k("n", "Meta+a"),
   t("water the plants"),
   k("Meta+Enter", "Escape", "Escape"),
 );
@@ -22,8 +22,8 @@ S("gl: glance wide; gl again: collapsed glance back, as it was", k("g", "l"), k(
 S("Esc, q, gl, ⌃w k: glance, in the week's pane", k("Escape", "q", "g", "l", "Control+w", "k"));
 S("b: the week's thread made, its notes open to write", k("b"));
 S("words, Esc Esc: the week's notes, at its top", t("blog first, the course when stuck"), k("Escape", "Escape"));
-S("o, a line, ⌘↵: in the week's thread", k("o", "Meta+a"), t("draft the intro"), k("Meta+Enter", "Escape", "Escape"));
-S("o, another, ⌘↵", k("o", "Meta+a"), t("call mom"), k("Meta+Enter", "Escape", "Escape"));
+S("n, a line, ⌘↵: in the week's thread", k("n", "Meta+a"), t("draft the intro"), k("Meta+Enter", "Escape", "Escape"));
+S("n, another, ⌘↵", k("n", "Meta+a"), t("call mom"), k("Meta+Enter", "Escape", "Escape"));
 S("K on call mom: up a row, the week in your order", row("call mom"), k("K"));
 S("u four times: the order and both lines gone, the notes kept", k("u", "u", "u", "u"));
 S(
@@ -36,8 +36,8 @@ S("u: the day's notes as they were", k("u"));
 
 // ---- Panes (panes.svelte.ts): stacked, as vim's windows, each live; one has the keyboard.
 S(
-  "⌃w j: tomorrow's pane; o, a line, ⌘↵: in tomorrow's thread",
-  k("Control+w", "j", "o", "Meta+a"),
+  "⌃w j: tomorrow's pane; n, a line, ⌘↵: in tomorrow's thread",
+  k("Control+w", "j", "n", "Meta+a"),
   t("pack for the trip"),
   k("Meta+Enter", "Escape", "Escape"),
 );

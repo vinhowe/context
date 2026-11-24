@@ -66,5 +66,22 @@ and moving to any parent or child should be easy.
    ("Glance", "Threads", "Pins", "Log": `ViewName.svelte`), so it isn't taken for a thread. Next
    views: filter-like, fixed parts and real entries under them.
 
+4. Being built (agreed 2026-11-23): writing in the outline, not the entry box. Built: `o` / `O`
+   in place, ↵ and ⇧↵, the box on `n`. Next: Tab / ⇧Tab, `#` in a new row, the box summoned.
+   - `o` / `O` open a new row in place, after or before the selected one, as its sibling (filed
+     where it's shown). `i` / `a` / `e` edit a row in place, as now.
+   - While writing a row: ↵ a new line in it, ⇧↵ the next row (the user's choice, against the
+     outliner habit, since entries are often paragraphs). Tab / ⇧Tab make it a child of the row
+     above or take it a level out (in normal mode `>` / `<`).
+   - `#` in a row offers parents, as the box does, so many parents don't need the box.
+   - Getting somewhere to write is the finder's (Space, a name, ↵, then `o`).
+   - The box becomes capture from anywhere, summoned (not always at the foot), for writing into
+     somewhere else without going there; with rows written in place, per-place drafts go.
+5. Then: "N in no thread" leaves the Threads view's header for a "No thread" row at its end (a
+   view's mark, as the finder's row), ↵ to what's unfiled.
+6. Then a spike for the rebuild (LiveStore over SQLite, maybe Drizzle): whether our log stays the
+   source and feeds it, or the hub and phone move to LiveStore's sync (the phone is Swift); and
+   whether Drizzle adds anything beside LiveStore's own queries. The behavior record is the guard.
+
 Later, not blocking: the phone reads `title`; perhaps a new log epoch (the hub's log name) that
 compacts the log, once this settles (the user expects something like LiveStore in time).

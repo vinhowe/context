@@ -116,8 +116,8 @@ S(
 
 // ---- j and k in an editor: by the line as shown, so a long entry's wrapped rows are steps
 S(
-  "o, a long entry that wraps (in place of Today's draft); Esc, k, then i and a mark: the mark is one shown row up, mid-line",
-  k("o", "Meta+a"),
+  "n, a long entry that wraps (in place of Today's draft); Esc, k, then i and a mark: the mark is one shown row up, mid-line",
+  k("n", "Meta+a"),
   t("a long entry that goes on and on, well past the width of the sidebar, so that it wraps onto rows"),
   k("Escape", "k", "i"),
   t("^"),
@@ -128,7 +128,7 @@ S(
   "⌘↵ that entry; Esc Esc, into Home, and two notes written there",
   k("Meta+Enter", "Escape", "Escape"),
   row("Home"),
-  k("Enter", "o"),
+  k("Enter", "n"),
   t("first note"),
   k("Meta+Enter"),
   t("second note"),
@@ -274,8 +274,8 @@ S(
   k("Escape", "i"),
 );
 S(
-  "o, a few words, ⌘⇧↵: they're an entry now, open in a window; the box is empty",
-  k("o", "Meta+a", "Backspace"),
+  "n, a few words, ⌘⇧↵: they're an entry now, open in a window; the box is empty",
+  k("n", "Meta+a", "Backspace"),
   t("A longer thought"),
   k("Meta+Shift+Enter"),
 );

@@ -99,11 +99,11 @@ const twoMore = js(`(() => {
 
 S("q, and two more lines on today from another device: Blog post, Read the paper", k("q"), twoMore);
 S(
-  "Into Groceries; o, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
+  "Into Groceries; n, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
   k("Escape"),
   k("Space"),
   t("groceries"),
-  k("Enter", "o", "Meta+a"),
+  k("Enter", "n", "Meta+a"),
   t("check the pantry first #pin"),
   t(" 1w"),
   k("Enter", "Meta+Shift+Enter"),
@@ -113,15 +113,15 @@ S("u: gone again, one undo", k("u"));
 S("into Home; p: the entry box, saying on today", k("Space"), t("home"), k("Enter", "p", "Meta+a"));
 S("a line and ⌘↵: written in Home, and on today", t("call the plumber"), k("Meta+Enter"));
 S("Esc, q: on today's thread", k("Escape", "q"));
-S("o, words and #tod: On today offered first", k("o"), t("book the dentist #tod"));
+S("n, words and #tod: On today offered first", k("n"), t("book the dentist #tod"));
 S("↵ then ⌘↵: sent, and on today's thread", k("Enter", "Meta+Enter"));
 S(
   "Esc, gl, ⌃w k ⌃w k: glance, in the month's pane, its thread not made yet",
   k("Escape", "g", "l", "Control+w", "k", "Control+w", "k"),
 );
 S(
-  "o, blog posts, ⌘↵: the month's thread made, with it in",
-  k("o", "Meta+a"),
+  "n, blog posts, ⌘↵: the month's thread made, with it in",
+  k("n", "Meta+a"),
   t("blog posts"),
   k("Meta+Enter", "Escape", "Escape"),
 );

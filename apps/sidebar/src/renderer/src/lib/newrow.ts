@@ -1,0 +1,121 @@
+// o / O (docs/outliner.md, step 4): a new row written where you are, in the outline, rather than
+// in the entry box. It's the selected row's sibling: filed in the thread that row is shown in,
+// after it (O: before it) in that thread's order. On glance's heading, its thread's first row
+// (the thread made as it's kept, if it isn't yet); on "Linked from", the thread's last row. ↵ is
+// a new line in it and ⇧↵ keeps it and starts the next (the user's choice); Esc keeps it; kept
+// empty, it's nothing. One undo.
+import { tick } from "svelte";
+import { bufferFor, bufferOf, type Span } from "$shared/buffers";
+import { newId } from "$shared/ids";
+import type { Draft, Id } from "$shared/model";
+import { placedIn } from "$shared/threadorder";
+import { isGlance, spotOf } from "./glance";
+import { glanceSpot } from "./glancekeys";
+import { perform } from "./history";
+import { isDaySection, isRow, type Line, type Row } from "./outline";
+import { outline } from "./selection.svelte";
+import { store } from "./store.svelte";
+import { focusComposer, focusRoot, ui, type NewRow } from "./ui.svelte";
+import { view } from "./view.svelte";
+
+type Into = NewRow["into"];
+
+/** A thread as a new row's place: made already, or a period's, made as the row is kept. */
+function intoOf(spot: { span: Span; day: string } | undefined): Into {
+  if (!spot) return null;
+  const made = bufferOf(store.model, spot.span, spot.day);
+  return made ? { thread: made.id } : spot;
+}
+
+/** Where a row with no row to go beside goes: the thread on screen, or the period's at the top. */
+function hereInto(): Into {
+  if (view.current) return { thread: view.current.id };
+  return view.id ? null : intoOf(glanceSpot() ?? { span: view.span, day: view.date });
+}
+
+const levelOf = (r: Row): number => r.depth + (view.atGlance && isGlance(r.section) ? 1 : 0);
+
+/** The last line of a row and what's open under it: a sibling after it is drawn after that. */
+function endOf(i: number): string {
+  const rows = outline.rows;
+  const r = rows[i];
+  let j = i;
+  for (let next = rows[j + 1]; isRow(r) && isRow(next) && next.depth > r.depth; next = rows[j + 1]) j++;
+  return rows[j]?.key ?? "";
+}
+
+function besideRow(r: Row, before: boolean): NewRow {
+  const into = r.context ? { thread: r.context } : view.atGlance && isGlance(r.section) ? intoOf(glanceSpot()) : null;
+  const at = before ? r.key : endOf(outline.rows.indexOf(r));
+  return { kind: "new", into, anchor: r.entry.id, before, at, above: before, depth: levelOf(r) };
+}
+
+/** On "Linked from" (backlinks aren't the thread's): the thread's last row, before that. */
+function lastChild(thread: Id): NewRow {
+  const rows = outline.rows;
+  const last = rows.findLast((l) => isRow(l) && !l.section);
+  const at = last ? last.key : (rows[0]?.key ?? null);
+  return { kind: "new", into: { thread }, anchor: null, before: false, at, above: !last && !!at, depth: 0 };
+}
+
+const inLinks = (line: Line | undefined): boolean =>
+  !!line && (isRow(line) ? line.section === "links" : "heading" in line && line.heading === "links");
+
+function placeFor(line: Line | undefined, before: boolean): NewRow {
+  if (view.current && inLinks(line)) return lastChild(view.current.id);
+  if (isRow(line)) return besideRow(line, before);
+  if (line && "heading" in line && view.atGlance && isDaySection(line.heading)) {
+    const into = intoOf(spotOf(line.heading, view.date));
+    return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1 };
+  }
+  const at = outline.rows.at(-1)?.key ?? null;
+  return { kind: "new", into: hereInto(), anchor: null, before: false, at, above: false, depth: 0 };
+}
+
+/** o (after the selected row) or O (before it): a new row there, being written. In the pins,
+ *  threads and log views, where rows aren't a thread's, the entry box as before. */
+export function openNew(before: boolean): void {
+  if (view.over) focusComposer();
+  else ui.editing = placeFor(outline.selLine, before);
+}
+
+/** The thread's entries, in its order. */
+const orderOf = (thread: Id): Id[] => view.seen.inOrder(thread, view.seen.members(thread)).map((e) => e.id);
+
+/** The thread a row goes in, and the facts that make it first if it's a period's not made yet. */
+function threadFor(into: Into): { thread: Id | null; making: Draft[] } {
+  if (!into) return { thread: null, making: [] };
+  if ("thread" in into) return { thread: into.thread, making: [] };
+  const made = bufferFor(store.model, into.span, into.day);
+  return { thread: made.thread, making: made.drafts };
+}
+
+/** The facts that keep it: made (and its period's thread first, if need be), filed, placed. */
+function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
+  const { thread, making } = threadFor(row.into);
+  const drafts: Draft[] = [...making, { type: "create", data: { entry, text } }];
+  if (!thread) return drafts;
+  drafts.push({ type: "file", data: { entry, thread } });
+  const order = placedIn(orderOf(thread), entry, row.anchor, row.before);
+  if (order) drafts.push({ type: "order", data: { thread, order } });
+  return drafts;
+}
+
+/** The new row kept (Esc, ⌘↵, a click away), and selected; `next` (⇧↵): another after it. */
+export async function keepNew(text: string, next: boolean): Promise<void> {
+  const row = ui.editing;
+  if (row?.kind !== "new") return;
+  ui.editing = null;
+  const words = text.trim();
+  if (!words) {
+    focusRoot();
+    return;
+  }
+  const entry = newId();
+  await perform("new entry", factsFor(row, entry, words));
+  await tick();
+  const kept = outline.rows.find((l) => isRow(l) && l.entry.id === entry);
+  if (kept) outline.selectedKey = kept.key;
+  if (next) openNew(false);
+  else focusRoot();
+}

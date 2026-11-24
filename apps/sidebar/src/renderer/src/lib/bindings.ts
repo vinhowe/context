@@ -8,6 +8,7 @@ import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
 import { editRow, enterSelected } from "./edit";
+import { openNew } from "./newrow";
 import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
@@ -86,8 +87,9 @@ const BINDINGS: Bindings = {
   a: on("edit.in-place", () => editRow("end")),
   A: on("edit.in-place", () => editRow("end")),
   e: on("edit.normal-mode", () => editRow(false, "start")),
-  o: on("write.new", focusComposer),
-  O: on("write.new", focusComposer),
+  o: on("write.new", () => openNew(false)),
+  O: on("write.new", () => openNew(true)),
+  n: on("write.box", focusComposer),
   b: on("edit.notes", () => void editNotes()),
   l: on("fold.open", openFold),
   "<Right>": on("fold.open", openFold),

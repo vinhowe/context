@@ -9,8 +9,8 @@ S("x on Fresh: done today, gathered under closed", row("Fresh"), k("x"));
 S("u: not done", k("u"));
 // (⌘A first: the entry box keeps whatever an earlier step left in it.)
 S(
-  "o, a line, ⌘↵: written in the day's thread",
-  k("o", "Meta+a"),
+  "n, a line, ⌘↵: written in the day's thread",
+  k("n", "Meta+a"),
   t("email Sam about the framing"),
   k("Meta+Enter"),
   k("Escape", "Escape"),
@@ -31,10 +31,10 @@ S("q: out of the threads view, tomorrow's thread with kid", k("q"));
 S("x on kid: that day hasn't come", row("kid"), k("x"));
 S("q: back to today", k("q"));
 S(
-  "into Fresh, o, words, ⌘↵: written in it",
+  "into Fresh, n, words, ⌘↵: written in it",
   k("Space"),
   t("fresh"),
-  k("Enter", "o", "Meta+a"),
+  k("Enter", "n", "Meta+a"),
   t("drafted section one"),
   k("Meta+Enter", "Escape", "Escape"),
 );
@@ -65,7 +65,7 @@ S("⌃p: and back", k("Control+p"));
 S("⌘a # ⌃p: only filters starting with what's typed", k("Meta+a"), t("#"), k("Control+p"));
 S("Esc: no filter, the bar closed", k("Escape"));
 S("/#6: not a stance, and nothing changes", k("/"), t("#6"), k("Enter"));
-S("#2 in the entry box: the preview, what the 4–5 self said here", k("o", "Meta+a"), t("#2"), k("Enter"));
+S("#2 in the entry box: the preview, what the 4–5 self said here", k("n", "Meta+a"), t("#2"), k("Enter"));
 S("⌘3: both ends", k("Meta+3"));
 S("⌘2: the other side again", k("Meta+2"));
 S("#: the picker, and the preview gives way", t("#"));

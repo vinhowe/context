@@ -2,7 +2,7 @@
 // word (pin, a stance) is ever taken from a thread.
 import { k, S, t } from "./script.ts";
 
-S('#"pin: threads alone, and a new thread called pin', k("o", "Meta+a"), t('a note #"pin'));
+S('#"pin: threads alone, and a new thread called pin', k("n", "Meta+a"), t('a note #"pin'));
 S("↵: the thread pin, made and filed into", k("Enter"));
 S("#pin: the action first, the thread pin under it", t(" #pin"));
 S('#"pin": the thread alone, exact title first', k("Backspace", "Backspace", "Backspace"), t('"pin"'));

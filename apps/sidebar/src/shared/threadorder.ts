@@ -44,6 +44,16 @@ export function movedIn(all: readonly Id[], shown: readonly Id[], entry: Id, by:
   return next;
 }
 
+/** The thread's order (`all`) with `entry`, new, put after `anchor` or before it (`before`; with
+ *  no anchor, first), or undefined where it comes last anyway (what's written since follows an
+ *  order). */
+export function placedIn(all: readonly Id[], entry: Id, anchor: Id | null, before: boolean): Id[] | undefined {
+  const at = anchor === null ? (before ? 0 : all.length) : all.indexOf(anchor);
+  const i = before ? at : at + 1;
+  if (at < 0 || i >= all.length) return undefined;
+  return [...all.slice(0, i), entry, ...all.slice(i)];
+}
+
 export const ORDER_APPLY = {
   order: (m: Model, ev: Envelope<"order">): void => {
     m.orders.order(ev);
