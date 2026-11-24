@@ -6,7 +6,7 @@ import { store } from "./store.svelte";
 
 function fileThem(): void {
   const drafts = filingCommits(store.model);
-  if (drafts.length) void store.append(drafts);
+  if (drafts.length) store.append(drafts);
 }
 
 /** From the log as it loaded, and after each fact that arrives. */

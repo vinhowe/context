@@ -51,18 +51,21 @@ class Store {
 
   /** New facts: stamped and applied here at once, so what they change is on screen in the frame
    *  that made them (no frame between, with the old state gone and the new not come: a flash),
-   *  then written by main. If main can't, the copy here is loaded again from its log. */
-  async append(drafts: Draft[]): Promise<string[]> {
+   *  then written by main. Nothing here waits for that: what follows a change follows it at once.
+   *  If main can't write them, the copy here is loaded again from its log, and that's reported. */
+  append(drafts: Draft[]): string[] {
     const at = new Date().toISOString();
     const evs = drafts.map((d): Ev => ({ id: newId(), v: 1, at, actor: "you", device: this.device, ...d }));
     if (this.timeline.add(evs).added.length) this.rev++;
-    try {
-      await window.sidebar.append(evs);
-    } catch (err) {
-      await this.reload();
-      throw err;
-    }
+    window.sidebar.append(evs).catch((err: unknown) => this.unwritten(err));
     return evs.map((e) => e.id);
+  }
+
+  /** Main couldn't write what was applied here: back to what its log says, and said. */
+  private async unwritten(err: unknown): Promise<void> {
+    const message = `not written, so undone here: ${err instanceof Error ? err.message : String(err)}`;
+    window.sidebar.report({ level: "error", message, where: "store" });
+    await this.reload();
   }
 
   /** The copy here as main's log has it, from scratch. */

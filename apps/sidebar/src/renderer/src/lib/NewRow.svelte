@@ -15,8 +15,8 @@
   const { row, onmode }: { row: NewRow; onmode: (m: VimMode) => void } = $props();
   /** Where it is, as it opened (once it's kept or left, the row being written is gone). */
   const placed: NewRow = untrack(() => $state.snapshot(row));
-  /** Being kept (j/k past it goes on once it is). */
-  let keeping: Promise<boolean> = Promise.resolve(false);
+  /** Kept (j/k past it goes on from it, if something was written). */
+  let kept = false;
 </script>
 
 <div data-new-row class="flex items-baseline rounded-sm py-0.5 pr-1.5 pl-0.5">
@@ -27,11 +27,11 @@
         bind:this={ui.editor}
         doc={placed.text ?? ""}
         insert="end"
-        onsave={(text: string) => (keeping = keepNew(text, false))}
-        onnext={(text: string) => void keepNew(text, true)}
+        onsave={(text: string) => (kept = keepNew(text, false))}
+        onnext={(text: string) => keepNew(text, true)}
         oncancel={cancelEdit}
         hasneighbor={(dir: 1 | -1) => !!besideNew(placed, dir)}
-        onboundary={(dir: 1 | -1) => void leaveNew(keeping, placed, dir)}
+        onboundary={(dir: 1 | -1) => leaveNew(kept, placed, dir)}
         onshift={(text: string, dir: 1 | -1) => shiftNew(placed, text, dir)}
         choosing
         {onmode}

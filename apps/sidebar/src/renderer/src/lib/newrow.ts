@@ -118,7 +118,7 @@ function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
 
 /** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (⇧↵): another
  *  after it. False if nothing was written, so nothing kept. */
-export async function keepNew(text: string, next: boolean): Promise<boolean> {
+export function keepNew(text: string, next: boolean): boolean {
   const row = ui.editing;
   if (row?.kind !== "new") return false;
   ui.editing = null;
@@ -129,13 +129,12 @@ export async function keepNew(text: string, next: boolean): Promise<boolean> {
   }
   const entry = newId();
   // (Applied here as it's made, store.svelte.ts: its row is among the rows already, as they're
-  // read, so it's selected in the same frame it appears in.)
-  const written = perform("new entry", factsFor(row, entry, words));
+  // read, so it's selected in the same frame it appears in, and what follows doesn't wait.)
+  void perform("new entry", factsFor(row, entry, words));
   const kept = outline.rows.find((l) => isRow(l) && l.entry.id === entry);
   if (kept) outline.selectedKey = kept.key;
   if (next) openNew(false);
   else focusRoot();
-  await written;
   return true;
 }
 
@@ -146,10 +145,10 @@ export function besideNew(row: NewRow, dir: 1 | -1): Row | undefined {
   return editableFrom(dir > 0 ? below - 1 : below, dir);
 }
 
-/** j/k past a new row's edge: it's kept (`keeping`), and editing carries on that way, from it
- *  if it was kept, else from where it was. */
-export async function leaveNew(keeping: Promise<boolean>, row: NewRow, dir: 1 | -1): Promise<void> {
-  if (await keeping) handoff(dir);
+/** j/k past a new row's edge: it's kept (`kept`: something was written), and editing carries on
+ *  that way, from it if it was kept, else from where it was. */
+export function leaveNew(kept: boolean, row: NewRow, dir: 1 | -1): void {
+  if (kept) handoff(dir);
   else {
     const next = besideNew(row, dir);
     if (next) editInto(next, dir);
