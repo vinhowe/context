@@ -72,13 +72,19 @@ order is still one order, agreed by all.
    has nothing waiting; 599 steps, the same as before but for what was meant to change (main no
    longer says the sync's state, so steps 166, 167 and 445 to 446 are empty now; three at the end
    take the hub away and bring it back).
-4. Electron: `app://`, the shared worker. On photon against the test data dir, then the real log.
+4. Electron: `app://`, the shared worker. **Seen working on neutron** (Electron under Xvfb,
+   against a hub of photon's log): the page at app://, the store in OPFS, an entry written and at
+   the hub, reopened from where it was. Next: the hub on neutron (prod and dev) with checked
+   pushes, then photon, the test data dir first, then the real log.
 5. Stage 2, a part at a time.
 
 ## Found on the way
 
 - Opening a store with nothing in it, from a hub with a year of facts (the perf kit's: 30,431),
-  takes 15 s in the page; 54,953 take 27 s. Once per device (and after a storage format change).
+  takes 15 s in memory; 54,953 take 27 s. In Electron with OPFS, photon's 32,714 took about
+  2 min 20 s on neutron, most of it LiveStore writing its copy (the store opens at once, empty, and
+  fills as it comes). Once per device (and after a storage format change). Reopening: well under a
+  second.
 - A materializer may read only its fact: the first `facts` table said each row's sequence number,
   and LiveStore refused it (the leader and the window disagreed). A row's place is its rowid.
 - The leader's count of facts the hub hasn't confirmed is LiveStore's own, not its public API
