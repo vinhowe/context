@@ -16,8 +16,8 @@ export const openedAt = (): Id | null =>
   poppedOut ? decodeURIComponent(location.hash.slice(HASH.length)) || null : null;
 
 /** ⌃w T: the pane you're in, in a window of its own. */
-export async function popOut(): Promise<void> {
+export function popOut(): void {
   used("pane.popout");
   window.sidebar.popOut(view.current?.id ?? "");
-  if (panes.list.length > 1) await closePane();
+  if (panes.list.length > 1) closePane();
 }

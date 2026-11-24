@@ -14,7 +14,7 @@ import { keepSelected, outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
 import { used } from "./usage";
-import { goInto, leave, view } from "./view.svelte";
+import { switchTo, leave, view } from "./view.svelte";
 
 /** An entry as filed in a thread, or (thread null) overall. */
 interface Target {
@@ -119,14 +119,14 @@ export function enterPin(r: Row | undefined): boolean {
 /** An entry pinned overall that isn't a thread: Today, with it selected. */
 async function openOverall(entry: Id): Promise<void> {
   view.pins = false;
-  if (view.current || view.looking) await leave();
+  if (view.current || view.looking) leave();
   await tick();
   selectEntry(entry);
 }
 
 /** Into a pin's thread, with the pinned entry selected. */
 async function openPin(entry: Id, thread: Id): Promise<void> {
-  await goInto(thread);
+  switchTo(thread);
   await tick();
   selectEntry(entry);
 }

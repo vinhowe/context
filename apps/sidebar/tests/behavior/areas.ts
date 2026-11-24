@@ -3,7 +3,7 @@
 // holds the threads inside it, one in two places says where else (a mirror), a loop has no top
 // so each of its threads is one, and quiet areas sit behind one line; an area that's recent shows
 // in both. Then an area name's click, gd from a mirror, zR and zM, and weeks later, Recent topped up to
-// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, links pasted, and the pedals. New steps go at the end of this file; how actions are written is in script.ts.
+// five, a thread in four areas, j and k in a long entry, an open editor keeping the keyboard, a link dropped on the window, a spaced name after #, and links pasted. New steps go at the end of this file; how actions are written is in script.ts.
 import { emit, js, k, remote, row, rowBelow, S, scrollFor, t } from "./script.ts";
 
 const MONTH_AGO = Date.parse("2026-10-24T16:00:00.000Z");
@@ -178,57 +178,7 @@ S(
   paste("https://example.com/x"),
 );
 
-// ---- The pedals (main says what a press means): F13 a new task, its name box open; F16 the box to
-// pick an earlier one, the last first; F16 with its box open, out of tasks. The tasks are shown at
-// the bottom of the screen: the current one's color around it, the last few in a row before it.
-// One left unnamed within ten seconds isn't listed.
-/** Answer the pedal box as if typed or picked: the task is the newest (or, `first`, the oldest). */
-const answer = (kind: "name" | "pick", first: boolean, text = "") =>
-  js(`(() => { const tasks = window.__test.log.filter((e) => e.type === "task");
-    const t = ${first ? "tasks[0]" : "tasks.at(-1)"};
-    window.__test.emit("box:answer", { kind: ${JSON.stringify(kind)}, task: t.id, text: ${JSON.stringify(text)} }); })()`);
-S(
-  "Esc Esc; F13: a new task (tracking on with it), its color around the screen, its name box open",
-  k("Escape", "Escape"),
-  emit("pedal", "new"),
-);
-S(
-  "a minute on, F13 again: another, a color apart; the first in the row before it",
-  { clock: 60_000 },
-  emit("pedal", "new"),
-);
-S("a minute on, F16: the box lists the earlier tasks, the last one first", { clock: 60_000 }, emit("pedal", "pick"));
-S("↵ on it: back to the first task, the second in the row before it now", answer("pick", true));
-S("F16 with its box open: out of tasks; the border goes, the row stays", emit("pedal", "untask"));
-S("again, out of tasks already: says so", emit("pedal", "untask"));
-S("F13: a new task, and its box to name it, the earlier tasks listed too", emit("pedal", "new"));
-S("typed into it, ↵: the task is named, in its bubble too", answer("name", false, "check on l"));
-S(
-  "F16, typed a name nothing's called, ↵ on New task: a new task, so named",
-  emit("pedal", "pick"),
-  js(`window.__test.emit("box:answer", { kind: "create", text: "make tea" })`),
-);
-/** The id of a task: the newest, or so many before it. */
-const taskBack = (back: number) => `window.__test.log.filter((e) => e.type === "task").at(${String(-1 - back)}).id`;
-S(
-  "F13, and at once F13 again: the first, left unnamed so soon, isn't in the row",
-  emit("pedal", "new"),
-  emit("pedal", "new"),
-);
-S(
-  "in its box, back to an earlier task instead: back to it, and the new task is gone",
-  js(`window.__test.emit("box:answer", { kind: "pick", task: ${taskBack(3)}, instead: ${taskBack(0)} })`),
-);
-S(
-  "F16, ⌘⌫ on a task: it's dropped, gone from the row",
-  emit("pedal", "pick"),
-  js(`window.__test.emit("box:answer", { kind: "drop", task: ${taskBack(2)} })`),
-);
-S("q: Today's log has the day's tasks where they began, several together folded, saying what got the time", k("q"));
-S("zR: the tasks' fold opens too, a task's stretches one after another one line", k("z", "R"));
-S("zM, G: the last line, the tasks' fold (j and k stop on task lines)", k("z", "M"), k("G"));
-S("l opens it; j onto its first task", k("l"), k("j"));
-S("h: back to the fold", k("h"));
+S("Esc Esc: out of the entry box", k("Escape", "Escape"));
 
 // ---- Splitting entries off into a thread (S), one or a run (V): named by the first one's first
 // words, filed where they were, and you go in.

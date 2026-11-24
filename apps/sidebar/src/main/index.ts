@@ -1,22 +1,14 @@
 // The sidebar's main process: startup wiring. The window and its placement live in window.ts,
-// ⌥Tab in cycle.ts, the away rule in away.ts, IPC in ipc.ts, the log in store.ts, sync in sync.ts.
+// ⌥Tab in cycle.ts, IPC in ipc.ts, the log in store.ts, sync in sync.ts.
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, globalShortcut, net, powerMonitor, protocol, screen } from "electron";
+import { app, globalShortcut, net, protocol, screen } from "electron";
 import { ASSET_NAME } from "@note-agent/hub/protocol";
 import type { Feature } from "$shared/features";
-import type { PedalAct } from "$shared/ipc";
-import { timeTracking } from "$shared/timetracking";
-import { watchAway } from "./away.js";
 import { captureInto } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
-import { registerAttentionIpc, registerIpc, registerLinkIpc, registerServerIpc, registerTaskIpc } from "./ipc.js";
-import { WindowHistory } from "./attention.js";
-import { TaskBorder } from "./border.js";
-import { PedalBox } from "./box.js";
-import { Holds } from "./holds.js";
-import { pedalPresses } from "./pedals.js";
+import { registerIpc, registerLinkIpc, registerServerIpc } from "./ipc.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { EventLog } from "./store.js";
@@ -26,14 +18,13 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
-import { dockUp } from "./dock.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { chosen, placeOf, startSync } from "./server.js";
 import { watchKeyTaps } from "./keytaps.js";
-import { loadNative, sidebarDisplay } from "./wm.js";
+import { loadNative } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const DISPLAY_SETTLE_MS = 250;
@@ -78,7 +69,7 @@ function bind(accel: string, f: Feature, fn: () => void): void {
  *  the entry box itself) it puts you in the entry box in insert mode; ⇧Esc is the way back out.
  *  Without the native module or Accessibility trust (needed to see keys going to other apps),
  *  ⌥Space. */
-function bindSummon(sidebar: SidebarWindow, pick: () => void): void {
+function bindSummon(sidebar: SidebarWindow): void {
   const summon = () => {
     sidebar.summon({ kind: "outline" });
   };
@@ -88,100 +79,13 @@ function bindSummon(sidebar: SidebarWindow, pick: () => void): void {
       summonStarted(heard);
       summon();
     },
-    pick,
   });
-  console.log(
-    `[keys] summon: ${watching ? "right ⌘ twice; right ⌥ once picks a task" : "⌥Space (no native module or no Accessibility)"}`,
-  );
+  console.log(`[keys] summon: ${watching ? "right ⌘ twice" : "⌥Space (no native module or no Accessibility)"}`);
   if (!watching) bind("Alt+Space", "summon", summon);
 }
 
-/** What was in front during tasks, kept on this Mac (with the native module): the window history. */
-function startAttention(data: string): { history: WindowHistory | null; holds: Holds } {
-  const front = native?.frontWindow.bind(native);
-  const history = front ? new WindowHistory(join(data, "attention", "windows"), front) : null;
-  history?.start();
-  const holds = new Holds((on) => {
-    history?.hold(on);
-  });
-  const away = (on: boolean) => () => {
-    holds.set("away", on);
-  };
-  powerMonitor.on("lock-screen", away(true));
-  powerMonitor.on("suspend", away(true));
-  powerMonitor.on("unlock-screen", away(false));
-  powerMonitor.on("resume", away(false));
-  return { history, holds };
-}
-
-const PEDAL_USE: Record<PedalAct, Feature> = {
-  new: "pedal.new",
-  unnamed: "pedal.unnamed",
-  pick: "pedal.pick",
-  untask: "pedal.untask",
-};
-
-/** The pedals, F13 and F16, taken from every app: to the page, which records what they mean; and
- *  the current task around the screen (border.ts). Returns a press of F16 from elsewhere (right
- *  ⌥, keytaps.ts), with how it was pressed. */
-function watchPedals(sidebar: SidebarWindow, data: string): (via: string) => void {
-  const border = new TaskBorder({
-    preloadDir: join(here, "../preload"),
-    display: sidebarDisplay,
-    pick: (task) => {
-      sidebar.push("box:answer", { kind: "pick", task });
-    },
-    openPicker: () => {
-      presses("click")(16, true);
-    },
-    name: (task, color) => {
-      box.expect("name");
-      box.show({ kind: "name", task, color, items: [] });
-    },
-    away: () => sidebar.away(),
-    ...(native ? { dockUp: dockUp(native, sidebarDisplay) } : {}),
-  });
-  const { history, holds } = startAttention(data);
-  const box = new PedalBox({
-    preloadDir: join(here, "../preload"),
-    display: sidebarDisplay,
-    answer: (a) => {
-      sidebar.push("box:answer", a);
-    },
-    preview: (spans) => {
-      const front = history?.tops([spans])[0];
-      return Promise.resolve({ windows: front?.windows ?? [], ms: front?.ms ?? 0 });
-    },
-    held: (on) => {
-      holds.set("box", on);
-    },
-    yieldKey: () => native?.yieldKey(),
-  });
-  registerTaskIpc(border, box);
-  registerAttentionIpc(history, holds);
-  sidebar.onLayout(border.relayout.bind(border));
-  const presses = (via?: string) =>
-    pedalPresses(
-      () => box.kind(),
-      ({ close, act }) => {
-        usedMain(PEDAL_USE[act], via ?? (act === "new" || act === "unnamed" ? "F13" : "F16"));
-        if (close) box.dismiss();
-        if (act === "new") box.expect("name");
-        if (act === "pick") box.expect("pick");
-        if (act !== "unnamed") sidebar.push("pedal", act);
-      },
-    );
-  const on = native?.watchPedals(presses());
-  console.log(
-    `[keys] pedals: ${on ? "F13 and F16, taken from every app" : "not available (no native module or no Accessibility)"}`,
-  );
-  return (via) => {
-    presses(via)(16, true);
-  };
-}
-
-function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle, pick: () => void): void {
-  bindSummon(sidebar, pick);
+function registerShortcuts(log: EventLog, sidebar: SidebarWindow, cycle: Cycle): void {
+  bindSummon(sidebar);
   bind("Alt+Tab", "cycle.step", () => {
     cycle.step(1);
   });
@@ -272,12 +176,7 @@ function start(): void {
   writing.restore(); // the writing windows that were open, back where they were
   registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  // (The pedals and their tasks, only with time tracking on: timetracking.ts.)
-  const pedal16 = timeTracking() ? watchPedals(sidebar, place.data) : () => undefined;
-  registerShortcuts(log, sidebar, cycle, () => {
-    pedal16("right ⌥");
-  });
-  watchAway(log);
+  registerShortcuts(log, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
   native?.watchBanners((banners) => {

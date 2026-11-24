@@ -52,7 +52,8 @@ export interface EventData {
   delete: { entry: Id };
   restore: { entry: Id };
   /** Focus tracking on/off, for every device: on, going to a thread records a focus; off, it
-   *  only changes what that device shows. */
+   *  only changes what that device shows. (Read by nothing since 2026-11-23: the sidebar records no
+   *  focus by itself now.) */
   track: { on: boolean };
 
   // ---- planning. A `day` is a local date ("2026-10-03"), stored as written, so a device in
@@ -164,7 +165,8 @@ export interface EventData {
   /** A task out of every view (off the stack, out of the picker); its facts stay in the log. */
   drop: { task: Id };
 
-  // ---- something waiting on you in a thread (waits.ts): a watched page that changed (Context says).
+  // ---- something waiting on you in a thread: a watched page that changed (Context says). (Read by
+  // nothing since 2026-11-23: the tasks' row that showed it went with the sidebar's time tracking.)
   // (Claude Code sessions said so too, "reply" and "answer", until the user dropped it, 2026-10-21:
   // those facts were taken out of the log.)
 

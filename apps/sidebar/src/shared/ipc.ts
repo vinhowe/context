@@ -2,7 +2,6 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
-import type { InFront, Span, TopWindow } from "./attention";
 import type { Draft, Ev, Id } from "./model";
 import type { Count } from "./usage";
 
@@ -54,69 +53,6 @@ export interface CaptureResult {
   cancelled?: boolean;
 }
 
-/** What a pedal press means (main/pedals.ts): F13 a new task ("new", its box opening), or with its
- *  box open, closing it ("unnamed"); F16 the box to pick ("pick"), or with it open, out of tasks
- *  ("untask"). */
-export type PedalAct = "new" | "unnamed" | "pick" | "untask";
-
-/** A task in the pedal box's list. */
-export interface BoxItem {
-  id: string;
-  title: string;
-  detail: string;
-  /** A CSS color. */
-  color: string;
-  /** When it was current: what its preview shows (its windows then). */
-  spans: Span[];
-  /** Called by a name (a thread's), not by a window or a time: ahead on a tie. */
-  named?: boolean;
-}
-
-/** A task's preview: how long it counted, and the windows most in front, longest first. */
-export interface BoxPreview {
-  /** How long the task counted (ms; the pedal box and away aside). */
-  ms: number;
-  windows: TopWindow[];
-}
-
-/** What the pedal box shows: a name to type for a task (and, for a task just begun, the earlier
- *  ones to go back to instead), or tasks to pick from. */
-export type BoxShow =
-  { kind: "name"; task: string; color: string; items: BoxItem[] } | { kind: "pick"; items: BoxItem[] };
-
-/** What came of it: the name typed, or the task picked. */
-export type BoxAnswer =
-  | { kind: "name"; task: string; text: string }
-  /** `instead`: picked from the box naming a task just begun, which goes. */
-  | { kind: "pick"; task: string; instead?: string }
-  /** A new task, named as typed in the picker. */
-  | { kind: "create"; text: string }
-  /** A task dropped from the list (⌘⌫): a mistake, gone from the lists. */
-  | { kind: "drop"; task: string };
-
-/** A task at the bottom of the screen. */
-export interface Bubble {
-  id: string;
-  /** A CSS color. */
-  color: string;
-  label: string;
-  /** It has a name (else it's called by its top window, or by when it was). */
-  named: boolean;
-  /** When it was current: what hovering it previews. */
-  spans: Span[];
-  /** Something waits on you in its thread (waits.ts): since when (ms), for what, and what it says
-   *  (its entry's title), if anything does. */
-  waiting?: { since: number; for: "news"; says?: string };
-}
-
-/** The tasks at the bottom of the screen: the last few, then those something waits on you in (the
- *  longest waiting first; a thread never yet a task is there as itself), then the current one. */
-export interface TaskStrip {
-  current: Bubble | null;
-  recent: Bubble[];
-  waiting: Bubble[];
-}
-
 interface ProblemReport {
   level: "error" | "warn";
   message: string;
@@ -127,8 +63,6 @@ interface ProblemReport {
 /** Renderer asks, main answers. */
 export interface Requests {
   "store:load": { args: []; result: Ev[] };
-  /** For each task (its stretches as the current one), the windows in front then, longest first. */
-  "attention:tops": { args: [tasks: Span[][]]; result: InFront[] };
   /** A web page's title (null: none, or it couldn't be fetched). */
   "link:title": { args: [url: string]; result: string | null };
   /** The icon of the site a link is on, as a data URL (null: none). */
@@ -153,11 +87,8 @@ export interface Requests {
 export interface Commands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
-  /** Open the pedal box (main/box.ts). */
-  "box:open": [show: BoxShow];
-  /** The current task, for the screen's border (null: none under way). */
-  "task:shown": [strip: TaskStrip | null];
-  /** You're in a private thread (or not any more): nothing of the screen is kept meanwhile. */
+  /** A private thread on the page (or not any more): the window is out of screenshots meanwhile
+   *  (main/ipc.ts registerCaptureIpc). (Named for the window history it once also held back.) */
   "attention:private": [on: boolean];
   /** An entry in a tab of the writing window (main/writing.ts), made or brought up. */
   "write:open": [entry: Id];
@@ -211,10 +142,6 @@ export interface Pushes {
   "write:close-tab": Id;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
-  /** What came of the pedal box. */
-  "box:answer": BoxAnswer;
-  /** A pedal (main/pedals.ts). */
-  pedal: PedalAct;
   /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */
   "win:warm": null;
   "win:cycle": CyclePhase;

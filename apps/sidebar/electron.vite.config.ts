@@ -18,8 +18,6 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, "src/preload/index.ts"),
-          box: resolve(__dirname, "src/preload/box.ts"),
-          border: resolve(__dirname, "src/preload/border.ts"),
         },
       },
     },

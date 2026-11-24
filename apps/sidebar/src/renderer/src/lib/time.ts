@@ -38,15 +38,6 @@ export function stamp(iso: string, now = new Date()): string {
   return day === "Today" ? clock(iso) : `${day} ${clock(iso)}`;
 }
 
-/** A length of time: 40s, 38m, 1h 20m, 3h. */
-export function duration(ms: number): string {
-  const m = Math.floor(ms / 60_000);
-  if (m < 1) return `${Math.max(0, Math.round(ms / 1000))}s`;
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
-}
-
 /** Compact "how long ago": now, 5m, 3h, 2d, 6w. */
 export function ago(iso: string, now = Date.now()): string {
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);

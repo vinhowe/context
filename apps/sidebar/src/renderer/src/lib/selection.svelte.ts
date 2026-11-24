@@ -5,7 +5,6 @@
 import { withHeadings } from "./headings";
 import { GLANCE } from "./glance";
 import { folds, foldedTop } from "./sections.svelte";
-import { taskMarks, withTasks } from "./tasklog";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
 import { store } from "./store.svelte";
@@ -28,7 +27,6 @@ import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
 import { setOf } from "./readonly";
 import { childrenFirst, linksOf } from "./backlinks";
-import { timeTracking } from "$shared/timetracking";
 
 class Outline {
   constructor(readonly view: View) {}
@@ -66,11 +64,9 @@ class Outline {
     // In a thread, its children, then Linked from (backlinks.ts).
     if (this.view.current) return childrenFirst(built, headed);
     if (!this.view.over && !this.view.atGlance) return built;
-    // In the day's log, the day's tasks among its rows (unless it's folded); then, at glance and in
-    // the log and the threads and pins views, each section's heading as a line (headings.ts).
-    const off = this.view.over !== "log" || folds.has("log") || !timeTracking();
-    const marks = off ? [] : taskMarks(store.model, this.view.date);
-    return headed(withTasks(built, marks, this.expanded));
+    // At glance and in the log and the threads and pins views, each section's heading as a line
+    // (headings.ts).
+    return headed(built);
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */
@@ -96,7 +92,7 @@ class Outline {
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** A filter's rows show the days and sittings they're from. A thread is an outline
    *  (docs/outliner.md): no days, sittings or time spent among its rows; the day's log says when. */
-  layout = $derived(buildLayout([], this.found ? this.rows : []));
+  layout = $derived(buildLayout(this.found ? this.rows : []));
   /** A log of its own (a thread's, or a filter's), not a view's sections. */
   logged = $derived.by(() => !!this.view.current || !!this.found);
   /** Over a thread (the threads view, the log): what's waiting for later days at the end of each
@@ -122,9 +118,8 @@ class Outline {
     if (!this.rows.length) return -1;
     const i = this.selectedKey ? this.rows.findIndex((r) => r.key === this.selectedKey) : -1;
     if (i >= 0) return i;
-    // None yet: the last line, short of Today's task lines (selecting one replays it).
-    const last = this.rows.findLastIndex((r) => !("task" in r) && !("tasks" in r));
-    return last >= 0 ? last : this.rows.length - 1;
+    // None yet: the last line.
+    return this.rows.length - 1;
   });
   /** The selected line: a row, or By area's quiet line. */
   selLine = $derived(this.rows[this.selIndex]);

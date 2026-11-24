@@ -2,9 +2,8 @@
 // panel, where there's no main: the log from the hub (all of it at first, it's small, then what's
 // new every few seconds) and what you write back to it; links in a tab, their icons and titles from
 // the hub's previews (preview.ts), pictures pasted kept there (assets.ts); what's the Mac's alone (the
-// pedals, the screen, the window) quietly nothing. What you write is entries, stances, filings and
-// pins: a visit or a task said from a pane isn't (the desktop sidebar follows visits, and would be
-// pulled to the pane's thread; time on X is counted by looks anyway).
+// screen, the window) quietly nothing. What you write is entries, stances, filings and pins: a
+// visit or a task said from a pane isn't (time on X is counted by looks anyway).
 import type { SidebarApi } from "../../../../apps/sidebar/src/preload/index";
 import type { Draft, Ev, EventType } from "$shared/events";
 import { newId } from "$shared/ids";
@@ -103,7 +102,6 @@ export const panelApi: SidebarApi = {
   syncStatus: () => Promise.resolve(sync),
   onSync: on("sync:changed"),
   useServer: () => Promise.resolve("there" as const), // (the panel's hub is the real one, always)
-  topWindows: (tasks) => Promise.resolve(tasks.map(() => ({ windows: [], ms: 0 }))),
   linkTitle: async (url) => (await previewOf(url)).title ?? null,
   linkIcon: async (url) => (await previewOf(url)).icon ?? null,
   capture: () => Promise.resolve({ cancelled: true }),
@@ -119,10 +117,6 @@ export const panelApi: SidebarApi = {
   writingTab: nothing,
   writingTabClosed: nothing,
   onWarm: on("win:warm"),
-  onPedal: on("pedal"),
-  onBoxAnswer: on("box:answer"),
-  openBox: nothing,
-  showTask: nothing,
   openWriting: nothing,
   popOut: nothing, // (a pane in the browser panel has no windows of its own)
   inPrivate: nothing,

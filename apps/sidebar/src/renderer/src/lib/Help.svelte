@@ -32,8 +32,6 @@
         [["-"], "back (again: further back)"],
         [["_"], "up to the thread you came from (or another it's in)"],
         [["F"], "put this thread in another (↵ toggles)"],
-        [["T"], "focus tracking on / off (off for now)"],
-        [["t"], "record: I'm in this thread now (off for now)"],
         [[":e name"], "go to or create"],
         [[":rename"], "rename"],
         [[":names"], "which threads' first lines are names"],

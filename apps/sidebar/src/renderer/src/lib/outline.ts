@@ -1,4 +1,4 @@
-// The log as an outline, worked out from the model: rows, focus marks and where headings go.
+// The log as an outline, worked out from the model: rows and where headings go.
 // Rows are the view's entries, with any opened folds' contents inlined beneath them. A row's
 // key is its path of ids, so the same thread can be open in two places independently (and a
 // row at Today keeps its key when it moves from one section to another). At Today, By area is
@@ -8,7 +8,7 @@
 import { isRow, type Line } from "./lines";
 
 export { isRow, type Line } from "./lines";
-import { isThread, type Entry, type Id, type Model, type Visit } from "$shared/model";
+import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
@@ -62,19 +62,7 @@ export interface Row {
  *  all). A thread's shows all it holds, in its order, as an outliner's does. */
 const FOLD_SHOWN = 10;
 
-/** Time spent in the thread, shown among its entries (`day`: it starts a new day; `time`: it
- *  starts a sitting, so it says when). */
-export interface Mark {
-  key: string;
-  span: Visit;
-  day?: string;
-  time: boolean;
-}
-
 export interface Layout {
-  /** Marks shown before a top-level row, by row index. */
-  before: Map<number, Mark[]>;
-  after: Mark[];
   /** Top-level rows that start a new day. */
   rowDay: Set<number>;
   /** Top-level entries that start a sitting: their time is shown above them (in the day heading,
@@ -82,11 +70,10 @@ export interface Layout {
   rowTime: Set<number>;
 }
 
-/** A gap this long starts a new sitting (the away rule's 30 minutes). Times show only where a
- *  sitting or a day starts; within one, the order says enough, and the selected row says when. */
+/** A gap this long starts a new sitting (30 minutes). Times show only where a sitting or a day
+ *  starts; within one, the order says enough, and the selected row says when. */
 const SITTING_GAP = 30 * 60_000;
-/** Whether `at` comes a sitting's gap after `last` (ms; -Infinity: nothing yet, Infinity: a visit
- *  still going). */
+/** Whether `at` comes a sitting's gap after `last` (ms; -Infinity: nothing yet). */
 const gapBefore = (last: number, at: string): boolean => Date.parse(at) - last >= SITTING_GAP;
 
 /** By area's rows are keyed under this (an entry can show above as well), and the quiet line is
@@ -280,36 +267,16 @@ export function nearestShown(all: Line[], shown: Line[], key: string): string | 
   return (all.slice(i + 1).find(isShown) ?? all.slice(0, i).findLast(isShown))?.key ?? null;
 }
 
-/** Time spent in the thread shows in its log, placed among the entries by when it started, so
- *  focus isn't state you can't see. These marks aren't rows: j/k pass over them. */
-export function buildLayout(spans: Visit[], rows: readonly Line[]): Layout {
-  const before = new Map<number, Mark[]>();
-  const after: Mark[] = [];
+/** Where a log's days and sittings start, among its top-level rows (a filter's: the days and
+ *  sittings they're from). */
+export function buildLayout(rows: readonly Line[]): Layout {
   const rowDay = new Set<number>();
   const rowTime = new Set<number>();
-  let k = 0;
   let lastDay = "";
-  // When the last thing shown happened (a visit: when it ended).
+  // When the last thing shown happened.
   let last = -Infinity;
-  const take = (until: string | null, into: Mark[]): void => {
-    for (let s = spans[k]; s && (until === null || s.start <= until); s = spans[++k]) {
-      const d = dayKey(s.start);
-      const day = d !== lastDay;
-      into.push({
-        key: `focus:${s.start}`,
-        span: s,
-        day: day ? s.start : undefined,
-        time: day || gapBefore(last, s.start),
-      });
-      lastDay = d;
-      last = Math.max(last, s.end ? Date.parse(s.end) : Infinity);
-    }
-  };
   rows.forEach((r, i) => {
     if (r.depth > 0 || !isRow(r)) return;
-    const marks: Mark[] = [];
-    take(r.entry.createdAt, marks);
-    if (marks.length) before.set(i, marks);
     const d = dayKey(r.entry.createdAt);
     const day = d !== lastDay;
     if (day) rowDay.add(i);
@@ -320,8 +287,7 @@ export function buildLayout(spans: Visit[], rows: readonly Line[]): Layout {
     if (day || at - last >= SITTING_GAP) rowTime.add(i);
     last = Math.max(last, at);
   });
-  take(null, after);
-  return { before, after, rowDay, rowTime };
+  return { rowDay, rowTime };
 }
 
 /** The nearest top-level row above row i. */

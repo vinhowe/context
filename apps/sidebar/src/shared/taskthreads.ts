@@ -1,14 +1,11 @@
-// A named task is a thread: its name is the thread's, and its time is time in that thread. Naming
-// a task finds the live thread called that (case and spacing aside; of several, the most recently
-// active: names.ts) or makes one; picking a thread in the
-// picker that's never been a task starts one in it. A task named before this, whose name is an
-// entry of its own and not a thread, becomes one when you go back to it: the thread called the
-// same, if there is one, else its name made a thread. Nothing earlier is rewritten; it's said as
-// you go. An unnamed task is only time, until something's written in it.
-import { newId } from "./ids";
+// A named task is a thread: its name is the thread's. The sidebar starts no tasks now (its time
+// tracking went, 2026-11-23); what's left is the gateway's switch when Claude is messaged in a
+// thread (gateway/go.ts), and where a thread likely belongs, for F (parents.ts). A task named
+// before names were threads, whose name is an entry of its own and not a thread, becomes one when
+// it's gone back to: the thread called the same, if there is one, else its name made a thread.
+// Nothing earlier is rewritten; it's said as it happens.
 import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "./model";
 import { named } from "./names";
-import { namedEntry } from "./titles";
 import { freshColor, type Task } from "./tasks";
 
 /** The live thread called `name` (of several, the most recently active: nothing's offered here). */
@@ -19,19 +16,6 @@ const threadNamed = (m: Model, name: string, besides?: Id): Entry | undefined =>
 export function threadOf(m: Model, t: Task): Entry | undefined {
   const e = t.name ? m.get(t.name) : undefined;
   return e && !e.deleted && isThread(e) ? e : undefined;
-}
-
-/** The facts that name `task` `name`, and its thread: the one called that, or a new one. */
-export function naming(m: Model, task: Id, name: string): { thread: Id; drafts: Draft[] } {
-  const there = threadNamed(m, name);
-  if (there) return { thread: there.id, drafts: [{ type: "name", data: { task, entry: there.id } }] };
-  const entry = newId();
-  const drafts: Draft[] = [
-    ...namedEntry(entry, name),
-    { type: "open", data: { entry } },
-    { type: "name", data: { task, entry } },
-  ];
-  return { thread: entry, drafts };
 }
 
 /** Going back to a task named before names were threads: the facts that make its name one. */
@@ -54,12 +38,12 @@ export function likelyParents(m: Model, thread: Id): Id[] {
 }
 
 /** The latest task in a thread (the most recently current). */
-export const latestIn = (m: Model, thread: Id): Task | undefined =>
+const latestIn = (m: Model, thread: Id): Task | undefined =>
   m.tasks.recent().find((t) => threadOf(m, t)?.id === thread);
 
-/** Chance from the moment of a press, well mixed: as good as random to the eye, and the same again
- *  under the behavior record's clock (a new task's color). */
-export const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
+/** Chance from the moment of a message, well mixed: as good as random to the eye (a new task's
+ *  color). */
+const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
 
 /** A switch to `thread` (a message to Claude, the gateway's): the facts that make it the task,
  *  its latest back, else one begun in it and named by it, in one; none if it's the task's own

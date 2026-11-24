@@ -3,21 +3,16 @@
   // then its name, small, if it has one (a day's, week's or month's is its period's, not to be
   // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
-  // (docs/day-threads.md), or the pins, threads or log view. Then focus tracking and the thread
-  // you're still in while looking elsewhere (off for now: timetracking.ts). Names wrap.
-  import { titleOf } from "$shared/model";
-  import { timeTracking } from "$shared/timetracking";
+  // (docs/day-threads.md), or the pins, threads or log view. Names wrap.
   import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
   import { hasKeys, panes, thisPane } from "./panes.svelte";
   import { tally } from "./tally";
-  import { switchTo, toggleTracking } from "./view.svelte";
+  import { switchTo } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
-  import Timer from "@lucide/svelte/icons/timer";
-  import TimerOff from "@lucide/svelte/icons/timer-off";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import EyeOff from "@lucide/svelte/icons/eye-off";
@@ -26,8 +21,7 @@
 
   const pane = thisPane();
   const { view } = pane;
-  /** Several panes: what's the same in each (focus tracking) isn't said in each,
-   *  and a pane without the keyboard has its name dimmed. */
+  /** Several panes: a pane without the keyboard has its name dimmed. */
   const many = $derived(panes.list.length > 1);
   const here = $derived(hasKeys(pane));
 
@@ -76,7 +70,7 @@
       {#if view.secret}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
-          title="Out of sight from everywhere else, and no window history kept while you're here (:private to change)"
+          title="Out of sight from everywhere else, and out of screenshots while you're here (:private to change)"
           ><EyeOff class="size-3" />private</span
         >
       {/if}
@@ -116,33 +110,8 @@
         {bufferName(view.span, view.date)}
       </h1>
     {/if}
-    {#if !many && timeTracking()}<button
-        class="mt-px shrink-0 rounded-sm p-0.5 {view.tracking
-          ? 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
-          : 'text-muted-foreground hover:bg-muted'}"
-        title={view.tracking
-          ? "Focus tracking on (T to turn off)"
-          : "Focus tracking off (T to turn on, t to record by hand)"}
-        use:tally={"focus.tracking"}
-        onclick={() => void toggleTracking()}
-        >{#if view.tracking}<Timer class="size-3.5" />{:else}<TimerOff class="size-3.5" />{/if}</button
-      >{/if}
   </div>
   {#if view.over}<SectionChips />{/if}
-  {#if timeTracking() && !many && !view.tracking && view.focused && view.focused.id !== view.current?.id}
-    {@const focused = view.focused}
-    <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[0.625rem] text-muted-foreground">
-      <span class="shrink-0 text-muted-foreground/70">still in</span>
-      <button
-        class="min-w-0 truncate rounded-sm bg-muted/60 px-1 font-body hover:bg-muted hover:text-foreground"
-        use:tally={"click.still-in"}
-        onclick={() => switchTo(focused.id)}>{titleOf(focused)}</button
-      >
-      <span class="flex shrink-0 items-center gap-1 text-muted-foreground/70"
-        ><Keys keys="t" class="h-3.5" />here instead</span
-      >
-    </div>
-  {/if}
 </header>
 
 <PinnedStrip />

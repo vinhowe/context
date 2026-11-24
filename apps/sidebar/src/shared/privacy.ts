@@ -2,8 +2,8 @@
 // everything filed in it, and the threads inside it (and theirs) leave Today (the day and its
 // log), the threads view, filters, the ⌥Tab stack, other threads and the finder, which shows it
 // only to its whole name typed. In it (or a thread inside it), everything shows as usual, and
-// while you're there nothing of the screen is kept: no window history
-// (main/attention.ts). Saying so is a change, not navigation: undo puts it back.
+// while you're there the window is out of screenshots (main/ipc.ts registerCaptureIpc). Saying so
+// is a change, not navigation: undo puts it back.
 import type { Envelope, Id } from "./events";
 import type { Model } from "./model";
 

@@ -25,7 +25,7 @@ function file(): string {
     out.push(json({ m: at(n), d: "photon", f: "move.line", via: "j", in: "thread", n: 30 }));
   out.push(json({ m: at(3), d: "photon", f: "file.move", via: "m", in: "thread", row: "entry", n: 1 }));
   out.push(json({ m: at(3), d: "photon", f: "row.remove", via: "dd", in: "today", row: "yesterday", n: 1 }));
-  out.push(json({ m: at(4), d: "photon", f: "focus.tracking", via: "click", in: "thread", n: 2 }));
+  out.push(json({ m: at(4), d: "photon", f: "click.parent", via: "click", in: "thread", n: 2 }));
   out.push(json({ m: at(5), d: "photon", f: "undo", via: "u", in: "thread", n: 9, by: "cdp" }));
   out.push(json({ m: at(6), d: "photon", f: "old.thing", n: 4 }));
   // Lines carrying text, as if something had tried: the text is never read.
@@ -70,7 +70,7 @@ describe("the reckoning", () => {
     expect(use("thread.open")).toMatchObject({ uses: 0, since: day(1), days: 20 });
     expect(use("pins.view")).toMatchObject({ uses: 0, since: day(17), days: 4 });
     expect(use("move.line")).toMatchObject({ uses: 600, last: day(20) });
-    expect(use("focus.tracking")).toMatchObject({ uses: 2, mouse: 2 });
+    expect(use("click.parent")).toMatchObject({ uses: 2, mouse: 2 });
   });
 
   it("knows when there was a chance", () => {

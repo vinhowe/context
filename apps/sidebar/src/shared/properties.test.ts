@@ -162,7 +162,6 @@ function picture(m: Model) {
     })),
     mru: m.mru,
     current: m.current?.id,
-    tracking: m.tracking,
     visits: m.visits,
     days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
     waiting: [...m.plans.waiting].sort(),

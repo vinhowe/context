@@ -99,7 +99,7 @@ async function putIn(arg: string): Promise<void> {
 async function deleteThread(thread: Entry): Promise<void> {
   const t = titleOf(thread);
   // Out of it first, to Today: a visit to a thread that's gone ends with it.
-  if (view.current?.id === thread.id) await leave();
+  if (view.current?.id === thread.id) leave();
   await act.deleteEntry(thread.id, `delete thread “${t}”`);
   flash(`Deleted thread “${t}”, u to undo`);
 }
@@ -115,7 +115,7 @@ async function togglePrivate(thread: Entry): Promise<void> {
   await act.setPrivate(thread.id, on);
   flash(
     on
-      ? "Private: out of sight from everywhere else, and no window history kept while you're in it ([[u]] to undo)"
+      ? "Private: out of sight from everywhere else, and out of screenshots while you're in it ([[u]] to undo)"
       : "Not private any more",
   );
 }

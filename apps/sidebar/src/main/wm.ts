@@ -1,6 +1,5 @@
 // Strip geometry + the native window manager (native/wm.m). Without the addon (non-mac, or not
 // built yet) everything degrades to "the sidebar is just a window".
-import { timeTracking } from "$shared/timetracking";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { screen, type Display, type Rectangle } from "electron";
@@ -32,19 +31,12 @@ export interface NativeWM {
   drainLog(): string[];
   /** Keep macOS from App Napping the app (idle system sleep still allowed). */
   noNap(): void;
-  /** Report right ⌘ going down (0) and up (1) on its own, and anything else (2), with when it
-   *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
-   *  (native/taps.m). */
-  /** The frontmost app and its focused window's title (native/front.m). */
-  frontWindow(): Promise<{ app: string; title: string } | null>;
-  /** Where the Dock's icons are now (global points; native/dock.m). */
-  dockFrame(): Promise<{ x: number; y: number; w: number; h: number } | null>;
-  /** Take F13 and F16 from every app and report them going down and up (native/pedals.m); whether
-   *  it could. */
-  watchPedals(cb: (key: number, down: boolean) => void): boolean;
   /** Report where notification banners are, each time they change (native/banners.m); whether it
    *  can (Accessibility trust, Notification Center running). */
   watchBanners(cb: (banners: Rectangle[]) => void): boolean;
+  /** Report right ⌘ going down (0) and up (1) on its own, and anything else (2), with when it
+   *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
+   *  (native/taps.m). */
   watchTaps(cb: (kind: number, at: number, now: number) => void): boolean;
 }
 
@@ -72,12 +64,8 @@ export interface Layout {
   usable: Rectangle;
 }
 
-/** Room kept clear along the bottom for the tasks' bubbles (borderpage.ts lays them out in it);
- *  none while time tracking is off (timetracking.ts). */
-const BUBBLE_ROOM = timeTracking() ? 40 : 0;
-
 /** The strip hugs one edge of the display's work area (menu bar and Dock excluded); other windows
- *  get the rest, less the bubbles' room along the bottom. */
+ *  get the rest. */
 export function computeLayout(display: Display, side: Side, width: number): Layout {
   const wa = display.workArea;
   const w = Math.max(240, Math.min(Math.round(width), Math.floor(wa.width / 2)));
@@ -87,8 +75,8 @@ export function computeLayout(display: Display, side: Side, width: number): Layo
       : { x: wa.x, y: wa.y, width: w, height: wa.height };
   const usable =
     side === "right"
-      ? { x: wa.x, y: wa.y, width: wa.width - w, height: wa.height - BUBBLE_ROOM }
-      : { x: wa.x + w, y: wa.y, width: wa.width - w, height: wa.height - BUBBLE_ROOM };
+      ? { x: wa.x, y: wa.y, width: wa.width - w, height: wa.height }
+      : { x: wa.x + w, y: wa.y, width: wa.width - w, height: wa.height };
   return { display, strip, usable };
 }
 

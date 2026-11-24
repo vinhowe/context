@@ -1,17 +1,22 @@
 // Tasks: the only tracking (docs/working-on-the-plan.md, W11 to W14). A task is a stretch of your
 // attention in a thread, named or not. Starting one, or going back to one, makes it the only
-// current task (a pedal, the box, a focus, a row's Start); alongside, it joins those current
+// current task (a message to Claude, the phone; once the sidebar's pedals); alongside, it joins those current
 // instead; leaving one takes it out of those current; going back to none leaves tasks altogether.
 // Each says when (`at`, after the fact too): how a task is from that moment on, the later said over
 // the earlier, so "I stopped at 4" corrects, and undo is the same word at the same moment. A task is
 // the fact that started it (its id); its color, chosen then from a small palette apart from the
 // last few tasks', marks it on screen. A name is an entry linked to it (`name`): a named task is a
 // thread, and a row of the day's plan runs while a task named by it is current (dayrows.ts).
-import type { Span } from "./attention";
 import type { Draft, Envelope, Id } from "./events";
 import type { Model } from "./model";
 
-/** How many colors tasks are given (the palette itself is the screen's: taskcolors.ts). */
+/** A stretch of time (ms). */
+interface Span {
+  from: number;
+  to: number;
+}
+
+/** How many colors tasks are given. */
 export const TASK_COLORS = 12;
 /** A new task's color differs from this many tasks' before it. */
 const APART = 6;
@@ -24,7 +29,7 @@ export interface Task {
   from: Id | null;
   /** The entry that names it. */
   name?: Id;
-  /** When it's been current (ms), not counting now: how it's told by its windows. */
+  /** When it's been current (ms), not counting now. */
   spans: Span[];
 }
 
@@ -99,17 +104,6 @@ export class Tasks {
   /** Every current task, where you are first, then those alongside. */
   get currents(): Task[] {
     return [...this.on.keys()].flatMap((id) => this.byId.get(id) ?? []);
-  }
-
-  /** Since when the current task has been current (ms). */
-  get currentSince(): number | undefined {
-    const t = this.current;
-    return t ? this.on.get(t.id) : undefined;
-  }
-
-  /** Since when a task has been current (ms), if it is. */
-  since(id: Id): number | undefined {
-    return this.on.get(id);
   }
 
   /** When it was current (ms): closed spans, and since when it still is. */
@@ -192,15 +186,6 @@ export class Tasks {
         data: { task, at, alongside: true },
       })),
     ];
-  }
-
-  /** W12: what finishing a row leaves (ticked done, off the plan, put off), from `at` (ISO): what
-   *  was started for it, its tasks. A visit to its thread goes on (seen, not started: counted.ts),
-   *  and that time is the thread's, not the finished row's (done, a row ran until then). */
-  finished(entry: Id, at: string): Extract<Draft, { type: "leave" }>[] {
-    return this.namedBy(entry)
-      .filter((t) => this.on.has(t.id))
-      .map((t) => ({ type: "leave", data: { task: t.id, at } }));
   }
 }
 

@@ -6,10 +6,6 @@ import type { Commands, Requests, Server } from "$shared/ipc";
 import { MAX_ASSET, storeAsset } from "./assets.js";
 import { captureInto } from "./capture.js";
 import { report } from "./diag.js";
-import type { TaskBorder } from "./border.js";
-import type { PedalBox } from "./box.js";
-import type { WindowHistory } from "./attention.js";
-import type { Holds } from "./holds.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
@@ -47,25 +43,6 @@ function obey<K extends keyof Commands>(
   });
 }
 
-/** The current task, shown around the screen (border.ts). */
-export function registerTaskIpc(border: TaskBorder, box: PedalBox): void {
-  obey("task:shown", (strip) => {
-    border.show(strip);
-  });
-  obey("box:open", (show) => {
-    box.show(show);
-  });
-}
-
-/** What was in front during tasks (attention.ts). */
-export function registerAttentionIpc(history: WindowHistory | null, holds: Holds): void {
-  answer("attention:tops", (tasks) => history?.tops(tasks) ?? tasks.map(() => ({ windows: [], ms: 0 })));
-  // A private thread on a page: nothing of the screen kept meanwhile (and see registerCaptureIpc).
-  obey("attention:private", (on: unknown) => {
-    holds.set("private", on === true);
-  });
-}
-
 /** Links' titles and icons (links.ts). */
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
@@ -84,7 +61,7 @@ export function registerServerIpc(on: Server | null): void {
 
 /** A window with a private thread on its page is out of any screenshot or screen share; otherwise
  *  it can be captured, so the user can send screenshots (2026-11-23). Each window as its own page
- *  says. Always on: not only with the pedals (registerAttentionIpc). */
+ *  says. */
 function registerCaptureIpc(): void {
   ipcMain.on("attention:private", (e, on: unknown) => {
     BrowserWindow.fromWebContents(e.sender)?.setContentProtection(on === true);

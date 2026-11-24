@@ -25,12 +25,7 @@ interface TestHooks {
   storeApi?: Pick<SidebarApi, "load" | "append" | "onEvents" | "syncStatus" | "onSync" | "capture" | "onCaptured">;
   taskApi?: Pick<
     SidebarApi,
-    | "topWindows"
-    | "onPedal"
-    | "onBoxAnswer"
-    | "openBox"
     | "inPrivate"
-    | "showTask"
     | "onWritingOpen"
     | "onWritingTabs"
     | "onWritingCloseTab"
@@ -155,22 +150,12 @@ function installStoreApi(): void {
   };
 }
 
-/** The pedals, the tasks around the screen, and what's kept of the screen. */
+/** Whether the screen may be captured, and the writing window. */
 function installTaskApi(): void {
   const test = window.__test;
   test.taskApi = {
-    // The window history: nothing recorded.
-    topWindows: (tasks) => Promise.resolve(tasks.map(() => ({ windows: [], ms: 0 }))),
-    onPedal: test.on("pedal"),
-    onBoxAnswer: test.on("box:answer"),
-    openBox: (show) => {
-      test.record("openBox", show);
-    },
     inPrivate: (on) => {
       test.record("inPrivate", on);
-    },
-    showTask: (task) => {
-      test.record("showTask", task);
     },
     // The writing window (main/writing.ts): not really open here.
     onWritingOpen: test.on("write:open"),

@@ -7,7 +7,6 @@ import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
 import { isDaySection, isRow } from "./outline";
-import { nameLater } from "./pedals";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry } from "./selection.svelte";
 import { toggleFold } from "./folding";
@@ -19,10 +18,7 @@ import { switchTo, view } from "./view.svelte";
  *  With nothing to edit, write a new entry instead. */
 export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end"): void {
   const r = outline.selRow;
-  const line = outline.selLine;
-  // On a task's line: name it (pedals.ts).
-  if (line && "task" in line) nameLater(line.task.task);
-  else if (!r) focusComposer();
+  if (!r) focusComposer();
   else if (ui.writing.includes(r.entry.id)) {
     // Being written in its own window: one place edits it at a time.
     window.sidebar.openWriting(r.entry.id);
@@ -35,7 +31,7 @@ export function enterSelected(): void {
   const r = outline.selRow;
   const line = outline.selLine;
   if (line && "heading" in line && isDaySection(line.heading)) {
-    void enterSection(line.heading); // glance's heading: into its thread
+    enterSection(line.heading); // glance's heading: into its thread
     return;
   }
   if (line && !r) {

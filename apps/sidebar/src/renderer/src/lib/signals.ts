@@ -2,14 +2,11 @@
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
 import { fileCommits } from "./filecommits";
 import { openedAt, poppedOut } from "./popout";
-import { timeTracking } from "$shared/timetracking";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit, leftOver } from "./drafts";
 import { unfileBreaks } from "./breaks";
-import { watchTask } from "./taskfollow.svelte";
-import { keyboard } from "./seen";
 import type { CyclePhase, SummonTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { recordCapture } from "./changes";
@@ -22,7 +19,6 @@ import { startUsage } from "./tally";
 import { flushUsage, used } from "./usage";
 import { leave, switchTo, view } from "./view.svelte";
 import { warmUp } from "./warm";
-import { onBoxAnswer, onPedal } from "./pedals";
 import { watchDrops } from "./drop";
 
 /** The entry box, in insert mode, wherever you are (at Today, an entry in no thread): quick
@@ -41,7 +37,7 @@ function summonOutline(): void {
 
 /** A challenge's notification, clicked: Today, at its row, its answer line open. */
 async function answerAt(entry: Id): Promise<void> {
-  if (view.current) await leave();
+  if (view.current) leave();
   await tick();
   selectEntry(entry);
   ui.answering = entry;
@@ -109,7 +105,6 @@ function watchFocus(): void {
   const setFocus = (f: boolean) => {
     ui.windowFocused = f;
     window.sidebar.reportFocus(f);
-    void keyboard(f); // (a visit is seen only while the sidebar has the keyboard: seen.ts)
   };
   window.addEventListener("focus", () => setFocus(true));
   window.addEventListener("blur", () => setFocus(false));
@@ -141,13 +136,10 @@ function onLoadedApart(): void {
 
 function onLoaded(): void {
   if (poppedOut) return onLoadedApart();
-  // (Time tracking is off for now, timetracking.ts: focus tracking too, if it was on.)
-  if (!timeTracking() && store.model.tracking) void act.setTracking(false);
   keepLeftOver();
   fileCommits();
   void unfileBreaks();
-  watchTask();
-  if (!view.tracking) view.id = store.model.current?.id ?? null; // start where you last were
+  view.id = store.model.current?.id ?? null; // start in the thread you're in (the log's latest focus)
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();
 }
@@ -158,9 +150,6 @@ export function connect(): () => void {
   window.sidebar.onSummon((t) => void onSummon(t));
   window.sidebar.onWarm(warmUp);
   window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
-  // (Main sends no pedals while time tracking is off, timetracking.ts.)
-  window.sidebar.onPedal(onPedal);
-  window.sidebar.onBoxAnswer((a) => void onBoxAnswer(a));
   window.sidebar.onInset((px) => (ui.inset = px));
   watchDrops();
   window.sidebar.onCycle(onCycle);

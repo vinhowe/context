@@ -17,7 +17,6 @@ const on =
 
 const api = {
   load: () => invoke("store:load"),
-  topWindows: (tasks: Requests["attention:tops"]["args"][0]) => invoke("attention:tops", tasks),
   linkTitle: (url: string) => invoke("link:title", url),
   linkIcon: (url: string) => invoke("link:icon", url),
   append: (drafts: Requests["store:append"]["args"][0]) => invoke("store:append", drafts),
@@ -40,10 +39,6 @@ const api = {
   writingTab: (to: Commands["write:tab"][0]) => tell("write:tab", to),
   writingTabClosed: (entry: Commands["write:tab-closed"][0]) => tell("write:tab-closed", entry),
   onWarm: on("win:warm"),
-  onPedal: on("pedal"),
-  onBoxAnswer: on("box:answer"),
-  openBox: (show: Commands["box:open"][0]) => tell("box:open", show),
-  showTask: (task: Commands["task:shown"][0]) => tell("task:shown", task),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
   popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
   inPrivate: (on: boolean) => tell("attention:private", on),

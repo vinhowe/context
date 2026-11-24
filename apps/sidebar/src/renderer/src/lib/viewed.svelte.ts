@@ -1,8 +1,7 @@
 // The threads looked at on this device, most recent first: what ⌥Tab walks (and - and the stack in
-// the header). Going into a thread is recorded in the log only as a visit while the sidebar has the
-// keyboard (seen.ts), and not at all with focus tracking off, so the log's focus stack isn't what
+// the header). Going into a thread isn't recorded in the log, so the log's focus stack isn't what
 // you've looked at; this is. Kept across restarts, on this device only; the log's stack follows it
-// (threads looked at elsewhere).
+// (threads focused elsewhere).
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
 
 const KEY = "sidebar.viewed";

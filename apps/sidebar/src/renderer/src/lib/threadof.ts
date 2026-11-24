@@ -9,7 +9,7 @@ import { isRow, type Row } from "./outline";
 import { firstWords } from "./threadname";
 import { outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
-import { goInto } from "./view.svelte";
+import { switchTo } from "./view.svelte";
 
 /** V: a run of rows starts at the selected one. */
 export function startRange(): void {
@@ -50,6 +50,6 @@ export async function splitOff(): Promise<void> {
     rows.map((r) => r.entry.id),
     parent,
   );
-  await goInto(id);
+  switchTo(id);
   flash(`New thread “${name}”, ${String(rows.length)} ${rows.length === 1 ? "entry" : "entries"} in it`);
 }

@@ -10,7 +10,7 @@ import { store } from "./store.svelte";
 import { view } from "./view.svelte";
 
 export async function editNotes(): Promise<void> {
-  if (view.atGlance) await enterSection(sectionHere());
+  if (view.atGlance) enterSection(sectionHere());
   if (!view.current && !view.id && !view.over) {
     const { drafts } = bufferFor(store.model, view.span, view.date);
     await perform("notes", drafts);

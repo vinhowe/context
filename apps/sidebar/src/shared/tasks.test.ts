@@ -139,7 +139,7 @@ describe("one way of tracking (W11 to W14)", () => {
     expect(timeIn(m.tasks.get(a ?? "")!)).toBe(30 * 60_000); // 9:00 to 9:30, and nothing since
   });
 
-  it("a row finished leaves what was started for it, alongside or not (W12)", () => {
+  it("a task left goes out of those current, alongside or not (W12)", () => {
     const m = new Model();
     apply(
       m,
@@ -148,10 +148,7 @@ describe("one way of tracking (W11 to W14)", () => {
     );
     const [blog] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10), name: "Blog" } });
     const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11), name: "Mail", alongside: true } });
-    expect(m.tasks.finished("Blog", T(12))).toEqual([{ type: "leave", data: { task: blog, at: T(12) } }]);
-    const left = m.tasks.finished("Mail", T(12));
-    expect(left).toEqual([{ type: "leave", data: { task: mail, at: T(12) } }]);
-    apply(m, ...left);
+    apply(m, { type: "leave", data: { task: mail ?? "", at: T(12) } });
     expect(ids(m.tasks.currents)).toEqual([blog]);
     expect(ranOf(m, DAY, "Mail")).toEqual([{ from: 660, to: 720, share: 2 }]);
   });

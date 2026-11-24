@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
-import { isThread, Model, type Draft } from "./model";
-import { asThread, likelyParents, naming, threadOf } from "./taskthreads";
+import { Model, type Draft } from "./model";
+import { asThread, likelyParents, threadOf } from "./taskthreads";
 
 let clock = Date.parse("2026-10-12T15:00:00.000Z");
 /** Applied in order; the id of the last fact. */
@@ -20,28 +20,6 @@ const thread = (m: Model, entry: string, text: string): void => {
 };
 
 describe("a named task is a thread", () => {
-  it("naming one makes the thread, or finds the one called that, case aside", () => {
-    const m = new Model();
-    thread(m, "blog", "Blog post");
-    const a = task(m);
-    apply(m, ...naming(m, a, "blog POST").drafts);
-    expect(threadOf(m, m.tasks.get(a) ?? fail())?.id).toBe("blog");
-    const b = task(m);
-    apply(m, ...naming(m, b, "printer").drafts);
-    const made = threadOf(m, m.tasks.get(b) ?? fail());
-    expect(made?.text).toBe("printer");
-    expect(made && isThread(made)).toBe(true);
-  });
-
-  it("a finished thread isn't found by its name: a new one is made", () => {
-    const m = new Model();
-    thread(m, "old", "printer");
-    apply(m, { type: "resolve", data: { entry: "old", outcome: "done" } });
-    const a = task(m);
-    apply(m, ...naming(m, a, "printer").drafts);
-    expect(threadOf(m, m.tasks.get(a) ?? fail())?.id).not.toBe("old");
-  });
-
   it("a task named before names were threads becomes one going back to it", () => {
     const m = new Model();
     const a = task(m);
@@ -67,13 +45,12 @@ describe("where a thread likely belongs", () => {
     const m = new Model();
     thread(m, "work", "Work");
     thread(m, "home", "Home");
-    const begin = (from: string): string => apply(m, { type: "task", data: { color: 0, from } });
-    const a = begin("home");
-    apply(m, ...naming(m, a, "taxes").drafts);
-    const taxes = threadOf(m, m.tasks.get(a) ?? fail())?.id ?? fail();
-    apply(m, ...naming(m, begin("work"), "taxes").drafts);
-    apply(m, ...naming(m, begin("work"), "taxes").drafts);
-    expect(likelyParents(m, taxes)).toEqual(["work", "home"]);
+    thread(m, "taxes", "Taxes");
+    const begin = (from: string): string => apply(m, { type: "task", data: { color: 0, from, name: "taxes" } });
+    begin("home");
+    begin("work");
+    begin("work");
+    expect(likelyParents(m, "taxes")).toEqual(["work", "home"]);
   });
 });
 

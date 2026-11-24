@@ -89,8 +89,7 @@ function threadQueries(m: Model): Stat[] {
   return [
     time("model.members (biggest)", () => m.members(id)),
     time("outline: thread rows", () => buildRows(m, t, [], [])),
-    time("model.spansIn (biggest)", () => m.spansIn(id)),
-    time("outline: thread layout", () => buildLayout(m.spansIn(id), rows)),
+    time("outline: thread layout", () => buildLayout(rows)),
   ];
 }
 

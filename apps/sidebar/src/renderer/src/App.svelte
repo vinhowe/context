@@ -6,26 +6,16 @@
   import { onKeydown } from "$lib/bindings";
   import { connect } from "$lib/signals";
   import { ui } from "$lib/ui.svelte";
-  import { followFocus, view } from "$lib/view.svelte";
+  import { view } from "$lib/view.svelte";
   import { sawThread } from "$lib/viewed.svelte";
-  import { showTasks } from "$lib/taskstrip.svelte";
-  import { labelTasks } from "$lib/tasklabels.svelte";
-  import { timeTracking } from "$shared/timetracking";
   import Composer from "$lib/Composer.svelte";
   import ModeLine from "$lib/ModeLine.svelte";
   import Overlays from "$lib/Overlays.svelte";
   import Pane from "$lib/Pane.svelte";
   import { panes } from "$lib/panes.svelte";
 
-  followFocus();
   onMount(connect);
-  // The tasks, at the bottom of the screen (taskstrip.svelte.ts).
-  // (Tasks, only with time tracking on: timetracking.ts.)
-  if (timeTracking()) {
-    showTasks();
-    labelTasks();
-  }
-  // A private thread in any pane: nothing of the screen is kept (main/holds.ts), and the page says
+  // A private thread in any pane: the window is out of screenshots (main/ipc.ts), and the page says
   // so, so the tools that look at it (scripts/cdp.ts) refuse to.
   const secret = $derived(panes.list.some((p) => p.view.secret));
   $effect(() => {

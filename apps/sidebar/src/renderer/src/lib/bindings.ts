@@ -17,7 +17,6 @@ import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
 import { goToSelected, goUp } from "./goto";
-import { timeTracking } from "$shared/timetracking";
 import { jumpToPin, startPin } from "./pinkeys";
 import { putOnToday, removeSelected, startDefer, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
@@ -25,17 +24,7 @@ import { compose } from "./compose.svelte";
 import { startLead } from "./duekeys";
 import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
-import {
-  alternate,
-  back,
-  leave,
-  recordFocus,
-  shiftDay,
-  toggleLog,
-  togglePins,
-  toggleThreads,
-  toggleTracking,
-} from "./view.svelte";
+import { alternate, back, leave, shiftDay, toggleLog, togglePins, toggleThreads } from "./view.svelte";
 
 const on = (f: Feature, run: () => void): Binding => ({ f, run });
 
@@ -49,22 +38,22 @@ const stanceKeys = Object.fromEntries(
 /** ⌃w and a key, as vim's window commands, each also with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). Stacked,
  *  j and k go down and up; wide (gl), h and l go left and right (either pair works either way). */
 function paneKeys(): Bindings {
-  const up = () => void movePane(panes.at - 1);
-  const down = () => void movePane(panes.at + 1);
+  const up = () => movePane(panes.at - 1);
+  const down = () => movePane(panes.at + 1);
   const keys: [string, Binding][] = [
     ["v", on("pane.split", splitPane)],
     ["s", on("pane.split", splitPane)],
-    ["c", on("pane.close", () => void closePane())],
-    ["q", on("pane.close", () => void closePane())],
+    ["c", on("pane.close", () => closePane())],
+    ["q", on("pane.close", () => closePane())],
     ["o", on("pane.only", onlyPane)],
     ["k", on("pane.move", up)],
     ["j", on("pane.move", down)],
     ["h", on("pane.move", up)],
     ["l", on("pane.move", down)],
-    ["w", on("pane.move", () => void movePane(panes.at + 1, true))],
-    ["p", on("pane.move", () => void previousPane())],
-    ["t", on("pane.move", () => void movePane(0))],
-    ["b", on("pane.move", () => void movePane(panes.list.length - 1))],
+    ["w", on("pane.move", () => movePane(panes.at + 1, true))],
+    ["p", on("pane.move", () => previousPane())],
+    ["t", on("pane.move", () => movePane(0))],
+    ["b", on("pane.move", () => movePane(panes.list.length - 1))],
   ];
   return {
     ...Object.fromEntries(
@@ -73,8 +62,8 @@ function paneKeys(): Bindings {
         [`<C-w><C-${k}>`, b],
       ]),
     ),
-    "<C-w>W": on("pane.move", () => void movePane(panes.at - 1, true)),
-    "<C-w>T": on("pane.popout", () => void popOut()),
+    "<C-w>W": on("pane.move", () => movePane(panes.at - 1, true)),
+    "<C-w>T": on("pane.popout", popOut),
     "<C-k>": on("pane.move", up),
     "<C-j>": on("pane.move", down),
     "<C-h>": on("pane.move", up),
@@ -123,19 +112,11 @@ const BINDINGS: Bindings = {
   N: on("thread.new-inside", () => openSwitcher({ purpose: "child" })),
   S: on("thread.split-off", () => void splitOff()),
   V: on("range.start", startRange),
-  "-": on("nav.back", () => void back()),
+  "-": on("nav.back", () => back()),
   _: on("nav.up", goUp),
   F: on("thread.in", openIn),
-  t: on(
-    "focus.record",
-    tracked(() => void recordFocus()),
-  ),
-  T: on(
-    "focus.tracking",
-    tracked(() => void toggleTracking()),
-  ),
   H: on("window.hide", () => void setLayout({ hidden: true })),
-  q: on("nav.today", () => void leave()),
+  q: on("nav.today", () => leave()),
   f: on("file.also", fileSelected),
   m: on("file.move", moveSelected),
   dd: on("row.remove", () => void removeSelected()),
@@ -169,7 +150,7 @@ const BINDINGS: Bindings = {
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
   gL: on("log.view", toggleLog),
-  gl: on("glance", () => void glance()),
+  gl: on("glance", () => glance()),
   ...paneKeys(),
   "'": on("filter.relevant", () => toggleFilter(RELEVANT)),
   '"': on("filter.pins", () => toggleFilter("#pin")),
@@ -234,14 +215,6 @@ function reclaimEditor(e: KeyboardEvent): boolean {
 
 /** Not the outline's key: typed into a field, or meant for an open editor. */
 const notOutlines = (e: KeyboardEvent): boolean => typing(e.target) || reclaimEditor(e);
-
-/** A key of time tracking's, which is off for now (timetracking.ts). */
-function tracked(run: () => void): () => void {
-  return () => {
-    if (timeTracking()) run();
-    else flash("Time tracking is off for now");
-  };
-}
 
 /** Esc, ? or q: help closed. */
 function helpKey(e: KeyboardEvent): void {

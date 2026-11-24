@@ -16,7 +16,7 @@ const WHOLE = 40;
 /** How far beyond the view rows are rendered anyway, either side (px), so scrolling a little
  *  never shows space where rows should be. */
 const MARGIN = 300;
-/** What's shown above row i besides the row: time in the thread, headings, a day or a time. */
+/** What's shown above row i besides the row: headings, a day or a time. */
 interface Around {
   rows: Line[];
   layout: Layout;
@@ -26,12 +26,11 @@ interface Around {
 }
 
 function marksBefore(i: number, { rows, layout, root, logged }: Around): number {
-  const focus = (layout.before.get(i) ?? []).reduce((h, m) => h + (m.time ? 40 : 18), 0);
   const headings = (root.before.get(i)?.length ?? 0) * 24;
   const divider = logged
     ? layout.rowDay.has(i) || layout.rowTime.has(i)
     : rootDayBreak(rows, i) || rootTimeBreak(rows, i);
-  return focus + headings + (divider ? 22 : 0);
+  return headings + (divider ? 22 : 0);
 }
 
 /** Where you are, and what's filtered there, so arriving somewhere (or a filter coming or going)

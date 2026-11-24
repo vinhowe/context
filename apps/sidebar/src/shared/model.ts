@@ -21,7 +21,6 @@ import { ENTRY_APPLY } from "./entryapply";
 import { Dues, DUE_APPLY } from "./due";
 import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
-import { Waits, WAIT_APPLY } from "./waits";
 import { Looks, LOOK_APPLY } from "./looks";
 import { Predictions, CHALLENGE_APPLY } from "./challenge";
 import { Reports, REPORT_APPLY } from "./report";
@@ -84,9 +83,9 @@ const APPLY: { [K in EventType]: Applier<K> } = {
     const idle = data.reason === "idle";
     unfocus(m, { at: idle ? (data.since ?? at) : at, thread: data.thread, how: data.reason ?? "leave" });
   },
-  track: (m, { data }) => {
-    m.tracking = data.on;
-  },
+  // (Focus tracking on or off: read by nothing since 2026-11-23, when the sidebar's time tracking
+  // went. A focus still counts, whoever says it.)
+  track: () => undefined,
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
   ...HABIT_APPLY,
@@ -97,7 +96,9 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...FEEL_APPLY,
   ...DUE_APPLY,
   ...RANK_APPLY,
-  ...WAIT_APPLY,
+  // (Something waiting on you in a thread: read by nothing since 2026-11-23, when the tasks' row at
+  // the bottom of the screen that showed it went, with the sidebar's time tracking.)
+  wait: () => undefined,
   ...LOOK_APPLY,
   ...CHALLENGE_APPLY,
   // (The cards' record: read by nothing now.)
@@ -126,8 +127,6 @@ export class Model {
   inThread = false;
   /** Every focus as a span of time, oldest first; the last is open while you're in a thread. */
   readonly visits: Visit[] = [];
-  /** Focus tracking (the `track` event); on until turned off. */
-  tracking = true;
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans();
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
@@ -138,7 +137,7 @@ export class Model {
   readonly works = new Works();
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins();
-  /** The pedals' tasks, and which are under way (tasks.ts). */
+  /** Tasks, and which are under way (tasks.ts): the phone's day counts them (counted.ts). */
   readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
   readonly privacy = new Privacy();
@@ -146,8 +145,6 @@ export class Model {
   readonly dues = new Dues();
   /** Each list's scores, from its sittings' choices (ranking.ts). */
   readonly rankings = new Rankings();
-  /** Claude Code sessions waiting on you, and in which threads (waits.ts). */
-  readonly waits = new Waits();
   /** Time spent on apps, seen (looks.ts). */
   readonly looks = new Looks();
   /** Each challenge's prediction (challenge.ts). */
@@ -186,20 +183,6 @@ export class Model {
   openVisit(): Visit | undefined {
     const v = this.visits[this.visits.length - 1];
     return v && v.end === undefined ? v : undefined;
-  }
-
-  /** Time spent in one thread, for its log: its visits, with ones that resume within `gapMs`
-   *  of the last (a quick look elsewhere and back) joined into one span. */
-  spansIn(thread: Id, gapMs = 120_000): Visit[] {
-    const out: Visit[] = [];
-    for (const v of this.visits) {
-      if (v.thread !== thread) continue;
-      const last = out[out.length - 1];
-      if (last?.end && Date.parse(v.start) - Date.parse(last.end) < gapMs)
-        Object.assign(last, { end: v.end, how: v.how, to: v.to });
-      else out.push({ ...v });
-    }
-    return out;
   }
 
   /** Any entry by id, including deleted ones (undo needs to see them). */

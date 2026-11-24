@@ -1,12 +1,9 @@
-// What you're looking at vs. the thread you're in. With focus tracking on (the default) they're
-// the same: going somewhere records a focus. With it off, going somewhere only changes the view,
-// and t records a focus by hand. Writing (entry box, s) goes into what you're looking at.
-// Tracking itself is a fact in the log, so it's the same on every device. At the top is glance
+// What you're looking at: going somewhere only changes the view (nothing's recorded), and writing
+// (entry box, s) goes into what you're looking at. At the top is glance
 // (glance.ts): the month's, the week's, the day's and the next two days' threads, each a section
 // that folds ([ and ] step through days); ↵ on a heading opens that one thread on its own
 // (docs/day-threads.md), made or not. g' shows every pin, gt the threads and gL the day's log,
 // each over wherever you are, and the same again goes back there.
-import { untrack } from "svelte";
 import { bodyOf, titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { bufferOf, queueOf, type Span } from "$shared/buffers";
 import { doneOn, isOnDay, linesOn } from "$shared/daythreads";
@@ -14,7 +11,6 @@ import { addDays, dayOf, waitingUntil } from "$shared/plan";
 import { inThreadOrder } from "$shared/threadorder";
 import { dayName } from "$shared/when";
 import * as act from "./actions";
-import { visit } from "./seen";
 import { areasIn } from "./areas";
 import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
@@ -53,15 +49,6 @@ class View {
   get threadsView(): boolean {
     return this.over === "threads";
   }
-  tracking = $derived.by(() => {
-    track(store.rev);
-    return store.model.tracking;
-  });
-  /** The thread you're in (recorded). */
-  focused = $derived.by(() => {
-    track(store.rev);
-    return store.model.current;
-  });
   /** At the top, collapsed glance (glance.ts); false: one day's, week's or month's thread, as
    *  `span` and `date` say (↵ on glance's heading, and gl's panes). */
   glance = $state(true);
@@ -228,43 +215,19 @@ export function focusView(v: View): void {
   at.view = v;
 }
 
-/** Tracking on: the view follows the recorded focus (including focus changes from elsewhere,
- *  like ⌥Tab or the away rule), in the pane with the keyboard. Called while the app sets up.
- *  Before the screen updates, so a focus that arrives moves the view in the same update, not
- *  after drawing where it was. (Read from the model, so moving between panes isn't a change.) */
-export function followFocus(): void {
-  $effect.pre(() => {
-    track(store.rev);
-    const f = store.model.current?.id ?? null;
-    const on = store.model.tracking;
-    untrack(() => {
-      // (Into a thread; a visit ending doesn't move the view: q goes to Today itself.)
-      if (on && f) view.id = f;
-    });
-  });
-}
-
 // ---- navigation between threads ------------------------------------------------------------
 
-/** Go somewhere (null = Today). Tracking on, with the keyboard here: a visit (seen.ts), or out of
- *  it. Otherwise only the view changes. */
-export async function goTo(id: Id | null): Promise<void> {
+/** Go somewhere (null = Today). */
+function goTo(id: Id | null): void {
   view.id = id;
-  if (!view.tracking) return;
-  if (id && ui.windowFocused) await visit(id);
-  else if (!id && view.focused) await act.leaveThread(view.focused.id);
 }
 
+/** Into a thread (from the pins view too). */
 export function switchTo(id: Id): void {
-  void goInto(id);
-}
-
-/** switchTo, done once you're there (from the pins view too). */
-export async function goInto(id: Id): Promise<void> {
   view.pins = false;
   if (id === view.inThread?.id) return;
   view.visited.push(view.inThread?.id ?? null);
-  await goTo(id);
+  goTo(id);
 }
 
 /** A thread made from the finder or the command line (inside `parent`, if given): go to it, by
@@ -273,7 +236,7 @@ export async function createAndGo(name: string, parent?: Id): Promise<void> {
   view.pins = false;
   view.visited.push(view.inThread?.id ?? null);
   const id = await act.newThread(name, { parent });
-  await goTo(id);
+  goTo(id);
 }
 
 /** g': every pin, from every thread; g' again (or q, -) goes back to where you were. */
@@ -292,9 +255,9 @@ export function toggleLog(): void {
   view.over = view.over === "log" ? null : "log";
 }
 
-/** q: to the top, glance for the day it is, the week and the day open (with tracking on, that
- *  also means you're in no thread). From the pins, threads or log view, back to where you were. */
-export async function leave(): Promise<void> {
+/** q: to the top, glance for the day it is, the week and the day open. From the pins, threads or
+ *  log view, back to where you were. */
+export function leave(): void {
   if (view.over) {
     view.over = null;
     return;
@@ -310,10 +273,9 @@ export async function leave(): Promise<void> {
     else flash("Already at Today");
     return;
   }
-  const t = titleOf(c);
   view.visited.push(c.id);
-  await goTo(null);
-  flash(view.tracking ? `Left ${t}, [[-]] to go back` : "Today, [[-]] to go back");
+  goTo(null);
+  flash("Today, [[-]] to go back");
 }
 
 /** [ and ]: at Today, the day (or week, month) before or after the one on screen, by a day. Back
@@ -326,26 +288,6 @@ export function shiftDay(n: number): void {
   else ui.message = null;
 }
 
-/** t: record that you're in what you're looking at (at Today: in no thread). */
-export async function recordFocus(): Promise<void> {
-  const c = view.inThread;
-  if (c) {
-    if (view.focused?.id !== c.id) await act.focusThread(c.id);
-    flash(`In ${titleOf(c)}`);
-  } else {
-    if (view.focused) await act.leaveThread(view.focused.id);
-    flash("In no thread");
-  }
-}
-
-/** T: focus tracking on/off, on every device. Turning it on records where you are now. */
-export async function toggleTracking(): Promise<void> {
-  const on = !view.tracking;
-  if (on) await recordFocus();
-  await act.setTracking(on);
-  flash(on ? "Focus tracking on" : "Focus tracking off: looking around isn't recorded, [[t]] records by hand");
-}
-
 /** A spot in the back list that no longer makes sense: deleted, or where you already are. */
 function stale(id: Id): boolean {
   const e = store.model.get(id);
@@ -354,7 +296,7 @@ function stale(id: Id): boolean {
 
 /** -: back to where you were before (repeat to keep going back). With nothing left: Today. From
  *  the pins or threads view, back to where you were. */
-export async function back(): Promise<void> {
+export function back(): void {
   if (view.over) {
     view.over = null;
     return;
@@ -363,8 +305,8 @@ export async function back(): Promise<void> {
   do {
     prev = view.visited.pop();
   } while (prev && stale(prev));
-  if (prev) await goTo(prev);
-  else if (view.id) await goTo(null);
+  if (prev) goTo(prev);
+  else if (view.id) goTo(null);
   else if (prev === undefined) flash("Nothing to go back to");
 }
 

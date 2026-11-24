@@ -168,17 +168,6 @@ describe("visits", () => {
       { thread: "B", start: at(9600) }, // still in it
     ]);
   });
-
-  it("a quick look elsewhere and back is one span in the thread's log", () => {
-    const m = timeline(
-      [0, { type: "focus", data: { thread: "A" } }],
-      [600, { type: "focus", data: { thread: "B" } }],
-      [630, { type: "focus", data: { thread: "A" } }],
-      [1200, { type: "focus", data: { thread: "B" } }],
-    );
-    expect(m.spansIn("A")).toMatchObject([{ thread: "A", start: at(0), end: at(1200), how: "switch", to: "B" }]);
-    expect(m.spansIn("B").length).toBe(2);
-  });
 });
 
 describe("sub-threads", () => {

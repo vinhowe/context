@@ -34,8 +34,7 @@ const [port = "9334", cmd, ...args] = argv;
 function matches(t: Target): boolean {
   if (t.type !== "page" || t.url.startsWith("devtools")) return false;
   const hash = new URL(t.url).hash.slice(1);
-  // By default the sidebar itself: not the HUD, nor its overlays (the tasks' row, the pedal box),
-  // which are data: pages.
+  // By default the sidebar itself: not the HUD, nor a data: page.
   return want ? hash === want || t.url.includes(want) : hash !== "hud" && !t.url.startsWith("data:");
 }
 

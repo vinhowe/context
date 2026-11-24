@@ -7,8 +7,7 @@ import { perform } from "./history";
 import { pinOnSend } from "./pinning";
 import { namedEntry } from "$shared/titles";
 
-/** A new thread, so named (docs/outliner.md), open. `parent`: filed inside that thread. (Going
- *  there is a visit of its own.) */
+/** A new thread, so named (docs/outliner.md), open. `parent`: filed inside that thread. */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
   const id = newId();
   const drafts: Draft[] = namedEntry(id, name);
@@ -16,20 +15,6 @@ export async function newThread(name: string, { parent }: { parent?: Id } = {}):
   drafts.push({ type: "open", data: { entry: id } });
   await perform(`new thread “${name}”`, drafts);
   return id;
-}
-
-/** Focus tracking on/off. A fact like any other, so every device follows it. Not undoable. */
-export function setTracking(on: boolean): Promise<string[]> {
-  return store.append([{ type: "track", data: { on } }]);
-}
-
-export function leaveThread(thread: Id): Promise<string[]> {
-  return store.append([{ type: "unfocus", data: { thread } }]);
-}
-
-/** In a thread: a visit (seen, while the sidebar has the keyboard: docs/the-model.md). */
-export function focusThread(thread: Id): Promise<string[]> {
-  return store.append([{ type: "focus", data: { thread } }]);
 }
 
 /** A new entry filed into each destination, with its stance (the entry's, wherever it's filed),

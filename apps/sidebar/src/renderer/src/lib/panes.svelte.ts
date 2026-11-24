@@ -16,7 +16,7 @@ import type { Span } from "$shared/buffers";
 import { makeInView, type InView } from "./inview.svelte";
 import { focusedOutline, focusOutline, makeOutline, type Outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
-import { focusedView, focusView, goTo, makeView, view, type View } from "./view.svelte";
+import { focusedView, focusView, makeView, view, type View } from "./view.svelte";
 
 /** What a new pane shows: a thread, or the day's, the week's or the month's thread of a day
  *  (null: today, following the clock), made or not. */
@@ -73,19 +73,17 @@ export function thisPane(): Pane {
 /** Does this pane have the keyboard? (Read reactively, it follows a move between panes.) */
 export const hasKeys = (p: Pane): boolean => focusedView() === p.view;
 
-/** The keyboard into pane `i`: the keys act there, and where you are is where it is (with focus
- *  tracking on, going there: view.svelte.ts goTo). */
-async function focusPane(i: number): Promise<void> {
+/** The keyboard into pane `i`: the keys act there. */
+function focusPane(i: number): void {
   const p = panes.list[i];
   if (!p) return;
   panes.at = i;
   focusView(p.view);
   focusOutline(p.outline);
-  if (!view.over) await goTo(view.id);
 }
 
 /** Into pane `i` (`wrap`: past the last is the first, as ⌃w w goes). */
-export async function movePane(i: number, wrap = false): Promise<void> {
+export function movePane(i: number, wrap = false): void {
   const n = panes.list.length;
   if (n < 2) {
     flash("One pane: [[⌃w s]] splits it");
@@ -94,13 +92,13 @@ export async function movePane(i: number, wrap = false): Promise<void> {
   const to = wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
   if (to === panes.at) return;
   panes.last = panes.at;
-  await focusPane(to);
+  focusPane(to);
 }
 
 /** A click in a pane without the keyboard: the keyboard goes there first. */
 export function clickInto(p: Pane): void {
   const i = panes.list.indexOf(p);
-  if (i >= 0 && i !== panes.at) void movePane(i);
+  if (i >= 0 && i !== panes.at) movePane(i);
 }
 
 /** ⌃w s: the pane you're in, split: the same below it, with its selection and folds, and you in
@@ -114,11 +112,11 @@ export function splitPane(): void {
   p.outline.selectedKey = focusedOutline().selectedKey;
   panes.list = panes.list.toSpliced(panes.at + 1, 0, p);
   panes.last = panes.at;
-  void focusPane(panes.at + 1);
+  focusPane(panes.at + 1);
 }
 
 /** ⌃w c: the pane you're in, closed; you're in the one you were in before, or the one beside it. */
-export async function closePane(): Promise<void> {
+export function closePane(): void {
   if (panes.list.length < 2) {
     flash("The only pane", "warn");
     return;
@@ -129,7 +127,7 @@ export async function closePane(): Promise<void> {
   const to = back >= 0 && back < panes.list.length ? back : Math.min(gone, panes.list.length - 1);
   panes.last = -1;
   if (panes.list.length < 2) panes.wide = false;
-  await focusPane(to);
+  focusPane(to);
 }
 
 /** ⌃w o: only the pane you're in. */
@@ -143,14 +141,14 @@ export function onlyPane(): void {
 
 /** gl: the month, the week, today, tomorrow and the day after, wide, you in today's; again: back
  *  to the panes you had before (collapsed glance, usually), each as you left it. */
-export async function glance(): Promise<void> {
+export function glance(): void {
   const was = panes.before;
   if (panes.wide && was) {
     panes.before = null;
     panes.list = was.list;
     panes.last = -1;
     panes.wide = false;
-    await focusPane(Math.min(was.at, was.list.length - 1));
+    focusPane(Math.min(was.at, was.list.length - 1));
     return;
   }
   if (panes.wide) {
@@ -162,14 +160,14 @@ export async function glance(): Promise<void> {
   panes.list = [day("month"), day("week"), day("day"), day("day", 1), day("day", 2)];
   panes.last = -1;
   panes.wide = true;
-  await focusPane(2);
+  focusPane(2);
 }
 
 /** ⌃w p: back to the pane you were in before this one. */
-export async function previousPane(): Promise<void> {
+export function previousPane(): void {
   if (panes.last < 0 || panes.last >= panes.list.length) {
     flash(panes.list.length < 2 ? "One pane: [[⌃w s]] splits it" : "No pane before this one");
     return;
   }
-  await movePane(panes.last);
+  movePane(panes.last);
 }

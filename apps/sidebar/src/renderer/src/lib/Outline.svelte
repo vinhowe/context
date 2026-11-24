@@ -1,13 +1,13 @@
 <script lang="ts">
   // The log: an outline of the thread on screen (or at Today, the day's plan and then everything
   // else: Recent, By area with its quiet line, No thread; a day gone by, its record; or every pin;
-  // or with a filter on, what it finds, as one log), with time spent in the thread among its
-  // entries, day and section headings, and the in-place editor.
+  // or with a filter on, what it finds, as one log), with day and section headings, and the
+  // in-place editor.
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isPinSection, isRow, type Line, type Mark, type Row } from "./outline";
+  import { arrivalKey, isPinSection, isRow, type Line, type Row } from "./outline";
   import { openAndEmpty } from "./openfolds";
   import { termOf } from "./pinview";
   import { keepShown } from "./selection.svelte";
@@ -21,16 +21,11 @@
   import EntryView from "./Entry.svelte";
   import Editor from "./Editor.svelte";
   import Divider from "./Divider.svelte";
-  import FocusMark from "./FocusMark.svelte";
-  import FocusRun from "./FocusRun.svelte";
-  import { isRun, runsOf } from "./focusruns.svelte";
-  import TaskFold from "./TaskFold.svelte";
   import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
   import GlanceHeading from "./GlanceHeading.svelte";
   import { isGlance } from "./glance";
   import RootMarkLine from "./RootMarkLine.svelte";
-  import TaskMark from "./TaskMark.svelte";
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
@@ -132,14 +127,7 @@
   {/if}
 {/snippet}
 
-{#snippet focus(marks: Mark[])}
-  {#each runsOf(marks) as m (m.key)}
-    {#if isRun(m)}<FocusRun run={m} now={ui.now} />{:else}<FocusMark mark={m} now={ui.now} />{/if}
-  {/each}
-{/snippet}
-
 {#snippet block(line: Line, i: number)}
-  {@render focus(outline.layout.before.get(i) ?? [])}
   {#each outline.rootLayout.before.get(i) ?? [] as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}
@@ -172,28 +160,6 @@
           focusRoot();
         }}
       />
-    </div>
-  {:else if "tasks" in line || "task" in line}
-    {@const selected = line.key === outline.selLine?.key}
-    {@const focused = here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
-    {@const onselect = () => {
-      outline.selectedKey = line.key;
-      focusRoot();
-    }}
-    <div data-row={line.key}>
-      {#if "tasks" in line}
-        <TaskFold
-          group={line.tasks}
-          now={ui.now}
-          open={line.expanded}
-          {selected}
-          {focused}
-          {onselect}
-          ontoggle={() => setOpen(line.key, !line.expanded)}
-        />
-      {:else}
-        <TaskMark mark={line.task} now={ui.now} inside={line.depth > 0} {selected} {focused} {onselect} />
-      {/if}
     </div>
   {:else}
     <div data-row={line.key}>
@@ -276,7 +242,6 @@
       {@render block(row, i)}
     {/each}
   {/if}
-  {@render focus(outline.layout.after)}
   {#each outline.rootLayout.after as m (m.key)}
     <RootMarkLine mark={m} />
   {/each}

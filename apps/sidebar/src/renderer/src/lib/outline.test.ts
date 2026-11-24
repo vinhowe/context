@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withHeadings } from "./headings";
-import { Model, type Entry, type Visit } from "$shared/model";
+import { Model, type Entry } from "$shared/model";
 import {
   arrivalKey,
   buildLayout,
@@ -120,22 +120,7 @@ describe("Times in the log", () => {
       ["e", at(9, 0, 1)],
     ]);
     const rows = rowsOf(m, [["unfiled", ["a", "b", "c", "d", "e"]]]);
-    expect([...buildLayout([], rows).rowTime]).toEqual([0, 3, 4]);
-  });
-
-  it("counts time in the thread as part of the sitting, and a visit that starts one says when", () => {
-    const m = modelAt([
-      ["x", at(10, 20)],
-      ["y", at(11, 5)],
-      ["z", at(15, 0)],
-    ]);
-    const visit = (start: string, end?: string): Visit => ({ thread: "t", start, end, how: end ? "leave" : undefined });
-    const spans = [visit(at(9, 0), at(10, 0)), visit(at(11, 0), at(11, 10)), visit(at(13, 0))];
-    const { before, rowTime } = buildLayout(spans, rowsOf(m, [["unfiled", ["x", "y", "z"]]]));
-    // x is 20 minutes after the first visit ended; y is during the second; z, during the one
-    // still going.
-    expect([...rowTime]).toEqual([]);
-    expect([0, 1, 2].map((i) => before.get(i)?.map((mk) => mk.time))).toEqual([[true], [true], [true]]);
+    expect([...buildLayout(rows).rowTime]).toEqual([0, 3, 4]);
   });
 
   it("leaves out thread rows: they sit where the thread was made", () => {
@@ -146,7 +131,7 @@ describe("Times in the log", () => {
     m.apply({ id: "E9", v: 1, at: at(9, 0), actor: "you", device: "test", type: "open", data: { entry: "t" } });
     const rows = rowsOf(m, [["unfiled", ["t", "a"]]]);
     expect(rows.filter(isRow).map((r) => r.thread)).toEqual([true, false]);
-    const { rowDay, rowTime } = buildLayout([], rows);
+    const { rowDay, rowTime } = buildLayout(rows);
     expect([[...rowDay], [...rowTime]]).toEqual([[0], [1]]);
   });
 

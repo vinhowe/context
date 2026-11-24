@@ -28,7 +28,7 @@ type DraftOf<K extends EventType> = Extract<Draft, { type: K }>;
 type Inverter<K extends EventType> = (d: DraftOf<K>, ctx: Context) => Draft[] | null;
 
 const NAVIGATION = new Set<EventType>(["focus", "unfocus", "track", "task", "back", "leave", "drop", "wait", "look"]);
-/** Tasks' facts: moving around (a pedal, the box, a focus), unless a batch is a row's Start or Stop
+/** Tasks' facts: moving around (a message to Claude, once a pedal), unless a batch is a row's Start or Stop
  *  (W14: `isUndoable(batch, { tasks: true })`). */
 const TASKS = new Set<EventType>(["task", "back", "leave"]);
 const nothing = (): Draft[] => [];

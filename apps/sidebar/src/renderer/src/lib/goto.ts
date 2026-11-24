@@ -8,7 +8,7 @@ import { isRow, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
-import { goInto, leave, view } from "./view.svelte";
+import { switchTo, leave, view } from "./view.svelte";
 
 /** The thread an entry was first filed into, of those still in view. */
 function firstThread(e: Entry): Id | undefined {
@@ -22,7 +22,7 @@ export async function goToSelected(): Promise<void> {
   if (!r) return;
   const thread = r.context ?? firstThread(r.entry);
   // Already where it lives: into it, as an outliner zooms into a bullet (docs/outliner.md).
-  if (thread && thread === view.current?.id) await goInto(r.entry.id);
+  if (thread && thread === view.current?.id) switchTo(r.entry.id);
   else if (thread) await into(thread, r.entry.id);
   else if (r.thread) flash("A thread of its own, in no other: [[↵]] goes in");
   else await toNoThread(r.entry.id);
@@ -44,12 +44,12 @@ export async function goToEntry(entry: Id): Promise<void> {
   }
   const thread = firstThread(e);
   if (thread) await into(thread, entry);
-  else if (e.members.size) await goInto(entry);
+  else if (e.members.size) switchTo(entry);
   else await toNoThread(entry);
 }
 
 async function into(thread: Id, entry: Id): Promise<void> {
-  await goInto(thread);
+  switchTo(thread);
   await tick();
   selectEntry(entry);
   focusRoot();
@@ -59,7 +59,7 @@ async function into(thread: Id, entry: Id): Promise<void> {
  *  filter's row at Today, with no thread). */
 async function toNoThread(entry: Id): Promise<void> {
   view.pins = false;
-  if (view.current || view.looking) await leave();
+  if (view.current || view.looking) leave();
   if (!outline.applied) view.over = "threads";
   await tick();
   const loose = (x: Row): boolean => x.context === null && (x.section === "unfiled" || x.section === null);
@@ -79,7 +79,7 @@ export function goUp(): void {
   const parents = view.parents.filter((p) => !store.model.get(p.id)?.deleted);
   const came = view.stack.find((t) => parents.some((p) => p.id === t.id));
   const to = came ?? (parents.length === 1 ? parents[0] : undefined);
-  if (to) void goInto(to.id);
-  else if (!parents.length) void leave();
+  if (to) switchTo(to.id);
+  else if (!parents.length) leave();
   else ui.overlay = { kind: "switcher", purpose: "up", back: "root" };
 }

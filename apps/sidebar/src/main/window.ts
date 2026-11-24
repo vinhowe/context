@@ -45,7 +45,6 @@ export class SidebarWindow {
   /** Notification banners on screen now (banners.ts). */
   private banners: Rectangle[] = [];
   private trustPoll: NodeJS.Timeout | null = null;
-  private layoutHeard: (() => void)[] = [];
   /** How many panes wide the window is (one: the strip). */
   private columns = 1;
 
@@ -134,8 +133,6 @@ export class SidebarWindow {
     w.webContents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" && this.globalKey(w, input)) event.preventDefault();
     });
-    w.on("show", () => this.heard());
-    w.on("hide", () => this.heard());
     // Floating: it's a drawer, so losing focus puts it away (unless ⌥Tab is showing).
     w.on("focus", () => {
       summonReached("window");
@@ -194,7 +191,6 @@ export class SidebarWindow {
     this.columns = n;
     // (At once: macOS's animated resize stretches the window's old picture rather than drawing it.)
     this.place();
-    this.heard();
   }
 
   /** Where notification banners are now (native/banners.m). */
@@ -227,25 +223,6 @@ export class SidebarWindow {
     } else if (prefs.pinned) this.applyPinned();
     else this.native?.unpin(true);
     this.push("wm:changed", this.status());
-    this.heard();
-  }
-
-  private heard(): void {
-    for (const fn of this.layoutHeard) fn();
-  }
-
-  /** Hear each time the layout is applied (docked or not, hidden or not, a display changed), the
-   *  window is shown or put away, or it widens over panes or narrows again. */
-  onLayout(fn: () => void): void {
-    this.layoutHeard.push(fn);
-  }
-
-  /** Hidden, undocked, widened over panes (it covers their row), or out of a fullscreen app's way:
-   *  the tasks' bubbles are put away too (border.ts), and over a fullscreen app come back only
-   *  while the sidebar is summoned there. */
-  away(): boolean {
-    const { hidden, pinned } = this.o.prefs.get();
-    return hidden || !pinned || this.columns > 1 || (this.underFullscreen && !this.win.isVisible());
   }
 
   private applyPinned(): void {

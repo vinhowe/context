@@ -52,8 +52,6 @@ export const AREAS = {
     "thread.finish": ":finish",
     "thread.let-go": ":letgo :drop",
     "thread.delete": ":delete",
-    "focus.record": "t",
-    "focus.tracking": "T, or clicking the timer",
   },
   Writing: {
     "write.new": "o O",
@@ -167,27 +165,14 @@ export const AREAS = {
   },
   Mouse: {
     "click.row": "selecting a row",
-    "click.still-in": "the thread you're still in, in the header",
     "click.parent": "a thread this one is in, in the header",
     "click.also-in": "an entry's other threads",
     "click.pin-thread": "a pin's thread",
     "click.row-thread": "a filtered row's thread",
-    "click.visit": "where a visit went next",
     "click.area-dot": "an area named on a thread in Today’s Recent: into that area",
     "click.quiet": "Today's “N quiet threads” line: open or fold it",
   },
-  Pedals: {
-    "pedal.new": "F13: starting something else (its name box opens)",
-    "pedal.unnamed": "F13 twice: the name box closed, the task unnamed",
-    "pedal.name": "a task named in its box",
-    "pedal.create": "a new task made from the picker, named as typed",
-    "pedal.instead": "F13's box: an earlier task gone back to instead of the new one",
-    "pedal.drop": "a task dropped from the box (⌘⌫), a mistake",
-    "pedal.pick": "F16: the box to pick a task to go back to",
-    "pedal.untask": "F16 with its box open: out of tasks altogether",
-  },
   Automatic: {
-    "auto.away": "away for 30 minutes: out of the thread",
     "auto.fullscreen": "out of a fullscreen app's way",
   },
 } as const;

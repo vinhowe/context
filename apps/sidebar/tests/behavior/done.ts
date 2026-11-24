@@ -36,11 +36,7 @@ S(
   k("Escape", "G", "i", "Escape", "0", "w", "w"),
 );
 S("gd on it: saved, and to the pantry entry, selected", k("g", "d"));
-S("gg in Groceries: its runs of time folded, each saying how many and how long in all", k("g", "g"));
-S(
-  "a click on one: each stretch as before",
-  js(`[...document.querySelectorAll("main button")].find((b) => /Focused \\d+ times/.test(b.textContent))?.click()`),
-);
+S("gg in Groceries", k("g", "g"));
 S("q, :new Groceries: a second thread of that name, made as asked", k("q"), cmd("new Groceries"));
 S(":e groceries: two are called that, so none is taken: the finder opens on it to choose", cmd("e groceries"));
 S("Esc: closed", k("Escape"));

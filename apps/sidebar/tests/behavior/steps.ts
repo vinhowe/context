@@ -91,12 +91,8 @@ S("F type groc Enter", t("groc"), k("Enter"));
 S("F again, pick marked", k("F"), t("groc"), k("Enter"));
 S("_ several parents", k("F"), t("job"), k("Enter"), k("F"), t("blog"), k("Enter"), k("_"));
 S("_ picker Esc", k("Escape"));
-S("t", k("t"));
-S("T off", k("T"));
-S("go elsewhere tracking off", k("Space"), t("groc"), k("Enter"));
-S("t record", k("t"));
+S("go elsewhere", k("Space"), t("groc"), k("Enter"));
 S("Space go recipes", k("Space"), t("recipes"), k("Enter"));
-S("T on", k("T"));
 S("q leave", k("q"));
 S("q again", k("q"));
 S("root j k", k("j", "j", "k"));
@@ -191,9 +187,6 @@ S("click row", js(`document.querySelector("main [data-entry]")?.click()`));
 S("help button", { click: "button[title='Keys (?)']" });
 S("help button again", { click: "button[title='Keys (?)']" });
 S("dock button", { click: "button[title$='(Option-P)']" });
-// (Time tracking is off for now, timetracking.ts: no button, and T says so.)
-S("T: time tracking is off for now", k("T"));
-S("T again: still off", k("T"));
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));
 S("sync offline", emit("sync:changed", { state: "offline", pending: 3, lastSync: "2026-11-21T14:00:00.000Z" }));
 S("sync pending", emit("sync:changed", { state: "online", pending: 2 }));
@@ -225,13 +218,7 @@ S("Esc Esc", k("Escape", "Escape"));
 S("summon caption at root", emit("win:summon", { kind: "caption", entry: "e7" }));
 S("caption save", t("cap "), k("Meta+Enter"));
 S(":wm", cmd("wm"));
-S("tracking off at root, go, still-in chip", k("T"), k("Space"), t("groc"), k("Enter"));
-S(
-  "still-in click",
-  js(
-    `[...document.querySelectorAll("header button")].find((b) => b.previousElementSibling?.textContent === "still in")?.click()`,
-  ),
-);
+S("go to Groceries", k("Space"), t("groc"), k("Enter"));
 S(
   "parent chip click",
   js(
@@ -240,7 +227,6 @@ S(
 );
 // (The header's ⌥Tab chips went, 2026-11-23: ⌃6 goes back instead.)
 S("⌃6: the previous thread", kd("6", "Digit6", { ctrlKey: true }));
-S("focus mark badge click", js(`document.querySelector("main [data-slot=badge]")?.click()`));
 S("thread row chevron", k("q"), chevron("kid"));
 S("thread row dblclick", dblclick("kid"));
 S(
@@ -269,7 +255,7 @@ S(
   remote("R3", "schedule", "2026-11-21T14:30:00.000Z", { entry: "e7", opens: "2026-11-21" }),
 );
 S("in and q: lands on the newest row, at the bottom, as a log does", k("Space"), t("recipes"), k("Enter"), k("q"));
-S("tracking on, into Recipes", k("T"), k("Space"), t("recipes"), k("Enter"));
+S("into Recipes", k("Space"), t("recipes"), k("Enter"));
 S("p: the entry box, on today; words ⌘↵", k("p", "Meta+a"), t("buy flour"), k("Meta+Enter"), k("Escape", "Escape"));
 S("q: buy flour on today's thread too", k("q"));
 S(":defer today", cmd("defer today"));
