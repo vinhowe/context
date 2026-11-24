@@ -5,6 +5,8 @@
   import { onMount } from "svelte";
   import { onKeydown } from "$lib/bindings";
   import { connect } from "$lib/signals";
+  import { watchCopy } from "$lib/copyreview";
+  import CopyNote from "$lib/CopyNote.svelte";
   import { ui } from "$lib/ui.svelte";
   import { view } from "$lib/view.svelte";
   import { sawThread } from "$lib/viewed.svelte";
@@ -15,6 +17,7 @@
   import { panes } from "$lib/panes.svelte";
 
   onMount(connect);
+  onMount(watchCopy);
   // A private thread in any pane: the window is out of screenshots (main/ipc.ts), and the page says
   // so, so the tools that look at it (scripts/cdp.ts) refuse to.
   const secret = $derived(panes.list.some((p) => p.view.secret));
@@ -65,6 +68,7 @@
 
   <!-- overlays sit over the log -->
   <Overlays />
+  <CopyNote />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>

@@ -166,6 +166,10 @@ body {
 /* Entry prose: markdown, tightened for a narrow column. */
 /* What's written is in Source Serif, the interface around it in Inter; the serif's small letters
    made as tall as Inter's (its x-height, 0.546), so the two read as one size. */
+/* A line of the interface's copy the user has kept or changed (copyreview.ts): sans. */
+[data-copy="said"] {
+  font-family: var(--font-plain);
+}
 @utility font-body {
   font-family: "Source Serif Pro", serif;
   font-size-adjust: 0.546;

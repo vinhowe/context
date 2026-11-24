@@ -119,6 +119,8 @@ export const panelApi: SidebarApi = {
   onWarm: on("win:warm"),
   openWriting: nothing,
   popOut: nothing, // (a pane in the browser panel has no windows of its own)
+  copyLoad: () => Promise.resolve([]),
+  copySay: nothing, // (copy is reviewed in the sidebar's windows)
   inPrivate: nothing,
   onInset: on("win:inset"),
   reportFocus: nothing,

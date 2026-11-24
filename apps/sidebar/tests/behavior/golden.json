@@ -7082,5 +7082,46 @@
    "popOut \"\""
   ],
   "dom": "88e203ff8e95"
+ },
+ {
+  "i": 562,
+  "label": "⌥-click on Glance: a note on its words",
+  "scroll": "0",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off\nLeave\nKeep",
+  "focus": "input",
+  "input": "Glance",
+  "selected": [
+   "heading"
+  ],
+  "calls": [],
+  "dom": "5abd61da994f"
+ },
+ {
+  "i": 563,
+  "label": "↵ unchanged: kept, in sans now",
+  "scroll": "0",
+  "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [
+   "heading"
+  ],
+  "calls": [
+   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:05.940Z\"}"
+  ],
+  "dom": "d48bc233b7cb"
+ },
+ {
+  "i": 564,
+  "label": "⌥-click again, new words, ↵: said, shown at once",
+  "scroll": "0",
+  "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nPick up the parcel\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nright\nto come here\nToday,\n-\nto go back\nAX off",
+  "focus": "div",
+  "selected": [
+   "heading"
+  ],
+  "calls": [
+   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:06.320Z\",\"to\":\"Overview\"}"
+  ],
+  "dom": "88a6f44cde10"
  }
 ]

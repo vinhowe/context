@@ -7,6 +7,14 @@ import type { Count } from "./usage";
 
 export type Side = "left" | "right";
 
+/** What the user said about a line of the interface's copy (main/copy.ts): kept as it is, or
+ *  `to` what it should say. */
+export interface CopySaid {
+  text: string;
+  to?: string;
+  at: string;
+}
+
 export type SummonTarget =
   | { kind: "composer" }
   | { kind: "outline" }
@@ -81,6 +89,8 @@ export interface Requests {
   "wm:status": { args: []; result: SidebarStatus };
   /** For poking at from CDP: window manager state, key window, fullscreen. */
   "wm:debug": { args: []; result: unknown };
+  /** What the user has said about the interface's copy so far (main/copy.ts). */
+  "copy:load": { args: []; result: CopySaid[] };
 }
 
 /** Renderer tells main. */
@@ -106,6 +116,8 @@ export interface Commands {
   "win:summon-drawn": [];
   /** A window of its own (main/popout.ts), at this thread ("": glance). */
   "win:pop-out": [thread: string];
+  /** The user kept a line of the interface's copy, or said what it should say (main/copy.ts). */
+  "copy:say": [said: CopySaid];
   /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
   "open:external": [url: string];

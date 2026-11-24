@@ -1,7 +1,7 @@
 // The last of the script: the thread view as an outliner (docs/outliner.md). A thread shows what
 // refers to it under Linked from, after its rows, and f files one there; gd goes into one of its
 // entries and _ back up to it.
-import { cmd, emit, k, row, S } from "./script.ts";
+import { cmd, emit, js, k, row, S, t } from "./script.ts";
 
 // ---- Linked from: what refers to a thread, after its rows
 const link = (n: number, type: string, data: unknown) => ({
@@ -29,3 +29,17 @@ S("_: back up to Groceries, where it came from", k("_"));
 // ---- A window of its own (popout.ts): ⌃w T pops the pane you're in out (main opens it).
 S("⌃w T: Groceries, in a window of its own (one pane: the sidebar keeps it)", k("Control+w", "T"));
 S(":window at glance: glance in one", k("q"), cmd("window"));
+
+// ---- Copy review (copyreview.ts): ⌥-click on a line of the interface's copy, a note on it.
+/** ⌥-click on the middle of the view's name ("Glance"), as the mouse would. */
+const altClickViewName = js(`(() => {
+  const h = document.querySelector('header h1[title="A view, not a thread"]');
+  const t = [...h.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
+  const range = document.createRange();
+  range.selectNodeContents(t);
+  const r = range.getBoundingClientRect();
+  h.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+})()`);
+S("⌥-click on Glance: a note on its words", altClickViewName);
+S("↵ unchanged: kept, in sans now", k("Enter"));
+S("⌥-click again, new words, ↵: said, shown at once", altClickViewName, t("Overview"), k("Enter"));

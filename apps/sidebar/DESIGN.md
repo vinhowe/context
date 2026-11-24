@@ -568,6 +568,12 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   now, the interface's own copy, which the user didn't write and may change, placeholders
   included, is in Comic Relief (back to Inter once the copy is the user's: `--font-sans`). Key
   chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`).
+- **Copy review** (the user, 2026-11-23): ⌥-click on a line of the interface's copy opens a note
+  (`copyreview.ts`, `CopyNote.svelte`) with its words, to change in place: ↵ keeps it (unchanged)
+  or says the new words. Either way it's drawn in sans at once (a changed one in its new words),
+  and main keeps what was said in `copy.json` in the app's settings folder (`main/copy.ts`), the
+  latest per line, for Claude to read and put into the code by hand. It matches a line by its
+  words exactly, so a line with a number in it is said for that number.
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. No time on a row, not even
   the selected one (it once floated over the text; the user disliked it), and no time column.
