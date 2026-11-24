@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LocalProjection } from "./local";
 import { FactFeed, type ReadRows } from "./feed";
 
 /** A stand-in for the `facts` table: rows by rowid, as SQLite hands them out. */
@@ -31,7 +32,7 @@ const texts = (f: FactFeed) => [...f.model.entries.values()].map((e) => e.text);
 describe("FactFeed", () => {
   it("reads rows into the Model as they come, each once", () => {
     const t = table();
-    const feed = new FactFeed(t.read);
+    const feed = new FactFeed(t.read, () => new LocalProjection());
     t.add("a", "one");
     expect(feed.catchUp()).toEqual({ changed: true, rebuilt: false });
     expect(feed.catchUp()).toEqual({ changed: false, rebuilt: false });
@@ -42,7 +43,7 @@ describe("FactFeed", () => {
 
   it("builds the Model again when a rebase moved the row it read last", () => {
     const t = table();
-    const feed = new FactFeed(t.read);
+    const feed = new FactFeed(t.read, () => new LocalProjection());
     t.add("a", "one");
     t.add("mine", "mine");
     feed.catchUp();
@@ -53,7 +54,7 @@ describe("FactFeed", () => {
 
   it("skips a row it can't read, and goes on", () => {
     const t = table();
-    const feed = new FactFeed(t.read);
+    const feed = new FactFeed(t.read, () => new LocalProjection());
     t.bad("torn", "{not json");
     t.bad("odd", JSON.stringify({ entry: 5 }));
     t.add("a", "one");

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft, type Ev } from "./model";
+import { type Model, type Draft, type Ev } from "./model";
 import { addDays, dayOf, planFor, suggestions, waitingUntil } from "./plan";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 function stamp(d: Draft): Ev {
@@ -10,7 +11,7 @@ function stamp(d: Draft): Ev {
   return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 }
 function run(...drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const d of drafts) m.apply(stamp(d));
   return m;
 }

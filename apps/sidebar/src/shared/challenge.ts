@@ -21,7 +21,7 @@ export class Predictions {
 /** The model's applier (only for entries it knows). */
 export const CHALLENGE_APPLY = {
   predict: (m: Model, ev: Envelope<"predict">): void => {
-    if (m.entries.has(ev.data.entry)) m.predictions.predict(ev);
+    if (m.exists(ev.data.entry)) m.predictions.predict(ev);
   },
 };
 

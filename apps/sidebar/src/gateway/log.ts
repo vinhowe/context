@@ -2,7 +2,8 @@
 // before each answer, so the threads it finds are the ones there are now; and its own facts,
 // sent there. In the hub's order, as every device has them; each fact checked (facts.ts).
 import { checkFact } from "../shared/livestore/facts";
-import { Model, type Draft, type Ev } from "../shared/model";
+import { localModel } from "../shared/livestore/local";
+import type { Draft, Ev } from "../shared/model";
 import type { Stamped } from "./go";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -26,7 +27,7 @@ async function hubJson(url: string, init?: RequestInit): Promise<unknown> {
 }
 
 export class HubLog {
-  model = new Model();
+  model = localModel();
   /** The facts taken in (its own, sent, come back from the hub too). */
   private ids = new Set<string>();
   private seq = 0;
@@ -53,7 +54,7 @@ export class HubLog {
   async pull(): Promise<void> {
     const got = readPulled(await hubJson(`${this.url}/events?after=${String(this.seq)}`));
     if (got.hub !== undefined && this.hub !== undefined && got.hub !== this.hub) {
-      this.model = new Model();
+      this.model = localModel();
       this.ids = new Set();
       this.seq = 0;
       this.hub = got.hub;

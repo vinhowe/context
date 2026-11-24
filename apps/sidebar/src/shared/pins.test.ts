@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { isDue, pinOf, pinsAll, pinsDue } from "./pins";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-04T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): void {
@@ -19,7 +20,7 @@ const pin = (entry: string, until: string | null, thread: string | null = "T"): 
 
 /** A thread T with entries a and b filed in it. */
 function thread(): Model {
-  const m = new Model();
+  const m = localModel();
   apply(
     m,
     { type: "create", data: { entry: "T", text: "Research" } },

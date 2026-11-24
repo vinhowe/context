@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { asThread, likelyParents, threadOf } from "./taskthreads";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-12T15:00:00.000Z");
 /** Applied in order; the id of the last fact. */
@@ -21,7 +22,7 @@ const thread = (m: Model, entry: string, text: string): void => {
 
 describe("a named task is a thread", () => {
   it("a task named before names were threads becomes one going back to it", () => {
-    const m = new Model();
+    const m = localModel();
     const a = task(m);
     apply(m, { type: "create", data: { entry: "n1", text: "tea" } }, { type: "name", data: { task: a, entry: "n1" } });
     expect(threadOf(m, m.tasks.get(a) ?? fail())).toBeUndefined();
@@ -31,7 +32,7 @@ describe("a named task is a thread", () => {
   });
 
   it("…into the thread called the same, if there is one", () => {
-    const m = new Model();
+    const m = localModel();
     thread(m, "blog", "Blog");
     const a = task(m);
     apply(m, { type: "create", data: { entry: "n1", text: "blog" } }, { type: "name", data: { task: a, entry: "n1" } });
@@ -42,7 +43,7 @@ describe("a named task is a thread", () => {
 
 describe("where a thread likely belongs", () => {
   it("the threads you were in when its tasks began, the latest first, each once", () => {
-    const m = new Model();
+    const m = localModel();
     thread(m, "work", "Work");
     thread(m, "home", "Home");
     thread(m, "taxes", "Taxes");

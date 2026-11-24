@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Model, stanceOf, type Draft, type Ev } from "./model";
+import { type Model, stanceOf, type Draft, type Ev } from "./model";
 import { hereNow } from "./taskthreads";
 import { inverseOf, isUndoable } from "./undo";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -34,7 +35,7 @@ function snapshot(m: Model) {
 }
 
 function base(): Model {
-  const m = new Model();
+  const m = localModel();
   apply(m, [
     { type: "create", data: { entry: "R", text: "Research" } },
     { type: "open", data: { entry: "R" } },

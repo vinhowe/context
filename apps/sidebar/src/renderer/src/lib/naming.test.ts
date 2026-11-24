@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "$shared/model";
+import { type Model, type Draft } from "$shared/model";
 import { namesFor, unnamed } from "./naming";
+import { localModel } from "$shared/livestore/local";
 
 const run = (...drafts: Draft[]): Model => {
-  const m = new Model();
+  const m = localModel();
   drafts.forEach((d, i) =>
     m.apply({
       id: String(i).padStart(4, "0"),

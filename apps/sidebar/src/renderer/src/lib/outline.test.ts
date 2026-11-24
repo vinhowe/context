@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withHeadings } from "./headings";
-import { Model, type Entry } from "$shared/model";
+import { type Model, type Entry } from "$shared/model";
 import {
   arrivalKey,
   buildLayout,
@@ -15,10 +15,11 @@ import {
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
 import { closedUnder } from "./openfolds";
+import { localModel } from "$shared/livestore/local";
 
 /** Entries written at the given times. */
 function modelAt(written: [string, string][]): Model {
-  const m = new Model();
+  const m = localModel();
   written.forEach(([entry, at], i) =>
     m.apply({
       id: `E${String(i)}`,

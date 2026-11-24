@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { aimDrafts, aimText } from "./aim";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-03T15:00:00Z");
 function apply(m: Model, drafts: Draft[]): void {
@@ -25,7 +26,7 @@ function commit(m: Model, day: string, words: string): Draft[] {
 
 describe("aims", () => {
   const thread = () => {
-    const m = new Model();
+    const m = localModel();
     apply(m, [{ type: "create", data: { entry: "T", text: "Blog post" } }]);
     return m;
   };

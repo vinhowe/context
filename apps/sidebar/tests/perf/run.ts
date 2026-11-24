@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
-import { modelOf } from "../../src/shared/model.ts";
+import { modelOf } from "../../src/shared/livestore/local.ts";
 import { openPage, start } from "./browser.ts";
 import { generate, SHAPES } from "./generate.ts";
 import { queries } from "./queries.ts";

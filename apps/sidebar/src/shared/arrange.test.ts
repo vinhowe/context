@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DIVISION } from "./arrange";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { planFor } from "./plan";
 import { inverseOf } from "./undo";
+import { localModel } from "$shared/livestore/local";
 
 let n = 0;
 function apply(m: Model, drafts: Draft[]): void {
@@ -24,7 +25,7 @@ const commit = (entry: string, day = "2026-10-10"): Draft => ({ type: "commit", 
 
 describe("the day in order (arrange)", () => {
   it("a day's plan follows its latest arrange; what's planned since follows that, as planned", () => {
-    const m = new Model();
+    const m = localModel();
     apply(m, [create("a"), create("b"), create("c"), create("d"), commit("a"), commit("b"), commit("c")]);
     expect(planFor(m, "2026-10-10").map((i) => i.entry)).toEqual(["a", "b", "c"]);
     apply(m, [{ type: "arrange", data: { day: "2026-10-10", order: ["c", "a", "b"] } }, commit("d")]);
@@ -34,7 +35,7 @@ describe("the day in order (arrange)", () => {
   });
 
   it("a commit keeps its part of the day", () => {
-    const m = new Model();
+    const m = localModel();
     apply(m, [create("a"), { type: "commit", data: { entry: "a", day: "2026-10-10", limit: 15, part: "afternoon" } }]);
     expect(planFor(m, "2026-10-10")).toMatchObject([{ entry: "a", limit: 15, part: "afternoon" }]);
   });
@@ -47,7 +48,7 @@ describe("where the parts of the day start (divide)", () => {
   });
 
   it("holds from the day it's said until another says otherwise; an earlier day keeps its own", () => {
-    const m = new Model();
+    const m = localModel();
     expect(m.arrangement.divisionOn("2026-10-10")).toEqual(DIVISION);
     apply(m, [said("2026-10-10", "08:00"), said("2026-10-12", "06:30")]);
     expect(m.arrangement.divisionOn("2026-10-09").morning).toBe("07:00");
@@ -61,7 +62,7 @@ describe("where the parts of the day start (divide)", () => {
   });
 
   it("undo puts back what was said for that day, or what held there", () => {
-    const m = new Model();
+    const m = localModel();
     apply(m, [said("2026-10-10", "08:00")]);
     const change = [said("2026-10-11", "10:00")];
     const back = inverseOf(change, m);

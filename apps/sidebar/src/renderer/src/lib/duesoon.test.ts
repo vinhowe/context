@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { Model, type Draft } from "$shared/model";
+import { type Model, type Draft } from "$shared/model";
 import { dueSoon } from "./duesoon";
+import { localModel } from "$shared/livestore/local";
 
 const AT = "2026-10-13T18:00:00.000Z";
 const TODAY = "2026-10-13"; // a Tuesday
 
 function log(...drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const d of drafts) m.apply({ id: newId(), at: AT, actor: "you", device: "t", ...d });
   return m;
 }

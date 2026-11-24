@@ -8,6 +8,7 @@ import { queryDb, Schema, StoreInternalsSymbol } from "@livestore/livestore";
 import { newId } from "$shared/ids";
 import type { Draft, Ev, Model } from "$shared/model";
 import { FactFeed } from "$shared/livestore/feed";
+import type { Bind, Projection } from "$shared/livestore/projection";
 import { events } from "$shared/livestore/schema";
 import type { StoreOptions, SyncStatus } from "$shared/ipc";
 import { openStore, rowsOf, type LiveStore } from "./livestore";
@@ -19,7 +20,10 @@ const CHANGED = queryDb({
 });
 
 class Store {
-  private feed = new FactFeed(() => []);
+  private feed = new FactFeed(
+    () => [],
+    () => ({ put: () => undefined, rows: () => [] }),
+  );
   private live: LiveStore | null = null;
   private options: StoreOptions | null = null;
   /** Facts made before the store was open, committed once it is. */
@@ -52,7 +56,10 @@ class Store {
     const live = await openStore(o);
     this.options = o;
     this.live = live;
-    this.feed = new FactFeed((query, bindValues) => rowsOf(live.query({ query, bindValues })));
+    const rows = (query: string, bindValues: Bind) => rowsOf(live.query({ query, bindValues }));
+    // (LiveStore keeps the projection's tables as it takes facts: the Model only reads them.)
+    const projection: Projection = { put: () => undefined, rows };
+    this.feed = new FactFeed(rows, () => projection);
     if (o.hub) this.watchSync(live, o);
     live.subscribe(CHANGED, () => this.catchUp());
     if (this.early.length) this.commit(this.early.splice(0));

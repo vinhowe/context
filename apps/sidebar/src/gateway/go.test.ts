@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "../shared/model";
+import { type Model, type Draft } from "../shared/model";
 import { go, type GoResult } from "./go";
+import { localModel } from "$shared/livestore/local";
 
 let n = 0;
 function model(drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const d of drafts) {
     n++;
     const at = new Date(Date.UTC(2026, 9, 1, 0, 0, n)).toISOString();

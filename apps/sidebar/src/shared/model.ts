@@ -9,11 +9,10 @@
 import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
 import { Pins, PIN_APPLY } from "./pins";
 import { Privacy, PRIVACY_APPLY } from "./privacy";
-import { FEEL_APPLY, type Felt } from "./feel";
+import type { Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
 import { Arrangement, ARRANGE_APPLY } from "./arrange";
-import { ENTRY_APPLY } from "./entryapply";
 import { Dues, DUE_APPLY } from "./due";
 import { Rankings, RANK_APPLY } from "./ranking";
 import { LISTLESS } from "./listless";
@@ -22,6 +21,7 @@ import { Reports, REPORT_APPLY } from "./report";
 import { ThreadOrders, ORDER_APPLY } from "./threadorder";
 import { Buffers, BUFFER_APPLY } from "./buffers";
 import { Backlinks } from "./refs";
+import { loadEntries, touched, type Projection } from "./livestore/projection";
 import { Todos, TODO_APPLY } from "./todos";
 
 export type * from "./events";
@@ -64,14 +64,14 @@ export interface Entry {
 type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 
 /** How each fact changes the picture. */
-const APPLY: { [K in EventType]: Applier<K> } = {
-  ...ENTRY_APPLY,
+/** How each fact changes the parts kept here (what it does to entries and filings is SQL:
+ *  livestore/entries.ts). */
+const APPLY: { [K in EventType]?: Applier<K> } = {
   ...PLAN_APPLY,
   ...ARRANGE_APPLY,
   ...PIN_APPLY,
   ...TASK_APPLY,
   ...PRIVACY_APPLY,
-  ...FEEL_APPLY,
   ...DUE_APPLY,
   ...RANK_APPLY,
   ...CHALLENGE_APPLY,
@@ -80,6 +80,9 @@ const APPLY: { [K in EventType]: Applier<K> } = {
   ...BUFFER_APPLY,
   ...TODO_APPLY,
 };
+
+/** More entries touched than this, and they're all read again (one query, not many). */
+const MANY = 200;
 
 export class Model {
   readonly entries = new Map<Id, Entry>();
@@ -114,13 +117,59 @@ export class Model {
    *  revision, several times over). */
   private readonly kept = new Map<string, readonly Entry[]>();
 
+  /** The entries as the projection has them now (it has every fact so far: the renderer's
+   *  LiveStore), and the facts' other parts as they're applied. */
+  constructor(private readonly projection: Projection) {
+    this.refresh(loadEntries(projection));
+  }
+
+  /** Entries made by the facts applied so far: what a fact about one can be said of (one about an
+   *  entry not made yet, by the order, is skipped, as it always was). */
+  private readonly made = new Set<Id>();
+
+  /** Whether `id` was made by a fact applied so far. */
+  exists(id: Id): boolean {
+    return this.made.has(id);
+  }
+
+  /** A fact: into the projection, then the parts kept here; the entries it touched read again. */
   apply(ev: Ev): void {
-    const stale = staleAfter(ev);
-    if (stale === "all") this.kept.clear();
-    else for (const key of stale) this.kept.delete(key);
-    // Unknown types (from a newer client) have no applier and are skipped.
-    const fn = (APPLY as Partial<Record<string, (m: Model, ev: Ev) => void>>)[ev.type];
-    fn?.(this, ev);
+    this.applyAll([ev]);
+  }
+
+  /** Facts, in order; the entries they touched read again once, at the end (all of them, if
+   *  that's most: a log loaded). */
+  applyAll(evs: readonly Ev[]): void {
+    const ids = new Set<Id>();
+    for (const ev of evs) {
+      this.projection.put(ev);
+      if (ev.type === "create") this.made.add(ev.data.entry);
+      const stale = staleAfter(ev);
+      if (stale === "all") this.kept.clear();
+      else for (const key of stale) this.kept.delete(key);
+      // Unknown types (from a newer client) have no applier and are skipped.
+      const fn = (APPLY as Partial<Record<string, (m: Model, ev: Ev) => void>>)[ev.type];
+      fn?.(this, ev);
+      for (const id of touched(ev)) ids.add(id);
+    }
+    if (ids.size > MANY) this.refresh(loadEntries(this.projection));
+    else if (ids.size) this.refresh(loadEntries(this.projection, [...ids]), [...ids]);
+  }
+
+  /** Entries read from the projection: these replace what was kept of them (`ids`: those asked
+   *  for, one gone from the tables going here too). */
+  private refresh(fresh: Map<Id, Entry>, ids: readonly Id[] = [...fresh.keys()]): void {
+    for (const id of ids) {
+      const e = fresh.get(id);
+      if (!e) continue;
+      // (In place, as entries always changed here: what holds one sees it as it is.)
+      const was = this.entries.get(id) as Record<string, unknown> | undefined;
+      if (was) {
+        for (const k of Object.keys(was)) Reflect.deleteProperty(was, k);
+        Object.assign(was, e);
+      } else this.entries.set(id, e);
+      this.backlinks.set(id, e.text);
+    }
   }
 
   private keep(key: string, make: () => readonly Entry[]): readonly Entry[] {
@@ -195,10 +244,3 @@ export function isThread(e: Entry): boolean {
 
 const cmpAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const cmpDesc = (a: string, b: string) => cmpAsc(b, a);
-
-/** The model of `evs`, applied in the order they come (the hub's). */
-export function modelOf(evs: Iterable<Ev>): Model {
-  const m = new Model();
-  for (const e of evs) m.apply(e);
-  return m;
-}

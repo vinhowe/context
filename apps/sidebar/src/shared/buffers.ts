@@ -86,7 +86,8 @@ const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" 
 
 /** A buffer's name, the same on every device: "Sunday, November 8, 2026", "Week of November 8,
  *  2026", "November 2026". */
-function nameOf(span: Span, key: string): string {
+/** A period's name, said by the locale (docs/outliner.md): a buffer's thread's. */
+export function nameOf(span: Span, key: string): string {
   if (span === "month") return `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
   const d = dayStart(key);
   const date = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
@@ -136,10 +137,8 @@ export const isQueued = (m: Model, entry: Id, span: Span, day: string): boolean 
 /** The model's applier. */
 export const BUFFER_APPLY = {
   buffer: (m: Model, ev: Envelope<"buffer">): void => {
+    // (Its name, its period's, is the projection's: livestore/entries.ts.)
     m.buffers.buffer(ev);
-    // Its name is its period's, said by the locale (docs/outliner.md), never its text's.
-    const e = ev.data.thread ? m.entries.get(ev.data.thread) : undefined;
-    if (e && !e.title) e.title = nameOf(ev.data.span, ev.data.of);
   },
 };
 

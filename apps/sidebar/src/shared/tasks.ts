@@ -219,7 +219,7 @@ export const TASK_APPLY: {
     m.tasks.leave(ev);
   },
   name: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.tasks.name(ev);
+    if (m.exists(ev.data.entry)) m.tasks.name(ev);
   },
   drop: (m, ev) => {
     m.tasks.drop(ev);

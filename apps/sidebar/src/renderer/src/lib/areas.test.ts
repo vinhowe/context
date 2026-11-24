@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { Model, type Draft, type Entry } from "$shared/model";
+import { type Model, type Draft, type Entry } from "$shared/model";
 import { areasIn } from "./areas";
 import { buildRows, isRow, type Line } from "./outline";
 import { heldOf, holdOf } from "./held";
 import { activityOf, RECENT_MAX, RECENT_MIN, recentOf } from "./recency";
 import { threadsTop, type DayAt } from "./today";
+import { localModel } from "$shared/livestore/local";
 
 const SAT = "2026-10-03";
 const NOW = new Date(2026, 9, 3, 12, 0).getTime();
@@ -30,7 +31,7 @@ const at: DayAt = { day: SAT, today: SAT, now: NOW };
 
 describe("when a thread last had your attention", () => {
   it("counts writing in it, its plans and its pins", () => {
-    const m = new Model();
+    const m = localModel();
     daysAgo(30);
     apply(m, ...threads("written", "planned", "pinned", "done"));
     apply(m, create("note"), file("note", "written"), create("held"), file("held", "pinned"));
@@ -49,7 +50,7 @@ describe("when a thread last had your attention", () => {
   });
 
   it("Recent: today's first, then what's still held, at least a few and at most a handful", () => {
-    const m = new Model();
+    const m = localModel();
     const many = Array.from({ length: 20 }, (_, i) => `t${String(i).padStart(2, "0")}`);
     daysAgo(40);
     apply(m, ...threads(...many));
@@ -72,7 +73,7 @@ describe("how long a thread is held", () => {
   });
 
   it("a one-off fades the next day; one you keep coming back to holds through a quiet week", () => {
-    const m = new Model();
+    const m = localModel();
     daysAgo(20);
     apply(m, ...threads("blog"));
     for (const d of [18, 15, 12, 10, 8]) {
@@ -91,7 +92,7 @@ describe("how long a thread is held", () => {
 /** A and B are areas; X is in both; Y is in X; L1 and L2 hold each other and nothing holds them,
  *  L3 is in L1; F is finished, and G, in F only, is an area. */
 function world(): Model {
-  const m = new Model();
+  const m = localModel();
   daysAgo(10);
   apply(m, ...threads("A", "B", "X", "Y", "L1", "L2", "L3", "F", "G"));
   apply(m, file("X", "A"), file("X", "B"), file("Y", "X"), file("L1", "L2"), file("L2", "L1"), file("L3", "L1"));
@@ -117,7 +118,7 @@ describe("areas", () => {
   });
 
   it("a thread's areas are named biggest first: the one with the most threads inside it", () => {
-    const m = new Model();
+    const m = localModel();
     daysAgo(10);
     apply(m, ...threads("small", "big", "x", "y", "z"), file("x", "big"), file("y", "big"));
     apply(m, file("z", "small"), file("z", "big"));

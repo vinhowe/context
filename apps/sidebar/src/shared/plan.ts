@@ -126,10 +126,10 @@ type PlanEvent = Extract<EventType, "commit" | "decline" | "uncommit" | "mark" |
 /** The model's appliers for planning (choices only for entries the model knows). */
 export const PLAN_APPLY: { [K in PlanEvent]: (m: Model, ev: Envelope<K>) => void } = {
   commit: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.plans.commit(ev);
+    if (m.exists(ev.data.entry)) m.plans.commit(ev);
   },
   decline: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.plans.decline(ev);
+    if (m.exists(ev.data.entry)) m.plans.decline(ev);
   },
   uncommit: (m, ev) => {
     m.plans.uncommit(ev);
@@ -138,7 +138,7 @@ export const PLAN_APPLY: { [K in PlanEvent]: (m: Model, ev: Envelope<K>) => void
     m.plans.mark(ev);
   },
   schedule: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.plans.schedule(ev);
+    if (m.exists(ev.data.entry)) m.plans.schedule(ev);
   },
 };
 

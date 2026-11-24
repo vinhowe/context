@@ -3,8 +3,9 @@
 // list by score, and the pair to ask next. And how fast the top comes right.
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Model, type Ev } from "./model";
+import type { Ev } from "./model";
 import { nextPair, ranked } from "./ranking";
+import { localModel } from "$shared/livestore/local";
 
 interface Case {
   name: string;
@@ -59,7 +60,7 @@ const SAID: [string, Ev[]][] = [
 ];
 
 function outOf(name: string, facts: Ev[]): Case {
-  const m = new Model();
+  const m = localModel();
   for (const f of facts) m.apply(f);
   const all = ranked(m, "L");
   const next = nextPair(m, "L");
@@ -93,7 +94,7 @@ describe("how fast the top comes right", () => {
     const rand = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const truth = [...ids].sort(() => rand() - 0.5);
     const better = (a: string, b: string): boolean => truth.indexOf(a) < truth.indexOf(b);
-    const m = new Model();
+    const m = localModel();
     for (const f of list(...ids)) m.apply(f);
     let asked = 0;
     let last: [string, string] | undefined;
@@ -121,7 +122,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
    *  different pairs were asked. */
   const asked = (counted: boolean): number => {
     const ids = Array.from({ length: 8 }, (_, i) => `i${String(i)}`);
-    const m = new Model();
+    const m = localModel();
     for (const f of list(...ids)) m.apply(f);
     const going = { items: ids, picks: [] as number[] };
     const seen = new Set<string>();
@@ -144,7 +145,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
 
   it("never asks a pair twice in it, until every pair has been", () => {
     const ids = ["a", "b", "c", "d", "e"];
-    const m = new Model();
+    const m = localModel();
     for (const f of list(...ids)) m.apply(f);
     const going = { items: ids, picks: [] as number[] };
     const seen: string[] = [];
@@ -159,7 +160,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
   });
 
   it("counts them in the order, and leaves the log's scores as they were", () => {
-    const m = new Model();
+    const m = localModel();
     for (const f of list("a", "b")) m.apply(f);
     expect(ranked(m, "L", { going: { items: ["b", "a"], picks: [0, 1] } }).map((r) => r.entry.id)).toEqual(["b", "a"]);
     expect(ranked(m, "L").map((r) => r.entry.id)).toEqual(["a", "b"]);
@@ -168,7 +169,7 @@ describe("a sitting still going, its choices not yet a fact", () => {
 
 describe("a list of entries given, not just the thread's own", () => {
   it("compares those, scored as the thread's", () => {
-    const m = new Model();
+    const m = localModel();
     for (const f of [
       ...list("a", "S"),
       fact("create", { entry: "b", text: "b" }),
@@ -185,7 +186,7 @@ describe("a list of entries given, not just the thread's own", () => {
 
 describe("pairs shown already, not answered", () => {
   it("asks others while there are others, then those again", () => {
-    const m = new Model();
+    const m = localModel();
     for (const f of list("a", "b", "c")) m.apply(f);
     const shown: [string, string][] = [];
     for (let i = 0; i < 3; i++) {
@@ -199,7 +200,7 @@ describe("pairs shown already, not answered", () => {
 
   it("keeps the latest two pairs' entries out of the next, while there are enough others", () => {
     const ids = ["a", "b", "c", "d", "e", "f", "g"];
-    const m = new Model();
+    const m = localModel();
     for (const f of list(...ids)) m.apply(f);
     const shown: [string, string][] = [];
     for (let i = 0; i < 3; i++) {
@@ -214,7 +215,7 @@ describe("pairs shown already, not answered", () => {
 describe("a random pick", () => {
   it("is among the few that would teach most, and not always the same", () => {
     const ids = ["a", "b", "c", "d", "e", "f"];
-    const m = new Model();
+    const m = localModel();
     for (const f of list(...ids)) m.apply(f);
     let seed = 3;
     const rand = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;

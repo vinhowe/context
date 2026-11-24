@@ -1,10 +1,11 @@
 // Challenges and their answers (challenge.ts, report.ts; answering one: daythreads.test.ts): the
 // rules the phone keeps too.
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { reportDrafts, tally } from "./report";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-11-05T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): Model {
@@ -22,7 +23,7 @@ const say = (words: string, day = DAY, matched?: "yes" | "partly" | "no"): Draft
   data: { entry: "a", day, words, ...(matched ? { matched } : {}) },
 });
 const challenge = (): Model =>
-  apply(new Model(), { type: "create", data: { entry: "a", text: "walk before work" } }, predict("calmer"));
+  apply(localModel(), { type: "create", data: { entry: "a", text: "walk before work" } }, predict("calmer"));
 const answers = (m: Model) => m.reports.of("a").map((r) => [r.day, r.words, r.matched, r.predicted]);
 
 describe("a prediction", () => {
@@ -86,7 +87,7 @@ describe("an answer", () => {
   });
 
   it("ignores what the model doesn't know", () => {
-    const m = apply(new Model(), { type: "predict", data: { entry: "zz", words: "x" } }, say("x"));
+    const m = apply(localModel(), { type: "predict", data: { entry: "zz", words: "x" } }, say("x"));
     expect([m.predictions.of("zz"), m.reports.of("a")]).toEqual(["", []]);
   });
 });

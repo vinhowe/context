@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
+import { type Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
 import { fuzzyScore } from "./fuzzy";
 import { newId } from "./ids";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-02T09:00:00Z");
 function stamp(d: Draft): Ev {
@@ -9,7 +10,7 @@ function stamp(d: Draft): Ev {
   return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
 }
 function run(...drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const d of drafts) m.apply(stamp(d));
   return m;
 }
@@ -92,7 +93,7 @@ describe("Model", () => {
   });
 
   it("tolerates unknown types and dangling references", () => {
-    const m = new Model();
+    const m = localModel();
     m.apply(stamp({ type: "file", data: { entry: "nope", thread: "nada" } }));
     m.apply({ ...stamp({ type: "open", data: { entry: "x" } }), type: "frobnicate" } as unknown as Ev);
     expect(m.entries.size).toBe(0);

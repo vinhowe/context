@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./events";
-import { Model } from "./model";
+import { type Model } from "./model";
 import { freshColor, TASK_COLORS, timeIn, type Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
+import { localModel } from "$shared/livestore/local";
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {
@@ -17,7 +18,7 @@ const ids = (ts: Task[]) => ts.map((t) => t.id);
 
 describe("the pedals' tasks", () => {
   it("F13 makes a task current; F16 twice leaves tasks altogether", () => {
-    const m = new Model();
+    const m = localModel();
     const [a] = apply(m, start(1, "thread"));
     expect(m.tasks.current?.id).toBe(a);
     apply(m, { type: "back", data: {} });
@@ -25,7 +26,7 @@ describe("the pedals' tasks", () => {
   });
 
   it("back to a picked task makes it current; the recent ones, most recently current first", () => {
-    const m = new Model();
+    const m = localModel();
     const [a, b, c] = apply(m, start(), start(), start());
     apply(m, { type: "back", data: { task: a ?? "" } });
     expect(m.tasks.current?.id).toBe(a);
@@ -33,14 +34,14 @@ describe("the pedals' tasks", () => {
   });
 
   it("a task's time is the time it was current", () => {
-    const m = new Model();
+    const m = localModel();
     const [a] = apply(m, start()); // the clock here moves a minute a fact
     apply(m, start(), { type: "back", data: { task: "E-none" } }, { type: "back", data: {} });
     expect(timeIn(m.tasks.get(a ?? "")!)).toBe(60_000);
   });
 
   it("a name is an entry, not in No thread", () => {
-    const m = new Model();
+    const m = localModel();
     const [t] = apply(m, start());
     apply(
       m,
@@ -52,7 +53,7 @@ describe("the pedals' tasks", () => {
   });
 
   it("a dropped task is out of the list, and not current", () => {
-    const m = new Model();
+    const m = localModel();
     const [a, b] = apply(m, start(), start());
     apply(m, { type: "drop", data: { task: b ?? "" } });
     expect(m.tasks.current).toBeUndefined();
@@ -60,7 +61,7 @@ describe("the pedals' tasks", () => {
   });
 
   it("a new task's color is none of the last six tasks'", () => {
-    const m = new Model();
+    const m = localModel();
     apply(m, ...[0, 1, 2, 3, 4, 5].map((c) => start(c)));
     for (const r of [0, 0.5, 0.99]) expect(freshColor(m.tasks, () => r)).toBeGreaterThanOrEqual(6);
     expect(freshColor(m.tasks, () => 0.99)).toBeLessThan(TASK_COLORS);
@@ -72,7 +73,7 @@ const T = (h: number, m = 0): string => new Date(2026, 9, 8, h, m).toISOString()
 
 describe("one way of tracking (W11 to W14)", () => {
   it("alongside, a task joins those current; leaving one, the others stay", () => {
-    const m = new Model();
+    const m = localModel();
     const [a, b] = apply(m, start(), start());
     apply(m, { type: "back", data: { task: a ?? "", alongside: true } });
     expect(ids(m.tasks.currents)).toEqual([b, a]);
@@ -82,7 +83,7 @@ describe("one way of tracking (W11 to W14)", () => {
   });
 
   it("when is said after the fact too: the later word over the earlier, from its moment", () => {
-    const m = new Model();
+    const m = localModel();
     const [a] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10) } });
     apply(
       m,
@@ -94,7 +95,7 @@ describe("one way of tracking (W11 to W14)", () => {
   });
 
   it("undone, a row's start puts the tasks back as they were from its moment (W14)", () => {
-    const m = new Model();
+    const m = localModel();
     const [a, b] = apply(
       m,
       { type: "task", data: { color: 0, from: null, at: T(9) } },
@@ -112,7 +113,7 @@ describe("one way of tracking (W11 to W14)", () => {
   });
 
   it("a task left goes out of those current, alongside or not (W12)", () => {
-    const m = new Model();
+    const m = localModel();
     apply(
       m,
       { type: "create", data: { entry: "Blog", text: "Blog" } },

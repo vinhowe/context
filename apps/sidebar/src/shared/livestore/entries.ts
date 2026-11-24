@@ -1,9 +1,9 @@
 // Stage 2 of the projection (docs/livestore.md): entries and their filings as tables, kept by
-// materializers as plain SQL, a fact at a time, by the rules entryapply.ts and feel.ts keep in the
-// Model (held to them by entries.test.ts until the Model's part goes). A fact whose data doesn't
-// check changes nothing here.
+// materializers as plain SQL, a fact at a time (the Model reads them: projection.ts). A fact whose
+// data doesn't check changes nothing here.
 import { State } from "@livestore/livestore";
 import type { EventData } from "../events";
+import { nameOf } from "../buffers";
 import { decodeData } from "./facts";
 
 export const entries = State.SQLite.table({
@@ -101,6 +101,16 @@ const OPS: { [K in keyof EventData]?: (d: EventData[K], at: string, actor: strin
   cross: (d) => [op("update entries set crossed = $on where id = $id", { id: d.entry, on: d.on ? 1 : 0 })],
   delete: (d) => [op("update entries set deleted = 1 where id = $id", { id: d.entry })],
   restore: (d) => [op("update entries set deleted = 0 where id = $id", { id: d.entry })],
+  // A buffer's thread is named for its period, unless it has a name (docs/outliner.md).
+  buffer: (d) =>
+    d.thread
+      ? [
+          op("update entries set title = $t where id = $id and title is null", {
+            id: d.thread,
+            t: nameOf(d.span, d.of),
+          }),
+        ]
+      : [],
   // (The first stance said is as felt; after that, readings: feel.ts.)
   feel: (d) => [
     op(

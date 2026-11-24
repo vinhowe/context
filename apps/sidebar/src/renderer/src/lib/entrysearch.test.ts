@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { Model, type Draft } from "$shared/model";
+import { type Model, type Draft } from "$shared/model";
 import { searchEntries } from "./entrysearch";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-14T12:00:00.000Z");
 function log(...drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const d of drafts) {
     clock += 60_000;
     m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });

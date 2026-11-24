@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "$shared/model";
+import { type Model, type Draft } from "$shared/model";
 import { parseFilter, type Filter } from "./filter";
 import { filingsIn, insideOf, matching, scopeWords, type Filing } from "./scope";
+import { localModel } from "$shared/livestore/local";
 
 /** Facts, a minute apart from 9:00. */
 function modelOf(...drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   drafts.forEach((d, i) =>
     m.apply({
       id: `E${String(i).padStart(3, "0")}`,

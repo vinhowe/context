@@ -5,7 +5,8 @@
 // - The plans' days by entry are the days the plans have, the other way round.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { Model, modelOf, type Draft, type Ev, type Id } from "./model";
+import { type Model, type Draft, type Ev, type Id } from "./model";
+import { localModel, modelOf } from "$shared/livestore/local";
 
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
 
@@ -71,11 +72,11 @@ describe("kept lists", () => {
     fc.assert(
       fc.property(stream("laptop", change), (evs) => {
         const all = [...stamp(creates, "seed", [0, 0, 0, 0]), ...evs];
-        const m = new Model();
+        const m = localModel();
         all.forEach((e, i) => {
           lists(m); // asked before the fact, so a stale list would show
           m.apply(e);
-          const fresh = new Model();
+          const fresh = localModel();
           for (const f of all.slice(0, i + 1)) fresh.apply(f);
           expect(lists(m)).toEqual(lists(fresh));
         });

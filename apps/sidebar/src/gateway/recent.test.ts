@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Model, type Draft } from "../shared/model";
+import { type Model, type Draft } from "../shared/model";
 import { offered } from "./recent";
+import { localModel } from "$shared/livestore/local";
 
 const NOW = Date.UTC(2026, 9, 2, 15);
 function model(drafts: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   drafts.forEach((d, i) => {
     const at = new Date(NOW - (drafts.length - i) * 60_000).toISOString();
     m.apply({ id: `E${String(i).padStart(25, "0")}`, at, actor: "you", device: "test", ...d });

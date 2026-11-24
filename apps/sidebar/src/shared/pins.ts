@@ -49,7 +49,7 @@ export const PIN_APPLY: {
 } = {
   pin: (m, ev) => {
     const { entry, thread } = ev.data;
-    if (m.entries.has(entry) && (thread === null || m.entries.has(thread))) m.pins.pin(ev);
+    if (m.exists(entry) && (thread === null || m.exists(thread))) m.pins.pin(ev);
   },
   unpin: (m, ev) => {
     m.pins.unpin(ev);

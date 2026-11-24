@@ -3,6 +3,7 @@
 // takes this device's unconfirmed facts out and puts them back after what came between: then the
 // row last read isn't where it was, and the Model is built again from the start (it's fast).
 import { Model, type Ev } from "../model";
+import type { Projection } from "./projection";
 import { checkFact } from "./facts";
 
 /** What reading the table needs: rows past a rowid, in order, as plain objects. */
@@ -32,13 +33,20 @@ const AFTER = "select rowid as r, id, type, at, actor, device, data from facts w
 const AT = "select id from facts where rowid = $r";
 
 export class FactFeed {
-  model = new Model();
+  model: Model;
   /** The facts read, in order (those this version can read). */
   readonly facts: Ev[] = [];
   private readonly ids = new Set<string>();
   private last = { r: 0, id: "" };
 
-  constructor(private readonly read: ReadRows) {}
+  /** `project`: the projection the Model reads entries from (a fresh one for each rebuild, where
+   *  it's given the facts itself; the renderer's LiveStore has them already). */
+  constructor(
+    private readonly read: ReadRows,
+    private readonly project: () => Projection,
+  ) {
+    this.model = new Model(project());
+  }
 
   has(id: string): boolean {
     return this.ids.has(id);
@@ -48,18 +56,18 @@ export class FactFeed {
   catchUp(): { changed: boolean; rebuilt: boolean } {
     const rebuilt = this.last.r > 0 && !this.stillThere();
     if (rebuilt) this.reset();
-    let changed = rebuilt;
+    const fresh: Ev[] = [];
     for (const v of this.read(AFTER, { r: this.last.r })) {
       const row = rowOf(v);
       if (!row) continue;
       this.last = { r: row.r, id: row.id };
       if (!row.fact || this.ids.has(row.id)) continue;
       this.ids.add(row.id);
-      this.facts.push(row.fact);
-      this.model.apply(row.fact);
-      changed = true;
+      fresh.push(row.fact);
     }
-    return { changed, rebuilt };
+    this.facts.push(...fresh);
+    this.model.applyAll(fresh);
+    return { changed: rebuilt || fresh.length > 0, rebuilt };
   }
 
   private stillThere(): boolean {
@@ -68,7 +76,7 @@ export class FactFeed {
   }
 
   private reset(): void {
-    this.model = new Model();
+    this.model = new Model(this.project());
     this.facts.length = 0;
     this.ids.clear();
     this.last = { r: 0, id: "" };

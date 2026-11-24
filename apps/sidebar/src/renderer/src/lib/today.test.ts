@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { weekOf } from "$shared/weeks";
-import { Model, type Draft } from "$shared/model";
+import { type Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
 import { logOf, threadsTop, type DayAt } from "./today";
+import { localModel } from "$shared/livestore/local";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";
@@ -29,7 +30,7 @@ const ids = (sections: { section: string; entries: { id: string }[] }[]) =>
 /** Yesterday: A planned (aim "a1") and left unsettled, B opened. Today, a1 edited. C is a thread
  *  only written in; D, an entry in no thread. */
 function history(): Model {
-  const m = new Model();
+  const m = localModel();
   at(2, 8);
   apply(m, ...create("A"), ...create("B"), ...create("C"), ...create("c1", "C"), ...create("D"));
   apply(m, ...create("a1", "A"), commit("A", FRI, "a1"), ...create("wrote on fri", "A"));

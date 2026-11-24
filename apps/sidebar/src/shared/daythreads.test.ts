@@ -15,8 +15,9 @@ import {
   offDay,
   onDay,
 } from "./daythreads";
-import { Model, type Draft, type Ev } from "./model";
+import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
+import { localModel } from "$shared/livestore/local";
 
 const TODAY = "2026-11-18";
 const DAYS = ["2026-11-16", "2026-11-17", TODAY, "2026-11-19"];
@@ -174,7 +175,7 @@ const SAID: [string, Ev[]][] = [
 const ids = (facts: Ev[]): string[] => [...new Set(facts.flatMap((f) => ("entry" in f.data ? [f.data.entry] : [])))];
 
 function outOf(name: string, facts: Ev[]): Case {
-  const m = new Model();
+  const m = localModel();
   for (const f of facts) m.apply(f);
   const lines = Object.fromEntries(
     DAYS.flatMap((d) => {
@@ -231,7 +232,7 @@ describe("putting on, taking off, done and answered", () => {
   const afternoon = new Date(2026, 10, 18, 14);
   it("puts it on: the day's thread made first, filed; a challenge asked about tonight; once", () => {
     const m = apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "c", text: "walk" } },
       { type: "predict", data: { entry: "c", words: "calmer" } },
     );
@@ -243,14 +244,14 @@ describe("putting on, taking off, done and answered", () => {
   });
 
   it("before the switch: putting on, taking off and done write nothing", () => {
-    const m = apply(new Model(), { type: "create", data: { entry: "a", text: "a" } });
+    const m = apply(localModel(), { type: "create", data: { entry: "a", text: "a" } });
     const before = "2026-11-14";
     expect([onDay(m, "a", before), offDay(m, "a", before), doneDrafts(m, "a", before, true)]).toEqual([[], [], []]);
   });
 
   it("taking off a line an older build committed takes its commit off too", () => {
     const m = apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "a", text: "a" } },
       { type: "commit", data: { entry: "a", day: TODAY } },
     );
@@ -260,9 +261,9 @@ describe("putting on, taking off, done and answered", () => {
 
   it("a mark undone puts back how it was: not done", () => {
     const m = apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "a", text: "a" } },
-      ...onDay(new Model(), "a", TODAY),
+      ...onDay(localModel(), "a", TODAY),
     );
     const mark: Draft = { type: "mark", data: { entry: "a", day: TODAY, outcome: "done" } };
     const back = inverseOf([mark], m);
@@ -274,7 +275,7 @@ describe("putting on, taking off, done and answered", () => {
 
   it("answered for a day whose thread doesn't hold it: filed there, done, the reminder answered", () => {
     const m = apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "c", text: "walk" } },
       { type: "predict", data: { entry: "c", words: "calmer" } },
       { type: "remind", data: { entry: "c", at: "2026-11-18T20:00:00.000Z" } },
@@ -291,7 +292,7 @@ describe("a challenge's reminder: the evening of the earliest day on or after to
   const evening = (day: number, hour = 20) => new Date(2026, 10, day, hour).toISOString();
   const challenge = (): Model =>
     apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "c", text: "walk" } },
       { type: "predict", data: { entry: "c", words: "calmer" } },
     );
@@ -300,7 +301,7 @@ describe("a challenge's reminder: the evening of the earliest day on or after to
   it("put on today: tonight; put on a later day: that day's evening; only a challenge", () => {
     expect(reminds(onDay(challenge(), "c", TODAY, afternoon))).toEqual([evening(18)]);
     expect(reminds(onDay(challenge(), "c", "2026-11-20", afternoon))).toEqual([evening(20)]);
-    const plain = apply(new Model(), { type: "create", data: { entry: "a", text: "a" } });
+    const plain = apply(localModel(), { type: "create", data: { entry: "a", text: "a" } });
     expect(reminds(onDay(plain, "a", TODAY, afternoon))).toEqual([]);
   });
 
@@ -335,7 +336,7 @@ describe("a challenge's reminder: the evening of the earliest day on or after to
 
   it("anything asked about that isn't a challenge: answered, only: not filed, not done", () => {
     const m = apply(
-      new Model(),
+      localModel(),
       { type: "create", data: { entry: "a", text: "how's the knee" } },
       { type: "remind", data: { entry: "a", at: evening(18) } },
     );

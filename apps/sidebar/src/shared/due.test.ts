@@ -5,7 +5,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { asking, pastDue, type Asking } from "./due";
-import { Model, type Ev } from "./model";
+import type { Ev } from "./model";
+import { localModel } from "$shared/livestore/local";
 
 interface Case {
   name: string;
@@ -95,7 +96,7 @@ const SAID: [string, Ev[]][] = [
 ];
 
 function outOf(name: string, facts: Ev[]): Case {
-  const m = new Model();
+  const m = localModel();
   for (const f of facts) m.apply(f);
   const late = [...new Set(facts.flatMap((f) => ("entry" in f.data ? [f.data.entry] : [])))].flatMap((e) => {
     const day = pastDue(m, e, TODAY);

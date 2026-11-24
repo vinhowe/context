@@ -72,10 +72,10 @@ export const REPORT_APPLY: {
   remind: (m: Model, ev: Envelope<"remind">) => void;
 } = {
   report: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.reports.report(ev, m.predictions.of(ev.data.entry));
+    if (m.exists(ev.data.entry)) m.reports.report(ev, m.predictions.of(ev.data.entry));
   },
   remind: (m, ev) => {
-    if (m.entries.has(ev.data.entry)) m.reports.remind(ev);
+    if (m.exists(ev.data.entry)) m.reports.remind(ev);
   },
 };
 

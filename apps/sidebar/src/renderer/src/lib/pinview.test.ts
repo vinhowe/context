@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { Model, type Draft, type Stance } from "$shared/model";
+import { type Model, type Draft, type Stance } from "$shared/model";
 import { pinOf } from "$shared/pins";
 import { pinCount, pinGroups, pinnedWords, pinOffer, stripPins, termOf } from "./pinview";
+import { localModel } from "$shared/livestore/local";
 
 const SAT = "2026-10-03";
 let clock = Date.parse("2026-09-20T15:00:00Z");
@@ -25,7 +26,7 @@ const filed = (entry: string, thread: string, stance?: Stance): Draft[] => [
 /** In thread T: a at 5 and b at 3 (held), c with no stance and d at 5 (both due). In F, which is
  *  finished: e. */
 function pinned(): Model {
-  const m = new Model();
+  const m = localModel();
   apply(m, { type: "create", data: { entry: "T", text: "T" } }, { type: "create", data: { entry: "F", text: "F" } });
   apply(m, ...filed("a", "T", 5), ...filed("b", "T", 3), ...filed("c", "T"), ...filed("d", "T", 5), ...filed("e", "F"));
   apply(m, pin("a", "T", "2026-10-10"), pin("b", "T", null), pin("d", "T", "2026-10-02"), pin("c", "T", "2026-10-01"));
@@ -44,7 +45,7 @@ describe("the pins view", () => {
       ["finished", ["e"]],
     ]);
     expect(pinCount(groups)).toBe("5 pins, 2 due");
-    expect(pinCount(pinGroups(new Model(), SAT))).toBe("");
+    expect(pinCount(pinGroups(localModel(), SAT))).toBe("");
   });
 
   it("puts overall pins (a loose entry, or a whole thread) after the due ones", () => {

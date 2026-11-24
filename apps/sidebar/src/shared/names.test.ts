@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
-import { Model, type Draft } from "./model";
+import { type Model, type Draft } from "./model";
 import { agoWords, byName, nameContext, sharedNames } from "./names";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-10-12T15:00:00.000Z");
 function apply(m: Model, ...drafts: Draft[]): void {
@@ -17,7 +18,7 @@ const thread = (m: Model, entry: string, text: string, parent?: string): void =>
 
 describe("names find, ids identify", () => {
   it("a whole name, case and spacing aside: one is it, several are offered, the latest first", () => {
-    const m = new Model();
+    const m = localModel();
     thread(m, "home", "Home");
     thread(m, "work", "Work");
     thread(m, "g1", "Groceries", "home");
@@ -30,7 +31,7 @@ describe("names find, ids identify", () => {
   });
 
   it("tells two of a name apart by where each lives and when it was last active", () => {
-    const m = new Model();
+    const m = localModel();
     thread(m, "home", "Home");
     thread(m, "g1", "Groceries", "home");
     thread(m, "g2", "Groceries");

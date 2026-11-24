@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
-import { Model, type Draft, type Ev } from "./model";
+import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { inThreadOrder, movedIn, placedIn } from "./threadorder";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-11-08T15:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -21,7 +22,7 @@ const order = (...ids: string[]): Draft => ({ type: "order", data: { thread: "T"
 const shown = (m: Model) => inThreadOrder(m, "T", m.members("T")).map((e) => e.id);
 const thread = (): Model =>
   run(
-    new Model(),
+    localModel(),
     { type: "create", data: { entry: "T", text: "T" } },
     { type: "open", data: { entry: "T" } },
     ...write("a"),

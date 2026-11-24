@@ -86,10 +86,18 @@ order is still one order, agreed by all.
 7. Stage 2, a part at a time, LiveStore only (the user, 2026-11-24): its table definitions are
    the one schema, its query builder the simple reads, raw SQL checked against a table's row schema
    the few joins. Drizzle would have been a second schema, and its types would lie through
-   LiveStore (it converts rows in its own drivers). Begun: entries and filings as tables, kept by
-   materializers as plain SQL (entries.ts), held to the Model on any history (entries.test.ts);
-   nothing reads them yet. Next: the views that read entries and filings, then each part of the
-   Model in turn, and the `facts` table and FactFeed last.
+   LiveStore (it converts rows in its own drivers).
+   - The projection is portable SQL: tables and, for each fact, the statements it runs
+     (entries.ts), applied by LiveStore in the renderer and by node:sqlite in Node (local.ts: the
+     tests, the gateway, the perf kit), and by GRDB on the phone later. The Model takes a
+     projection (projection.ts) and reads its entries from it: loaded whole, then the entries a fact
+     touches read again (a batch's at once). Entries and filings are done: their JS appliers are
+     gone, and every view reads them from the tables, the behavior record unchanged. A test holds
+     LiveStore and node:sqlite to the same tables on any history.
+   - Next: each other part of the Model in turn (pins, orders, plans, buffers, tasks, …), then the
+     `facts` table and FactFeed, once the Model has nothing left to apply.
+   - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
+     from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.
 
 ## Found on the way
 

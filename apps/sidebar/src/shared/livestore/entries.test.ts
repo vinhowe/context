@@ -1,11 +1,12 @@
-// The entries' tables (entries.ts) say what the Model says (entryapply.ts, feel.ts), for any
-// history of the facts about entries: held to it until the Model's part goes.
+// The entries' tables (entries.ts) come out the same from LiveStore (the renderer's) as from
+// node:sqlite (local.ts: the tests', the gateway's), for any history of the facts about entries.
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { makeAdapter } from "@livestore/adapter-node";
 import { createStorePromise } from "@livestore/livestore";
-import { modelOf, stanceOf, type Draft, type Ev, type Stance } from "../model";
+import { stanceOf, type Draft, type Ev, type Stance } from "../model";
 import { events, schema } from "./schema";
+import { modelOf } from "$shared/livestore/local";
 
 const IDS = ["a", "b", "c", "t"];
 const id = fc.constantFrom(...IDS);
@@ -85,7 +86,7 @@ async function fromTables(evs: Ev[]) {
   }
 }
 
-/** What the Model says. */
+/** What the Model says, over node:sqlite. */
 function fromModel(evs: Ev[]) {
   return [...modelOf(evs).entries.values()]
     .sort((x, y) => (x.id < y.id ? -1 : 1))
@@ -110,7 +111,7 @@ function fromModel(evs: Ev[]) {
 }
 
 describe("the entries' tables", () => {
-  it("say what the Model says, for any history", async () => {
+  it("are the same from LiveStore as from node:sqlite, for any history", async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(draft, { maxLength: 30 }), async (drafts) => {
         const evs = stamp(drafts);

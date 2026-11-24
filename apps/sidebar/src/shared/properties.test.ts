@@ -3,12 +3,14 @@
 // back exactly what was there.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { Model, modelOf, stanceOf, type Draft, type Ev, type Stance } from "./model";
+import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
 import { planFor, suggestions } from "./plan";
 import { FactFeed, type ReadRows } from "./livestore/feed";
+import { LocalProjection } from "./livestore/local";
 import { inverseOf } from "./undo";
+import { localModel, modelOf } from "$shared/livestore/local";
 
 // 100 random histories per property by default (milliseconds); FC_RUNS=20000 searches deeper.
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
@@ -210,7 +212,7 @@ describe("the store's facts, read as they come", () => {
     fc.assert(
       fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
         const table = factsTable();
-        const feed = new FactFeed(table.read);
+        const feed = new FactFeed(table.read, () => new LocalProjection());
         for (const e of stamp(creates, "seed", [0, 0, 0, 0])) table.add(e);
         let n = 0;
         for (const s of steps) {
@@ -243,7 +245,7 @@ describe("the store's facts, read as they come", () => {
 });
 
 function modelFrom(history: Draft[]): Model {
-  const m = new Model();
+  const m = localModel();
   for (const e of stamp(
     [...creates, ...history],
     "laptop",

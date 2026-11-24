@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "./ids";
-import { Model, type Draft, type Ev } from "./model";
+import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { isOn, moveDrafts } from "./spans";
 import { bufferOf, queueOf } from "./buffers";
+import { localModel } from "$shared/livestore/local";
 
 let clock = Date.parse("2026-11-18T15:00:00Z");
 const stamp = (d: Draft): Ev => {
@@ -23,13 +24,13 @@ const move = (m: Model, entry: string, to: "day" | "week" | "month", from?: "day
 
 describe("the day, the week and the month", () => {
   it("start empty: nothing is on them until it's put there", () => {
-    const m = run(new Model(), create("a"));
+    const m = run(localModel(), create("a"));
     expect(where(m, "a")).toEqual([]);
     expect([bufferOf(m, "week", DAY), bufferOf(m, "month", DAY)]).toEqual([undefined, undefined]);
   });
 
   it("a row moves from one to the next: off where it was, on where it goes", () => {
-    const m = run(new Model(), create("a"));
+    const m = run(localModel(), create("a"));
     run(m, ...move(m, "a", "month"));
     expect(where(m, "a")).toEqual(["month"]);
     run(m, ...move(m, "a", "week", "month"));
@@ -41,7 +42,7 @@ describe("the day, the week and the month", () => {
   });
 
   it("the first thing put on the week or the month makes its buffer: a thread, named for it", () => {
-    const m = run(new Model(), create("a"), create("b"));
+    const m = run(localModel(), create("a"), create("b"));
     run(m, ...move(m, "a", "month"), ...move(m, "b", "week"));
     expect([bufferOf(m, "month", DAY)?.text, bufferOf(m, "week", DAY)?.text]).toEqual([
       "November 2026",
@@ -55,20 +56,20 @@ describe("the day, the week and the month", () => {
   });
 
   it("a thread's entry put on the week stays in its thread too", () => {
-    const m = run(new Model(), create("t"), create("a"), { type: "file", data: { entry: "a", thread: "t" } });
+    const m = run(localModel(), create("t"), create("a"), { type: "file", data: { entry: "a", thread: "t" } });
     run(m, ...move(m, "a", "week"));
     expect([...(m.get("a")?.filings.keys() ?? [])]).toEqual(["t", bufferOf(m, "week", DAY)?.id]);
   });
 
   it("moved to where it is, or onto where it already is, nothing changes", () => {
-    const m = run(new Model(), create("a"));
+    const m = run(localModel(), create("a"));
     run(m, ...move(m, "a", "day"));
     expect(move(m, "a", "day", "day")).toEqual([]);
     expect(move(m, "a", "day")).toEqual([]);
   });
 
   it("one undo puts it back where it was, and a buffer it made goes", () => {
-    const m = run(new Model(), create("a"));
+    const m = run(localModel(), create("a"));
     run(m, ...move(m, "a", "day"));
     const batch = move(m, "a", "month", "day");
     const back = inverseOf(batch, m) ?? [];

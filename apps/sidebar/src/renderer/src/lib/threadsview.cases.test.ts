@@ -4,9 +4,10 @@
 // are the ones the phone follows; this test holds the sidebar to them too.
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { modelOf, type Entry, type Ev, type Model } from "$shared/model";
+import { type Entry, type Ev, type Model } from "$shared/model";
 import { areasIn, type Areas } from "./areas";
 import { threadsTop } from "./today";
+import { modelOf } from "$shared/livestore/local";
 
 interface Out {
   activity: Record<string, string>;
