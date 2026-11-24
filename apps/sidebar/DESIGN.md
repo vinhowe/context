@@ -534,8 +534,10 @@ habits `habit stand withdraw close` (see *Habits*; `mark` with `slipped`, `file`
   in place, the selected row's sibling, filed in the thread it's shown in at that place in its
   order (one `order` fact when it isn't last anyway); on glance's heading, that thread's first;
   on "Linked from", the thread's last. `↵` is a new line in the row, `⇧↵` keeps it and starts the
-  next (the user's choice, against the outliner habit: entries are often paragraphs). The entry
-  box is `n`, for writing with `#` into other threads too, or from the pins, threads and log
+  next (the user's choice, against the outliner habit: entries are often paragraphs). `#` in it
+  says what the box's `#` does (other threads, a stance, `#pin`, `#today`), kept on the row being
+  written (`rowchoices.ts`), chips under it, and applied as it's kept, with the box's own facts
+  (`actions.ts` `newEntryFacts`). The entry box is `n`, for writing with `#` into other threads too, or from the pins, threads and log
   views.
 - **A level in or out** (`nesting.ts`): `⇥` / `>>` put the row under the row above it at its
   level, as its last; `⇧⇥` / `<<` take it out, right after the row it was under. Only the parent

@@ -68,7 +68,7 @@ and moving to any parent or child should be easy.
 
 4. Being built (agreed 2026-11-23): writing in the outline, not the entry box. Built: `o` / `O`
    in place, ↵ and ⇧↵, the box on `n`, j / k between rows while editing, Tab / ⇧Tab and >> / <<.
-   Next: `#` in a new row, the box summoned.
+   `#` in a new row (its choices, as the box's). Next: the box summoned.
    - `o` / `O` open a new row in place, after or before the selected one, as its sibling (filed
      where it's shown). `i` / `a` / `e` edit a row in place, as now.
    - While writing a row: ↵ a new line in it, ⇧↵ the next row (the user's choice, against the

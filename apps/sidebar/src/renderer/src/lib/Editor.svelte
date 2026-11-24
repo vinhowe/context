@@ -33,6 +33,7 @@
     onplace,
     onnext,
     onshift,
+    choosing = false,
   }: {
     /** The entry edited (for # to file it). */
     entry?: Id;
@@ -57,6 +58,8 @@
     onnext?: (text: string) => void;
     /** Tab / ⇧Tab: closed with the text as it is, for its row to go a level in or out. */
     onshift?: (text: string, dir: 1 | -1) => void;
+    /** A row being written: # picks its choices, kept with it (rowchoices.ts). */
+    choosing?: boolean;
   } = $props();
 
   let el: HTMLDivElement;
@@ -135,6 +138,7 @@
         },
         cursor: (v) => {
           if (entry) watchMention(v, entry);
+          else if (choosing) watchMention(v, null);
           watchLink(v);
         },
         focus: (f) => {

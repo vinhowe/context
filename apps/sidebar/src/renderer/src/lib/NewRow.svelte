@@ -1,6 +1,7 @@
 <script lang="ts">
   // A row being written in place (o / O: newrow.ts), drawn as a row: its bullet, and the editor
-  // where its text will be, at its sibling's depth. j/k past it keep it and go on (newrow.ts).
+  // where its text will be, at its sibling's depth, and what # has said for it under that. j/k
+  // past it keep it and go on (newrow.ts).
   import { untrack } from "svelte";
   import { cancelEdit } from "./edit";
   import type { VimMode } from "./editor";
@@ -9,6 +10,7 @@
   import { ui, type NewRow } from "./ui.svelte";
   import Bullet from "./Bullet.svelte";
   import Editor from "./Editor.svelte";
+  import RowChips from "./RowChips.svelte";
 
   const { row, onmode }: { row: NewRow; onmode: (m: VimMode) => void } = $props();
   /** Where it is, as it opened (once it's kept or left, the row being written is gone). */
@@ -31,8 +33,10 @@
         hasneighbor={(dir: 1 | -1) => !!besideNew(placed, dir)}
         onboundary={(dir: 1 | -1) => void leaveNew(keeping, placed, dir)}
         onshift={(text: string, dir: 1 | -1) => shiftNew(placed, text, dir)}
+        choosing
         {onmode}
       />
+      {#if ui.editing?.kind === "new" && ui.editing.choices}<RowChips choices={ui.editing.choices} />{/if}
     </div>
   </div>
 </div>

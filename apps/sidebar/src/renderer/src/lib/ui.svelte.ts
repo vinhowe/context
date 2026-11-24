@@ -4,7 +4,7 @@
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
 import type { Span } from "$shared/buffers";
-import type { Id } from "$shared/model";
+import type { Id, Stance } from "$shared/model";
 import type { LayoutChange, SidebarStatus, Server } from "$shared/ipc";
 import { enterInsert, type VimMode } from "./editor";
 
@@ -46,6 +46,17 @@ export interface NewRow {
   depth: number;
   /** What's written in it so far, when it's moved (Tab / ⇧Tab) before it's kept. */
   text?: string;
+  /** What # has said for it (rowchoices.ts), applied as it's kept. */
+  choices?: RowChoices;
+}
+
+/** A row being written's # choices, as the entry box keeps its draft's. */
+export interface RowChoices {
+  extra: Id[];
+  stance: Stance | null;
+  /** #pin's term, as typed. */
+  pin: string | null;
+  today: boolean;
 }
 
 type Editing =

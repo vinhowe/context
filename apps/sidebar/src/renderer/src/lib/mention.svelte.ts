@@ -1,5 +1,6 @@
-// # in the entry box, or in an entry edited in place (where picking files it at once, or takes it
-// out, and #1–#5 set its stance; :pin pins there): pick threads to file into, inline. "#" (not "# ", a heading) opens a
+// # in the entry box, in a row being written (its choices, as the box's: rowchoices.ts), or in an
+// entry edited in place (where picking files it at once, or takes it out, and #1–#5 set its
+// stance; :pin pins there): pick threads to file into, inline. "#" (not "# ", a heading) opens a
 // picker on the text after it. Picking adds the thread as a destination and removes the
 // "#query" text; picking one already added removes it. "#1"–"#5" set the entry's stance, and
 // "#pin" (or "#pin 2w", "#pin always") pins it in the thread it's written into, once it's sent.
@@ -16,6 +17,7 @@ import { named } from "$shared/names";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
+import { chosen, onRow, rowThread } from "./rowchoices";
 import { listStep } from "./keys";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
@@ -43,42 +45,47 @@ function addedFirst(pool: Entry[], added: Id[]): Entry[] {
   return [...mine, ...pool.filter((t) => !added.includes(t.id))];
 }
 
-/** Where the # is typed: an entry edited in place (its editor), or the entry box (null). */
-type Target = { entry: Id; editor: EditorView } | null;
+/** Where the # is typed: an entry edited in place, or a row being written (entry: null; its
+ *  choices: rowchoices.ts), in its editor; or the entry box (null). */
+type Target = { entry: Id | null; editor: EditorView } | null;
 
 /** The entry edited in place the # is in, if it's one. */
-const editedEntry = (): Entry | undefined => (mention.target ? store.model.get(mention.target.entry) : undefined);
+const editedEntry = (): Entry | undefined =>
+  mention.target?.entry ? store.model.get(mention.target.entry) : undefined;
 
-/** The threads it's going into already: the entry's own, or the box's choices. */
+/** The threads it's going into already: the entry's own, the row's choices, or the box's. */
 function addedNow(): Id[] {
   const e = editedEntry();
-  return e ? [...e.filings.keys()] : compose.extra;
+  return e ? [...e.filings.keys()] : mention.target ? (chosen()?.extra ?? []) : compose.extra;
 }
 
 /** Its stance now. */
 const stanceNow = (): Stance | null => {
   const e = editedEntry();
-  return e ? (stanceOf(e) ?? null) : compose.stance;
+  return e ? (stanceOf(e) ?? null) : mention.target ? (chosen()?.stance ?? null) : compose.stance;
 };
+
+/** Nothing to write into but # threads (a row's or the box's): a pin is overall. */
+const nowhere = (): boolean => (mention.target ? !rowThread() && !chosen()?.extra.length : !compose.dests.length);
 
 /** "#pin [term]": offered when the term reads as one; in the thread written into, or overall. */
 function pinItem(query: string): MentionItem | undefined {
-  if (mention.target) return undefined; // (editing in place, :pin pins)
+  if (mention.target?.entry) return undefined; // (editing in place, :pin pins)
   const typed = /^pin(?:\s+(.*))?$/i.exec(query);
   if (!typed) return undefined;
   const term = (typed[1] ?? "").trim().toLowerCase() || termLine(undefined, view.today);
   const parsed = parseTerm(term, view.today);
-  const overall = !compose.dests.length; // nothing to write into: it's pinned overall
+  const overall = nowhere();
   return "error" in parsed
     ? undefined
     : { kind: "pin", term, label: pinOffer(term, parsed.until, view.today, overall) };
 }
 
-/** "#today" (from "#tod"): on today's plan once sent, as the phone's captures say it. In the box
- *  only: an entry edited in place goes on the day with c. */
+/** "#today" (from "#tod"): on today's plan once sent, as the phone's captures say it. Not editing
+ *  in place: an entry written already goes on the day with c. */
 const todayItem = (query: string): MentionItem | undefined =>
-  !mention.target && query.trim().length >= 3 && "today".startsWith(query.trim().toLowerCase())
-    ? { kind: "today", on: compose.today }
+  !mention.target?.entry && query.trim().length >= 3 && "today".startsWith(query.trim().toLowerCase())
+    ? { kind: "today", on: mention.target ? chosen()?.today === true : compose.today }
     : undefined;
 
 /** '#"name"' (the closing quote optional): the name, for threads alone. */
@@ -113,7 +120,7 @@ function threadsFor(q: string, quoted = false): MentionItem[] {
 /** The threads a name matches: fuzzily, or (`words`, typed unquoted with spaces) word by word. */
 function ranked(q: string, words = false): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
-  const self = mention.target?.entry;
+  const self = mention.target?.entry ?? rowThread();
   const pool = view.threads.filter((t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved");
   const added = addedNow();
   // (Every one called exactly that first, the latest first: two may share a name, names.ts.)
@@ -159,10 +166,10 @@ function queryAt(editor: EditorView, head: number): string | undefined {
   )?.[2];
 }
 
-/** The text or cursor moved in the entry box (or in `entry`, edited in place): open, follow or
- *  close the picker. */
-export function watchMention(editor: EditorView, entry?: Id): void {
-  mention.target = entry ? { entry, editor } : null;
+/** The text or cursor moved in the entry box (or in `entry` edited in place; null: a row being
+ *  written): open, follow or close the picker. */
+export function watchMention(editor: EditorView, entry?: Id | null): void {
+  mention.target = entry === undefined ? null : { entry, editor };
   const { head } = editor.state.selection.main;
   const query = queryAt(editor, head);
   if (query === undefined || !editor.hasFocus) {
@@ -199,7 +206,7 @@ export async function acceptMention(item: MentionItem | undefined, via: string):
   used(PICKED[item.kind], at.query.startsWith('"') ? '"' : via);
   editor.dispatch({ changes: { from: spaceBefore(editor, at), to: at.to, insert: "" } });
   mention.at = null;
-  await (target ? onEntry(item, target.entry) : onBox(item));
+  await (target?.entry ? onEntry(item, target.entry) : target ? onRow(item) : onBox(item));
 }
 
 /** Where the "#query" taken out starts: with the space before it too when it ends its line, so

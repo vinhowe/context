@@ -113,3 +113,15 @@ S("Esc Esc, u: out a level again", k("Escape", "Escape", "u"));
 // ---- At glance too: the row above isn't a thread yet, and glance's folds aren't open by default.
 S("q, Tab on Morning run: under the row above it, its fold open", k("q"), row("Morning run"), k("Tab"));
 S("⇧Tab: out again, right after it", k("Shift+Tab"));
+
+// ---- # in a row being written (rowchoices.ts): its choices, as the entry box's, kept with it.
+S(
+  "into Groceries, G, o, words and #reci: Recipes offered",
+  k("Space"),
+  t("groceries"),
+  k("Enter", "G", "o"),
+  t("flour for the bread #reci"),
+);
+S("↵: Recipes chosen, a chip under the row, #reci gone from its words", k("Enter"));
+S("#3 ↵: stance 3; #pin 2w ↵: a pin", t(" #3"), k("Enter"), t(" #pin 2w"), k("Enter"));
+S("Esc Esc: kept, in Groceries and Recipes, felt, pinned", k("Escape", "Escape"));

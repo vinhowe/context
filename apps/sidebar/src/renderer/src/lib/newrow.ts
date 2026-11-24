@@ -9,15 +9,17 @@ import { bufferFor, bufferOf, type Span } from "$shared/buffers";
 import { newId } from "$shared/ids";
 import type { Draft, Id } from "$shared/model";
 import { placedIn } from "$shared/threadorder";
+import { parseTerm } from "$shared/when";
 import { isGlance, spotOf } from "./glance";
 import { editableFrom, editInto, handoff } from "./edit";
 import { glanceSpot } from "./glancekeys";
+import { newEntryFacts, type EntryChoices } from "./actions";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
 import { isDaySection, isRow, type Line, type Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { flash, focusComposer, focusRoot, ui, type NewRow } from "./ui.svelte";
+import { flash, focusComposer, focusRoot, ui, type NewRow, type RowChoices } from "./ui.svelte";
 import { view } from "./view.svelte";
 
 type Into = NewRow["into"];
@@ -92,14 +94,26 @@ function threadFor(into: Into): { thread: Id | null; making: Draft[] } {
   return { thread: made.thread, making: made.drafts };
 }
 
-/** The facts that keep it: made (and its period's thread first, if need be), filed, placed. */
+/** What # said for it, as the entry box's choices are applied (#pin's term read as of now). */
+function saidFor(c: RowChoices | undefined, making: Draft[]): EntryChoices {
+  const term = c?.pin != null ? parseTerm(c.pin, view.today) : undefined;
+  const pin = term && !("error" in term) ? term : undefined;
+  return {
+    stance: c?.stance ?? null,
+    before: making,
+    ...(pin ? { pin } : {}),
+    ...(c?.today ? { today: view.today } : {}),
+  };
+}
+
+/** The facts that keep it: made (and its period's thread first, if need be), filed where it's
+ *  written and where # said, felt, pinned, on today, and placed. */
 function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
   const { thread, making } = threadFor(row.into);
-  const drafts: Draft[] = [...making, { type: "create", data: { entry, text } }];
-  if (!thread) return drafts;
-  drafts.push({ type: "file", data: { entry, thread } });
-  const order = placedIn(orderOf(thread), entry, row.anchor, row.before);
-  if (order) drafts.push({ type: "order", data: { thread, order } });
+  const extra = (row.choices?.extra ?? []).filter((id) => id !== thread);
+  const drafts = newEntryFacts(entry, text, thread ? [thread, ...extra] : extra, saidFor(row.choices, making));
+  const order = thread ? placedIn(orderOf(thread), entry, row.anchor, row.before) : undefined;
+  if (thread && order) drafts.push({ type: "order", data: { thread, order } });
   return drafts;
 }
 
@@ -170,5 +184,6 @@ export function shiftNew(row: NewRow, text: string, dir: 1 | -1): void {
   const moved = dir > 0 ? newIn(row) : newOut(row);
   if (!moved)
     flash(dir > 0 ? "Nothing above it at its level to go under" : "It's at the top level here already", "warn");
-  ui.editing = { ...(moved ?? row), text };
+  const choices = ui.editing?.kind === "new" ? ui.editing.choices : undefined; // (as # left them)
+  ui.editing = { ...(moved ?? row), text, ...(choices ? { choices } : {}) };
 }
