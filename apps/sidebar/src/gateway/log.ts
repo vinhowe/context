@@ -49,8 +49,8 @@ export class HubLog {
     }
   }
 
-  /** Everything the hub has that this hasn't. A hub whose log was started again (the dev hub,
-   *  reset) means starting again here too. */
+  /** Everything the hub has that this hasn't. A hub whose log was started again means starting
+   *  again here too. */
   async pull(): Promise<void> {
     const got = readPulled(await hubJson(`${this.url}/events?after=${String(this.seq)}`));
     if (got.hub !== undefined && this.hub !== undefined && got.hub !== this.hub) {
