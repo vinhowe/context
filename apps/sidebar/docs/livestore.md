@@ -120,8 +120,11 @@ order is still one order, agreed by all.
    kept in the extension's storage, one leader for every pane, synced with the hub), the service
    worker posting the little that's its own (a watched page's change) in vocabulary 2. Link
    previews came back to the hub with it. The old extension had kept sending looks into the new
-   log (1,185 of them, ignored by every client): the hub now refuses a fact in the old envelope
-   (one with a `v`), so a client that wasn't updated can't add to the log.
+   log (1,272 of them, ignored by every client): the hub now refuses a fact in the old envelope
+   (one with a `v`), so a client that wasn't updated can't add to the log, and the log was written
+   again without them (2026-11-24: 5,390 facts, the 15 other old ones kept without their `v`; the
+   old log in `~/.local/share/note-hub.before-dropping-looks`). Every device's store starts again
+   from a new log: photon's was set aside and refilled from the hub.
 
 ## Found on the way
 
