@@ -35,7 +35,7 @@ export class LocalProjection implements Projection {
   }
 
   put(e: Ev): void {
-    for (const op of factOps(e.type, e.data, e.at, e.actor)) this.db.prepare(op.sql).run(named(op.sql, op.bindValues));
+    for (const op of factOps(e.type, e.data, e)) this.db.prepare(op.sql).run(named(op.sql, op.bindValues));
   }
 
   rows(sql: string, bind: Bind): readonly unknown[] {

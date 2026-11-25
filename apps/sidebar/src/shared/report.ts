@@ -2,8 +2,9 @@
 // per day (`report`), whether it went as predicted if said, and a time to be asked (`remind`), by
 // the device that said so. Each answer keeps the prediction that stood when it was written
 // (challenge.ts), so saying it differently later never changes what an old answer answered.
-import type { Envelope, EventData, Id, Matched } from "./events";
+import type { EventData, Id, Matched } from "./events";
 import type { Draft, Model } from "./model";
+import type { Standing } from "./livestore/standing";
 import { dayOf } from "./plan";
 
 export interface Report {
@@ -20,18 +21,26 @@ export interface Reminder {
   device: string;
 }
 
+/** Each challenge's answers and reminders, as they stand (livestore/standing.ts: an answer per
+ *  entry and day, the latest said whole, with the prediction it answered; a reminder per entry). */
 export class Reports {
-  private readonly byEntry = new Map<Id, Map<string, Report>>();
-  private readonly reminders = new Map<Id, Reminder>();
+  constructor(
+    private readonly answers: Standing<Report>,
+    private readonly reminders: Standing<Reminder>,
+  ) {}
 
   /** Its answers, the latest day first. */
   of(entry: Id): Report[] {
-    return [...(this.byEntry.get(entry)?.values() ?? [])].sort((a, b) => b.day.localeCompare(a.day));
+    return this.answers
+      .entries()
+      .filter(([k]) => k.startsWith(`${entry} `))
+      .map(([, r]) => r)
+      .sort((a, b) => b.day.localeCompare(a.day));
   }
 
   /** That day's answer, if there's one. */
   on(entry: Id, day: string): Report | undefined {
-    return this.byEntry.get(entry)?.get(day);
+    return this.answers.get(`${entry} ${day}`);
   }
 
   /** When it's to be asked about, if it is. */
@@ -41,22 +50,30 @@ export class Reports {
 
   /** Every reminder standing. */
   allReminders(): [Id, Reminder][] {
-    return [...this.reminders];
+    return this.reminders.entries();
   }
+}
 
-  /** `predicted`: the prediction standing as it's written. */
-  report({ data }: Envelope<"report">, predicted: string): void {
-    const days = this.byEntry.get(data.entry) ?? new Map<string, Report>();
-    const { day, words, matched } = data;
-    if (words) days.set(day, { day, words, predicted, ...(matched ? { matched } : {}) });
-    else days.delete(day);
-    this.byEntry.set(data.entry, days);
-  }
+const MATCHED = new Set<unknown>(["yes", "partly", "no"]);
 
-  remind({ data, device }: Envelope<"remind">): void {
-    if (data.at) this.reminders.set(data.entry, { at: data.at, device });
-    else this.reminders.delete(data.entry);
-  }
+/** An answer as the table holds it, checked. */
+export function reportFrom(v: unknown): Report | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.day !== "string" || typeof r.words !== "string" || typeof r.predicted !== "string") return null;
+  return {
+    day: r.day,
+    words: r.words,
+    predicted: r.predicted,
+    ...(MATCHED.has(r.matched) ? { matched: r.matched as Matched } : {}),
+  };
+}
+
+/** A reminder as the table holds it, checked. */
+export function reminderFrom(v: unknown): Reminder | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  return typeof r.at === "string" && typeof r.device === "string" ? { at: r.at, device: r.device } : null;
 }
 
 /** How its answers went against their predictions: how many said each. */
@@ -65,19 +82,6 @@ export function tally(reports: readonly Report[]): Record<Matched, number> {
   for (const r of reports) if (r.matched) out[r.matched]++;
   return out;
 }
-
-/** The model's appliers (only for entries it knows). */
-export const REPORT_APPLY: {
-  report: (m: Model, ev: Envelope<"report">) => void;
-  remind: (m: Model, ev: Envelope<"remind">) => void;
-} = {
-  report: (m, ev) => {
-    if (m.exists(ev.data.entry)) m.reports.report(ev, m.predictions.of(ev.data.entry));
-  },
-  remind: (m, ev) => {
-    if (m.exists(ev.data.entry)) m.reports.remind(ev);
-  },
-};
 
 export const REPORT_UNDO = {
   report: ({ data }: { data: EventData["report"] }, { model }: { model: Model }): Draft[] => {

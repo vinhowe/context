@@ -4,28 +4,31 @@
 // start holds from the day it was said until another says otherwise, so a change never moves an
 // earlier day: each day reads the latest said from on or before it.
 import type { Envelope, Id } from "./events";
-import type { Model } from "./model";
+import type { Standing } from "./livestore/standing";
 
 export type Division = Omit<Envelope<"divide">["data"], "from">;
 
 /** Before anything's said: morning at 7, afternoon at 12, evening at 5, the day over at 10. */
 export const DIVISION: Division = { morning: "07:00", afternoon: "12:00", evening: "17:00", end: "22:00" };
 
+const isDivision = (v: unknown): v is Division =>
+  typeof v === "object" &&
+  v !== null &&
+  (["morning", "afternoon", "evening", "end"] as const).every(
+    (k) => typeof (v as Record<string, unknown>)[k] === "string",
+  );
+
+/** A division as the table holds it, checked. */
+export const divisionFrom = (v: unknown): Division | null => (isDivision(v) ? v : null);
+
+/** Each day's order and where the parts of the day start, as they stand (livestore/standing.ts). */
 export class Arrangement {
-  /** day → its plan in order, as last arranged */
-  private readonly orders = new Map<string, Id[]>();
-  /** from day → where the parts start from then on, as last said for that day */
-  private readonly divisions = new Map<string, Division>();
-
-  /** (Arranged as nothing: no order, as before any was said; undo says so.) */
-  arrange({ data }: Envelope<"arrange">): void {
-    if (data.order.length) this.orders.set(data.day, data.order);
-    else this.orders.delete(data.day);
-  }
-
-  divide({ data: { from, ...division } }: Envelope<"divide">): void {
-    this.divisions.set(from, division);
-  }
+  constructor(
+    /** day → its plan in order, as last arranged (arranged as nothing: no order, as before any) */
+    private readonly orders: Standing<readonly Id[]>,
+    /** from day → where the parts start from then on, as last said for that day */
+    private readonly divisions: Standing<Division>,
+  ) {}
 
   orderOf(day: string): readonly Id[] | undefined {
     return this.orders.get(day);
@@ -43,18 +46,6 @@ export class Arrangement {
     return this.divisions.get(from);
   }
 }
-
-export const ARRANGE_APPLY: {
-  arrange: (m: Model, ev: Envelope<"arrange">) => void;
-  divide: (m: Model, ev: Envelope<"divide">) => void;
-} = {
-  arrange: (m, ev) => {
-    m.arrangement.arrange(ev);
-  },
-  divide: (m, ev) => {
-    m.arrangement.divide(ev);
-  },
-};
 
 /** A day's items in its order: those it names as named, then the rest as they came. */
 export function inOrder<T extends { entry: Id }>(items: readonly T[], order: readonly Id[] | undefined): T[] {

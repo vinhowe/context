@@ -12,12 +12,12 @@ import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
 import { Plans, PLAN_APPLY } from "./plan";
-import { Arrangement, ARRANGE_APPLY } from "./arrange";
+import { Arrangement, divisionFrom } from "./arrange";
 import { Dues, type Said } from "./due";
-import { Rankings, RANK_APPLY } from "./ranking";
+import { Rankings } from "./ranking";
 import { LISTLESS } from "./listless";
 import { Predictions } from "./challenge";
-import { Reports, REPORT_APPLY } from "./report";
+import { reminderFrom, reportFrom, Reports } from "./report";
 import { ThreadOrders } from "./threadorder";
 import { Buffers } from "./buffers";
 import { Backlinks } from "./refs";
@@ -69,10 +69,7 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
  *  livestore/entries.ts). */
 const APPLY: { [K in EventType]?: Applier<K> } = {
   ...PLAN_APPLY,
-  ...ARRANGE_APPLY,
   ...TASK_APPLY,
-  ...RANK_APPLY,
-  ...REPORT_APPLY,
 };
 
 /** More entries touched than this, and they're all read again (one query, not many). */
@@ -98,11 +95,15 @@ export class Model {
     private: new Standing("private", this.said, (v) => (v === true ? true : null)),
     order: new Standing("order", this.said, (v) => (isIds(v) ? v : null)),
     due: new Standing("due", this.said, (v) => (isSaid(v) ? v : null)),
+    report: new Standing("report", this.said, reportFrom),
+    remind: new Standing("remind", this.said, reminderFrom),
+    arrange: new Standing("arrange", this.said, (v) => (isIds(v) ? v : null)),
+    divide: new Standing("divide", this.said, divisionFrom),
   };
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans();
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
-  readonly arrangement = new Arrangement();
+  readonly arrangement = new Arrangement(this.stands.arrange, this.stands.divide);
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins(() => this.projection.rows("select * from pins order by rowid", {}));
   /** Tasks, and which are under way (tasks.ts). */
@@ -112,11 +113,13 @@ export class Model {
   /** What you've said is due, and when you'd start (due.ts). */
   readonly dues = new Dues(this.stands.due);
   /** Each list's scores, from its sittings' choices (ranking.ts). */
-  readonly rankings = new Rankings();
+  readonly rankings = new Rankings((thread) =>
+    this.projection.rows("select items, picks from sittings where thread = $t order by rowid", { t: thread }),
+  );
   /** Each challenge's prediction (challenge.ts). */
   readonly predictions = new Predictions(this.stands.predict);
   /** How the cards went, and when to be asked (report.ts). */
-  readonly reports = new Reports();
+  readonly reports = new Reports(this.stands.report, this.stands.remind);
   /** Threads put in your order (threadorder.ts). */
   readonly orders = new ThreadOrders(this.stands.order);
   /** Which entries refer to which (refs.ts): backlinks. */
@@ -176,6 +179,7 @@ export class Model {
     if (isKind(ev.type)) this.stands[ev.type].stale();
     if (ev.type === "pin" || ev.type === "unpin") this.pins.stale();
     if (ev.type === "buffer") this.buffers.stale();
+    if (ev.type === "compare") this.rankings.stale();
   }
 
   /** Entries read from the projection: these replace what was kept of them (`ids`: those asked

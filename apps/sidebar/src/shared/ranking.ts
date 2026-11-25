@@ -4,7 +4,7 @@
 // (each a mean and how unsure it is), and stored nowhere. Scores are a thread's: the same entry
 // ranks for one list's purpose, not for all. What to ask next is the pair whose answer would teach
 // the most about the top of the list. The phone and Context follow the same rules (compare.cases).
-import type { Envelope, Id } from "./events";
+import type { Id } from "./events";
 import type { Entry, Model } from "./model";
 
 /** TrueSkill's usual numbers: a new entry's mean and spread, and how much one choice can say. */
@@ -67,30 +67,49 @@ function replay(scores: Map<Id, Score>, { items, picks }: Sitting): void {
 }
 
 /** Every thread's scores, as its sittings' choices add up. */
+const isIds = (v: unknown): v is Id[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === "number");
+
+/** A sitting as the table holds it (livestore/sittings.ts), checked. */
+function sittingFrom(v: unknown): Sitting | null {
+  if (typeof v !== "object" || v === null) return null;
+  const r = v as Record<string, unknown>;
+  const items: unknown = JSON.parse(String(r.items));
+  const picks: unknown = JSON.parse(String(r.picks));
+  return isIds(items) && isNums(picks) ? { items, picks } : null;
+}
+
+/** Each list's scores, worked out from its sittings when asked (again after a `compare`: `stale`). */
 export class Rankings {
   private readonly scores = new Map<Id, Map<Id, Score>>();
 
-  say({ data }: Envelope<"compare">): void {
-    let in_ = this.scores.get(data.thread);
-    if (!in_) this.scores.set(data.thread, (in_ = new Map<Id, Score>()));
-    replay(in_, data);
+  constructor(private readonly sittingsOf: (thread: Id) => readonly unknown[]) {}
+
+  stale(): void {
+    this.scores.clear();
+  }
+
+  private logged(thread: Id): Map<Id, Score> {
+    let s = this.scores.get(thread);
+    if (s) return s;
+    s = new Map<Id, Score>();
+    for (const r of this.sittingsOf(thread)) {
+      const sitting = sittingFrom(r);
+      if (sitting) replay(s, sitting);
+    }
+    this.scores.set(thread, s);
+    return s;
   }
 
   /** A thread's scores (never compared: a new one's), with a sitting still going, not yet a fact,
    *  added on (to a copy: the log's stay as they are). */
   in(thread: Id, going?: Sitting): (entry: Id) => Score {
-    const logged = this.scores.get(thread);
+    const logged = this.logged(thread);
     const scores = going ? new Map(logged) : logged;
-    if (going && scores) replay(scores, going);
-    return (entry) => scores?.get(entry) ?? { mu: MU, sigma: SIGMA };
+    if (going) replay(scores, going);
+    return (entry) => scores.get(entry) ?? { mu: MU, sigma: SIGMA };
   }
 }
-
-export const RANK_APPLY: { compare: (m: Model, ev: Envelope<"compare">) => void } = {
-  compare: (m, ev) => {
-    m.rankings.say(ev);
-  },
-};
 
 /** How a list is asked about, besides its thread: the sitting still going, its choices not yet a
  *  fact; the entries compared, when they aren't just the thread's own (Context's reading: every

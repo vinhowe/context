@@ -40,6 +40,41 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
   }),
   fc.record({ type: fc.constant("todo" as const), data: fc.record({ entry: id, on: fc.boolean() }) }),
   fc.record({
+    type: fc.constant("report" as const),
+    data: fc.record({
+      entry: id,
+      day: fc.constantFrom("2026-11-23", "2026-11-24"),
+      words: fc.constantFrom("", "went fine"),
+      matched: fc.constantFrom<"yes" | "no" | undefined>("yes", "no", undefined),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("remind" as const),
+    data: fc.record({ entry: id, at: fc.constantFrom<string | null>(null, "2026-11-24T20:00:00Z") }),
+  }),
+  fc.record({
+    type: fc.constant("compare" as const),
+    data: fc.record({
+      thread: id,
+      items: fc.constant(["a", "b"]).map((x) => [...x]),
+      picks: fc.constant([0, 1]).map((x) => [...x]),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("arrange" as const),
+    data: fc.record({ day: fc.constant("2026-11-24"), order: fc.subarray(IDS) }),
+  }),
+  fc.record({
+    type: fc.constant("divide" as const),
+    data: fc.record({
+      from: fc.constantFrom("2026-11-01", "2026-11-20"),
+      morning: fc.constant("07:00"),
+      afternoon: fc.constant("12:00"),
+      evening: fc.constant("17:00"),
+      end: fc.constantFrom("22:00", "23:00"),
+    }),
+  }),
+  fc.record({
     type: fc.constant("buffer" as const),
     data: fc.record({
       thread: fc.option(id, { nil: null }),

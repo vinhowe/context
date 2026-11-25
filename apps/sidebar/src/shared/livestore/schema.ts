@@ -59,9 +59,7 @@ const row = (type: string, a: typeof Carried.Type) =>
     .onConflict("id", "ignore");
 
 const materializers = State.SQLite.materializers(events, {
-  ...Object.fromEntries(
-    TYPES.map((t) => [t, (a: typeof Carried.Type) => [row(t, a), ...factOps(t, a.data, a.at, a.actor)]]),
-  ),
+  ...Object.fromEntries(TYPES.map((t) => [t, (a: typeof Carried.Type) => [row(t, a), ...factOps(t, a.data, a)]])),
   other: (a: typeof Carried.Type) => row(a.type ?? "other", a),
 });
 
