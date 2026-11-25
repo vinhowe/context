@@ -57,7 +57,7 @@ class Store {
     const projection: Projection = { put: () => undefined, rows };
     this.current = new Model(projection);
     this.seen = this.counts(live.query(COUNTS));
-    if (o.hub) this.watchSync(live, o);
+    if (o.hub) this.watchSync(live);
     live.subscribe(COUNTS, (now) => this.watched(now));
     if (this.early.length) this.commit(this.early.splice(0));
     this.ready = true;
@@ -116,17 +116,16 @@ class Store {
   /** How sync stands, for the mode line: whether the hub's in reach, and how many facts its
    *  leader (or this window) holds that the hub hasn't confirmed. (The leader's sync state is LiveStore's own, not
    *  its public API: the version is pinned exactly.) */
-  private watchSync(live: LiveStore, o: StoreOptions): void {
-    const server = o.server ?? undefined;
+  private watchSync(live: LiveStore): void {
     const leader = live[StoreInternalsSymbol].clientSession.leaderThread;
     let online = false;
     let upstream = 0;
     let toLeader = 0;
     const tell = () => {
       const pending = upstream + toLeader;
-      this.sync = { state: online ? "online" : "offline", pending, ...(server ? { server } : {}) };
+      this.sync = { state: online ? "online" : "offline", pending };
     };
-    this.sync = { state: "connecting", pending: 0, ...(server ? { server } : {}) };
+    this.sync = { state: "connecting", pending: 0 };
     const watch = <A>(changes: Stream.Stream<A>, take: (a: A) => void) =>
       Effect.runFork(
         Stream.runForEach(changes, (a) =>

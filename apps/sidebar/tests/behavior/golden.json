@@ -5526,44 +5526,6 @@
  },
  {
   "i": 444,
-  "label": "Esc Esc; :dev on a test's data: it says the data decides, nothing starts again",
-  "scroll": "0",
-  "text": "Log\nToday, Sat Jan 30\nLog\n4\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nLog\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\nAX off",
-  "focus": "div",
-  "selected": [
-   "<id30>"
-  ],
-  "calls": [
-   "server \"dev\""
-  ],
-  "dom": "e1a820eec601"
- },
- {
-  "i": 445,
-  "label": "on a test's own hub: the mode line doesn't say dev",
-  "scroll": "0",
-  "text": "Log\nToday, Sat Jan 30\nLog\n4\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nLog\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\nAX off",
-  "focus": "div",
-  "selected": [
-   "<id30>"
-  ],
-  "calls": [],
-  "dom": "e1a820eec601"
- },
- {
-  "i": 446,
-  "label": "nor prod",
-  "scroll": "0",
-  "text": "Log\nToday, Sat Jan 30\nLog\n4\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nLog\n\nfirst note again\n\nfirst note again\nedited\n\nsecond note and more\n\nwriting\nfirst note again\nedited\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nWrite an entry…\n\nno thread\nNORMAL\nA test's data (SIDEBAR_DATA) decides the hub\nAX off",
-  "focus": "div",
-  "selected": [
-   "<id30>"
-  ],
-  "calls": [],
-  "dom": "e1a820eec601"
- },
- {
-  "i": 447,
   "label": "Esc Esc, q, and lines on today from another device, in a thread of its own for the day: both threads are the day's",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
@@ -5575,7 +5537,7 @@
   "dom": "68804c393f13"
  },
  {
-  "i": 448,
+  "i": 445,
   "label": "K on Write the report: up, the day in your order",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nWrite the report\n\nLunch with Ana\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
@@ -5589,7 +5551,7 @@
   "dom": "595ef1c9542c"
  },
  {
-  "i": 449,
+  "i": 446,
   "label": "J: down again",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
@@ -5603,7 +5565,7 @@
   "dom": "72c6293eed8a"
  },
  {
-  "i": 450,
+  "i": 447,
   "label": "x on Morning run: done today, under closed",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nDone today, u to undo\nAX off",
@@ -5617,7 +5579,7 @@
   "dom": "a30806d4a263"
  },
  {
-  "i": 451,
+  "i": 448,
   "label": "u: not done",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
@@ -5631,7 +5593,7 @@
   "dom": "fec20e276d89"
  },
  {
-  "i": 452,
+  "i": 449,
   "label": "nothing: time for an app (a break) was here; breaks are gone (docs/vocabulary.md)",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
@@ -5643,7 +5605,7 @@
   "dom": "fec20e276d89"
  },
  {
-  "i": 453,
+  "i": 450,
   "label": "A draft at Today, in no thread",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nUndid done\nAX off",
@@ -5655,7 +5617,7 @@
   "dom": "4d53cedc2cc8"
  },
  {
-  "i": 454,
+  "i": 451,
   "label": "Space, Groceries: the box is empty there, Today's draft put aside",
   "scroll": "686",
   "text": "Groceries\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSelection deleted\nWrite an entry…\n\nGroceries\nNORMAL\nUndid done\nAX off",
@@ -5667,7 +5629,7 @@
   "dom": "78fc5bde3aa5"
  },
  {
-  "i": 455,
+  "i": 452,
   "label": "A draft in Groceries",
   "scroll": "686",
   "text": "Groceries\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSelection deleted\noat milk\nGroceries\nNORMAL\nUndid done\nAX off",
@@ -5679,7 +5641,7 @@
   "dom": "8e943cd14576"
  },
  {
-  "i": 456,
+  "i": 453,
   "label": "q: Today's draft is back",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
@@ -5691,7 +5653,7 @@
   "dom": "4e225ed9d538"
  },
  {
-  "i": 457,
+  "i": 454,
   "label": "Groceries again: its own draft is back",
   "scroll": "686",
   "text": "Groceries\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSelection deleted\noat milk\nGroceries\nNORMAL\nToday,\n-\nto go back\nAX off",
@@ -5703,7 +5665,7 @@
   "dom": "47c6037b0f88"
  },
  {
-  "i": 458,
+  "i": 455,
   "label": "gt, Reading in By area, V and j: a run of two threads, Reading and Old hobby",
   "scroll": "745",
   "text": "Threads\n23 threads, 6 in no thread\nRecent\n5\nBy area\n4\nNo thread\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nErrands\n\nHome,\nWork\n+2\nEmpty\ngo in to write\nBy area\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n9 quiet threads\npin\nGroceries\nNewthing\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nTHU, NOV 19, 2026\n07:40\n\nloose note one\n\nSAT, NOV 21, 2026\n06:20\n\nloose note two, with a link\n\n08:01\n\ncap two\n\nedited\n\nxthe whole point of all this\n\npinned\nedited\nTODAY\n08:14\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nhalf a thought\nno thread\nVISUAL\nToday,\n-\nto go back\nAX off",
@@ -5716,7 +5678,7 @@
   "dom": "1fddbfc2ca6d"
  },
  {
-  "i": 459,
+  "i": 456,
   "label": "F: the finder, to put both in another",
   "scroll": "745,0",
   "text": "Threads\n23 threads, 6 in no thread\nRecent\n5\nBy area\n4\nNo thread\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nErrands\n\nHome,\nWork\n+2\nEmpty\ngo in to write\nBy area\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n9 quiet threads\npin\nGroceries\nNewthing\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nTHU, NOV 19, 2026\n07:40\n\nloose note one\n\nSAT, NOV 21, 2026\n06:20\n\nloose note two, with a link\n\n08:01\n\ncap two\n\nedited\n\nxthe whole point of all this\n\npinned\nedited\nTODAY\n08:14\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nhalf a thought\nno thread\nFIND\nToday,\n-\nto go back\nAX off\nHome\n5\nnow\nfirst note again\n2\nnow\nWork\n2\n22h\nOld hobby\n1\n22h\nErrands\n0\n22h\npin\n0\n10w\nBlog renamed\n10\n10w\nRecipes\n3\n10w\nJob apps\n4\n10w\nBrand new\n0\n10w\nkid\n0\n10w\nSub one\n0\n10w\nNewthing\n1\n10w\nReceipts\n1\n10w\nGroceries\n13\n10w\nCooking\n0\n10w\nLetters\n0\n10w\nEgg\n1\n13w\nChicken\n1\n13w\nTaxes\n1\n13w\nGarden\n0\n13w\nOld trip\n0\n27w\nFresh\n4\n10w",
@@ -5729,7 +5691,7 @@
   "dom": "e19eadcfda86"
  },
  {
-  "i": 460,
+  "i": 457,
   "label": "groc, ↵: both in Groceries, in one undo",
   "scroll": "812",
   "text": "Threads\n23 threads, 6 in no thread\nRecent\n5\nBy area\n4\nNo thread\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\npin\nNewthing\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nTHU, NOV 19, 2026\n07:40\n\nloose note one\n\nSAT, NOV 21, 2026\n06:20\n\nloose note two, with a link\n\n08:01\n\ncap two\n\nedited\n\nxthe whole point of all this\n\npinned\nedited\nTODAY\n08:14\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nhalf a thought\nno thread\nNORMAL\nNow in Groceries\nAX off",
@@ -5743,7 +5705,7 @@
   "dom": "d91c8ff0073e"
  },
  {
-  "i": 461,
+  "i": 458,
   "label": "u: out again, both",
   "scroll": "810",
   "text": "Threads\n23 threads, 6 in no thread\nRecent\n6\nBy area\n5\nNo thread\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nGroceries\n\nHome\n\nfirst note again\n\nErrands\n\nalso in Old hobby, Reading, Work\n\nTaxes\n\nalso in Work\n\nGarden\n\nWork\n\nErrands\n\nalso in Old hobby, Reading, Home\n\nTaxes\n\nalso in Home\n\nReading\n\nErrands\n\nalso in Old hobby, Work, Home\n\nOld hobby\n\nErrands\n\nalso in Reading, Work, Home\n8 quiet threads\npin\nNewthing\nBrand new\n\nCooking\n\nLetters\n\nChicken\n\nalso in Egg\n\nEgg\n\nalso in Chicken\n\nOld trip\n\nNo thread\nTHU, NOV 19, 2026\n07:40\n\nloose note one\n\nSAT, NOV 21, 2026\n06:20\n\nloose note two, with a link\n\n08:01\n\ncap two\n\nedited\n\nxthe whole point of all this\n\npinned\nedited\nTODAY\n08:14\n\nA longer thought\n\nPlan for the week\n\nSome bold words and a link\n\none\ntwo\nSelection deleted\nhalf a thought\nno thread\nNORMAL\nUndid into a thread\nAX off",
@@ -5757,7 +5719,7 @@
   "dom": "881603fbf8af"
  },
  {
-  "i": 462,
+  "i": 459,
   "label": "q q, to Today",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
@@ -5769,7 +5731,7 @@
   "dom": "4e225ed9d538"
  },
  {
-  "i": 463,
+  "i": 460,
   "label": "q, and two more lines on today from another device: Blog post, Read the paper",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
@@ -5781,7 +5743,7 @@
   "dom": "96fcafcf05a8"
  },
  {
-  "i": 464,
+  "i": 461,
   "label": "Into Groceries; n, words and #pin 1w, then ⌘⇧↵: an entry now, pinned for the week, open in a window",
   "scroll": "763",
   "text": "Groceries\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\n#\nthread or stance\nINSERT\nEsc\nto go back to your app\nAX off",
@@ -5796,7 +5758,7 @@
   "dom": "314586555bf1"
  },
  {
-  "i": 465,
+  "i": 462,
   "label": ":today make partner breakfast: on today's thread, in one go",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\nmake partner breakfast\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nmake partner breakfast: on today, u to undo\nAX off",
@@ -5810,7 +5772,7 @@
   "dom": "ad2667460b51"
  },
  {
-  "i": 466,
+  "i": 463,
   "label": "u: gone again, one undo",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nMonday, February 1, 2027\nNORMAL\nUndid today\nAX off",
@@ -5824,7 +5786,7 @@
   "dom": "50d4b35f942b"
  },
  {
-  "i": 467,
+  "i": 464,
   "label": "into Home; p: the entry box, saying on today",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\nSelection deleted\n[An \\[article\\], fetched](https://example.com/an-article) https://example.com/another #old hobby is [An \\[article\\], fetched](https://example.com/an-article) https://example.com/untitled [here](https://example.com/x)\nHome\nOld hobby\n#\nthread or stance\non today\nINSERT\nUndid today\nAX off",
@@ -5836,7 +5798,7 @@
   "dom": "f9a3ac82de5c"
  },
  {
-  "i": 468,
+  "i": 465,
   "label": "a line and ⌘↵: written in Home, and on today",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\n#\nthread or stance\nINSERT\nAdded to Home +1, on today\nAX off",
@@ -5850,7 +5812,7 @@
   "dom": "08ab009d83de"
  },
  {
-  "i": 469,
+  "i": 466,
   "label": "Esc, q: on today's thread",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nhalf a thought\nSaturday, January 30, 2027\nNORMAL\nToday,\n-\nto go back\nAX off",
@@ -5862,7 +5824,7 @@
   "dom": "5c0c3592cdae"
  },
  {
-  "i": 470,
+  "i": 467,
   "label": "n, words and #tod: On today offered first",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\nTomorrow, Sun Jan 31\nMon Feb 1\nOn today\nNew thread “tod”\nSelection deleted\nhalf a thoughbook the dentist #todt\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nToday,\n-\nto go back\nAX off",
@@ -5874,7 +5836,7 @@
   "dom": "502609fcab17"
  },
  {
-  "i": 471,
+  "i": 468,
   "label": "↵ then ⌘↵: sent, and on today's thread",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\n#\nthread or stance\nINSERT\nAdded (no thread), on today\nAX off",
@@ -5888,7 +5850,7 @@
   "dom": "de6748ed7b66"
  },
  {
-  "i": 472,
+  "i": 469,
   "label": "Esc, gl, ⌃w k ⌃w k: glance, in the month's pane, its thread not made yet",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\no\n write\n\nWeek of January 24, 2027\n\no\n write\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nJanuary 2027\nNORMAL\nAdded (no thread), on today\nAX off",
@@ -5902,7 +5864,7 @@
   "dom": "0259603781ac"
  },
  {
-  "i": 473,
+  "i": 470,
   "label": "n, blog posts, ⌘↵: the month's thread made, with it in",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nJanuary 2027\nNORMAL\nEsc\nto go back to your app\nAX off",
@@ -5917,7 +5879,7 @@
   "dom": "0fa92711ec41"
  },
  {
-  "i": 474,
+  "i": 471,
   "label": "ww on it: moved to the week's thread, off the month's",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\no\n write\nN\n sub-thread\n\nWeek of January 24, 2027\n\nblog posts\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nJanuary 2027\nNORMAL\nTo the week, u to undo\nAX off",
@@ -5932,7 +5894,7 @@
   "dom": "fd491ee8ba90"
  },
  {
-  "i": 475,
+  "i": 472,
   "label": "⌃w j, wd on it: in the week's pane; moved to today's thread, off the week's",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\no\n write\nN\n sub-thread\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nblog posts\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nNORMAL\nTo the day, u to undo\nAX off",
@@ -5946,7 +5908,7 @@
   "dom": "8fb505fe1ca0"
  },
  {
-  "i": 476,
+  "i": 473,
   "label": "⌃w j, wm on it: in today's pane; back on the month's, off the day",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nTo the month, u to undo\nAX off",
@@ -5961,7 +5923,7 @@
   "dom": "9a4255eb01fc"
  },
  {
-  "i": 477,
+  "i": 474,
   "label": "u u u: the moves undone, on the month again",
   "scroll": "0,0,0,0,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nNORMAL\nUndid to the week\nAX off",
@@ -5978,7 +5940,7 @@
   "dom": "b64a9847bb46"
  },
  {
-  "i": 478,
+  "i": 475,
   "label": "gl, q: one pane again, today's thread",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAlready at Today\nAX off",
@@ -5992,7 +5954,7 @@
   "dom": "dcf7dc325a24"
  },
  {
-  "i": 479,
+  "i": 476,
   "label": ":predict on a line of the day: a challenge",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
@@ -6006,7 +5968,7 @@
   "dom": "25c2522d9e5b"
  },
  {
-  "i": 480,
+  "i": 477,
   "label": "X: its answer line, under it",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
@@ -6018,7 +5980,7 @@
   "dom": "aaca9f2f9621"
  },
  {
-  "i": 481,
+  "i": 478,
   "label": "how it went, ↵: as predicted?",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nAs predicted?\ny yes\np partly\nn no\n↵ just the words\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: a challenge, u to undo\nAX off",
@@ -6031,7 +5993,7 @@
   "dom": "86bba56ea28e"
  },
  {
-  "i": 482,
+  "i": 479,
   "label": "y: answered, yes, and done today",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nAnswered, yes, u to undo\nAX off",
@@ -6045,7 +6007,7 @@
   "dom": "9491bb099488"
  },
  {
-  "i": 483,
+  "i": 480,
   "label": "u: not answered, not done",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nUndid answer\nAX off",
@@ -6059,7 +6021,7 @@
   "dom": "5dedb8a31353"
  },
  {
-  "i": 484,
+  "i": 481,
   "label": ":predict alone: not a challenge any more",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nNORMAL\nWrite the report: no prediction, u to undo\nAX off",
@@ -6073,7 +6035,7 @@
   "dom": "ace22f0e3688"
  },
  {
-  "i": 485,
+  "i": 482,
   "label": "Into Home; a on an entry, #recip: the threads offered over the editor",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nRecipes\nReceipts\nNew thread “recip”\nfirst note again #recip\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nINSERT\nEsc\nto go back to your app\nAX off",
@@ -6085,7 +6047,7 @@
   "dom": "78621bbec221"
  },
  {
-  "i": 486,
+  "i": 483,
   "label": "↵: filed in Recipes there and then, the #recip gone from its words",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nINSERT\nNow also in Recipes\nAX off",
@@ -6099,7 +6061,7 @@
   "dom": "5d034e6cc2bd"
  },
  {
-  "i": 487,
+  "i": 484,
   "label": "Esc Esc: saved; u: out of Recipes again",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nNORMAL\nUndid file\nAX off",
@@ -6113,7 +6075,7 @@
   "dom": "0d7925c18ddd"
  },
  {
-  "i": 488,
+  "i": 485,
   "label": "back, Space into Groceries, then away: the sidebar stays in Groceries, where you left it",
   "scroll": "763",
   "text": "Groceries\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid file\nAX off",
@@ -6125,7 +6087,7 @@
   "dom": "638040425afe"
  },
  {
-  "i": 489,
+  "i": 486,
   "label": "back, q to Today, then away: it stays at Today",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -6137,7 +6099,7 @@
   "dom": "59b7b5974bd6"
  },
  {
-  "i": 490,
+  "i": 487,
   "label": "Esc, q, :today Groceries: Groceries itself on today's thread, not a new entry",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nGroceries: on today, u to undo\nAX off",
@@ -6151,7 +6113,7 @@
   "dom": "97e2cb3d7044"
  },
  {
-  "i": 491,
+  "i": 488,
   "label": ":today, a new name: something new, on today's thread",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\ncall the bank: on today, u to undo\nAX off",
@@ -6165,7 +6127,7 @@
   "dom": "0d8fd670231b"
  },
  {
-  "i": 492,
+  "i": 489,
   "label": "Into Brand new",
   "scroll": "0",
   "text": "Brand new\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nBrand new\ncall the bank: on today, u to undo\nAX off",
@@ -6175,7 +6137,7 @@
   "dom": "fc54dcf26977"
  },
  {
-  "i": 493,
+  "i": 490,
   "label": "+: nothing (no \"for planning\" any more)",
   "scroll": "0",
   "text": "Brand new\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nBrand new\ncall the bank: on today, u to undo\nAX off",
@@ -6185,7 +6147,7 @@
   "dom": "fc54dcf26977"
  },
  {
-  "i": 494,
+  "i": 491,
   "label": "q: Today",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -6197,7 +6159,7 @@
   "dom": "8718466d2cb5"
  },
  {
-  "i": 495,
+  "i": 492,
   "label": "Into Groceries, zM (its threads, open by default, folded), G, x: the newest crossed off, under “1 closed” at the top",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n1 closed\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: crossed off, u to undo\nAX off",
@@ -6211,7 +6173,7 @@
   "dom": "8a861a884a93"
  },
  {
-  "i": 496,
+  "i": 493,
   "label": "gg, l on “1 closed”: open, it struck through inside",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n1 closed\n\ncheck the pantry first\n\npinned\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: crossed off, u to undo\nAX off",
@@ -6223,7 +6185,7 @@
   "dom": "62176fc2c8b8"
  },
  {
-  "i": 497,
+  "i": 494,
   "label": "j, x: not crossed off any more, back among the rest",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6237,7 +6199,7 @@
   "dom": "1e94a6671922"
  },
  {
-  "i": 498,
+  "i": 495,
   "label": "In Groceries: no notes yet, so a quiet line says b writes its plan; b: the notes in the editor",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\n\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6249,7 +6211,7 @@
   "dom": "2045198fc675"
  },
  {
-  "i": 499,
+  "i": 496,
   "label": "words, then a list",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\n\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6261,7 +6223,7 @@
   "dom": "b057328df567"
  },
  {
-  "i": 500,
+  "i": 497,
   "label": "Esc Esc: saved, the notes whole at the thread's top",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6275,7 +6237,7 @@
   "dom": "211a83bfce99"
  },
  {
-  "i": 501,
+  "i": 498,
   "label": "b: back where you were, at the end, in normal mode; o, a line with HTML in it: as written while the cursor's on it",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\nAsk at the <b>front desk</b>\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6287,7 +6249,7 @@
   "dom": "df6a40d9d60e"
  },
  {
-  "i": 502,
+  "i": 499,
   "label": "Esc k: off it, the line rendered, as Obsidian does",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\n\nAsk at the front desk\n\n\n\nt\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6299,7 +6261,7 @@
   "dom": "ca81597cd802"
  },
  {
-  "i": 503,
+  "i": 500,
   "label": "j: on it again, as written",
   "scroll": "0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\nPlan: one shop on Saturday.\noat milk\nthe pantry, first\nAsk at the <b>front desk</b>\n>\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6311,7 +6273,7 @@
   "dom": "a4e325edff77"
  },
  {
-  "i": 504,
+  "i": 501,
   "label": "Esc: saved",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nWrite an entry…\n\nGroceries\ncheck the pantry first: not crossed off any more, u to undo\nAX off",
@@ -6325,7 +6287,7 @@
   "dom": "cc923730f82a"
  },
  {
-  "i": 505,
+  "i": 502,
   "label": "n, then [[pantry: entries found by what they say, each with its thread and when",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\ncheck the pantry first\nGroceries\n08:14\nlink\nSelection deleted\nbuy what [[pantry\nGroceries\n#\nthread or stance\n6 in no thread\nAX off\ndocked\n?",
@@ -6337,7 +6299,7 @@
   "dom": "1a781aac9165"
  },
  {
-  "i": 506,
+  "i": 503,
   "label": "↵: a reference to it, its id alone, drawn as a chip with its title",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nSelection deleted\nbuy what check the pantry first\nGroceries\n#\nthread or stance\n6 in no thread\nAX off\ndocked\n?",
@@ -6349,7 +6311,7 @@
   "dom": "70ddbffd7df7"
  },
  {
-  "i": 507,
+  "i": 504,
   "label": "more words, ⌘↵: sent; its row shows the chip",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nSelection deleted\nWrite an entry…\n\nGroceries\n#\nthread or stance\nAdded to Groceries\nAX off",
@@ -6363,7 +6325,7 @@
   "dom": "4e3235924f0f"
  },
  {
-  "i": 508,
+  "i": 505,
   "label": "Esc, G, i, Esc 0 w w: editing it, the cursor on the chip, still a chip",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\nbuy what check the pantry first says\n[\nSelection deleted\nWrite an entry…\n\nGroceries\nAdded to Groceries\nAX off",
@@ -6375,7 +6337,7 @@
   "dom": "34ac9d439ef2"
  },
  {
-  "i": 509,
+  "i": 506,
   "label": "gd on it: saved, and to the pantry entry, selected",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nSelection deleted\nWrite an entry…\n\nGroceries\nAdded to Groceries\nAX off",
@@ -6387,7 +6349,7 @@
   "dom": "4133ceb1f4a6"
  },
  {
-  "i": 510,
+  "i": 507,
   "label": "gg in Groceries",
   "scroll": "0,0",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nRecipes\npinned\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nSelection deleted\nWrite an entry…\n\nGroceries\nAdded to Groceries\nAX off",
@@ -6399,7 +6361,7 @@
   "dom": "dea4df9d0343"
  },
  {
-  "i": 511,
+  "i": 508,
   "label": "q, :new Groceries: a second thread of that name, made as asked",
   "scroll": "0",
   "text": "Groceries\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\nToday,\n-\nto go back\nAX off",
@@ -6411,7 +6373,7 @@
   "dom": "b68f08ad08a5"
  },
  {
-  "i": 512,
+  "i": 509,
   "label": ":e groceries: two are called that, so none is taken: the finder opens on it to choose",
   "scroll": "0,0",
   "text": "Groceries\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\n2 threads are called “groceries”: pick one\nAX off\nGroceries\ncurrent\n0\nnow\nGroceries\nin Saturday, January 30, 2027\ntoday\n15\nnow",
@@ -6422,7 +6384,7 @@
   "dom": "b4c89f86a1d5"
  },
  {
-  "i": 513,
+  "i": 510,
   "label": "Esc: closed",
   "scroll": "0",
   "text": "Groceries\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nGroceries\n2 threads are called “groceries”: pick one\nAX off",
@@ -6432,7 +6394,7 @@
   "dom": "56a2de664132"
  },
  {
-  "i": 514,
+  "i": 511,
   "label": "n, words, ⌘V of a picture: kept, and in it goes where the cursor is",
   "scroll": "0",
   "text": "Groceries\n\no\n write\nN\n sub-thread\n\nSelection deleted\nthe shelf: ![](asset:93189db193189db193189db193189db193189db193189db193189db193189db1.png)\nGroceries\n#\nthread or stance\n2 threads are called “groceries”: pick one\nAX off",
@@ -6444,7 +6406,7 @@
   "dom": "3c6cda358622"
  },
  {
-  "i": 515,
+  "i": 512,
   "label": "⌘↵: sent; its row shows the picture among its words, named by them",
   "scroll": "0",
   "text": "Groceries\n\nthe shelf:\n\nSelection deleted\nWrite an entry…\n\nGroceries\n#\nthread or stance\nAdded to Groceries\nAX off",
@@ -6458,7 +6420,7 @@
   "dom": "558f3b257eec"
  },
  {
-  "i": 516,
+  "i": 513,
   "label": "Esc, into Recipes' notes (b, writing at their end), a list and ⇥: an item under it",
   "scroll": "0",
   "text": "in\nGroceries\n_\nRecipes\ndough\nrest it an hour\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nSelection deleted\nWrite an entry…\n\nRecipes\nAdded to Groceries\nAX off",
@@ -6470,7 +6432,7 @@
   "dom": "7ebe0d9b5201"
  },
  {
-  "i": 517,
+  "i": 514,
   "label": "Esc k: off the nested line, it's set in a level, as Obsidian sets one in",
   "scroll": "0",
   "text": "in\nGroceries\n_\nRecipes\ndough\nrest it an hour\nh\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nSelection deleted\nWrite an entry…\n\nRecipes\nAdded to Groceries\nAX off",
@@ -6482,7 +6444,7 @@
   "dom": "913a84dd0318"
  },
  {
-  "i": 518,
+  "i": 515,
   "label": "Esc: saved; the notes show the item nested under the other",
   "scroll": "0,0",
   "text": "in\nGroceries\n_\nRecipes\ndough\nrest it an hour\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nSelection deleted\nWrite an entry…\n\nRecipes\nAdded to Groceries\nAX off",
@@ -6496,7 +6458,7 @@
   "dom": "f986234f3f17"
  },
  {
-  "i": 519,
+  "i": 516,
   "label": "Esc, into Home; K on first note again: up a row, Home in your order",
   "scroll": "0,0",
   "text": "your order\n\nHome\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\nErrands\n\nEmpty\ngo in to write\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nEsc\nto go back to your app\nAX off",
@@ -6510,7 +6472,7 @@
   "dom": "d17e5f499352"
  },
  {
-  "i": 520,
+  "i": 517,
   "label": "K again: up another",
   "scroll": "0,0",
   "text": "your order\n\nHome\n\nGarden\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nEsc\nto go back to your app\nAX off",
@@ -6524,7 +6486,7 @@
   "dom": "ea5b8ca2ac60"
  },
  {
-  "i": 521,
+  "i": 518,
   "label": "J: back down one",
   "scroll": "0,0",
   "text": "your order\n\nHome\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\nErrands\n\nEmpty\ngo in to write\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nEsc\nto go back to your app\nAX off",
@@ -6538,7 +6500,7 @@
   "dom": "d17e5f499352"
  },
  {
-  "i": 522,
+  "i": 519,
   "label": "n, a new entry, ⌘↵: at the end, as anything new is",
   "scroll": "0,0",
   "text": "your order\n\nHome\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\nErrands\n\nEmpty\ngo in to write\n\ncall the plumber\n\nOld hobby\n\na new last thing\n\nSelection deleted\nWrite an entry…\n\nHome\nAdded to Home\nAX off",
@@ -6552,7 +6514,7 @@
   "dom": "e29cbbe94f26"
  },
  {
-  "i": 523,
+  "i": 520,
   "label": "u four times: as it was written, the chip gone",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nUndid move\nAX off",
@@ -6569,7 +6531,7 @@
   "dom": "45b9c8d95f0e"
  },
  {
-  "i": 524,
+  "i": 521,
   "label": "K, then :bytime: as written again, one undo away",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nIn the order things were written, u to undo\nAX off",
@@ -6584,7 +6546,7 @@
   "dom": "c8d66554b597"
  },
  {
-  "i": 525,
+  "i": 522,
   "label": ":bytime again: says it's as written already",
   "scroll": "0,0",
   "text": "Home\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nErrands\n\nEmpty\ngo in to write\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nIt's in the order things were written already\nAX off",
@@ -6596,7 +6558,7 @@
   "dom": "083425e5f8b4"
  },
  {
-  "i": 526,
+  "i": 523,
   "label": "u: in your order again; J on the last row: nothing below it",
   "scroll": "0,0",
   "text": "your order\n\nHome\n\nGarden\n\nEmpty\ngo in to write\n\nTaxes\n\nReceipts\n\nplumber's receipt\n\nfirst note again\n\nfirst note again\n\nedited\n\nsecond note and more\n\nwriting\nedited\n\nErrands\n\nEmpty\ngo in to write\n\ncall the plumber\n\nOld hobby\nSelection deleted\nWrite an entry…\n\nHome\nUndid by time\nAX off",
@@ -6610,7 +6572,7 @@
   "dom": "bab78594ee65"
  },
  {
-  "i": 527,
+  "i": 524,
   "label": "Esc, q: glance, the week and today open, the month and the next two days folded",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -6622,7 +6584,7 @@
   "dom": "395b7aae8e56"
  },
  {
-  "i": 528,
+  "i": 525,
   "label": "gg, l: the month opens",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\n\nblog posts\n\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nToday,\n-\nto go back\nAX off",
@@ -6634,7 +6596,7 @@
   "dom": "8afc0faf710c"
  },
  {
-  "i": 529,
+  "i": 526,
   "label": "h: the month folded again",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nJanuary 2027\nToday,\n-\nto go back\nAX off",
@@ -6646,7 +6608,7 @@
   "dom": "f0cb968e59fa"
  },
  {
-  "i": 530,
+  "i": 527,
   "label": "j, ↵: into the week's thread on its own, not made yet",
   "scroll": "0",
   "text": "Week of January 24, 2027\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\no\n write\n\nSelection deleted\nblog posts\nWeek of January 24, 2027\nToday,\n-\nto go back\nAX off",
@@ -6656,7 +6618,7 @@
   "dom": "f33e7218bace"
  },
  {
-  "i": 531,
+  "i": 528,
   "label": "q: glance again",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nblog posts\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6668,7 +6630,7 @@
   "dom": "9503a4279ccf"
  },
  {
-  "i": 532,
+  "i": 529,
   "label": "n, a line, ⌘↵: written in today's thread, the section you're in",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nwater the plants\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nEsc\nto go back to your app\nAX off",
@@ -6682,7 +6644,7 @@
   "dom": "1aaab9e43fdc"
  },
  {
-  "i": 533,
+  "i": 530,
   "label": "u: gone again",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nUndid new entry\nAX off",
@@ -6696,7 +6658,7 @@
   "dom": "6d115111e3eb"
  },
  {
-  "i": 534,
+  "i": 531,
   "label": "gl: glance wide; gl again: collapsed glance back, as it was",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nUndid new entry\nAX off",
@@ -6711,7 +6673,7 @@
   "dom": "a16b540a0f71"
  },
  {
-  "i": 535,
+  "i": 532,
   "label": "Esc, q, gl, ⌃w k: glance, in the week's pane",
   "scroll": "0,0,0,874,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nAlready at Today\nAX off",
@@ -6726,7 +6688,7 @@
   "dom": "df07e8a1c936"
  },
  {
-  "i": 536,
+  "i": 533,
   "label": "b: the week's thread made, its notes open to write",
   "scroll": "0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\n\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nAlready at Today\nAX off",
@@ -6741,7 +6703,7 @@
   "dom": "494568f01d9e"
  },
  {
-  "i": 537,
+  "i": 534,
   "label": "words, Esc Esc: the week's notes, at its top",
   "scroll": "0,0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\nblog first, the course when stuck\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nAlready at Today\nAX off",
@@ -6756,7 +6718,7 @@
   "dom": "f78b027d044b"
  },
  {
-  "i": 538,
+  "i": 535,
   "label": "n, a line, ⌘↵: in the week's thread",
   "scroll": "0,0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\nblog first, the course when stuck\n\ndraft the intro\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nEsc\nto go back to your app\nAX off",
@@ -6772,7 +6734,7 @@
   "dom": "c306b76c8492"
  },
  {
-  "i": 539,
+  "i": 536,
   "label": "n, another, ⌘↵",
   "scroll": "0,0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\nblog first, the course when stuck\n\ndraft the intro\n\ncall mom\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nEsc\nto go back to your app\nAX off",
@@ -6788,7 +6750,7 @@
   "dom": "f547e7e4b080"
  },
  {
-  "i": 540,
+  "i": 537,
   "label": "K on call mom: up a row, the week in your order",
   "scroll": "0,0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\nyour order\n\nblog first, the course when stuck\n\ncall mom\n\ndraft the intro\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nEsc\nto go back to your app\nAX off",
@@ -6804,7 +6766,7 @@
   "dom": "236f217045d3"
  },
  {
-  "i": 541,
+  "i": 538,
   "label": "u four times: the order and both lines gone, the notes kept",
   "scroll": "0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nWeek of January 24, 2027\nUndid edit\nAX off",
@@ -6822,7 +6784,7 @@
   "dom": "30f656cbd26d"
  },
  {
-  "i": 542,
+  "i": 539,
   "label": "⌃w j, b, words, Esc Esc: in today's pane, the day's notes",
   "scroll": "0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phoneslow morning\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nUndid edit\nAX off",
@@ -6837,7 +6799,7 @@
   "dom": "f3b71ec2c7f8"
  },
  {
-  "i": 543,
+  "i": 540,
   "label": "u: the day's notes as they were",
   "scroll": "0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\no\n write\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nUndid edit\nAX off",
@@ -6852,7 +6814,7 @@
   "dom": "bc1bd79f9271"
  },
  {
-  "i": 544,
+  "i": 541,
   "label": "⌃w j: tomorrow's pane; n, a line, ⌘↵: in tomorrow's thread",
   "scroll": "0,0,0,997,0,0",
   "text": "January 2027\n\nblog posts\n\nWeek of January 24, 2027\n\no\n write\nN\n sub-thread\n\nSaturday, January 30, 2027\nyour order\n\ntoday, from the phone\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nSunday, January 31, 2027\n\npack for the trip\n\nMonday, February 1, 2027\n\no\n write\n\nSelection deleted\nWrite an entry…\n\nSunday, January 31, 2027\nEsc\nto go back to your app\nAX off",
@@ -6868,7 +6830,7 @@
   "dom": "78656b911d81"
  },
  {
-  "i": 545,
+  "i": 542,
   "label": "⌃w o: only tomorrow's pane",
   "scroll": "0",
   "text": "Sunday, January 31, 2027\n\npack for the trip\n\nSelection deleted\nWrite an entry…\n\nSunday, January 31, 2027\nEsc\nto go back to your app\nAX off",
@@ -6882,7 +6844,7 @@
   "dom": "fc998b9b0a4b"
  },
  {
-  "i": 546,
+  "i": 543,
   "label": "q, ⌃w s: today split in two, in the new one, below",
   "scroll": "0,0",
   "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nGlance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6895,7 +6857,7 @@
   "dom": "bfa22270f507"
  },
  {
-  "i": 547,
+  "i": 544,
   "label": "Space, blog, ↵: a thread in the new pane, today in the other",
   "scroll": "0,0,643",
   "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\n6 in no thread\nAX off\ndocked\n?",
@@ -6908,7 +6870,7 @@
   "dom": "03888ae47bfc"
  },
  {
-  "i": 548,
+  "i": 545,
   "label": "⌃w k: back in today's pane; ⌃k does nothing more",
   "scroll": "0,0,642",
   "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6921,7 +6883,7 @@
   "dom": "8ef111221902"
  },
  {
-  "i": 549,
+  "i": 546,
   "label": "⌃w w: round to the thread's pane",
   "scroll": "0,0,643",
   "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\n6 in no thread\nAX off\ndocked\n?",
@@ -6934,7 +6896,7 @@
   "dom": "03888ae47bfc"
  },
  {
-  "i": 550,
+  "i": 547,
   "label": "⌃w p: back to today's, the one before; ⌃w ⌃p, ⌃ held: the thread's again",
   "scroll": "0,0,643",
   "text": "Glance\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nin\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\n6 in no thread\nAX off\ndocked\n?",
@@ -6947,7 +6909,7 @@
   "dom": "03888ae47bfc"
  },
  {
-  "i": 551,
+  "i": 548,
   "label": "⌃w c: the thread's pane closed, today's alone",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6959,7 +6921,7 @@
   "dom": "f1a3a74cdb41"
  },
  {
-  "i": 552,
+  "i": 549,
   "label": "gl, gl: glance, then back to the one pane",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6974,7 +6936,7 @@
   "dom": "89ae2db1ac5a"
  },
  {
-  "i": 553,
+  "i": 550,
   "label": "an entry in Blog outline refers to Groceries, from another device",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\n6 in no thread\nAX off\ndocked\n?",
@@ -6986,7 +6948,7 @@
   "dom": "89ae2db1ac5a"
  },
  {
-  "i": 554,
+  "i": 551,
   "label": "into Groceries: it shows under Linked from, after its rows",
   "scroll": "0,1067",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nAlready at Today\nAX off",
@@ -6998,7 +6960,7 @@
   "dom": "4bf8c607546c"
  },
  {
-  "i": 555,
+  "i": 552,
   "label": "G, f: filed in Groceries, its last row",
   "scroll": "0,1058",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nGroceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\nthe shopping list is in Groceries\n\nBlog renamed\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nSelection deleted\nWrite an entry…\n\nGroceries\nFiled in Groceries, u to undo\nAX off",
@@ -7012,7 +6974,7 @@
   "dom": "2d9d03ce3628"
  },
  {
-  "i": 556,
+  "i": 553,
   "label": "u: back under Linked from",
   "scroll": "0,1067",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid file\nAX off",
@@ -7026,7 +6988,7 @@
   "dom": "25ecb3fa57c9"
  },
  {
-  "i": 557,
+  "i": 554,
   "label": "j, gd on it: to where it lives, Blog renamed, it selected there",
   "scroll": "0,292",
   "text": "in\nGroceries\n_\nBlog renamed\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nSelection deleted\nWrite an entry…\n\nBlog renamed\npin\nJob apps\nUndid file\nAX off",
@@ -7038,7 +7000,7 @@
   "dom": "8ed744388aae"
  },
  {
-  "i": 558,
+  "i": 555,
   "label": "_: back up to Groceries, where it came from",
   "scroll": "0,1067",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid file\nAX off",
@@ -7050,7 +7012,7 @@
   "dom": "a03d3c1d45dc"
  },
  {
-  "i": 559,
+  "i": 556,
   "label": "⌃w T: Groceries, in a window of its own (one pane: the sidebar keeps it)",
   "scroll": "0,1067",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid file\nAX off",
@@ -7064,7 +7026,7 @@
   "dom": "a03d3c1d45dc"
  },
  {
-  "i": 560,
+  "i": 557,
   "label": ":window at glance: glance in one",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7078,7 +7040,7 @@
   "dom": "4b1647abb1f0"
  },
  {
-  "i": 561,
+  "i": 558,
   "label": "⌥-click on Glance: a note on its words",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off\nLeave\nKeep",
@@ -7091,7 +7053,7 @@
   "dom": "14f9f5e42370"
  },
  {
-  "i": 562,
+  "i": 559,
   "label": "↵ unchanged: kept, in sans now",
   "scroll": "0",
   "text": "Glance\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7100,12 +7062,12 @@
    "heading"
   ],
   "calls": [
-   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:06.100Z\"}"
+   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:05.080Z\"}"
   ],
   "dom": "72e55d3fef66"
  },
  {
-  "i": 563,
+  "i": 560,
   "label": "⌥-click again, new words, ↵: said, shown at once",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7114,12 +7076,12 @@
    "heading"
   ],
   "calls": [
-   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:06.480Z\",\"to\":\"Overview\"}"
+   "copySay {\"text\":\"Glance\",\"at\":\"2027-01-30T15:15:05.460Z\",\"to\":\"Overview\"}"
   ],
   "dom": "cd6907ba7daf"
  },
  {
-  "i": 564,
+  "i": 561,
   "label": "the entry box: its draft deleted (dd), and left",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7131,7 +7093,7 @@
   "dom": "1b215eb384cb"
  },
  {
-  "i": 565,
+  "i": 562,
   "label": "⌥-click on the empty entry box: a note on its placeholder",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off\nLeave\nKeep",
@@ -7144,7 +7106,7 @@
   "dom": "240d087623ea"
  },
  {
-  "i": 566,
+  "i": 563,
   "label": "↵: kept",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7153,12 +7115,12 @@
    "heading"
   ],
   "calls": [
-   "copySay {\"text\":\"Write an entry…\",\"at\":\"2027-01-30T15:15:07.440Z\"}"
+   "copySay {\"text\":\"Write an entry…\",\"at\":\"2027-01-30T15:15:06.420Z\"}"
   ],
   "dom": "9fe65d121ac8"
  },
  {
-  "i": 567,
+  "i": 564,
   "label": "into Groceries; G, o: a new row after the last, being written",
   "scroll": "0,1090",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\n\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7170,7 +7132,7 @@
   "dom": "ef1f3c0e2f9c"
  },
  {
-  "i": 568,
+  "i": 565,
   "label": "words, ⇧↵: kept, and the next row started after it",
   "scroll": "0,1090",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\n\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7184,7 +7146,7 @@
   "dom": "4af99faa2c1c"
  },
  {
-  "i": 569,
+  "i": 566,
   "label": "words, ↵ a second line, Esc Esc: kept, two lines",
   "scroll": "0,1090",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7198,7 +7160,7 @@
   "dom": "1724940e775c"
  },
  {
-  "i": 570,
+  "i": 567,
   "label": "gg, O, words, Esc Esc: a row before the first, the thread in your order",
   "scroll": "0,2",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nfirst of all\n\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7212,7 +7174,7 @@
   "dom": "c05479eb4798"
  },
  {
-  "i": 571,
+  "i": 568,
   "label": "u: gone again",
   "scroll": "0,1133",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7226,7 +7188,7 @@
   "dom": "e65d0ba3b7c7"
  },
  {
-  "i": 572,
+  "i": 569,
   "label": "o, Esc Esc with nothing written: nothing",
   "scroll": "0,1133",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7238,7 +7200,7 @@
   "dom": "e65d0ba3b7c7"
  },
  {
-  "i": 573,
+  "i": 570,
   "label": "i on a row, ⇧↵: kept as it was, a new row after it",
   "scroll": "0,1157",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7252,7 +7214,7 @@
   "dom": "8969fed7b6c8"
  },
  {
-  "i": 574,
+  "i": 571,
   "label": "q, gg, o on the month's heading: its first row",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nJanuary 2027\nToday,\n-\nto go back\nAX off",
@@ -7266,7 +7228,7 @@
   "dom": "08c406e21586"
  },
  {
-  "i": 575,
+  "i": 572,
   "label": "u: gone again",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nJanuary 2027\nUndid new entry\nAX off",
@@ -7280,7 +7242,7 @@
   "dom": "fcf280fd0a8d"
  },
  {
-  "i": 576,
+  "i": 573,
   "label": "into Groceries, G, o, words, Esc, k: kept, and editing the row above",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\na\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7294,7 +7256,7 @@
   "dom": "c66485572a4c"
  },
  {
-  "i": 577,
+  "i": 574,
   "label": "j: down into it again; k k: up two rows",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\nt\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7306,7 +7268,7 @@
   "dom": "6abafc4b2d23"
  },
  {
-  "i": 578,
+  "i": 575,
   "label": "Esc: back to moving between rows",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7318,7 +7280,7 @@
   "dom": "076eaa3f422a"
  },
  {
-  "i": 579,
+  "i": 576,
   "label": "G, o, Esc with nothing written, k: nothing kept, editing the row above",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\nb\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7330,7 +7292,7 @@
   "dom": "a90bfcc1ed28"
  },
  {
-  "i": 580,
+  "i": 577,
   "label": "Esc",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7342,7 +7304,7 @@
   "dom": "32dba31e033e"
  },
  {
-  "i": 581,
+  "i": 578,
   "label": "Tab on butter: under the row above it, its last",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid new entry\nAX off",
@@ -7356,7 +7318,7 @@
   "dom": "2730813d3a0a"
  },
  {
-  "i": 582,
+  "i": 579,
   "label": "⇧Tab: out again, right after that row",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7370,7 +7332,7 @@
   "dom": "65ab8ac3abec"
  },
  {
-  "i": 583,
+  "i": 580,
   "label": ">> in, << out",
   "scroll": "0,1180",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7385,7 +7347,7 @@
   "dom": "65ab8ac3abec"
  },
  {
-  "i": 584,
+  "i": 581,
   "label": "gg, Tab on the first row: nothing above it to go under, said",
   "scroll": "0,4",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nNothing above it at its level to go under\nAX off",
@@ -7397,7 +7359,7 @@
   "dom": "9e9fa87dc22d"
  },
  {
-  "i": 585,
+  "i": 582,
   "label": "G, o, words, Tab: the row being written goes under the one above",
   "scroll": "0,1204",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nNothing above it at its level to go under\nAX off",
@@ -7409,7 +7371,7 @@
   "dom": "146c96ac42e9"
  },
  {
-  "i": 586,
+  "i": 583,
   "label": "⇧Tab: out again, still being written; Esc Esc: kept",
   "scroll": "0,1204",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nNothing above it at its level to go under\nAX off",
@@ -7423,7 +7385,7 @@
   "dom": "2ae6dfa14f00"
  },
  {
-  "i": 587,
+  "i": 584,
   "label": "i, Tab: saved, a level in, still editing it",
   "scroll": "0,1204",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nNothing above it at its level to go under\nAX off",
@@ -7437,7 +7399,7 @@
   "dom": "c43131ade97a"
  },
  {
-  "i": 588,
+  "i": 585,
   "label": "Esc Esc, u: out a level again",
   "scroll": "0,1204",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nUndid in a level\nAX off",
@@ -7451,7 +7413,7 @@
   "dom": "2608fc0d88b0"
  },
  {
-  "i": 589,
+  "i": 586,
   "label": "q, Tab on Morning run: under the row above it, its fold open",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7465,7 +7427,7 @@
   "dom": "f4e20c9c57c9"
  },
  {
-  "i": 590,
+  "i": 587,
   "label": "⇧Tab: out again, right after it",
   "scroll": "0",
   "text": "Overview\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nBlog post\n\nRead the paper\n\ncall the plumber\n\nHome\nOld hobby\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\nWrite an entry…\n\nSaturday, January 30, 2027\nToday,\n-\nto go back\nAX off",
@@ -7479,7 +7441,7 @@
   "dom": "6c57508674ad"
  },
  {
-  "i": 591,
+  "i": 588,
   "label": "into Groceries, G, o, words and #reci: Recipes offered",
   "scroll": "0,1227",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nRecipes\nReceipts\nNew thread “reci”\nflour for the bread #reci\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nToday,\n-\nto go back\nAX off",
@@ -7491,7 +7453,7 @@
   "dom": "5d0fc0f759c6"
  },
  {
-  "i": 592,
+  "i": 589,
   "label": "↵: Recipes chosen, a chip under the row, #reci gone from its words",
   "scroll": "0,1227",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\nRecipes\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\nToday,\n-\nto go back\nAX off",
@@ -7503,7 +7465,7 @@
   "dom": "b14494b66328"
  },
  {
-  "i": 593,
+  "i": 590,
   "label": "#3 ↵: stance 3; #pin 2w ↵: a pin",
   "scroll": "0,1227",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\n\nbridge entry\n\n2\npinned\nBlog renamed\n\nedit new entry #x\n\n3\nBlog renamed\nNewthing\nedited\nSub one\nEmpty\ngo in to write\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\nedited\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n18 more lines\nl\n\nbridge entry\n\n2\nJob apps\n\nthe shopping list is in Groceries\n\nedit new entry #x\n\n3\nJob apps\nNewthing\nedited\nkid\nEmpty\ngo in to write\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\nRecipes\nstance 3\npin 2w\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7515,10 +7477,10 @@
   "dom": "469278bb085a"
  },
  {
-  "i": 594,
+  "i": 591,
   "label": "Esc Esc: kept, in Groceries and Recipes, felt, pinned",
   "scroll": "0,986",
-  "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nflour for the bread\n\n3\nGroceries\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\n\n3\npinned\nRecipes\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
+  "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nflour for the bread\n\n3\nGroceries\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\n\n3\npinned\nRecipes\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id56>"
@@ -7526,10 +7488,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id56>\",\"text\":\"flour for the bread\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"reci\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id56>\",\"stance\":3}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"groc\",\"until\":\"2027-02-13\"}}]"
   ],
-  "dom": "180c7239bc53"
+  "dom": "2a3942def173"
  },
  {
-  "i": 595,
+  "i": 592,
   "label": "the hub out of reach: offline in the mode line",
   "scroll": "0,986",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nedited\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nflour for the bread\n\n3\nGroceries\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\n\n3\npinned\nRecipes\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7541,7 +7503,7 @@
   "dom": "620d4019b4c2"
  },
  {
-  "i": 596,
+  "i": 593,
   "label": "a line written meanwhile: kept here, one not confirmed",
   "scroll": "0,1247",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nflour for the bread\n\n3\nGroceries\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\n\n3\npinned\nRecipes\n\nwritten offline\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\n2\ndocked\n?",
@@ -7553,7 +7515,7 @@
   "dom": "07cefc75defd"
  },
  {
-  "i": 597,
+  "i": 594,
   "label": "the hub back: it goes, and the count with it",
   "scroll": "0,1247",
   "text": "in\nSaturday, January 30, 2027\n_\nGroceries\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nscreenshot\n\nGroceries\n\nbuy flour\n\nflour for the bread\n\n3\nGroceries\n\nmilk\n\npinned\n\neggs\n\nscreenshot\n\nRecipes\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nafter that\n\nbutter\n\nsalt\n\nflour for the bread\n\n3\npinned\nRecipes\n\nwritten offline\n\nLinked from\n\nthe shopping list is in Groceries\n\nBlog renamed\nSelection deleted\nWrite an entry…\n\nGroceries\n6 in no thread\nAX off\ndocked\n?",
@@ -7564,6 +7526,6 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id57>\",\"text\":\"written offline\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id57>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "ff4d91fb98db"
+  "dom": "79063165c568"
  }
 ]

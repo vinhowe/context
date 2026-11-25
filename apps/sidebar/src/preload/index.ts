@@ -19,7 +19,6 @@ const api = {
   storeOptions: () => invoke("store:options"),
   linkTitle: (url: string) => invoke("link:title", url),
   linkIcon: (url: string) => invoke("link:icon", url),
-  useServer: (server: Requests["server:use"]["args"][0]) => invoke("server:use", server),
 
   capture: (caption: boolean) => invoke("capture:region", caption),
   remindUp: (ups: Commands["remind:up"][0]) => tell("remind:up", ups),

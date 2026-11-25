@@ -38,28 +38,21 @@ export interface LayoutChange {
   width?: number;
 }
 
-/** Neutron's hubs: the real log, and the sandbox (main/server.ts). */
-export type Server = "prod" | "dev";
-
 /** Where the renderer's store (LiveStore, docs/livestore.md) keeps the log, and the hub it syncs
  *  with. */
 export interface StoreOptions {
   /** This device: the store's client, and what its facts say they came from. */
   device: string;
-  /** The store's name, one per hub ("prod", "dev"; a test's data dir: "test"). */
+  /** The store's name ("prod"; a test's data dir: "test"). */
   store: string;
   /** The hub's websocket ("ws://host:port/sync"); null: none, the log stays here. */
   hub: string | null;
-  /** Which hub (null: a test's own, SIDEBAR_DATA). */
-  server: Server | null;
   /** Kept in the page's own storage (OPFS, shared by its windows), or in memory only (a test). */
   storage: "opfs" | "memory";
 }
 
 export interface SyncStatus {
   state: "off" | "connecting" | "online" | "offline";
-  /** Which hub (none: a test's own, SIDEBAR_DATA). */
-  server?: Server;
   /** This device's events the hub hasn't confirmed yet. */
   pending: number;
   /** When the hub was last heard from. */
@@ -94,9 +87,6 @@ export interface Requests {
   "link:title": { args: [url: string]; result: string | null };
   /** The icon of the site a link is on, as a data URL (null: none). */
   "link:icon": { args: [url: string]; result: string | null };
-  /** :dev, :prod: start again on that hub. "there": already on it; "test": a test's data dir
-   *  (SIDEBAR_DATA) decides, not this. */
-  "server:use": { args: [server: Server]; result: "restarting" | "there" | "test" };
   /** `caption`: take the keyboard back after, to caption it. */
   "capture:region": { args: [caption: boolean]; result: CaptureResult };
   /** A picture pasted or dropped into an editor, kept in the asset store: its name there

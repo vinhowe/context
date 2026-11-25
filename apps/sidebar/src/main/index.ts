@@ -9,7 +9,7 @@ import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
-import { registerIpc, registerLinkIpc, registerServerIpc } from "./ipc.js";
+import { registerIpc, registerLinkIpc } from "./ipc.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { watchMainStalls } from "./stalls.js";
@@ -23,7 +23,7 @@ import { startPopOuts } from "./popout.js";
 import { watchCopy } from "./copy.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
-import { chosen, deviceName, placeOf, storeOptions } from "./server.js";
+import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
 import { loadNative } from "./wm.js";
@@ -142,7 +142,7 @@ function start(): void {
   // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
   // the first key after a while would wait on it (a frame held back for seconds).
   native?.noNap();
-  const place = placeOf(chosen(), { userData: app.getPath("userData"), logs: app.getPath("logs") });
+  const place = placeOf({ userData: app.getPath("userData"), logs: app.getPath("logs") });
   const device = deviceName();
   usage = startUsage(place.usage, device);
   const assets = new Assets(join(place.data, "assets"), place.hub ? httpOf(place.hub) : null);
@@ -179,7 +179,6 @@ function start(): void {
   );
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
   writing.restore(); // the writing windows that were open, back where they were
-  registerServerIpc(place.server);
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();

@@ -370,12 +370,9 @@ The user's principle, applied repeatedly:
 - **Screenshots travel with their entries**, stored by sha256 on the hub.
 - **Test data stays local.** With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is set
   too.
-- **Dev and prod: two hubs, two worlds.** Neutron runs the real hub (prod, 9330) and a sandbox
-  (dev, 9331, `scripts/dev-hub.sh`), so the phone and the sidebar can be tried against each other,
-  by hand or by an agent, without touching the real log. Every device keeps a copy of each
-  hub's log of its own, and switching (`:dev`, `:prod`; the phone's day menu) changes which world
-  you're in: nothing moves between them. Never hidden: the mode line says "dev", the phone shows
-  a Dev chip. The choice is each device's, not a fact (it decides which log facts go in).
+- **One hub.** Neutron runs the hub (9330); the sandbox beside it went 2026-11-24, with `:dev` and
+  `:prod`. Trying things out without touching the real log is a test's own data and hub
+  (`SIDEBAR_DATA`, `SIDEBAR_HUB`), as the behavior record's fake hub is.
 - **Claude Code, from any machine** (`src/gateway/`): a hook (`client/hook.ts`, a
   UserPromptSubmit hook in `~/.claude/settings.json`) holds back a session's messages until it's
   in a thread, and then says each one is time there: a `focus` from device `claude-<machine>`,
@@ -697,7 +694,7 @@ apps/sidebar/
     store.ts              EventLog: main's copy of the hub's log (JSONL + timeline), for reminders
                           and where a capture goes; what main makes goes to the renderer to commit
     sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
-    server.ts             dev or prod: where this Mac's log is, which hub, :dev/:prod
+    server.ts             where this Mac's things are kept, and the hub
     capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
     usage.ts              this device's usage counts: monthly files, a line per start
   src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
@@ -736,9 +733,9 @@ apps/sidebar/
                           Claude Code hook it serves (standalone files Node runs as TypeScript)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
-ops/note-hub.service      systemd user units on neutron (note-hub-dev.service: the sandbox)
+ops/note-hub.service      systemd user units on neutron
 scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a renderer over CDP),
-                          check-size.ts (complexity and size limits), dev-hub.sh (the sandbox)
+                          check-size.ts (complexity and size limits)
 ```
 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
@@ -776,9 +773,8 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 ## 5. Machines and dev loop
 
 - **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status note-hub`;
-  data in `~/.local/share/note-hub/`) and the sandbox hub (`note-hub-dev`, port 9331, data in
-  `~/.local/share/note-hub-dev/`; `scripts/dev-hub.sh reset [--prod]`). Tailscale's HTTPS puts
-  both in front of the tailnet (`tailscale serve`: 9430 for prod, 9431 for dev), for the phone.
+  data in `~/.local/share/note-hub/`). Tailscale's HTTPS puts it in front of the tailnet
+  (`tailscale serve`, 9430), for the phone.
 - **photon:** the user's macOS 26 laptop (arm64), where the app runs.
   - Data lives in `~/Library/Application Support/note-sidebar/`.
   - The launchd label is `com.vinhowe.note-sidebar`, and its log is `/tmp/sidebar.log`.

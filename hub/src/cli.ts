@@ -2,7 +2,7 @@
 //   seed <events.jsonl>   start an empty hub's log from a file of events, in its order (the
 //                         translated log, apps/sidebar/docs/vocabulary.md); refuses a hub with any
 //   copy <dir>            a copy of the log, consistent while the hub runs, as a new hub in <dir>
-//                         (its own name: scripts/dev-hub.sh reset --prod)
+//                         (its own name)
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

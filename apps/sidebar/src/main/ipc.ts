@@ -1,14 +1,13 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
 import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
-import type { Commands, Requests, Server, StoreOptions } from "$shared/ipc";
+import type { Commands, Requests, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, type Assets } from "./assets.js";
 import { capture } from "./capture.js";
 import { report } from "./diag.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
-import { restartOn } from "./server.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -44,16 +43,6 @@ function obey<K extends keyof Commands>(
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
-}
-
-/** :dev and :prod (server.ts), on this Mac's hub `on` (null: a test's data dir). */
-export function registerServerIpc(on: Server | null): void {
-  answer("server:use", (server) => {
-    if (on === null) return "test";
-    if (server === on) return "there";
-    restartOn(server);
-    return "restarting";
-  });
 }
 
 /** A window with a private thread on its page is out of any screenshot or screen share; otherwise

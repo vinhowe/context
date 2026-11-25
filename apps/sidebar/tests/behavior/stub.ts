@@ -130,7 +130,6 @@ function installStoreApi(): void {
     device: "test",
     store: "test",
     hub: "ws://hub.test/sync",
-    server: null,
     storage: "memory",
   };
   test.storeApi = {
@@ -203,11 +202,6 @@ function installWindowApi(): void {
     ...test.storeApi,
     ...test.taskApi,
     ...test.contentApi,
-    // A test's own data: :dev and :prod don't apply (recorded, so a step can see they were asked).
-    useServer: (server) => {
-      test.record("server", server);
-      return Promise.resolve("test" as const);
-    },
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },
