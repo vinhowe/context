@@ -24,10 +24,13 @@ export interface Reminder {
 /** Each challenge's answers and reminders, as they stand (livestore/standing.ts: an answer per
  *  entry and day, the latest said whole, with the prediction it answered; a reminder per entry). */
 export class Reports {
-  constructor(
-    private readonly answers: Standing<Report>,
-    private readonly reminders: Standing<Reminder>,
-  ) {}
+  private readonly answers: Standing<Report>;
+  private readonly reminders: Standing<Reminder>;
+
+  constructor(answers: Standing<Report>, reminders: Standing<Reminder>) {
+    this.answers = answers;
+    this.reminders = reminders;
+  }
 
   /** Its answers, the latest day first. */
   of(entry: Id): Report[] {

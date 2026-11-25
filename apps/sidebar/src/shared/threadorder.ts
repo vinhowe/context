@@ -9,7 +9,11 @@ import type { Standing } from "./livestore/standing";
 
 /** Each thread's order, as last said (livestore/standing.ts). */
 export class ThreadOrders {
-  constructor(private readonly said: Standing<readonly Id[]>) {}
+  private readonly said: Standing<readonly Id[]>;
+
+  constructor(said: Standing<readonly Id[]>) {
+    this.said = said;
+  }
 
   /** The thread's order, if one's been said. */
   of(thread: Id): readonly Id[] | undefined {

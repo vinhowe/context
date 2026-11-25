@@ -8,7 +8,11 @@ import type { Standing } from "./livestore/standing";
 
 /** Which lines are to-dos, as it stands (livestore/standing.ts). */
 export class Todos {
-  constructor(private readonly said: Standing<true>) {}
+  private readonly said: Standing<true>;
+
+  constructor(said: Standing<true>) {
+    this.said = said;
+  }
 
   has(entry: Id): boolean {
     return this.said.get(entry) === true;

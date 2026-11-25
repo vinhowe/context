@@ -36,7 +36,11 @@ function pinFrom(v: unknown): Pin | null {
 export class Pins {
   private kept: Map<string, Pin> | null = null;
 
-  constructor(private readonly rows: () => readonly unknown[]) {}
+  private readonly rows: () => readonly unknown[];
+
+  constructor(rows: () => readonly unknown[]) {
+    this.rows = rows;
+  }
 
   stale(): void {
     this.kept = null;

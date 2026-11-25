@@ -85,10 +85,13 @@ function outcomesFrom(rows: readonly unknown[]): Map<Id, Map<string, DayOutcome>
 export class Plans {
   private kept: Kept | null = null;
 
-  constructor(
-    private readonly rows: (table: "plan_items" | "outcomes") => readonly unknown[],
-    private readonly opens: Standing<string>,
-  ) {}
+  private readonly rows: (table: "plan_items" | "outcomes") => readonly unknown[];
+  private readonly opens: Standing<string>;
+
+  constructor(rows: (table: "plan_items" | "outcomes") => readonly unknown[], opens: Standing<string>) {
+    this.rows = rows;
+    this.opens = opens;
+  }
 
   stale(): void {
     this.kept = null;

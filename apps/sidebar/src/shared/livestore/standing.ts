@@ -94,11 +94,15 @@ export function standingOps(type: string, data: unknown, said: Said): Op[] {
 export class Standing<T> {
   private kept: Map<string, T> | null = null;
 
-  constructor(
-    private readonly kind: Kind,
-    private readonly rows: (kind: Kind) => readonly unknown[],
-    private readonly check: (v: unknown) => T | null,
-  ) {}
+  private readonly kind: Kind;
+  private readonly rows: (kind: Kind) => readonly unknown[];
+  private readonly check: (v: unknown) => T | null;
+
+  constructor(kind: Kind, rows: (kind: Kind) => readonly unknown[], check: (v: unknown) => T | null) {
+    this.kind = kind;
+    this.rows = rows;
+    this.check = check;
+  }
 
   stale(): void {
     this.kept = null;

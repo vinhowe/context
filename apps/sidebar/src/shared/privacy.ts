@@ -10,7 +10,11 @@ import type { Standing } from "./livestore/standing";
 
 /** Which threads are private, as it stands (livestore/standing.ts). */
 export class Privacy {
-  constructor(private readonly said: Standing<true>) {}
+  private readonly said: Standing<true>;
+
+  constructor(said: Standing<true>) {
+    this.said = said;
+  }
 
   /** Said to be private itself (not only inside one that is). */
   has(thread: Id): boolean {

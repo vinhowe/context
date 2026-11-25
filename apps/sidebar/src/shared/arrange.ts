@@ -23,12 +23,15 @@ export const divisionFrom = (v: unknown): Division | null => (isDivision(v) ? v 
 
 /** Each day's order and where the parts of the day start, as they stand (livestore/standing.ts). */
 export class Arrangement {
-  constructor(
-    /** day → its plan in order, as last arranged (arranged as nothing: no order, as before any) */
-    private readonly orders: Standing<readonly Id[]>,
-    /** from day → where the parts start from then on, as last said for that day */
-    private readonly divisions: Standing<Division>,
-  ) {}
+  /** day → its plan in order, as last arranged (arranged as nothing: no order, as before any) */
+  private readonly orders: Standing<readonly Id[]>;
+  /** from day → where the parts start from then on, as last said for that day */
+  private readonly divisions: Standing<Division>;
+
+  constructor(orders: Standing<readonly Id[]>, divisions: Standing<Division>) {
+    this.orders = orders;
+    this.divisions = divisions;
+  }
 
   orderOf(day: string): readonly Id[] | undefined {
     return this.orders.get(day);

@@ -215,7 +215,11 @@ function factFrom(r: unknown): unknown {
 export class Tasks {
   private kept: TaskState | null = null;
 
-  constructor(private readonly rows: () => readonly unknown[]) {}
+  private readonly rows: () => readonly unknown[];
+
+  constructor(rows: () => readonly unknown[]) {
+    this.rows = rows;
+  }
 
   stale(): void {
     this.kept = null;

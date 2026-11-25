@@ -132,9 +132,12 @@ export class Model {
    *  revision, several times over). */
   private readonly kept = new Map<string, readonly Entry[]>();
 
+  private readonly projection: Projection;
+
   /** The entries as the projection has them now (it has every fact so far: the renderer's
    *  LiveStore), and the facts' other parts as they're applied. */
-  constructor(private readonly projection: Projection) {
+  constructor(projection: Projection) {
+    this.projection = projection;
     this.refresh(loadEntries(projection));
   }
 

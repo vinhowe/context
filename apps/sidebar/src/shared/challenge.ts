@@ -7,7 +7,11 @@ import type { Standing } from "./livestore/standing";
 
 /** Each challenge's prediction, as it stands (livestore/standing.ts). */
 export class Predictions {
-  constructor(private readonly said: Standing<string>) {}
+  private readonly said: Standing<string>;
+
+  constructor(said: Standing<string>) {
+    this.said = said;
+  }
 
   /** Its prediction now ("": none). */
   of(entry: Id): string {

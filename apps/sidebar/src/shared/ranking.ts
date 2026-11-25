@@ -83,7 +83,11 @@ function sittingFrom(v: unknown): Sitting | null {
 export class Rankings {
   private readonly scores = new Map<Id, Map<Id, Score>>();
 
-  constructor(private readonly sittingsOf: (thread: Id) => readonly unknown[]) {}
+  private readonly sittingsOf: (thread: Id) => readonly unknown[];
+
+  constructor(sittingsOf: (thread: Id) => readonly unknown[]) {
+    this.sittingsOf = sittingsOf;
+  }
 
   stale(): void {
     this.scores.clear();

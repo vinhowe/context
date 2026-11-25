@@ -49,7 +49,11 @@ export class Buffers {
     buffers: Map<Id, { span: Span; of: string }>;
   } | null = null;
 
-  constructor(private readonly rows: () => readonly unknown[]) {}
+  private readonly rows: () => readonly unknown[];
+
+  constructor(rows: () => readonly unknown[]) {
+    this.rows = rows;
+  }
 
   stale(): void {
     this.kept = null;

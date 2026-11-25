@@ -21,7 +21,11 @@ export interface Said {
 /** What you've said is due, and when you'd start. */
 /** What's due, as last said: the latest stands whole (livestore/standing.ts). */
 export class Dues {
-  constructor(private readonly said: Standing<Said>) {}
+  private readonly said: Standing<Said>;
+
+  constructor(said: Standing<Said>) {
+    this.said = said;
+  }
 
   get(entry: Id): Said | undefined {
     return this.said.get(entry);

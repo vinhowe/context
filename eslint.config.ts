@@ -68,6 +68,12 @@ export default defineConfig(
     rules: { "@typescript-eslint/no-confusing-void-expression": "off" },
   },
   {
+    // The sidebar's shared code also runs in Node as it is (the perf kit, the gateway's tools:
+    // --experimental-strip-types), which can only strip types: no parameter properties.
+    files: ["apps/sidebar/src/shared/**/*.ts"],
+    rules: { "@typescript-eslint/parameter-properties": "error" },
+  },
+  {
     // In tests, `x!` after a lookup is an assertion: if it's missing, the test fails right there.
     files: ["**/*.test.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
