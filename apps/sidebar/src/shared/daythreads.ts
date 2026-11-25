@@ -4,9 +4,9 @@
 // outcomes): done that day, while it's on that day. A challenge is asked about the evening of the
 // earliest day from today on whose thread holds it, not done there (put on, taken off and answered
 // move it). From DAY_THREADS_FROM on, both devices read a
-// day this way (before it, nothing here writes); a line an older build committed to such a day is
-// filed into its thread once, and taken off, its commit goes too. The phone keeps the same rules,
-// held to daythreads.cases.json.
+// day this way (before it, nothing here writes); a line an older build committed to such a day,
+// taken off it, has its commit taken off too. The phone keeps the same rules, held to
+// daythreads.cases.json.
 import { bufferFor, queueOf, queuedIn } from "./buffers";
 import { isChallenge } from "./challenge";
 import type { Id } from "./events";
