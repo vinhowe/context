@@ -64,8 +64,9 @@ export function keptTitle(title: string): string | null {
 const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com"]);
 
 /** The sites let through for now: no off-ramp, no pre-flight, no side panel needed (the user let
- *  LinkedIn and X through 2026-11-17, and covered them again 2026-11-21); none at present. */
-const OPEN_FOR_NOW = new Set<string>();
+ *  LinkedIn and X through 2026-11-17, covered them again 2026-11-21, and let X through again
+ *  2026-11-24). */
+const OPEN_FOR_NOW = new Set(["x.com", "twitter.com"]);
 
 const hostOf = (href: string): string | null => {
   try {
