@@ -53,6 +53,7 @@ const api = {
   debug: () => invoke("wm:debug"),
 
   report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
+  reportStall: (ms: number, message: string) => tell("diag:stall", ms, message),
   openExternal: (url: string) => tell("open:external", url),
   openAsset: (name: string) => tell("open:asset", name),
   copy: (text: string) => tell("clipboard:write", text),

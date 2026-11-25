@@ -4,6 +4,7 @@
 // has the keyboard (seen on photon, 2026-10-16). One tap heard both ways is taken once.
 import { app, BrowserWindow, type Input } from "electron";
 import { doubleTaps, tapOf, type Tap } from "$shared/taps";
+import { timed } from "./busy.js";
 import type { NativeWM } from "./wm.js";
 
 /** Two reports this close (ms) are one tap. */
@@ -49,7 +50,11 @@ function watchOwnWindows(summon: () => void): void {
 /** Start listening; whether keys going to other apps can be heard. `summon` is told how long the
  *  second tap took to arrive (ms; 0 from our own windows). */
 export function watchKeyTaps(native: NativeWM | null, o: { summon: (heardMs: number) => void }): boolean {
-  const summon = onceATap(o.summon);
+  const summon = onceATap((heardMs: number) => {
+    timed("summon", () => {
+      o.summon(heardMs);
+    });
+  });
   watchOwnWindows(() => {
     summon(0);
   });

@@ -61,6 +61,7 @@ export const panelApi: SidebarApi = {
   onStatus: on("wm:changed"),
   debug: () => Promise.resolve({ status: { ok: true } }),
   report: nothing,
+  reportStall: nothing, // (a pane's frames aren't the Mac's)
   openExternal: (url) => void chrome.tabs.create({ url }),
   openAsset: (name) => void chrome.tabs.create({ url: `${HUB}/assets/${encodeURIComponent(name)}` }),
   copy: (text) => void navigator.clipboard.writeText(text),

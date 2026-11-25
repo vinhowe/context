@@ -13,6 +13,7 @@ import { registerIpc, registerLinkIpc } from "./ipc.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { watchMainStalls } from "./stalls.js";
+import { timed } from "./busy.js";
 import { startReached } from "./startup.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
@@ -59,7 +60,7 @@ function bind(accel: string, f: Feature, fn: () => void): void {
   const via = accel.replace("Alt+", "⌥").replace("Shift+", "⇧");
   const run = () => {
     usedMain(f, via);
-    fn();
+    timed(f, fn);
   };
   try {
     if (!globalShortcut.register(accel, run)) console.warn(`[keys] ${accel} is taken`);
@@ -130,7 +131,9 @@ function startUsage(dir: string, device: string): UsageLog {
   const u = new UsageLog(dir, device);
   u.start();
   setInterval(() => {
-    u.flush();
+    timed("usage", () => {
+      u.flush();
+    });
   }, USAGE_WRITE_MS);
   return u;
 }
@@ -183,17 +186,28 @@ function start(): void {
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
-  native?.watchBanners((banners) => {
-    sidebar.setBanners(banners);
-  });
+  keepUp(sidebar);
+}
+
+/** What main keeps doing while it runs: the page kept warm, the native log written out, the
+ *  notification banners kept clear of. */
+function keepUp(sidebar: SidebarWindow): void {
   setInterval(() => {
-    sidebar.push("win:warm", null);
+    timed("warm", () => {
+      sidebar.push("win:warm", null);
+    });
   }, WARM_MS);
-  if (native) {
-    setInterval(() => {
+  if (!native) return;
+  setInterval(() => {
+    timed("wm log", () => {
       for (const line of native.drainLog()) console.log("[wm]", line);
-    }, NATIVE_LOG_MS);
-  }
+    });
+  }, NATIVE_LOG_MS);
+  native.watchBanners((banners) => {
+    timed("banners", () => {
+      sidebar.setBanners(banners);
+    });
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {

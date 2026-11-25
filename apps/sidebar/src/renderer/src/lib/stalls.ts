@@ -1,7 +1,8 @@
 // Stalls, for the diagnostics log: a frame that took 300ms or more, how much of it the page was
 // blocked, and what of ours ran in it. A long frame with nothing of ours in it was waiting on the
 // machine (coming back from swap, a busy GPU); one with our code names where. So a freeze can be
-// looked at afterwards (errors.jsonl), not only while it's happening.
+// looked at afterwards (errors.jsonl), not only while it's happening. Main decides whether it's
+// logged: not while the Mac was idle, sleeping or waking (main/stalls.ts).
 const STALL_MS = 300;
 const SCRIPT_MS = 20;
 
@@ -31,7 +32,7 @@ export function watchStalls(): void {
   try {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries())
-        if (isLongFrame(e) && e.duration >= STALL_MS) window.sidebar.report({ level: "warn", message: said(e) });
+        if (isLongFrame(e) && e.duration >= STALL_MS) window.sidebar.reportStall(e.duration, said(e));
     }).observe({ type: "long-animation-frame" });
   } catch {
     /* not in this browser: no stall log */

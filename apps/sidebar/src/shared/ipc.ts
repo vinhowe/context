@@ -127,6 +127,8 @@ export interface Commands {
   "copy:say": [said: CopySaid];
   /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
+  /** A frame that took `ms`, in words (main logs it unless it was the Mac's: main/stalls.ts). */
+  "diag:stall": [ms: number, message: string];
   "open:external": [url: string];
   "open:asset": [name: string];
   "clipboard:write": [text: string];

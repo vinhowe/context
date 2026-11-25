@@ -4,6 +4,7 @@ import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle, typ
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
+import { timed } from "./busy.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
@@ -307,7 +308,8 @@ export class SidebarWindow {
 
   checkFullscreen(): void {
     if (!this.native) return;
-    const now = this.native.fullscreenSpace(this.layout.display.id).fullscreen;
+    const native = this.native;
+    const now = timed("fullscreen check", () => native.fullscreenSpace(this.layout.display.id).fullscreen);
     if (now === this.underFullscreen) return;
     this.underFullscreen = now;
     if (now) usedMain("auto.fullscreen");

@@ -234,6 +234,8 @@ function installWindowApi(): void {
     onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
     report: tell("report"),
+    // How long a frame took depends on the machine running the test, not on the sidebar.
+    reportStall: () => undefined,
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
     popOut: tell("popOut"),

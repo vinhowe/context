@@ -4,9 +4,11 @@ import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
 import type { Commands, Requests, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, type Assets } from "./assets.js";
 import { capture } from "./capture.js";
+import { timed } from "./busy.js";
 import { report } from "./diag.js";
 import { pageTitle, type Icons } from "./links.js";
 import { summonReached } from "./latency.js";
+import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
@@ -23,7 +25,7 @@ interface Only<K extends keyof Requests> {
 
 function answer<K extends keyof Requests>(channel: K, fn: Handler<K>, only?: Only<K>): void {
   ipcMain.handle(channel, (e, ...args: unknown[]) =>
-    (only && !only.from(e.sender) ? only.elsewise : fn)(...(args as Requests[K]["args"])),
+    timed(channel, () => (only && !only.from(e.sender) ? only.elsewise : fn)(...(args as Requests[K]["args"]))),
   );
 }
 
@@ -35,7 +37,9 @@ function obey<K extends keyof Commands>(
 ): void {
   ipcMain.on(channel, (e, ...args: unknown[]) => {
     if (only && !only(e.sender)) return;
-    fn(...(args as Commands[K]));
+    timed(channel, () => {
+      fn(...(args as Commands[K]));
+    });
   });
 }
 
@@ -118,6 +122,9 @@ export function registerIpc(assets: Assets, store: StoreOptions, sidebar: Sideba
   registerCaptureIpc();
   obey("diag:report", (problem) => {
     report({ ...problem, source: "renderer" });
+  });
+  obey("diag:stall", (ms: unknown, message: unknown) => {
+    pageStall(ms, message);
   });
   obey("open:external", (url) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
