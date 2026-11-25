@@ -1,19 +1,18 @@
 // What the measurements install in the page (Playwright's addInitScript, by source text, so each
 // function uses nothing from outside itself). installPerf times a key from its keydown to the
-// frame after it's done: the next frame, or the first frame once a condition holds (a change
-// came back from "main", something showed). It goes in before the app, so its keydown listener
+// frame after it's done: the next frame, or the first frame once a condition holds (its change
+// showed, something appeared). It goes in before the app, so its keydown listener
 // runs first. withLog makes the behavior stub's log the generated one, fetched as main's would be
 // handed over.
 
 /** What a measured key waits for before the frame that ends it. */
 export type Until =
   | { kind: "frame" }
-  /** Events came back from main (the stub emits them a task after append). */
-  | { kind: "events" }
+  /** Its change showed: the page changed after the keydown (a write is on screen in the frame
+   *  that makes it, so this is when it's done; the speck is outside the body). */
+  | { kind: "shown" }
   /** An element matching the selector exists (or, `gone`, no longer does). */
   | { kind: "sel"; sel: string; gone?: boolean }
-  /** The header's title reads this. */
-  | { kind: "title"; text: string }
   /** The nth keydown from now (keys sent back to back, as when one is held). */
   | { kind: "keys"; n: number };
 
@@ -26,7 +25,6 @@ interface PerfHooks {
   remote: (evs: unknown[]) => Promise<number>;
   /** Times from page start: the log handed over, the first row painted. */
   startup: { loaded?: number; painted?: number };
-  emitted: number;
 }
 
 declare global {
@@ -40,14 +38,13 @@ export function installPerf(): void {
     until: Until;
     start?: number;
     seen: number;
-    emitted: number;
+    changed: boolean;
     done: Promise<number>;
     finish: (ms: number) => void;
   } | null = null;
-  const holds = (u: Until, seen: number, emitted: number): boolean => {
-    if (u.kind === "events") return window.__perf.emitted > emitted;
+  const holds = (u: Until, seen: number, changed: boolean): boolean => {
+    if (u.kind === "shown") return changed;
     if (u.kind === "sel") return !!document.querySelector(u.sel) !== !!u.gone;
-    if (u.kind === "title") return document.querySelector("header h1")?.textContent.trim() === u.text;
     if (u.kind === "keys") return seen >= u.n;
     return true;
   };
@@ -69,8 +66,13 @@ export function installPerf(): void {
   const arm = (until: Until): void => {
     let finish = (_ms: number): void => undefined;
     const done = new Promise<number>((resolve) => (finish = resolve));
-    armed = { until, seen: 0, emitted: window.__perf.emitted, done, finish };
+    armed = { until, seen: 0, changed: false, done, finish };
   };
+  addEventListener("DOMContentLoaded", () => {
+    new MutationObserver(() => {
+      if (armed?.start !== undefined) armed.changed = true;
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   const nudge = () => window.dispatchEvent(new Event("perf-nudge"));
   addEventListener(
     "keydown",
@@ -81,7 +83,7 @@ export function installPerf(): void {
       nudge();
       if (a.start !== undefined) return;
       const start = (a.start = e.timeStamp);
-      watch(start, () => holds(a.until, a.seen, a.emitted), a.finish);
+      watch(start, () => holds(a.until, a.seen, a.changed), a.finish);
     },
     true,
   );
@@ -92,7 +94,7 @@ export function installPerf(): void {
       window.__test.emit("store:events", evs);
       watch(start, () => true, resolve);
     });
-  window.__perf = { arm, result: () => armed?.done ?? Promise.resolve(NaN), remote, startup: {}, emitted: 0 };
+  window.__perf = { arm, result: () => armed?.done ?? Promise.resolve(NaN), remote, startup: {} };
 }
 
 /** When Today's first row is painted, the store open (from the page's start). */
@@ -117,8 +119,7 @@ export function installSpeck(): void {
   addEventListener("perf-nudge", () => (speck.style.width = speck.style.width === "1px" ? "2px" : "1px"));
 }
 
-/** The hub's log is the generated one (fetched before the page's store asks for it), and every
- *  batch from elsewhere is counted (so a key can wait for its change to come back). */
+/** The hub's log is the generated one (fetched before the page's store asks for it). */
 export function withLog(): void {
   const test = window.__test;
   const get = new XMLHttpRequest();
@@ -127,11 +128,6 @@ export function withLog(): void {
   const evs = JSON.parse(get.responseText) as typeof test.log;
   test.log.splice(0, test.log.length, ...evs);
   window.__perf.startup.loaded = performance.now();
-  const emit = test.emit;
-  test.emit = (channel, payload) => {
-    emit(channel, payload);
-    if (channel === "store:events") window.__perf.emitted++;
-  };
 }
 
 /** The page's clock, `offset` ms from the real one, still running (Playwright's clock would stop

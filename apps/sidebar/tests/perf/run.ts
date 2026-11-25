@@ -28,7 +28,7 @@ import { stat, table, type Stat } from "./stats.ts";
 const APP = resolve(import.meta.dirname, "../..");
 /** When the generated logs end, and the page's clock starts: a Saturday afternoon, with the day
  *  planned and under way. */
-const NOW = Date.parse("2026-10-03T21:00:00.000Z");
+const NOW = Date.parse("2027-11-20T21:00:00.000Z");
 type Size = keyof typeof SHAPES;
 
 /** In the page: a key, one 60 Hz frame; typing, half of one; startup, a few hundred ms; an event
@@ -37,7 +37,7 @@ function budgetOf(name: string): number | undefined {
   if (name.startsWith("startup")) return 400;
   if (name.includes("late (replays)")) return 50;
   if (name.includes("typing")) return 8;
-  if (/^(Today|thread|finder|filter|composer):/.test(name)) return 16;
+  if (/^(Today|threads?|finder|filter|composer):/.test(name)) return 16;
   return undefined;
 }
 

@@ -1,46 +1,47 @@
 // The interactions measured, in the order a person might use them: at Today, then in the biggest
 // thread, then events from another device. Each is a key (or keys) timed from keydown to the
-// frame after it's done; actions that write wait for their events to come back from "main".
+// frame after it's done; actions that write, to the frame their change shows in.
 import type { Page } from "playwright-core";
-import { titleOf, type Ev, type Id, type Model } from "../../src/shared/model.ts";
-import { dayOf, planFor } from "../../src/shared/plan.ts";
+import type { Ev, Id, Model } from "../../src/shared/model.ts";
+import { linesOn } from "../../src/shared/daythreads.ts";
+import { dayOf } from "../../src/shared/plan.ts";
 import { byArea } from "./areas.ts";
 import { held, keys, run, sample, timed } from "./browser.ts";
 import { stat, type Stat } from "./stats.ts";
 
-const EVENTS = { kind: "events" } as const;
+const SHOWN = { kind: "shown" } as const;
+/** In a thread: the header no longer names a view (Glance, Threads); a thread's own name is there
+ *  only if it was given one. */
+const IN_THREAD = { kind: "sel", sel: 'header h1[title="A view, not a thread"]', gone: true } as const;
 const N = 12;
 
-/** Select a top-level row near the top of Today by its entry, as a click does (from the top,
- *  where it's rendered however long the log is). */
+/** Select a row near the top of Today by its entry (a row's key is its path, ending in its id),
+ *  as a click does (from the top, where it's rendered however long the log is). */
 async function select(page: Page, id: Id): Promise<void> {
   await keys(page, "g", "g");
-  await run(page, `document.querySelector('main [data-row="/${id}"] [data-entry]').click()`);
+  await run(page, `document.querySelector('main [data-row$="/${id}"] [data-entry]').click()`);
 }
 
 export interface Targets {
-  /** On today's plan. */
+  /** On today's thread. */
   planned: Id;
-  /** The biggest thread with a row near the top of Today (in the day's sections). */
+  /** The biggest thread on today's thread. */
   thread: Id;
-  title: string;
 }
 
-/** What to act on: from the model, the first of the biggest threads that has a row at the top of
- *  Today. */
+/** What to act on: from the model, today's lines that are on screen at Today: the first, and the
+ *  biggest thread among them. */
 export async function targets(page: Page, m: Model, now: number): Promise<Targets> {
-  const planned = planFor(m, dayOf(now))[0]?.entry;
-  const bySize = m
-    .threads()
-    .filter((t) => t.state !== "resolved")
-    .sort((a, b) => b.members.size - a.members.size)
-    .map((t) => t.id);
-  const thread = await page.evaluate((ids) => {
-    const top = [...document.querySelectorAll("main [data-row]")].slice(0, 30).map((r) => r.getAttribute("data-row"));
-    return ids.find((id) => top.includes(`/${id}`));
-  }, bySize);
-  if (!planned || !thread) throw new Error("nothing planned today, or no thread at Today");
-  return { planned, thread, title: titleOf(m.get(thread)) };
+  const lines = linesOn(m, dayOf(now)).map((e) => e.id);
+  const shown = await page.evaluate((ids) => {
+    const keys = [...document.querySelectorAll("main [data-row]")].map((r) => r.getAttribute("data-row") ?? "");
+    return ids.filter((id) => keys.some((k) => k.endsWith(`/${id}`)));
+  }, lines);
+  const size = (id: Id) => m.get(id)?.members.size ?? 0;
+  const thread = [...shown].sort((a, b) => size(b) - size(a))[0];
+  const planned = shown[0];
+  if (!planned || !thread || !size(thread)) throw new Error("no thread on today's thread at Today");
+  return { planned, thread };
 }
 
 export async function moving(page: Page, at: string): Promise<Stat[]> {
@@ -88,23 +89,23 @@ async function planning(page: Page, t: Targets): Promise<Stat[]> {
   await select(page, t.planned);
   const out = [
     await sample("Today: l / h (fold)", N, (i) => timed(page, i % 2 ? "h" : "l")),
-    await sample("Today: x (done, and not)", 6, () => timed(page, "x", EVENTS)),
-    await sample("Today: c (opens the line)", 6, async () => {
+    await sample("Today: x (done, and not)", 6, () => timed(page, "x", SHOWN)),
+    await sample("Today: c (on today already)", 6, async () => {
       const ms = await timed(page, "c");
       await keys(page, "Escape", "Escape");
       return ms;
     }),
-    await sample("Today: P (opens the line)", 6, async () => {
+    await sample("Today: P (the pin line)", 6, async () => {
       const ms = await timed(page, "P");
       await keys(page, "Escape", "Escape");
       return ms;
     }),
   ];
   const dd = await sample("Today: dd / u", 8, async (i) => {
-    if (i % 2) return timed(page, "u", EVENTS);
+    if (i % 2) return timed(page, "u", SHOWN);
     await select(page, t.planned);
     await page.keyboard.press("d");
-    return timed(page, "d", EVENTS);
+    return timed(page, "d", SHOWN);
   });
   return [...out, dd];
 }
@@ -115,8 +116,8 @@ async function entering(page: Page, t: Targets): Promise<Stat[]> {
   const back: number[] = [];
   for (let i = 0; i < 4; i++) {
     await select(page, t.thread);
-    into.push(await timed(page, "Enter", { kind: "title", text: t.title }));
-    back.push(await timed(page, "q", EVENTS));
+    into.push(await timed(page, "Enter", IN_THREAD));
+    back.push(await timed(page, "q", SHOWN));
   }
   return [stat("Today: ↵ into the biggest thread", into), stat("thread: q (back to Today)", back)];
 }
@@ -149,7 +150,7 @@ async function writing(page: Page): Promise<Stat[]> {
   const typing = await sample("composer: typing", 10, () => timed(page, "a"));
   const send = await sample("composer: ⌘↵ until it shows", 6, async (i) => {
     await page.keyboard.type(` perf note ${String(i)}`);
-    return timed(page, "Meta+Enter", EVENTS);
+    return timed(page, "Meta+Enter", SHOWN);
   });
   await keys(page, "Escape", "Escape");
   return [typing, send];
@@ -171,7 +172,7 @@ async function filtering(page: Page): Promise<Stat[]> {
 
 export async function inThread(page: Page, t: Targets): Promise<Stat[]> {
   await select(page, t.thread);
-  await timed(page, "Enter", { kind: "title", text: t.title });
+  await timed(page, "Enter", IN_THREAD);
   return [...(await moving(page, "thread")), ...(await filtering(page)), ...(await writing(page))];
 }
 

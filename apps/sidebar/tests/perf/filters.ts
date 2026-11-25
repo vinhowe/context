@@ -21,7 +21,7 @@ async function applying(page: Page, at: string): Promise<Stat[]> {
     await keys(page, "/");
     await page.keyboard.type(line);
     on.push(await timed(page, "Enter"));
-    await keys(page, "/", "Escape", "c", "c");
+    await keys(page, "/", "Control+a", "Backspace");
     off.push(await timed(page, "Enter"));
   }
   return [stat(`${at}: / and a word, ↵`, on), stat(`${at}: ↵ on an empty / line (none)`, off)];

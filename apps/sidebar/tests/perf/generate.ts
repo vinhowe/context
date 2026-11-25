@@ -1,6 +1,6 @@
 // A log that looks like long use, for measuring: threads made as life goes on (some inside
-// others, a few used far more than the rest, so some hold hundreds of entries), a day's plan most
-// mornings with limits and aims, settled most evenings, focus moving between threads all day,
+// others, a few used far more than the rest, so some hold hundreds of entries), the day's thread
+// most mornings with a few lines on it, settled most evenings, writing moving between threads,
 // things put off, pins made, renewed and let go. Seeded, so every run makes the same log.
 //
 //   node tests/perf/generate.ts [realistic|heavy] > log.jsonl    (or import generate())
@@ -24,25 +24,27 @@ export const SHAPES: Record<"realistic" | "heavy", Shape> = {
   heavy: { days: 600, entries: 30, visits: 16, newThread: 0.6 },
 };
 
-/** On a day's plan, maybe with a limit, maybe with an aim (an entry filed in it). */
-function commit(w: World, entry: Id, day: string): void {
-  const limit = w.r.chance(0.5) ? w.r.pick([30, 45, 60, 90]) : undefined;
-  let aim: Id | undefined;
+/** The day's thread (docs/day-threads.md), with these on it, and now and then a note of its own. */
+function dayThread(w: World, day: string, lines: Iterable<Id>): void {
+  const thread = w.newId();
+  w.emit("create", { entry: thread, text: day });
+  w.emit("buffer", { thread, span: "day", of: day });
+  for (const entry of lines) w.emit("file", { entry, thread });
   if (w.r.chance(0.3)) {
-    aim = w.newId();
-    w.emit("create", { entry: aim, text: words(w.r, w.r.int(3, 7)) });
-    w.file(aim, entry);
+    const note = w.newId();
+    w.emit("create", { entry: note, text: words(w.r, w.r.int(3, 7)) });
+    w.emit("file", { entry: note, thread });
   }
-  w.emit("commit", { entry, day, ...(limit ? { limit } : {}), ...(aim ? { aim } : {}) });
 }
 
-/** The morning: maybe a new thread, then a plan of two to four pursuits. */
-function morning(w: World, day: string, shape: Shape): Id[] {
+/** The morning: maybe a new thread, then the day's thread with two to four pursuits on it (most
+ *  days, and always the last: the one measured). */
+function morning(w: World, day: string, shape: Shape, last: boolean): Id[] {
   if (!w.threads.length || w.r.chance(shape.newThread)) w.newThread();
   const pursuits = [...w.pursuits];
-  if (!pursuits.length || w.r.chance(0.15)) return [];
+  if (!pursuits.length || (w.r.chance(0.15) && !last)) return [];
   const plan = new Set(Array.from({ length: w.r.int(2, 4) }, () => w.r.skewed(pursuits, 1.5)));
-  for (const entry of plan) commit(w, entry, day);
+  dayThread(w, day, plan);
   return [...plan];
 }
 
@@ -105,7 +107,7 @@ export function generate(shape: Shape, now: number, seed = 1): Ev[] {
   for (let d = 0; d <= shape.days && !w.done; d++) {
     const day = addDays(first, d);
     w.t = Math.max(w.t, dayStart(day).getTime() + 4 * 3_600_000); // 8am
-    const plan = morning(w, day, shape);
+    const plan = morning(w, day, shape, d === shape.days);
     sittings(w, plan, shape);
     evening(w, day, plan);
   }

@@ -10,8 +10,9 @@ import LiveStoreWorker from "../livestore.worker.ts?worker";
 
 export type LiveStore = Store<typeof schema>;
 
-/** In memory, nothing's there until the hub's log comes: opening waits for it (a while at most). */
-const FIRST_PULL = { _tag: "Blocking", timeout: 30_000 } as const;
+/** In memory (a test), nothing's there until the hub's log comes: opening waits for it, however
+ *  long reading it in takes (the perf kit's heavy log, most of a minute), up to two minutes. */
+const FIRST_PULL = { _tag: "Blocking", timeout: 120_000 } as const;
 
 function adapterFor(o: StoreOptions) {
   if (o.storage === "memory")

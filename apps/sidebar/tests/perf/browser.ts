@@ -64,7 +64,8 @@ export async function openPage(root: string, evs: Ev[], now: number): Promise<Se
 /** Load (or reload) the page; how long until the log was handed over and Today's first row painted. */
 export async function start(page: Page): Promise<{ loaded: number; painted: number }> {
   await page.goto("http://sidebar.test/");
-  await page.waitForFunction(() => window.__perf.startup.painted !== undefined, null, { timeout: 30_000 });
+  // (A cold start reads the whole log into the store's tables: the heavy log takes most of a minute.)
+  await page.waitForFunction(() => window.__perf.startup.painted !== undefined, null, { timeout: 120_000 });
   const s = await page.evaluate(() => window.__perf.startup);
   await page.waitForTimeout(300);
   return { loaded: s.loaded ?? NaN, painted: s.painted ?? NaN };
