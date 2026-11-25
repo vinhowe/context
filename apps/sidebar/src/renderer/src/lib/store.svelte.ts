@@ -1,31 +1,28 @@
 // The renderer's store (docs/livestore.md): LiveStore holds the log, here in the page, kept in its
-// storage and synced with the hub; every fact a row of `facts`, read into the Model as rows arrive
-// (FactFeed), in the one order (the hub's, then this device's own not yet confirmed). This page is
-// the device's one writer: main hands over what it makes (store:commit). `rev` is the single
-// reactive signal: anything derived from the model reads it so it recomputes when facts arrive.
+// storage and synced with the hub, and keeps the projection's tables as facts come (in the one
+// order: the hub's, then this device's own not yet confirmed). The Model reads them; what a fact
+// changed it learns from the tables' counters (`changes`), or at once for what's made here. This
+// page is the device's one writer. `rev` is the single reactive signal: anything derived from the
+// model reads it so it recomputes when facts arrive.
 import { Effect, Stream } from "effect";
 import { queryDb, Schema, StoreInternalsSymbol } from "@livestore/livestore";
 import { newId } from "$shared/ids";
-import type { Draft, Ev, Model } from "$shared/model";
-import { FactFeed } from "$shared/livestore/feed";
+import { Model, type Draft, type Ev } from "$shared/model";
 import type { Bind, Projection } from "$shared/livestore/projection";
 import { events } from "$shared/livestore/schema";
 import type { StoreOptions, SyncStatus } from "$shared/ipc";
 import { openStore, rowsOf, type LiveStore } from "./livestore";
 
-/** Something new in `facts` (a row added, or a rebase): its count and last rowid. */
-const CHANGED = queryDb({
-  query: "select count(*) as n, max(rowid) as m from facts",
-  schema: Schema.Array(Schema.Struct({ n: Schema.Number, m: Schema.NullOr(Schema.Number) })),
-});
+const Counts = Schema.Array(Schema.Struct({ t: Schema.String, n: Schema.Number }));
+/** How many facts have written each table (ops.ts): a counter moving says that table changed. */
+const COUNTS = queryDb({ query: "select t, n from changes", schema: Counts });
 
 class Store {
-  private feed = new FactFeed(
-    () => [],
-    () => ({ put: () => undefined, rows: () => [] }),
-  );
+  private current = new Model({ put: () => undefined, rows: () => [] });
   private live: LiveStore | null = null;
   private options: StoreOptions | null = null;
+  /** Each table's counter as last read. */
+  private seen = new Map<string, number>();
   /** Facts made before the store was open, committed once it is. */
   private early: Ev[] = [];
   private readonly listeners: (() => void)[] = [];
@@ -38,10 +35,9 @@ class Store {
     return this.options?.device ?? "";
   }
 
-  /** Replaced wholesale when a rebase means reading the log again, so always read it through the
-   *  store. */
+  /** Always read it through the store (never keep it). */
   get model(): Model {
-    return this.feed.model;
+    return this.current;
   }
 
   private loading: Promise<void> | null = null;
@@ -59,18 +55,31 @@ class Store {
     const rows = (query: string, bindValues: Bind) => rowsOf(live.query({ query, bindValues }));
     // (LiveStore keeps the projection's tables as it takes facts: the Model only reads them.)
     const projection: Projection = { put: () => undefined, rows };
-    this.feed = new FactFeed(rows, () => projection);
+    this.current = new Model(projection);
+    this.seen = this.counts(live.query(COUNTS));
     if (o.hub) this.watchSync(live, o);
-    live.subscribe(CHANGED, () => this.catchUp());
+    live.subscribe(COUNTS, (now) => this.watched(now));
     if (this.early.length) this.commit(this.early.splice(0));
-    this.catchUp();
     this.ready = true;
     this.rev++;
   }
 
-  /** Read what's new in `facts` into the Model; true if anything was. */
-  private catchUp(): void {
-    if (!this.feed.catchUp().changed) return;
+  private counts(rows: typeof Counts.Type): Map<string, number> {
+    return new Map(rows.map((r) => [r.t, r.n]));
+  }
+
+  /** The counters now: the tables whose counters moved, read again (facts from elsewhere, or a
+   *  rebase that moved this device's own). */
+  private watched(rows: typeof Counts.Type): void {
+    const now = this.counts(rows);
+    const moved = new Set([...now].filter(([t, n]) => this.seen.get(t) !== n).map(([t]) => t));
+    this.seen = now;
+    if (!moved.size) return;
+    this.current.changed(moved);
+    this.changed();
+  }
+
+  private changed(): void {
     this.rev++;
     for (const l of this.listeners) l();
   }
@@ -93,9 +102,15 @@ class Store {
     return evs.map((e) => e.id);
   }
 
+  /** Committed, then what they wrote read again (the entries they touched: no more), and the
+   *  counters taken as seen, so the watch doesn't read it all again. */
   private commit(evs: Ev[]): void {
-    this.live?.commit(...evs.map(({ type, ...carried }) => events[type](carried)));
-    this.catchUp();
+    const live = this.live;
+    if (!live) return;
+    live.commit(...evs.map(({ type, ...carried }) => events[type](carried)));
+    this.current.applyAll(evs);
+    this.seen = this.counts(live.query(COUNTS));
+    this.changed();
   }
 
   /** How sync stands, for the mode line: whether the hub's in reach, and how many facts its

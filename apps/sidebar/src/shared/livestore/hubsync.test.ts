@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeAdapter } from "@livestore/adapter-node";
-import { createStorePromise, queryDb, type Store } from "@livestore/livestore";
+import { createStorePromise, type Store } from "@livestore/livestore";
 import { createHub, type Hub } from "../../../../../hub/src/hub";
-import { events, facts, schema } from "./schema";
+import { events, schema } from "./schema";
 import { makeHubSync } from "./hubsync";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -53,11 +53,11 @@ const rows = (s: Store<typeof schema>, query: string): unknown[] => {
   return Array.isArray(got) ? got : [];
 };
 
+/** Each entry's text, in the order made (the hub's). */
 const texts = (s: Store<typeof schema>) =>
-  rows(s, "select data from facts order by rowid").map((f: unknown) => {
-    const d: unknown = JSON.parse(typeof f === "object" && f !== null && "data" in f ? String(f.data) : "{}");
-    return typeof d === "object" && d !== null && "text" in d ? d.text : "?";
-  });
+  rows(s, "select text from entries order by rowid").map((f: unknown) =>
+    typeof f === "object" && f !== null && "text" in f ? String(f.text) : "?",
+  );
 
 async function until(pred: () => boolean): Promise<void> {
   for (let i = 0; i < 300 && !pred(); i++) await new Promise((r) => setTimeout(r, 20));
@@ -111,12 +111,16 @@ describe("LiveStore over the hub", () => {
         events: [{ id: "P2", type: "levitate", at, actor: "you", device: "phone", data: {} }],
       }),
     );
+    // (One after the unknown one: it doesn't stop the log.)
+    const after = { entry: "q", text: "after it" };
+    ws.send(
+      JSON.stringify({
+        t: "push",
+        events: [{ id: "P3", type: "create", at, actor: "you", device: "phone", data: after }],
+      }),
+    );
     await until(() => texts(a).length === 2);
     ws.close();
-    const rows = a.query(queryDb(facts.select()));
-    expect(rows.map((r) => [r.id, r.type, r.device])).toEqual([
-      ["P1", "create", "phone"],
-      ["P2", "levitate", "phone"],
-    ]);
+    expect(texts(a)).toEqual(["from the phone", "after it"]);
   }, 20_000);
 });

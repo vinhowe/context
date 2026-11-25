@@ -82,7 +82,7 @@ const OPS: { [K in Kind]: (d: EventData[K], said: Said) => Op } = {
   },
 };
 
-export const isKind = (type: string): type is Kind => Object.hasOwn(OPS, type);
+const isKind = (type: string): type is Kind => Object.hasOwn(OPS, type);
 
 /** The statement a checked fact makes here (none for one of another kind). */
 export function standingOps(type: string, data: unknown, said: Said): Op[] {

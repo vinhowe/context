@@ -1,6 +1,8 @@
 // Every statement a fact makes on the projection's tables (entries.ts, standing.ts, pinned.ts,
-// buffered.ts), its data
-// checked first (facts.ts): one that doesn't check makes none.
+// buffered.ts, sittings.ts, planned.ts, tasklog.ts), its data checked first (facts.ts): one that
+// doesn't check makes none. Each table a fact writes counts it (`changes`): what the renderer
+// watches to know what to read again.
+import { State } from "@livestore/livestore";
 import { entries, entryOps, filings } from "./entries";
 import { decodeData } from "./facts";
 import { bufferOps, buffers } from "./buffered";
@@ -10,8 +12,20 @@ import { sittingOps, sittings } from "./sittings";
 import { taskFacts, taskOps } from "./tasklog";
 import { standing, standingOps } from "./standing";
 
+/** How many facts have written each table: watched, a counter moving says the table changed. */
+const changes = State.SQLite.table({
+  name: "changes",
+  columns: { t: State.SQLite.text({ primaryKey: true }), n: State.SQLite.integer() },
+});
+
 /** The projection's tables. */
-export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes, taskFacts };
+export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes, taskFacts, changes };
+
+const counted = (t: string) => ({
+  sql: "insert into changes (t, n) values ($t, 1) on conflict (t) do update set n = n + 1",
+  bindValues: { t },
+  writeTables: new Set(["changes"]),
+});
 
 /** Which fact, who said it, when, and from where. */
 export interface Said {
@@ -22,6 +36,18 @@ export interface Said {
 }
 
 export function factOps(type: string, data: unknown, said: Said) {
+  const ops = tableOps(type, data, said);
+  return [...ops, ...[...writes(ops)].map(counted)];
+}
+
+/** The tables these statements write. */
+const writes = (ops: readonly { writeTables: ReadonlySet<string> }[]): Set<string> =>
+  new Set(ops.flatMap((o) => [...o.writeTables]));
+
+/** The tables a fact writes. */
+export const tablesOf = (type: string, data: unknown, said: Said): Set<string> => writes(tableOps(type, data, said));
+
+function tableOps(type: string, data: unknown, said: Said) {
   const { at, actor, device } = said;
   const d = decodeData(type, data);
   if (d === null) return [];

@@ -83,7 +83,7 @@ order is still one order, agreed by all.
    `note-hub.service.d/livestore.conf`, until the branch lands); the sidebar on photon from this
    branch, its first open from the hub in a few seconds. The phone and the dev hub are on the old
    ones until they're moved.
-7. Stage 2, a part at a time, LiveStore only (the user, 2026-11-24): its table definitions are
+7. Stage 2, a part at a time, **done**, LiveStore only (the user, 2026-11-24): its table definitions are
    the one schema, its query builder the simple reads, raw SQL checked against a table's row schema
    the few joins. Drizzle would have been a second schema, and its types would lie through
    LiveStore (it converts rows in its own drivers).
@@ -108,8 +108,11 @@ order is still one order, agreed by all.
      that's time logic, plainer in TS than in SQL.
    - The Model applies nothing now: every fact's effect is SQL, and the Model only lets go of what
      a fact makes stale and reads the entries it touched again.
-   - Next: the `facts` table and FactFeed, which remain only as the renderer's signal that facts
-     came (and which entries they touched): LiveStore's own reactive queries can say that.
+   - The `facts` table and FactFeed are gone. Each table a fact writes bumps its counter
+     (`changes`); the renderer watches that one query, and what's moved it lets go of (the entries
+     read again whole: a change from elsewhere says only that the table changed). What's made here
+     it takes in at once, the entries it touched read again, and the counters taken as seen. The
+     stage is done: the log is LiveStore's, the projection its tables, the Model a reader of them.
    - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
      from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.
 

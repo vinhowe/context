@@ -15,14 +15,14 @@ import { Plans } from "./plan";
 import { Arrangement, divisionFrom } from "./arrange";
 import { Dues, type Said } from "./due";
 import { Rankings } from "./ranking";
-import { LISTLESS } from "./listless";
 import { Predictions } from "./challenge";
 import { reminderFrom, reportFrom, Reports } from "./report";
 import { ThreadOrders } from "./threadorder";
 import { Buffers } from "./buffers";
 import { Backlinks } from "./refs";
 import { loadEntries, touched, type Projection } from "./livestore/projection";
-import { isKind, Standing, type Kind } from "./livestore/standing";
+import { Standing, type Kind } from "./livestore/standing";
+import { tablesOf } from "./livestore/ops";
 import { Todos } from "./todos";
 
 export type * from "./events";
@@ -64,10 +64,8 @@ export interface Entry {
 
 /** How each fact changes the picture. */
 
-/** The facts that change the plans' tables. */
-const PLAN_FACTS = new Set(["commit", "decline", "uncommit", "mark"]);
-/** The facts that change how tasks stand. */
-const TASK_FACTS = new Set(["task", "back", "leave", "name", "drop"]);
+/** The tables the lists kept here are worked out from (threads, members, no thread). */
+const LISTED = ["entries", "filings", "buffers", "task_facts"];
 
 /** More entries touched than this, and they're all read again (one query, not many). */
 const MANY = 200;
@@ -148,29 +146,36 @@ export class Model {
   /** Facts, in order; the entries they touched read again once, at the end (all of them, if
    *  that's most: a log loaded). */
   applyAll(evs: readonly Ev[]): void {
+    const tables = new Set<string>();
     const ids = new Set<Id>();
     for (const ev of evs) {
       this.projection.put(ev);
-      this.staleAfter(ev);
+      for (const t of tablesOf(ev.type, ev.data, ev)) tables.add(t);
       for (const id of touched(ev)) ids.add(id);
     }
-    if (ids.size > MANY) this.refresh(loadEntries(this.projection));
-    else if (ids.size) this.refresh(loadEntries(this.projection, [...ids]), [...ids]);
+    this.changed(tables, ids.size > MANY ? undefined : [...ids]);
   }
 
-  /** What's kept that a fact can change, let go: the lists worked out here, and each part's
-   *  copy of its table. */
-  private staleAfter(ev: Ev): void {
-    const stale = staleAfter(ev);
-    if (stale === "all") this.kept.clear();
-    else for (const key of stale) this.kept.delete(key);
-    if (isKind(ev.type)) this.stands[ev.type].stale();
-    if (ev.type === "pin" || ev.type === "unpin") this.pins.stale();
-    if (ev.type === "buffer") this.buffers.stale();
-    if (ev.type === "compare") this.rankings.stale();
-    if (PLAN_FACTS.has(ev.type)) this.plans.stale();
-    if (TASK_FACTS.has(ev.type)) this.tasks.stale();
+  /** These tables changed: what's kept of them let go, and the entries read again (those named, or
+   *  all: a change from elsewhere says only that the table changed). */
+  changed(tables: ReadonlySet<string>, ids?: readonly Id[]): void {
+    for (const [table, stale] of this.parts) if (tables.has(table)) stale();
+    if (!tables.has("entries") && !tables.has("filings")) return;
+    if (ids) this.refresh(loadEntries(this.projection, ids), ids);
+    else this.refresh(loadEntries(this.projection));
   }
+
+  /** What each table's change lets go of. */
+  private readonly parts: [string, () => void][] = [
+    ...LISTED.map((t): [string, () => void] => [t, () => this.kept.clear()]),
+    ["standing", () => Object.values(this.stands).forEach((s) => s.stale())],
+    ["pins", () => this.pins.stale()],
+    ["buffers", () => this.buffers.stale()],
+    ["sittings", () => this.rankings.stale()],
+    ["plan_items", () => this.plans.stale()],
+    ["outcomes", () => this.plans.stale()],
+    ["task_facts", () => this.tasks.stale()],
+  ];
 
   /** Entries read from the projection: these replace what was kept of them (`ids`: those asked
    *  for, one gone from the tables going here too). */
@@ -244,14 +249,6 @@ export class Model {
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
     );
   }
-}
-
-/** The kept lists a fact can change (the rest are kept across it): an edit only moves its entry
- *  among the threads. */
-function staleAfter(ev: Ev): readonly string[] | "all" {
-  if (LISTLESS.has(ev.type)) return [];
-  if (ev.type === "edit") return ["threads"];
-  return "all";
 }
 
 export function isThread(e: Entry): boolean {

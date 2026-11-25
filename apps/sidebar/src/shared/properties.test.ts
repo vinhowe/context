@@ -7,10 +7,8 @@ import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model"
 import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
 import { planFor, suggestions } from "./plan";
-import { FactFeed, type ReadRows } from "./livestore/feed";
-import { LocalProjection } from "./livestore/local";
 import { inverseOf } from "./undo";
-import { localModel, modelOf } from "$shared/livestore/local";
+import { localModel } from "$shared/livestore/local";
 
 // 100 random histories per property by default (milliseconds); FC_RUNS=20000 searches deeper.
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
@@ -113,23 +111,6 @@ function stamp(drafts: Draft[], device: string, seconds: number[]): Ev[] {
   }));
 }
 
-/** Everything a person could see, the tasks included. */
-function picture(m: Model) {
-  return JSON.stringify({
-    entries: [...m.entries.values()].map((e) => ({
-      ...e,
-      filings: [...e.filings.values()],
-      members: [...e.members].sort(),
-    })),
-    tasks: m.tasks.list(),
-    current: m.tasks.currents.map((t) => t.id),
-    days: [...m.plans.days].sort().map(([d, items]) => [d, [...items.values()].sort(byEntry)]),
-    waiting: [...m.plans.waiting].sort(),
-    arranged: arranged(m),
-    pins: m.pins.list().sort((a, b) => (`${a.thread} ${a.entry}` < `${b.thread} ${b.entry}` ? -1 : 1)),
-  });
-}
-
 const byEntry = (a: { entry: string }, b: { entry: string }) => (a.entry < b.entry ? -1 : 1);
 
 /** What undo answers for: the entries in view, their text, filings and stances, pursuit state
@@ -170,79 +151,6 @@ function entries(m: Model) {
       stance: stanceOf(e) ?? null,
     }));
 }
-
-/** A stand-in for the store's `facts` table (feed.ts): rows by rowid, a rebase taking this device's
- *  unconfirmed rows out and putting them back after what came between. */
-function factsTable() {
-  const rows: { r: number; e: Ev }[] = [];
-  const read: ReadRows = (sql, bind) => {
-    const r = bind.r ?? 0;
-    const pick = sql.includes("rowid = $r") ? rows.filter((x) => x.r === r) : rows.filter((x) => x.r > r);
-    return pick.map((x) => ({
-      r: x.r,
-      id: x.e.id,
-      type: x.e.type,
-      at: x.e.at,
-      actor: x.e.actor,
-      device: x.e.device,
-      data: JSON.stringify(x.e.data),
-    }));
-  };
-  const next = () => (rows.at(-1)?.r ?? 0) + 1;
-  return {
-    read,
-    order: () => rows.map((x) => x.e),
-    add: (e: Ev) => rows.push({ r: next(), e }),
-    /** `theirs` came between: the last `mine` rows go after it. */
-    rebase: (mine: number, theirs: Ev[]) => {
-      const moved = rows.splice(Math.max(0, rows.length - mine));
-      for (const e of [...theirs, ...moved.map((x) => x.e)]) rows.push({ r: next(), e });
-    },
-  };
-}
-
-describe("the store's facts, read as they come", () => {
-  it("rebases at any moment give the picture of the final order", () => {
-    const step = fc.record({
-      mine: fc.array(anything, { maxLength: 3 }),
-      theirs: fc.array(anything, { maxLength: 3 }),
-      rebase: fc.boolean(),
-      read: fc.boolean(),
-    });
-    fc.assert(
-      fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
-        const table = factsTable();
-        const feed = new FactFeed(table.read, () => new LocalProjection());
-        for (const e of stamp(creates, "seed", [0, 0, 0, 0])) table.add(e);
-        let n = 0;
-        for (const s of steps) {
-          // (Each fact its own id: one id twice is a fact the hub already has, never a second.)
-          const own = (evs: Ev[]) => evs.map((e) => ({ ...e, id: `${e.device}-${e.at}` }));
-          const mine = own(
-            stamp(
-              s.mine,
-              "laptop",
-              s.mine.map(() => ++n),
-            ),
-          );
-          for (const e of mine) table.add(e);
-          const theirs = own(
-            stamp(
-              s.theirs,
-              "phone",
-              s.theirs.map(() => ++n),
-            ),
-          );
-          if (s.rebase) table.rebase(mine.length, theirs);
-          else for (const e of theirs) table.add(e);
-          if (s.read) feed.catchUp();
-        }
-        feed.catchUp();
-        expect(picture(feed.model)).toBe(picture(modelOf(table.order())));
-      }),
-    );
-  });
-});
 
 function modelFrom(history: Draft[]): Model {
   const m = localModel();
