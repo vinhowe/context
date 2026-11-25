@@ -81,8 +81,8 @@ order is still one order, agreed by all.
 6. Live (2026-11-24): the prod hub on neutron seeded from the translated log (its old data kept
    in `~/.local/share/note-hub.v1`), running from this branch's worktree (a systemd drop-in,
    `note-hub.service.d/livestore.conf`, until the branch lands); the sidebar on photon from this
-   branch, its first open from the hub in a few seconds. The phone and the dev hub are on the old
-   ones until they're moved.
+   branch, its first open from the hub in a few seconds. The phone is on the old ones until it's
+   moved (the dev hub went 2026-11-24).
 7. Stage 2, a part at a time, **done**, LiveStore only (the user, 2026-11-24): its table definitions are
    the one schema, its query builder the simple reads, raw SQL checked against a table's row schema
    the few joins. Drizzle would have been a second schema, and its types would lie through

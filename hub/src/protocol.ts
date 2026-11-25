@@ -16,7 +16,7 @@ export type ClientMessage<E = HubEvent> =
   { t: "hello"; device: string; after: number } | { t: "push"; events: E[]; after?: number };
 
 /** Hub → device. `seq` is the hub's sequence number of the batch's last event. `hub` names this
- *  hub's log: it changes only when the log is started again (a dev hub reset), so a device that
+ *  hub's log: it changes only when the log is started again, so a device that
  *  knew another one knows its own copy and its seq belong to a log that's gone. (A hub from
  *  before logs were named doesn't say.) */
 export type HubMessage<E = HubEvent> =
