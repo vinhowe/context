@@ -75,8 +75,8 @@ order is still one order, agreed by all.
    the hub, reopened from where it was. Next: the hub on neutron (prod and dev) with checked
    pushes, then photon, the test data dir first, then the real log.
 5. Ground up (the user, 2026-11-24: no compatibility kept, cruft the thing to avoid): the log
-   translated to vocabulary 2 (docs/vocabulary.md), looks dropped, the Chrome extension gone; the
-   hub on SQLite; main without a log (pictures go up as they're kept and come down as they're
+   translated to vocabulary 2 (docs/vocabulary.md), looks dropped, the Chrome extension gone (back
+   in step 8); the hub on SQLite; main without a log (pictures go up as they're kept and come down as they're
    shown, reminders worked out here and shown by main, captures written here). **Done.**
 6. Live (2026-11-24): the prod hub on neutron seeded from the translated log (its old data kept
    in `~/.local/share/note-hub.v1`), running from this branch's worktree (a systemd drop-in,
@@ -115,6 +115,13 @@ order is still one order, agreed by all.
      stage is done: the log is LiveStore's, the projection its tables, the Model a reader of them.
    - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
      from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.
+8. Context, the Chrome extension, back (the user, 2026-11-24: it stays, without looks), a client
+   like any other: its panes are the sidebar's own parts on the sidebar's own store (LiveStore,
+   kept in the extension's storage, one leader for every pane, synced with the hub), the service
+   worker posting the little that's its own (a watched page's change) in vocabulary 2. Link
+   previews came back to the hub with it. The old extension had kept sending looks into the new
+   log (1,185 of them, ignored by every client): the hub now refuses a fact in the old envelope
+   (one with a `v`), so a client that wasn't updated can't add to the log.
 
 ## Found on the way
 
@@ -133,8 +140,9 @@ order is still one order, agreed by all.
   outline's window, run to run. The hub coming back (598) was unsteady until hubsync.ts tried the
   hub each second while it's out of reach (LiveStore's own retry waits up to half a minute) and
   the harness waited for what's due, the clock where it was; once in a while it still differs.
-- The perf kit's scenes look for a thread at the top of Today, which is glance since 2026-11-18:
-  they stopped working then (startup still times).
+- The perf kit's scenes looked for a thread at the top of Today, which is glance since 2026-11-18,
+  and its year was before day threads: mended 2026-11-24 (a year of day threads, the scenes on
+  today's lines).
 
 ## Open
 

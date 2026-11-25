@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "Context",
+  "version": "0.7.0",
+  "description": "note-agent: the way off X, YouTube, Instagram, LinkedIn and Hacker News, the threads beside them in a side panel; and, for now, a page or two watched for a change.",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://x.com/*",
+        "*://*.x.com/*",
+        "*://twitter.com/*",
+        "*://*.twitter.com/*",
+        "*://youtube.com/*",
+        "*://*.youtube.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://linkedin.com/*",
+        "*://*.linkedin.com/*",
+        "*://news.ycombinator.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://example.test/watched*"],
+      "js": ["watch.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["alarms", "notifications", "scripting", "sidePanel", "storage"],
+  "host_permissions": [
+    "http://neutron:9330/*",
+    "*://x.com/*",
+    "*://*.x.com/*",
+    "*://twitter.com/*",
+    "*://*.twitter.com/*",
+    "*://youtube.com/*",
+    "*://*.youtube.com/*",
+    "*://instagram.com/*",
+    "*://*.instagram.com/*",
+    "*://linkedin.com/*",
+    "*://*.linkedin.com/*",
+    "*://news.ycombinator.com/*",
+    "https://airtable.com/*"
+  ],
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "action": {
+    "default_title": "Context",
+    "default_icon": {
+      "128": "icon.png"
+    }
+  },
+  "icons": {
+    "128": "icon.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Open the side panel"
+    }
+  }
+}

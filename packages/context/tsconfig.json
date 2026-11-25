@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["chrome", "node", "svelte", "vite/client", "@webgpu/types"],
+    "declaration": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "$shared/*": ["../../apps/sidebar/src/shared/*"],
+      "$lib/*": ["../../apps/sidebar/src/renderer/src/lib/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "../../apps/sidebar/src/renderer/src/lib/global.d.ts"]
+}

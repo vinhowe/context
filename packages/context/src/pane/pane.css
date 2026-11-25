@@ -1,0 +1,4 @@
+/* The sidebar's own stylesheet, and its components for Tailwind to find the classes in (they're
+   another package's, which this build wouldn't otherwise read). */
+@import "../../../../apps/sidebar/src/renderer/src/app.css";
+@source "../../../../apps/sidebar/src/renderer/src";

@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Allowance } from "./allowance";
+import { Stopwatch } from "./stopwatch";
+
+/** chrome.storage.local, as far as the allowance uses it: kept in a map, read back at once. */
+function stubStorage(): void {
+  const kept: Record<string, unknown> = {};
+  vi.stubGlobal("chrome", {
+    storage: {
+      onChanged: { addListener: () => undefined, removeListener: () => undefined },
+      local: {
+        get: (key: string) => Promise.resolve({ [key]: kept[key] }),
+        set: (items: Record<string, unknown>) => Promise.resolve(Object.assign(kept, items)),
+      },
+    },
+  });
+}
+
+describe("five minutes a wait buys", () => {
+  let front = true;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stubStorage();
+    front = true;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const allowance = async (): Promise<Allowance> => {
+    const a = new Allowance(
+      new AbortController().signal,
+      new Stopwatch(
+        () => front,
+        () => Date.now(),
+      ),
+    );
+    await vi.waitFor(() => {
+      expect(a.ready).toBe(true);
+    });
+    return a;
+  };
+
+  /** `ms` on, a quarter second at a time. */
+  const pass = (a: Allowance, ms: number): void => {
+    for (let t = 0; t < ms; t += 250) {
+      vi.advanceTimersByTime(250);
+      a.tick();
+    }
+  };
+
+  it("has none to begin with, and five minutes once granted, spent while in front", async () => {
+    const a = await allowance();
+    expect(a.free()).toBe(false);
+    await a.grant();
+    a.tick();
+    pass(a, 4 * 60_000);
+    expect(a.free()).toBe(true);
+    front = false;
+    pass(a, 2 * 60_000);
+    front = true;
+    expect(a.free()).toBe(true);
+    pass(a, 60_000);
+    expect(a.free()).toBe(false);
+  });
+
+  it("lapses after five minutes away from every one of the sites", async () => {
+    const a = await allowance();
+    await a.grant();
+    a.tick();
+    front = false;
+    pass(a, 4 * 60_000);
+    expect(a.free()).toBe(true);
+    pass(a, 60_000 + 250);
+    expect(a.free()).toBe(false);
+  });
+
+  it("is kept for the other tabs", async () => {
+    const a = await allowance();
+    await a.grant();
+    const b = await allowance();
+    expect(b.free()).toBe(true);
+  });
+});
