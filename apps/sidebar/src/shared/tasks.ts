@@ -7,8 +7,8 @@
 // the fact that started it (its id); its color, chosen then from a small palette apart from the
 // last few tasks', marks it on screen. A name is an entry linked to it (`name`): a named task is a
 // thread, and a row of the day's plan runs while a task named by it is current (dayrows.ts).
-import type { Draft, Envelope, Id } from "./events";
-import type { Model } from "./model";
+import type { Draft, Envelope, Ev, Id } from "./events";
+import { checkFact } from "./livestore/facts";
 
 /** A stretch of time (ms). */
 interface Span {
@@ -64,7 +64,8 @@ function spansOf(marks: readonly Mark[]): { spans: Span[]; since?: number } {
 /** How long a task has been current, all told, not counting now. */
 export const timeIn = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
 
-export class Tasks {
+/** How the tasks stand, from their facts in order. */
+class TaskState {
   private readonly byId = new Map<Id, Task>();
   private readonly names = new Set<Id>();
   private readonly dropped = new Set<Id>();
@@ -176,6 +177,15 @@ export class Tasks {
     this.names.add(data.entry);
   }
 
+  /** A task fact, as it comes. */
+  apply(e: Ev): void {
+    if (e.type === "task") this.start(e);
+    else if (e.type === "back") this.back(e);
+    else if (e.type === "leave") this.leave(e);
+    else if (e.type === "drop") this.drop(e);
+    else if (e.type === "name") this.name(e);
+  }
+
   /** What puts the tasks back as they are now, from `at` (ISO) on: undo's (W14). */
   asNow(at: string): Extract<Draft, { type: "back" }>[] {
     const [first, ...others] = [...this.on.keys()];
@@ -186,6 +196,83 @@ export class Tasks {
         data: { task, at, alongside: true },
       })),
     ];
+  }
+}
+
+/** A task fact's row as the fact it was (its data parsed; checked after). */
+function factFrom(r: unknown): unknown {
+  if (typeof r !== "object" || r === null) return null;
+  const row = r as Record<string, unknown>;
+  try {
+    return { ...row, data: JSON.parse(String(row.data)) as unknown };
+  } catch {
+    return null;
+  }
+}
+
+/** The tasks as their facts say (livestore/tasklog.ts), worked out when asked (again after a task
+ *  fact: `stale`). */
+export class Tasks {
+  private kept: TaskState | null = null;
+
+  constructor(private readonly rows: () => readonly unknown[]) {}
+
+  stale(): void {
+    this.kept = null;
+  }
+
+  private get s(): TaskState {
+    if (this.kept) return this.kept;
+    const s = new TaskState();
+    for (const r of this.rows()) {
+      const e = checkFact(factFrom(r));
+      if (e) s.apply(e);
+    }
+    return (this.kept = s);
+  }
+
+  get(id: Id): Task | undefined {
+    return this.s.get(id);
+  }
+
+  /** Where you are: the first of the current tasks. */
+  get current(): Task | undefined {
+    return this.s.current;
+  }
+
+  /** Every current task, where you are first, then those alongside. */
+  get currents(): Task[] {
+    return this.s.currents;
+  }
+
+  /** When it was current (ms): closed spans, and since when it still is. */
+  stretchesOf(id: Id): { from: number; to?: number }[] {
+    return this.s.stretchesOf(id);
+  }
+
+  /** The tasks a thread names (a row's entry: the tasks it runs by). */
+  namedBy(entry: Id): Task[] {
+    return this.s.namedBy(entry);
+  }
+
+  /** Does this entry name a task? */
+  isName(entry: Id): boolean {
+    return this.s.isName(entry);
+  }
+
+  /** Every task (not dropped), oldest first. */
+  list(): Task[] {
+    return this.s.list();
+  }
+
+  /** Every task (not dropped), the most recently current first. */
+  recent(): Task[] {
+    return this.s.recent();
+  }
+
+  /** What puts the tasks back as they are now, from `at` (ISO) on: undo's (W14). */
+  asNow(at: string): Extract<Draft, { type: "back" }>[] {
+    return this.s.asNow(at);
   }
 }
 
@@ -200,28 +287,3 @@ export function freshColor(tasks: Tasks, random: () => number = Math.random): nu
   const free = Array.from({ length: TASK_COLORS }, (_, i) => i).filter((i) => !used.has(i));
   return free[Math.floor(random() * free.length)] ?? 0;
 }
-
-/** The model's appliers for tasks. */
-export const TASK_APPLY: {
-  task: (m: Model, ev: Envelope<"task">) => void;
-  back: (m: Model, ev: Envelope<"back">) => void;
-  leave: (m: Model, ev: Envelope<"leave">) => void;
-  name: (m: Model, ev: Envelope<"name">) => void;
-  drop: (m: Model, ev: Envelope<"drop">) => void;
-} = {
-  task: (m, ev) => {
-    m.tasks.start(ev);
-  },
-  back: (m, ev) => {
-    m.tasks.back(ev);
-  },
-  leave: (m, ev) => {
-    m.tasks.leave(ev);
-  },
-  name: (m, ev) => {
-    if (m.exists(ev.data.entry)) m.tasks.name(ev);
-  },
-  drop: (m, ev) => {
-    m.tasks.drop(ev);
-  },
-};

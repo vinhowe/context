@@ -6,11 +6,11 @@
 // Readers tolerate the unexpected: unknown event types and events naming unknown entries are
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
-import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
+import type { Attachment, Ev, Id, Outcome } from "./events";
 import { Pins } from "./pins";
 import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
-import { Tasks, TASK_APPLY } from "./tasks";
+import { Tasks } from "./tasks";
 import { Plans } from "./plan";
 import { Arrangement, divisionFrom } from "./arrange";
 import { Dues, type Said } from "./due";
@@ -62,17 +62,12 @@ export interface Entry {
   crossed?: true;
 }
 
-type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
-
 /** How each fact changes the picture. */
-/** How each fact changes the parts kept here (what it does to entries and filings is SQL:
- *  livestore/entries.ts). */
-const APPLY: { [K in EventType]?: Applier<K> } = {
-  ...TASK_APPLY,
-};
 
 /** The facts that change the plans' tables. */
 const PLAN_FACTS = new Set(["commit", "decline", "uncommit", "mark"]);
+/** The facts that change how tasks stand. */
+const TASK_FACTS = new Set(["task", "back", "leave", "name", "drop"]);
 
 /** More entries touched than this, and they're all read again (one query, not many). */
 const MANY = 200;
@@ -113,7 +108,7 @@ export class Model {
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins(() => this.projection.rows("select * from pins order by rowid", {}));
   /** Tasks, and which are under way (tasks.ts). */
-  readonly tasks = new Tasks();
+  readonly tasks = new Tasks(() => this.projection.rows("select * from task_facts order by rowid", {}));
   /** Which threads are private (privacy.ts). */
   readonly privacy = new Privacy(this.stands.private);
   /** What you've said is due, and when you'd start (due.ts). */
@@ -145,15 +140,6 @@ export class Model {
     this.refresh(loadEntries(projection));
   }
 
-  /** Entries made by the facts applied so far: what a fact about one can be said of (one about an
-   *  entry not made yet, by the order, is skipped, as it always was). */
-  private readonly made = new Set<Id>();
-
-  /** Whether `id` was made by a fact applied so far. */
-  exists(id: Id): boolean {
-    return this.made.has(id);
-  }
-
   /** A fact: into the projection, then the parts kept here; the entries it touched read again. */
   apply(ev: Ev): void {
     this.applyAll([ev]);
@@ -165,11 +151,7 @@ export class Model {
     const ids = new Set<Id>();
     for (const ev of evs) {
       this.projection.put(ev);
-      if (ev.type === "create") this.made.add(ev.data.entry);
       this.staleAfter(ev);
-      // Unknown types (from a newer client) have no applier and are skipped.
-      const fn = (APPLY as Partial<Record<string, (m: Model, ev: Ev) => void>>)[ev.type];
-      fn?.(this, ev);
       for (const id of touched(ev)) ids.add(id);
     }
     if (ids.size > MANY) this.refresh(loadEntries(this.projection));
@@ -187,6 +169,7 @@ export class Model {
     if (ev.type === "buffer") this.buffers.stale();
     if (ev.type === "compare") this.rankings.stale();
     if (PLAN_FACTS.has(ev.type)) this.plans.stale();
+    if (TASK_FACTS.has(ev.type)) this.tasks.stale();
   }
 
   /** Entries read from the projection: these replace what was kept of them (`ids`: those asked

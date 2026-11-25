@@ -40,6 +40,12 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
   }),
   fc.record({ type: fc.constant("todo" as const), data: fc.record({ entry: id, on: fc.boolean() }) }),
   fc.record({
+    type: fc.constant("task" as const),
+    data: fc.record({ color: fc.nat(11), from: fc.option(id, { nil: null }), name: fc.option(id, { nil: undefined }) }),
+  }),
+  fc.record({ type: fc.constant("back" as const), data: fc.constant({}) }),
+  fc.record({ type: fc.constant("name" as const), data: fc.record({ task: fc.constant("F0"), entry: id }) }),
+  fc.record({
     type: fc.constant("commit" as const),
     data: fc.record({
       entry: id,

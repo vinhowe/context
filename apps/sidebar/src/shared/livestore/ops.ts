@@ -7,19 +7,22 @@ import { bufferOps, buffers } from "./buffered";
 import { pinOps, pins } from "./pinned";
 import { outcomes, planItems, planOps } from "./planned";
 import { sittingOps, sittings } from "./sittings";
+import { taskFacts, taskOps } from "./tasklog";
 import { standing, standingOps } from "./standing";
 
 /** The projection's tables. */
-export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes };
+export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes, taskFacts };
 
-/** Who said a fact, when, and from where. */
+/** Which fact, who said it, when, and from where. */
 export interface Said {
+  id: string;
   at: string;
   actor: string;
   device: string;
 }
 
-export function factOps(type: string, data: unknown, { at, actor, device }: Said) {
+export function factOps(type: string, data: unknown, said: Said) {
+  const { at, actor, device } = said;
   const d = decodeData(type, data);
   if (d === null) return [];
   return [
@@ -29,5 +32,6 @@ export function factOps(type: string, data: unknown, { at, actor, device }: Said
     ...bufferOps(type, d),
     ...sittingOps(type, d),
     ...planOps(type, d, at),
+    ...taskOps(type, d, { id: said.id, at, actor, device }),
   ];
 }

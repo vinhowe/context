@@ -103,7 +103,13 @@ order is still one order, agreed by all.
      comparing's sittings are a table (sittings.ts), the scores worked out from them when asked.
    - Plans are tables (planned.ts): each day's choices per entry, a commit or decline keeping when
      first chosen, and how it went per entry and day; what's put off until a day is `standing`.
-   - Next: tasks, then the `facts` table and FactFeed, once the Model has nothing left to apply.
+   - Tasks' facts are a table (tasklog.ts), in order; how tasks stand (current, their stretches,
+     said after the fact and over) is worked out from them when asked, as comparing's scores are:
+     that's time logic, plainer in TS than in SQL.
+   - The Model applies nothing now: every fact's effect is SQL, and the Model only lets go of what
+     a fact makes stale and reads the entries it touched again.
+   - Next: the `facts` table and FactFeed, which remain only as the renderer's signal that facts
+     came (and which entries they touched): LiveStore's own reactive queries can say that.
    - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
      from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.
 
