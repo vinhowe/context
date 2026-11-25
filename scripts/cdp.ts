@@ -7,8 +7,9 @@
 //     eval '<js expression>'         evaluate (promises awaited), print the value as JSON
 //     keys <key> [key …]             e.g. keys Space h D Enter "<C-6>" "<D-Enter>"
 //     type '<text>'                  insert text at the focus
-//   --target picks a page by URL hash ("hud" → #hud) or substring; default: the first page
-//   that isn't the HUD or DevTools. (Node 22.18+ strips types by default; drop the flag there.)
+//   --target picks a page by URL hash ("hud" → #hud) or substring; default: the page with no
+//   hash (the sidebar itself, not a window of its own like #write), else the first that isn't
+//   the HUD or DevTools. (Node 22.18+ strips types by default; drop the flag there.)
 //   keys and type mark the page as driven, so the sidebar's usage counts for the next two
 //   minutes say an agent made them (and the usage report leaves them out). While the sidebar is
 //   in a private thread (the page marks <html data-private>), shot and eval refuse: nothing of
@@ -39,7 +40,8 @@ function matches(t: Target): boolean {
 }
 
 const targets = (await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json())) as Target[];
-const page = targets.find(matches);
+const bare = (t: Target): boolean => matches(t) && !new URL(t.url).hash;
+const page = (want ? undefined : targets.find(bare)) ?? targets.find(matches);
 if (!page) {
   console.error(`no page target${want ? ` matching ${want}` : ""} on port ${port}`);
   process.exit(1);
