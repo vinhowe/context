@@ -1,13 +1,14 @@
 // The renderer's store (docs/livestore.md): LiveStore holds the log, here in the page, kept in its
 // storage and synced with the hub, and keeps the projection's tables as facts come (in the one
-// order: the hub's, then this device's own not yet confirmed). The Model reads them; what a fact
-// changed it learns from the tables' counters (`changes`), or at once for what's made here. This
+// order: the hub's, then this device's own not yet confirmed). The Model reads them; what facts
+// changed it learns from the tables' counters (`changes`) and the entries' stamps (touched.ts),
+// for facts from anywhere, at once for what's made here. This
 // page is the device's one writer. `rev` is the single reactive signal: anything derived from the
 // model reads it so it recomputes when facts arrive.
 import { Effect, Stream } from "effect";
 import { queryDb, Schema, StoreInternalsSymbol } from "@livestore/livestore";
 import { newId } from "$shared/ids";
-import { Model, type Draft, type Ev } from "$shared/model";
+import { Model, type Draft, type Ev, type Id } from "$shared/model";
 import type { Bind, Projection } from "$shared/livestore/projection";
 import { events } from "$shared/livestore/schema";
 import type { StoreOptions, SyncStatus } from "$shared/ipc";
@@ -16,6 +17,22 @@ import { openStore, rowsOf, type LiveStore } from "./livestore";
 const Counts = Schema.Array(Schema.Struct({ t: Schema.String, n: Schema.Number }));
 /** How many facts have written each table (ops.ts): a counter moving says that table changed. */
 const COUNTS = queryDb({ query: "select t, n from changes", schema: Counts });
+/** More entries stamped than this: all of them read again (a log's worth arrived). */
+const MANY = 200;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/** The entries stamped since `n` (touched.ts), and the latest stamp. */
+function stampedSince(live: LiveStore, n: number): { ids: Id[]; last: number } {
+  const ids: Id[] = [];
+  let last = n;
+  for (const r of rowsOf(live.query({ query: "select n, id from touched where n > $n", bindValues: { n } }))) {
+    if (!isRecord(r) || typeof r.n !== "number" || typeof r.id !== "string") continue;
+    ids.push(r.id);
+    last = Math.max(last, r.n);
+  }
+  return { ids, last };
+}
 
 class Store {
   private current = new Model({ put: () => undefined, rows: () => [] });
@@ -23,6 +40,8 @@ class Store {
   private options: StoreOptions | null = null;
   /** Each table's counter as last read. */
   private seen = new Map<string, number>();
+  /** The latest entry stamp read (touched.ts). */
+  private stamp = 0;
   /** Facts made before the store was open, committed once it is. */
   private early: Ev[] = [];
   private readonly listeners: (() => void)[] = [];
@@ -57,6 +76,7 @@ class Store {
     const projection: Projection = { put: () => undefined, rows };
     this.current = new Model(projection);
     this.seen = this.counts(live.query(COUNTS));
+    this.stamp = stampedSince(live, 0).last;
     if (o.hub) this.watchSync(live);
     live.subscribe(COUNTS, (now) => this.watched(now));
     if (this.early.length) this.commit(this.early.splice(0));
@@ -68,14 +88,19 @@ class Store {
     return new Map(rows.map((r) => [r.t, r.n]));
   }
 
-  /** The counters now: the tables whose counters moved, read again (facts from elsewhere, or a
-   *  rebase that moved this device's own). */
+  /** The counters now: what's kept of the tables whose counters moved let go, and the entries
+   *  stamped since last time read again (facts from anywhere: made here, in another window, from the
+   *  hub, or replayed by a rebase). */
   private watched(rows: typeof Counts.Type): void {
+    const live = this.live;
     const now = this.counts(rows);
     const moved = new Set([...now].filter(([t, n]) => this.seen.get(t) !== n).map(([t]) => t));
     this.seen = now;
-    if (!moved.size) return;
-    this.current.changed(moved);
+    if (!moved.size || !live) return;
+    const { ids, last } = stampedSince(live, this.stamp);
+    this.stamp = last;
+    const entriesMoved = moved.has("entries") || moved.has("filings");
+    this.current.changed(moved, entriesMoved && ids.length && ids.length <= MANY ? ids : undefined);
     this.changed();
   }
 
@@ -102,15 +127,13 @@ class Store {
     return evs.map((e) => e.id);
   }
 
-  /** Committed, then what they wrote read again (the entries they touched: no more), and the
-   *  counters taken as seen, so the watch doesn't read it all again. */
+  /** Committed, then what moved read again at once: the entries they stamped, and any from
+   *  elsewhere not read yet. */
   private commit(evs: Ev[]): void {
     const live = this.live;
     if (!live) return;
     live.commit(...evs.map(({ type, ...carried }) => events[type](carried)));
-    this.current.applyAll(evs);
-    this.seen = this.counts(live.query(COUNTS));
-    this.changed();
+    this.watched(live.query(COUNTS));
   }
 
   /** How sync stands, for the mode line: whether the hub's in reach, and how many facts its

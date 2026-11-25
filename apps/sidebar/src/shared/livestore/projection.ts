@@ -13,18 +13,6 @@ export interface Projection {
   rows(sql: string, bind: Bind): readonly unknown[];
 }
 
-/** Facts that change one entry: their `entry`. */
-const ONE = new Set(["create", "edit", "title", "open", "resolve", "cross", "delete", "restore", "feel"]);
-
-/** The entries a fact can change (an entry, or a thread whose members or name it changes). */
-export function touched(e: Ev): Id[] {
-  const d = e.data as { entry?: Id; thread?: Id | null };
-  if (ONE.has(e.type) && d.entry) return [d.entry];
-  if ((e.type === "file" || e.type === "unfile") && d.entry && d.thread) return [d.entry, d.thread];
-  if (e.type === "buffer" && d.thread) return [d.thread];
-  return [];
-}
-
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null;
 const str = (v: unknown): string => (typeof v === "string" ? v : "");

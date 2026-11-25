@@ -1,7 +1,7 @@
 // Every statement a fact makes on the projection's tables (entries.ts, standing.ts, pinned.ts,
 // buffered.ts, sittings.ts, planned.ts, tasklog.ts), its data checked first (facts.ts): one that
-// doesn't check makes none. Each table a fact writes counts it (`changes`): what the renderer
-// watches to know what to read again.
+// doesn't check makes none. Each table a fact writes counts it (`changes`), and each entry it
+// changes is stamped (touched.ts): what the renderer watches to know what to read again.
 import { State } from "@livestore/livestore";
 import { entries, entryOps, filings } from "./entries";
 import { decodeData } from "./facts";
@@ -11,6 +11,7 @@ import { outcomes, planItems, planOps } from "./planned";
 import { sittingOps, sittings } from "./sittings";
 import { taskFacts, taskOps } from "./tasklog";
 import { standing, standingOps } from "./standing";
+import { touchedTable, touched, touchOps } from "./touched";
 
 /** How many facts have written each table: watched, a counter moving says the table changed. */
 const changes = State.SQLite.table({
@@ -19,7 +20,19 @@ const changes = State.SQLite.table({
 });
 
 /** The projection's tables. */
-export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes, taskFacts, changes };
+export const TABLES = {
+  entries,
+  filings,
+  standing,
+  pins,
+  buffers,
+  sittings,
+  planItems,
+  outcomes,
+  taskFacts,
+  changes,
+  touched: touchedTable,
+};
 
 const counted = (t: string) => ({
   sql: "insert into changes (t, n) values ($t, 1) on conflict (t) do update set n = n + 1",
@@ -37,7 +50,9 @@ export interface Said {
 
 export function factOps(type: string, data: unknown, said: Said) {
   const ops = tableOps(type, data, said);
-  return [...ops, ...[...writes(ops)].map(counted)];
+  const written = writes(ops);
+  const stamped = written.has("entries") || written.has("filings") ? touched(type, data) : [];
+  return [...ops, ...[...written].map(counted), ...touchOps(stamped)];
 }
 
 /** The tables these statements write. */

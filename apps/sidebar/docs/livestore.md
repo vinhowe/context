@@ -126,6 +126,14 @@ order is still one order, agreed by all.
    old log in `~/.local/share/note-hub.before-dropping-looks`). Every device's store starts again
    from a new log: photon's was set aside and refilled from the hub.
 
+9. What to read again (2026-11-24): a fact from elsewhere said only that a table changed, so the
+   page read every entry again (90 ms on a year of the perf kit's facts, 150 ms on the heavy log;
+   a write paid it too, once the counters moved). Now each fact that changes an entry stamps it
+   (touched.ts) with SQLite's autoincrement, which a rebase's rollback doesn't wind back (tried on
+   LiveStore's own SQLite: a changeset's inverse puts the rows back but not sqlite_sequence), and
+   the page reads just the entries stamped since it last looked, from anywhere: 6 ms and 11 ms, a
+   write 10 to 14 ms. An empty store opens about 15% slower (each fact writes its stamp too).
+
 ## Found on the way
 
 - Opening a store with nothing in it, from a hub with a year of facts (the perf kit's: 30,431),

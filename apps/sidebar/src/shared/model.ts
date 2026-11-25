@@ -20,7 +20,8 @@ import { reminderFrom, reportFrom, Reports } from "./report";
 import { ThreadOrders } from "./threadorder";
 import { Buffers } from "./buffers";
 import { Backlinks } from "./refs";
-import { loadEntries, touched, type Projection } from "./livestore/projection";
+import { loadEntries, type Projection } from "./livestore/projection";
+import { touched } from "./livestore/touched";
 import { Standing, type Kind } from "./livestore/standing";
 import { tablesOf } from "./livestore/ops";
 import { Todos } from "./todos";
@@ -154,7 +155,7 @@ export class Model {
     for (const ev of evs) {
       this.projection.put(ev);
       for (const t of tablesOf(ev.type, ev.data, ev)) tables.add(t);
-      for (const id of touched(ev)) ids.add(id);
+      for (const id of touched(ev.type, ev.data)) ids.add(id);
     }
     this.changed(tables, ids.size > MANY ? undefined : [...ids]);
   }
