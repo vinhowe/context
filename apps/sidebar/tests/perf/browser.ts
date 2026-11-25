@@ -5,7 +5,7 @@ import { extname, join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import type { Ev } from "../../src/shared/events.ts";
 import { STUB } from "../behavior/stub.ts";
-import { installPerf, installSpeck, shiftClock, watchStartup, withLog, type Until } from "./page.ts";
+import { installPerf, installSpeck, shiftClock, watchChanges, watchStartup, withLog, type Until } from "./page.ts";
 import { stat, type Stat } from "./stats.ts";
 
 const CHROME = process.env.CHROME ?? "/usr/bin/google-chrome-stable";
@@ -43,6 +43,7 @@ export async function openPage(root: string, evs: Ev[], now: number): Promise<Se
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
   await page.addInitScript(shiftClock, now - Date.now());
   await page.addInitScript(installSpeck);
+  await page.addInitScript(watchChanges);
   await page.addInitScript(installPerf);
   await page.addInitScript(watchStartup);
   // (The stub, its seed log aside: the generated one is the hub's, filled before the hub starts.)

@@ -21,7 +21,8 @@ interface PerfHooks {
   arm: (until: Until) => void;
   /** The armed measurement, in ms (NaN: it never finished). */
   result: () => Promise<number>;
-  /** Push events as if from another device, timed to the next frame. */
+  /** Push events as if from another device, timed to the frame the page shows them in (they reach
+   *  the page through the hub and the store's leader, a few hops: not the next frame). */
   remote: (evs: unknown[]) => Promise<number>;
   /** Times from page start: the log handed over, the first row painted. */
   startup: { loaded?: number; painted?: number };
@@ -30,7 +31,19 @@ interface PerfHooks {
 declare global {
   interface Window {
     __perf: PerfHooks;
+    /** How many times the page has changed (watchChanges). */
+    __perfChanges: number;
   }
+}
+
+/** Each change to the page counted (the speck is outside the body): what "shown" waits for. */
+export function watchChanges(): void {
+  window.__perfChanges = 0;
+  addEventListener("DOMContentLoaded", () => {
+    new MutationObserver(() => {
+      window.__perfChanges++;
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
 }
 
 export function installPerf(): void {
@@ -38,12 +51,13 @@ export function installPerf(): void {
     until: Until;
     start?: number;
     seen: number;
-    changed: boolean;
+    /** The page's changes when it was armed. */
+    changes: number;
     done: Promise<number>;
     finish: (ms: number) => void;
   } | null = null;
-  const holds = (u: Until, seen: number, changed: boolean): boolean => {
-    if (u.kind === "shown") return changed;
+  const holds = (u: Until, seen: number, changes: number): boolean => {
+    if (u.kind === "shown") return window.__perfChanges > changes;
     if (u.kind === "sel") return !!document.querySelector(u.sel) !== !!u.gone;
     if (u.kind === "keys") return seen >= u.n;
     return true;
@@ -66,13 +80,8 @@ export function installPerf(): void {
   const arm = (until: Until): void => {
     let finish = (_ms: number): void => undefined;
     const done = new Promise<number>((resolve) => (finish = resolve));
-    armed = { until, seen: 0, changed: false, done, finish };
+    armed = { until, seen: 0, changes: 0, done, finish };
   };
-  addEventListener("DOMContentLoaded", () => {
-    new MutationObserver(() => {
-      if (armed?.start !== undefined) armed.changed = true;
-    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-  });
   const nudge = () => window.dispatchEvent(new Event("perf-nudge"));
   addEventListener(
     "keydown",
@@ -83,7 +92,8 @@ export function installPerf(): void {
       nudge();
       if (a.start !== undefined) return;
       const start = (a.start = e.timeStamp);
-      watch(start, () => holds(a.until, a.seen, a.changed), a.finish);
+      a.changes = window.__perfChanges;
+      watch(start, () => holds(a.until, a.seen, a.changes), a.finish);
     },
     true,
   );
@@ -91,8 +101,9 @@ export function installPerf(): void {
     new Promise((resolve) => {
       const start = performance.now();
       nudge();
+      const changes = window.__perfChanges;
       window.__test.emit("store:events", evs);
-      watch(start, () => true, resolve);
+      watch(start, () => window.__perfChanges > changes, resolve);
     });
   window.__perf = { arm, result: () => armed?.done ?? Promise.resolve(NaN), remote, startup: {} };
 }
