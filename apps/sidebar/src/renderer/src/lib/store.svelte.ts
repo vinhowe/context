@@ -84,7 +84,7 @@ class Store {
     for (const l of this.listeners) l();
   }
 
-  /** Each time facts arrive or change (filecommits.ts). */
+  /** Each time facts arrive or change (remind.ts). */
   onFacts(fn: () => void): void {
     this.listeners.push(fn);
   }

@@ -56,7 +56,6 @@
       "a": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -153,7 +152,6 @@
       "b": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -225,7 +223,6 @@
       "a": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -309,7 +306,6 @@
       "a": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -376,7 +372,6 @@
     "lines": {},
     "days": {},
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -483,7 +478,6 @@
       "a": ["2026-11-18", "2026-11-19"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -603,7 +597,6 @@
       "b": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "phone"
   },
   {
@@ -659,11 +652,10 @@
     "lines": {},
     "days": {},
     "answerDay": {},
-    "filed": [],
     "putsOn": null
   },
   {
-    "name": "an older build's commit, on or after the switch: filed into the day's thread once",
+    "name": "a challenge's answer: for the latest day holding it not done (yesterday's, this morning)",
     "today": "2026-11-18",
     "facts": [
       {
@@ -673,8 +665,8 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "entry": "day 2026-11-18",
-          "text": "2026-11-18"
+          "entry": "day 2026-11-17",
+          "text": "2026-11-17"
         }
       },
       {
@@ -684,9 +676,9 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "thread": "day 2026-11-18",
+          "thread": "day 2026-11-17",
           "span": "day",
-          "of": "2026-11-18"
+          "of": "2026-11-17"
         }
       },
       {
@@ -696,128 +688,14 @@
         "actor": "you",
         "device": "cases",
         "data": {
-          "entry": "a",
-          "text": "a"
-        }
-      },
-      {
-        "id": "t0052",
-        "type": "create",
-        "at": "2026-11-17T12:00:52.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "b",
-          "text": "b"
-        }
-      },
-      {
-        "id": "t0053",
-        "type": "commit",
-        "at": "2026-11-17T12:00:53.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "a",
-          "day": "2026-11-18"
-        }
-      },
-      {
-        "id": "t0054",
-        "type": "commit",
-        "at": "2026-11-17T12:00:54.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "b",
-          "day": "2026-11-19"
-        }
-      }
-    ],
-    "lines": {},
-    "days": {},
-    "answerDay": {},
-    "filed": [
-      ["a", "2026-11-18"],
-      ["b", "2026-11-19"]
-    ],
-    "putsOn": "day 2026-11-18"
-  },
-  {
-    "name": "a commit before the switch: left as it was",
-    "today": "2026-11-18",
-    "facts": [
-      {
-        "id": "t0055",
-        "type": "create",
-        "at": "2026-11-17T12:00:55.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "a",
-          "text": "a"
-        }
-      },
-      {
-        "id": "t0056",
-        "type": "commit",
-        "at": "2026-11-17T12:00:56.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "a",
-          "day": "2026-11-14"
-        }
-      }
-    ],
-    "lines": {},
-    "days": {},
-    "answerDay": {},
-    "filed": [],
-    "putsOn": null
-  },
-  {
-    "name": "a challenge's answer: for the latest day holding it not done (yesterday's, this morning)",
-    "today": "2026-11-18",
-    "facts": [
-      {
-        "id": "t0057",
-        "type": "create",
-        "at": "2026-11-17T12:00:57.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "entry": "day 2026-11-17",
-          "text": "2026-11-17"
-        }
-      },
-      {
-        "id": "t0058",
-        "type": "buffer",
-        "at": "2026-11-17T12:00:58.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
-          "thread": "day 2026-11-17",
-          "span": "day",
-          "of": "2026-11-17"
-        }
-      },
-      {
-        "id": "t0059",
-        "type": "create",
-        "at": "2026-11-17T12:00:59.000Z",
-        "actor": "you",
-        "device": "cases",
-        "data": {
           "entry": "c",
           "text": "c"
         }
       },
       {
-        "id": "t0060",
+        "id": "t0052",
         "type": "predict",
-        "at": "2026-11-17T12:00:00.000Z",
+        "at": "2026-11-17T12:00:52.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -826,9 +704,9 @@
         }
       },
       {
-        "id": "t0061",
+        "id": "t0053",
         "type": "file",
-        "at": "2026-11-17T12:00:01.000Z",
+        "at": "2026-11-17T12:00:53.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -846,7 +724,6 @@
     "answerDay": {
       "c": "2026-11-17"
     },
-    "filed": [],
     "putsOn": null
   },
   {
@@ -854,9 +731,9 @@
     "today": "2026-11-18",
     "facts": [
       {
-        "id": "t0062",
+        "id": "t0054",
         "type": "create",
-        "at": "2026-11-17T12:00:02.000Z",
+        "at": "2026-11-17T12:00:54.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -865,9 +742,9 @@
         }
       },
       {
-        "id": "t0063",
+        "id": "t0055",
         "type": "buffer",
-        "at": "2026-11-17T12:00:03.000Z",
+        "at": "2026-11-17T12:00:55.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -877,9 +754,9 @@
         }
       },
       {
-        "id": "t0064",
+        "id": "t0056",
         "type": "create",
-        "at": "2026-11-17T12:00:04.000Z",
+        "at": "2026-11-17T12:00:56.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -888,9 +765,9 @@
         }
       },
       {
-        "id": "t0065",
+        "id": "t0057",
         "type": "buffer",
-        "at": "2026-11-17T12:00:05.000Z",
+        "at": "2026-11-17T12:00:57.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -900,9 +777,9 @@
         }
       },
       {
-        "id": "t0066",
+        "id": "t0058",
         "type": "create",
-        "at": "2026-11-17T12:00:06.000Z",
+        "at": "2026-11-17T12:00:58.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -911,9 +788,9 @@
         }
       },
       {
-        "id": "t0067",
+        "id": "t0059",
         "type": "predict",
-        "at": "2026-11-17T12:00:07.000Z",
+        "at": "2026-11-17T12:00:59.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -922,9 +799,9 @@
         }
       },
       {
-        "id": "t0068",
+        "id": "t0060",
         "type": "file",
-        "at": "2026-11-17T12:00:08.000Z",
+        "at": "2026-11-17T12:00:00.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -933,9 +810,9 @@
         }
       },
       {
-        "id": "t0069",
+        "id": "t0061",
         "type": "mark",
-        "at": "2026-11-17T12:00:09.000Z",
+        "at": "2026-11-17T12:00:01.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -945,9 +822,9 @@
         }
       },
       {
-        "id": "t0070",
+        "id": "t0062",
         "type": "file",
-        "at": "2026-11-17T12:00:10.000Z",
+        "at": "2026-11-17T12:00:02.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -966,7 +843,6 @@
     "answerDay": {
       "c": "2026-11-18"
     },
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -974,9 +850,9 @@
     "today": "2026-11-18",
     "facts": [
       {
-        "id": "t0071",
+        "id": "t0063",
         "type": "create",
-        "at": "2026-11-17T12:00:11.000Z",
+        "at": "2026-11-17T12:00:03.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -985,9 +861,9 @@
         }
       },
       {
-        "id": "t0072",
+        "id": "t0064",
         "type": "predict",
-        "at": "2026-11-17T12:00:12.000Z",
+        "at": "2026-11-17T12:00:04.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1001,7 +877,6 @@
     "answerDay": {
       "c": "2026-11-18"
     },
-    "filed": [],
     "putsOn": null
   },
   {
@@ -1009,9 +884,9 @@
     "today": "2026-11-18",
     "facts": [
       {
-        "id": "t0073",
+        "id": "t0065",
         "type": "create",
-        "at": "2026-11-17T12:00:13.000Z",
+        "at": "2026-11-17T12:00:05.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1020,9 +895,9 @@
         }
       },
       {
-        "id": "t0074",
+        "id": "t0066",
         "type": "buffer",
-        "at": "2026-11-17T12:00:14.000Z",
+        "at": "2026-11-17T12:00:06.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1032,9 +907,9 @@
         }
       },
       {
-        "id": "t0075",
+        "id": "t0067",
         "type": "create",
-        "at": "2026-11-17T12:00:15.000Z",
+        "at": "2026-11-17T12:00:07.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1043,9 +918,9 @@
         }
       },
       {
-        "id": "t0076",
+        "id": "t0068",
         "type": "commit",
-        "at": "2026-11-17T12:00:16.000Z",
+        "at": "2026-11-17T12:00:08.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1054,9 +929,9 @@
         }
       },
       {
-        "id": "t0077",
+        "id": "t0069",
         "type": "file",
-        "at": "2026-11-17T12:00:17.000Z",
+        "at": "2026-11-17T12:00:09.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1065,9 +940,9 @@
         }
       },
       {
-        "id": "t0078",
+        "id": "t0070",
         "type": "unfile",
-        "at": "2026-11-17T12:00:18.000Z",
+        "at": "2026-11-17T12:00:10.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1076,9 +951,9 @@
         }
       },
       {
-        "id": "t0079",
+        "id": "t0071",
         "type": "uncommit",
-        "at": "2026-11-17T12:00:19.000Z",
+        "at": "2026-11-17T12:00:11.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1090,7 +965,6 @@
     "lines": {},
     "days": {},
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   },
   {
@@ -1098,9 +972,9 @@
     "today": "2026-11-18",
     "facts": [
       {
-        "id": "t0080",
+        "id": "t0072",
         "type": "create",
-        "at": "2026-11-17T12:00:20.000Z",
+        "at": "2026-11-17T12:00:12.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1109,9 +983,9 @@
         }
       },
       {
-        "id": "t0081",
+        "id": "t0073",
         "type": "buffer",
-        "at": "2026-11-17T12:00:21.000Z",
+        "at": "2026-11-17T12:00:13.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1121,9 +995,9 @@
         }
       },
       {
-        "id": "t0082",
+        "id": "t0074",
         "type": "create",
-        "at": "2026-11-17T12:00:22.000Z",
+        "at": "2026-11-17T12:00:14.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1132,9 +1006,9 @@
         }
       },
       {
-        "id": "t0083",
+        "id": "t0075",
         "type": "file",
-        "at": "2026-11-17T12:00:23.000Z",
+        "at": "2026-11-17T12:00:15.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1143,9 +1017,9 @@
         }
       },
       {
-        "id": "t0084",
+        "id": "t0076",
         "type": "create",
-        "at": "2026-11-17T12:00:24.000Z",
+        "at": "2026-11-17T12:00:16.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1154,9 +1028,9 @@
         }
       },
       {
-        "id": "t0085",
+        "id": "t0077",
         "type": "buffer",
-        "at": "2026-11-17T12:00:25.000Z",
+        "at": "2026-11-17T12:00:17.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1166,9 +1040,9 @@
         }
       },
       {
-        "id": "t0086",
+        "id": "t0078",
         "type": "create",
-        "at": "2026-11-17T12:00:26.000Z",
+        "at": "2026-11-17T12:00:18.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1177,9 +1051,9 @@
         }
       },
       {
-        "id": "t0087",
+        "id": "t0079",
         "type": "file",
-        "at": "2026-11-17T12:00:27.000Z",
+        "at": "2026-11-17T12:00:19.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1188,9 +1062,9 @@
         }
       },
       {
-        "id": "t0088",
+        "id": "t0080",
         "type": "unfile",
-        "at": "2026-11-17T12:00:28.000Z",
+        "at": "2026-11-17T12:00:20.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1199,9 +1073,9 @@
         }
       },
       {
-        "id": "t0089",
+        "id": "t0081",
         "type": "delete",
-        "at": "2026-11-17T12:00:29.000Z",
+        "at": "2026-11-17T12:00:21.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1216,7 +1090,6 @@
       "a": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "mac"
   },
   {
@@ -1224,9 +1097,9 @@
     "today": "2026-11-18",
     "facts": [
       {
-        "id": "t0090",
+        "id": "t0082",
         "type": "create",
-        "at": "2026-11-17T12:00:30.000Z",
+        "at": "2026-11-17T12:00:22.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1235,9 +1108,9 @@
         }
       },
       {
-        "id": "t0091",
+        "id": "t0083",
         "type": "buffer",
-        "at": "2026-11-17T12:00:31.000Z",
+        "at": "2026-11-17T12:00:23.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1247,9 +1120,9 @@
         }
       },
       {
-        "id": "t0092",
+        "id": "t0084",
         "type": "create",
-        "at": "2026-11-17T12:00:32.000Z",
+        "at": "2026-11-17T12:00:24.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1258,9 +1131,9 @@
         }
       },
       {
-        "id": "t0093",
+        "id": "t0085",
         "type": "file",
-        "at": "2026-11-17T12:00:33.000Z",
+        "at": "2026-11-17T12:00:25.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1269,9 +1142,9 @@
         }
       },
       {
-        "id": "t0094",
+        "id": "t0086",
         "type": "mark",
-        "at": "2026-11-17T12:00:34.000Z",
+        "at": "2026-11-17T12:00:26.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1281,9 +1154,9 @@
         }
       },
       {
-        "id": "t0095",
+        "id": "t0087",
         "type": "unfile",
-        "at": "2026-11-17T12:00:35.000Z",
+        "at": "2026-11-17T12:00:27.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1292,9 +1165,9 @@
         }
       },
       {
-        "id": "t0096",
+        "id": "t0088",
         "type": "file",
-        "at": "2026-11-17T12:00:36.000Z",
+        "at": "2026-11-17T12:00:28.000Z",
         "actor": "you",
         "device": "cases",
         "data": {
@@ -1310,7 +1183,6 @@
       "a": ["2026-11-18"]
     },
     "answerDay": {},
-    "filed": [],
     "putsOn": "day 2026-11-18"
   }
 ]

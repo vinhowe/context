@@ -108,7 +108,7 @@ closing are untouched.
 
 The shared rules (796e5e8) and the Mac's Today on them: the day's, week's and month's threads
 opened as threads, `x` and `dd` in a day's thread, `c` and `:today` and `#today` filing there, an
-older build's commits filed (`lib/filecommits.ts`), the threads view's attention counting a
+older build's commits filed (`lib/filecommits.ts`, gone 2026-11-24 once every device had), the threads view's attention counting a
 thread put in a day's thread (`held.ts`, threads.cases.json), and the challenge reminder on the
 earliest open day (the phone's follow-up). Panes all live followed, then collapsed glance as the
 top and glance wide (2026-11-18).

@@ -196,8 +196,7 @@ looked at on this device (`viewed.svelte.ts`).
   `daythreads.cases.json`, which the phone holds to too; from `DAY_THREADS_FROM`, 2026-11-17, when
   both devices switched): written there (`o`, the entry box), put there as itself (`c` on today,
   `wd`, `:today <name>`, `#today`), in the thread's order (`J` `K`). Two threads made for one day
-  at once, on two devices, are both the day's. A line an older build committed to such a day is
-  filed into its thread once, by whichever device sees it (`lib/filecommits.ts`).
+  at once, on two devices, are both the day's.
 - **Crossing off is the entry's; what happened on a day is the day's.** In a day's thread `x`
   marks the line done that day (`mark {entry, day, outcome}`, standing without a commit), and done
   lines gather under "N closed" as crossed ones do in any thread (`outline.ts` `closed`); anywhere

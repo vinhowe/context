@@ -1,6 +1,6 @@
 // The day's thread, the week's and the month's (docs/day-threads.md): lines filed in today's thread
 // from another device (a second thread for the day made there at once, and both are the day's), put
-// in order and done; an older build's line, committed, filed into it.
+// in order and done.
 // Then each thread's own draft in the entry box, F putting threads in another after the fact; :today and #today; the month's and the week's threads in glance, and a
 // row moved between them; a challenge answered; and #thread mid-edit.
 import { cmd, emit, js, k, row, S, t } from "./script.ts";
@@ -32,20 +32,6 @@ S("K on Write the report: up, the day in your order", row("Write the report"), k
 S("J: down again", k("J"));
 S("x on Morning run: done today, under closed", row("Morning run"), k("x"));
 S("u: not done", k("u"));
-
-/** A line on today from an older build, as a commit: filed into today's thread once it's seen. */
-const older = js(`(() => {
-  const d = new Date(Date.now() - 4 * 3600e3);
-  const day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  const at = new Date().toISOString();
-  const f = (id, type, data) => ({ id, type, at, actor: "you", device: "old", data });
-  window.__test.emit("store:events", [
-    f("ob1", "create", { entry: "parcel", text: "Pick up the parcel" }),
-    f("ob2", "commit", { entry: "parcel", day }),
-  ]);
-})()`);
-
-S("An older build commits a line to today: filed into today's thread", older);
 
 S("nothing: time for an app (a break) was here; breaks are gone (docs/vocabulary.md)", js("0"));
 

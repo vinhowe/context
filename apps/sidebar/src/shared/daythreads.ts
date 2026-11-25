@@ -56,7 +56,7 @@ export function onDay(m: Model, entry: Id, day: string, now = new Date()): Draft
 }
 
 /** The facts taking it off that day, and a challenge's reminder with it; an older build's commit to
- *  that day goes too, so it isn't filed again (filingCommits). */
+ *  that day goes too. */
 export function offDay(m: Model, entry: Id, day: string, now = new Date()): Draft[] {
   const ts = day >= DAY_THREADS_FROM ? queuedIn(m, entry, "day", day) : [];
   if (!ts.length) return [];
@@ -79,24 +79,6 @@ export function doneDrafts(m: Model, entry: Id, day: string, done: boolean): Dra
 export function answerDay(m: Model, entry: Id, today: string): string {
   const open = daysOf(m, entry).filter((d) => d <= today && !doneOn(m, entry, d));
   return open.sort().at(-1) ?? today;
-}
-
-/** A line an older build committed to a day from DAY_THREADS_FROM on (not a habit), filed into
- *  that day's thread once, by whichever device sees it first. One batch for all of them. */
-export function filingCommits(m: Model, now = new Date()): Draft[] {
-  const out: Draft[] = [];
-  const made = new Map<string, Id>();
-  for (const [day, items] of m.plans.days) {
-    if (day < DAY_THREADS_FROM) continue;
-    for (const item of items.values()) {
-      if (item.choice !== "in" || isOnDay(m, item.entry, day)) continue;
-      const known = made.get(day);
-      const { thread, drafts } = known ? { thread: known, drafts: [] } : bufferFor(m, "day", day, now);
-      made.set(day, thread);
-      out.push(...drafts, { type: "file", data: { entry: item.entry, thread } });
-    }
-  }
-  return out;
 }
 
 /** Answering for its day (answerDay): how it went, against the prediction if said. A challenge was

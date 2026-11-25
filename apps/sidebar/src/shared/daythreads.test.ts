@@ -1,20 +1,10 @@
 // Day threads (daythreads.ts, docs/day-threads.md), as cases the phone is held to (DayThreadCases in
 // day-proto): the facts, the day, and each day's lines (in order, done that day or not), the days an
-// entry is on, the day a challenge's answer is for, and what an older build's commits file. Recorded
-// here (UPDATE_CASES=1 writes daythreads.cases.json); this test holds them to the cases too.
+// entry is on, and the day a challenge's answer is for. Recorded here (UPDATE_CASES=1 writes
+// daythreads.cases.json); this test holds them to the cases too.
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  answerDay,
-  answerDrafts,
-  daysOf,
-  doneDrafts,
-  doneOn,
-  filingCommits,
-  linesOn,
-  offDay,
-  onDay,
-} from "./daythreads";
+import { answerDay, answerDrafts, daysOf, doneDrafts, doneOn, linesOn, offDay, onDay } from "./daythreads";
 import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { localModel } from "$shared/livestore/local";
@@ -32,8 +22,6 @@ interface Case {
   days: Record<string, string[]>;
   /** For each entry with a prediction: the day its answer is for. */
   answerDay: Record<string, string>;
-  /** What filing an older build's commits writes: [entry, the day whose thread it's filed in]. */
-  filed: [string, string][];
   /** Where a line put on today goes: the thread (none: one would be made). */
   putsOn: string | null;
 }
@@ -108,17 +96,6 @@ const SAID: [string, Ev[]][] = [
   ],
   ["before the switch: a day's thread holds no lines", [...thread("2026-11-14"), entry("a"), file("a", "2026-11-14")]],
   [
-    "an older build's commit, on or after the switch: filed into the day's thread once",
-    [
-      ...thread(TODAY),
-      entry("a"),
-      entry("b"),
-      fact("commit", { entry: "a", day: TODAY }),
-      fact("commit", { entry: "b", day: "2026-11-19" }),
-    ],
-  ],
-  ["a commit before the switch: left as it was", [entry("a"), fact("commit", { entry: "a", day: "2026-11-14" })]],
-  [
     "a challenge's answer: for the latest day holding it not done (yesterday's, this morning)",
     [...thread("2026-11-17"), entry("c"), fact("predict", { entry: "c", words: "calmer" }), file("c", "2026-11-17")],
   ],
@@ -186,18 +163,9 @@ function outOf(name: string, facts: Ev[]): Case {
   const days = Object.fromEntries(ids(facts).flatMap((e) => (daysOf(m, e).length ? [[e, daysOf(m, e).sort()]] : [])));
   const said = ids(facts).filter((e) => m.predictions.of(e));
   const answers = Object.fromEntries(said.map((e) => [e, answerDay(m, e, TODAY)]));
-  const drafts = filingCommits(m);
-  const made = new Map(
-    drafts.flatMap((d): [string, string][] =>
-      d.type === "buffer" && d.data.thread ? [[d.data.thread, d.data.of]] : [],
-    ),
-  );
-  const filed = drafts.flatMap((d): [string, string][] =>
-    d.type === "file" ? [[d.data.entry, m.buffers.dayOf(d.data.thread) ?? made.get(d.data.thread) ?? "?"]] : [],
-  );
   const putsOn = onDay(m, "new line", TODAY).find((d) => d.type === "file");
   const target = putsOn?.type === "file" && m.get(putsOn.data.thread) ? putsOn.data.thread : null;
-  return { name, today: TODAY, facts, lines, days, answerDay: answers, filed, putsOn: target };
+  return { name, today: TODAY, facts, lines, days, answerDay: answers, putsOn: target };
 }
 
 const cases = SAID.map(([name, facts]) => outOf(name, facts));
@@ -255,7 +223,7 @@ describe("putting on, taking off, done and answered", () => {
       { type: "create", data: { entry: "a", text: "a" } },
       { type: "commit", data: { entry: "a", day: TODAY } },
     );
-    apply(m, ...filingCommits(m));
+    apply(m, ...onDay(m, "a", TODAY));
     expect(offDay(m, "a", TODAY).map((d) => d.type)).toEqual(["unfile", "uncommit"]);
   });
 

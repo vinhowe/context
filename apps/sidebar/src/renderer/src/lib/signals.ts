@@ -1,6 +1,5 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
-import { fileCommits } from "./filecommits";
 import { openedAt, poppedOut } from "./popout";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
@@ -126,7 +125,7 @@ function keepLeftOver(): void {
 }
 
 /** A window of its own (popout.ts): at its thread. The sidebar's chores on loading (what a crash
- *  left, commits to file, breaks) are the sidebar's, done once. */
+ *  left, reminders) are the sidebar's, done once. */
 function onLoadedApart(): void {
   view.id = openedAt();
   focusRoot();
@@ -135,7 +134,6 @@ function onLoadedApart(): void {
 function onLoaded(): void {
   if (poppedOut) return onLoadedApart();
   keepLeftOver();
-  fileCommits();
   watchReminders();
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();
