@@ -11,7 +11,7 @@ import { Pins } from "./pins";
 import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
 import { Tasks, TASK_APPLY } from "./tasks";
-import { Plans, PLAN_APPLY } from "./plan";
+import { Plans } from "./plan";
 import { Arrangement, divisionFrom } from "./arrange";
 import { Dues, type Said } from "./due";
 import { Rankings } from "./ranking";
@@ -68,9 +68,11 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 /** How each fact changes the parts kept here (what it does to entries and filings is SQL:
  *  livestore/entries.ts). */
 const APPLY: { [K in EventType]?: Applier<K> } = {
-  ...PLAN_APPLY,
   ...TASK_APPLY,
 };
+
+/** The facts that change the plans' tables. */
+const PLAN_FACTS = new Set(["commit", "decline", "uncommit", "mark"]);
 
 /** More entries touched than this, and they're all read again (one query, not many). */
 const MANY = 200;
@@ -99,9 +101,13 @@ export class Model {
     remind: new Standing("remind", this.said, reminderFrom),
     arrange: new Standing("arrange", this.said, (v) => (isIds(v) ? v : null)),
     divide: new Standing("divide", this.said, divisionFrom),
+    schedule: new Standing("schedule", this.said, (v) => (typeof v === "string" ? v : null)),
   };
   /** Day plans and what's waiting for a later day (plan.ts). */
-  readonly plans = new Plans();
+  readonly plans = new Plans(
+    (table) => this.projection.rows(`select * from ${table} order by rowid`, {}),
+    this.stands.schedule,
+  );
   /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
   readonly arrangement = new Arrangement(this.stands.arrange, this.stands.divide);
   /** What's pinned where, and until when (pins.ts). */
@@ -180,6 +186,7 @@ export class Model {
     if (ev.type === "pin" || ev.type === "unpin") this.pins.stale();
     if (ev.type === "buffer") this.buffers.stale();
     if (ev.type === "compare") this.rankings.stale();
+    if (PLAN_FACTS.has(ev.type)) this.plans.stale();
   }
 
   /** Entries read from the projection: these replace what was kept of them (`ids`: those asked

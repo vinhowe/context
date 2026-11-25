@@ -16,7 +16,8 @@ export const standing = State.SQLite.table({
   indexes: [{ name: "standing_key", columns: ["kind", "key"], isUnique: true }],
 });
 
-export type Kind = "predict" | "todo" | "private" | "order" | "due" | "report" | "remind" | "arrange" | "divide";
+export type Kind =
+  "predict" | "todo" | "private" | "order" | "due" | "report" | "remind" | "arrange" | "divide" | "schedule";
 
 interface Op {
   sql: string;
@@ -59,6 +60,8 @@ const OPS: { [K in Kind]: (d: EventData[K], said: Said) => Op } = {
   order: (d) => (d.order.length ? put("order", d.thread, d.order) : gone("order", d.thread)),
   arrange: (d) => (d.order.length ? put("arrange", d.day, d.order) : gone("arrange", d.day)),
   divide: ({ from, ...division }) => put("divide", from, division),
+  schedule: (d) =>
+    d.opens === null ? gone("schedule", d.entry) : put("schedule", d.entry, d.opens, { made: d.entry }),
   report: (d) =>
     d.words
       ? put(

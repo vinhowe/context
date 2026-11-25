@@ -101,8 +101,9 @@ order is still one order, agreed by all.
    - Challenge answers and reminders, a day's order and where its parts start are kinds of
      `standing` too (an answer keeps the prediction standing as it's written, worked out in SQL);
      comparing's sittings are a table (sittings.ts), the scores worked out from them when asked.
-   - Next: plans and tasks, then the `facts` table and FactFeed, once the Model has nothing left
-     to apply.
+   - Plans are tables (planned.ts): each day's choices per entry, a commit or decline keeping when
+     first chosen, and how it went per entry and day; what's put off until a day is `standing`.
+   - Next: tasks, then the `facts` table and FactFeed, once the Model has nothing left to apply.
    - A year of the perf kit's facts (30,426) now opens in 20.7 s from an empty store in memory, up
      from 15 s: each fact runs its statements as LiveStore takes it. Only an empty store pays it.
 

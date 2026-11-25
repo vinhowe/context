@@ -40,6 +40,37 @@ const draft: fc.Arbitrary<Draft> = fc.oneof(
   }),
   fc.record({ type: fc.constant("todo" as const), data: fc.record({ entry: id, on: fc.boolean() }) }),
   fc.record({
+    type: fc.constant("commit" as const),
+    data: fc.record({
+      entry: id,
+      day: fc.constantFrom("2026-11-23", "2026-11-24"),
+      limit: fc.constantFrom<number | undefined>(30, undefined),
+      aim: fc.constantFrom<string | undefined>("a", undefined),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("decline" as const),
+    data: fc.record({ entry: id, day: fc.constantFrom("2026-11-23", "2026-11-24") }),
+  }),
+  fc.record({
+    type: fc.constant("uncommit" as const),
+    data: fc.record({ entry: id, day: fc.constantFrom("2026-11-23", "2026-11-24") }),
+  }),
+  fc.record({
+    type: fc.constant("mark" as const),
+    data: fc.record({
+      entry: id,
+      day: fc.constantFrom("2026-11-23", "2026-11-24"),
+      outcome: fc.constantFrom<"done" | "skipped" | null>("done", "skipped", null),
+      at: fc.constantFrom<string | undefined>("10:00", undefined),
+      early: fc.constantFrom<boolean | undefined>(true, false, undefined),
+    }),
+  }),
+  fc.record({
+    type: fc.constant("schedule" as const),
+    data: fc.record({ entry: id, opens: fc.constantFrom<string | null>("2026-11-30", null) }),
+  }),
+  fc.record({
     type: fc.constant("report" as const),
     data: fc.record({
       entry: id,
@@ -121,7 +152,7 @@ const stamp = (drafts: Draft[]): Ev[] =>
 
 const rows = (got: unknown): unknown[] => (Array.isArray(got) ? got : []);
 const dump = (q: (sql: string) => readonly unknown[]) =>
-  Object.keys(TABLES).map((t) => q(`select * from ${t} order by rowid`));
+  Object.values(TABLES).map((t) => q(`select * from ${t.sqliteDef.name} order by rowid`));
 
 /** Every table, as LiveStore keeps it. */
 async function fromLiveStore(evs: Ev[]) {

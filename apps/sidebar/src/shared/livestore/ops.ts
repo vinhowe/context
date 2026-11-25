@@ -5,11 +5,12 @@ import { entries, entryOps, filings } from "./entries";
 import { decodeData } from "./facts";
 import { bufferOps, buffers } from "./buffered";
 import { pinOps, pins } from "./pinned";
+import { outcomes, planItems, planOps } from "./planned";
 import { sittingOps, sittings } from "./sittings";
 import { standing, standingOps } from "./standing";
 
 /** The projection's tables. */
-export const TABLES = { entries, filings, standing, pins, buffers, sittings };
+export const TABLES = { entries, filings, standing, pins, buffers, sittings, planItems, outcomes };
 
 /** Who said a fact, when, and from where. */
 export interface Said {
@@ -27,5 +28,6 @@ export function factOps(type: string, data: unknown, { at, actor, device }: Said
     ...pinOps(type, d, at),
     ...bufferOps(type, d),
     ...sittingOps(type, d),
+    ...planOps(type, d, at),
   ];
 }
