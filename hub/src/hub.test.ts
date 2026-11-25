@@ -151,6 +151,17 @@ describe("hub", () => {
     expect(got.events.map((e: HubEvent) => e.id)).toEqual(["ok"]);
   });
 
+  it("refuses a batch with a fact from an old client (with a v), storing none of it", async () => {
+    const { base } = await hub();
+    const res = await fetch(`http://${base}/events`, {
+      method: "POST",
+      body: JSON.stringify({ events: [ev("new"), { ...ev("old"), v: 1 }] }),
+    });
+    expect(res.status).toBe(400);
+    const got = (await fetch(`http://${base}/events?after=0`).then((r) => r.json())) as { events: HubEvent[] };
+    expect(got.events).toEqual([]);
+  });
+
   it("stores assets by content hash", async () => {
     const { base } = await hub();
     const bytes = Buffer.from("not really a png");

@@ -2,7 +2,7 @@
 // (GET /preview?url=, POST /preview: previews.ts).
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ASSET_NAME } from "./protocol.js";
+import { ASSET_NAME, olderEnvelope } from "./protocol.js";
 import type { Previews, Said } from "./previews.js";
 import type { AssetStore, EventStore } from "./store.js";
 
@@ -76,6 +76,10 @@ async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerRes
   const events = typeof parsed === "object" && parsed !== null && "events" in parsed ? parsed.events : undefined;
   if (!Array.isArray(events)) {
     json(res, 400, { error: "expected { events: [...] }" });
+    return;
+  }
+  if (events.some(olderEnvelope)) {
+    json(res, 400, { error: "facts with a v are the vocabulary before 2: this client needs updating" });
     return;
   }
   json(res, 200, { ids: ctx.accept(events as unknown[], "http"), seq: ctx.events.seq });

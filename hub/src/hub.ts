@@ -1,8 +1,9 @@
 // The sync hub: one append-only copy of every device's events (SQLite), handed out in the order
 // received.
 //
-// It doesn't interpret events (any JSON object with an id, a time and a type will do), so it
-// never needs changing when the event vocabulary grows. Each stored event gets a sequence number
+// It doesn't interpret events (any JSON object with an id, a time and a type will do, but not one
+// in the envelope before vocabulary 2, with a `v`: an old client's), so it never needs changing
+// when the event vocabulary grows. Each stored event gets a sequence number
 // in arrival order; a device asks for everything after the last number it has, then hears new
 // events as they arrive. Devices push their own events until acknowledged; resending is harmless.
 //
