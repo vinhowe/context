@@ -24,6 +24,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { handler, MAX_BODY, type HttpContext } from "./http.js";
+import type { Fetcher } from "./pagefetch.js";
+import { Previews } from "./previews.js";
 import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
 import { AssetStore, EventStore } from "./store.js";
 
@@ -34,6 +36,8 @@ export interface HubOptions {
   port?: number;
   host?: string;
   log?: (line: string) => void;
+  /** How link previews reach the web (tests stand one in). */
+  fetch?: Fetcher;
 }
 
 export interface Hub {
@@ -134,6 +138,7 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const ctx: HttpContext = {
     events,
     assets,
+    previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),
   };
