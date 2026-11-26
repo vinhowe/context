@@ -15,10 +15,5 @@
   "devDependencies": {
     "typescript": "^5.7.2",
     "wrangler": "^4.42.0"
-  },
-  "pnpm": {
-    "neverBuiltDependencies": [
-      "sharp"
-    ]
   }
 }

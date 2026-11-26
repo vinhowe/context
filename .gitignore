@@ -6,6 +6,12 @@ node_modules/
 dist/
 out/
 build/
+target/
+.svelte-kit/
+crates/canvas-wasm/pkg/
+.local/
+apps/canvas-ipad/*.xcodeproj/
+apps/canvas-ipad/Build/
 *.tsbuildinfo
 # Vite writes these next to a config while loading it; never source
 *.timestamp-*.mjs
