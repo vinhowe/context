@@ -1,5 +1,5 @@
 {
-  "name": "@note-agent/hub",
+  "name": "@context/hub",
   "version": "0.0.0",
   "private": true,
   "type": "module",

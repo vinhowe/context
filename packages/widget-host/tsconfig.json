@@ -7,7 +7,7 @@
     "types": ["node", "svelte"],
     "declaration": false,
     "noEmit": true,
-    "paths": { "@note-agent/widget": ["../widget-sdk/src/index.ts"] }
+    "paths": { "@context/widget": ["../widget-sdk/src/index.ts"] }
   },
   "include": ["vite.config.ts", "example-vault"]
 }

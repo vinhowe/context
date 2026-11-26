@@ -1,5 +1,5 @@
 import { WebSocket, type RawData } from "ws";
-import type { ClientMessage, ServerMessage } from "@note-agent/shared";
+import type { ClientMessage, ServerMessage } from "@context/shared";
 import { SERVER_URL } from "./config.js";
 
 type Listener = (msg: ServerMessage) => void;

@@ -1,4 +1,4 @@
-import type { RunRecord, ServerMessage } from "@note-agent/shared";
+import type { RunRecord, ServerMessage } from "@context/shared";
 
 /** The server messages that carry run state; the rest belong to other parts of the overlay. */
 const RUN_TYPES = ["runs.list", "run.started", "run.event", "run.updated", "run.error"] as const;

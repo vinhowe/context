@@ -1,6 +1,6 @@
 // What normal mode changes: moving an entry (m's destination), taking it out of a thread (dd),
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
-import { assetName } from "@note-agent/hub/protocol";
+import { assetName } from "@context/hub/protocol";
 import { imagesIn } from "$shared/imagerefs";
 import { newId } from "$shared/ids";
 import { titleOf, type Attachment, type Draft, type Id, type Stance } from "$shared/model";

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { NoteTarget, ServerMessage, ThreadsState } from "@note-agent/shared";
+import type { NoteTarget, ServerMessage, ThreadsState } from "@context/shared";
 
 /** Latest trackpad scroll phase seen by the native NSEvent monitor (see native/cursor.c). */
 export interface ScrollState {

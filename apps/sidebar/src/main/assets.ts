@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nativeImage } from "electron";
-import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
+import { ASSET_NAME, assetName } from "@context/hub/protocol";
 import type { Attachment } from "$shared/model";
 import { writeAtomic } from "./files.js";
 

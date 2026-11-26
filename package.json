@@ -1,5 +1,5 @@
 {
-  "name": "note-agent",
+  "name": "context",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,8 +9,8 @@
   },
   "scripts": {
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
-    "server": "pnpm --filter @note-agent/server dev",
-    "overlay": "pnpm --filter @note-agent/overlay dev",
+    "server": "pnpm --filter @context/server dev",
+    "overlay": "pnpm --filter @context/overlay dev",
     "typecheck": "tsc -p . && pnpm -r typecheck",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "check:size": "node scripts/check-size.ts",
@@ -20,9 +20,9 @@
     "format:check": "prettier --check . --log-level warn",
     "knip": "knip --no-progress",
     "test": "pnpm -r test",
-    "test:behavior": "pnpm --filter @note-agent/sidebar test:behavior",
-    "usage": "pnpm -s --filter @note-agent/sidebar usage",
-    "gateway": "pnpm -s --filter @note-agent/sidebar gateway"
+    "test:behavior": "pnpm --filter @context/sidebar test:behavior",
+    "usage": "pnpm -s --filter @context/sidebar usage",
+    "gateway": "pnpm -s --filter @context/sidebar gateway"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

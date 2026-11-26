@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline";
-import type { RunEvent, TokenUsage } from "@note-agent/shared";
+import type { RunEvent, TokenUsage } from "@context/shared";
 import { config } from "./config.js";
 import { isRecord } from "./narrow.js";
 

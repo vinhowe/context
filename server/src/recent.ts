@@ -5,7 +5,7 @@
 // that tool existed fall back to the first line of their last message). Pure: the engine
 // supplies the runs.
 
-import type { RunRecord } from "@note-agent/shared";
+import type { RunRecord } from "@context/shared";
 import { config } from "./config.js";
 
 const RECENT_LIMIT = 10;

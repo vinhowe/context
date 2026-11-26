@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, globalShortcut, protocol, screen } from "electron";
-import { ASSET_NAME } from "@note-agent/hub/protocol";
+import { ASSET_NAME } from "@context/hub/protocol";
 import type { Feature } from "$shared/features";
 import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";

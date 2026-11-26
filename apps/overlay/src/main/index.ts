@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
-import type { NoteTarget, RunRecord, ServerMessage } from "@note-agent/shared";
+import type { NoteTarget, RunRecord, ServerMessage } from "@context/shared";
 import { ServerConnection } from "./server-connection.js";
 import { startWidgetServer } from "./widget-server.js";
 import { VAULT_NAME, todayFile } from "./config.js";

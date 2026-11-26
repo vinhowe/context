@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { firstLine, effectsOf, recapOf, renderExchange, renderRecent, selectRecent } from "./recent.js";
-import type { RunRecord } from "@note-agent/shared";
+import type { RunRecord } from "@context/shared";
 
 const TZ = "UTC";
 const rec = (id: string, text: string, at = "2026-08-25T20:00:00Z", extra: Partial<RunRecord> = {}): RunRecord => ({

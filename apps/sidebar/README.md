@@ -200,7 +200,7 @@ where you file it, and a thread can be in any number of others.
 ## Dev loop
 
 ```bash
-pnpm --filter @note-agent/sidebar test   # model tests (vitest)
+pnpm --filter @context/sidebar test   # model tests (vitest)
 ./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, relaunch, screenshot
 ```
 

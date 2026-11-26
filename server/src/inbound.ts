@@ -3,7 +3,7 @@
 // and writes. Only `type` is checked here; each sender is one of our own clients, and the
 // handlers read their fields as those clients write them.
 import type { RawData } from "ws";
-import type { ClientMessage, DocumentRequest } from "@note-agent/shared";
+import type { ClientMessage, DocumentRequest } from "@context/shared";
 import type { Block } from "./widgets/time-block.js";
 import { frameText, isRecord } from "./narrow.js";
 

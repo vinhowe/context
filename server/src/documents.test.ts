@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DocumentStore, stripDocumentActivity } from "./documents.js";
 import type { DocumentBinding } from "./documents.js";
-import type { DocumentRequest } from "@note-agent/shared";
+import type { DocumentRequest } from "@context/shared";
 import { findRegion, changedOutsideRegion } from "./threads.js";
 
 type Commit = Extract<DocumentRequest, { type: "document.commit" }>;

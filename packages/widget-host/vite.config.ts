@@ -51,7 +51,7 @@ function widgetEntries(): Plugin {
       const base = resolve(here, "base.css");
       return [
         `import { mount } from 'svelte';`,
-        `import { connectHost } from '@note-agent/widget';`,
+        `import { connectHost } from '@context/widget';`,
         // Inline the compiled Tailwind + dark base into the bundle (self-contained; no link tag).
         `import css from ${JSON.stringify(base + "?inline")};`,
         `import View from ${JSON.stringify(view)};`,
@@ -107,7 +107,7 @@ function devHost(app: string): string {
 export default defineConfig({
   plugins: [svelte({ emitCss: false }), tailwindcss(), widgetEntries(), emitPages()],
   resolve: {
-    alias: { "@note-agent/widget": resolve(here, "../widget-sdk/src/index.ts") },
+    alias: { "@context/widget": resolve(here, "../widget-sdk/src/index.ts") },
   },
   // A sandboxed iframe has an opaque origin, and `type=module` scripts are CORS-gated, so the
   // widget server must allow cross-origin script loads. (Widgets are read-only static bundles.)

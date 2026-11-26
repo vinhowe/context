@@ -24,8 +24,8 @@ import { join } from "node:path";
 import { config, todayStr } from "./config.js";
 import { recordSelfWrite } from "./self-writes.js";
 import { ensureDailyNote, shiftDay } from "./daily-note.js";
-import { fuzzyScore } from "@note-agent/shared";
-import type { Thread, ThreadsState, ThreadOp } from "@note-agent/shared";
+import { fuzzyScore } from "@context/shared";
+import type { Thread, ThreadsState, ThreadOp } from "@context/shared";
 import { capture, missingAsNull } from "./narrow.js";
 
 const RULE = "------";

@@ -7,7 +7,7 @@
     "types": ["node"],
     "paths": {
       "$lib/*": ["./src/renderer/src/lib/*"],
-      "@note-agent/shared": ["../../packages/shared/src/index.ts"]
+      "@context/shared": ["../../packages/shared/src/index.ts"]
     },
     "allowJs": true,
     "checkJs": false,

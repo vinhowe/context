@@ -732,7 +732,7 @@ apps/sidebar/
                           its copy of the hub's log; server.ts, tokens.ts) and client/, the
                           Claude Code hook it serves (standalone files Node runs as TypeScript)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
-                          @note-agent/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
+                          @context/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user units on neutron
 scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a renderer over CDP),
                           check-size.ts (complexity and size limits)

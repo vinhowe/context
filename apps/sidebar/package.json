@@ -1,5 +1,5 @@
 {
-  "name": "@note-agent/sidebar",
+  "name": "@context/sidebar",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -41,7 +41,7 @@
     "@lezer/common": "^1.5.3",
     "@lezer/highlight": "^1.2.5",
     "@lucide/svelte": "^1.51.0",
-    "@note-agent/hub": "workspace:*",
+    "@context/hub": "workspace:*",
     "@replit/codemirror-vim": "^6.3.0",
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
     "@tailwindcss/vite": "^4.0.0",

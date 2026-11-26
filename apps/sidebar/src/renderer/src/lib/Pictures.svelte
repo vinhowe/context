@@ -1,6 +1,6 @@
 <script lang="ts">
   // An entry's pictures under it, whole, each up to the row's width (a double click opens one).
-  import { assetName } from "@note-agent/hub/protocol";
+  import { assetName } from "@context/hub/protocol";
   import type { Attachment } from "$shared/events";
   import { tally } from "./tally";
 

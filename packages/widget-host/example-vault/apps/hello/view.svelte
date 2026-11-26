@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { rows, standalone, mockRows, putRow } from "@note-agent/widget";
+  import { rows, standalone, mockRows, putRow } from "@context/widget";
 
   // Standalone (no host): feed fixtures so the widget runs in a plain browser tab.
   onMount(() => {

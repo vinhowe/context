@@ -12,7 +12,7 @@ import {
   parseWait,
   changedOutsideRegion,
 } from "./threads.js";
-import { fuzzyScore } from "@note-agent/shared";
+import { fuzzyScore } from "@context/shared";
 
 const exists = (p: string) =>
   access(p).then(

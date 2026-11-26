@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { relative, join, dirname } from "node:path";
 import { snapshotMd, changedFiles, combinedDiff, type FileChange } from "./scheduler/vault-snapshot.js";
-import type { NoteTarget, PendingAction, RunEvent, RunRecord, ServerMessage } from "@note-agent/shared";
+import type { NoteTarget, PendingAction, RunEvent, RunRecord, ServerMessage } from "@context/shared";
 import { config } from "./config.js";
 import { runCodex } from "./codex-runner.js";
 import { findRouter, ensureRouter } from "./router.js";

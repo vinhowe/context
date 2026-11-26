@@ -1,6 +1,6 @@
 import { writeFile, access, mkdir, rename } from "node:fs/promises";
 import { join, isAbsolute, dirname } from "node:path";
-import type { NoteTarget } from "@note-agent/shared";
+import type { NoteTarget } from "@context/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, isDailyNoteRel } from "./daily-note.js";
 

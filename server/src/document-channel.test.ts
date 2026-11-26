@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 import { DocumentChannel } from "./document-channel.js";
 import { DocumentStore } from "./documents.js";
-import type { DocumentResponse } from "@note-agent/shared";
+import type { DocumentResponse } from "@context/shared";
 import { watchVault } from "./vault-watcher.js";
 import { frameText, isRecord } from "./narrow.js";
 

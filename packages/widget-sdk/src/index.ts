@@ -1,4 +1,4 @@
-// @note-agent/widget — the widget SDK. A vault app (`vault/apps/<name>/view.svelte`) imports
+// @context/widget — the widget SDK. A vault app (`vault/apps/<name>/view.svelte`) imports
 // this to get its data in and (eventually) its edits out, without ever touching the vault,
 // the server, or Node directly. The widget runs in a sandboxed iframe; the SDK is its only
 // door, and it speaks exactly one protocol to the host over postMessage.

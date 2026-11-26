@@ -1,5 +1,5 @@
 {
-  "name": "@note-agent/widget-host",
+  "name": "@context/widget-host",
   "private": true,
   "version": "0.0.0",
   "type": "module",

@@ -1,5 +1,5 @@
 // The sync protocol between devices and the hub, shared by both sides (the sidebar imports this
-// as @note-agent/hub/protocol), so they agree by construction. See hub.ts for the conversation.
+// as @context/hub/protocol), so they agree by construction. See hub.ts for the conversation.
 
 /** All the hub needs of an event: an id, a time, a type. The rest is the device's business. */
 export interface HubEvent {

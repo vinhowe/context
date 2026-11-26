@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { type EditorView } from "@codemirror/view";
   import { createEditor, enterInsert, setDoc } from "$lib/editor";
-  import { fuzzyScore, type ThreadsState, type Thread, type ThreadOp } from "@note-agent/shared";
+  import { fuzzyScore, type ThreadsState, type Thread, type ThreadOp } from "@context/shared";
   import { SessionStore } from "$lib/sessions.svelte";
   import { parseDiff, type DiffLine } from "$lib/diff";
   import { summarizeCommand } from "$lib/tools";

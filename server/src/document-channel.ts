@@ -1,4 +1,4 @@
-import type { DocumentRequest, DocumentResponse } from "@note-agent/shared";
+import type { DocumentRequest, DocumentResponse } from "@context/shared";
 import { DocumentError, type DocumentStore } from "./documents.js";
 import { isRecord } from "./narrow.js";
 

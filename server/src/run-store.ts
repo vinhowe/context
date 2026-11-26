@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile, readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
-import type { RunRecord } from "@note-agent/shared";
+import type { RunRecord } from "@context/shared";
 import { config } from "./config.js";
 
 const runsDir = join(config.dataDir, "runs");

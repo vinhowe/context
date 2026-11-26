@@ -4,7 +4,7 @@
   // parked threads dimmed. Fed by the same `threads.state` push as the pill. Renders nothing
   // (and asks main to hide the window) when no thread is live.
   import { onMount } from "svelte";
-  import type { ThreadsState, Thread } from "@note-agent/shared";
+  import type { ThreadsState, Thread } from "@context/shared";
   import { track } from "$lib/track";
 
   let ts = $state<ThreadsState>({ threads: [], current: null, day: "" });

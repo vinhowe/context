@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Ajv } from "ajv";
 import type { ValidateFunction } from "ajv";
 import jsonPatch from "fast-json-patch";
-import type { DocumentActivity, DocumentRequest, DocumentState, JsonValue } from "@note-agent/shared";
+import type { DocumentActivity, DocumentRequest, DocumentState, JsonValue } from "@context/shared";
 import { ensureDailyNote } from "./daily-note.js";
 import { capture, isRecord, missingAsNull, sole } from "./narrow.js";
 import { recordSelfWrite } from "./self-writes.js";

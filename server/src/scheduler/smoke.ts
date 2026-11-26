@@ -1,5 +1,5 @@
 // Manual end-to-end smoke (fires a real Codex run — not a unit test).
-//   pnpm --filter @note-agent/server exec tsx src/scheduler/smoke.ts
+//   pnpm --filter @context/server exec tsx src/scheduler/smoke.ts
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "../config.js";

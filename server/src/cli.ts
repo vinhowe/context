@@ -1,8 +1,8 @@
 // Minimal test client: drives the server over WebSocket without the overlay.
-//   pnpm --filter @note-agent/server cli "check off groceries"
-//   pnpm --filter @note-agent/server cli --list
+//   pnpm --filter @context/server cli "check off groceries"
+//   pnpm --filter @context/server cli --list
 import { WebSocket } from "ws";
-import type { ClientMessage, ServerMessage } from "@note-agent/shared";
+import type { ClientMessage, ServerMessage } from "@context/shared";
 import { config } from "./config.js";
 import { frameText } from "./narrow.js";
 

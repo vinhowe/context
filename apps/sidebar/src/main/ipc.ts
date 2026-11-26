@@ -1,6 +1,6 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
 import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
-import { ASSET_NAME, assetName } from "@note-agent/hub/protocol";
+import { ASSET_NAME, assetName } from "@context/hub/protocol";
 import type { Commands, Requests, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, type Assets } from "./assets.js";
 import { capture } from "./capture.js";
