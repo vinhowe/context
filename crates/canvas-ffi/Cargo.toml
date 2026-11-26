@@ -1,0 +1,35 @@
+[package]
+name = "canvas-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+canvas-engine = { workspace = true }
+canvas-math = { workspace = true }
+canvas-schema = { workspace = true }
+serde_json = { workspace = true }
+
+# Only this paper-thin outer C-ABI adapter crate allows `unsafe` for extern "C" pointer boundaries;
+# all core crates remain strictly `#![deny(unsafe_code)]`, and all panic-free Clippy lints still apply.
+[lints.rust]
+unsafe_code = "allow"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"

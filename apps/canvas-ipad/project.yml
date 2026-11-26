@@ -1,0 +1,69 @@
+name: CanvasIPad
+options:
+  bundleIdPrefix: dev.vin
+  deploymentTarget:
+    iOS: "18.0"
+  usesTabs: false
+  indentWidth: 2
+  tabWidth: 2
+
+configs:
+  Debug-Dev: debug
+  Release-Dev: release
+  Debug-Prod: debug
+  Release-Prod: release
+
+targets:
+  CanvasIPad:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "6.0"
+        DEVELOPMENT_TEAM: YOUR_TEAM_ID
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/CanvasBridgingHeader.h
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/../../crates/canvas-ffi/include"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/Build/lib"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-lcanvas_ffi"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      configs:
+        Debug-Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas.dev
+          PRODUCT_NAME: "Canvas Dev"
+        Release-Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas.dev
+          PRODUCT_NAME: "Canvas Dev"
+        Debug-Prod:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas
+          PRODUCT_NAME: "Canvas"
+        Release-Prod:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas
+          PRODUCT_NAME: "Canvas"
+
+schemes:
+  Canvas-Dev:
+    build:
+      targets:
+        CanvasIPad: all
+    run:
+      config: Debug-Dev
+  Canvas-Prod:
+    build:
+      targets:
+        CanvasIPad: all
+    run:
+      config: Release-Prod

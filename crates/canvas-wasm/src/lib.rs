@@ -1,0 +1,419 @@
+//! Paper-thin `wasm-bindgen` shell over `canvas-engine` for `apps/canvas-web`.
+//! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
+//! with outer-boundary `catch_unwind` containment.
+
+use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_math::{Oklch, Rect, Vec2};
+use canvas_schema::{BoardId, Command, EraserMode, InputEvent, StylusSample};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use wasm_bindgen::prelude::*;
+
+/// Browser-owned handle to a headless Rust `CanvasEngine`.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct WasmCanvas {
+    engine: CanvasEngine,
+    last_viewport: Vec2,
+}
+
+#[wasm_bindgen]
+impl WasmCanvas {
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new(board_id: String) -> Self {
+        Self {
+            engine: CanvasEngine::new(BoardId(board_id)),
+            last_viewport: Vec2::new(1280.0, 800.0),
+        }
+    }
+
+    #[wasm_bindgen(js_name = setToolMode)]
+    pub fn set_tool_mode(&mut self, mode: &str) {
+        let next = match mode {
+            "ink" => ToolMode::Ink,
+            "eraser" => ToolMode::Eraser,
+            _ => ToolMode::Select,
+        };
+        self.engine.set_tool_mode(next);
+    }
+
+    #[wasm_bindgen(js_name = toolMode)]
+    #[must_use]
+    pub fn tool_mode(&self) -> String {
+        match self.engine.tool_mode {
+            ToolMode::Select => "select".to_owned(),
+            ToolMode::Ink => "ink".to_owned(),
+            ToolMode::Eraser => "eraser".to_owned(),
+        }
+    }
+
+    #[wasm_bindgen(js_name = toggleEraser)]
+    pub fn toggle_eraser(&mut self) -> String {
+        let _ = self.engine.toggle_eraser();
+        self.tool_mode()
+    }
+
+    #[wasm_bindgen(js_name = togglePreviousTool)]
+    pub fn toggle_previous_tool(&mut self) -> String {
+        let _ = self.engine.toggle_previous_tool();
+        self.tool_mode()
+    }
+
+    #[wasm_bindgen(js_name = selectPenPreset)]
+    pub fn select_pen_preset(&mut self, index: u8) {
+        self.engine.prefs.select_pen_preset(index);
+    }
+
+    #[wasm_bindgen(js_name = setPenPresetWidth)]
+    pub fn set_pen_preset_width(&mut self, index: u8, width: f32) {
+        self.engine.prefs.set_pen_preset_width(index, width);
+    }
+
+    #[wasm_bindgen(js_name = selectEraserPreset)]
+    pub fn select_eraser_preset(&mut self, index: u8) {
+        self.engine.prefs.select_eraser_preset(index);
+    }
+
+    #[wasm_bindgen(js_name = setEraserPresetRadius)]
+    pub fn set_eraser_preset_radius(&mut self, index: u8, radius: f32) {
+        self.engine.prefs.set_eraser_preset_radius(index, radius);
+    }
+
+    #[wasm_bindgen(js_name = setEraserMode)]
+    pub fn set_eraser_mode(&mut self, mode: &str) {
+        self.engine.prefs.eraser_mode = if mode == "whole_stroke" {
+            EraserMode::WholeStroke
+        } else {
+            EraserMode::VectorSplit
+        };
+    }
+
+    #[wasm_bindgen(js_name = selectColor)]
+    pub fn select_color(&mut self, index: usize) {
+        self.engine.prefs.select_color(index);
+    }
+
+    #[wasm_bindgen(js_name = addColorOklch)]
+    pub fn add_color_oklch(&mut self, l: f32, c: f32, h: f32) -> usize {
+        self.engine
+            .prefs
+            .add_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0))
+    }
+
+    /// Return current syncable `ToolPreferences` as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = toolPrefsJson)]
+    pub fn tool_prefs_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.prefs)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = activePenWidth)]
+    #[must_use]
+    pub fn active_pen_width(&self) -> f32 {
+        self.engine.prefs.active_pen_width()
+    }
+
+    #[wasm_bindgen(js_name = activeEraserRadius)]
+    #[must_use]
+    pub fn active_eraser_radius(&self) -> f32 {
+        self.engine.prefs.active_eraser_radius()
+    }
+
+    #[wasm_bindgen(js_name = pan)]
+    pub fn pan(&mut self, dx: f64, dy: f64) {
+        self.engine.handle_input(&InputEvent::Pan {
+            delta: Vec2::new(dx, dy),
+        });
+    }
+
+    #[wasm_bindgen(js_name = zoom)]
+    pub fn zoom(&mut self, anchor_x: f64, anchor_y: f64, factor: f64) {
+        self.engine.handle_input(&InputEvent::Zoom {
+            screen_anchor: Vec2::new(anchor_x, anchor_y),
+            factor,
+        });
+    }
+
+    #[wasm_bindgen(js_name = resetCamera)]
+    pub fn reset_camera(&mut self) {
+        self.engine.reset_camera();
+    }
+
+    #[wasm_bindgen(js_name = pointerDown)]
+    pub fn pointer_down(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
+        self.engine
+            .handle_input(&InputEvent::PointerDown(make_sample(x, y, ts_ms, pressure)));
+    }
+
+    /// Feed a flat batch of coalesced samples packed as `[x, y, ts_ms, pressure, ...]`.
+    #[wasm_bindgen(js_name = pointerMoveBatch)]
+    pub fn pointer_move_batch(&mut self, packed: &[f64]) {
+        let mut samples = Vec::with_capacity(packed.len() / 4);
+        for chunk in packed.chunks_exact(4) {
+            if let [x, y, ts_ms, pressure] = *chunk {
+                #[allow(clippy::cast_possible_truncation)]
+                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+            }
+        }
+        if !samples.is_empty() {
+            self.engine.handle_input(&InputEvent::PointerMove(samples));
+        }
+    }
+
+    #[wasm_bindgen(js_name = pointerUp)]
+    pub fn pointer_up(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
+        self.engine
+            .handle_input(&InputEvent::PointerUp(make_sample(x, y, ts_ms, pressure)));
+    }
+
+    #[wasm_bindgen(js_name = pointerCancel)]
+    pub fn pointer_cancel(&mut self) {
+        self.engine.handle_input(&InputEvent::PointerCancel);
+    }
+
+    /// Create a card near the center of the current viewport.
+    ///
+    /// # Errors
+    /// Returns a JS string error if command validation fails.
+    #[wasm_bindgen(js_name = createCardCentered)]
+    pub fn create_card_centered(
+        &mut self,
+        viewport_w: f64,
+        viewport_h: f64,
+        label: &str,
+    ) -> Result<String, JsValue> {
+        let count = self.engine.doc.nodes.len();
+        #[allow(clippy::cast_precision_loss)]
+        let stagger = ((count % 5) as f64) * 24.0;
+        let center = self
+            .engine
+            .camera
+            .screen_to_world(Vec2::new(viewport_w * 0.5, viewport_h * 0.5));
+        let bounds = Rect::new(
+            center.x - 120.0 + stagger,
+            center.y - 65.0 + stagger,
+            240.0,
+            130.0,
+        );
+        self.engine
+            .create_card(bounds, label)
+            .map(|id| id.0)
+            .map_err(|rej| JsValue::from_str(&format!("rejected: {rej:?}")))
+    }
+
+    #[wasm_bindgen(js_name = undo)]
+    pub fn undo(&mut self) -> bool {
+        self.engine.undo()
+    }
+
+    #[wasm_bindgen(js_name = redo)]
+    pub fn redo(&mut self) -> bool {
+        self.engine.redo()
+    }
+
+    #[wasm_bindgen(js_name = canUndo)]
+    #[must_use]
+    pub fn can_undo(&self) -> bool {
+        self.engine.undo.can_undo()
+    }
+
+    #[wasm_bindgen(js_name = canRedo)]
+    #[must_use]
+    pub fn can_redo(&self) -> bool {
+        self.engine.undo.can_redo()
+    }
+
+    #[wasm_bindgen(js_name = nodeCount)]
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.engine.doc.nodes.len()
+    }
+
+    /// Rebuild flat GPU instance buffers for the current viewport (zero heap allocs once warm).
+    #[wasm_bindgen(js_name = prepareFrame)]
+    pub fn prepare_frame(&mut self, viewport_w: f64, viewport_h: f64) {
+        self.last_viewport = Vec2::new(viewport_w, viewport_h);
+        let _ = self.engine.prepare_frame(self.last_viewport);
+    }
+
+    /// Byte offset into WASM linear memory for the 48-byte aligned rect instance `Float32Array`.
+    #[wasm_bindgen(js_name = rectDataPtr)]
+    #[must_use]
+    pub fn rect_data_ptr(&self) -> usize {
+        self.engine.scratch().rect_floats().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = rectFloatCount)]
+    #[must_use]
+    pub fn rect_float_count(&self) -> usize {
+        self.engine.scratch().rect_floats().len()
+    }
+
+    /// Byte offset into WASM linear memory for the 48-byte aligned ink capsule `Float32Array`.
+    #[wasm_bindgen(js_name = inkDataPtr)]
+    #[must_use]
+    pub fn ink_data_ptr(&self) -> usize {
+        self.engine.scratch().ink_floats().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = inkFloatCount)]
+    #[must_use]
+    pub fn ink_float_count(&self) -> usize {
+        self.engine.scratch().ink_floats().len()
+    }
+
+    /// Byte offset into WASM linear memory for z-ordered ink draw batches (`8 x f32` per batch).
+    #[wasm_bindgen(js_name = inkBatchDataPtr)]
+    #[must_use]
+    pub fn ink_batch_data_ptr(&self) -> usize {
+        self.engine.scratch().ink_batches().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = inkBatchFloatCount)]
+    #[must_use]
+    pub fn ink_batch_float_count(&self) -> usize {
+        self.engine.scratch().ink_batches().len()
+    }
+
+    #[wasm_bindgen(js_name = cameraOriginX)]
+    #[must_use]
+    pub fn camera_origin_x(&self) -> f64 {
+        self.engine.camera.origin.x
+    }
+
+    #[wasm_bindgen(js_name = cameraOriginY)]
+    #[must_use]
+    pub fn camera_origin_y(&self) -> f64 {
+        self.engine.camera.origin.y
+    }
+
+    #[wasm_bindgen(js_name = cameraZoom)]
+    #[must_use]
+    pub fn camera_zoom(&self) -> f64 {
+        self.engine.camera.zoom
+    }
+
+    /// Dispatch a JSON-encoded `Command`; returns `Ok(())` or a JSON error string.
+    ///
+    /// # Errors
+    /// Returns a JS string error if the command is invalid or rejected.
+    #[wasm_bindgen(js_name = dispatchJson)]
+    pub fn dispatch_json(&mut self, command_json: &str) -> Result<(), JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let cmd: Command = serde_json::from_str(command_json)
+                .map_err(|e| JsValue::from_str(&format!("invalid command JSON: {e}")))?;
+            self.engine
+                .dispatch(&cmd)
+                .map_err(|rej| JsValue::from_str(&format!("rejected: {rej:?}")))
+        }))
+        .unwrap_or_else(|_| Err(JsValue::from_str("internal engine panic contained")))
+    }
+
+    /// Export the Flight Recorder trace as JSON for instant deterministic regression replay.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = exportFlightTraceJson)]
+    pub fn export_flight_trace_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string_pretty(&self.engine.export_flight_trace())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Return the Semantic A11y/AI tree as JSON for the hidden ARIA container.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = semanticTreeJson)]
+    pub fn semantic_tree_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.semantic_tree())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Fuzzy-search all context-appropriate actions for the Command Palette as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = searchActionsJson)]
+    pub fn search_actions_json(&self, query: &str, is_apple: bool) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.search_actions(query, is_apple))
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Execute a registered action by key (`"handled" | "open_palette" | "export_trace" | "ignored"`).
+    #[wasm_bindgen(js_name = runAction)]
+    pub fn run_action(&mut self, action_id: &str, viewport_w: f64, viewport_h: f64) -> String {
+        let Some(id) = ActionId::from_key(action_id) else {
+            return "ignored".to_owned();
+        };
+        self.engine
+            .run_action(id, Vec2::new(viewport_w, viewport_h))
+            .as_str()
+            .to_owned()
+    }
+
+    /// Resolve and execute a normalized key-down event against the Rust keymap.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[allow(clippy::cast_possible_truncation)]
+    #[wasm_bindgen(js_name = handleKeyDown)]
+    pub fn handle_key_down(
+        &mut self,
+        key: &str,
+        code: &str,
+        mods: u8,
+        now_ms: f64,
+    ) -> Result<String, JsValue> {
+        let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
+        let out = self.engine.handle_key_down(
+            &KeyPress {
+                key,
+                code,
+                mods,
+                now_ms: ts,
+            },
+            self.last_viewport,
+        );
+        serde_json::to_string(&out).map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Handle key-up for spring-loaded holds (`Space` pan release, held `E` snap-back).
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[allow(clippy::cast_possible_truncation)]
+    #[wasm_bindgen(js_name = handleKeyUp)]
+    pub fn handle_key_up(&mut self, code: &str, now_ms: f64) -> Result<String, JsValue> {
+        let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
+        let out = self.engine.handle_key_up(code, ts);
+        serde_json::to_string(&out).map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Set or clear a user keybind override (`chord == ""` removes the override).
+    #[wasm_bindgen(js_name = setKeybindOverride)]
+    pub fn set_keybind_override(&mut self, action_id: &str, chord: &str) {
+        if chord.trim().is_empty() {
+            self.engine.prefs.keybind_overrides.remove(action_id);
+        } else {
+            self.engine
+                .prefs
+                .keybind_overrides
+                .insert(action_id.to_owned(), chord.trim().to_owned());
+        }
+    }
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
+    StylusSample {
+        screen: Vec2::new(x, y),
+        timestamp_ms: if ts_ms.is_finite() { ts_ms as i64 } else { 0 },
+        pressure,
+        tilt_x: 0.0,
+        tilt_y: 0.0,
+        is_predicted: false,
+    }
+}

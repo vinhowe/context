@@ -1,0 +1,585 @@
+use crate::{CanvasEngine, ToolMode, ToolState};
+use canvas_math::{Rect, Vec2};
+use canvas_schema::EraserMode;
+use serde::Serialize;
+
+/// Canonical, exhaustive enum of user-invocable canvas actions (single source of truth
+/// driving toolbars, context menus, keybinds, Command Palette, and iPad `UIKeyCommand` HUD).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActionId {
+    ToolSelect,
+    ToolInk,
+    ToolEraser,
+    ToggleEraserMode,
+    SetEraserModePixel,
+    SetEraserModeStroke,
+    SelectPenPreset(u8),
+    SelectEraserPreset(u8),
+    ToolSizeDecrease,
+    ToolSizeIncrease,
+    CreateCard,
+    Undo,
+    Redo,
+    ZoomReset,
+    ZoomIn,
+    ZoomOut,
+    OpenCommandPalette,
+    ExportFlightTrace,
+}
+
+/// Outcome of executing an action through the unified choke point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionEffect {
+    Ignored,
+    Handled,
+    OpenPalette,
+    ExportTrace,
+}
+
+impl ActionEffect {
+    #[must_use]
+    pub const fn to_u8(self) -> u8 {
+        match self {
+            Self::Ignored => 0,
+            Self::Handled => 1,
+            Self::OpenPalette => 2,
+            Self::ExportTrace => 3,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ignored => "ignored",
+            Self::Handled => "handled",
+            Self::OpenPalette => "open_palette",
+            Self::ExportTrace => "export_trace",
+        }
+    }
+}
+
+/// Availability of an action in the current `CanvasEngine` context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionAvailability {
+    Enabled,
+    Disabled(&'static str),
+    Hidden,
+}
+
+/// Serializable descriptor returned to Web & iPad Command Palette / `UIKeyCommand` projectors.
+#[derive(Debug, Clone, Serialize)]
+pub struct ActionDescriptor {
+    pub id: String,
+    pub copy_id: String,
+    pub fallback_title: String,
+    pub category: String,
+    pub shortcut: Option<String>,
+    pub enabled: bool,
+    pub disabled_reason_copy_id: Option<String>,
+    /// For modifier-chord actions: single-char key for iPadOS `UIKeyCommand`.
+    pub ui_key_input: Option<String>,
+    /// Bitmask for `UIKeyCommand`: `1 = Mod(⌘)`, `2 = Shift`, `4 = Alt`.
+    pub ui_key_mods: u8,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ActionMeta {
+    pub id: ActionId,
+    pub key: &'static str,
+    pub copy_id: &'static str,
+    pub fallback_title: &'static str,
+    pub category: &'static str,
+    pub keywords: &'static [&'static str],
+    pub default_chord: Option<&'static str>,
+    pub ui_key_input: Option<&'static str>,
+    pub ui_key_mods: u8,
+}
+
+pub const ALL_ACTIONS: &[ActionMeta] = &[
+    ActionMeta {
+        id: ActionId::ToolSelect,
+        key: "tool.select",
+        copy_id: "action.tool_select",
+        fallback_title: "Select / Pan Tool",
+        category: "Tools",
+        keywords: &["hand", "pan", "move", "select", "pointer", "cursor"],
+        default_chord: Some("V"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolInk,
+        key: "tool.ink",
+        copy_id: "action.tool_ink",
+        fallback_title: "Ink Pen Tool",
+        category: "Tools",
+        keywords: &["pen", "draw", "pencil", "marker", "sketch", "write"],
+        default_chord: Some("P"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolEraser,
+        key: "tool.eraser",
+        copy_id: "action.tool_eraser",
+        fallback_title: "Eraser Tool",
+        category: "Tools",
+        keywords: &["erase", "rub", "delete", "clear", "remove"],
+        default_chord: Some("E"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToggleEraserMode,
+        key: "eraser.toggle_mode",
+        copy_id: "action.toggle_eraser_mode",
+        fallback_title: "Toggle Pixel / Stroke Eraser",
+        category: "Eraser",
+        keywords: &[
+            "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
+        ],
+        default_chord: Some("Shift+E"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SetEraserModePixel,
+        key: "eraser.mode_pixel",
+        copy_id: "action.eraser_pixel",
+        fallback_title: "Eraser: Pixel Split Mode",
+        category: "Eraser",
+        keywords: &["vector", "split", "precision", "partial", "pixel"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SetEraserModeStroke,
+        key: "eraser.mode_stroke",
+        copy_id: "action.eraser_stroke",
+        fallback_title: "Eraser: Whole Stroke Mode",
+        category: "Eraser",
+        keywords: &["whole", "object", "continuous", "stroke", "full"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectPenPreset(0),
+        key: "pen.preset_1",
+        copy_id: "action.pen_preset_1",
+        fallback_title: "Pen Size Preset 1",
+        category: "Ink",
+        keywords: &["fine", "thin", "small", "width", "size", "1"],
+        default_chord: Some("1"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectPenPreset(1),
+        key: "pen.preset_2",
+        copy_id: "action.pen_preset_2",
+        fallback_title: "Pen Size Preset 2",
+        category: "Ink",
+        keywords: &["medium", "normal", "width", "size", "2"],
+        default_chord: Some("2"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectPenPreset(2),
+        key: "pen.preset_3",
+        copy_id: "action.pen_preset_3",
+        fallback_title: "Pen Size Preset 3",
+        category: "Ink",
+        keywords: &["thick", "bold", "large", "width", "size", "3"],
+        default_chord: Some("3"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectEraserPreset(0),
+        key: "eraser.preset_1",
+        copy_id: "action.eraser_preset_1",
+        fallback_title: "Eraser Radius Preset 1",
+        category: "Eraser",
+        keywords: &["small", "fine", "radius", "size", "1"],
+        default_chord: Some("1"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectEraserPreset(1),
+        key: "eraser.preset_2",
+        copy_id: "action.eraser_preset_2",
+        fallback_title: "Eraser Radius Preset 2",
+        category: "Eraser",
+        keywords: &["medium", "radius", "size", "2"],
+        default_chord: Some("2"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::SelectEraserPreset(2),
+        key: "eraser.preset_3",
+        copy_id: "action.eraser_preset_3",
+        fallback_title: "Eraser Radius Preset 3",
+        category: "Eraser",
+        keywords: &["large", "big", "radius", "size", "3"],
+        default_chord: Some("3"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolSizeDecrease,
+        key: "tool.size_decrease",
+        copy_id: "action.tool_size_decrease",
+        fallback_title: "Decrease Pen / Eraser Size",
+        category: "Tools",
+        keywords: &["smaller", "thinner", "shrink", "width", "radius", "bracket"],
+        default_chord: Some("["),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolSizeIncrease,
+        key: "tool.size_increase",
+        copy_id: "action.tool_size_increase",
+        fallback_title: "Increase Pen / Eraser Size",
+        category: "Tools",
+        keywords: &[
+            "larger", "thicker", "bigger", "grow", "width", "radius", "bracket",
+        ],
+        default_chord: Some("]"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::CreateCard,
+        key: "board.create_card",
+        copy_id: "action.create_card",
+        fallback_title: "New Card",
+        category: "Board",
+        keywords: &["sticky", "note", "card", "add", "create", "box"],
+        default_chord: Some("S"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::Undo,
+        key: "edit.undo",
+        copy_id: "action.undo",
+        fallback_title: "Undo",
+        category: "Edit",
+        keywords: &["revert", "back", "history"],
+        default_chord: Some("Mod+Z"),
+        ui_key_input: Some("z"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::Redo,
+        key: "edit.redo",
+        copy_id: "action.redo",
+        fallback_title: "Redo",
+        category: "Edit",
+        keywords: &["forward", "history", "repeat"],
+        default_chord: Some("Mod+Shift+Z"),
+        ui_key_input: Some("z"),
+        ui_key_mods: 3,
+    },
+    ActionMeta {
+        id: ActionId::ZoomReset,
+        key: "view.zoom_reset",
+        copy_id: "action.zoom_reset",
+        fallback_title: "Zoom to 100%",
+        category: "View",
+        keywords: &["reset", "actual", "100%", "camera", "origin"],
+        default_chord: Some("Mod+0"),
+        ui_key_input: Some("0"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ZoomIn,
+        key: "view.zoom_in",
+        copy_id: "action.zoom_in",
+        fallback_title: "Zoom In",
+        category: "View",
+        keywords: &["magnify", "closer", "plus", "bigger"],
+        default_chord: Some("Mod+="),
+        ui_key_input: Some("="),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ZoomOut,
+        key: "view.zoom_out",
+        copy_id: "action.zoom_out",
+        fallback_title: "Zoom Out",
+        category: "View",
+        keywords: &["farther", "minus", "smaller"],
+        default_chord: Some("Mod+-"),
+        ui_key_input: Some("-"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::OpenCommandPalette,
+        key: "ui.command_palette",
+        copy_id: "action.command_palette",
+        fallback_title: "Command Palette",
+        category: "View",
+        keywords: &["search", "quick", "actions", "commands", "find", "menu"],
+        default_chord: Some("Mod+K"),
+        ui_key_input: Some("k"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ExportFlightTrace,
+        key: "dev.export_trace",
+        copy_id: "action.export_trace",
+        fallback_title: "Export Flight Trace",
+        category: "Board",
+        keywords: &["debug", "bug", "repro", "trace", "flight", "recorder"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+];
+
+impl ActionId {
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        ALL_ACTIONS.iter().find(|m| m.key == key).map(|m| m.id)
+    }
+
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        ALL_ACTIONS
+            .iter()
+            .find(|m| m.id == self)
+            .map_or("", |m| m.key)
+    }
+}
+
+/// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
+#[must_use]
+pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailability {
+    let editing = matches!(
+        engine.tool,
+        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+    );
+    match id {
+        ActionId::Undo if !engine.undo.can_undo() => {
+            ActionAvailability::Disabled("action.reason_nothing_to_undo")
+        }
+        ActionId::Redo if !engine.undo.can_redo() => {
+            ActionAvailability::Disabled("action.reason_nothing_to_redo")
+        }
+        ActionId::ToolSizeDecrease | ActionId::ToolSizeIncrease
+            if !matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) =>
+        {
+            ActionAvailability::Disabled("action.reason_requires_draw_tool")
+        }
+        ActionId::SelectPenPreset(_) if engine.tool_mode != ToolMode::Ink => {
+            ActionAvailability::Hidden
+        }
+        ActionId::SelectEraserPreset(_) if engine.tool_mode != ToolMode::Eraser => {
+            ActionAvailability::Hidden
+        }
+        ActionId::OpenCommandPalette if editing => ActionAvailability::Enabled,
+        _ => ActionAvailability::Enabled,
+    }
+}
+
+/// Execute an action through the unified engine choke point and record MRU recency.
+pub fn run_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
+    if !matches!(action_availability(engine, id), ActionAvailability::Enabled) {
+        return ActionEffect::Ignored;
+    }
+    let effect = apply_action(engine, id, viewport);
+    if effect != ActionEffect::Ignored && id != ActionId::OpenCommandPalette {
+        engine.record_action_mru(id);
+    }
+    effect
+}
+
+fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
+    match id {
+        ActionId::ToolSelect => engine.set_tool_mode(ToolMode::Select),
+        ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
+        ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
+        ActionId::ToggleEraserMode => {
+            engine.prefs.eraser_mode = match engine.prefs.eraser_mode {
+                EraserMode::VectorSplit => EraserMode::WholeStroke,
+                EraserMode::WholeStroke => EraserMode::VectorSplit,
+            };
+        }
+        ActionId::SetEraserModePixel => engine.prefs.eraser_mode = EraserMode::VectorSplit,
+        ActionId::SetEraserModeStroke => engine.prefs.eraser_mode = EraserMode::WholeStroke,
+        ActionId::SelectPenPreset(idx) => {
+            engine.set_tool_mode(ToolMode::Ink);
+            engine.prefs.select_pen_preset(idx);
+        }
+        ActionId::SelectEraserPreset(idx) => {
+            engine.set_tool_mode(ToolMode::Eraser);
+            engine.prefs.select_eraser_preset(idx);
+        }
+        ActionId::ToolSizeDecrease => adjust_active_tool_size(engine, -1.0),
+        ActionId::ToolSizeIncrease => adjust_active_tool_size(engine, 1.0),
+        ActionId::CreateCard => create_centered_card(engine, viewport),
+        ActionId::Undo => {
+            let _ = engine.undo();
+        }
+        ActionId::Redo => {
+            let _ = engine.redo();
+        }
+        ActionId::ZoomReset => engine.reset_camera(),
+        ActionId::ZoomIn => zoom_center(engine, viewport, 1.28),
+        ActionId::ZoomOut => zoom_center(engine, viewport, 1.0 / 1.28),
+        ActionId::OpenCommandPalette => return ActionEffect::OpenPalette,
+        ActionId::ExportFlightTrace => return ActionEffect::ExportTrace,
+    }
+    ActionEffect::Handled
+}
+
+fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
+    match engine.tool_mode {
+        ToolMode::Ink => {
+            let slot = engine.prefs.active_pen_preset;
+            let next = engine.prefs.active_pen_width() + dir * 1.5;
+            engine.prefs.set_pen_preset_width(slot, next);
+        }
+        ToolMode::Eraser => {
+            let slot = engine.prefs.active_eraser_preset;
+            let next = engine.prefs.active_eraser_radius() + dir * 4.0;
+            engine.prefs.set_eraser_preset_radius(slot, next);
+        }
+        ToolMode::Select => {}
+    }
+}
+
+fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
+    let count = engine.doc.nodes.len();
+    #[allow(clippy::cast_precision_loss)]
+    let stagger = ((count % 5) as f64) * 24.0;
+    let center = engine
+        .camera
+        .screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
+    let bounds = Rect::new(
+        center.x - 120.0 + stagger,
+        center.y - 65.0 + stagger,
+        240.0,
+        130.0,
+    );
+    let _ = engine.create_card(bounds, &format!("Card {}", count + 1));
+}
+
+fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {
+    let anchor = Vec2::new(viewport.x * 0.5, viewport.y * 0.5);
+    engine.camera = engine.camera.zoom_around(anchor, factor);
+}
+
+/// Fuzzy-search & rank all non-hidden actions by query match, availability, and MRU recency.
+#[must_use]
+pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec<ActionDescriptor> {
+    let q = query.trim().trim_start_matches('>').trim().to_lowercase();
+    let mut scored: Vec<(i32, usize, ActionDescriptor)> = Vec::with_capacity(ALL_ACTIONS.len());
+
+    for (order, meta) in ALL_ACTIONS.iter().enumerate() {
+        let avail = action_availability(engine, meta.id);
+        let (enabled, disabled_reason) = match avail {
+            ActionAvailability::Hidden => continue,
+            ActionAvailability::Enabled => (true, None),
+            ActionAvailability::Disabled(reason) => (false, Some(reason.to_owned())),
+        };
+        let Some(match_score) = score_action(meta, &q) else {
+            continue;
+        };
+        let mru_boost = engine.mru_rank_boost(meta.id);
+        let avail_boost = if enabled { 1_000 } else { 0 };
+        let chord = engine
+            .prefs
+            .keybind_overrides
+            .get(meta.key)
+            .map(String::as_str)
+            .or(meta.default_chord);
+        let shortcut = chord.map(|c| format_chord(c, is_apple));
+
+        scored.push((
+            avail_boost + match_score + mru_boost,
+            order,
+            ActionDescriptor {
+                id: meta.key.to_owned(),
+                copy_id: meta.copy_id.to_owned(),
+                fallback_title: meta.fallback_title.to_owned(),
+                category: meta.category.to_owned(),
+                shortcut,
+                enabled,
+                disabled_reason_copy_id: disabled_reason,
+                ui_key_input: meta.ui_key_input.map(str::to_owned),
+                ui_key_mods: meta.ui_key_mods,
+            },
+        ));
+    }
+
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    scored.into_iter().map(|(_, _, d)| d).collect()
+}
+
+fn score_action(meta: &ActionMeta, query: &str) -> Option<i32> {
+    if query.is_empty() {
+        return Some(100);
+    }
+    let title = meta.fallback_title.to_lowercase();
+    if let Some(s) = fuzzy_score(&title, query) {
+        return Some(s + 200);
+    }
+    for kw in meta.keywords {
+        if let Some(s) = fuzzy_score(kw, query) {
+            return Some(s + 80);
+        }
+    }
+    let cat = meta.category.to_lowercase();
+    fuzzy_score(&cat, query)
+}
+
+fn fuzzy_score(haystack: &str, needle: &str) -> Option<i32> {
+    if haystack == needle {
+        return Some(400);
+    }
+    if haystack.starts_with(needle) {
+        return Some(300);
+    }
+    if haystack.contains(needle) {
+        return Some(200);
+    }
+    let mut score = 60_i32;
+    let mut h_chars = haystack.chars();
+    let mut consecutive = 0_i32;
+    for nc in needle.chars() {
+        let mut found = false;
+        for hc in h_chars.by_ref() {
+            if hc == nc {
+                found = true;
+                consecutive += 1;
+                score += 10 + consecutive * 4;
+                break;
+            }
+            consecutive = 0;
+        }
+        if !found {
+            return None;
+        }
+    }
+    Some(score)
+}
+
+/// Format canonical chord strings (`Mod+Shift+Z`) for macOS/iPadOS (`⌘⇧Z`) or Linux/Win (`Ctrl+Shift+Z`).
+#[must_use]
+pub fn format_chord(chord: &str, is_apple: bool) -> String {
+    if !is_apple {
+        return chord.replace("Mod+", "Ctrl+");
+    }
+    chord
+        .replace("Mod+", "⌘")
+        .replace("Shift+", "⇧")
+        .replace("Alt+", "⌥")
+}

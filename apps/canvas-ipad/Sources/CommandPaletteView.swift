@@ -1,0 +1,169 @@
+import SwiftUI
+
+/// Concentric native Command Palette (`Cmd+K` / `Cmd+/` or touch/Scribble search icon).
+/// Displays keyboard shortcut badges only when a physical keyboard is attached.
+struct CommandPaletteView: View {
+  let bridge: CanvasEngineBridge
+  let viewportSize: CGSize
+
+  @State private var query = ""
+  @State private var selectedIndex = 0
+  @FocusState private var searchFocused: Bool
+
+  private var results: [CanvasActionDescriptor] {
+    bridge.searchActions(query: query)
+  }
+
+  var body: some View {
+    ZStack(alignment: .top) {
+      Color.black.opacity(0.22)
+        .ignoresSafeArea()
+        .onTapGesture {
+          bridge.isPaletteOpen = false
+        }
+
+      VStack(spacing: 0) {
+        HStack(spacing: 10) {
+          Image(systemName: "magnifyingglass")
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(.secondary)
+
+          TextField("Search commands...", text: $query)
+            .textFieldStyle(.plain)
+            .font(.system(size: 15))
+            .focused($searchFocused)
+            .onSubmit {
+              runSelected()
+            }
+
+          if !query.isEmpty {
+            Button {
+              query = ""
+            } label: {
+              Image(systemName: "xmark.circle.fill")
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+          }
+
+          Button {
+            bridge.isPaletteOpen = false
+          } label: {
+            Text(bridge.hasHardwareKeyboard ? "Esc" : "Done")
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(.secondary)
+              .padding(.horizontal, 8)
+              .frame(height: 28)
+              .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+          }
+          .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 46)
+
+        Divider()
+
+        ScrollView {
+          LazyVStack(spacing: 2) {
+            if results.isEmpty {
+              Text("No matching commands")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 24)
+            } else {
+              ForEach(Array(results.enumerated()), id: \.element.id) { idx, item in
+                paletteRow(item: item, highlighted: idx == selectedIndex)
+              }
+            }
+          }
+          .padding(6)
+        }
+        .frame(maxHeight: 320)
+      }
+      .frame(maxWidth: 460)
+      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+      )
+      .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+      .padding(.top, 84)
+      .padding(.horizontal, 20)
+    }
+    .onAppear {
+      query = ""
+      selectedIndex = 0
+      searchFocused = true
+    }
+    .onChange(of: query) { _, _ in
+      selectedIndex = 0
+    }
+    .onKeyPress(.downArrow) {
+      if !results.isEmpty {
+        selectedIndex = (selectedIndex + 1) % results.count
+      }
+      return .handled
+    }
+    .onKeyPress(.upArrow) {
+      if !results.isEmpty {
+        selectedIndex = (selectedIndex - 1 + results.count) % results.count
+      }
+      return .handled
+    }
+    .onKeyPress(.escape) {
+      bridge.isPaletteOpen = false
+      return .handled
+    }
+  }
+
+  private func paletteRow(item: CanvasActionDescriptor, highlighted: Bool) -> some View {
+    Button {
+      execute(item)
+    } label: {
+      HStack(spacing: 10) {
+        CopyText(id: item.copy_id, fallback: item.fallback_title, status: .draft, reviewMode: false)
+          .font(.system(size: 14, weight: .medium))
+          .lineLimit(1)
+
+        Spacer()
+
+        Text(item.category)
+          .font(.system(size: 12))
+          .foregroundStyle(.secondary)
+
+        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut {
+          Text(shortcut)
+            .font(.system(size: 12, weight: .medium).monospaced())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+              Color.primary.opacity(0.08),
+              in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+            )
+        }
+      }
+      .padding(.horizontal, 10)
+      .frame(minHeight: 38)
+      .background(
+        highlighted ? Color.primary.opacity(0.1) : Color.clear,
+        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .opacity(item.enabled ? 1.0 : 0.42)
+    }
+    .buttonStyle(.plain)
+    .disabled(!item.enabled)
+  }
+
+  private func runSelected() {
+    guard selectedIndex >= 0, selectedIndex < results.count else { return }
+    execute(results[selectedIndex])
+  }
+
+  private func execute(_ item: CanvasActionDescriptor) {
+    guard item.enabled else { return }
+    bridge.runAction(id: item.id, viewportW: viewportSize.width, viewportH: viewportSize.height)
+    bridge.isPaletteOpen = false
+  }
+}

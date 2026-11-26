@@ -1,0 +1,247 @@
+<script lang="ts">
+  import CopyProvenanceSection from "./CopyProvenanceSection.svelte";
+  import type { CopyReviewAdapter } from "./copy-store.svelte";
+  import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
+  import type { InspectedTarget } from "./inspect";
+
+  const INTENTS: { id: FeedbackIntent; label: string }[] = [
+    { id: "remove", label: "Remove" },
+    { id: "change", label: "Change" },
+    { id: "move", label: "Move" },
+    { id: "style", label: "Style" },
+    { id: "note", label: "Note" },
+  ];
+
+  interface Props {
+    target: InspectedTarget;
+    copy?: CopyReviewAdapter | undefined;
+  }
+
+  const { target, copy }: Props = $props();
+
+  const copyEntry = $derived(copy && target.copyId ? copy.entry(target.copyId) : undefined);
+
+  let intent = $state<FeedbackIntent>("change");
+  let note = $state("");
+  let saving = $state(false);
+
+  $effect(() => {
+    const _key = target.selector;
+    intent = "change";
+    note = "";
+  });
+
+  const popoverPos = $derived.by(() => {
+    const width = 360;
+    const approxHeight = copyEntry ? 390 : 230;
+    const margin = 12;
+    const maxX = Math.max(margin, window.innerWidth - width - margin);
+    const maxY = Math.max(margin, window.innerHeight - approxHeight - margin);
+    const preferBelow = target.rect.y + target.rect.height + 10;
+    const y = preferBelow <= maxY ? preferBelow : Math.max(margin, target.rect.y - approxHeight - 10);
+    const x = Math.min(maxX, Math.max(margin, target.rect.x));
+    return { x, y };
+  });
+
+  async function submitFeedback(): Promise<void> {
+    saving = true;
+    try {
+      await devFeedback.addPin(target, intent, note);
+      devFeedback.selectTarget(null);
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<div
+  data-dev-overlay="true"
+  role="dialog"
+  aria-label="Dev element review and feedback"
+  class="dr-popover"
+  style="left: {popoverPos.x}px; top: {popoverPos.y}px;"
+>
+  <div class="dr-head">
+    <div class="dr-meta">
+      <div class="dr-loc">{target.svelteLoc ?? target.selector}</div>
+      {#if target.copyId}
+        <div class="dr-copy-tag">copy:{target.copyId} ({copyEntry?.status ?? "draft"})</div>
+      {/if}
+    </div>
+    <button
+      type="button"
+      aria-label="Close inspector"
+      class="dr-icon-btn"
+      onclick={() => devFeedback.selectTarget(null)}
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+
+  {#if copy && copyEntry && target.copyId}
+    <CopyProvenanceSection copyId={target.copyId} {copyEntry} {copy} onSaved={() => devFeedback.selectTarget(null)} />
+  {/if}
+
+  <div class="dr-divider"></div>
+  <div class="dr-section">
+    <div class="dr-label">Agent Feedback</div>
+    <div class="dr-intents">
+      {#each INTENTS as item (item.id)}
+        <button
+          type="button"
+          class="dr-chip {intent === item.id ? 'dr-chip-active' : ''}"
+          onclick={() => {
+            intent = item.id;
+          }}
+        >
+          {item.label}
+        </button>
+      {/each}
+    </div>
+    <textarea rows="2" placeholder="e.g. Remove this control, or move it to..." class="dr-textarea" bind:value={note}
+    ></textarea>
+    <div class="dr-actions">
+      <button type="button" disabled={saving} class="dr-btn dr-btn-primary" onclick={() => void submitFeedback()}>
+        Pin feedback
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .dr-popover {
+    position: fixed;
+    z-index: 9995;
+    width: 360px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid #3f3f46;
+    background: rgba(10, 10, 10, 0.96);
+    color: #f4f4f5;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-sizing: border-box;
+  }
+  .dr-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dr-meta {
+    min-width: 0;
+  }
+  .dr-loc {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #e4e4e7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dr-copy-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: #fbbf24;
+    margin-top: 2px;
+  }
+  .dr-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: #a1a1aa;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .dr-icon-btn:hover {
+    background: #27272a;
+    color: #fff;
+  }
+  .dr-divider {
+    height: 1px;
+    background: #27272a;
+  }
+  .dr-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dr-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #d4d4d8;
+  }
+  .dr-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid #3f3f46;
+    background: #18181b;
+    color: #f4f4f5;
+    font-size: 12px;
+    padding: 8px 10px;
+    resize: vertical;
+    font-family: inherit;
+    outline: none;
+  }
+  .dr-intents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dr-chip {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid #3f3f46;
+    background: transparent;
+    color: #d4d4d8;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .dr-chip:hover {
+    background: #27272a;
+  }
+  .dr-chip-active {
+    background: #f4f4f5;
+    color: #09090b;
+    border-color: #f4f4f5;
+    font-weight: 600;
+  }
+  .dr-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .dr-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .dr-btn-primary {
+    background: #f4f4f5;
+    color: #09090b;
+  }
+  .dr-btn-primary:hover {
+    background: #e4e4e7;
+  }
+</style>

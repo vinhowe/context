@@ -1,0 +1,123 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { dirname, resolve } from "node:path";
+import type { Plugin } from "vite";
+import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
+
+interface DevReviewPluginOptions {
+  /** Path where agent feedback pins are persisted (default: `.local/ui-feedback.json`). */
+  feedbackPath?: string;
+  /** Optional `copy/catalog.toml` path to enable live Copy Provenance editing. */
+  catalogPath?: string;
+  /** Virtual module ID for the parsed copy catalog (default: `virtual:copy-catalog`). */
+  virtualCatalogId?: string;
+}
+
+interface ReviewPayload {
+  id: string;
+  status: "draft" | "approved";
+  template?: string;
+  variants?: Record<string, string>;
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(chunk instanceof Uint8Array ? Buffer.from(chunk) : Buffer.from(String(chunk)));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
+  res.statusCode = statusCode;
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify(body));
+}
+
+async function handleReviewRequest(catalogPath: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (req.method !== "POST") {
+    sendJson(res, 405, { ok: false, error: "method not allowed" });
+    return;
+  }
+  try {
+    const payload = JSON.parse(await readBody(req)) as ReviewPayload;
+    const catalog = parseCatalogToml(await readFile(catalogPath, "utf8"));
+    const entry = catalog[payload.id];
+    if (!entry) {
+      sendJson(res, 404, { ok: false, error: "unknown copy id" });
+      return;
+    }
+    entry.status = payload.status;
+    if (payload.template !== undefined) entry.template = payload.template;
+    if (payload.variants !== undefined) entry.variants = payload.variants;
+    await writeFile(catalogPath, serializeCatalogToml(catalog), "utf8");
+    sendJson(res, 200, { ok: true, entry });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    sendJson(res, 400, { ok: false, error: msg });
+  }
+}
+
+async function readFeedbackFile(feedbackPath: string): Promise<unknown[]> {
+  try {
+    const raw = await readFile(feedbackPath, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? Array.from<unknown>(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function handleFeedbackRequest(feedbackPath: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    if (req.method === "GET") {
+      sendJson(res, 200, { ok: true, pins: await readFeedbackFile(feedbackPath) });
+      return;
+    }
+    if (req.method === "PUT") {
+      const body = JSON.parse(await readBody(req)) as { pins?: unknown[] };
+      const pins = Array.isArray(body.pins) ? body.pins : [];
+      await mkdir(dirname(feedbackPath), { recursive: true });
+      await writeFile(feedbackPath, `${JSON.stringify(pins, null, 2)}\n`, "utf8");
+      sendJson(res, 200, { ok: true, pins });
+      return;
+    }
+    sendJson(res, 405, { ok: false, error: "method not allowed" });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    sendJson(res, 400, { ok: false, error: msg });
+  }
+}
+
+/** Vite dev plugin powering `@context/dev-review` feedback pin storage and optional TOML copy review. */
+export function devReviewPlugin(options: DevReviewPluginOptions = {}): Plugin {
+  const feedbackPath = resolve(options.feedbackPath ?? ".local/ui-feedback.json");
+  const catalogPath = options.catalogPath ? resolve(options.catalogPath) : null;
+  const virtualId = options.virtualCatalogId ?? "virtual:copy-catalog";
+  const resolvedVirtualId = `\0${virtualId}`;
+
+  return {
+    name: "context-dev-review",
+    resolveId(id) {
+      if (catalogPath && id === virtualId) return resolvedVirtualId;
+      return undefined;
+    },
+    async load(id) {
+      if (!catalogPath || id !== resolvedVirtualId) return undefined;
+      this.addWatchFile(catalogPath);
+      const raw = await readFile(catalogPath, "utf8");
+      const catalog = parseCatalogToml(raw);
+      return `export const initialCatalog = ${JSON.stringify(catalog)};`;
+    },
+    configureServer(server) {
+      server.middlewares.use("/__dev/feedback", (req, res) => {
+        void handleFeedbackRequest(feedbackPath, req, res);
+      });
+      if (catalogPath) {
+        server.middlewares.use("/__copy/review", (req, res) => {
+          void handleReviewRequest(catalogPath, req, res);
+        });
+      }
+    },
+  };
+}

@@ -1,0 +1,90 @@
+#ifndef CANVAS_FFI_H
+#define CANVAS_FFI_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct CanvasHandle CanvasHandle;
+
+typedef struct CanvasFrameView {
+  double origin_x;
+  double origin_y;
+  double zoom;
+  const float *rect_ptr;
+  size_t rect_float_len;
+  const float *ink_ptr;
+  size_t ink_float_len;
+  const float *ink_batch_ptr;
+  size_t ink_batch_float_len;
+  size_t node_count;
+  uint8_t tool_mode;
+  uint8_t eraser_mode;
+  float active_pen_width;
+  float active_eraser_radius;
+  float active_color_r;
+  float active_color_g;
+  float active_color_b;
+  float active_color_a;
+  bool can_undo;
+  bool can_redo;
+} CanvasFrameView;
+
+CanvasHandle *canvas_create(const char *board_id);
+void canvas_destroy(CanvasHandle *handle);
+
+void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
+uint8_t canvas_toggle_eraser(CanvasHandle *handle);
+uint8_t canvas_toggle_previous_tool(CanvasHandle *handle);
+
+void canvas_select_pen_preset(CanvasHandle *handle, uint8_t index);
+void canvas_set_pen_preset_width(CanvasHandle *handle, uint8_t index, float width);
+void canvas_select_eraser_preset(CanvasHandle *handle, uint8_t index);
+void canvas_set_eraser_preset_radius(CanvasHandle *handle, uint8_t index, float radius);
+void canvas_set_eraser_mode(CanvasHandle *handle, uint8_t mode);
+void canvas_select_color(CanvasHandle *handle, size_t index);
+size_t canvas_add_color_oklch(CanvasHandle *handle, float l, float c, float h);
+
+void canvas_pan(CanvasHandle *handle, double dx, double dy);
+void canvas_zoom(CanvasHandle *handle, double anchor_x, double anchor_y, double factor);
+void canvas_reset_camera(CanvasHandle *handle);
+
+void canvas_pointer_down(CanvasHandle *handle, double x, double y, double ts_ms, float pressure);
+void canvas_pointer_move_batch(CanvasHandle *handle, const double *packed_xy_ts_p, size_t len);
+void canvas_pointer_up(CanvasHandle *handle, double x, double y, double ts_ms, float pressure);
+void canvas_pointer_cancel(CanvasHandle *handle);
+
+bool canvas_create_card_centered(CanvasHandle *handle, double viewport_w, double viewport_h);
+bool canvas_undo(CanvasHandle *handle);
+bool canvas_redo(CanvasHandle *handle);
+
+char *canvas_search_actions_json(CanvasHandle *handle, const char *query, bool is_apple);
+uint8_t canvas_run_action(
+    CanvasHandle *handle,
+    const char *action_id,
+    double viewport_w,
+    double viewport_h
+);
+uint8_t canvas_handle_key_down(
+    CanvasHandle *handle,
+    const char *key,
+    const char *code,
+    uint8_t mods,
+    double now_ms,
+    double viewport_w,
+    double viewport_h
+);
+uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
+void canvas_free_string(char *ptr);
+
+CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

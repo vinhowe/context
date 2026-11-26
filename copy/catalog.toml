@@ -1,0 +1,188 @@
+# Canonical UI Copy Provenance Catalog
+# - status = "draft"    -> rendered in metric-matched Comic Relief (AI-authored, awaiting review)
+# - status = "approved" -> rendered in DM Sans (explicitly approved by the user)
+#
+# Guardrail: AI agents must NEVER set status = "approved" (enforced by .agents/hooks/guard-configs.sh).
+
+[entries."app.title"]
+status = "draft"
+template = "Canvas"
+
+[entries."toolbar.zoom_label"]
+status = "draft"
+template = "{percent}%"
+
+[entries."toolbar.add_card"]
+status = "draft"
+template = "New Card"
+
+[entries."toolbar.tool_select"]
+status = "draft"
+template = "Pan"
+
+[entries."toolbar.tool_ink"]
+status = "draft"
+template = "Ink"
+
+[entries."toolbar.tool_eraser"]
+status = "draft"
+template = "Erase"
+
+[entries."toolbar.undo"]
+status = "draft"
+template = "Undo"
+
+[entries."toolbar.redo"]
+status = "draft"
+template = "Redo"
+
+[entries."toolbar.export_trace"]
+status = "draft"
+template = "Trace"
+
+[entries."status.sync"]
+status = "draft"
+[entries."status.sync.variants"]
+idle = "Rust WASM"
+syncing = "Syncing {pending} changes..."
+offline = "Offline — queued locally"
+error = "Sync paused"
+
+[entries."status.renderer"]
+status = "draft"
+[entries."status.renderer.variants"]
+webgpu = "WebGPU"
+fallback = "Canvas 2D"
+booting = "Starting renderer..."
+
+[entries."empty.board_hint"]
+status = "draft"
+template = "Pinch or Cmd+scroll to zoom, scroll or Space+drag to pan, P to ink, E to erase, V to pan."
+
+[entries."eraser.mode_pixel"]
+status = "draft"
+template = "Pixel"
+
+[entries."eraser.mode_stroke"]
+status = "draft"
+template = "Stroke"
+
+[entries."tool.pen_size"]
+status = "draft"
+template = "Pen size"
+
+[entries."tool.eraser_radius"]
+status = "draft"
+template = "Eraser size"
+
+[entries."tool.add_color"]
+status = "draft"
+template = "Add color"
+
+[entries."palette.placeholder"]
+status = "draft"
+template = "Search commands..."
+
+[entries."palette.empty"]
+status = "draft"
+template = "No matching commands"
+
+[entries."action.tool_select"]
+status = "draft"
+template = "Select / Pan Tool"
+
+[entries."action.tool_ink"]
+status = "draft"
+template = "Ink Pen Tool"
+
+[entries."action.tool_eraser"]
+status = "draft"
+template = "Eraser Tool"
+
+[entries."action.toggle_eraser_mode"]
+status = "draft"
+template = "Toggle Pixel / Stroke Eraser"
+
+[entries."action.eraser_pixel"]
+status = "draft"
+template = "Eraser: Pixel Split Mode"
+
+[entries."action.eraser_stroke"]
+status = "draft"
+template = "Eraser: Whole Stroke Mode"
+
+[entries."action.pen_preset_1"]
+status = "draft"
+template = "Pen Size Preset 1"
+
+[entries."action.pen_preset_2"]
+status = "draft"
+template = "Pen Size Preset 2"
+
+[entries."action.pen_preset_3"]
+status = "draft"
+template = "Pen Size Preset 3"
+
+[entries."action.eraser_preset_1"]
+status = "draft"
+template = "Eraser Radius Preset 1"
+
+[entries."action.eraser_preset_2"]
+status = "draft"
+template = "Eraser Radius Preset 2"
+
+[entries."action.eraser_preset_3"]
+status = "draft"
+template = "Eraser Radius Preset 3"
+
+[entries."action.tool_size_decrease"]
+status = "draft"
+template = "Decrease Pen / Eraser Size"
+
+[entries."action.tool_size_increase"]
+status = "draft"
+template = "Increase Pen / Eraser Size"
+
+[entries."action.create_card"]
+status = "draft"
+template = "New Card"
+
+[entries."action.undo"]
+status = "draft"
+template = "Undo"
+
+[entries."action.redo"]
+status = "draft"
+template = "Redo"
+
+[entries."action.zoom_reset"]
+status = "draft"
+template = "Zoom to 100%"
+
+[entries."action.zoom_in"]
+status = "draft"
+template = "Zoom In"
+
+[entries."action.zoom_out"]
+status = "draft"
+template = "Zoom Out"
+
+[entries."action.command_palette"]
+status = "draft"
+template = "Command Palette"
+
+[entries."action.export_trace"]
+status = "draft"
+template = "Export Flight Trace"
+
+[entries."action.reason_nothing_to_undo"]
+status = "draft"
+template = "Nothing to undo"
+
+[entries."action.reason_nothing_to_redo"]
+status = "draft"
+template = "Nothing to redo"
+
+[entries."action.reason_requires_draw_tool"]
+status = "draft"
+template = "Switch to Ink or Eraser"

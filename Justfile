@@ -1,0 +1,68 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+default:
+    @just --list
+
+# Fast inner-loop verification (TS + Rust)
+check-fast:
+    pnpm check
+    just check-rust
+
+# Rust workspace verification (fmt + panic-free clippy + tests)
+check-rust:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace
+
+# Full PR quality gate (TS/Svelte check + Rust + WASM + Canvas web build)
+check-pr: check-fast
+    just build-wasm
+    pnpm --filter @context/canvas-web build
+
+# Auto-format workspace (TS/Svelte/JSON + Rust)
+fmt:
+    pnpm format
+    cargo fmt --all
+
+# Individual checks
+lint:
+    pnpm lint
+
+typecheck:
+    pnpm typecheck
+
+test:
+    pnpm test
+
+# Dev loops
+dev-server:
+    pnpm server
+
+dev-overlay:
+    pnpm overlay
+
+dev-canvas-web:
+    pnpm --filter @context/canvas-web dev
+
+dev-canvas-server:
+    cargo run -p canvas-server
+
+build-wasm:
+    RUSTFLAGS="" cargo build --target wasm32-unknown-unknown -p canvas-wasm
+    wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/debug/canvas_wasm.wasm
+
+build-ipad-sim:
+    bash scripts/build-ipad.sh sim
+
+deploy-ipad:
+    bash scripts/build-ipad.sh device
+
+# Deploy helpers
+redeploy-overlay:
+    bash scripts/redeploy.sh
+
+redeploy-sidebar:
+    bash scripts/redeploy-sidebar.sh
+
+redeploy-threshold:
+    bash scripts/redeploy-threshold.sh

@@ -1,0 +1,16 @@
+[package]
+name = "canvas-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+canvas-layout = { workspace = true }
+canvas-math = { workspace = true }
+canvas-schema = { workspace = true }
+canvas-sync = { workspace = true }
+serde = { workspace = true }
+
+[lints]
+workspace = true

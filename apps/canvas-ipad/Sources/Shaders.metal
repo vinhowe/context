@@ -1,0 +1,367 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct CameraUniforms {
+  float2 origin;
+  float2 viewport;
+  float zoom;
+  float dpr;
+  float is_dark;
+  float _pad;
+};
+
+struct RectInstance {
+  float2 origin_rel;
+  float2 size;
+  float4 color;
+  float4 params; // x = corner_radius, y = rotation_rad, z = stroke_width
+};
+
+struct InkSegment {
+  float2 p0;
+  float2 p1;
+  float4 color;
+  float4 radii; // x = r0, y = r1
+};
+
+static inline float linear_channel_to_srgb(float v) {
+  float c = clamp(v, 0.0f, 1.0f);
+  return (c <= 0.0031308f) ? (c * 12.92f) : (1.055f * pow(c, 1.0f / 2.4f) - 0.055f);
+}
+
+static inline float3 linear_to_srgb(float3 rgb) {
+  return float3(
+    linear_channel_to_srgb(rgb.r),
+    linear_channel_to_srgb(rgb.g),
+    linear_channel_to_srgb(rgb.b)
+  );
+}
+
+static inline float3 oklch_to_srgb(float l, float c, float h_deg) {
+  float h = h_deg * 0.01745329252f;
+  float a = c * cos(h);
+  float b = c * sin(h);
+
+  float l_ = l + 0.39633778f * a + 0.21580376f * b;
+  float m_ = l - 0.10556135f * a - 0.06385417f * b;
+  float s_ = l - 0.08948418f * a - 1.2914855f * b;
+
+  float l3 = l_ * l_ * l_;
+  float m3 = m_ * m_ * m_;
+  float s3 = s_ * s_ * s_;
+
+  float3 lin = float3(
+    4.0767417f * l3 - 3.3077116f * m3 + 0.23096994f * s3,
+    -1.268438f * l3 + 2.6097574f * m3 - 0.34131938f * s3,
+    -0.0041960863f * l3 - 0.7034186f * m3 + 1.7076147f * s3
+  );
+  return linear_to_srgb(lin);
+}
+
+// --- 1. Procedural Achromatic OKLCH Multi-Scale Dot Grid ---
+
+struct GridVsOut {
+  float4 pos [[position]];
+  float2 screen_pt;
+};
+
+vertex GridVsOut grid_vs(uint vid [[vertex_id]], constant CameraUniforms &cam [[buffer(0)]]) {
+  constexpr float2 corners[3] = {
+    float2(-1.0f, -1.0f),
+    float2(3.0f, -1.0f),
+    float2(-1.0f, 3.0f)
+  };
+  float2 ndc = corners[vid];
+  float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+  GridVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.screen_pt = uv * cam.viewport;
+  return out;
+}
+
+static inline float dot_coverage(float2 world_pos, float spacing, float zoom, float radius_pt, float dpr) {
+  float2 cell = world_pos / spacing;
+  float2 nearest = (cell - round(cell)) * spacing * zoom;
+  float dist = length(nearest);
+  float aa = 0.65f / max(dpr, 1.0f);
+  return 1.0f - smoothstep(radius_pt - aa, radius_pt + aa, dist);
+}
+
+fragment float4 grid_fs(GridVsOut in [[stage_in]], constant CameraUniforms &cam [[buffer(0)]]) {
+  float2 world = cam.origin + in.screen_pt / cam.zoom;
+  float log_step = log2(max(24.0f / cam.zoom, 0.0001f));
+  float base_pow = floor(log_step / 2.0f) * 2.0f;
+  float fine_spacing = exp2(base_pow) * 4.0f;
+  float coarse_spacing = fine_spacing * 4.0f;
+  float blend = clamp((log_step - base_pow) / 2.0f, 0.0f, 1.0f);
+
+  bool dark = cam.is_dark > 0.5f;
+  float bg_l = dark ? 0.165f : 0.985f;
+  float dot_l = dark ? 0.47f : 0.68f;
+
+  float cov_fine = dot_coverage(world, fine_spacing, cam.zoom, 1.3f, cam.dpr) * (1.0f - blend) * 0.72f;
+  float cov_coarse = dot_coverage(world, coarse_spacing, cam.zoom, 1.65f, cam.dpr);
+  float strength = max(cov_fine, cov_coarse);
+
+  float l_out = mix(bg_l, dot_l, strength);
+  return float4(oklch_to_srgb(l_out, 0.0f, 0.0f), 1.0f);
+}
+
+// --- 2. Instanced SDF Rounded Rectangles ---
+
+struct RectVsOut {
+  float4 pos [[position]];
+  float2 local_pt;
+  float2 half_size_pt;
+  float4 color;
+  float radius_pt;
+  float stroke_pt;
+};
+
+vertex RectVsOut rect_vs(
+  uint vid [[vertex_id]],
+  uint iid [[instance_id]],
+  constant CameraUniforms &cam [[buffer(0)]],
+  const device RectInstance *rects [[buffer(1)]]
+) {
+  constexpr float2 quad[6] = {
+    float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f),
+    float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f)
+  };
+  RectInstance inst = rects[iid];
+  float pad = 4.0f;
+  float2 size_pt = inst.size * cam.zoom;
+  float2 half_pt = size_pt * 0.5f;
+  float2 local = (quad[vid] - 0.5f) * (size_pt + float2(pad * 2.0f));
+
+  float c = cos(inst.params.y);
+  float s = sin(inst.params.y);
+  float2 rotated = float2(local.x * c - local.y * s, local.x * s + local.y * c);
+  float2 center_pt = (inst.origin_rel + inst.size * 0.5f) * cam.zoom;
+  float2 screen = center_pt + rotated;
+
+  float2 ndc = float2(
+    (screen.x / cam.viewport.x) * 2.0f - 1.0f,
+    1.0f - (screen.y / cam.viewport.y) * 2.0f
+  );
+
+  RectVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.local_pt = local;
+  out.half_size_pt = half_pt;
+  out.color = inst.color;
+  out.radius_pt = min(inst.params.x * cam.zoom, min(half_pt.x, half_pt.y));
+  out.stroke_pt = max(1.0f, inst.params.z * min(cam.zoom, 1.5f));
+  return out;
+}
+
+static inline float sd_round_box(float2 p, float2 b, float r) {
+  float2 q = abs(p) - b + float2(r);
+  return length(max(q, float2(0.0f))) + min(max(q.x, q.y), 0.0f) - r;
+}
+
+fragment float4 rect_fs(RectVsOut in [[stage_in]]) {
+  float d = sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
+  float aa = 1.0f;
+  float fill_cov = 1.0f - smoothstep(-aa, aa, d);
+  float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
+
+  float3 fill_srgb = linear_to_srgb(in.color.rgb);
+  float3 border_srgb = min(fill_srgb * 1.18f + 0.08f, float3(1.0f));
+  float out_a = clamp(max(in.color.a * fill_cov, border_cov * 0.85f), 0.0f, 1.0f);
+  if (out_a < 0.002f) {
+    discard_fragment();
+  }
+  return float4(mix(fill_srgb, border_srgb, border_cov), out_a);
+}
+
+// --- 3. Instanced SDF Variable-Width Ink Capsules ---
+
+struct InkVsOut {
+  float4 pos [[position]];
+  float2 screen_pt;
+  float2 a_pt;
+  float2 b_pt;
+  float2 radii_pt;
+  float4 color;
+};
+
+vertex InkVsOut ink_vs(
+  uint vid [[vertex_id]],
+  uint iid [[instance_id]],
+  constant CameraUniforms &cam [[buffer(0)]],
+  const device InkSegment *segs [[buffer(1)]]
+) {
+  constexpr float2 quad[6] = {
+    float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f),
+    float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f)
+  };
+  InkSegment seg = segs[iid];
+  float2 a = seg.p0 * cam.zoom;
+  float2 b = seg.p1 * cam.zoom;
+  float r0 = max(seg.radii.x * cam.zoom, 0.6f);
+  float r1 = max(seg.radii.y * cam.zoom, 0.6f);
+  float pad = max(r0, r1) + 2.5f;
+
+  float2 lo = min(a, b) - float2(pad);
+  float2 hi = max(a, b) + float2(pad);
+  float2 screen = mix(lo, hi, quad[vid]);
+
+  float2 ndc = float2(
+    (screen.x / cam.viewport.x) * 2.0f - 1.0f,
+    1.0f - (screen.y / cam.viewport.y) * 2.0f
+  );
+
+  InkVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.screen_pt = screen;
+  out.a_pt = a;
+  out.b_pt = b;
+  out.radii_pt = float2(r0, r1);
+  out.color = seg.color;
+  return out;
+}
+
+fragment float4 ink_fs(InkVsOut in [[stage_in]]) {
+  float2 pa = in.screen_pt - in.a_pt;
+  float2 ba = in.b_pt - in.a_pt;
+  float denom = max(dot(ba, ba), 0.0001f);
+  float t = clamp(dot(pa, ba) / denom, 0.0f, 1.0f);
+  float dist = length(pa - ba * t);
+  float radius = mix(in.radii_pt.x, in.radii_pt.y, t);
+  float alpha = (1.0f - smoothstep(radius - 0.85f, radius + 0.85f, dist)) * in.color.a;
+  if (alpha < 0.002f) {
+    discard_fragment();
+  }
+  return float4(linear_to_srgb(in.color.rgb), alpha);
+}
+
+// --- 4. GPU SDF Hover Reticle (Pen dot & Eraser circle) ---
+
+struct ReticleUniforms {
+  float2 pos_pt;
+  float radius_pt;
+  float kind; // 1.0 = pen dot, 2.0 = eraser circle
+  float4 color; // linear RGBA
+};
+
+struct ReticleVsOut {
+  float4 pos [[position]];
+  float2 local_pt;
+  float radius_pt;
+  float kind;
+  float4 color;
+  float is_dark;
+};
+
+vertex ReticleVsOut reticle_vs(
+  uint vid [[vertex_id]],
+  constant CameraUniforms &cam [[buffer(0)]],
+  constant ReticleUniforms &ret [[buffer(1)]]
+) {
+  constexpr float2 quad[6] = {
+    float2(-1.0f, -1.0f), float2(1.0f, -1.0f), float2(-1.0f, 1.0f),
+    float2(1.0f, -1.0f), float2(1.0f, 1.0f), float2(-1.0f, 1.0f)
+  };
+  float half_ext = max(ret.radius_pt, 4.0f) + 5.0f;
+  float2 local = quad[vid] * half_ext;
+  float2 screen = ret.pos_pt + local;
+  float2 ndc = float2(
+    (screen.x / cam.viewport.x) * 2.0f - 1.0f,
+    1.0f - (screen.y / cam.viewport.y) * 2.0f
+  );
+
+  ReticleVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.local_pt = local;
+  out.radius_pt = ret.radius_pt;
+  out.kind = ret.kind;
+  out.color = ret.color;
+  out.is_dark = cam.is_dark;
+  return out;
+}
+
+fragment float4 reticle_fs(ReticleVsOut in [[stage_in]]) {
+  float dist = length(in.local_pt);
+  float aa = 0.85f;
+  bool dark = in.is_dark > 0.5f;
+  float3 contrast = dark ? float3(0.94f) : float3(0.14f);
+  float3 halo = dark ? float3(0.08f) : float3(0.98f);
+
+  if (in.kind < 1.5f) {
+    // Pen hover dot: true-size color fill + crisp contrasting hairline ring
+    float r = max(in.radius_pt, 1.75f);
+    float fill_cov = 1.0f - smoothstep(r - aa, r + aa, dist);
+    float ring_cov =
+      (1.0f - smoothstep(r + 1.15f - aa, r + 1.15f + aa, dist))
+      * smoothstep(r - 0.35f - aa, r - 0.35f + aa, dist);
+    float3 dot_rgb = linear_to_srgb(in.color.rgb);
+    float out_a = max(fill_cov * 0.92f, ring_cov * 0.72f);
+    if (out_a < 0.002f) {
+      discard_fragment();
+    }
+    float3 rgb = mix(contrast, dot_rgb, fill_cov);
+    return float4(rgb, out_a);
+  }
+
+  // Eraser circle: exact radius ring + subtle halo & translucent interior
+  float r = max(in.radius_pt, 4.0f);
+  float ring_dist = abs(dist - r);
+  float ring_cov = 1.0f - smoothstep(0.9f, 0.9f + aa, ring_dist);
+  float halo_cov = 1.0f - smoothstep(1.9f, 1.9f + aa, ring_dist);
+  float fill_cov = (1.0f - smoothstep(r - aa, r + aa, dist)) * (dark ? 0.09f : 0.06f);
+
+  float out_a = clamp(max(max(fill_cov, halo_cov * 0.35f), ring_cov * 0.88f), 0.0f, 1.0f);
+  if (out_a < 0.002f) {
+    discard_fragment();
+  }
+  float3 rgb = mix(halo, contrast, ring_cov);
+  return float4(rgb, out_a);
+}
+
+// --- 5. Isolated Transparency-Layer Composite (Premultiplied Alpha) ---
+
+struct CompositeUniforms {
+  float2 min_pt;
+  float2 max_pt;
+  float2 viewport;
+  float opacity;
+  float _pad;
+};
+
+struct CompositeVsOut {
+  float4 pos [[position]];
+  float2 uv;
+};
+
+vertex CompositeVsOut composite_vs(
+  uint vid [[vertex_id]],
+  constant CompositeUniforms &comp [[buffer(0)]]
+) {
+  constexpr float2 quad[6] = {
+    float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f),
+    float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f)
+  };
+  float2 screen = mix(comp.min_pt, comp.max_pt, quad[vid]);
+  float2 ndc = float2(
+    (screen.x / comp.viewport.x) * 2.0f - 1.0f,
+    1.0f - (screen.y / comp.viewport.y) * 2.0f
+  );
+  CompositeVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.uv = screen / comp.viewport;
+  return out;
+}
+
+fragment float4 composite_fs(
+  CompositeVsOut in [[stage_in]],
+  constant CompositeUniforms &comp [[buffer(0)]],
+  texture2d<float> layer_tex [[texture(0)]]
+) {
+  constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::nearest);
+  float4 texel = layer_tex.sample(s, in.uv);
+  if (texel.a < 0.002f) {
+    discard_fragment();
+  }
+  return texel * comp.opacity;
+}

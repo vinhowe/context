@@ -1,0 +1,208 @@
+import SwiftUI
+
+/// Tactile press feedback + opaque hit region for iPad touch & Apple Pencil.
+struct ConcentricBarButtonStyle: ButtonStyle {
+  let active: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .padding(.horizontal, 12)
+      .frame(minHeight: 36)
+      .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
+      .background(
+        active
+          ? Color.primary
+          : (configuration.isPressed ? Color.primary.opacity(0.12) : Color.clear),
+        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .opacity(configuration.isPressed && active ? 0.85 : 1.0)
+  }
+}
+
+/// Concentric floating bar scaled for iPad touch targets (44pt total height):
+/// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
+struct FloatingBar<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    HStack(spacing: 4) {
+      content
+    }
+    .padding(4)
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+    )
+    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+  }
+}
+
+private struct BarButton: View {
+  let systemImage: String
+  let label: String
+  var active = false
+  var disabled = false
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        Image(systemName: systemImage)
+          .font(.system(size: 14, weight: .medium))
+        CopyText(id: label, fallback: label, status: .draft, reviewMode: false)
+      }
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: active))
+    .disabled(disabled)
+    .opacity(disabled ? 0.38 : 1.0)
+  }
+}
+
+/// Pure native SwiftUI shell over the headless Rust core (`crates/canvas-ffi`) and 120Hz Metal canvas.
+@main
+struct CanvasIPadApp: App {
+  @State private var bridge = CanvasEngineBridge(boardId: "home")
+
+  var body: some Scene {
+    WindowGroup {
+      GeometryReader { geo in
+        ZStack {
+          MetalCanvasRepresentable(bridge: bridge)
+            .ignoresSafeArea()
+
+          VStack(spacing: 8) {
+            HStack {
+              FloatingBar {
+                CopyText(id: "app.title", fallback: "Canvas", status: .draft, reviewMode: false)
+                  .fontWeight(.semibold)
+                  .padding(.horizontal, 12)
+                  .frame(height: 36)
+                Divider().frame(height: 18)
+                Button {
+                  bridge.isPaletteOpen = true
+                } label: {
+                  HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                      .font(.system(size: 14, weight: .medium))
+                    if bridge.hasHardwareKeyboard {
+                      Text("⌘K")
+                        .font(.system(size: 12, weight: .medium).monospaced())
+                        .foregroundStyle(.secondary)
+                    }
+                  }
+                }
+                .buttonStyle(ConcentricBarButtonStyle(active: bridge.isPaletteOpen))
+                Divider().frame(height: 18)
+                Text("Metal 120Hz")
+                  .font(.system(size: 13))
+                  .foregroundStyle(.secondary)
+                  .padding(.horizontal, 10)
+                  .frame(height: 36)
+              }
+
+              Spacer()
+
+              FloatingBar {
+                BarButton(
+                  systemImage: "hand.raised",
+                  label: "Pan",
+                  active: bridge.toolMode == .select
+                ) {
+                  bridge.setToolMode(.select)
+                }
+
+                BarButton(
+                  systemImage: "pencil.tip",
+                  label: "Ink",
+                  active: bridge.toolMode == .ink
+                ) {
+                  bridge.setToolMode(.ink)
+                }
+
+                BarButton(
+                  systemImage: "eraser",
+                  label: "Erase",
+                  active: bridge.toolMode == .eraser
+                ) {
+                  bridge.setToolMode(.eraser)
+                }
+
+                Divider().frame(height: 18)
+
+                BarButton(systemImage: "plus", label: "New Card") {
+                  bridge.createCardCentered(viewportW: geo.size.width, viewportH: geo.size.height)
+                }
+
+                BarButton(systemImage: "arrow.uturn.backward", label: "Undo", disabled: !bridge.canUndo) {
+                  bridge.undo()
+                }
+                .keyboardShortcut("z", modifiers: .command)
+
+                BarButton(systemImage: "arrow.uturn.forward", label: "Redo", disabled: !bridge.canRedo) {
+                  bridge.redo()
+                }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+              }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+
+            if bridge.toolMode == .ink || bridge.toolMode == .eraser {
+              HStack {
+                Spacer()
+                ToolConfigBar(bridge: bridge)
+              }
+              .padding(.horizontal, 16)
+            }
+
+            Spacer()
+
+            HStack {
+              FloatingBar {
+                Button {
+                  bridge.resetCamera()
+                } label: {
+                  Text("\(bridge.zoomPercent)%")
+                    .font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, height: 36)
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("0", modifiers: .command)
+              }
+              Spacer()
+
+              #if DEBUG
+                FloatingBar {
+                  HStack(spacing: 8) {
+                    if bridge.isIdle {
+                      Text("idle")
+                        .foregroundStyle(.secondary)
+                    } else {
+                      Text("\(bridge.fps) fps")
+                      Text(String(format: "%.2f ms", bridge.rustPrepMs))
+                        .foregroundStyle(.secondary)
+                    }
+                  }
+                  .font(.system(size: 12, weight: .medium).monospacedDigit())
+                  .padding(.horizontal, 10)
+                  .frame(height: 36)
+                }
+              #endif
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+          }
+
+          if bridge.isPaletteOpen {
+            CommandPaletteView(bridge: bridge, viewportSize: geo.size)
+          }
+        }
+      }
+    }
+  }
+}

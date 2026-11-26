@@ -1,0 +1,26 @@
+{
+  "name": "@context/dev-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal zero-CSS-dep Vercel-style dev inspector, agent feedback pin queue, and optional copy provenance overlay for Svelte 5 + Vite apps.",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./vite": "./src/vite.ts"
+  },
+  "scripts": {
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0",
+    "vite": ">=5.0.0"
+  },
+  "devDependencies": {
+    "svelte": "^5.28.0",
+    "svelte-check": "^4.1.1",
+    "vite": "^6.3.5"
+  }
+}

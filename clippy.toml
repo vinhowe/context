@@ -1,0 +1,10 @@
+# Panic-free & complexity guardrails mirroring AGENTS.md
+cognitive-complexity-threshold = 12
+too-many-lines-threshold = 85
+too-many-arguments-threshold = 5
+
+# Allow ergonomic test assertions while keeping non-test code strictly panic-free
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

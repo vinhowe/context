@@ -11,3 +11,10 @@ pnpm-lock.yaml
 **/threads.cases.json
 # Icon Composer writes this one (open it there to change the icon)
 apps/sidebar/resources/AppIcon.icon/
+# Generated or non-JS/TS Canvas artifacts
+**/.svelte-kit/
+crates/canvas-wasm/pkg/
+Cargo.lock
+copy/catalog.toml
+apps/canvas-ipad/
+crates/

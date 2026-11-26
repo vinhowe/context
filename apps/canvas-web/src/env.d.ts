@@ -1,0 +1,70 @@
+/// <reference types="@sveltejs/kit" />
+
+declare module "virtual:copy-catalog" {
+  export const initialCatalog: Record<
+    string,
+    {
+      status: "draft" | "approved";
+      template?: string;
+      variants?: Record<string, string>;
+    }
+  >;
+}
+
+declare module "$canvas-wasm" {
+  export interface InitOutput {
+    readonly memory: WebAssembly.Memory;
+  }
+
+  export class WasmCanvas {
+    constructor(boardId: string);
+    free(): void;
+    setToolMode(mode: string): void;
+    toolMode(): string;
+    toggleEraser(): string;
+    togglePreviousTool(): string;
+    selectPenPreset(index: number): void;
+    setPenPresetWidth(index: number, width: number): void;
+    selectEraserPreset(index: number): void;
+    setEraserPresetRadius(index: number, radius: number): void;
+    setEraserMode(mode: string): void;
+    selectColor(index: number): void;
+    addColorOklch(l: number, c: number, h: number): number;
+    toolPrefsJson(): string;
+    activePenWidth(): number;
+    activeEraserRadius(): number;
+    pan(dx: number, dy: number): void;
+    zoom(anchorX: number, anchorY: number, factor: number): void;
+    resetCamera(): void;
+    pointerDown(x: number, y: number, tsMs: number, pressure: number): void;
+    pointerMoveBatch(packed: Float64Array): void;
+    pointerUp(x: number, y: number, tsMs: number, pressure: number): void;
+    pointerCancel(): void;
+    createCardCentered(viewportW: number, viewportH: number, label: string): string;
+    undo(): boolean;
+    redo(): boolean;
+    canUndo(): boolean;
+    canRedo(): boolean;
+    nodeCount(): number;
+    prepareFrame(viewportW: number, viewportH: number): void;
+    rectDataPtr(): number;
+    rectFloatCount(): number;
+    inkDataPtr(): number;
+    inkFloatCount(): number;
+    inkBatchDataPtr(): number;
+    inkBatchFloatCount(): number;
+    cameraOriginX(): number;
+    cameraOriginY(): number;
+    cameraZoom(): number;
+    dispatchJson(commandJson: string): void;
+    exportFlightTraceJson(): string;
+    semanticTreeJson(): string;
+    searchActionsJson(query: string, isApple: boolean): string;
+    runAction(actionId: string, viewportW: number, viewportH: number): string;
+    handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
+    handleKeyUp(code: string, nowMs: number): string;
+    setKeybindOverride(actionId: string, chord: string): void;
+  }
+
+  export default function init(): Promise<InitOutput>;
+}

@@ -1,7 +1,9 @@
-# note-agent
+# Context
 
-Two systems share this repo: the note agent (`server/`, `apps/overlay/`, see `DESIGN.md`) and
-the threads system (`apps/sidebar/`, `hub/`, see `apps/sidebar/DESIGN.md`). Read the design doc
+Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
+agent (`server/`, `apps/overlay/`, see `DESIGN.md`), the threads system (`apps/sidebar/`, `hub/`,
+see `apps/sidebar/DESIGN.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
+`packages/dev-review`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
 for whatever you touch before changing it.
 
 ## How we work
@@ -9,18 +11,28 @@ for whatever you touch before changing it.
 - **Leave it better than you found it, in small honest steps.** One topic per commit. Commit a
   baseline before a big refactor, so the refactor's diff can be read on its own. Commit only
   when asked.
-- **Limits are a ratchet, not a target.** Complexity 10, 60 lines per function, 300 per file.
-  When something won't fit, split it by responsibility; never raise a limit, never skip a hook.
-  The hooks only refuse what's new or worse, so old code never blocks a fix.
+- **Build with the grain (Conceptual Integrity & Orthogonal Primitives).**
+  - *Express features as general capabilities, never special cases:* strip the feature name off the
+    requirement and strengthen the underlying primitive so the behavior falls out cleanly (e.g.,
+    z-ordered `opacity` draw batches rather than an `isEraserDimmed` renderer branch).
+  - *Keep internal abstractions exercised today:* generalize internal code only as far as current
+    callers actually use. Invest deeper upfront only where changing course later requires migrating
+    stored state (persisted schemas, sync wire contracts, coordinate/color spaces).
+  - *Surface grain conflicts early:* if a request fights the architecture or would force contortions
+    across layers, raise the tradeoff and propose the cleaner primitive before writing code.
+- **Limits are a ratchet, not a target.** Complexity 10, 60 lines per function, 4 params, 300 lines
+  per file. When something won't fit, split it by responsibility; never raise a limit, never skip a
+  hook. The hooks only refuse what's new or worse, so old code never blocks a fix.
 - **Types tell the truth.** Data from outside (files, sockets, IPC, JSON) starts as `unknown`
-  and is checked. No `any`, no `!` outside tests, no casting away a real question.
+  and is checked. No `any`, no `!` outside tests, no casting away a real question. Non-test Rust
+  denies `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `string_slice`, and `unsafe_code`.
 - **Delete rather than keep "just in case".** `pnpm knip` stays clean. The event logs keep the
   facts; anything derived can come back later.
 - **Behaviour changes are deliberate.** Changing what the sidebar shows or does means updating
   its behavior record in the same commit (`pnpm test:behavior --update`), and saying so.
-- **Done means seen working where it runs.** Check on photon (the Mac) before calling it done,
-  but never drive the user's screen while they're using it without asking.
-- **Formatting is Prettier's** (applied when committing), not anyone's taste.
+- **Done means seen working where it runs.** Check on photon (the Mac) or physical iPad before
+  calling it done, but never drive the user's screen while they're using it without asking.
+- **Formatting is Prettier's** (applied when committing) and `cargo fmt`'s for Rust, not anyone's taste.
 - **Fast feedback stays fast.** Edit hook ~0.1s, commit hook under a second, `pnpm check` ~8s
   (pre-push). Anything slower is opt-in, never a hook.
 
@@ -30,12 +42,18 @@ Compact, text-first interfaces; proportional type, not monospace; vim-navigable 
 Never the centered dot "·" in UI text: separate with layout, chips or commas. Lucide icons, never
 unicode symbols. Plain words over jargon.
 
+For the canvas UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome/grid, Concentric
+Geometry Law (uniform container padding + derived outer radii), and UI Copy Provenance via
+`copy/catalog.toml` (AI-authored copy must stay `status = "draft"`, never self-approve).
+
 ## Commands
 
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel.
+- `just check-rust` / `just build-wasm` / `just check-pr`: Rust fmt + panic-free clippy + tests,
+  WASM build, and full Canvas PR gate.
+- `scripts/build-ipad.sh [sim|device]`: build and deploy the Swift/Metal iPad canvas app.
 - `pnpm test:behavior`: the sidebar's ~600-step behavior record (~15s, ~19s when the renderer
-  changed; `--against <ref>` for a
-  live side-by-side).
+  changed; `--against <ref>` for a live side-by-side).
 - `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown
   to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read

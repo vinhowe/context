@@ -1,0 +1,14 @@
+[package]
+name = "canvas-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+canvas-math = { workspace = true }
+canvas-schema = { workspace = true }
+serde = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "canvas-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+canvas-engine = { workspace = true }
+canvas-math = { workspace = true }
+canvas-schema = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = { workspace = true }
+
+[lints]
+workspace = true

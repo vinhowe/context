@@ -1,0 +1,64 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/canvas-math",
+  "crates/canvas-schema",
+  "crates/canvas-sync",
+  "crates/canvas-layout",
+  "crates/canvas-engine",
+  "crates/canvas-wasm",
+  "crates/canvas-ffi",
+  "apps/canvas-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+canvas-math = { path = "crates/canvas-math" }
+canvas-schema = { path = "crates/canvas-schema" }
+canvas-sync = { path = "crates/canvas-sync" }
+canvas-layout = { path = "crates/canvas-layout" }
+canvas-engine = { path = "crates/canvas-engine" }
+
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+wasm-bindgen = "0.2"
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+cognitive_complexity = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+
+# Fast, low-disk/low-RAM dev inner loop:
+# - line-tables-only on workspace crates keeps backtraces readable without multi-GB DWARF bloat
+# - debug = 0 on dependencies shrinks target/ by ~75% and cuts linker RAM in half
+[profile.dev]
+opt-level = 0
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = 0
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

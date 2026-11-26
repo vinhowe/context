@@ -1,0 +1,7 @@
+[build]
+# Cap parallel rustc jobs to stay well within host RAM headroom.
+jobs = 4
+
+[target.wasm32-unknown-unknown]
+# Override any host-global Linux rpath flags when linking WebAssembly.
+rustflags = []

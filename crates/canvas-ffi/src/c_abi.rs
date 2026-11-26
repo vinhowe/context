@@ -1,0 +1,516 @@
+use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_math::{Oklch, Rect, Vec2};
+use canvas_schema::{BoardId, EraserMode, InputEvent, StylusSample};
+use core::ffi::{CStr, c_char};
+use core::ptr;
+use std::ffi::CString;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+/// Opaque C-ABI handle owned by the Swift/Metal shell.
+#[derive(Debug)]
+pub struct CanvasHandle {
+    engine: CanvasEngine,
+}
+
+/// Zero-copy borrowed view over Rust's 48-byte aligned GPU instance buffers.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct CanvasFrameView {
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub zoom: f64,
+    pub rect_ptr: *const f32,
+    pub rect_float_len: usize,
+    pub ink_ptr: *const f32,
+    pub ink_float_len: usize,
+    pub ink_batch_ptr: *const f32,
+    pub ink_batch_float_len: usize,
+    pub node_count: usize,
+    pub tool_mode: u8,
+    pub eraser_mode: u8,
+    pub active_pen_width: f32,
+    pub active_eraser_radius: f32,
+    pub active_color_r: f32,
+    pub active_color_g: f32,
+    pub active_color_b: f32,
+    pub active_color_a: f32,
+    pub can_undo: bool,
+    pub can_redo: bool,
+}
+
+impl CanvasFrameView {
+    const fn empty() -> Self {
+        Self {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            zoom: 1.0,
+            rect_ptr: ptr::null(),
+            rect_float_len: 0,
+            ink_ptr: ptr::null(),
+            ink_float_len: 0,
+            ink_batch_ptr: ptr::null(),
+            ink_batch_float_len: 0,
+            node_count: 0,
+            tool_mode: 0,
+            eraser_mode: 0,
+            active_pen_width: 4.0,
+            active_eraser_radius: 16.0,
+            active_color_r: 0.2,
+            active_color_g: 0.4,
+            active_color_b: 0.9,
+            active_color_a: 1.0,
+            can_undo: false,
+            can_redo: false,
+        }
+    }
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
+    StylusSample {
+        screen: Vec2::new(x, y),
+        timestamp_ms: if ts_ms.is_finite() { ts_ms as i64 } else { 0 },
+        pressure,
+        tilt_x: 0.0,
+        tilt_y: 0.0,
+        is_predicted: false,
+    }
+}
+
+fn with_handle<R: Default>(handle: *mut CanvasHandle, f: impl FnOnce(&mut CanvasEngine) -> R) -> R {
+    if handle.is_null() {
+        return R::default();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let h = unsafe { &mut *handle };
+        f(&mut h.engine)
+    }))
+    .unwrap_or_default()
+}
+
+/// Create a new heap-allocated `CanvasHandle` owned by the caller until `canvas_destroy`.
+///
+/// # Safety
+/// `board_id` may be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_create(board_id: *const c_char) -> *mut CanvasHandle {
+    catch_unwind(AssertUnwindSafe(|| {
+        let id = if board_id.is_null() {
+            "home".to_owned()
+        } else {
+            unsafe { CStr::from_ptr(board_id) }
+                .to_string_lossy()
+                .into_owned()
+        };
+        Box::into_raw(Box::new(CanvasHandle {
+            engine: CanvasEngine::new(BoardId(id)),
+        }))
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Free a `CanvasHandle` allocated by `canvas_create`.
+///
+/// # Safety
+/// `handle` must be null or a pointer returned by `canvas_create` not yet destroyed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_destroy(handle: *mut CanvasHandle) {
+    if handle.is_null() {
+        return;
+    }
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        drop(unsafe { Box::from_raw(handle) });
+    }));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_tool_mode(handle: *mut CanvasHandle, mode: u8) {
+    with_handle(handle, |eng| {
+        eng.set_tool_mode(ToolMode::from_u8(mode));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_toggle_eraser(handle: *mut CanvasHandle) -> u8 {
+    with_handle(handle, |eng| eng.toggle_eraser().to_u8())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_toggle_previous_tool(handle: *mut CanvasHandle) -> u8 {
+    with_handle(handle, |eng| eng.toggle_previous_tool().to_u8())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_pen_preset(handle: *mut CanvasHandle, index: u8) {
+    with_handle(handle, |eng| eng.prefs.select_pen_preset(index));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_pen_preset_width(handle: *mut CanvasHandle, index: u8, width: f32) {
+    with_handle(handle, |eng| eng.prefs.set_pen_preset_width(index, width));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_eraser_preset(handle: *mut CanvasHandle, index: u8) {
+    with_handle(handle, |eng| eng.prefs.select_eraser_preset(index));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_eraser_preset_radius(
+    handle: *mut CanvasHandle,
+    index: u8,
+    radius: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.prefs.set_eraser_preset_radius(index, radius);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_eraser_mode(handle: *mut CanvasHandle, mode: u8) {
+    with_handle(handle, |eng| {
+        eng.prefs.eraser_mode = EraserMode::from_u8(mode);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_color(handle: *mut CanvasHandle, index: usize) {
+    with_handle(handle, |eng| eng.prefs.select_color(index));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_add_color_oklch(
+    handle: *mut CanvasHandle,
+    l: f32,
+    c: f32,
+    h: f32,
+) -> usize {
+    with_handle(handle, |eng| {
+        eng.prefs
+            .add_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pan(handle: *mut CanvasHandle, dx: f64, dy: f64) {
+    with_handle(handle, |eng| {
+        eng.handle_input(&InputEvent::Pan {
+            delta: Vec2::new(dx, dy),
+        });
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_zoom(
+    handle: *mut CanvasHandle,
+    anchor_x: f64,
+    anchor_y: f64,
+    factor: f64,
+) {
+    with_handle(handle, |eng| {
+        eng.handle_input(&InputEvent::Zoom {
+            screen_anchor: Vec2::new(anchor_x, anchor_y),
+            factor,
+        });
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_reset_camera(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::reset_camera);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_down(
+    handle: *mut CanvasHandle,
+    x: f64,
+    y: f64,
+    ts_ms: f64,
+    pressure: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.handle_input(&InputEvent::PointerDown(make_sample(x, y, ts_ms, pressure)));
+    });
+}
+
+/// Feed a flat batch of coalesced stylus samples packed as `[x, y, ts_ms, pressure, ...]`.
+///
+/// # Safety
+/// If `len > 0`, `packed_xy_ts_p` must point to `len` readable `f64` elements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_pointer_move_batch(
+    handle: *mut CanvasHandle,
+    packed_xy_ts_p: *const f64,
+    len: usize,
+) {
+    if packed_xy_ts_p.is_null() || len < 4 {
+        return;
+    }
+    with_handle(handle, |eng| {
+        let slice = unsafe { core::slice::from_raw_parts(packed_xy_ts_p, len) };
+        let mut samples = Vec::with_capacity(len / 4);
+        for chunk in slice.chunks_exact(4) {
+            if let [x, y, ts_ms, pressure] = *chunk {
+                #[allow(clippy::cast_possible_truncation)]
+                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+            }
+        }
+        if !samples.is_empty() {
+            eng.handle_input(&InputEvent::PointerMove(samples));
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_up(
+    handle: *mut CanvasHandle,
+    x: f64,
+    y: f64,
+    ts_ms: f64,
+    pressure: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.handle_input(&InputEvent::PointerUp(make_sample(x, y, ts_ms, pressure)));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_cancel(handle: *mut CanvasHandle) {
+    with_handle(handle, |eng| {
+        eng.handle_input(&InputEvent::PointerCancel);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_create_card_centered(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> bool {
+    with_handle(handle, |eng| {
+        let count = eng.doc.nodes.len();
+        #[allow(clippy::cast_precision_loss)]
+        let stagger = ((count % 5) as f64) * 24.0;
+        let center = eng
+            .camera
+            .screen_to_world(Vec2::new(viewport_w * 0.5, viewport_h * 0.5));
+        let bounds = Rect::new(
+            center.x - 120.0 + stagger,
+            center.y - 65.0 + stagger,
+            240.0,
+            130.0,
+        );
+        eng.create_card(bounds, &format!("Card {}", count + 1))
+            .is_ok()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_undo(handle: *mut CanvasHandle) -> bool {
+    with_handle(handle, CanvasEngine::undo)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_redo(handle: *mut CanvasHandle) -> bool {
+    with_handle(handle, CanvasEngine::redo)
+}
+
+/// Return JSON-encoded fuzzy-matched action descriptors; caller frees with `canvas_free_string`.
+///
+/// # Safety
+/// `query` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_search_actions_json(
+    handle: *mut CanvasHandle,
+    query: *const c_char,
+    is_apple: bool,
+) -> *mut c_char {
+    let q = if query.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(query) }.to_str().unwrap_or("")
+    };
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.search_actions(q, is_apple)).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Execute a registered action by key (`0=ignored, 1=handled, 2=open_palette, 3=export_trace`).
+///
+/// # Safety
+/// `action_id` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_run_action(
+    handle: *mut CanvasHandle,
+    action_id: *const c_char,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> u8 {
+    if action_id.is_null() {
+        return 0;
+    }
+    let key = unsafe { CStr::from_ptr(action_id) }.to_str().unwrap_or("");
+    let Some(id) = ActionId::from_key(key) else {
+        return 0;
+    };
+    with_handle(handle, |eng| {
+        eng.run_action(id, Vec2::new(viewport_w, viewport_h))
+            .to_u8()
+    })
+}
+
+/// Resolve and execute a normalized hardware key-down (`0=ignored, 1=handled, 2=open_palette, 4=space_pan_on`).
+///
+/// # Safety
+/// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
+#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_handle_key_down(
+    handle: *mut CanvasHandle,
+    key: *const c_char,
+    code: *const c_char,
+    mods: u8,
+    now_ms: f64,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> u8 {
+    let key_s = if key.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(key) }.to_str().unwrap_or("")
+    };
+    let code_s = if code.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(code) }.to_str().unwrap_or("")
+    };
+    let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
+    with_handle(handle, |eng| {
+        let out = eng.handle_key_down(
+            &KeyPress {
+                key: key_s,
+                code: code_s,
+                mods,
+                now_ms: ts,
+            },
+            Vec2::new(viewport_w, viewport_h),
+        );
+        if out.space_pan == Some(true) {
+            return 4;
+        }
+        match out.effect {
+            "handled" => 1,
+            "open_palette" => 2,
+            "export_trace" => 3,
+            _ => 0,
+        }
+    })
+}
+
+/// Handle hardware key-up for spring-loaded tool/pan holds (`0=ignored, 1=handled, 5=space_pan_off`).
+///
+/// # Safety
+/// `code` must be null or a valid NUL-terminated UTF-8 C string.
+#[allow(clippy::cast_possible_truncation)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_handle_key_up(
+    handle: *mut CanvasHandle,
+    code: *const c_char,
+    now_ms: f64,
+) -> u8 {
+    let code_s = if code.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(code) }.to_str().unwrap_or("")
+    };
+    let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
+    with_handle(handle, |eng| {
+        let out = eng.handle_key_up(code_s, ts);
+        if out.space_pan == Some(false) {
+            return 5;
+        }
+        u8::from(out.handled)
+    })
+}
+
+/// Free a UTF-8 C string returned by `canvas_search_actions_json`.
+///
+/// # Safety
+/// `ptr` must be null or a pointer previously returned by `canvas_search_actions_json`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_free_string(ptr: *mut c_char) {
+    if !ptr.is_null() {
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            drop(unsafe { CString::from_raw(ptr) });
+        }));
+    }
+}
+
+/// Prepare flat 48-byte aligned GPU buffers and return a borrowed zero-copy view.
+///
+/// # Safety
+/// `handle` must be null or a valid pointer returned by `canvas_create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_prepare_frame(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> CanvasFrameView {
+    if handle.is_null() {
+        return CanvasFrameView::empty();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let h = unsafe { &mut *handle };
+        let (rect_ptr, rect_float_len, ink_ptr, ink_float_len, ink_batch_ptr, ink_batch_float_len) = {
+            let frame = h.engine.prepare_frame(Vec2::new(viewport_w, viewport_h));
+            let r_ptr = if frame.rect_floats.is_empty() {
+                ptr::null()
+            } else {
+                frame.rect_floats.as_ptr()
+            };
+            let i_ptr = if frame.ink_floats.is_empty() {
+                ptr::null()
+            } else {
+                frame.ink_floats.as_ptr()
+            };
+            let b_ptr = if frame.ink_batches.is_empty() {
+                ptr::null()
+            } else {
+                frame.ink_batches.as_ptr()
+            };
+            (
+                r_ptr,
+                frame.rect_floats.len(),
+                i_ptr,
+                frame.ink_floats.len(),
+                b_ptr,
+                frame.ink_batches.len(),
+            )
+        };
+        let active_col = h.engine.prefs.active_color().to_linear_srgb();
+        CanvasFrameView {
+            origin_x: h.engine.camera.origin.x,
+            origin_y: h.engine.camera.origin.y,
+            zoom: h.engine.camera.zoom,
+            rect_ptr,
+            rect_float_len,
+            ink_ptr,
+            ink_float_len,
+            ink_batch_ptr,
+            ink_batch_float_len,
+            node_count: h.engine.doc.nodes.len(),
+            tool_mode: h.engine.tool_mode.to_u8(),
+            eraser_mode: h.engine.prefs.eraser_mode.to_u8(),
+            active_pen_width: h.engine.prefs.active_pen_width(),
+            active_eraser_radius: h.engine.prefs.active_eraser_radius(),
+            active_color_r: active_col.r,
+            active_color_g: active_col.g,
+            active_color_b: active_col.b,
+            active_color_a: active_col.a,
+            can_undo: h.engine.undo.can_undo(),
+            can_redo: h.engine.undo.can_redo(),
+        }
+    }))
+    .unwrap_or_else(|_| CanvasFrameView::empty())
+}

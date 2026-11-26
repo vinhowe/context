@@ -1,0 +1,32 @@
+{
+  "name": "@context/canvas-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 5175",
+    "build": "vite build",
+    "preview": "vite preview --port 5175",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.5",
+    "@fontsource/comic-relief": "^5.2.5",
+    "@context/dev-review": "workspace:*",
+    "bits-ui": "^1.3.12",
+    "clsx": "^2.1.1",
+    "lucide-svelte": "^0.511.0",
+    "tailwind-merge": "^3.2.0",
+    "tailwind-variants": "^1.0.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.8",
+    "@sveltejs/kit": "^2.21.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@tailwindcss/vite": "^4.1.4",
+    "svelte": "^5.28.0",
+    "svelte-check": "^4.1.1",
+    "tailwindcss": "^4.1.4",
+    "vite": "^6.3.5"
+  }
+}
