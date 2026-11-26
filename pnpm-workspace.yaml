@@ -8,6 +8,15 @@ allowBuilds:
   electron: true
   esbuild: true
 
+minimumReleaseAgeExclude:
+  - "@effect/opentelemetry@4.1.6"
+  - "@effect/platform-browser@4.1.6"
+  - "@effect/platform-bun@4.1.6"
+  - "@effect/platform-node-shared@4.1.6"
+  - "@effect/platform-node@4.1.6"
+  - "@effect/vitest@4.1.6"
+  - effect@4.1.6
+
 overrides:
   "@livestore/common": "0.5.0"
   "@livestore/utils": "0.5.0"
@@ -16,10 +25,10 @@ overrides:
   "@livestore/wa-sqlite": "0.5.0"
   "@livestore/devtools-web-common": "0.5.0"
   "@livestore/common-cf": "0.5.0"
-  effect: "4.1.4"
-  "@effect/opentelemetry": "4.1.4"
-  "@effect/platform-browser": "4.1.4"
-  "@effect/platform-bun": "4.1.4"
-  "@effect/platform-node-shared": "4.1.4"
-  "@effect/platform-node": "4.1.4"
-  "@effect/vitest": "4.1.4"
+  effect: "4.1.6"
+  "@effect/opentelemetry": "4.1.6"
+  "@effect/platform-browser": "4.1.6"
+  "@effect/platform-bun": "4.1.6"
+  "@effect/platform-node-shared": "4.1.6"
+  "@effect/platform-node": "4.1.6"
+  "@effect/vitest": "4.1.6"

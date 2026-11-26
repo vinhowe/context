@@ -18,9 +18,9 @@
     "translate-log": "node --import ./src/report/resolve.ts src/translate/cli.ts"
   },
   "dependencies": {
-    "@effect/opentelemetry": "4.1.4",
-    "@effect/platform-browser": "4.1.4",
-    "@effect/platform-node": "4.1.4",
+    "@effect/opentelemetry": "4.1.6",
+    "@effect/platform-browser": "4.1.6",
+    "@effect/platform-node": "4.1.6",
     "@fontsource/comic-relief": "5.3.0",
     "@fontsource/source-serif-pro": "5.3.0",
     "@livestore/adapter-node": "0.5.0",
@@ -28,7 +28,7 @@
     "@livestore/common": "0.5.0",
     "@livestore/livestore": "0.5.0",
     "dompurify": "^3.2.3",
-    "effect": "4.1.4",
+    "effect": "4.1.6",
     "marked": "^15.0.4"
   },
   "devDependencies": {
