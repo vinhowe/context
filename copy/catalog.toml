@@ -44,6 +44,7 @@ template = "Trace"
 status = "draft"
 [entries."status.sync.variants"]
 idle = "Rust WASM"
+online = "Synced"
 syncing = "Syncing {pending} changes..."
 offline = "Offline — queued locally"
 error = "Sync paused"

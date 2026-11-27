@@ -1,6 +1,6 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BoardId, EraserMode, InputEvent, StylusSample};
+use canvas_schema::{BoardId, ClientId, EraserMode, InputEvent, StylusSample, SyncServerMsg};
 use core::ffi::{CStr, c_char};
 use core::ptr;
 use std::ffi::CString;
@@ -288,7 +288,7 @@ pub extern "C" fn canvas_create_card_centered(
     viewport_h: f64,
 ) -> bool {
     with_handle(handle, |eng| {
-        let count = eng.doc.nodes.len();
+        let count = eng.doc().nodes.len();
         #[allow(clippy::cast_precision_loss)]
         let stagger = ((count % 5) as f64) * 24.0;
         let center = eng
@@ -434,10 +434,10 @@ pub unsafe extern "C" fn canvas_handle_key_up(
     })
 }
 
-/// Free a UTF-8 C string returned by `canvas_search_actions_json`.
+/// Free a UTF-8 C string returned by `canvas_*_json` functions.
 ///
 /// # Safety
-/// `ptr` must be null or a pointer previously returned by `canvas_search_actions_json`.
+/// `ptr` must be null or a pointer previously returned by a `canvas_*_json` function.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
@@ -445,6 +445,102 @@ pub unsafe extern "C" fn canvas_free_string(ptr: *mut c_char) {
             drop(unsafe { CString::from_raw(ptr) });
         }));
     }
+}
+
+/// Set the client identity used for globally unique node/op IDs and sync `Hello`.
+///
+/// # Safety
+/// `client_id` and `display_name` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_client_identity(
+    handle: *mut CanvasHandle,
+    client_id: *const c_char,
+    display_name: *const c_char,
+) {
+    let cid = if client_id.is_null() {
+        "ipad".to_owned()
+    } else {
+        unsafe { CStr::from_ptr(client_id) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    let name = if display_name.is_null() {
+        "iPad".to_owned()
+    } else {
+        unsafe { CStr::from_ptr(display_name) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    with_handle(handle, |eng| {
+        eng.set_client_identity(ClientId(cid), name);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_sync_connected(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::sync_connected);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_sync_disconnected(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::sync_disconnected);
+}
+
+/// Drain outbound sync protocol messages as a JSON array; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_drain_sync_outbox_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.drain_sync_outbox()).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Feed a JSON-encoded `SyncServerMsg`; returns `true` if redraw is needed.
+///
+/// # Safety
+/// `msg_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_receive_sync_msg_json(
+    handle: *mut CanvasHandle,
+    msg_json: *const c_char,
+) -> bool {
+    if msg_json.is_null() {
+        return false;
+    }
+    let raw = unsafe { CStr::from_ptr(msg_json) }.to_str().unwrap_or("");
+    let Ok(msg) = serde_json::from_str::<SyncServerMsg>(raw) else {
+        return false;
+    };
+    with_handle(handle, |eng| eng.receive_sync_msg(msg))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_queue_presence(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+    visible: bool,
+) {
+    let pos = if visible {
+        Some(Vec2::new(screen_x, screen_y))
+    } else {
+        None
+    };
+    with_handle(handle, |eng| eng.queue_presence_screen(pos));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_step_presence(handle: *mut CanvasHandle, dt_secs: f64) -> u8 {
+    with_handle(handle, |eng| eng.step_presence(dt_secs).to_bits())
+}
+
+/// Return screen-projected remote peers as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_remote_peers_screen_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.remote_peers_screen()).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
 /// Prepare flat 48-byte aligned GPU buffers and return a borrowed zero-copy view.
@@ -499,7 +595,7 @@ pub unsafe extern "C" fn canvas_prepare_frame(
             ink_float_len,
             ink_batch_ptr,
             ink_batch_float_len,
-            node_count: h.engine.doc.nodes.len(),
+            node_count: h.engine.doc().nodes.len(),
             tool_mode: h.engine.tool_mode.to_u8(),
             eraser_mode: h.engine.prefs.eraser_mode.to_u8(),
             active_pen_width: h.engine.prefs.active_pen_width(),

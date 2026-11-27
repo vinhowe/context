@@ -1,0 +1,116 @@
+import Foundation
+import UIKit
+
+/// Mirror of Rust `canvas_engine::ScreenPeerPresence` returned by `canvas_remote_peers_screen_json`.
+struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
+  let client_id: String
+  let display_name: String
+  let is_agent: Bool
+  let screen_x: Double?
+  let screen_y: Double?
+  let tool: String
+  let hue: Float
+
+  var id: String { client_id }
+}
+
+enum CanvasSyncStatus: Equatable, Sendable {
+  case offline
+  case online
+}
+
+/// Thin native `URLSessionWebSocketTask` transport driving Rust's sans-IO `SyncClient`.
+@MainActor
+final class CanvasSyncClient {
+  private weak var bridge: CanvasEngineBridge?
+  private let session = URLSession(configuration: .default)
+  private var task: URLSessionWebSocketTask?
+  private var reconnectTask: Task<Void, Never>?
+  private var receiveTask: Task<Void, Never>?
+  private var backoffSec: Double = 0.5
+  private var isStopped = false
+
+  init(bridge: CanvasEngineBridge) {
+    self.bridge = bridge
+    let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
+    bridge.setClientIdentity(clientId: clientId, displayName: UIDevice.current.name)
+  }
+
+  func start() {
+    isStopped = false
+    connect()
+  }
+
+  func stop() {
+    isStopped = true
+    reconnectTask?.cancel()
+    receiveTask?.cancel()
+    task?.cancel(with: .goingAway, reason: nil)
+    task = nil
+  }
+
+  func flushOutbox() {
+    guard let bridge, let ws = task else { return }
+    for raw in bridge.drainSyncOutbox() {
+      ws.send(.string(raw)) { _ in }
+    }
+  }
+
+  private func socketURL(boardId: String) -> URL? {
+    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")
+    let base = custom ?? "wss://neutron.tailnet.ts.net:6175"
+    let trimmed = base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    let encoded = boardId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? boardId
+    return URL(string: "\(trimmed)/ws/board/\(encoded)")
+  }
+
+  private func connect() {
+    guard !isStopped, let bridge, let url = socketURL(boardId: bridge.boardId) else { return }
+    let ws = session.webSocketTask(with: url)
+    task = ws
+    ws.resume()
+    backoffSec = 0.5
+    bridge.syncConnected()
+    bridge.syncStatus = .online
+    flushOutbox()
+
+    receiveTask?.cancel()
+    receiveTask = Task { [weak self] in
+      await self?.receiveLoop(ws: ws)
+    }
+  }
+
+  private func receiveLoop(ws: URLSessionWebSocketTask) async {
+    while !Task.isCancelled && !isStopped {
+      do {
+        let message = try await ws.receive()
+        if case .string(let text) = message {
+          if let bridge, bridge.receiveSyncMsg(text) {
+            bridge.refreshRemotePeers()
+            bridge.onNeedsRedraw?()
+          }
+          flushOutbox()
+        }
+      } catch {
+        break
+      }
+    }
+    handleDisconnect(ws: ws)
+  }
+
+  private func handleDisconnect(ws: URLSessionWebSocketTask) {
+    guard task === ws else { return }
+    task = nil
+    bridge?.syncDisconnected()
+    bridge?.syncStatus = .offline
+    bridge?.remotePeers = []
+    guard !isStopped else { return }
+    let delay = backoffSec
+    backoffSec = min(backoffSec * 2.0, 8.0)
+    reconnectTask?.cancel()
+    reconnectTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(delay))
+      self?.connect()
+    }
+  }
+}

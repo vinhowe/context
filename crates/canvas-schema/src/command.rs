@@ -33,7 +33,7 @@ pub enum Command {
 
 /// Atomic low-level mutation produced by pure command resolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case")]
+#[serde(tag = "op", content = "data", rename_all = "snake_case")]
 pub enum NodeOp {
     Upsert(Node),
     Remove(NodeId),

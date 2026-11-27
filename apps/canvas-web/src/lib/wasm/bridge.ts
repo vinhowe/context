@@ -34,6 +34,16 @@ export interface ActionDescriptor {
   disabled_reason_copy_id: string | null;
 }
 
+export interface PeerCursor {
+  client_id: string;
+  display_name: string;
+  is_agent: boolean;
+  screen_x: number | null;
+  screen_y: number | null;
+  tool: string;
+  hue: number;
+}
+
 interface KeyOutcome {
   handled: boolean;
   effect: string;
@@ -84,6 +94,9 @@ export interface CanvasBridge {
   readFrameView(query: FrameQuery): FrameView;
   readSemanticTree(): SemanticTree;
   readToolPrefs(): ToolPrefsSnapshot;
+  readRemotePeers(): PeerCursor[];
+  drainSyncOutbox(): string[];
+  receiveSyncMsg(rawJson: string): boolean;
   searchActions(query: string, isApple: boolean): ActionDescriptor[];
   handleKeyDown(input: KeyDownInput): KeyOutcome;
   handleKeyUp(code: string, nowMs: number): KeyOutcome;
@@ -132,6 +145,18 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
     readFrameView: (query) => buildFrameView(canvas, wasm.memory, query),
     readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
+    readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
+    drainSyncOutbox: () => {
+      const msgs = parseJson<unknown[]>(canvas.drainSyncOutboxJson(), []);
+      return msgs.map((m) => JSON.stringify(m));
+    },
+    receiveSyncMsg: (rawJson) => {
+      try {
+        return canvas.receiveSyncMsgJson(rawJson);
+      } catch {
+        return false;
+      }
+    },
     searchActions: (query, isApple) => parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
     handleKeyDown: (input) =>
       parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),

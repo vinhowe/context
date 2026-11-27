@@ -73,6 +73,25 @@ struct CanvasIPadApp: App {
           MetalCanvasRepresentable(bridge: bridge)
             .ignoresSafeArea()
 
+          ForEach(bridge.remotePeers) { peer in
+            if let x = peer.screen_x, let y = peer.screen_y {
+              let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
+              HStack(spacing: 4) {
+                Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
+                  .font(.system(size: 13, weight: .semibold))
+                  .foregroundStyle(accent)
+                Text(peer.display_name)
+                  .font(.system(size: 10, weight: .medium))
+                  .foregroundStyle(.white)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 2)
+                  .background(accent, in: Capsule())
+              }
+              .position(x: x + 24, y: y + 10)
+              .allowsHitTesting(false)
+            }
+          }
+
           VStack(spacing: 8) {
             HStack {
               FloatingBar {
@@ -96,11 +115,23 @@ struct CanvasIPadApp: App {
                 }
                 .buttonStyle(ConcentricBarButtonStyle(active: bridge.isPaletteOpen))
                 Divider().frame(height: 18)
-                Text("Metal 120Hz")
-                  .font(.system(size: 13))
-                  .foregroundStyle(.secondary)
-                  .padding(.horizontal, 10)
-                  .frame(height: 36)
+                HStack(spacing: 6) {
+                  Circle()
+                    .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
+                    .frame(width: 7, height: 7)
+                  Text(bridge.syncStatus == .online ? "Synced" : "Offline")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                  if !bridge.remotePeers.isEmpty {
+                    Text("+\(bridge.remotePeers.count)")
+                      .font(.system(size: 11, weight: .medium).monospacedDigit())
+                      .padding(.horizontal, 6)
+                      .padding(.vertical, 2)
+                      .background(Color.primary.opacity(0.08), in: Capsule())
+                  }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 36)
               }
 
               Spacer()

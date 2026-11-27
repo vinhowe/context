@@ -9,6 +9,7 @@ publish.workspace = true
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

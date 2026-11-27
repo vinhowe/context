@@ -4,7 +4,9 @@
 
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BoardId, Command, EraserMode, InputEvent, StylusSample};
+use canvas_schema::{
+    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, StylusSample, SyncServerMsg,
+};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use wasm_bindgen::prelude::*;
 
@@ -185,7 +187,7 @@ impl WasmCanvas {
         viewport_h: f64,
         label: &str,
     ) -> Result<String, JsValue> {
-        let count = self.engine.doc.nodes.len();
+        let count = self.engine.doc().nodes.len();
         #[allow(clippy::cast_precision_loss)]
         let stagger = ((count % 5) as f64) * 24.0;
         let center = self
@@ -229,7 +231,7 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = nodeCount)]
     #[must_use]
     pub fn node_count(&self) -> usize {
-        self.engine.doc.nodes.len()
+        self.engine.doc().nodes.len()
     }
 
     /// Rebuild flat GPU instance buffers for the current viewport (zero heap allocs once warm).
@@ -403,6 +405,85 @@ impl WasmCanvas {
                 .keybind_overrides
                 .insert(action_id.to_owned(), chord.trim().to_owned());
         }
+    }
+
+    #[wasm_bindgen(js_name = setClientIdentity)]
+    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str) {
+        self.engine
+            .set_client_identity(ClientId(client_id.to_owned()), display_name.to_owned());
+    }
+
+    #[wasm_bindgen(js_name = syncConnected)]
+    pub fn sync_connected(&mut self) {
+        self.engine.sync_connected();
+    }
+
+    #[wasm_bindgen(js_name = syncDisconnected)]
+    pub fn sync_disconnected(&mut self) {
+        self.engine.sync_disconnected();
+    }
+
+    /// Drain queued outbound sync protocol messages as a JSON array.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = drainSyncOutboxJson)]
+    pub fn drain_sync_outbox_json(&mut self) -> Result<String, JsValue> {
+        let msgs = self.engine.drain_sync_outbox();
+        serde_json::to_string(&msgs)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Feed a JSON-encoded `SyncServerMsg`; returns `true` if the view or peer presence changed.
+    ///
+    /// # Errors
+    /// Returns a JS string error if the server message is invalid JSON.
+    #[wasm_bindgen(js_name = receiveSyncMsgJson)]
+    pub fn receive_sync_msg_json(&mut self, msg_json: &str) -> Result<bool, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let msg: SyncServerMsg = serde_json::from_str(msg_json)
+                .map_err(|e| JsValue::from_str(&format!("invalid sync msg JSON: {e}")))?;
+            Ok(self.engine.receive_sync_msg(msg))
+        }))
+        .unwrap_or_else(|_| Err(JsValue::from_str("internal sync panic contained")))
+    }
+
+    #[wasm_bindgen(js_name = queuePresence)]
+    pub fn queue_presence(&mut self, screen_x: f64, screen_y: f64, visible: bool) {
+        let pos = if visible {
+            Some(Vec2::new(screen_x, screen_y))
+        } else {
+            None
+        };
+        self.engine.queue_presence_screen(pos);
+    }
+
+    /// Advance remote cursor springs and smooth wet-ink playout (`bit 1 = cursors`, `bit 2 = wet ink`).
+    #[wasm_bindgen(js_name = stepPresence)]
+    pub fn step_presence(&mut self, dt_secs: f64) -> u8 {
+        self.engine.step_presence(dt_secs).to_bits()
+    }
+
+    /// Return remote peers projected into screen coordinates as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = remotePeersScreenJson)]
+    pub fn remote_peers_screen_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.remote_peers_screen())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = syncPendingCount)]
+    #[must_use]
+    pub fn sync_pending_count(&self) -> usize {
+        self.engine.sync.pending_count()
+    }
+
+    #[wasm_bindgen(js_name = undoAgentTurn)]
+    pub fn undo_agent_turn(&mut self, turn_id: &str) -> bool {
+        self.engine
+            .undo_agent_turn(&AgentTurnId(turn_id.to_owned()))
     }
 }
 

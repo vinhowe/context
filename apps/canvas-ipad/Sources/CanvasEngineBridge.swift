@@ -95,8 +95,14 @@ final class CanvasEngineBridge {
   @ObservationIgnored nonisolated(unsafe) private let handle: OpaquePointer?
   @ObservationIgnored var onNeedsRedraw: (@MainActor () -> Void)?
   @ObservationIgnored private var kbObservers: [NSObjectProtocol] = []
+  @ObservationIgnored private var syncClient: CanvasSyncClient?
+  @ObservationIgnored private var lastPresenceStepTime: CFTimeInterval = CACurrentMediaTime()
+  @ObservationIgnored private var lastPresenceSendTime: CFTimeInterval = 0
+  let boardId: String
 
   var toolMode: CanvasToolMode = .select
+  var syncStatus: CanvasSyncStatus = .offline
+  var remotePeers: [ScreenPeerPresence] = []
   var eraserMode: CanvasEraserMode = .vectorSplit
   var penPresets: [Float] = [2.0, 4.0, 8.0]
   var activePenPreset: Int = 1
@@ -124,6 +130,7 @@ final class CanvasEngineBridge {
   var isIdle: Bool = false
 
   init(boardId: String = "home") {
+    self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
     let nc = NotificationCenter.default
     kbObservers.append(
@@ -136,6 +143,63 @@ final class CanvasEngineBridge {
         Task { @MainActor in self?.hasHardwareKeyboard = GCKeyboard.coalesced != nil }
       }
     )
+    let client = CanvasSyncClient(bridge: self)
+    syncClient = client
+    client.start()
+  }
+
+  // MARK: - Authoritative Sync & Presence
+
+  func setClientIdentity(clientId: String, displayName: String) {
+    guard let h = handle else { return }
+    clientId.withCString { cid in
+      displayName.withCString { name in
+        canvas_set_client_identity(h, cid, name)
+      }
+    }
+  }
+
+  func syncConnected() {
+    if let h = handle { canvas_sync_connected(h) }
+  }
+
+  func syncDisconnected() {
+    if let h = handle { canvas_sync_disconnected(h) }
+  }
+
+  func drainSyncOutbox() -> [String] {
+    guard let h = handle, let ptr = canvas_drain_sync_outbox_json(h) else { return [] }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+      let array = try? JSONSerialization.jsonObject(with: data) as? [Any]
+    else { return [] }
+    return array.compactMap { item in
+      guard let itemData = try? JSONSerialization.data(withJSONObject: item),
+        let str = String(data: itemData, encoding: .utf8)
+      else { return nil }
+      return str
+    }
+  }
+
+  func receiveSyncMsg(_ raw: String) -> Bool {
+    guard let h = handle else { return false }
+    return raw.withCString { canvas_receive_sync_msg_json(h, $0) }
+  }
+
+  func refreshRemotePeers() {
+    guard let h = handle, let ptr = canvas_remote_peers_screen_json(h) else {
+      remotePeers = []
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8) else { return }
+    remotePeers = (try? JSONDecoder().decode([ScreenPeerPresence].self, from: data)) ?? []
+  }
+
+  func flushSyncOutbox() {
+    syncClient?.flushOutbox()
   }
 
   deinit {
@@ -165,6 +229,7 @@ final class CanvasEngineBridge {
     }
     if effect != 0 {
       syncAfterAction(id: id)
+      flushSyncOutbox()
       onNeedsRedraw?()
     }
   }
@@ -192,6 +257,7 @@ final class CanvasEngineBridge {
       onNeedsRedraw?()
       return true
     case 1, 3:
+      flushSyncOutbox()
       onNeedsRedraw?()
       return true
     default:
@@ -342,6 +408,11 @@ final class CanvasEngineBridge {
   func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) {
     if let h = handle {
       canvas_pointer_down(h, x, y, tsMs, pressure)
+      if toolMode == .ink {
+        canvas_queue_presence(h, x, y, true)
+        lastPresenceSendTime = CACurrentMediaTime()
+        flushSyncOutbox()
+      }
     }
     onNeedsRedraw?()
   }
@@ -353,6 +424,16 @@ final class CanvasEngineBridge {
         canvas_pointer_move_batch(h, base, buf.count)
       }
     }
+    if toolMode == .ink {
+      let now = CACurrentMediaTime()
+      if now - lastPresenceSendTime >= 0.033 {
+        lastPresenceSendTime = now
+        let lastX = packed[packed.count - 4]
+        let lastY = packed[packed.count - 3]
+        canvas_queue_presence(h, lastX, lastY, true)
+        flushSyncOutbox()
+      }
+    }
     onNeedsRedraw?()
   }
 
@@ -360,6 +441,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_up(h, x, y, tsMs, pressure)
     }
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -367,6 +449,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_cancel(h)
     }
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -374,6 +457,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_create_card_centered(h, viewportW, viewportH)
     }
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -381,6 +465,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_undo(h)
     }
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -388,6 +473,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_redo(h)
     }
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -435,6 +521,16 @@ final class CanvasEngineBridge {
     }
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
+    let now = CACurrentMediaTime()
+    let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
+    lastPresenceStepTime = now
+    let step = canvas_step_presence(h, dt)
+    if (step & 1) != 0 {
+      refreshRemotePeers()
+    }
+    if step != 0 {
+      onNeedsRedraw?()
+    }
     return view
   }
 }

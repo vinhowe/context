@@ -64,6 +64,16 @@ declare module "$canvas-wasm" {
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
+    setClientIdentity(clientId: string, displayName: string): void;
+    syncConnected(): void;
+    syncDisconnected(): void;
+    drainSyncOutboxJson(): string;
+    receiveSyncMsgJson(msgJson: string): boolean;
+    queuePresence(screenX: number, screenY: number, visible: boolean): void;
+    stepPresence(dtSecs: number): number;
+    remotePeersScreenJson(): string;
+    syncPendingCount(): number;
+    undoAgentTurn(turnId: string): boolean;
   }
 
   export default function init(): Promise<InitOutput>;

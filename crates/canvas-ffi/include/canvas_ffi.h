@@ -81,6 +81,15 @@ uint8_t canvas_handle_key_down(
 uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
 void canvas_free_string(char *ptr);
 
+void canvas_set_client_identity(CanvasHandle *handle, const char *client_id, const char *display_name);
+void canvas_sync_connected(CanvasHandle *handle);
+void canvas_sync_disconnected(CanvasHandle *handle);
+char *canvas_drain_sync_outbox_json(CanvasHandle *handle);
+bool canvas_receive_sync_msg_json(CanvasHandle *handle, const char *msg_json);
+void canvas_queue_presence(CanvasHandle *handle, double screen_x, double screen_y, bool visible);
+uint8_t canvas_step_presence(CanvasHandle *handle, double dt_secs);
+char *canvas_remote_peers_screen_json(CanvasHandle *handle);
+
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
 
 #ifdef __cplusplus

@@ -457,7 +457,7 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
 }
 
 fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
-    let count = engine.doc.nodes.len();
+    let count = engine.doc().nodes.len();
     #[allow(clippy::cast_precision_loss)]
     let stagger = ((count % 5) as f64) * 24.0;
     let center = engine

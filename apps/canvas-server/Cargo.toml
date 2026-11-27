@@ -7,9 +7,13 @@ publish.workspace = true
 
 [dependencies]
 axum = { workspace = true }
+canvas-engine = { workspace = true }
+canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
+rusqlite = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 tokio = { workspace = true }
 
 [lints]

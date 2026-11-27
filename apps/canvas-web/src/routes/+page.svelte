@@ -1,22 +1,30 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { onMount } from "svelte";
-  import { computeHoverReticle, downloadFlightTrace } from "#lib/canvas-helpers";
+  import {
+    buildInputController,
+    computeHoverReticle,
+    createKeyHandlers,
+    downloadFlightTrace,
+  } from "#lib/canvas-helpers";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import PeerCursors from "#lib/components/PeerCursors.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
   import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
   import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
-  import { CanvasInputController, type RawKeyEvent, type ToolMode } from "#lib/input";
+  import type { ToolMode } from "#lib/input";
+  import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
   import {
     type ActionDescriptor,
     type CanvasBridge,
     createCanvasBridge,
     DEFAULT_TOOL_PREFS,
     type EraserMode,
+    type PeerCursor,
     type SemanticNode,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
@@ -32,10 +40,14 @@
   let nodeCount = $state(0);
   let canUndo = $state(false);
   let canRedo = $state(false);
+  let syncStatus = $state<SyncStatus>("idle");
+  let syncPending = $state(0);
+  let remotePeers = $state<PeerCursor[]>([]);
   let semanticNodes = $state<SemanticNode[]>([]);
 
   let bridge: CanvasBridge | null = null;
   let renderer: SurfaceRenderer | null = null;
+  let syncTransport: CanvasSyncTransport | null = null;
   let hoverPos: { x: number; y: number } | null = null;
   let isDrawingInk = false;
   let dirty = true;
@@ -54,7 +66,9 @@
     canUndo = c.canUndo();
     canRedo = c.canRedo();
     toolPrefs = bridge.readToolPrefs();
+    remotePeers = bridge.readRemotePeers();
     semanticNodes = bridge.readSemanticTree().reading_order;
+    syncTransport?.flushOutbox();
   }
 
   function runAction(actionId: string): void {
@@ -83,95 +97,17 @@
     markDirty();
   }
 
-  function handleKeyDown(ev: RawKeyEvent): boolean {
-    if (!bridge) return false;
-    const out = bridge.handleKeyDown(ev);
-    if (out.effect === "open_palette") {
+  const keyHandlers = createKeyHandlers({
+    getBridge: () => bridge,
+    togglePalette: () => {
       paletteOpen = !paletteOpen;
-      return true;
-    }
-    if (out.effect === "export_trace") {
-      downloadFlightTrace(bridge);
-      return true;
-    }
-    if (out.space_pan !== null) {
-      spacePanning = out.space_pan;
-      markDirty();
-      return true;
-    }
-    if (out.handled) {
-      syncUiSlice();
-      markDirty();
-    }
-    return out.handled;
-  }
-
-  function handleKeyUp(code: string, nowMs: number): void {
-    if (!bridge) return;
-    const out = bridge.handleKeyUp(code, nowMs);
-    if (out.space_pan !== null) {
-      spacePanning = out.space_pan;
-      markDirty();
-    } else if (out.handled) {
-      syncUiSlice();
-      markDirty();
-    }
-  }
-
-  function createInputController(el: HTMLCanvasElement): CanvasInputController {
-    return new CanvasInputController(el, {
-      getToolMode: () => toolMode,
-      isSpacePanning: () => spacePanning,
-      onPan: (dx, dy) => {
-        bridge?.canvas.pan(dx, dy);
-        markDirty();
-      },
-      onZoom: (ax, ay, factor) => {
-        bridge?.canvas.zoom(ax, ay, factor);
-        if (bridge) zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
-        markDirty();
-      },
-      onKeyDown: handleKeyDown,
-      onKeyUp: handleKeyUp,
-      onPointerDown: (x, y, ts, p) => {
-        isDrawingInk = toolMode === "ink";
-        if (toolMode === "eraser") hoverPos = { x, y };
-        bridge?.canvas.pointerDown(x, y, ts, p);
-        markDirty();
-      },
-      onPointerMoveBatch: (packed) => {
-        bridge?.canvas.pointerMoveBatch(packed);
-        markDirty();
-      },
-      onPointerUp: (x, y, ts, p) => {
-        isDrawingInk = false;
-        hoverPos = { x, y };
-        bridge?.canvas.pointerUp(x, y, ts, p);
-        syncUiSlice();
-        markDirty();
-      },
-      onPointerCancel: () => {
-        isDrawingInk = false;
-        bridge?.canvas.pointerCancel();
-        markDirty();
-      },
-      onResetModifiers: () => {
-        if (spacePanning) {
-          spacePanning = false;
-          bridge?.handleKeyUp("Space", performance.now());
-          markDirty();
-        }
-      },
-      onHover: (x, y) => {
-        hoverPos = { x, y };
-        if (toolMode === "ink" || toolMode === "eraser") markDirty();
-      },
-      onHoverEnd: () => {
-        hoverPos = null;
-        markDirty();
-      },
-    });
-  }
+    },
+    setSpacePanning: (active) => {
+      spacePanning = active;
+    },
+    syncUiSlice,
+    markDirty,
+  });
 
   function renderFrame(el: HTMLCanvasElement, isDark: boolean): void {
     if (!bridge || !renderer) return;
@@ -192,6 +128,75 @@
     renderer.render(view);
   }
 
+  async function bootCanvas(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): Promise<void> {
+    const boardId = new URLSearchParams(window.location.search).get("board") ?? "home";
+    const [loadedBridge, gpuRenderer] = await Promise.all([createCanvasBridge(boardId), tryCreateWebGpuRenderer(el)]);
+    if (signal.aborted) {
+      loadedBridge.dispose();
+      gpuRenderer?.dispose();
+      return;
+    }
+    bridge = loadedBridge;
+    renderer = gpuRenderer ?? createCanvas2dRenderer(el);
+    backend = renderer.backend;
+    bridge.canvas.setToolMode(toolMode);
+    syncTransport = new CanvasSyncTransport(loadedBridge, boardId, {
+      onStatusChange: (status, pending) => {
+        syncStatus = status;
+        syncPending = pending;
+      },
+      onRemoteUpdate: () => {
+        syncUiSlice();
+        markDirty();
+      },
+    });
+    syncTransport.start();
+    syncUiSlice();
+    markDirty();
+    startLoop();
+  }
+
+  function attachInput(el: HTMLCanvasElement): ReturnType<typeof buildInputController> {
+    const input = buildInputController(el, {
+      getBridge: () => bridge,
+      getSync: () => syncTransport,
+      getToolMode: () => toolMode,
+      getSpacePanning: () => spacePanning,
+      setSpacePanning: (active) => {
+        spacePanning = active;
+      },
+      setHoverPos: (pos) => {
+        hoverPos = pos;
+      },
+      setDrawingInk: (drawing) => {
+        isDrawingInk = drawing;
+      },
+      onKeyDown: keyHandlers.onKeyDown,
+      onKeyUp: keyHandlers.onKeyUp,
+      onCameraMoved: () => {
+        if (bridge) {
+          zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
+          remotePeers = bridge.readRemotePeers();
+        }
+        markDirty();
+      },
+      onCommitUi: () => {
+        syncUiSlice();
+        markDirty();
+      },
+      markDirty,
+    });
+    input.attach();
+    return input;
+  }
+
+  function stepPresenceFrame(dtSecs: number): void {
+    if (!bridge) return;
+    const step = bridge.canvas.stepPresence(dtSecs);
+    if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
+    if ((step & 2) !== 0) dirty = true;
+  }
+
   onMount(() => {
     if (!canvasEl) return;
     const el = canvasEl;
@@ -199,16 +204,18 @@
     const abort = new AbortController();
     let rafId = 0;
 
-    const input = createInputController(el);
-    input.attach();
-
+    const input = attachInput(el);
     const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
     mediaDark.addEventListener("change", markDirty);
     window.addEventListener("resize", markDirty);
 
+    let lastTickMs = performance.now();
     const tick = (nowMs: number): void => {
       if (abort.signal.aborted) return;
+      const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
+      lastTickMs = nowMs;
       if (input.flushFrame(nowMs)) dirty = true;
+      stepPresenceFrame(dtSecs);
       if (dirty && bridge && renderer) {
         dirty = false;
         renderFrame(el, mediaDark.matches);
@@ -216,21 +223,9 @@
       rafId = requestAnimationFrame(tick);
     };
 
-    void (async () => {
-      const [loadedBridge, gpuRenderer] = await Promise.all([createCanvasBridge("home"), tryCreateWebGpuRenderer(el)]);
-      if (abort.signal.aborted) {
-        loadedBridge.dispose();
-        gpuRenderer?.dispose();
-        return;
-      }
-      bridge = loadedBridge;
-      renderer = gpuRenderer ?? createCanvas2dRenderer(el);
-      backend = renderer.backend;
-      bridge.canvas.setToolMode(toolMode);
-      syncUiSlice();
-      markDirty();
+    void bootCanvas(el, abort.signal, () => {
       rafId = requestAnimationFrame(tick);
-    })();
+    });
 
     return () => {
       abort.abort();
@@ -238,8 +233,10 @@
       input.detach();
       mediaDark.removeEventListener("change", markDirty);
       window.removeEventListener("resize", markDirty);
+      syncTransport?.dispose();
       renderer?.dispose();
       bridge?.dispose();
+      syncTransport = null;
       renderer = null;
       bridge = null;
     };
@@ -252,6 +249,7 @@
 
 <main class="relative h-screen w-screen overflow-hidden bg-background text-foreground">
   <canvas bind:this={canvasEl} class="block h-full w-full touch-none {cursorClass}"></canvas>
+  <PeerCursors peers={remotePeers} />
 
   <header class="pointer-events-none fixed inset-x-0 top-4 z-20 flex flex-col gap-2 px-4">
     <CanvasToolbar
@@ -260,6 +258,9 @@
       {isApple}
       {canUndo}
       {canRedo}
+      {syncStatus}
+      {syncPending}
+      peerCount={remotePeers.length}
       onOpenPalette={() => {
         paletteOpen = true;
       }}

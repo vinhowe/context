@@ -1,0 +1,479 @@
+use crate::{PushOutcome, SyncClient, SyncServerState, UndoStack};
+use canvas_math::{Oklch, Rect};
+use canvas_schema::{
+    AgentTurnId, AtomicPatch, BoardId, ClientId, Node, NodeId, NodeKind, NodeOp, SyncClientMsg,
+    SyncServerMsg,
+};
+use std::collections::BTreeMap;
+
+/// Deterministic `SplitMix64` PRNG (zero external dependencies, reproducible from one `u64` seed).
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn range(&mut self, upper: usize) -> usize {
+        if upper == 0 {
+            return 0;
+        }
+        usize::try_from(self.next_u64() % u64::try_from(upper).unwrap_or(1)).unwrap_or(0)
+    }
+}
+
+struct SimPeer {
+    client: SyncClient,
+    undo: UndoStack,
+    online: bool,
+    local_node_seq: u64,
+    inbox: Vec<SyncServerMsg>,
+    in_flight_to_server: Vec<SyncClientMsg>,
+    last_created_unacked: Option<NodeId>,
+}
+
+impl SimPeer {
+    fn new(board_id: &BoardId, name: &str, is_agent: bool) -> Self {
+        let mut client = SyncClient::new(
+            board_id.clone(),
+            ClientId(name.to_owned()),
+            name.to_owned(),
+            is_agent,
+        );
+        client.on_connected();
+        let initial = client.drain_outbox();
+        Self {
+            client,
+            undo: UndoStack::default(),
+            online: true,
+            local_node_seq: 1,
+            inbox: Vec::new(),
+            in_flight_to_server: initial,
+            last_created_unacked: None,
+        }
+    }
+
+    fn alloc_id(&mut self) -> NodeId {
+        let seq = self.local_node_seq;
+        self.local_node_seq = self.local_node_seq.saturating_add(1);
+        NodeId(format!("n-{}-{seq}", self.client.client_id.0))
+    }
+
+    fn make_card(&mut self, rng: &mut Rng, parent: Option<NodeId>) -> Node {
+        let id = self.alloc_id();
+        let x = f64::from(u32::try_from(rng.next_u64() % 1000).unwrap_or(0));
+        let y = f64::from(u32::try_from(rng.next_u64() % 1000).unwrap_or(0));
+        Node {
+            id: id.clone(),
+            parent,
+            bounds: Rect::new(x, y, 160.0, 90.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: NodeKind::Card {
+                text_key: id.0,
+                fill: Oklch::new(0.7, 0.05, 220.0, 1.0),
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
+    fn submit(&mut self, patch: AtomicPatch, record_undo: bool) {
+        if record_undo {
+            self.undo.record(&patch);
+        }
+        let _ = self.client.queue_local_patch(patch);
+        if self.online {
+            self.in_flight_to_server.extend(self.client.drain_outbox());
+        }
+    }
+
+    fn toggle_connection(&mut self) {
+        if self.online {
+            self.online = false;
+            self.inbox.clear();
+            self.in_flight_to_server.clear();
+            self.client.on_disconnected();
+        } else {
+            self.online = true;
+            self.client.on_connected();
+            self.in_flight_to_server.extend(self.client.drain_outbox());
+        }
+    }
+}
+
+fn edit_create(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng, turn_counter: &mut u64) {
+    let parent = if !ids.is_empty() && rng.range(3) == 0 {
+        ids.get(rng.range(ids.len())).cloned()
+    } else {
+        None
+    };
+    let node = peer.make_card(rng, parent);
+    let id = node.id.clone();
+    let turn = if peer.client.is_agent {
+        *turn_counter += 1;
+        Some(AgentTurnId(format!("turn-{turn_counter}")))
+    } else {
+        None
+    };
+    peer.last_created_unacked = Some(id.clone());
+    peer.submit(
+        AtomicPatch {
+            ops: vec![NodeOp::Upsert(node)],
+            inverse: vec![NodeOp::Remove(id)],
+            agent_turn: turn,
+        },
+        true,
+    );
+}
+
+fn edit_translate(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
+    if let Some(id) = ids.get(rng.range(ids.len())).cloned()
+        && let Some(orig) = peer.client.view_doc.nodes.get(&id).cloned()
+    {
+        let mut moved = orig.clone();
+        moved.bounds.x += 12.0;
+        moved.bounds.y -= 7.0;
+        peer.submit(
+            AtomicPatch {
+                ops: vec![NodeOp::Upsert(moved)],
+                inverse: vec![NodeOp::Upsert(orig)],
+                agent_turn: None,
+            },
+            true,
+        );
+    }
+}
+
+fn edit_delete(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
+    if let Some(id) = ids.get(rng.range(ids.len())).cloned()
+        && let Some(orig) = peer.client.view_doc.nodes.get(&id).cloned()
+    {
+        if peer.last_created_unacked.as_ref() == Some(&id) {
+            peer.last_created_unacked = None;
+        }
+        peer.submit(
+            AtomicPatch {
+                ops: vec![NodeOp::Remove(id)],
+                inverse: vec![NodeOp::Upsert(orig)],
+                agent_turn: None,
+            },
+            true,
+        );
+    }
+}
+
+fn edit_reparent(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
+    let child_idx = rng.range(ids.len());
+    let parent_idx = rng.range(ids.len());
+    if child_idx != parent_idx
+        && let (Some(cid), Some(pid)) = (ids.get(child_idx), ids.get(parent_idx))
+        && let Some(orig) = peer.client.view_doc.nodes.get(cid).cloned()
+    {
+        let mut reparented = orig.clone();
+        reparented.parent = Some(pid.clone());
+        peer.submit(
+            AtomicPatch {
+                ops: vec![NodeOp::Upsert(reparented)],
+                inverse: vec![NodeOp::Upsert(orig)],
+                agent_turn: None,
+            },
+            true,
+        );
+    }
+}
+
+fn apply_random_edit(peer: &mut SimPeer, rng: &mut Rng, turn_counter: &mut u64) {
+    let ids: Vec<NodeId> = peer.client.view_doc.nodes.keys().cloned().collect();
+    match rng.range(7) {
+        0 | 1 => edit_create(peer, &ids, rng, turn_counter),
+        2 if !ids.is_empty() => edit_translate(peer, &ids, rng),
+        3 if !ids.is_empty() => edit_delete(peer, &ids, rng),
+        4 if ids.len() >= 2 => edit_reparent(peer, &ids, rng),
+        5 => {
+            if let Some(patch) = peer.undo.pop_undo() {
+                peer.last_created_unacked = None;
+                peer.submit(patch, false);
+            }
+        }
+        _ => {
+            if let Some(patch) = peer.undo.pop_redo() {
+                peer.last_created_unacked = None;
+                peer.submit(patch, false);
+            }
+        }
+    }
+}
+
+fn route_to_server(
+    server: &mut SyncServerState,
+    peers: &mut [SimPeer],
+    sender_idx: usize,
+    msg: SyncClientMsg,
+) {
+    match msg {
+        SyncClientMsg::Hello { last_seen_seq, .. } => {
+            let replies = server.handle_hello(last_seen_seq);
+            if let Some(p) = peers.get_mut(sender_idx)
+                && p.online
+            {
+                p.inbox.extend(replies);
+            }
+        }
+        SyncClientMsg::PushPatch { op_id, patch } => match server.handle_push(op_id, patch) {
+            PushOutcome::Broadcast(bcast) => {
+                for peer in peers.iter_mut() {
+                    if peer.online {
+                        peer.inbox.push(bcast.clone());
+                    }
+                }
+            }
+            PushOutcome::IdempotentAck(reply) | PushOutcome::Rejected(reply) => {
+                if let Some(p) = peers.get_mut(sender_idx)
+                    && p.online
+                {
+                    p.inbox.push(reply);
+                }
+            }
+        },
+        SyncClientMsg::Presence { .. } => {}
+    }
+}
+
+fn deliver_one_to_server(
+    server: &mut SyncServerState,
+    peers: &mut [SimPeer],
+    sender_idx: usize,
+    rng: &mut Rng,
+) {
+    let Some(sender) = peers.get_mut(sender_idx) else {
+        return;
+    };
+    if sender.in_flight_to_server.is_empty() {
+        return;
+    }
+    let msg_idx = rng.range(sender.in_flight_to_server.len());
+    let msg = sender.in_flight_to_server.remove(msg_idx);
+    if rng.range(10) == 0 {
+        sender.in_flight_to_server.push(msg.clone());
+    }
+    if rng.range(10) == 0 {
+        return;
+    }
+    route_to_server(server, peers, sender_idx, msg);
+}
+
+fn deliver_one_to_client(peer: &mut SimPeer, rng: &mut Rng, seed: u64) {
+    if !peer.online || peer.inbox.is_empty() {
+        return;
+    }
+    let msg_idx = rng.range(peer.inbox.len());
+    let msg = peer.inbox.remove(msg_idx);
+
+    let is_unrelated_remote = match &msg {
+        SyncServerMsg::Committed { op_id, .. } => op_id.client != peer.client.client_id,
+        _ => false,
+    };
+    let tracked = peer.last_created_unacked.clone();
+    let had_tracked_before = tracked
+        .as_ref()
+        .is_some_and(|id| peer.client.view_doc.nodes.contains_key(id));
+
+    let _ = peer.client.receive_server_msg(msg);
+
+    if is_unrelated_remote
+        && had_tracked_before
+        && peer.client.pending_count() > 0
+        && let Some(id) = &tracked
+    {
+        assert!(
+            peer.client.view_doc.nodes.contains_key(id),
+            "DST seed {seed}: flicker detected on un-ACKed node {}",
+            id.0
+        );
+    }
+}
+
+fn check_all_invariants(server: &SyncServerState, peers: &[SimPeer], seed: u64) {
+    assert!(
+        server.doc.check_invariants().is_ok(),
+        "DST seed {seed}: server invariant violation: {:?}",
+        server.doc.check_invariants()
+    );
+    for peer in peers {
+        assert!(
+            peer.client.server_doc.check_invariants().is_ok(),
+            "DST seed {seed}: client {} server_doc violation",
+            peer.client.client_id.0,
+        );
+        assert!(
+            peer.client.view_doc.check_invariants().is_ok(),
+            "DST seed {seed}: client {} view_doc violation",
+            peer.client.client_id.0,
+        );
+    }
+}
+
+fn drain_all_peers(server: &mut SyncServerState, peers: &mut [SimPeer]) {
+    for peer in peers.iter_mut() {
+        peer.online = true;
+        peer.inbox.clear();
+        peer.in_flight_to_server.clear();
+        peer.client.on_connected();
+        peer.in_flight_to_server.extend(peer.client.drain_outbox());
+    }
+    for _ in 0..16 {
+        let mut moved = false;
+        for idx in 0..peers.len() {
+            while let Some(msg) = peers.get_mut(idx).and_then(|p| {
+                if p.in_flight_to_server.is_empty() {
+                    None
+                } else {
+                    Some(p.in_flight_to_server.remove(0))
+                }
+            }) {
+                moved = true;
+                route_to_server(server, peers, idx, msg);
+            }
+        }
+        for peer in peers.iter_mut() {
+            while !peer.inbox.is_empty() {
+                moved = true;
+                let msg = peer.inbox.remove(0);
+                let _ = peer.client.receive_server_msg(msg);
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
+fn assert_converged(server: &SyncServerState, peers: &[SimPeer], seed: u64) {
+    check_all_invariants(server, peers, seed);
+    let server_hash = server.doc.canonical_hash();
+    for peer in peers {
+        assert_eq!(
+            peer.client.pending_count(),
+            0,
+            "DST seed {seed}: peer {} still had pending ops",
+            peer.client.client_id.0
+        );
+        assert_eq!(
+            peer.client.view_doc.canonical_hash(),
+            server_hash,
+            "DST seed {seed}: peer {} diverged from server canonical hash",
+            peer.client.client_id.0
+        );
+        assert_eq!(
+            peer.client.view_doc.nodes, server.doc.nodes,
+            "DST seed {seed}: peer {} nodes differ from server",
+            peer.client.client_id.0
+        );
+    }
+}
+
+fn run_chaos_seed(seed: u64, steps: usize) {
+    let mut rng = Rng::new(seed);
+    let board_id = BoardId(format!("dst-{seed}"));
+    let mut server = SyncServerState::new(board_id.clone());
+    let mut peers = vec![
+        SimPeer::new(&board_id, "web", false),
+        SimPeer::new(&board_id, "ipad", false),
+        SimPeer::new(&board_id, "desktop", false),
+        SimPeer::new(&board_id, "ai", true),
+    ];
+    let mut turn_counter = 0_u64;
+
+    for _ in 0..steps {
+        let peer_idx = rng.range(peers.len());
+        match rng.range(10) {
+            0..=3 => {
+                if let Some(peer) = peers.get_mut(peer_idx) {
+                    apply_random_edit(peer, &mut rng, &mut turn_counter);
+                }
+            }
+            4..=6 => deliver_one_to_server(&mut server, &mut peers, peer_idx, &mut rng),
+            7..=8 => {
+                if let Some(peer) = peers.get_mut(peer_idx) {
+                    deliver_one_to_client(peer, &mut rng, seed);
+                }
+            }
+            _ => {
+                if let Some(peer) = peers.get_mut(peer_idx) {
+                    peer.toggle_connection();
+                }
+            }
+        }
+        check_all_invariants(&server, &peers, seed);
+    }
+
+    drain_all_peers(&mut server, &mut peers);
+    assert_converged(&server, &peers, seed);
+}
+
+#[test]
+fn dst_chaos_fuzzer_strong_eventual_consistency_and_invariants() {
+    for seed in 1_u64..=40 {
+        run_chaos_seed(seed.wrapping_mul(0x517c_c1b7_2722_0a95), 250);
+    }
+}
+
+#[test]
+fn server_undo_agent_turn_reverts_entire_multi_op_turn() {
+    let board_id = BoardId("ai-undo".to_owned());
+    let mut server = SyncServerState::new(board_id.clone());
+    let turn = AgentTurnId("turn-42".to_owned());
+    let mut ai = SimPeer::new(&board_id, "ai", true);
+    let mut rng = Rng::new(99);
+
+    let card1 = ai.make_card(&mut rng, None);
+    let card2 = ai.make_card(&mut rng, Some(card1.id.clone()));
+    let _ = server.handle_push(
+        canvas_schema::OpId {
+            client: ClientId("ai".to_owned()),
+            seq: 1,
+        },
+        AtomicPatch {
+            ops: vec![NodeOp::Upsert(card1.clone())],
+            inverse: vec![NodeOp::Remove(card1.id.clone())],
+            agent_turn: Some(turn.clone()),
+        },
+    );
+    let _ = server.handle_push(
+        canvas_schema::OpId {
+            client: ClientId("ai".to_owned()),
+            seq: 2,
+        },
+        AtomicPatch {
+            ops: vec![NodeOp::Upsert(card2.clone())],
+            inverse: vec![NodeOp::Remove(card2.id.clone())],
+            agent_turn: Some(turn.clone()),
+        },
+    );
+    assert_eq!(server.doc.nodes.len(), 2);
+
+    let outcome = server.undo_agent_turn(
+        canvas_schema::OpId {
+            client: ClientId("web".to_owned()),
+            seq: 1,
+        },
+        &turn,
+    );
+    assert!(matches!(outcome, PushOutcome::Broadcast(_)));
+    if let PushOutcome::Broadcast(msg) = outcome {
+        // Verify JSON wire round-trip for every SyncServerMsg including NodeOp::Remove!
+        let encoded = serde_json::to_string(&msg).unwrap();
+        let decoded: SyncServerMsg = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, msg);
+    }
+    assert!(server.doc.nodes.is_empty());
+    assert!(server.doc.check_invariants().is_ok());
+}
