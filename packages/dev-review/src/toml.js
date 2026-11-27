@@ -64,7 +64,7 @@ export function serializeCatalogToml(catalog) {
     '# - status = "draft"    -> rendered in metric-matched Comic Relief (AI-authored, awaiting review)',
     '# - status = "approved" -> rendered in DM Sans (explicitly approved by the user)',
     "#",
-    '# Guardrail: AI agents must NEVER set status = "approved" (enforced by .agents/hooks/guard-configs.sh).',
+    '# Guardrail: AI agents must NEVER set status = "approved" (enforced by scripts/guard-copy-catalog.sh via PreToolUse hooks).',
     "",
   ];
 

@@ -2,8 +2,8 @@
 
 Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
 agent (`server/`, `apps/overlay/`, see `DESIGN.md`), the threads system (`apps/sidebar/`, `hub/`,
-see `apps/sidebar/DESIGN.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
-`packages/dev-review`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
+see `apps/sidebar/DESIGN.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`, `packages/dev-review`,
+`packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
 for whatever you touch before changing it.
 
 ## How we work

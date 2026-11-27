@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { CopyReviewAdapter } from "./copy-store.svelte";
+  import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
   import DevFeedbackDrawer from "./DevFeedbackDrawer.svelte";
   import DevInspectorPopover from "./DevInspectorPopover.svelte";
   import { devFeedback } from "./feedback.svelte";
@@ -14,16 +14,19 @@
 
   const { copy, feedbackEndpoint = "/__dev/feedback", feedbackFileLabel = ".local/ui-feedback.json" }: Props = $props();
 
+  const contextCopy = getCopyStore();
+  const activeCopy = $derived(copy ?? contextCopy);
+
   let copiedPrompt = $state(false);
 
   function toggleInspect(): void {
     const next = devFeedback.toggleInspect();
-    if (copy) copy.reviewMode = next;
+    if (activeCopy) activeCopy.reviewMode = next;
   }
 
   function stopInspect(): void {
     devFeedback.stopInspect();
-    if (copy) copy.reviewMode = false;
+    if (activeCopy) activeCopy.reviewMode = false;
   }
 
   function handleOverlayMove(e: PointerEvent): void {
@@ -95,7 +98,7 @@
 {/if}
 
 {#if devFeedback.selected}
-  <DevInspectorPopover target={devFeedback.selected} {copy} />
+  <DevInspectorPopover target={devFeedback.selected} copy={activeCopy} />
 {/if}
 
 {#if devFeedback.drawerOpen}
@@ -115,8 +118,8 @@
       <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
     </svg>
     <span>{devFeedback.inspecting ? "Inspecting" : "Inspect"}</span>
-    {#if copy && copy.draftCount > 0}
-      <span class="dr-count">{copy.draftCount}</span>
+    {#if activeCopy && activeCopy.draftCount > 0}
+      <span class="dr-count">{activeCopy.draftCount}</span>
     {/if}
   </button>
 

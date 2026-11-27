@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
   import { Plus } from "lucide-svelte";
   import { hexToOklch, oklchToCss } from "$lib/color";
   import Button from "$lib/components/ui/button/Button.svelte";
   import FloatingBar from "$lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "$lib/components/ui/separator/Separator.svelte";
-  import Copy from "$lib/copy/Copy.svelte";
   import type { ToolMode } from "$lib/input";
   import type { EraserMode, ToolPrefsSnapshot } from "$lib/wasm/bridge";
 

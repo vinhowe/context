@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Search } from "lucide-svelte";
   import { tick } from "svelte";
-  import Copy from "$lib/copy/Copy.svelte";
   import type { ActionDescriptor } from "$lib/wasm/bridge";
 
   interface Props {
@@ -12,6 +12,9 @@
   }
 
   const { open, search, onRun, onClose }: Props = $props();
+
+  const copyStore = getCopyStore();
+  const placeholderCopy = $derived(copyText(copyStore, "palette.placeholder"));
 
   let query = $state("");
   let selectedIndex = $state(0);
@@ -78,7 +81,7 @@
           bind:this={inputEl}
           bind:value={query}
           type="text"
-          placeholder="Search commands..."
+          placeholder={placeholderCopy.text}
           class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         <kbd class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">

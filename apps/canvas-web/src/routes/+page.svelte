@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
   import { onMount } from "svelte";
   import { computeHoverReticle, downloadFlightTrace } from "$lib/canvas-helpers";
   import CanvasToolbar from "$lib/components/CanvasToolbar.svelte";
@@ -6,7 +7,6 @@
   import ToolConfigBar from "$lib/components/ToolConfigBar.svelte";
   import Button from "$lib/components/ui/button/Button.svelte";
   import FloatingBar from "$lib/components/ui/floating-bar/FloatingBar.svelte";
-  import Copy from "$lib/copy/Copy.svelte";
   import { createCanvas2dRenderer } from "$lib/gpu/canvas2d-renderer";
   import type { RendererBackend, SurfaceRenderer } from "$lib/gpu/types";
   import { tryCreateWebGpuRenderer } from "$lib/gpu/webgpu-renderer";
