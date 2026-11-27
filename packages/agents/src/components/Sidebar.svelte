@@ -9,7 +9,6 @@
   import { connectionPhase, machines } from "../lib/machines";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Plus from "@lucide/svelte/icons/plus";
-  import Server from "@lucide/svelte/icons/server";
 
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
@@ -21,12 +20,10 @@
     localId,
     phase,
     onExit,
-    onServerConfig,
   }: {
     localId: EnvironmentId;
     phase: string;
     onExit?: (() => void) | undefined;
-    onServerConfig?: (() => void) | undefined;
   } = $props();
 
   /** A thread's cursor id: thread ids are only unique on their machine. */
@@ -162,18 +159,6 @@
       </span>
     </div>
     <div class="flex shrink-0 items-center gap-1.5">
-      {#if onServerConfig}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          title={plain(copy("agents.server.configure"))}
-          data-action="server-config"
-          onclick={onServerConfig}
-        >
-          <Server />
-        </Button>
-      {/if}
       <span
         class="flex shrink-0 items-center gap-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
         title={plain(copy("agents.sidebar.connection", { phase }))}

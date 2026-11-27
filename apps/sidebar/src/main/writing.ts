@@ -77,6 +77,7 @@ export class WritingWindows {
       dir: string;
       /** Which entries are open in a tab now (for the sidebar). */
       changed: (entries: string[]) => void;
+      onVisibilityChange?: () => void;
     },
   ) {
     this.file = join(o.dir, "writing.json");
@@ -215,9 +216,14 @@ export class WritingWindows {
     this.win?.webContents.send("write:tabs", { tabs: [...this.tabs], active: this.active });
   }
 
+  isVisible(): boolean {
+    return Boolean(this.win && !this.win.isDestroyed() && this.win.isVisible());
+  }
+
   /** In the Dock while the window's up (its icon is context.app's own: context-app.sh). */
   private dock(): void {
-    if (process.platform === "darwin") app.setActivationPolicy(this.win?.isVisible() ? "regular" : "accessory");
+    if (this.o.onVisibilityChange) this.o.onVisibilityChange();
+    else if (process.platform === "darwin") app.setActivationPolicy(this.isVisible() ? "regular" : "accessory");
     this.keepSoon();
   }
 

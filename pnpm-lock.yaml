@@ -398,6 +398,9 @@ importers:
       marked:
         specifier: ^15.0.4
         version: 15.0.12
+      t3:
+        specifier: 0.1.13
+        version: 0.1.13
     devDependencies:
       '@codemirror/commands':
         specifier: ^6.7.1
@@ -532,6 +535,9 @@ importers:
       '@context/ui-theme':
         specifier: workspace:*
         version: link:../ui-theme
+      '@effect/platform-node':
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6)(redis@6.4.0(@opentelemetry/api@1.10.0))
       '@replit/codemirror-vim':
         specifier: ^6.3.0
         version: 6.4.0(@codemirror/commands@6.11.0)(@codemirror/language@6.13.1)(@codemirror/search@6.7.1)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)
@@ -544,6 +550,9 @@ importers:
       '@t3tools/shared':
         specifier: link:../../vendor/t3code/packages/shared
         version: link:../../vendor/t3code/packages/shared
+      '@t3tools/ssh':
+        specifier: link:../../vendor/t3code/packages/ssh
+        version: link:../../vendor/t3code/packages/ssh
       dompurify:
         specifier: ^3.2.3
         version: 3.4.14
@@ -566,6 +575,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1))
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.1
       cn:
         specifier: ^0.5.2
         version: 0.5.2
@@ -4325,6 +4337,11 @@ packages:
     resolution: {integrity: sha512-Lcxbj8I/KAbpY+VjtY4ENQBV0dDCipfGAhqb51XQZ67CIQqXgsv/8dPkbILaj4Fb6/b6JAEM/PIVbILXgDQy2g==}
     engines: {node: '>=18'}
 
+  t3@0.1.13:
+    resolution: {integrity: sha512-eZwvOo6N+zZb9g8vK1PYI7S3kOeVyjcFLOAME3YVbpvRGp6qZo21VfBHRCgOidoJGWiUdNRtFkIEGUs1I1wTSw==}
+    engines: {node: '>=20.11'}
+    hasBin: true
+
   tabbable@6.5.2:
     resolution: {integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==}
 
@@ -8052,6 +8069,8 @@ snapshots:
       zimmerframe: 1.1.4
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+
+  t3@0.1.13: {}
 
   tabbable@6.5.2: {}
 

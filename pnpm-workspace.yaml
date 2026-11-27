@@ -16,6 +16,7 @@ minimumReleaseAgeExclude:
   - "@effect/platform-node@4.1.6"
   - "@effect/vitest@4.1.6"
   - effect@4.1.6
+  - t3@0.1.13
 
 overrides:
   "@livestore/common": "0.5.0"

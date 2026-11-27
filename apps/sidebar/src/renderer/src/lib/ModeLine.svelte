@@ -7,7 +7,6 @@
   // what's the pane's: the mode, messages, keys and sync.
   import { Copy } from "@context/dev-review";
   import type { SyncStatus } from "$shared/ipc";
-  import { agentsState, toggleAgents } from "./agents.svelte";
   import { copyPlain } from "./copy";
   import { editing } from "./mdmode.svelte";
   import { outline } from "./selection.svelte";
@@ -19,7 +18,6 @@
   import CommandLine from "./CommandLine.svelte";
   import Keys from "./Keys.svelte";
   import Rich from "./Rich.svelte";
-  import Bot from "@lucide/svelte/icons/bot";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
 
@@ -123,12 +121,6 @@
       >
     {/if}
     {#if !saying && !ui.bare}
-      <button
-        class="flex items-center gap-0.5 hover:text-foreground {agentsState.open ? 'text-foreground' : ''}"
-        title={copyPlain("sidebar.mode.agents_title")}
-        use:tally={"agents.view"}
-        onclick={toggleAgents}><Bot class="size-3" /><Copy id="sidebar.modeline.agents" /></button
-      >
       <button
         class="hover:text-foreground"
         title={copyPlain("sidebar.mode.dock_title")}

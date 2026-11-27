@@ -1,6 +1,18 @@
-// The renderer's window onto main: `window.sidebar`, typed by the contract in $shared/ipc.
-import { contextBridge, ipcRenderer } from "electron";
+// The renderer's window onto main: `window.sidebar` (typed by $shared/ipc) and `window.desktopBridge`
+// (the T3 desktop bridge subset consumed by `@context/agents`).
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import type { Commands, Pushes, Requests } from "../shared/ipc";
+
+if (process.platform === "darwin" && location.hash === "#agents") {
+  const syncInset = () => {
+    document.documentElement.style.setProperty(
+      "--desktop-window-controls-inset",
+      `${String(90 / webFrame.getZoomFactor())}px`,
+    );
+  };
+  window.addEventListener("DOMContentLoaded", syncInset, { once: true });
+  window.addEventListener("resize", syncInset);
+}
 
 const invoke = <K extends keyof Requests>(channel: K, ...args: Requests[K]["args"]) =>
   ipcRenderer.invoke(channel, ...args) as Promise<Requests[K]["result"]>;
@@ -37,6 +49,8 @@ const api = {
   writingTabClosed: (entry: Commands["write:tab-closed"][0]) => tell("write:tab-closed", entry),
   onWarm: on("win:warm"),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
+  openAgents: (target: Commands["agents:open"][0]) => tell("agents:open", target),
+  onAgentsNavigate: on("agents:navigate"),
   popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
   inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),
@@ -64,5 +78,39 @@ const api = {
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);
+
+const desktopBridge = {
+  getLocalEnvironmentBootstraps: (): readonly unknown[] =>
+    ipcRenderer.sendSync("agents-bridge:local-bootstraps") as readonly unknown[],
+  getLocalEnvironmentBearerToken: (): Promise<string> => ipcRenderer.invoke("agents-bridge:local-token"),
+  getConnectionCatalog: (): Promise<string | null> => ipcRenderer.invoke("agents-bridge:catalog-get"),
+  setConnectionCatalog: (catalog: string): Promise<boolean> => ipcRenderer.invoke("agents-bridge:catalog-set", catalog),
+  discoverSshHosts: (): Promise<readonly unknown[]> => ipcRenderer.invoke("agents-bridge:ssh-discover"),
+  resolveSshHost: (alias: string): Promise<unknown> => ipcRenderer.invoke("agents-bridge:ssh-resolve", alias),
+  ensureSshEnvironment: (target: unknown, options?: { issuePairingToken?: boolean }): Promise<unknown> =>
+    ipcRenderer.invoke("agents-bridge:ssh-ensure", target, options),
+  disconnectSshEnvironment: (target: unknown): Promise<void> =>
+    ipcRenderer.invoke("agents-bridge:ssh-disconnect", target),
+  fetchSshEnvironmentDescriptor: (httpBaseUrl: string): Promise<unknown> =>
+    ipcRenderer.invoke("agents-bridge:ssh-descriptor", httpBaseUrl),
+  bootstrapSshBearerSession: (httpBaseUrl: string, credential: string): Promise<unknown> =>
+    ipcRenderer.invoke("agents-bridge:ssh-bootstrap", httpBaseUrl, credential),
+  fetchSshSessionState: (httpBaseUrl: string, bearerToken: string): Promise<unknown> =>
+    ipcRenderer.invoke("agents-bridge:ssh-session", httpBaseUrl, bearerToken),
+  onSshPasswordPrompt: (listener: (request: unknown) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, request: unknown) => listener(request);
+    ipcRenderer.on("agents-bridge:ssh-prompt", handler);
+    return () => ipcRenderer.removeListener("agents-bridge:ssh-prompt", handler);
+  },
+  onSshPasswordPromptSettled: (listener: (requestId: string) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, requestId: string) => listener(requestId);
+    ipcRenderer.on("agents-bridge:ssh-prompt-settled", handler);
+    return () => ipcRenderer.removeListener("agents-bridge:ssh-prompt-settled", handler);
+  },
+  resolveSshPasswordPrompt: (requestId: string, password: string | null): Promise<void> =>
+    ipcRenderer.invoke("agents-bridge:ssh-prompt-resolve", requestId, password),
+};
+
+contextBridge.exposeInMainWorld("desktopBridge", desktopBridge);
 
 export type SidebarApi = typeof api;

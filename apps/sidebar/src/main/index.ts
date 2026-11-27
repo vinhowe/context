@@ -20,6 +20,8 @@ import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
+import { AgentsBackend } from "./agents-backend.js";
+import { AgentsWindow } from "./agents-window.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
@@ -126,6 +128,7 @@ function answerAt(sidebar: SidebarWindow, entry: Id): void {
 
 /** Which features get used, on this device (usage.ts); dev and test data keep their own. */
 let usage: UsageLog | null = null;
+let agentsBackend: AgentsBackend | null = null;
 
 function startUsage(dir: string, device: string): UsageLog {
   const u = new UsageLog(dir, device);
@@ -136,6 +139,36 @@ function startUsage(dir: string, device: string): UsageLog {
     });
   }, USAGE_WRITE_MS);
   return u;
+}
+
+/** The secondary real macOS windows (Writing + Agents) and the local T3 backend behind Agents. */
+function startCompanionWindows(sidebar: SidebarWindow, test: boolean): WritingWindows {
+  let writing: WritingWindows | null = null;
+  let agentsWin: AgentsWindow | null = null;
+  const syncDock = () => {
+    if (process.platform !== "darwin") return;
+    const anyVisible = (writing?.isVisible() ?? false) || (agentsWin?.isVisible() ?? false);
+    app.setActivationPolicy(anyVisible ? "regular" : "accessory");
+  };
+  const preload = join(here, "../preload/index.mjs");
+  const dir = app.getPath("userData");
+  writing = new WritingWindows({
+    preload,
+    page: pageUrl(),
+    dir,
+    changed: (entries) => sidebar.push("write:open", entries),
+    onVisibilityChange: syncDock,
+  });
+  const agents = new AgentsWindow({ preload, page: pageUrl(), dir, onVisibilityChange: syncDock });
+  agentsWin = agents;
+  agentsBackend = new AgentsBackend({
+    userData: dir,
+    enabled: !test,
+    onPasswordPrompt: (req) => agents.send("agents-bridge:ssh-prompt", req),
+    onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
+  });
+  agentsBackend.start();
+  return writing;
 }
 
 function start(): void {
@@ -166,14 +199,7 @@ function start(): void {
     holdOpen: () => cycle?.active ?? false,
   });
   cycle = new Cycle(sidebar, native);
-  const writing = new WritingWindows({
-    preload: join(here, "../preload/index.mjs"),
-    page: pageUrl(),
-    dir: app.getPath("userData"),
-    changed: (entries) => {
-      sidebar.push("write:open", entries);
-    },
-  });
+  const writing = startCompanionWindows(sidebar, place.test);
   startPopOuts(here);
   watchReminders(
     (entry) => answerAt(sidebar, entry),
@@ -217,6 +243,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(start);
   app.on("will-quit", () => {
     usage?.flush();
+    void agentsBackend?.stop();
     globalShortcut.unregisterAll();
     native?.unpin(!restarting(), true); // give windows back their space
   });
@@ -225,7 +252,7 @@ if (!app.requestSingleInstanceLock()) {
     process.on(sig, () => {
       usage?.flush();
       native?.unpin(!restarting(), true);
-      app.exit(0);
+      void agentsBackend?.stop().finally(() => app.exit(0));
     });
   }
   app.on("window-all-closed", () => undefined); // a sidebar outlives its window being closed

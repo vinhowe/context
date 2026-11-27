@@ -6,7 +6,7 @@
     "moduleResolution": "Bundler",
     "verbatimModuleSyntax": true,
     "lib": ["ES2023", "ES2024.Promise", "ESNext.Disposable", "DOM", "DOM.Iterable"],
-    "types": ["svelte", "vite/client"],
+    "types": ["node", "svelte", "vite/client"],
     "declaration": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,

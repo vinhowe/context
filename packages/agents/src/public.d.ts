@@ -13,14 +13,10 @@ export interface AgentDraftSeed {
   readonly entryTitle?: string | undefined;
 }
 
-export interface AgentServerConfig {
-  readonly url: string;
-  readonly token?: string;
-}
-
 export interface AgentsViewProps {
   embedded?: boolean | undefined;
   copyStore?: CopyStore | undefined;
+  defaultSshPeers?: readonly string[] | undefined;
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
@@ -28,11 +24,3 @@ export interface AgentsViewProps {
 }
 
 export const AgentsView: Component<AgentsViewProps>;
-
-export const DEFAULT_EMBEDDED_SERVER_URL: string;
-export function isCustomServerMode(): boolean;
-export function getServerConfig(): AgentServerConfig | null;
-export function setServerConfig(
-  config: { readonly url: string; readonly token?: string } | null,
-): AgentServerConfig | null;
-export function pairServer(url: string, pairingToken: string): Promise<AgentServerConfig>;

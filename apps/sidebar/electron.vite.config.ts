@@ -9,8 +9,8 @@ const catalogPath = resolve(__dirname, "../../copy/catalog.toml");
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
-    resolve: { alias: { $shared: shared } },
+    plugins: [externalizeDepsPlugin({ exclude: ["@context/agents"] })],
+    resolve: { alias: { $shared: shared }, dedupe: ["effect"] },
     build: { rollupOptions: { input: resolve(__dirname, "src/main/index.ts") } },
   },
   preload: {

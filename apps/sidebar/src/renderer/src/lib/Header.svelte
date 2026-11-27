@@ -5,6 +5,7 @@
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
   // (docs/day-threads.md), or the pins, threads or log view. Names wrap.
   import { Copy } from "@context/dev-review";
+  import { openAgents } from "./agents.svelte";
   import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import { bufferName } from "$shared/buffers";
@@ -17,6 +18,8 @@
   import SectionChips from "./SectionChips.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
+  import { ui } from "./ui.svelte";
+  import Bot from "@lucide/svelte/icons/bot";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import ViewName from "./ViewName.svelte";
@@ -126,6 +129,19 @@
       >
         {bufferName(view.span, view.date)}
       </h1>
+    {/if}
+    {#if !ui.bare && pane === panes.list[0]}
+      <button
+        type="button"
+        class="ml-auto shrink-0 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        title={copyPlain("sidebar.mode.agents_title")}
+        aria-label={copyPlain("sidebar.mode.agents_title")}
+        tabindex={-1}
+        use:tally={"agents.view"}
+        onclick={openAgents}
+      >
+        <Bot class="size-3.5" />
+      </button>
     {/if}
   </div>
   {#if view.over}<SectionChips />{/if}

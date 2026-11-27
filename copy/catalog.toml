@@ -1977,46 +1977,6 @@ template = "Back to outline"
 status = "draft"
 template = "Linked entry"
 
-[entries."agents.server.configure"]
-status = "draft"
-template = "Configure server"
-
-[entries."agents.server.title"]
-status = "draft"
-template = "Connect to Agents server"
-
-[entries."agents.server.subtitle"]
-status = "draft"
-template = "Enter your T3 server URL and optional pairing token to connect."
-
-[entries."agents.server.url_label"]
-status = "draft"
-template = "Server URL"
-
-[entries."agents.server.token_label"]
-status = "draft"
-template = "Pairing token"
-
-[entries."agents.server.token_placeholder"]
-status = "draft"
-template = "Optional if already paired"
-
-[entries."agents.server.connecting"]
-status = "draft"
-template = "Connecting…"
-
-[entries."agents.server.cancel"]
-status = "draft"
-template = "Cancel"
-
-[entries."agents.server.pair"]
-status = "draft"
-template = "Pair and connect"
-
-[entries."agents.server.connect"]
-status = "draft"
-template = "Connect"
-
 [entries."sidebar.agent.chip"]
 status = "draft"
 template = "agent"
@@ -2032,7 +1992,3 @@ template = "Open linked agent session (gA)"
 [entries."sidebar.mode.agents_title"]
 status = "draft"
 template = "Agents (ga)"
-
-[entries."sidebar.modeline.agents"]
-status = "draft"
-template = "Agents"

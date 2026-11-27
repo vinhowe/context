@@ -31,7 +31,8 @@
     "@livestore/livestore": "0.5.0",
     "dompurify": "^3.2.3",
     "effect": "4.1.6",
-    "marked": "^15.0.4"
+    "marked": "^15.0.4",
+    "t3": "0.1.13"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.7.1",

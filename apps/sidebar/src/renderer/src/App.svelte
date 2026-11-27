@@ -4,8 +4,6 @@
   // out and connects the window to main.
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
-  import { agentsState } from "$lib/agents.svelte";
-  import AgentsHost from "$lib/AgentsHost.svelte";
   import { onKeydown } from "$lib/bindings";
   import { copyStore } from "$lib/copy";
   import { createSidebarReviewTransport } from "$lib/review";
@@ -30,16 +28,16 @@
     if (secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
   });
-  // Wide (gl or Agents): the window grows over the screen to hold panes side by side or the
-  // two-column Agents workspace (main/wm.ts widened); the strip's width is the window's while narrow.
+  // Wide (gl): the window grows over the screen to hold the panes side by side, each the strip's
+  // width (main/wm.ts widened); the strip's width is the window's while it isn't wide.
   let width = $state(window.innerWidth);
   let strip = $state(window.innerWidth);
   const wide = $derived(panes.wide && panes.list.length > 1);
   $effect(() => {
-    if (!wide && !agentsState.open) strip = width;
+    if (!wide) strip = width;
   });
   $effect(() => {
-    window.sidebar.setColumns(agentsState.open ? 3 : wide ? panes.list.length : 1);
+    window.sidebar.setColumns(wide ? panes.list.length : 1);
   });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {
@@ -56,28 +54,22 @@
   class="relative flex h-screen min-w-0 flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
   {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
-  {#if agentsState.open}
-    <div class="min-h-0 flex-1">
-      <AgentsHost />
-    </div>
-  {:else}
-    <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
-         wide (gl), side by side, each the strip's width, the window grown over the screen. -->
-    <div
-      class="flex min-h-0 flex-1 {wide ? 'flex-row' : 'flex-col'} {ui.status?.side === 'left'
-        ? 'justify-start'
-        : 'justify-end'}"
-    >
-      {#each panes.list as pane, i (pane)}
-        <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
-      {/each}
-    </div>
-    <Composer />
-    <ModeLine />
+  <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
+       wide (gl), side by side, each the strip's width, the window grown over the screen. -->
+  <div
+    class="flex min-h-0 flex-1 {wide ? 'flex-row' : 'flex-col'} {ui.status?.side === 'left'
+      ? 'justify-start'
+      : 'justify-end'}"
+  >
+    {#each panes.list as pane, i (pane)}
+      <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
+    {/each}
+  </div>
+  <Composer />
+  <ModeLine />
 
-    <!-- overlays sit over the log -->
-    <Overlays />
-  {/if}
+  <!-- overlays sit over the log -->
+  <Overlays />
   <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 28 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}

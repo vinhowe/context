@@ -9,6 +9,10 @@
       "svelte": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./desktop": {
+      "types": "./src/desktop/public.d.ts",
+      "default": "./src/desktop/index.ts"
+    },
     "./styles": "./src/styles.css"
   },
   "scripts": {
@@ -25,10 +29,12 @@
     "@codemirror/view": "^6.36.1",
     "@context/dev-review": "workspace:*",
     "@context/ui-theme": "workspace:*",
+    "@effect/platform-node": "4.1.6",
     "@replit/codemirror-vim": "^6.3.0",
     "@t3tools/client-runtime": "link:../../vendor/t3code/packages/client-runtime",
     "@t3tools/contracts": "link:../../vendor/t3code/packages/contracts",
     "@t3tools/shared": "link:../../vendor/t3code/packages/shared",
+    "@t3tools/ssh": "link:../../vendor/t3code/packages/ssh",
     "dompurify": "^3.2.3",
     "effect": "4.1.6",
     "marked": "^18.0.0",
@@ -38,6 +44,7 @@
     "@lucide/svelte": "1.75.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tailwindcss/vite": "4.3.3",
+    "@types/node": "^22.10.0",
     "cn": "^0.5.2",
     "shadcn-svelte": "1.8.1",
     "svelte-check": "^4.7.0",

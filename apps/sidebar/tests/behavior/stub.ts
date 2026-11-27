@@ -242,6 +242,8 @@ function installWindowApi(): void {
     reportStall: () => undefined,
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
+    openAgents: tell("openAgents"),
+    onAgentsNavigate: test.on("agents:navigate"),
     popOut: tell("popOut"),
     copy: tell("copy"),
     // Usage counts aren't anything the user sees: kept apart from the calls, for the list of

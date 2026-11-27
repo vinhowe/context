@@ -30,6 +30,7 @@ window.addEventListener("unhandledrejection", (e) => {
 });
 import { mount } from "svelte";
 import App from "./App.svelte";
+import AgentsWindowApp from "./lib/AgentsWindowApp.svelte";
 import WritingApp from "./lib/writing/WritingApp.svelte";
 import { watchStalls } from "./lib/stalls";
 
@@ -37,5 +38,6 @@ watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-// The writing window (main/writing.ts) is the same page at #write.
-export default location.hash === "#write" ? mount(WritingApp, { target }) : mount(App, { target });
+// Dedicated windows share this renderer bundle via hash (#write, #agents).
+const page = location.hash === "#write" ? WritingApp : location.hash === "#agents" ? AgentsWindowApp : App;
+export default mount(page, { target });
