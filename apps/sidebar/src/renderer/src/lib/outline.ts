@@ -13,15 +13,7 @@ import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 import { isDaySection, PIN_GROUPS, type Section } from "./sectionnames";
-export {
-  isDaySection,
-  isPinSection,
-  SECTION_NAMES,
-  SECTIONS,
-  type DaySection,
-  type PinGroup,
-  type Section,
-} from "./sectionnames";
+export { isDaySection, isPinSection, SECTIONS, type DaySection, type PinGroup, type Section } from "./sectionnames";
 
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), and the pins view. */

@@ -7,6 +7,8 @@
   // and says its term on the right, and so does a filter's row
   // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
+  import { Copy } from "@context/dev-review";
+  import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import type { Snippet } from "svelte";
   import { bodyOf, stanceOf, titleOf, type Entry, type Id } from "$shared/model";
@@ -33,6 +35,7 @@
   import Pictures from "./Pictures.svelte";
   import { ui } from "./ui.svelte";
   import { hasKeys, thisPane } from "./panes.svelte";
+  import AgentMark from "./AgentMark.svelte";
   import WritingMark from "./WritingMark.svelte";
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
@@ -43,7 +46,6 @@
   const pane = thisPane();
   const { view } = pane;
 
-  const OVERALL = "Pinned overall, above any one thread";
   const {
     entry,
     rev,
@@ -132,7 +134,9 @@
     track(rev);
     if (!term && !named) return null;
     if (context) return { id: context, title: titleOf(store.model.get(context)) };
-    return term || pinned ? { none: "overall", title: OVERALL } : { none: "no thread", title: "In no thread" };
+    return term || pinned
+      ? { none: "overall" as const, title: copyPlain("sidebar.entry.pinned_overall_title") }
+      : { none: "no_thread" as const, title: copyPlain("sidebar.entry.no_thread_title") };
   });
   /** Done that day, in the day's thread it's shown in. */
   const doneHere = (): boolean => {
@@ -155,6 +159,10 @@
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
   const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
+  const hasAgent = $derived.by(() => {
+    track(rev);
+    return store.model.agents.has(entry.id);
+  });
   const hasNotes = $derived(
     !!stance ||
       alsoIn.length > 0 ||
@@ -162,6 +170,7 @@
       meta.edited ||
       !!pinned ||
       !!pinThread ||
+      hasAgent ||
       ui.writing.includes(entry.id) ||
       mirror.length > 0 ||
       inAreas.length > 0,
@@ -223,10 +232,13 @@
           else ontoggle();
         }}
       >
-        {#if whole}<ChevronUp class="size-3" />show less{:else}<ChevronDown class="size-3" />{hiddenLines} more line{hiddenLines ===
-          1
-            ? ""
-            : "s"}{/if}
+        {#if whole}<ChevronUp class="size-3" /><Copy id="sidebar.entry.show_less" />{:else}<ChevronDown
+            class="size-3"
+          /><Copy
+            id="sidebar.entry.more_lines"
+            variant={hiddenLines === 1 ? "one" : "many"}
+            params={{ count: hiddenLines }}
+          />{/if}
         <Keys keys={threadRow ? "↵" : whole ? "h" : "l"} class="h-3.5" />
       </button>
     {/if}
@@ -267,12 +279,14 @@
           {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
           {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
           {#if pinThread && "none" in pinThread}
-            <span class="rounded-sm bg-muted px-1" title={pinThread.title}>{pinThread.none}</span>
+            <span class="rounded-sm bg-muted px-1" title={pinThread.title}
+              ><Copy id="sidebar.entry.pin_none" variant={pinThread.none} /></span
+            >
           {:else if pinThread}
             {@const t = pinThread}
             <button
               class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
-              title="{term ? 'Pinned' : 'Filed'} in {t.title}"
+              title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
               use:tally={term ? "click.pin-thread" : "click.row-thread"}
               onclick={(e) => {
                 e.stopPropagation();
@@ -284,6 +298,7 @@
             <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
           {/if}
           {#if pinned}<PinMark {pinned} {original} />{/if}
+          <AgentMark id={entry.id} />
           <WritingMark id={entry.id} />
           {#each alsoIn as t (t.id)}
             <Badge
@@ -296,8 +311,8 @@
               }}><span class="truncate {nameFontOf(t.id)}">{t.title}</span></Badge
             >
           {/each}
-          {#if meta.via}<span class="italic">via {meta.via}</span>{/if}
-          {#if meta.edited && !threadRow}<span>edited</span>{/if}
+          {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
+          {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
         </div>
       {/if}
     </div>

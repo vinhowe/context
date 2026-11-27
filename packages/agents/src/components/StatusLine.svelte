@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Kbd } from "../lib/components/ui/kbd";
+  import { cn } from "../lib/utils";
   import { regionLabel } from "../keys/keymap";
   import { nav } from "../keys/nav.svelte";
   import { describePending } from "../keys/sequence";

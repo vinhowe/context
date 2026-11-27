@@ -7,15 +7,25 @@
   import { route } from "../lib/route.svelte";
   import { archiveThread, shellView, type EnvironmentId, type ThreadId, type ThreadShell } from "../lib/t3";
   import { connectionPhase, machines } from "../lib/machines";
-  import { Plus } from "@lucide/svelte";
+  import { ArrowLeft, Plus, Server } from "@lucide/svelte";
 
-  import { Button } from "$lib/components/ui/button";
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Button } from "../lib/components/ui/button";
+  import { Kbd } from "../lib/components/ui/kbd";
+  import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
 
   /** This app's own machine, where an old link without a machine points. */
-  const { localId, phase }: { localId: EnvironmentId; phase: string } = $props();
+  const {
+    localId,
+    phase,
+    onExit,
+    onServerConfig,
+  }: {
+    localId: EnvironmentId;
+    phase: string;
+    onExit?: (() => void) | undefined;
+    onServerConfig?: (() => void) | undefined;
+  } = $props();
 
   /** A thread's cursor id: thread ids are only unique on their machine. */
   const key = (environmentId: EnvironmentId, threadId: ThreadId) => `${environmentId}/${threadId}`;
@@ -132,17 +142,45 @@
   <header
     class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b pr-3 pl-(--desktop-window-controls-inset,0.75rem)"
   >
-    <span class="truncate text-xs font-semibold tracking-tight whitespace-nowrap">
-      <Text text={copy("agents.app.title")} />
-    </span>
-    <span
-      class="flex shrink-0 items-center gap-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
-      title={plain(copy("agents.sidebar.connection", { phase }))}
-    >
-      <span class={cn("size-1.5", phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500")}></span>
-      <!-- Only a problem is worth the words; connected is the dot alone. -->
-      {#if phase !== "connected"}{phase}{/if}
-    </span>
+    <div class="flex min-w-0 items-center gap-1.5">
+      {#if onExit}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          title={plain(copy("agents.keys.exit"))}
+          data-action="exit-agents"
+          onclick={onExit}
+        >
+          <ArrowLeft />
+        </Button>
+      {/if}
+      <span class="truncate text-xs font-semibold tracking-tight whitespace-nowrap">
+        <Text text={copy("agents.app.title")} />
+      </span>
+    </div>
+    <div class="flex shrink-0 items-center gap-1.5">
+      {#if onServerConfig}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          title={plain(copy("agents.server.configure"))}
+          data-action="server-config"
+          onclick={onServerConfig}
+        >
+          <Server />
+        </Button>
+      {/if}
+      <span
+        class="flex shrink-0 items-center gap-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
+        title={plain(copy("agents.sidebar.connection", { phase }))}
+      >
+        <span class={cn("size-1.5", phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500")}></span>
+        <!-- Only a problem is worth the words; connected is the dot alone. -->
+        {#if phase !== "connected"}{phase}{/if}
+      </span>
+    </div>
   </header>
   <div class="p-2">
     <Button

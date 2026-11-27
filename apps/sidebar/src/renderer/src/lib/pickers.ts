@@ -5,6 +5,7 @@ import { titleOf, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { moveEntryTo } from "./changes";
 import { addDest, compose } from "./compose.svelte";
+import { copyPlain, copyRef, type CopyRef } from "./copy";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
@@ -16,9 +17,9 @@ export interface Picker {
   items: readonly Entry[];
   /** What's typed in it to begin with. */
   query?: string;
-  prompt: string;
+  prompt: CopyRef | null;
   /** The create row's text; without one, there's no create row. */
-  createLabel?: (name: string) => string;
+  createLabel?: (name: string) => CopyRef;
   /** Offer creating first, on plain ↵ (a sub-thread is usually new). */
   createFirst?: boolean;
   /** Threads that picking would remove rather than add (shown with "remove"). */
@@ -32,7 +33,7 @@ export interface Picker {
   /** What some rows say in place of their entries and age (C's: how each was planned lately). */
   detail?: Map<Id, string>;
   /** ⌥↵ on a row: something else to do with it (C's: set the start of something due). */
-  alt?: { hint: string; run: (id: Id) => Promise<void> };
+  alt?: { hint: CopyRef; run: (id: Id) => Promise<void> };
   choose: (id: Id) => Promise<void> | void;
   create: (name: string) => Promise<void>;
 }
@@ -40,7 +41,7 @@ export interface Picker {
 /** Open the finder (⌘T from the entry box returns there when it closes). */
 export function openSwitcher(sw: Switch): void {
   if (sw.purpose === "child" && !view.current) {
-    flash("Open a thread first", "warn");
+    flash(copyPlain("sidebar.picker.open_thread_first"), "warn");
     return;
   }
   ui.overlay = { kind: "switcher", ...sw, back: sw.purpose === "dest" ? "composer" : "root" };
@@ -50,7 +51,7 @@ export function openSwitcher(sw: Switch): void {
 export function openIn(): void {
   const threads = threadsForIn();
   if (threads.length) openSwitcher({ purpose: "in", threads });
-  else flash("[[F]] puts a thread in another: select one, or go into it", "warn");
+  else flash(copyPlain("sidebar.picker.in_need_thread"), "warn");
 }
 
 /** f: also file the selected entry into another thread. */
@@ -63,7 +64,7 @@ export function fileSelected(): void {
 /** f on a backlink (backlinks.ts): filed in the thread on screen, its last child. */
 async function fileHere(entry: Id, thread: Id): Promise<void> {
   await act.fileInto(entry, thread);
-  flash(`Filed in ${titleOf(store.model.get(thread))}, u to undo`);
+  flash(copyPlain("sidebar.picker.filed_here", { title: titleOf(store.model.get(thread)) }));
 }
 
 /** m: move the selected entry out of the thread it's shown under and into another. An entry in
@@ -127,7 +128,7 @@ export function cancelFinder(): void {
 
 /** ⌥Tab: the focus stack, walked from main. Releasing ⌥ switches; clicks and typing don't. */
 export function cyclePicker(): Picker {
-  return { items: view.stack, prompt: "", choose: () => undefined, create: () => Promise.resolve() };
+  return { items: view.stack, prompt: null, choose: () => undefined, create: () => Promise.resolve() };
 }
 
 function basePicker(sw: Switch): Picker {
@@ -149,15 +150,15 @@ function basePicker(sw: Switch): Picker {
   }
 }
 
-const created = (name: string): void => flash(`Created “${name}”`);
-const newThreadLabel = (name: string): string => `New thread “${name}”`;
+const created = (name: string): void => flash(copyPlain("sidebar.picker.created", { name }));
+const newThreadLabel = (name: string): CopyRef => copyRef("sidebar.picker.new_thread", { name });
 
 function goPicker(): Picker {
   const count = view.unfiledCount;
   return {
     items: view.threads,
     exactOnly: view.hiddenThreads,
-    prompt: "Switch to thread…",
+    prompt: copyRef("sidebar.picker.go_prompt"),
     createLabel: newThreadLabel,
     noThread: count && !view.threadsView ? { count, choose: () => (view.over = "threads") } : undefined,
     startBehind: true,
@@ -173,7 +174,7 @@ function goPicker(): Picker {
 function destPicker(): Picker {
   return {
     items: view.threads.filter((t) => !compose.dests.includes(t.id)),
-    prompt: "Also file into…",
+    prompt: copyRef("sidebar.picker.dest_prompt"),
     createLabel: newThreadLabel,
     choose: addDest,
     create: async (name) => {
@@ -192,11 +193,11 @@ function placesFor(entry: Id): Entry[] {
 function filePicker(entry: Id): Picker {
   return {
     items: placesFor(entry),
-    prompt: "File entry into…",
+    prompt: copyRef("sidebar.picker.file_prompt"),
     createLabel: newThreadLabel,
     choose: async (id) => {
       await act.fileInto(entry, id);
-      flash(`Also in ${titleOf(store.model.get(id))}`);
+      flash(copyPlain("sidebar.picker.also_in", { title: titleOf(store.model.get(id)) }));
     },
     create: async (name) => {
       await act.fileInto(entry, await act.newThread(name));
@@ -208,8 +209,8 @@ function filePicker(entry: Id): Picker {
 function movePicker(entry: Id, from: Id): Picker {
   return {
     items: placesFor(entry),
-    prompt: "Move entry to…",
-    createLabel: (name) => `New thread “${name}”, and move this there`,
+    prompt: copyRef("sidebar.picker.move_prompt"),
+    createLabel: (name) => copyRef("sidebar.picker.move_create", { name }),
     choose: (id) => moveEntryTo(entry, from, id),
     // "Moved to …" says it was created.
     create: async (name) => moveEntryTo(entry, from, await act.newThread(name)),
@@ -222,8 +223,13 @@ function childPicker(): Picker {
   const title = parent ? titleOf(parent) : undefined;
   return {
     items: view.threads,
-    prompt: title ? `New thread inside ${title}…` : "New thread inside…",
-    createLabel: (name) => `“${name}” inside ${title ?? "this thread"}`,
+    prompt: title
+      ? copyRef("sidebar.picker.child_prompt", { title }, "here")
+      : copyRef("sidebar.picker.child_prompt", undefined, "fallback"),
+    createLabel: (name) =>
+      title
+        ? copyRef("sidebar.picker.child_create", { name, title }, "here")
+        : copyRef("sidebar.picker.child_create", { name }, "fallback"),
     createFirst: true,
     choose: async (id) => {
       if (!parent || id === parent.id) return;
@@ -240,11 +246,13 @@ function childPicker(): Picker {
 /** F: put threads into another (parents.ts; picking one they're all in takes them out). */
 function inPicker(threads: Id[]): Picker {
   const m = store.model;
-  const what = threads.length === 1 ? titleOf(m.get(threads[0] ?? "")) : `${String(threads.length)} threads`;
+  const single = threads.length === 1;
   return {
     items: inItemsFor(m, threads),
-    prompt: `Put ${what} in…`,
-    createLabel: (name) => `New thread “${name}”, and put ${threads.length === 1 ? "it" : "them"} in it`,
+    prompt: single
+      ? copyRef("sidebar.picker.in_prompt", { title: titleOf(m.get(threads[0] ?? "")) }, "one")
+      : copyRef("sidebar.picker.in_prompt", { count: threads.length }, "many"),
+    createLabel: (name) => copyRef("sidebar.picker.in_create", { name }, single ? "one" : "many"),
     marked: inAll(m, threads),
     choose: (id) => toggleInAll(threads, id),
     create: async (name) => {
@@ -257,7 +265,7 @@ function inPicker(threads: Id[]): Picker {
 function upPicker(): Picker {
   return {
     items: view.upItems,
-    prompt: "Up to…",
+    prompt: copyRef("sidebar.picker.up_prompt"),
     choose: switchTo,
     // No create row, but ⇧↵ (or ↵ with nothing listed) still makes a thread, filed nowhere.
     create: async (name) => {

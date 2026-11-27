@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Kbd } from "../lib/components/ui/kbd";
+  import { cn } from "../lib/utils";
   import type { Text as Shown } from "../lib/copy";
   import Text from "./Text.svelte";
 

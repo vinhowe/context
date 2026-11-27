@@ -1,6 +1,8 @@
 <script lang="ts">
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
+  import { Copy } from "@context/dev-review";
+  import { copyPlain, copyPlainRef, draftPlaceholder } from "./copy";
   import { nameFont } from "./namefont";
   import { onMount, tick, untrack } from "svelte";
   import { CHILD_BIAS } from "./kin";
@@ -158,15 +160,16 @@
   {@const home = homeIfTwin(e)}
   {#if home}<span class="max-w-[35%] shrink-0 truncate text-[0.625rem] text-muted-foreground/70">{home}</span>{/if}
   {#if tags?.has(e.id)}<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
-  {#if e.id === currentId}<span class="text-[0.625rem] text-primary">current</span>{/if}
+  {#if e.id === currentId}<span class="text-[0.625rem] text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
   {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
-      ><X class="size-3" />remove</span
+      ><X class="size-3" /><Copy id="sidebar.switcher.remove" /></span
     >{/if}
   {#if picker.detail?.has(e.id)}
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
   {:else}
     <span class="flex shrink-0 items-center gap-1 font-plain tabular-nums text-muted-foreground/70"
-      ><span class="rounded-sm bg-muted px-1" title="entries">{e.members.size}</span>{ago(e.activeAt, now)}</span
+      ><span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.switcher.entries_title")}>{e.members.size}</span
+      >{ago(e.activeAt, now)}</span
     >
   {/if}
 {/snippet}
@@ -176,16 +179,20 @@
 >
   {#if cycle !== undefined}
     <div class="flex items-center gap-1 border-b border-border px-2 py-1 text-[0.625rem] text-muted-foreground">
-      Release <Keys keys="⌥" class="h-3.5" /> to switch
+      <Copy id="sidebar.switcher.cycle_prefix" />
+      <Keys keys="⌥" class="h-3.5" />
+      <Copy id="sidebar.switcher.cycle_suffix" />
     </div>
   {:else}
     <input
       bind:this={input}
       bind:value={query}
       {onkeydown}
-      placeholder={picker.prompt}
+      placeholder={picker.prompt ? copyPlainRef(picker.prompt) : ""}
       spellcheck="false"
-      class="border-b border-border bg-transparent px-2 py-1.5 text-xs/relaxed text-foreground outline-none placeholder:text-muted-foreground"
+      class="border-b border-border bg-transparent px-2 py-1.5 text-xs/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
+        picker.prompt?.copy,
+      )}"
     />
   {/if}
   <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto py-0.5">
@@ -199,24 +206,31 @@
         onclick={() => choose(i)}
       >
         {#if row.kind === "none"}
-          <span class="min-w-0 flex-1 truncate italic">No thread</span>
+          <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
           <span class="shrink-0 text-[0.625rem] font-plain tabular-nums text-muted-foreground/70">{row.count}</span>
         {:else if row.kind === "create"}
+          {@const label = picker.createLabel?.(row.name)}
           <Plus class="size-3 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate">{picker.createLabel?.(row.name)}</span>
+          <span class="min-w-0 flex-1 truncate"
+            >{#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}</span
+          >
           <Keys keys={picker.createFirst ? "↵" : "⇧↵"} />
         {:else if row.kind === "thread"}
           {@render thread(row.entry)}
         {/if}
       </div>
     {:else}
-      <div class="px-2 py-1 text-xs text-muted-foreground/70">No threads yet. Type a name to create one.</div>
+      <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.switcher.empty" /></div>
     {/each}
     {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
   </div>
   {#if picker.alt}
     <div class="flex items-center gap-1 border-t border-border px-2 py-0.5 text-[0.625rem] text-muted-foreground/70">
-      <Keys keys="⌥↵" class="h-3.5" />{picker.alt.hint}
+      <Keys keys="⌥↵" class="h-3.5" /><Copy
+        id={picker.alt.hint.copy}
+        params={picker.alt.hint.params}
+        variant={picker.alt.hint.variant}
+      />
     </div>
   {/if}
 </div>

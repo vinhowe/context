@@ -11,6 +11,11 @@ export type Id = string;
 export type Stance = 1 | 2 | 3 | 4 | 5;
 export type Outcome = "done" | "let_go";
 
+export interface AgentSessionRef {
+  environmentId: string;
+  threadId: string;
+}
+
 export interface Attachment {
   kind: "image";
   /** sha256 of the bytes; the file lives in the asset store as `<sha>.<ext>`. */
@@ -136,6 +141,8 @@ export interface EventData {
    *  (three unless said); no day: only a lead (once said of a Canvas item); a null day: not due any
    *  more. The latest said stands whole. */
   due: { entry: Id; day?: string | null; lead?: number };
+  /** An agent session linked to this entry (agents.ts); null clears the link. Per entry, the latest stands. */
+  agent: { entry: Id; session: AgentSessionRef | null };
 }
 
 /** How a day's line went (slipped: from earlier logs, a habit not kept). */

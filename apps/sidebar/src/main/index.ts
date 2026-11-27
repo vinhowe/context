@@ -21,7 +21,6 @@ import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
-import { watchCopy } from "./copy.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
@@ -175,7 +174,6 @@ function start(): void {
     },
   });
   startPopOuts(here);
-  watchCopy();
   watchReminders(
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),

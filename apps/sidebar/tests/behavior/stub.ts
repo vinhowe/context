@@ -239,8 +239,6 @@ function installWindowApi(): void {
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
     popOut: tell("popOut"),
-    copyLoad: () => Promise.resolve([]),
-    copySay: tell("copySay"),
     copy: tell("copy"),
     // Usage counts aren't anything the user sees: kept apart from the calls, for the list of
     // features the run never uses.

@@ -10,8 +10,8 @@ import { keyName } from "./notation";
 import { claims, EMPTY, step } from "./sequence";
 
 const EDITOR_SELECTOR = ".cm-editor";
-/** Where keys and focus belong to something else: an editor, or dev-review's inspector (dev only). */
-const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay]`;
+/** Where keys and focus belong to something else: an editor, form inputs, or dev-review's inspector. */
+const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay], input, textarea, select, [contenteditable="true"]`;
 
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 
@@ -44,7 +44,7 @@ function handleKey(event: KeyboardEvent) {
     pickerKey(event, name);
     return;
   }
-  const bindings = nav.region === null ? [] : bindingsFor(nav.region);
+  const bindings = nav.region === null ? [] : bindingsFor(nav.region, nav.hasGlobal("exit"));
   if (browserKeeps(name, bindings) || copies(name)) return;
   take(event);
   if (!promptTakes(name, event.repeat)) sequence(name, bindings, event.repeat);

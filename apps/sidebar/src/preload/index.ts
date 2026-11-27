@@ -38,8 +38,6 @@ const api = {
   onWarm: on("win:warm"),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
   popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
-  copyLoad: () => invoke("copy:load"),
-  copySay: (said: Commands["copy:say"][0]) => tell("copy:say", said),
   inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),
   reportFocus: (focused: boolean) => tell("win:dom-focus", focused),

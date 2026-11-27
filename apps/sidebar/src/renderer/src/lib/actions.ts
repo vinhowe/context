@@ -1,7 +1,7 @@
 // Intent → facts. Each action is a small batch of drafts appended atomically.
 import { onDay } from "$shared/daythreads";
 import { newId } from "$shared/ids";
-import type { Draft, Id, Outcome, Stance } from "$shared/model";
+import type { AgentSessionRef, Draft, Id, Outcome, Stance } from "$shared/model";
 import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
@@ -109,4 +109,9 @@ export function reopen(entry: Id): Promise<string[]> {
 
 export function resolve(entry: Id, outcome: Outcome): Promise<string[]> {
   return perform(outcome === "done" ? "finish" : "let go", [{ type: "resolve", data: { entry, outcome } }]);
+}
+
+/** Link an outliner entry to an agent session, or clear it with null (agents.ts). Undoable. */
+export function linkAgent(entry: Id, session: AgentSessionRef | null): Promise<string[]> {
+  return perform(session ? "link agent" : "unlink agent", [{ type: "agent", data: { entry, session } }]);
 }

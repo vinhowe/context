@@ -5,6 +5,7 @@
   // full editor, back where you were in them (notesplace.ts). ⤢ (or :notes) opens them in a window of
   // their own. Empty, nothing shows (b starts it).
   import { cancelEdit, editBody, keepEditing, saveNotes } from "./edit";
+  import { copyPlain } from "./copy";
   import type { VimMode } from "./editor";
   import { renderMarkdown } from "./md";
   import { withRefs } from "./refchips";
@@ -66,7 +67,7 @@
       </div>
       <button
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"
-        title="The notes in a window of their own (:notes)"
+        title={copyPlain("sidebar.thread_notes.popout_title")}
         onclick={() => view.current && window.sidebar.openWriting(view.current.id)}><Maximize2 class="size-3" /></button
       >
     {/if}

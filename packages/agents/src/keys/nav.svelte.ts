@@ -117,6 +117,10 @@ export class Nav {
       });
   }
 
+  hasGlobal(action: GlobalAction): boolean {
+    return this.#globals.has(action);
+  }
+
   registerComposer(handle: EditorHandle): () => void {
     untrack(() => (this.#composer = handle));
     return () =>
@@ -273,7 +277,9 @@ export class Nav {
   #global(action: (typeof REGISTERED)[number], count: number) {
     const handler = this.#globals.get(action);
     if (handler) handler(count);
-    else this.message = copy(action === "stop" ? "agents.nav.nothing_running" : "agents.nav.no_threads");
+    else if (action !== "exit") {
+      this.message = copy(action === "stop" ? "agents.nav.nothing_running" : "agents.nav.no_threads");
+    }
   }
 
   #regionAction(region: Region, action: Action, count: number) {
@@ -321,6 +327,6 @@ const LIST_ACTIONS: readonly string[] = ["down", "up", "top", "bottom"] satisfie
 const isListAction = (action: Action): action is ListAction => LIST_ACTIONS.includes(action);
 
 /** Global actions a component answers while it's on screen (registerGlobal). */
-const REGISTERED = ["threadNext", "threadPrevious", "newThread", "stop"] as const satisfies GlobalAction[];
+const REGISTERED = ["threadNext", "threadPrevious", "newThread", "stop", "exit"] as const satisfies GlobalAction[];
 const isRegistered = (action: Action): action is (typeof REGISTERED)[number] =>
   (REGISTERED as readonly string[]).includes(action);

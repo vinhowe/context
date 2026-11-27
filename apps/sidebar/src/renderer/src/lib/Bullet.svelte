@@ -7,6 +7,7 @@
   // the middle of its small letters (vertical-align: middle), then raised toward its capitals' (a
   // line of names and dates is mostly capitals and figures; at the small letters' middle it looked
   // low).
+  import { copyPlain } from "./copy";
   import { tally } from "./tally";
 
   const {
@@ -38,7 +39,7 @@
 {#if ontoggle}
   <button
     class="block w-3 shrink-0 self-start text-center {font}"
-    title="l / h to open and fold"
+    title={copyPlain("sidebar.bullet.toggle_title")}
     use:tally={"fold.toggle"}
     onclick={(e) => {
       e.stopPropagation();

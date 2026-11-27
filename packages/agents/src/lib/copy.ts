@@ -1,14 +1,24 @@
 /**
  * UI copy, from the repo's catalog (`copy/catalog.toml`, ids under `agents.`). A plain string on
- * screen is data (a title, a path, a model name); anything Lite says itself is a `CopyRef`, so the
- * catalog decides its words and whether they read as draft or approved.
+ * screen is data (a title, a path, a model name); anything Agents says itself is a `CopyRef`, so
+ * the catalog decides its words and whether they read as draft or approved.
  *
  *   nav.message = copy("agents.sidebar.archived", { title: thread.title });
  */
 import { copyText, createCopyStore } from "@context/dev-review";
 import { initialCatalog } from "virtual:copy-catalog";
 
-export const copyStore = createCopyStore(initialCatalog);
+export type CopyStore = ReturnType<typeof createCopyStore>;
+
+export const copyStore: CopyStore = createCopyStore(initialCatalog);
+
+let activeStore: CopyStore = copyStore;
+
+/** Swap the active copy store (for example, when embedded inside another app's DevOverlay). */
+export function useCopyStore(external?: CopyStore): CopyStore {
+  activeStore = external ?? copyStore;
+  return activeStore;
+}
 
 type Params = Readonly<Record<string, string | number>>;
 
@@ -29,7 +39,7 @@ export const variant = (id: string, name: string): CopyRef => ({ copy: id, varia
 export const isCopy = (text: Text | null, id: string): boolean => typeof text === "object" && text?.copy === id;
 
 const resolve = (text: CopyRef) =>
-  copyText(copyStore, text.copy, { variant: text.variant, params: text.params ? { ...text.params } : undefined });
+  copyText(activeStore, text.copy, { variant: text.variant, params: text.params ? { ...text.params } : undefined });
 
 export const plain = (text: Text): string => (typeof text === "string" ? text : resolve(text).text);
 

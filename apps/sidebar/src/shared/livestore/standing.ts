@@ -17,7 +17,7 @@ export const standing = State.SQLite.table({
 });
 
 export type Kind =
-  "predict" | "todo" | "private" | "order" | "due" | "report" | "remind" | "arrange" | "divide" | "schedule";
+  "predict" | "todo" | "private" | "order" | "due" | "report" | "remind" | "arrange" | "divide" | "schedule" | "agent";
 
 interface Op {
   sql: string;
@@ -80,6 +80,7 @@ const OPS: { [K in Kind]: (d: EventData[K], said: Said) => Op } = {
       ...(d.lead === undefined ? {} : { lead: d.lead }),
     });
   },
+  agent: (d) => (d.session ? put("agent", d.entry, d.session) : gone("agent", d.entry)),
 };
 
 const isKind = (type: string): type is Kind => Object.hasOwn(OPS, type);

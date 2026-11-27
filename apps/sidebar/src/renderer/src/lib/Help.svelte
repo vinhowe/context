@@ -3,144 +3,158 @@
   // whose keys, words or group match (every word typed, fuzzily as the / filter does, or =word
   // exactly; case aside). Esc closes; so does ? while the box is empty, so ? ? still toggles. In a
   // pane of Context's side panel, only the keys that work there.
+  import { Copy } from "@context/dev-review";
   import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
+  import { copyPlain, draftPlaceholder } from "./copy";
   import { closeOverlay, ui } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
 
-  const groups: [string, [string[], string][]][] = [
+  type HelpRow = [keys: string[], copyId: string];
+  type HelpGroup = [id: string, nameId: string, rows: HelpRow[]];
+
+  const groups: HelpGroup[] = [
     [
-      "Anywhere",
+      "anywhere",
+      "sidebar.help.group.anywhere",
       [
-        [["right ⌘⌘"], "the sidebar, from anywhere (o to write): right ⌘, tapped twice on its own"],
-        [["⇧Esc"], "back to your app from anywhere"],
-        [["⌥⇥"], "switch thread (hold, tap, release)"],
-        [["⌥S"], "capture into current thread"],
-        [["⌥P"], "dock to the side / float"],
-        [["⌥⇧P", "H"], "hide / bring back (right ⌘⌘ also brings it back)"],
+        [["right ⌘⌘"], "sidebar.help.item.anywhere_summon"],
+        [["⇧Esc"], "sidebar.help.item.anywhere_yield"],
+        [["⌥⇥"], "sidebar.help.item.anywhere_cycle"],
+        [["⌥S"], "sidebar.help.item.anywhere_capture"],
+        [["⌥P"], "sidebar.help.item.anywhere_dock"],
+        [["⌥⇧P", "H"], "sidebar.help.item.anywhere_hide"],
       ],
     ],
     [
-      "Threads",
+      "threads",
+      "sidebar.help.group.threads",
       [
-        [["Space", ";"], "find / create thread"],
-        [["⌃6"], "previous thread"],
-        [["N"], "new thread inside this one"],
-        [["S"], "split this entry off into a thread of its own, and go in"],
-        [["V"], "a run of entries for S (j k stretch it, Esc lets go)"],
-        [["-"], "back (again: further back)"],
-        [["_"], "up to the thread you came from (or another it's in)"],
-        [["F"], "put this thread in another (↵ toggles)"],
-        [[":e name"], "go to or create"],
-        [[":rename"], "rename"],
-        [[":names"], "which threads' first lines are names"],
-        [["x"], "in a thread, on an entry: cross it off (under “N closed” at the top); again: not"],
-        [[":finish", ":letgo"], "finish for good / let go"],
+        [["Space", ";"], "sidebar.help.item.threads_find"],
+        [["⌃6"], "sidebar.help.item.threads_prev"],
+        [["N"], "sidebar.help.item.threads_new_inside"],
+        [["S"], "sidebar.help.item.threads_split"],
+        [["V"], "sidebar.help.item.threads_range"],
+        [["-"], "sidebar.help.item.threads_back"],
+        [["_"], "sidebar.help.item.threads_up"],
+        [["F"], "sidebar.help.item.threads_in"],
+        [[":e name"], "sidebar.help.item.threads_go_cmd"],
+        [[":rename"], "sidebar.help.item.threads_rename"],
+        [[":names"], "sidebar.help.item.threads_names"],
+        [["x"], "sidebar.help.item.threads_cross"],
+        [[":finish", ":letgo"], "sidebar.help.item.threads_finish"],
       ],
     ],
     [
-      "Today",
+      "today",
+      "sidebar.help.group.today",
       [
-        [["q"], "leave the thread, to Today: glance, the week and the day open"],
-        [["[", "]"], "the day before / after"],
-        [["c"], "commit to the day (45m 15:00 what done means)"],
-        [["wd", "ww", "wm"], "move to the day, the week, the month (off where it was)"],
-        [["C"], "make a line a to-do (x ticks it), or plain again"],
-        [["r", "R"], "start the row (R: alongside); on a row under Done: keep it going"],
-        [["x"], "a to-do: done that day / not done"],
-        [["X", ":done"], "done, saying what happened (written in the thread)"],
-        [["dd"], "in the day: off the plan, the week or the month, not that day, skip"],
-        [[":commit", ":defer"], "the same, typed"],
-        [[":today"], "something onto the day's plan in one go (Breakfast 30m)"],
-        [[":due"], "when it's due (fri, oct 20 5d), and so when it starts to ask; none: not due"],
-        [["L", ":lead"], "how long before it's due you'd start (5d), whosever the date"],
-        [[":open"], "a finished thread, open again"],
-        [["l", "↵"], "on “N quiet threads” (By area): open it like a fold"],
+        [["q"], "sidebar.help.item.today_leave"],
+        [["[", "]"], "sidebar.help.item.today_day_step"],
+        [["c"], "sidebar.help.item.today_commit"],
+        [["wd", "ww", "wm"], "sidebar.help.item.today_span"],
+        [["C"], "sidebar.help.item.today_todo"],
+        [["r", "R"], "sidebar.help.item.today_start"],
+        [["x"], "sidebar.help.item.today_done"],
+        [["X", ":done"], "sidebar.help.item.today_done_saying"],
+        [["dd"], "sidebar.help.item.today_remove"],
+        [[":commit", ":defer"], "sidebar.help.item.today_commit_cmd"],
+        [[":today"], "sidebar.help.item.today_today_cmd"],
+        [[":due"], "sidebar.help.item.today_due"],
+        [["L", ":lead"], "sidebar.help.item.today_lead"],
+        [[":open"], "sidebar.help.item.today_open"],
+        [["l", "↵"], "sidebar.help.item.today_quiet"],
       ],
     ],
     [
-      "Pins",
+      "pins",
+      "sidebar.help.group.pins",
       [
-        [["P", ":pin"], "pin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)"],
-        [[":unpin"], "unpin"],
-        [["gp"], "to a pin in the strip at the top (again: the next)"],
-        [["gd"], "to where the selected entry lives; already there, into it"],
-        [["g'"], "every pin, due first, then overall, then by stance (↵ goes there)"],
-        [["gt"], "the threads: Recent, By area, and what's in no thread"],
-        [["gL"], "the day's log: everything written that day (again, or q: back to the Plan)"],
-        [["gl"], "glance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)"],
-        [["↵"], "on a glance heading: into that thread on its own"],
-        [["⌃w s"], "split the pane you're in: the same below it"],
-        [["⌃w j", "⌃w k", "⌃j", "⌃k"], "into the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)"],
-        [["⌃w p"], "back to the pane you were in last (⌃w t, ⌃w b: the first, the last)"],
-        [["⌃w ⌃w"], "any ⌃w command works with ⌃ still held, as in vim"],
-        [["⌃w c", "⌃w o"], "close the pane you're in / only the one you're in"],
-        [["⌃w T", ":window"], "the pane you're in, in a window of its own"],
-        [["dd"], "on a pin in g': unpin"],
+        [["P", ":pin"], "sidebar.help.item.pins_pin"],
+        [[":unpin"], "sidebar.help.item.pins_unpin"],
+        [["gp"], "sidebar.help.item.pins_jump"],
+        [["gd"], "sidebar.help.item.pins_goto"],
+        [["g'"], "sidebar.help.item.pins_all"],
+        [["gt"], "sidebar.help.item.pins_threads"],
+        [["gL"], "sidebar.help.item.pins_log"],
+        [["gl"], "sidebar.help.item.pins_glance_wide"],
+        [["↵"], "sidebar.help.item.pins_glance_enter"],
+        [["⌃w s"], "sidebar.help.item.pins_pane_split"],
+        [["⌃w j", "⌃w k", "⌃j", "⌃k"], "sidebar.help.item.pins_pane_move"],
+        [["⌃w p"], "sidebar.help.item.pins_pane_prev"],
+        [["⌃w ⌃w"], "sidebar.help.item.pins_pane_ctrl"],
+        [["⌃w c", "⌃w o"], "sidebar.help.item.pins_pane_close"],
+        [["⌃w T", ":window"], "sidebar.help.item.pins_pane_popout"],
+        [["dd"], "sidebar.help.item.pins_unpin_dd"],
       ],
     ],
     [
-      "Outline",
+      "outline",
+      "sidebar.help.group.outline",
       [
-        [["j", "k", "gg", "G"], "move"],
-        [["⌃d", "⌃u"], "half page"],
-        [["l", "h"], "open / fold a thread or a long entry"],
-        [["za", "zR", "zM"], "toggle, open all, close all"],
-        [["↵"], "go into thread / append to entry"],
+        [["j", "k", "gg", "G"], "sidebar.help.item.outline_move"],
+        [["⌃d", "⌃u"], "sidebar.help.item.outline_half_page"],
+        [["l", "h"], "sidebar.help.item.outline_fold"],
+        [["za", "zR", "zM"], "sidebar.help.item.outline_fold_all"],
+        [["↵"], "sidebar.help.item.outline_enter"],
       ],
     ],
     [
-      "Filter",
+      "filter",
+      "sidebar.help.group.filter",
       [
-        [["/"], "this thread and everything inside it (at Today: everything), as one log"],
-        [["g/"], "only this thread's own entries (at Today: those in no thread)"],
-        [["'"], "everything emotionally relevant, #1-5 #pin (again: off)"],
-        [['"'], "pins only, #pin (again: off)"],
-        [["#2", "#<3", "#>=4", "#1-2"], "stance as filed; #pin: pinned there; any of them"],
-        [["=word"], "words must all match, fuzzily; =word exactly"],
-        [["↑", "↓"], "in /: past filters; empty ↵ clears"],
+        [["/"], "sidebar.help.item.filter_deep"],
+        [["g/"], "sidebar.help.item.filter_own"],
+        [["'"], "sidebar.help.item.filter_relevant"],
+        [['"'], "sidebar.help.item.filter_pins"],
+        [["#2", "#<3", "#>=4", "#1-2"], "sidebar.help.item.filter_tags"],
+        [["=word"], "sidebar.help.item.filter_exact"],
+        [["↑", "↓"], "sidebar.help.item.filter_history"],
       ],
     ],
     [
-      "Entries",
+      "entries",
+      "sidebar.help.group.entries",
       [
-        [["i", "a"], "edit in place (start / end)"],
-        [["e"], "edit in normal mode"],
-        [["o", "O"], "a new row after this one (O: before), written in place; ⇧↵ the next"],
-        [["n"], "write in the entry box"],
-        [["⇥", "⇧⇥"], "a level in, under the row above, or out (>> <<; writing too)"],
-        [["b"], "edit thread notes (at Today: the day's, week's or month's)"],
-        [["s"], "capture into this thread"],
-        [["f"], "also file into… (Linked from: file here)"],
-        [["m"], "move to another thread"],
-        [["dd"], "remove from thread"],
-        [["J", "K"], "move an entry down or up: the thread in your order (:bytime: as written)"],
-        [["D"], "delete (entry, or a thread row)"],
-        [["u", "⌃r", "⌘Z", "⌘⇧Z"], "undo / redo"],
-        [["1–5", "0"], "stance / clear"],
-        [["yy", "gx"], "copy text / open image"],
+        [["i", "a"], "sidebar.help.item.entries_edit_insert"],
+        [["e"], "sidebar.help.item.entries_edit_normal"],
+        [["o", "O"], "sidebar.help.item.entries_new_row"],
+        [["n"], "sidebar.help.item.entries_box"],
+        [["⇥", "⇧⇥"], "sidebar.help.item.entries_indent"],
+        [["b"], "sidebar.help.item.entries_notes"],
+        [["s"], "sidebar.help.item.entries_capture"],
+        [["f"], "sidebar.help.item.entries_file"],
+        [["m"], "sidebar.help.item.entries_move"],
+        [["dd"], "sidebar.help.item.entries_remove"],
+        [["J", "K"], "sidebar.help.item.entries_reorder"],
+        [["D"], "sidebar.help.item.entries_delete"],
+        [["u", "⌃r", "⌘Z", "⌘⇧Z"], "sidebar.help.item.entries_undo"],
+        [["1–5", "0"], "sidebar.help.item.entries_stance"],
+        [["yy", "gx"], "sidebar.help.item.entries_copy_open"],
       ],
     ],
     [
-      "Editing (vim)",
+      "editing",
+      "sidebar.help.group.editing",
       [
-        [["⌘↵", ":w"], "save"],
-        [["Esc"], "insert, then normal, then the outline"],
-        [["j", "k"], "past the edge: next / previous entry"],
-        [[":q!"], "discard"],
-        [[":plain"], "markdown as typed, or (again) live preview"],
-        [[":pin 2w"], "pin what you're editing (saves it too)"],
-        [["#1", "#5"], "stance for the new entry (↵)"],
-        [["⇥"], "with a stance: filter the thread to the other side"],
-        [["#"], "file into another thread (pick, ↵)"],
-        [['#"…"'], "only threads, spaces allowed: one named like #pin or #3 too"],
-        [["#pin"], "pin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)"],
-        [["⌘T"], "find any thread to file into"],
+        [["⌘↵", ":w"], "sidebar.help.item.editing_save"],
+        [["Esc"], "sidebar.help.item.editing_esc"],
+        [["j", "k"], "sidebar.help.item.editing_boundary"],
+        [[":q!"], "sidebar.help.item.editing_discard"],
+        [[":plain"], "sidebar.help.item.editing_plain"],
+        [[":pin 2w"], "sidebar.help.item.editing_pin"],
+        [["#1", "#5"], "sidebar.help.item.editing_mention_stance"],
+        [["⇥"], "sidebar.help.item.editing_preview_filter"],
+        [["#"], "sidebar.help.item.editing_mention"],
+        [['#"…"'], "sidebar.help.item.editing_mention_quoted"],
+        [["#pin"], "sidebar.help.item.editing_mention_pin"],
+        [["⌘T"], "sidebar.help.item.editing_find_thread"],
       ],
     ],
     [
-      "Window",
+      "window",
+      "sidebar.help.group.window",
       [
         [[":dock", ":float"], ""],
         [[":side left|right"], ""],
@@ -151,13 +165,14 @@
 
   /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
    *  keys that would take the pane somewhere else. */
-  const NOT_IN_A_PANE = new Set(["Anywhere", "Today", "Window"]);
+  const NOT_IN_A_PANE = new Set(["anywhere", "today", "window"]);
   const GOES_ELSEWHERE = new Set(["Space", "⌃6", "-", "_", "T", "t", ":e name", "gp", "gd", "g'", "gt", "gL", "gl"]);
   const here = ui.bare
     ? groups
-        .filter(([name]) => !NOT_IN_A_PANE.has(name))
-        .map(([name, rows]): (typeof groups)[number] => [
-          name,
+        .filter(([id]) => !NOT_IN_A_PANE.has(id))
+        .map(([id, nameId, rows]): HelpGroup => [
+          id,
+          nameId,
           rows.filter(([keys]) => !GOES_ELSEWHERE.has(keys[0] ?? "")),
         ])
     : groups;
@@ -169,11 +184,17 @@
   const words = $derived(readWords(query.split(/\s+/)));
   const shown = $derived(
     here
-      .map(([name, rows]): (typeof groups)[number] => [
-        name,
-        rows.filter(([keys, what]) => hasWords(words, `${name} ${keys.join(" ")} ${what}`.toLowerCase())),
-      ])
-      .filter(([, rows]) => rows.length > 0),
+      .map(([id, nameId, rows]): HelpGroup => {
+        const groupName = copyPlain(nameId);
+        return [
+          id,
+          nameId,
+          rows.filter(([keys, copyId]) =>
+            hasWords(words, `${groupName} ${keys.join(" ")} ${copyId ? copyPlain(copyId) : ""}`.toLowerCase()),
+          ),
+        ];
+      })
+      .filter(([, , rows]) => rows.length > 0),
   );
 
   function onkeydown(e: KeyboardEvent): void {
@@ -200,23 +221,31 @@
     bind:value={query}
     {onkeydown}
     {oninput}
-    placeholder="Search keys…"
+    placeholder={copyPlain("sidebar.help.search_placeholder")}
     spellcheck="false"
-    class="mb-2 w-full rounded-md border border-border bg-transparent px-2 py-1 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-ring"
+    class="mb-2 w-full rounded-md border border-border bg-transparent px-2 py-1 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-ring {draftPlaceholder(
+      'sidebar.help.search_placeholder',
+    )}"
   />
-  {#if !shown.length}<div class="py-1 text-xs text-muted-foreground">No keys match “{query.trim()}”</div>{/if}
-  {#each shown as [name, rows] (name)}
+  {#if !shown.length}<div class="py-1 text-xs text-muted-foreground">
+      <Copy id="sidebar.help.no_match" params={{ query: query.trim() }} />
+    </div>{/if}
+  {#each shown as [id, nameId, rows] (id)}
     <div class="mb-2 last:mb-0">
-      <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">{name}</div>
-      {#each rows as [keys, what] (keys.join())}
+      <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
+        <Copy id={nameId} />
+      </div>
+      {#each rows as [keys, copyId] (keys.join())}
         <div class="flex items-start gap-2 py-0.5 text-xs/snug">
           <span class="flex w-[5.5rem] shrink-0 flex-wrap gap-0.5">
             {#each keys as k (k)}<Keys keys={k} />{/each}
           </span>
-          <span class="text-muted-foreground">{what}</span>
+          <span class="text-muted-foreground"
+            >{#if copyId}<Copy id={copyId} />{/if}</span
+          >
         </div>
       {/each}
     </div>
   {/each}
-  <div class="mt-1 text-[0.625rem] text-muted-foreground">Esc to close</div>
+  <div class="mt-1 text-[0.625rem] text-muted-foreground"><Copy id="sidebar.help.close" /></div>
 </div>

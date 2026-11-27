@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
 @import "@context/ui-theme";
+@import "@context/agents/styles";
+@source "../../../../../packages/dev-review/src";
+@source "../../../../../packages/agents/src";
 
 @layer base {
   * {
@@ -14,11 +17,10 @@
     font-family: var(--font-sans);
   }
   input::placeholder {
-    font-family: var(--font-draft);
-    font-size-adjust: none;
+    font-family: var(--font-sans);
   }
   html {
-    font-family: var(--font-draft);
+    font-family: var(--font-sans);
   }
 }
 
@@ -47,11 +49,10 @@ body {
   font-size-adjust: 0.517;
 }
 
-/* A line of the interface's copy the user has kept or changed (copyreview.ts): DM Sans. */
-[data-copy],
-[data-copy]::placeholder,
-.cm-editor .cm-placeholder[data-copy] {
-  font-family: var(--font-sans);
+/* Input placeholder styled as draft copy (metric-matched Comic Relief) when its catalog entry is still draft. */
+.placeholder-draft::placeholder {
+  font-family: var(--font-draft);
+  font-size-adjust: none;
 }
 
 .prose-entry {

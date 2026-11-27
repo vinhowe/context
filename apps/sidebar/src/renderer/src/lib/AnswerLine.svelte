@@ -3,9 +3,11 @@
   // it went, and ↵; then whether it went as predicted, y, p or n (↵: just the words). It's the
   // day's answer, the line done, and the reminder answered: one undo. Esc puts it away.
   import { untrack } from "svelte";
+  import { Copy } from "@context/dev-review";
   import { answerDrafts } from "$shared/daythreads";
   import type { Matched } from "$shared/events";
   import type { Id } from "$shared/model";
+  import { copyPlain, draftPlaceholder } from "./copy";
   import { perform } from "./history";
   import { store } from "./store.svelte";
   import { flash, focusRoot, ui } from "./ui.svelte";
@@ -36,7 +38,15 @@
       "answer",
       answerDrafts(store.model, { entry, day, words: words.trim(), ...(matched ? { matched } : {}) }),
     );
-    flash(`Answered${matched ? `, ${matched}` : ""}, u to undo`);
+    flash(
+      matched
+        ? copyPlain(
+            "sidebar.answer.flashed",
+            { matched: copyPlain("sidebar.answer.match", undefined, matched) },
+            "matched",
+          )
+        : copyPlain("sidebar.answer.flashed", undefined, "plain"),
+    );
   }
 
   /** The words: ↵ goes on to whether it matched. */
@@ -67,8 +77,10 @@
     use:focusIn
     bind:value={words}
     readonly={asking}
-    class="min-w-0 rounded-sm border border-border bg-transparent px-1 py-0.5 font-body text-foreground outline-none placeholder:text-muted-foreground/70"
-    placeholder="How it went"
+    class="min-w-0 rounded-sm border border-border bg-transparent px-1 py-0.5 font-body text-foreground outline-none placeholder:text-muted-foreground/70 {draftPlaceholder(
+      'sidebar.answer.placeholder',
+    )}"
+    placeholder={copyPlain("sidebar.answer.placeholder")}
     onkeydown={key}
     onblur={() => {
       if (ui.answering === entry) ui.answering = null;
@@ -76,17 +88,17 @@
   />
   {#if asking}
     <div class="flex flex-wrap items-center gap-1.5 text-[0.625rem] text-muted-foreground">
-      As predicted?
+      <Copy id="sidebar.answer.prompt" />
       {#each Object.entries(MATCHED) as [k, m] (k)}
         <button
           class="rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
           onmousedown={(e) => {
             e.preventDefault();
             void answer(m);
-          }}>{k} {m}</button
+          }}><span class="font-plain">{k}</span> <Copy id="sidebar.answer.match" variant={m} /></button
         >
       {/each}
-      <span>↵ just the words</span>
+      <span><Copy id="sidebar.answer.just_words" params={{ key: "↵" }} /></span>
     </div>
   {/if}
 </div>

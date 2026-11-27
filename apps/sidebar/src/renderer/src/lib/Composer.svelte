@@ -4,6 +4,8 @@
   // stance, what the other self said in the thread (⇥ filters the thread to that). Each thread
   // (and no thread) has its own draft in it: going to another puts this one aside
   // (compose.svelte.ts).
+  import { Copy } from "@context/dev-review";
+  import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import { onDestroy, onMount, untrack } from "svelte";
   import { writeComposer } from "./writewindow";
@@ -105,8 +107,11 @@
     const line = stanceLine(o.stances);
     used("preview.filter", "⇥");
     setFilter(o.thread, line, false);
-    const where = o.thread === view.current?.id ? "" : ` on ${titleOf(store.model.get(o.thread))}`;
-    flash(`Filter${where}: ${line}`);
+    flash(
+      o.thread === view.current?.id
+        ? copyPlain("sidebar.composer.filter_preview", { line }, "here")
+        : copyPlain("sidebar.composer.filter_preview", { thread: titleOf(store.model.get(o.thread)), line }, "thread"),
+    );
     return true;
   }
 
@@ -123,7 +128,11 @@
 
   onMount(() => {
     // (What was in it last time, if it wasn't sent: drafts.ts.)
-    ui.composer = createEditor(el, { placeholder: "Write an entry…", hooks, doc: openBox(placeOf()) });
+    ui.composer = createEditor(el, {
+      placeholder: copyPlain("sidebar.composer.placeholder"),
+      hooks,
+      doc: openBox(placeOf()),
+    });
     // Ahead of vim and CodeMirror: the # picker's keys while it's open, Esc when empty, and ⇥
     // while the stance preview shows.
     el.addEventListener(
@@ -156,7 +165,7 @@
         <button
           onmousedown={keepTyping}
           class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-          title="Remove"
+          title={copyPlain("sidebar.composer.remove_dest_title")}
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
           ><span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
@@ -169,11 +178,11 @@
         >
       {/if}
     {:else}
-      {#if !compose.into}<span class="italic">no thread</span>{/if}
+      {#if !compose.into}<span class="italic"><Copy id="sidebar.composer.no_thread" /></span>{/if}
     {/each}
     {#if ui.composerFocused}
       <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
-        ><Keys keys="#" class="h-3.5" />thread or stance</span
+        ><Keys keys="#" class="h-3.5" /><Copy id="sidebar.composer.mention_hint" /></span
       >
     {/if}
     <span class="flex-1"></span>
@@ -183,9 +192,12 @@
         class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[
           compose.stance
         ]}"
-        title="Clear stance"
+        title={copyPlain("sidebar.composer.clear_stance_title")}
         use:tally={"write.stance-clear"}
-        onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
+        onclick={() => (compose.stance = null)}
+        ><Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><X
+          class="size-3 opacity-60"
+        /></button
       >
     {/if}
     {#if compose.pin !== null}
@@ -193,19 +205,24 @@
       <button
         onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-        title="Don't pin it"
+        title={copyPlain("sidebar.composer.unpin_title")}
         use:tally={"write.unpin"}
         onclick={() => (compose.pin = null)}
-        >pin {compose.dests.length ? "" : "overall "}{compose.pin}<X class="size-3 opacity-60" /></button
+        ><Copy
+          id="sidebar.composer.pin_chip"
+          variant={compose.dests.length ? "here" : "overall"}
+          params={{ term: compose.pin }}
+        /><X class="size-3 opacity-60" /></button
       >
     {/if}
     {#if compose.today}
       <button
         onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-        title="Not on today"
+        title={copyPlain("sidebar.composer.off_today_title")}
         use:tally={"write.off-today"}
-        onclick={() => (compose.today = false)}>on today<X class="size-3 opacity-60" /></button
+        onclick={() => (compose.today = false)}
+        ><Copy id="sidebar.composer.on_today" /><X class="size-3 opacity-60" /></button
       >
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}

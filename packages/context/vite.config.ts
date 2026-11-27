@@ -2,6 +2,7 @@
 // service worker and content script (src/background.ts, src/content.ts) as plain scripts at fixed
 // names, since manifest.json (in public/, copied as is) refers to them. They share no code, so each
 // builds to one self-contained file. build.txt says when it was built (background.ts reloads on it).
+import { devReviewPlugin } from "@context/dev-review/vite";
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
@@ -40,7 +41,14 @@ const ownScope: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [base64, svelte(), tailwindcss(), stamp, ownScope],
+  plugins: [
+    base64,
+    devReviewPlugin({ catalogPath: here("../../copy/catalog.toml") }),
+    svelte(),
+    tailwindcss(),
+    stamp,
+    ownScope,
+  ],
   resolve: {
     alias: {
       $shared: here("../../apps/sidebar/src/shared"),

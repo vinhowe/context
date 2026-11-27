@@ -1,7 +1,9 @@
 <script lang="ts">
   // In By area, a thread filed in several threads shows under each: this says where else, so it
   // reads as one thing in several places.
+  import { Copy } from "@context/dev-review";
   import { titleOf, type Id } from "$shared/model";
+  import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import { store } from "./store.svelte";
   import { track } from "./track";
@@ -19,9 +21,10 @@
 {#if others.length}
   <span
     class="flex max-w-[50%] min-w-0 shrink items-center gap-0.5 self-center text-[0.625rem] text-muted-foreground/70"
-    title="Also in {names}: it shows under each"
+    title={copyPlain("sidebar.mirror.title", { names })}
     ><Link2 class="size-3 shrink-0" /><span class="truncate"
-      >also in {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1
+      ><Copy id="sidebar.mirror.also_in" />
+      {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1
           ? ", "
           : ""}{/each}</span
     ></span

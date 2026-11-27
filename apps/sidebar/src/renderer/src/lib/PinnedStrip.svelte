@@ -6,7 +6,9 @@
   // showing its entry formatted as the log does, up to four lines of it; a click
   // jumps to it in the log (so does gp, then the next); with more than three, the rest are a click
   // (or g') away. With several panes, the overall pins aren't said again in each pane not made yet.
+  import { Copy } from "@context/dev-review";
   import { stanceOf } from "$shared/model";
+  import { copyPlain } from "./copy";
   import { renderMarkdown } from "./md";
   import { withRefs } from "./refchips";
   import { followRef } from "./rowclick";
@@ -41,14 +43,14 @@
 {#if lines.length}
   <section class="flex shrink-0 flex-col gap-1 border-t border-border px-1.5 pt-1 pb-1.5 text-xs">
     <div class="flex items-center gap-1 px-0.5 text-[0.625rem] font-medium text-foreground/70">
-      Pinned<span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
+      <Copy id="sidebar.pinned_strip.heading" /><span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
     </div>
     {#each lines as l (l.id)}
       <button
         class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10 {pinBorder(
           l.stance,
         )}"
-        title="Pinned: go to it (gp)"
+        title={copyPlain("sidebar.pinned_strip.item_title")}
         use:tally={"pin.jump"}
         onclick={(e) => followRef(e) || jumpToPin(l.id)}
       >
@@ -74,9 +76,9 @@
     {#if more > 0}
       <button
         class="self-start rounded-sm px-1 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
-        title="Every pin (g')"
+        title={copyPlain("sidebar.pinned_strip.more_title")}
         use:tally={"pins.view"}
-        onclick={togglePins}>+{more} more pinned</button
+        onclick={togglePins}><Copy id="sidebar.pinned_strip.more" params={{ count: more }} /></button
       >
     {/if}
   </section>

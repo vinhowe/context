@@ -1,6 +1,7 @@
 <script lang="ts">
   // The `[[` picker under an editor (linkpick.svelte.ts): entries found by what they say, each with
   // where it lives and when it was written, so two that say the same are told apart.
+  import { Copy } from "@context/dev-review";
   import { nameFont } from "./namefont";
   import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
@@ -42,12 +43,12 @@
         >
       </div>
     {:else}
-      <div class="px-2 py-1 text-xs text-muted-foreground/70">No matches</div>
+      <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.link_picker.no_matches" /></div>
     {/each}
     <div
       class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
     >
-      <Keys keys="↵" class="h-3.5" />link
+      <Keys keys="↵" class="h-3.5" /><Copy id="sidebar.link_picker.link" />
     </div>
   </div>
 {/if}

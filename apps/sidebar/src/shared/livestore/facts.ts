@@ -9,6 +9,11 @@ const Day = S.String;
 const Stance = S.Literals([1, 2, 3, 4, 5]);
 const opt = S.optional;
 
+const AgentSession = S.Struct({
+  environmentId: S.String,
+  threadId: S.String,
+});
+
 const Attachment = S.Struct({
   kind: S.Literal("image"),
   sha: S.String,
@@ -32,6 +37,7 @@ const ENTRY = {
   feel: S.Struct({ entry: Id, stance: S.NullOr(Stance) }),
   order: S.Struct({ thread: Id, order: S.Array(Id) }),
   todo: S.Struct({ entry: Id, on: S.Boolean }),
+  agent: S.Struct({ entry: Id, session: S.NullOr(AgentSession) }),
 };
 
 const PLAN = {

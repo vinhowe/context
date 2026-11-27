@@ -147,6 +147,10 @@ export const AREAS = {
     "filter.invalid": "a / line that isn't a filter",
     "filter.history": "↑ ↓ on the / line",
   },
+  Agents: {
+    "agents.view": "ga, :agents: toggle the Agents view",
+    "agents.link": "gA, :agent: open or start an agent session for the selected entry",
+  },
   Window: {
     "window.dock": "⌥P, :dock :float, or clicking docked/floating",
     "window.hide": "⌥⇧P, H, :hide",

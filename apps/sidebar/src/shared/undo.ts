@@ -5,6 +5,7 @@
 // (computed again at undo time). History is linear: a stack, not vim's undo tree.
 //
 // Moving between tasks is not undone, the way vim's undo leaves your cursor alone.
+import { AGENT_UNDO } from "./agents";
 import { DUE_UNDO } from "./due";
 import { REPORT_UNDO } from "./report";
 import { CHALLENGE_UNDO } from "./challenge";
@@ -111,6 +112,7 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
   ...TODO_UNDO,
+  ...AGENT_UNDO,
   arrange: ({ data }, { model }) => [
     { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
   ],

@@ -2,6 +2,8 @@
   // By area's quiet areas (nothing in them for a while), or a thread's crossed-off entries ("3
   // closed"), as one line, opened like a fold to list them: l or ↵ on it, or a click. It's no entry,
   // so keys about entries pass it by.
+  import { Copy } from "@context/dev-review";
+  import { copyPlain } from "./copy";
   import { QUIET_DAYS } from "./recency";
   import { tally } from "./tally";
   import Bullet from "./Bullet.svelte";
@@ -39,8 +41,8 @@
   <button
     class="flex w-full items-center gap-1 text-left hover:text-foreground"
     title={words
-      ? "Crossed off (x in the thread): l or ↵ opens and folds"
-      : `Areas with nothing in them for ${String(QUIET_DAYS)} days: l or ↵ opens and folds`}
+      ? copyPlain("sidebar.quiet.closed_title")
+      : copyPlain("sidebar.quiet.threads_title", { days: QUIET_DAYS })}
     use:tally={"click.quiet"}
     onclick={() => {
       onselect();
@@ -48,7 +50,12 @@
     }}
   >
     <Bullet folded={!expanded} mark={selected ? (focused ? "focused" : "selected") : undefined} />
-    {count}
-    {words ?? (count === 1 ? "quiet thread" : "quiet threads")}
+    {#if words === "closed"}
+      <Copy id="sidebar.quiet.closed" params={{ count }} />
+    {:else if words}
+      <span class="font-plain tabular-nums">{count}</span> {words}
+    {:else}
+      <Copy id="sidebar.quiet.threads" variant={count === 1 ? "one" : "many"} params={{ count }} />
+    {/if}
   </button>
 </div>

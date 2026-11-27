@@ -23,8 +23,8 @@
   } from "../lib/t3";
   import { Check, MessageCircleQuestionMark, Send, ShieldAlert } from "@lucide/svelte";
 
-  import { Button } from "$lib/components/ui/button";
-  import { cn } from "$lib/utils";
+  import { Button } from "../lib/components/ui/button";
+  import { cn } from "../lib/utils";
   import Editor from "./Editor.svelte";
 
   const {

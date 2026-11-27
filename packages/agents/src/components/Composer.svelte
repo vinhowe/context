@@ -13,7 +13,7 @@
 
   import { CornerDownLeft, LoaderCircle } from "@lucide/svelte";
 
-  import { Button } from "$lib/components/ui/button";
+  import { Button } from "../lib/components/ui/button";
   import { copy, type Text as Shown } from "../lib/copy";
   import type { EditorControls } from "../keys/nav.svelte";
   import Editor from "./Editor.svelte";
@@ -24,16 +24,27 @@
     placeholder,
     onSend,
     disabled = false,
+    initialText,
   }: {
     draftKey: string;
     placeholder: Shown;
     onSend: (text: string) => Promise<unknown>;
-    disabled?: boolean;
+    disabled?: boolean | undefined;
+    initialText?: string | undefined;
   } = $props();
+
+  const startText = untrack(() => {
+    if (initialText !== undefined) {
+      if (initialText.trim()) drafts.set(draftKey, initialText);
+      else drafts.delete(draftKey);
+      return initialText;
+    }
+    return drafts.get(draftKey) ?? "";
+  });
 
   let editor: EditorControls | undefined;
   let error = $state<string | null>(null);
-  let empty = $state(untrack(() => (drafts.get(draftKey) ?? "").trim() === ""));
+  let empty = $state(startText.trim() === "");
 
   /** Resolves true once sent, which removes the sent text from the editor. */
   async function send(text: string): Promise<boolean> {
@@ -73,7 +84,7 @@
         <Editor
           onready={(controls: EditorControls) => (editor = controls)}
           composer
-          initial={drafts.get(draftKey) ?? ""}
+          initial={startText}
           {placeholder}
           onChange={change}
           onSubmit={send}

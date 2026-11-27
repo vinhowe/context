@@ -2,8 +2,17 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, resolve } from "node:path";
-import type { Plugin } from "vite";
 import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
+
+/** Version-agnostic Vite plugin shape compatible across Vite 5, 6, and 8 workspaces. */
+interface DevReviewVitePlugin {
+  name: string;
+  resolveId(id: string): string | undefined;
+  load(this: { addWatchFile(id: string): void }, id: string): Promise<string | undefined>;
+  configureServer(server: {
+    middlewares: { use(route: string, fn: (req: IncomingMessage, res: ServerResponse) => void): void };
+  }): void;
+}
 
 interface DevReviewPluginOptions {
   /** Path where agent feedback pins are persisted (default: `<git-common-repo>/.local/ui-feedback.json`). */
@@ -116,7 +125,7 @@ async function handleFeedbackRequest(
 }
 
 /** Vite dev plugin powering `@context/dev-review` feedback pin storage and optional TOML copy review. */
-export function devReviewPlugin(options: DevReviewPluginOptions = {}): Plugin {
+export function devReviewPlugin(options: DevReviewPluginOptions = {}): DevReviewVitePlugin {
   const feedbackPath = options.feedbackPath ? resolve(options.feedbackPath) : resolveSharedFeedbackPath();
   const branch = gitText(["branch", "--show-current"]);
   const catalogPath = options.catalogPath ? resolve(options.catalogPath) : null;

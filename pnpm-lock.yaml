@@ -356,6 +356,12 @@ importers:
 
   apps/sidebar:
     dependencies:
+      '@context/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
+      '@context/dev-review':
+        specifier: workspace:*
+        version: link:../../packages/dev-review
       '@context/ui-theme':
         specifier: workspace:*
         version: link:../../packages/ui-theme
@@ -583,6 +589,10 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(vite@8.3.8(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1))
 
   packages/context:
+    dependencies:
+      '@context/dev-review':
+        specifier: workspace:*
+        version: link:../dev-review
     devDependencies:
       '@fontsource/barlow-semi-condensed':
         specifier: ^5.3.0

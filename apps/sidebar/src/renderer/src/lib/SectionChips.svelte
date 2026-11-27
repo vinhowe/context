@@ -4,7 +4,8 @@
   // section too (sectionkeys.ts). Always one line, there even when empty, scrolling sideways when
   // the chips don't fit: a section coming or going never moves the log below it (the user: adding
   // to the plan made it jerk down).
-  import { SECTION_NAMES } from "./outline";
+  import { Copy } from "@context/dev-review";
+  import { copyPlain } from "./copy";
   import { thisPane } from "./panes.svelte";
   import { openSection, sectionCounts } from "./sectionkeys";
   import { folds } from "./sections.svelte";
@@ -24,11 +25,12 @@
       )
         ? 'bg-muted/40 text-muted-foreground/70'
         : 'bg-muted text-muted-foreground'}"
-      title={folds.has(c.s) ? "Folded: open it and go there" : "Go there (} and { move by section)"}
+      title={copyPlain("sidebar.section_chip.title", undefined, folds.has(c.s) ? "folded" : "open")}
       onclick={() => {
         used("section.chip", "click");
         void openSection(c.s);
-      }}>{SECTION_NAMES[c.s]}<span class="font-plain tabular-nums text-foreground/60">{c.n}</span></button
+      }}
+      ><Copy id="sidebar.section.{c.s}" /><span class="font-plain tabular-nums text-foreground/60">{c.n}</span></button
     >
   {/each}
 </div>

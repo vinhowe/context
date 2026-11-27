@@ -5,7 +5,7 @@
   import { getCM, Vim, vim } from "@replit/codemirror-vim";
   import { onMount } from "svelte";
 
-  import { cn } from "$lib/utils";
+  import { cn } from "../lib/utils";
   import { nav, type EditorControls } from "../keys/nav.svelte";
   import { keyName } from "../keys/notation";
   import { draftAt, plain, type Text as Shown } from "../lib/copy";

@@ -6,7 +6,9 @@
   // sync) shows only while the pane has the keyboard, or has something to say. No header: its
   // chips go places a pane can't. With several threads by the pane's name, which is it (Choose).
   import { onMount } from "svelte";
+  import { setCopyStore } from "@context/dev-review";
   import { onKeydown } from "$lib/bindings";
+  import { copyStore } from "$lib/copy";
   import { connect } from "$lib/signals";
   import { ui } from "$lib/ui.svelte";
   import Composer from "$lib/Composer.svelte";
@@ -21,6 +23,7 @@
 
   const { name, writes }: { name: string; writes: boolean } = $props();
 
+  setCopyStore(copyStore);
   onMount(connect);
   takeKeyboard();
 

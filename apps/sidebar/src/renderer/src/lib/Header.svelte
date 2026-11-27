@@ -4,8 +4,9 @@
   // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
   // (docs/day-threads.md), or the pins, threads or log view. Names wrap.
+  import { Copy } from "@context/dev-review";
+  import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
-  import { pinCount } from "./pinview";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
   import { hasKeys, panes, thisPane } from "./panes.svelte";
@@ -27,6 +28,12 @@
   const here = $derived(hasKeys(pane));
 
   const threadCount = $derived(view.topThreads.length);
+  const pinsTotal = $derived(view.pinGroups.reduce((sum, g) => sum + g.entries.length, 0));
+  const pinsDue = $derived(view.pinGroups.find((g) => g.section === "due")?.entries.length ?? 0);
+  const pinsVariant = $derived(pinsTotal === 1 ? (pinsDue ? "one_due" : "one") : pinsDue ? "many_due" : "many");
+  const threadsVariant = $derived(
+    threadCount === 1 ? (view.unfiledCount ? "one_unfiled" : "one") : view.unfiledCount ? "many_unfiled" : "many",
+  );
   /** Its name: one said, a period's (quiet), or none (its text says what it is). */
   const name = $derived.by(() => {
     track(store.rev);
@@ -40,10 +47,22 @@
   });
 </script>
 
+{#snippet pinsDetail()}
+  <Copy id="sidebar.header.pins_count" variant={pinsVariant} params={{ count: pinsTotal, due: pinsDue }} />
+{/snippet}
+
+{#snippet threadsDetail()}
+  <Copy
+    id="sidebar.header.threads_count"
+    variant={threadsVariant}
+    params={{ count: threadCount, unfiled: view.unfiledCount }}
+  />
+{/snippet}
+
 <header class="shrink-0 px-2 pt-1.5 pb-1">
   {#if view.parents.length}
     <div class="mb-0.5 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
-      <span class="shrink-0 text-muted-foreground/70">in</span>
+      <span class="shrink-0 text-muted-foreground/70"><Copy id="sidebar.header.in" /></span>
       {#each view.parents as p (p.id)}
         <button
           class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
@@ -65,21 +84,21 @@
       </h1>
       {#if view.head.state === "resolved"}
         <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
-          >{view.head.outcome === "done" ? "finished" : "let go"}</span
+          ><Copy id="sidebar.header.resolved" variant={view.head.outcome === "done" ? "done" : "let_go"} /></span
         >
       {/if}
       {#if view.secret}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
-          title="Out of sight from everywhere else, and out of screenshots while you're here (:private to change)"
-          ><EyeOff class="size-3" />private</span
+          title={copyPlain("sidebar.header.private_title")}
+          ><EyeOff class="size-3" /><Copy id="sidebar.header.private" /></span
         >
       {/if}
       {#if ordered}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap text-muted-foreground"
-          title="In your order (J K move an entry), not as written: :bytime puts it back"
-          ><ArrowUpDown class="size-3" />your order</span
+          title={copyPlain("sidebar.header.your_order_title")}
+          ><ArrowUpDown class="size-3" /><Copy id="sidebar.header.your_order" /></span
         >
       {/if}
       {#if view.chip}
@@ -91,18 +110,13 @@
         >
       {/if}
     {:else if view.pins}
-      <ViewName name="Pins" detail={pinCount(view.pinGroups)} />
+      <ViewName name="sidebar.view.pins" detailSnippet={pinsTotal ? pinsDetail : undefined} />
     {:else if view.threadsView}
-      <ViewName
-        name="Threads"
-        detail="{threadCount} thread{threadCount === 1 ? '' : 's'}{view.unfiledCount
-          ? `, ${view.unfiledCount} in no thread`
-          : ''}"
-      />
+      <ViewName name="sidebar.view.threads" detailSnippet={threadsDetail} />
     {:else if view.over === "log"}
-      <ViewName name="Log" detail={dayTitle(view.date, view.today)} plain />
+      <ViewName name="sidebar.view.log" detail={dayTitle(view.date, view.today)} plain />
     {:else if view.atGlance}
-      <ViewName name="Glance" kept />
+      <ViewName name="sidebar.view.glance" />
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1

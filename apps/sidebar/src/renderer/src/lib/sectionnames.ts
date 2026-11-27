@@ -35,28 +35,6 @@ export const SECTIONS: Section[] = [
 export const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
 const DAY_SECTIONS = new Set<Section | null>(["month", "week", "today", "next", "after"]);
 
-export const SECTION_NAMES: Record<Section, string> = {
-  month: "This month",
-  week: "This week",
-  today: "Today",
-  next: "Tomorrow",
-  after: "The day after",
-  log: "Log",
-  recent: "Recent",
-  areas: "By area",
-  unfiled: "No thread",
-  links: "Linked from",
-  due: "Due",
-  overall: "Overall",
-  stance5: "Stance 5",
-  stance4: "Stance 4",
-  stance3: "Stance 3",
-  stance2: "Stance 2",
-  stance1: "Stance 1",
-  nostance: "No stance",
-  finished: "Finished threads",
-};
-
 export const isDaySection = (s: Section | null): s is DaySection => DAY_SECTIONS.has(s);
 /** Rows that are pins (the pins view): each is its entry as filed in the thread it's pinned in,
  *  which is the row's context. */

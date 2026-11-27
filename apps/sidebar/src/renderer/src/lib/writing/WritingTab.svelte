@@ -7,9 +7,11 @@
   // and previous tab. An entry it was opened empty for (from the entry box) and still is when it
   // closes goes.
   import { onMount, tick, untrack } from "svelte";
+  import { Copy } from "@context/dev-review";
   import type { EditorView } from "@codemirror/view";
   import { stanceOf, titleOf } from "$shared/model";
   import * as act from "../actions";
+  import { copyPlain } from "../copy";
   import { createEditor } from "../editor";
   import { STANCE_TONE } from "../stance";
   import { store } from "../store.svelte";
@@ -82,7 +84,7 @@
       const text = saving.unsaved(entry) ?? saved;
       view = createEditor(el, {
         doc: text,
-        placeholder: "Write…",
+        placeholder: copyPlain("sidebar.writing.placeholder"),
         insert: "end",
         hooks: {
           submit: () => void saving.save(),
@@ -126,19 +128,25 @@
   >
     <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
     {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
-        class="shrink-0">in no thread</span
+        class="shrink-0"><Copy id="sidebar.writing.no_thread" /></span
       >{/each}
     {#if stance}<span class="shrink-0 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
     <span class="flex-1"></span>
-    <span class="shrink-0 tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
+    <span class="shrink-0 tabular-nums"
+      ><Copy id="sidebar.writing.save_status" variant={saving.dirty ? "dirty" : "saved"} /></span
+    >
   </header>
   {#if saving.elsewhere !== null}
     <div
       class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
     >
-      <span class="min-w-0 flex-1 truncate">Changed elsewhere while you were typing here.</span>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>Take that</button>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>Keep mine</button>
+      <span class="min-w-0 flex-1 truncate"><Copy id="sidebar.writing.conflict" /></span>
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}
+        ><Copy id="sidebar.writing.take_theirs" /></button
+      >
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}
+        ><Copy id="sidebar.writing.keep_mine" /></button
+      >
     </div>
   {/if}
   <main class="writing min-h-0 flex-1 overflow-y-auto px-8 py-6">

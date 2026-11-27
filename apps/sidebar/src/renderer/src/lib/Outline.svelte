@@ -4,7 +4,9 @@
   // or with a filter on, what it finds, as one log), with day and section headings, and the
   // in-place editor.
   import { tick, untrack } from "svelte";
+  import { Copy } from "@context/dev-review";
   import { pinOf } from "$shared/pins";
+  import { copyPlain } from "./copy";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isPinSection, isRow, type Line, type Row } from "./outline";
@@ -121,7 +123,7 @@
       doc={store.model.get(ui.editing.id)?.text ?? ""}
       insert={ui.editing.insert}
       cursor={ui.editing.cursor}
-      placeholder="Caption…"
+      placeholder={copyPlain("sidebar.outline.caption_placeholder")}
       onsave={save}
       oncancel={cancelEdit}
       onpin={pinEditing}
@@ -228,8 +230,11 @@
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex pr-1.5 pb-0.5 pl-0.5 text-muted-foreground/60">
         <div class="flex items-center gap-1" style:padding-left="{(depthOf(row) + 1) * INDENT}px">
-          {#if row.section === "areas"}<span class="mr-1.5 italic">No threads in it</span><Keys keys="↵" />go in
-          {:else}<span class="mr-1.5 italic">Empty</span><Keys keys="↵" />go in to write{/if}
+          {#if row.section === "areas"}<span class="mr-1.5 italic"><Copy id="sidebar.outline.no_threads_in" /></span
+            ><Keys keys="↵" /><Copy id="sidebar.outline.go_in" />
+          {:else}<span class="mr-1.5 italic"><Copy id="sidebar.outline.empty" /></span><Keys keys="↵" /><Copy
+              id="sidebar.outline.go_in_to_write"
+            />{/if}
         </div>
       </div>
     {/if}

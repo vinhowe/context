@@ -3,6 +3,7 @@
   // thread: what the other self said there (1–2 see 4–5, 4–5 see 1–2, 3 both), what's pinned
   // there first, then newest first. It lasts as long as the stance does, gives way to the #
   // picker, and ⇥ filters the thread to the same entries.
+  import { Copy } from "@context/dev-review";
   import { nameFontOf } from "./namefont";
   import { stanceOf, titleOf } from "$shared/model";
   import { pinOf } from "$shared/pins";
@@ -44,6 +45,10 @@
       .sort((a, b) => Number(b.pinned) - Number(a.pinned))
       .slice(0, SHOWN);
   });
+  const endsVariant = $derived(ends.length > 1 ? "both" : "one");
+  const endsParams = $derived<Record<string, string>>(
+    ends.length > 1 ? { first: ends[0] ?? "", second: ends[1] ?? "" } : { range: ends[0] ?? "" },
+  );
 </script>
 
 {#if compose.other && !mention.shown}
@@ -51,8 +56,10 @@
        than being covered (the stance can stay while you're back in the outline). -->
   <div class="mb-1.5 overflow-hidden rounded-md border border-border py-0.5">
     <div class="flex items-center gap-1 px-2 pt-0.5 text-[0.625rem] text-muted-foreground">
-      <span class="min-w-0 flex-1 truncate">Your {ends.join(" and ")} here</span>
-      {#if ui.composerFocused}<Keys keys="⇥" class="h-3.5" />filter to these{/if}
+      <span class="min-w-0 flex-1 truncate"
+        ><Copy id="sidebar.stance_preview.heading" variant={endsVariant} params={endsParams} /></span
+      >
+      {#if ui.composerFocused}<Keys keys="⇥" class="h-3.5" /><Copy id="sidebar.stance_preview.filter" />{/if}
     </div>
     {#each said as x (x.id)}
       <div class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-foreground/80">
@@ -64,7 +71,9 @@
         >
       </div>
     {:else}
-      <div class="px-2 pb-0.5 text-muted-foreground/70">Nothing at {ends.join(" or ")} here yet</div>
+      <div class="px-2 pb-0.5 text-muted-foreground/70">
+        <Copy id="sidebar.stance_preview.empty" variant={endsVariant} params={endsParams} />
+      </div>
     {/each}
   </div>
 {/if}

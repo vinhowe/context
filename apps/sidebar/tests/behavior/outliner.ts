@@ -30,35 +30,6 @@ S("_: back up to Groceries, where it came from", k("_"));
 S("⌃w T: Groceries, in a window of its own (one pane: the sidebar keeps it)", k("Control+w", "T"));
 S(":window at glance: glance in one", k("q"), cmd("window"));
 
-// ---- Copy review (copyreview.ts): ⌥-click on a line of the interface's copy, a note on it.
-/** ⌥-click on the middle of the view's name ("Glance"), as the mouse would. */
-const altClickViewName = js(`(() => {
-  const h = document.querySelector('header h1[title="A view, not a thread"]');
-  const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
-  let t = w.nextNode();
-  while (t && !t.nodeValue.trim()) t = w.nextNode();
-  const range = document.createRange();
-  range.selectNodeContents(t);
-  const r = range.getBoundingClientRect();
-  h.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
-})()`);
-S("⌥-click on Glance: a note on its words", altClickViewName);
-S("↵ unchanged: kept, in sans now", k("Enter"));
-S("⌥-click again, new words, ↵: said, shown at once", altClickViewName, t("Overview"), k("Enter"));
-/** ⌥-click on the empty entry box, where its placeholder is. */
-const altClickBox = js(`(() => {
-  const r = document.querySelector("footer .cm-content").getBoundingClientRect();
-  const at = document.elementFromPoint(r.left + 20, r.top + r.height / 2);
-  at.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true, clientX: r.left + 20, clientY: r.top + r.height / 2 }));
-})()`);
-S(
-  "the entry box: its draft deleted (dd), and left",
-  js(`document.querySelector("footer .cm-content").focus()`),
-  k("d", "d", "Escape"),
-);
-S("⌥-click on the empty entry box: a note on its placeholder", altClickBox);
-S("↵: kept", k("Enter"));
-
 // ---- Writing in the outline (newrow.ts): o / O a new row in place, ⇧↵ the next, ↵ a new line.
 S("into Groceries; G, o: a new row after the last, being written", k("Space"), t("groceries"), k("Enter", "G", "o"));
 S("words, ⇧↵: kept, and the next row started after it", t("eggs"), k("Shift+Enter"));

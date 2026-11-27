@@ -4,13 +4,17 @@
   // saved yet. A click brings one to the front, its × closes it; the keys are main's (⌃⇥, ⌘1–9,
   // ⌘W, ⌘⇧T) and vim's (gt, gT). The window's buttons sit over the top of the tabs.
   import { onMount } from "svelte";
+  import { Copy, DevOverlay, setCopyStore } from "@context/dev-review";
   import type { WriteTabs } from "$shared/ipc";
   import { titleOf } from "$shared/model";
+  import { copyPlain, copyStore } from "../copy";
   import { store } from "../store.svelte";
   import { track } from "../track";
   import { used } from "../usage";
   import WritingTab from "./WritingTab.svelte";
   import X from "@lucide/svelte/icons/x";
+
+  setCopyStore(copyStore);
 
   let shown = $state<WriteTabs>({ tabs: [], active: null });
   /** Which tabs have typing not saved yet. */
@@ -24,12 +28,17 @@
       const e = store.model.get(id);
       const threads = e ? [...e.filings.keys()].map((t) => titleOf(store.model.get(t))) : [];
       const title = e ? titleOf(e) : "";
-      return { id, title: title === "" ? "Untitled" : title, threads };
+      return { id, title, untitled: title === "", threads };
     });
   });
 
   $effect(() => {
-    document.title = rows.find((r) => r.id === shown.active)?.title ?? "Writing";
+    const active = rows.find((r) => r.id === shown.active);
+    document.title = active
+      ? active.untitled
+        ? copyPlain("sidebar.writing.untitled")
+        : active.title
+      : copyPlain("sidebar.writing.window_title");
   });
 
   /** ⌘W from main, or a tab's ×: that tab saves and goes. */
@@ -71,18 +80,20 @@
           }}
         >
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[0.8125rem] leading-5">{r.title}</div>
+            <div class="truncate text-[0.8125rem] leading-5">
+              {#if r.untitled}<Copy id="sidebar.writing.untitled" />{:else}{r.title}{/if}
+            </div>
             <div class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
-              {r.threads.length ? r.threads.join(", ") : "in no thread"}
+              {#if r.threads.length}{r.threads.join(", ")}{:else}<Copy id="sidebar.writing.no_thread" />{/if}
             </div>
           </div>
           {#if dirty[r.id]}<span
               class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"
-              title="Not saved yet"
+              title={copyPlain("sidebar.writing.dirty_title")}
             ></span>{/if}
           <button
             class="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
-            title="Close (⌘W)"
+            title={copyPlain("sidebar.writing.close_title")}
             onclick={(e) => {
               e.stopPropagation();
               close(r.id, "click");
@@ -106,6 +117,7 @@
       />
     {/each}
   </div>
+  <DevOverlay app="sidebar-writing" anchor="bottom-right" offset={{ x: 10, y: 10 }} />
 </div>
 
 <style>

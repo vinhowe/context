@@ -1,0 +1,31 @@
+<script lang="ts">
+  // On a row, a clickable chip when the entry is linked to an agent session (shared/agents.ts).
+  import { Copy } from "@context/dev-review";
+  import Bot from "@lucide/svelte/icons/bot";
+  import { openAgentSession } from "./agents.svelte";
+  import { copyPlain } from "./copy";
+  import { store } from "./store.svelte";
+  import { track } from "./track";
+
+  const { id }: { id: string } = $props();
+
+  const session = $derived.by(() => {
+    track(store.rev);
+    return store.model.agents.get(id);
+  });
+</script>
+
+{#if session}
+  <button
+    type="button"
+    class="flex items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+    title={copyPlain("sidebar.agent.open_session")}
+    tabindex={-1}
+    onclick={(event) => {
+      event.stopPropagation();
+      openAgentSession(session.environmentId, session.threadId);
+    }}
+  >
+    <Bot class="size-2.5" /><Copy id="sidebar.agent.chip" />
+  </button>
+{/if}

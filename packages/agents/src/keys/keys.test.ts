@@ -58,12 +58,14 @@ describe("parseKeys", () => {
 
 describe("the keymap", () => {
   it.each(ALL_REGION_NAMES)("has no binding in %s that is a prefix of another", (region) => {
-    const bindings = bindingsFor(region);
-    for (const a of bindings) {
-      for (const b of bindings) {
-        if (a === b) continue;
-        const prefix = a.keys.length <= b.keys.length && a.keys.every((k, i) => b.keys[i] === k);
-        expect(prefix, `${a.keys.join("")} (${a.action}) vs ${b.keys.join("")} (${b.action})`).toBe(false);
+    for (const includeExit of [false, true]) {
+      const bindings = bindingsFor(region, includeExit);
+      for (const a of bindings) {
+        for (const b of bindings) {
+          if (a === b) continue;
+          const prefix = a.keys.length <= b.keys.length && a.keys.every((k, i) => b.keys[i] === k);
+          expect(prefix, `${a.keys.join("")} (${a.action}) vs ${b.keys.join("")} (${b.action})`).toBe(false);
+        }
       }
     }
   });

@@ -25,6 +25,7 @@ import { touched } from "./livestore/touched";
 import { Standing, type Kind } from "./livestore/standing";
 import { tablesOf } from "./livestore/ops";
 import { Todos } from "./todos";
+import { AgentLinks, agentSessionFrom } from "./agents";
 
 export type * from "./events";
 export { bodyOf, titleOf, withBody, withTitle } from "./titles";
@@ -96,6 +97,7 @@ export class Model {
     arrange: new Standing("arrange", this.said, (v) => (isIds(v) ? v : null)),
     divide: new Standing("divide", this.said, divisionFrom),
     schedule: new Standing("schedule", this.said, (v) => (typeof v === "string" ? v : null)),
+    agent: new Standing("agent", this.said, agentSessionFrom),
   };
   /** Day plans and what's waiting for a later day (plan.ts). */
   readonly plans = new Plans(
@@ -128,6 +130,8 @@ export class Model {
   readonly buffers = new Buffers(() => this.projection.rows("select * from buffers order by rowid", {}));
   /** Which lines are to-dos (todos.ts). */
   readonly todos = new Todos(this.stands.todo);
+  /** Agent sessions linked to entries (agents.ts). */
+  readonly agents = new AgentLinks(this.stands.agent);
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */

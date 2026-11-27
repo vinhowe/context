@@ -22,6 +22,7 @@ import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { TokenStore } from "@t3tools/client-runtime/authorization";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
@@ -30,11 +31,20 @@ import { Atom } from "effect/reactivity";
 
 import { layerCatalog } from "./catalog";
 import { desktopBridge } from "./desktop";
+import { getServerConfig, SERVER_CONFIG_EVENT } from "./serverConfig";
 import { sshGateway } from "./ssh";
 
+function toBaseUrls(raw: string): { readonly httpBaseUrl: string; readonly wsBaseUrl: string } {
+  const origin = new URL(raw);
+  const ws = new URL(origin);
+  ws.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
+  return { httpBaseUrl: origin.toString(), wsBaseUrl: ws.toString() };
+}
+
 /**
- * Where the server is. Inside the desktop app, its bridge names the app's backend once that has
- * started (null until then); in a browser, the server is this page's origin.
+ * Where the server is. Inside T3's desktop app, its bridge names the app's backend once that has
+ * started (null until then); when configured (or embedded under `app:`/`file:`), uses the saved
+ * server config; in a normal browser, the server is this page's origin.
  */
 function serverTarget(): { readonly httpBaseUrl: string; readonly wsBaseUrl: string } | null {
   if (desktopBridge) {
@@ -45,10 +55,15 @@ function serverTarget(): { readonly httpBaseUrl: string; readonly wsBaseUrl: str
       ? { httpBaseUrl: primary.httpBaseUrl, wsBaseUrl: primary.wsBaseUrl }
       : null;
   }
-  const origin = new URL(window.location.origin);
-  const ws = new URL(origin);
-  ws.protocol = origin.protocol === "https:" ? "wss:" : "ws:";
-  return { httpBaseUrl: origin.toString(), wsBaseUrl: ws.toString() };
+  const configured = getServerConfig();
+  if (configured) return toBaseUrls(configured.url);
+  if (
+    typeof window !== "undefined" &&
+    (window.location.protocol === "http:" || window.location.protocol === "https:")
+  ) {
+    return toBaseUrls(window.location.origin);
+  }
+  return null;
 }
 
 /**
@@ -81,7 +96,7 @@ function refusing<S extends object>(name: string): S {
   return new Proxy({} as S, {
     get: (_target, property) => {
       if (property === "relayUrl") return "http://relay.invalid";
-      const fail = Effect.fail(unsupported(`${name} is not available in T3 Lite.`));
+      const fail = Effect.fail(unsupported(`${name} is not available in Context Agents.`));
       return Object.assign(() => fail, fail);
     },
   });
@@ -139,7 +154,7 @@ const layerCapabilities = Layer.mergeAll(
     ClientCapabilities.ClientPresentation,
     ClientCapabilities.ClientPresentation.of({
       metadata: {
-        label: "T3 Lite",
+        label: "Context Agents",
         deviceType: "desktop",
         surface: desktopBridge ? "desktop" : "web",
       },
@@ -149,18 +164,24 @@ const layerCapabilities = Layer.mergeAll(
     ClientCapabilities.CloudSession,
     ClientCapabilities.CloudSession.of({
       identity: Effect.succeedNone,
-      clerkToken: Effect.fail(unsupported("T3 Lite has no T3 Connect session.")),
+      clerkToken: Effect.fail(unsupported("Context Agents has no T3 Connect session.")),
     }),
   ),
   Layer.succeed(
     ClientCapabilities.RelayDeviceIdentity,
     ClientCapabilities.RelayDeviceIdentity.of({ deviceId: Effect.succeedNone }),
   ),
-  // In a browser the session cookie authenticates; in the desktop app, the bridge's token.
+  // In a browser the session cookie authenticates; in the desktop app, the bridge's token;
+  // in embedded custom-server mode, an optional saved bearer token or session cookie.
   Layer.succeed(
     ClientCapabilities.PrimaryEnvironmentAuth,
     ClientCapabilities.PrimaryEnvironmentAuth.of({
-      bearerToken: desktopBridge ? desktopToken(desktopBridge) : Effect.succeedNone,
+      bearerToken: desktopBridge
+        ? desktopToken(desktopBridge)
+        : Effect.sync(() => {
+            const token = getServerConfig()?.token;
+            return token ? Option.some(token) : Option.none();
+          }),
     }),
   ),
   Layer.succeed(ClientCapabilities.SshEnvironmentGateway, ClientCapabilities.SshEnvironmentGateway.of(sshGateway)),
@@ -195,8 +216,19 @@ const layerServerSource = Layer.effect(
         }),
       });
     }).pipe(Effect.provide(layerHttpClient), Effect.retry(Schedule.spaced("2 seconds")), Effect.orDie);
+    const trigger = Stream.concat(
+      Stream.succeed<unknown>(undefined),
+      typeof window === "undefined" ? Stream.empty : Stream.fromEventListener(window, SERVER_CONFIG_EVENT),
+    );
     return PlatformConnectionSource.PlatformConnectionSource.of({
-      registrations: Stream.fromEffect(registration).pipe(Stream.map((entry) => [entry])),
+      registrations: trigger.pipe(
+        Stream.switchMap(() =>
+          Stream.concat(
+            Stream.succeed<readonly PrimaryConnectionRegistration[]>([]),
+            Stream.fromEffect(registration).pipe(Stream.map((entry) => [entry] as const)),
+          ),
+        ),
+      ),
     });
   }),
 );

@@ -1,8 +1,9 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 /**
- * The selected view, kept in the URL hash so reloads and back/forward work. A thread names its
- * machine: `#t/<machine>/<thread>`. The older `#t/<thread>` means this app's own machine.
+ * The selected view, kept in the URL hash when running standalone (so reloads and back/forward
+ * work), or in-memory when embedded inside another host window. A thread names its machine:
+ * `#t/<machine>/<thread>`. The older `#t/<thread>` means this app's own machine.
  */
 export type Route =
   | { readonly view: "new" }
@@ -23,19 +24,34 @@ function parseRoute(hash: string): Route {
   };
 }
 
-let current = $state<Route>(parseRoute(window.location.hash));
-window.addEventListener("hashchange", () => {
-  current = parseRoute(window.location.hash);
-});
+let hashRouting = true;
+let current = $state<Route>(parseRoute(typeof window === "undefined" ? "" : window.location.hash));
+
+if (typeof window !== "undefined") {
+  window.addEventListener("hashchange", () => {
+    if (hashRouting) current = parseRoute(window.location.hash);
+  });
+}
+
+/** Disable URL-hash routing when embedded inside a host window that owns `window.location.hash`. */
+export function setHashRouting(enabled: boolean): void {
+  hashRouting = enabled;
+}
 
 export const route = {
   get current(): Route {
     return current;
   },
   openThread(environmentId: EnvironmentId, threadId: ThreadId) {
-    window.location.hash = `t/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+    current = { view: "thread", environmentId, threadId };
+    if (hashRouting && typeof window !== "undefined") {
+      window.location.hash = `t/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+    }
   },
   openNew() {
-    window.location.hash = "";
+    current = { view: "new" };
+    if (hashRouting && typeof window !== "undefined") {
+      window.location.hash = "";
+    }
   },
 };

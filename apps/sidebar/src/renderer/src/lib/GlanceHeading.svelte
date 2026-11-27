@@ -3,6 +3,7 @@
   // entry, so it can't be edited or moved, but it's a row like any other: its bullet (ringed when
   // folded with something in it), its thread's name, and its entries under it, a level in. za, h
   // and l on it (or a click) fold it or open it again; ↵ goes into its thread.
+  import { copyPlain } from "./copy";
   import type { Said } from "./glance";
   import type { Section } from "./outline";
   import { toggleSection } from "./sectionkeys";
@@ -31,7 +32,7 @@
   <button
     type="button"
     class="flex w-full gap-1 py-0.5 text-left font-medium text-foreground"
-    title="{folded ? 'Folded: open it (l or za)' : 'Fold it (h or za)'}, ↵ to go in"
+    title={copyPlain("sidebar.glance_heading.title", undefined, folded ? "folded" : "open")}
     use:tally={"fold.section"}
     onclick={() => {
       onselect();

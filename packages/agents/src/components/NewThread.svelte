@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { ModelSelection, ProjectId, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
 
-  import { Kbd } from "$lib/components/ui/kbd";
+  import { Link2 } from "@lucide/svelte";
+
+  import { Kbd } from "../lib/components/ui/kbd";
   import { nav } from "../keys/nav.svelte";
   import type { PickerItem } from "../keys/picker";
   import { openAddProject } from "../lib/addProject";
@@ -22,14 +24,30 @@
   } from "../lib/formItems";
   import { route } from "../lib/route.svelte";
   import { SshConnect } from "../lib/sshConnect.svelte";
-  import { providers, scratchProject, serverConfig, shellView, startThread, type EnvironmentId } from "../lib/t3";
+  import {
+    providers,
+    scratchProject,
+    serverConfig,
+    shellView,
+    startThread,
+    type EnvironmentId,
+    type ThreadId,
+  } from "../lib/t3";
   import { machines } from "../lib/machines";
   import Composer from "./Composer.svelte";
   import FormRow from "./FormRow.svelte";
   import Text from "./Text.svelte";
 
   /** This app's own machine: the default, and where a forgotten machine's choice falls back. */
-  const { localId }: { localId: EnvironmentId } = $props();
+  const {
+    localId,
+    initialDraft = null,
+    onThreadCreated,
+  }: {
+    localId: EnvironmentId;
+    initialDraft?: { readonly text: string; readonly entryTitle?: string | undefined } | null | undefined;
+    onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
+  } = $props();
 
   const allMachines = $derived(machines());
   /** The machine asked for, kept even while a saved machine is still registering. */
@@ -216,6 +234,7 @@
       runtimeMode: runtimeMode as RuntimeMode,
       text,
     });
+    onThreadCreated?.(environmentId, threadId);
     nav.leaveEditor();
     nav.focus("transcript");
     route.openThread(environmentId, threadId);
@@ -233,6 +252,13 @@
   onpointerdown={() => nav.focus("form")}
 >
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 py-5">
+    {#if initialDraft?.entryTitle}
+      <div class="flex items-center gap-2 rounded-control border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+        <Link2 class="size-3.5 shrink-0" />
+        <span class="shrink-0"><Text text={copy("agents.form.linked_entry")} /></span>
+        <span class="truncate font-medium text-foreground">{initialDraft.entryTitle}</span>
+      </div>
+    {/if}
     <div class="overflow-hidden rounded-panel border bg-card">
       {#each rows as formRow, index (formRow.id)}
         <FormRow
@@ -261,9 +287,12 @@
     </div>
   </div>
 </div>
-<Composer
-  draftKey="new"
-  placeholder={copy("agents.composer.first")}
-  disabled={!projectId || !instanceId || !model}
-  onSend={start}
-/>
+{#key initialDraft?.text ?? ""}
+  <Composer
+    draftKey="new"
+    initialText={initialDraft?.text}
+    placeholder={copy("agents.composer.first")}
+    disabled={!projectId || !instanceId || !model}
+    onSend={start}
+  />
+{/key}

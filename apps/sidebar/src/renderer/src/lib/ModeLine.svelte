@@ -5,7 +5,10 @@
   // status, docked or floating, and help. The : line takes its place while open (the / filter is
   // at the top of the log: FilterBar.svelte). In a pane of Context's side panel (ui.bare), only
   // what's the pane's: the mode, messages, keys and sync.
+  import { Copy } from "@context/dev-review";
   import type { SyncStatus } from "$shared/ipc";
+  import { agentsState, toggleAgents } from "./agents.svelte";
+  import { copyPlain } from "./copy";
   import { editing } from "./mdmode.svelte";
   import { outline } from "./selection.svelte";
   import { store } from "./store.svelte";
@@ -16,41 +19,44 @@
   import CommandLine from "./CommandLine.svelte";
   import Keys from "./Keys.svelte";
   import Rich from "./Rich.svelte";
+  import Bot from "@lucide/svelte/icons/bot";
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudOff from "@lucide/svelte/icons/cloud-off";
 
-  const OVERLAY_MODE = {
-    command: "CMD",
-    filter: "FILTER",
-    switcher: "FIND",
-    cycle: "SWITCH",
-    help: "HELP",
-    names: "NAMES",
-  } as const;
+  type ModeVariant =
+    "command" | "filter" | "switcher" | "cycle" | "help" | "names" | "insert" | "edit" | "write" | "visual" | "normal";
 
-  function modeOf(): string {
-    if (ui.overlay) return OVERLAY_MODE[ui.overlay.kind];
-    if (ui.editing) return ui.vimMode === "insert" ? "INSERT" : "EDIT";
-    if (ui.composerFocused) return ui.vimMode === "insert" ? "INSERT" : "WRITE";
-    return outline.range.size ? "VISUAL" : "NORMAL";
+  function modeOf(): ModeVariant {
+    if (ui.overlay) return ui.overlay.kind;
+    if (ui.editing) return ui.vimMode === "insert" ? "insert" : "edit";
+    if (ui.composerFocused) return ui.vimMode === "insert" ? "insert" : "write";
+    return outline.range.size ? "visual" : "normal";
   }
 
   /** Sync, in a word: quiet when all is well, amber when this device is cut off. */
   function syncTitle(s: SyncStatus, now: number): string {
-    const waiting = s.pending ? `${s.pending} waiting to send` : "nothing waiting";
+    const waiting = s.pending
+      ? copyPlain("sidebar.sync.waiting", { count: s.pending }, "count")
+      : copyPlain("sidebar.sync.waiting", undefined, "none");
     const hub = "neutron";
-    if (s.state === "online") return s.pending ? `Sending ${s.pending} to ${hub}` : `Synced with ${hub}`;
-    if (s.state === "connecting") return `Connecting to ${hub}, ${waiting}`;
+    if (s.state === "online") {
+      return s.pending
+        ? copyPlain("sidebar.sync.online", { count: s.pending, hub }, "sending")
+        : copyPlain("sidebar.sync.online", { hub }, "synced");
+    }
+    if (s.state === "connecting") return copyPlain("sidebar.sync.connecting", { hub, waiting });
     const heard = s.lastSync ? ago(s.lastSync, now) : null;
-    if (!heard) return `Offline, ${waiting}`;
-    return `Offline, ${waiting}, last heard from ${heard === "now" ? "just now" : `${heard} ago`}`;
+    if (!heard) return copyPlain("sidebar.sync.offline", { waiting }, "never");
+    return heard === "now"
+      ? copyPlain("sidebar.sync.offline", { waiting }, "now")
+      : copyPlain("sidebar.sync.offline", { waiting, ago: heard }, "ago");
   }
 
   const mode = $derived(modeOf());
   const modeTone = $derived(
-    mode === "NORMAL"
+    mode === "normal"
       ? "bg-muted text-foreground/80"
-      : mode === "INSERT"
+      : mode === "insert"
         ? "bg-primary text-primary-foreground"
         : "bg-accent text-primary",
   );
@@ -68,9 +74,13 @@
     <CommandLine />
   {:else}
     {#if ui.windowFocused}
-      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">{mode}</span>
+      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}"
+        ><Copy id="sidebar.mode.badge" variant={mode} /></span
+      >
       {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
-        <span class="rounded-sm bg-muted px-1" title="Markdown as typed (:plain again for live preview)">plain</span>
+        <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.mode.plain_title")}
+          ><Copy id="sidebar.mode.plain" /></span
+        >
       {/if}
     {/if}
     <span
@@ -83,19 +93,19 @@
     {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
       <button
         class="text-muted-foreground hover:text-foreground"
-        title="gt: the threads, and what's in no thread"
+        title={copyPlain("sidebar.mode.unfiled_title")}
         use:tally={"threads.view"}
-        onclick={toggleThreads}>{view.unfiledCount} in no thread</button
+        onclick={toggleThreads}><Copy id="sidebar.mode.unfiled" params={{ count: view.unfiledCount }} /></button
       >
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}
-      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear"
-        >AX off</span
+      <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}
+        ><Copy id="sidebar.mode.ax_off" /></span
       >
     {/if}
     {#if !store.ready}
-      <span class="text-muted-foreground" data-loading title="The log is being opened (the first time, from the hub)"
-        >Loading</span
+      <span class="text-muted-foreground" data-loading title={copyPlain("sidebar.mode.loading_title")}
+        ><Copy id="sidebar.mode.loading" /></span
       >
     {/if}
     {#if sync.state !== "off"}
@@ -114,13 +124,19 @@
     {/if}
     {#if !saying && !ui.bare}
       <button
+        class="flex items-center gap-0.5 hover:text-foreground {agentsState.open ? 'text-foreground' : ''}"
+        title={copyPlain("sidebar.mode.agents_title")}
+        use:tally={"agents.view"}
+        onclick={toggleAgents}><Bot class="size-3" /><Copy id="sidebar.modeline.agents" /></button
+      >
+      <button
         class="hover:text-foreground"
-        title="Dock to the side or float (Option-P)"
+        title={copyPlain("sidebar.mode.dock_title")}
         use:tally={"window.dock"}
         onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-        >{ui.status?.pinned ? "docked" : "floating"}</button
+        ><Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} /></button
       >
-      <button title="Keys (?)" use:tally={"help"} onclick={toggleHelp}
+      <button title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}
         ><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button
       >
     {/if}

@@ -22,10 +22,10 @@
   import { route } from "../lib/route.svelte";
   import { Archive, Square } from "@lucide/svelte";
 
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Badge } from "../lib/components/ui/badge";
+  import { Button } from "../lib/components/ui/button";
+  import { Kbd } from "../lib/components/ui/kbd";
+  import { cn } from "../lib/utils";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import Text from "./Text.svelte";

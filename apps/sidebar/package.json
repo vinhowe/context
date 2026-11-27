@@ -18,6 +18,8 @@
     "translate-log": "node --import ./src/report/resolve.ts src/translate/cli.ts"
   },
   "dependencies": {
+    "@context/agents": "workspace:*",
+    "@context/dev-review": "workspace:*",
     "@context/ui-theme": "workspace:*",
     "@effect/opentelemetry": "4.1.6",
     "@effect/platform-browser": "4.1.6",

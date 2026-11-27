@@ -4,6 +4,7 @@ import { endRange, splitOff, startRange } from "./threadof";
 import { popOut } from "./popout";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
+import { agentsState, openAgentForSelected, toggleAgents } from "./agents.svelte";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -133,6 +134,8 @@ const BINDINGS: Bindings = {
   gp: on("pin.jump", () => jumpToPin()),
   gd: on("goto.entry", () => void goToSelected()),
   gw: on("write.window", writeSelected),
+  ga: on("agents.view", toggleAgents),
+  gA: on("agents.link", openAgentForSelected),
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", () => void putOnToday()),
@@ -230,6 +233,7 @@ function helpKey(e: KeyboardEvent): void {
 }
 
 export function onKeydown(e: KeyboardEvent): void {
+  if (agentsState.open) return;
   if (notOutlines(e)) return;
   const kind = ui.overlay?.kind;
   if (kind === "names") return; // (NamesPicker.svelte takes its own keys.)

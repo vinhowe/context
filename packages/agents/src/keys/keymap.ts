@@ -22,6 +22,7 @@ export type GlobalAction =
   | "insert"
   | "newThread"
   | "stop"
+  | "exit"
   | "help";
 
 /** Actions a region implements itself. */
@@ -104,8 +105,12 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("e", "pickMachine", ["form"]),
 ];
 
-export function bindingsFor(region: Region): readonly Binding[] {
-  return BINDINGS.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
+/** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */
+export const EMBEDDED_BINDINGS: readonly Binding[] = [...bind("go", "exit", "global")];
+
+export function bindingsFor(region: Region, includeExit = false): readonly Binding[] {
+  const all = includeExit ? [...BINDINGS, ...EMBEDDED_BINDINGS] : BINDINGS;
+  return all.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
 }
 
 export const ALL_REGION_NAMES = ALL_REGIONS;

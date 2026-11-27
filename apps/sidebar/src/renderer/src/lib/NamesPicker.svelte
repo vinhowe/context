@@ -2,9 +2,11 @@
   // :names (naming.ts): each thread with no name said, by its first line, checked where that line
   // is its name. j k move, x or Space checks, ↵ says the names checked (one undo), Esc or q leaves
   // with nothing said.
+  import { Copy } from "@context/dev-review";
   import Check from "@lucide/svelte/icons/check";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+  import { copyPlain } from "./copy";
   import { perform } from "./history";
   import { namesFor, unnamed } from "./naming";
   import { store } from "./store.svelte";
@@ -26,7 +28,7 @@
     closeOverlay();
     if (!drafts.length) return;
     await perform("names", drafts);
-    flash(`${String(drafts.length)} named, u to undo`);
+    flash(copyPlain("sidebar.names.flashed", { count: drafts.length }));
   }
 
   function move(to: number): void {
@@ -56,9 +58,9 @@
 <svelte:window {onkeydown} />
 
 <div class="flex max-h-full flex-col rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg">
-  <div class="mb-1 text-xs text-muted-foreground">Which of these are names?</div>
+  <div class="mb-1 text-xs text-muted-foreground"><Copy id="sidebar.names.prompt" /></div>
   {#if !rows.length}
-    <div class="py-1 text-xs text-muted-foreground">Every thread has a name</div>
+    <div class="py-1 text-xs text-muted-foreground"><Copy id="sidebar.names.empty" /></div>
   {/if}
   <div bind:this={list} class="scroll-quiet min-h-0 overflow-y-auto">
     {#each rows as r, i (r.id)}
@@ -78,5 +80,7 @@
       </button>
     {/each}
   </div>
-  <div class="mt-1 text-[0.625rem] text-muted-foreground">x check, ↵ name, Esc leave</div>
+  <div class="mt-1 text-[0.625rem] text-muted-foreground">
+    <Copy id="sidebar.names.footer" params={{ check: "x", name: "↵", leave: "Esc" }} />
+  </div>
 </div>

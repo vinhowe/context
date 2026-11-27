@@ -1,8 +1,8 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, Check, Search } from "@lucide/svelte";
 
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Kbd } from "../lib/components/ui/kbd";
+  import { cn } from "../lib/utils";
   import { nav } from "../keys/nav.svelte";
   import type { Picker } from "../keys/picker";
   import { copy, draftAt, plain, type Text as Shown } from "../lib/copy";

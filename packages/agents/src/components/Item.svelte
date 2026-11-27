@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Brain, ChevronRight, CircleAlert, FileDiff, ListChecks, Terminal } from "@lucide/svelte";
 
-  import { Badge } from "$lib/components/ui/badge";
-  import { cn } from "$lib/utils";
+  import { Badge } from "../lib/components/ui/badge";
+  import { cn } from "../lib/utils";
   import { copy, plain, variant } from "../lib/copy";
   import { renderMarkdown } from "../lib/markdown";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";

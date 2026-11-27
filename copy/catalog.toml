@@ -835,3 +835,1204 @@ template = "Stopping…"
 [entries."agents.thread.untitled"]
 status = "draft"
 template = "Thread"
+
+[entries."sidebar.answer.flashed"]
+status = "draft"
+[entries."sidebar.answer.flashed".variants]
+matched = "Answered, {matched}, u to undo"
+plain = "Answered, u to undo"
+
+[entries."sidebar.answer.just_words"]
+status = "draft"
+template = "{key} just the words"
+
+[entries."sidebar.answer.match"]
+status = "draft"
+[entries."sidebar.answer.match".variants]
+no = "no"
+partly = "partly"
+yes = "yes"
+
+[entries."sidebar.answer.placeholder"]
+status = "draft"
+template = "How it went"
+
+[entries."sidebar.answer.prompt"]
+status = "draft"
+template = "As predicted?"
+
+[entries."sidebar.areas.in_title"]
+status = "draft"
+template = "In {areas}"
+
+[entries."sidebar.areas.into_label"]
+status = "draft"
+template = "Into {title}"
+
+[entries."sidebar.bullet.toggle_title"]
+status = "draft"
+template = "l / h to open and fold"
+
+[entries."sidebar.composer.clear_stance_title"]
+status = "draft"
+template = "Clear stance"
+
+[entries."sidebar.composer.filter_preview"]
+status = "draft"
+[entries."sidebar.composer.filter_preview".variants]
+here = "Filter: {line}"
+thread = "Filter on {thread}: {line}"
+
+[entries."sidebar.composer.mention_hint"]
+status = "draft"
+template = "thread or stance"
+
+[entries."sidebar.composer.no_thread"]
+status = "draft"
+template = "no thread"
+
+[entries."sidebar.composer.off_today_title"]
+status = "draft"
+template = "Not on today"
+
+[entries."sidebar.composer.on_today"]
+status = "draft"
+template = "on today"
+
+[entries."sidebar.composer.pin_chip"]
+status = "draft"
+[entries."sidebar.composer.pin_chip".variants]
+here = "pin {term}"
+overall = "pin overall {term}"
+
+[entries."sidebar.composer.placeholder"]
+status = "draft"
+template = "Write an entry…"
+
+[entries."sidebar.composer.remove_dest_title"]
+status = "draft"
+template = "Remove"
+
+[entries."sidebar.composer.stance_chip"]
+status = "draft"
+template = "stance {stance}"
+
+[entries."sidebar.composer.unpin_title"]
+status = "draft"
+template = "Don't pin it"
+
+[entries."sidebar.earlier.count"]
+status = "draft"
+template = "{count} earlier,"
+
+[entries."sidebar.earlier.go_in"]
+status = "draft"
+template = "to go in"
+
+[entries."sidebar.earlier.title"]
+status = "draft"
+template = "Go in to see them all"
+
+[entries."sidebar.empty.all_keys"]
+status = "draft"
+template = "all keys"
+
+[entries."sidebar.empty.filter_change"]
+status = "draft"
+template = "change it"
+
+[entries."sidebar.empty.filter_none"]
+status = "draft"
+template = "Nothing matches the filter"
+
+[entries."sidebar.empty.find_thread"]
+status = "draft"
+template = "find or create a thread"
+
+[entries."sidebar.empty.no_threads"]
+status = "draft"
+template = "No threads yet."
+
+[entries."sidebar.empty.past_day"]
+status = "draft"
+template = "Nothing planned or tracked that day"
+
+[entries."sidebar.empty.pins_prefix"]
+status = "draft"
+template = "Nothing pinned yet:"
+
+[entries."sidebar.empty.pins_suffix"]
+status = "draft"
+template = "on an entry in a thread"
+
+[entries."sidebar.empty.sub_thread"]
+status = "draft"
+template = "sub-thread"
+
+[entries."sidebar.empty.write"]
+status = "draft"
+template = "write"
+
+[entries."sidebar.entry.edited"]
+status = "draft"
+template = "edited"
+
+[entries."sidebar.entry.in_thread_title"]
+status = "draft"
+[entries."sidebar.entry.in_thread_title".variants]
+filed = "Filed in {title}"
+pinned = "Pinned in {title}"
+
+[entries."sidebar.entry.more_lines"]
+status = "draft"
+[entries."sidebar.entry.more_lines".variants]
+many = "{count} more lines"
+one = "{count} more line"
+
+[entries."sidebar.entry.no_thread_title"]
+status = "draft"
+template = "In no thread"
+
+[entries."sidebar.entry.pin_none"]
+status = "draft"
+[entries."sidebar.entry.pin_none".variants]
+no_thread = "no thread"
+overall = "overall"
+
+[entries."sidebar.entry.pinned_overall_title"]
+status = "draft"
+template = "Pinned overall, above any one thread"
+
+[entries."sidebar.entry.show_less"]
+status = "draft"
+template = "show less"
+
+[entries."sidebar.entry.via"]
+status = "draft"
+template = "via {actor}"
+
+[entries."sidebar.filter.clear_title"]
+status = "draft"
+template = "Clear the filter"
+
+[entries."sidebar.filter.count"]
+status = "draft"
+template = "{shown} of {total}"
+
+[entries."sidebar.filter.edit_title"]
+status = "draft"
+template = "Change it (/)"
+
+[entries."sidebar.filter.scope"]
+status = "draft"
+[entries."sidebar.filter.scope".variants]
+everywhere = "everywhere"
+inside = "in {title} and inside"
+no_thread = "in no thread"
+only = "in {title} only"
+
+[entries."sidebar.glance_heading.title"]
+status = "draft"
+[entries."sidebar.glance_heading.title".variants]
+folded = "Folded: open it (l or za), ↵ to go in"
+open = "Fold it (h or za), ↵ to go in"
+
+[entries."sidebar.header.in"]
+status = "draft"
+template = "in"
+
+[entries."sidebar.header.pins_count"]
+status = "draft"
+[entries."sidebar.header.pins_count".variants]
+many = "{count} pins"
+many_due = "{count} pins, {due} due"
+one = "{count} pin"
+one_due = "{count} pin, {due} due"
+
+[entries."sidebar.header.private"]
+status = "draft"
+template = "private"
+
+[entries."sidebar.header.private_title"]
+status = "draft"
+template = "Out of sight from everywhere else, and out of screenshots while you're here (:private to change)"
+
+[entries."sidebar.header.resolved"]
+status = "draft"
+[entries."sidebar.header.resolved".variants]
+done = "finished"
+let_go = "let go"
+
+[entries."sidebar.header.threads_count"]
+status = "draft"
+[entries."sidebar.header.threads_count".variants]
+many = "{count} threads"
+many_unfiled = "{count} threads, {unfiled} in no thread"
+one = "{count} thread"
+one_unfiled = "{count} thread, {unfiled} in no thread"
+
+[entries."sidebar.header.your_order"]
+status = "draft"
+template = "your order"
+
+[entries."sidebar.header.your_order_title"]
+status = "draft"
+template = "In your order (J K move an entry), not as written: :bytime puts it back"
+
+[entries."sidebar.help.close"]
+status = "draft"
+template = "Esc to close"
+
+[entries."sidebar.help.group.anywhere"]
+status = "draft"
+template = "Anywhere"
+
+[entries."sidebar.help.group.editing"]
+status = "draft"
+template = "Editing (vim)"
+
+[entries."sidebar.help.group.entries"]
+status = "draft"
+template = "Entries"
+
+[entries."sidebar.help.group.filter"]
+status = "draft"
+template = "Filter"
+
+[entries."sidebar.help.group.outline"]
+status = "draft"
+template = "Outline"
+
+[entries."sidebar.help.group.pins"]
+status = "draft"
+template = "Pins"
+
+[entries."sidebar.help.group.threads"]
+status = "draft"
+template = "Threads"
+
+[entries."sidebar.help.group.today"]
+status = "draft"
+template = "Today"
+
+[entries."sidebar.help.group.window"]
+status = "draft"
+template = "Window"
+
+[entries."sidebar.help.item.anywhere_capture"]
+status = "draft"
+template = "capture into current thread"
+
+[entries."sidebar.help.item.anywhere_cycle"]
+status = "draft"
+template = "switch thread (hold, tap, release)"
+
+[entries."sidebar.help.item.anywhere_dock"]
+status = "draft"
+template = "dock to the side / float"
+
+[entries."sidebar.help.item.anywhere_hide"]
+status = "draft"
+template = "hide / bring back (right ⌘⌘ also brings it back)"
+
+[entries."sidebar.help.item.anywhere_summon"]
+status = "draft"
+template = "the sidebar, from anywhere (o to write): right ⌘, tapped twice on its own"
+
+[entries."sidebar.help.item.anywhere_yield"]
+status = "draft"
+template = "back to your app from anywhere"
+
+[entries."sidebar.help.item.editing_boundary"]
+status = "draft"
+template = "past the edge: next / previous entry"
+
+[entries."sidebar.help.item.editing_discard"]
+status = "draft"
+template = "discard"
+
+[entries."sidebar.help.item.editing_esc"]
+status = "draft"
+template = "insert, then normal, then the outline"
+
+[entries."sidebar.help.item.editing_find_thread"]
+status = "draft"
+template = "find any thread to file into"
+
+[entries."sidebar.help.item.editing_mention"]
+status = "draft"
+template = "file into another thread (pick, ↵)"
+
+[entries."sidebar.help.item.editing_mention_pin"]
+status = "draft"
+template = "pin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)"
+
+[entries."sidebar.help.item.editing_mention_quoted"]
+status = "draft"
+template = "only threads, spaces allowed: one named like #pin or #3 too"
+
+[entries."sidebar.help.item.editing_mention_stance"]
+status = "draft"
+template = "stance for the new entry (↵)"
+
+[entries."sidebar.help.item.editing_pin"]
+status = "draft"
+template = "pin what you're editing (saves it too)"
+
+[entries."sidebar.help.item.editing_plain"]
+status = "draft"
+template = "markdown as typed, or (again) live preview"
+
+[entries."sidebar.help.item.editing_preview_filter"]
+status = "draft"
+template = "with a stance: filter the thread to the other side"
+
+[entries."sidebar.help.item.editing_save"]
+status = "draft"
+template = "save"
+
+[entries."sidebar.help.item.entries_box"]
+status = "draft"
+template = "write in the entry box"
+
+[entries."sidebar.help.item.entries_capture"]
+status = "draft"
+template = "capture into this thread"
+
+[entries."sidebar.help.item.entries_copy_open"]
+status = "draft"
+template = "copy text / open image"
+
+[entries."sidebar.help.item.entries_delete"]
+status = "draft"
+template = "delete (entry, or a thread row)"
+
+[entries."sidebar.help.item.entries_edit_insert"]
+status = "draft"
+template = "edit in place (start / end)"
+
+[entries."sidebar.help.item.entries_edit_normal"]
+status = "draft"
+template = "edit in normal mode"
+
+[entries."sidebar.help.item.entries_file"]
+status = "draft"
+template = "also file into… (Linked from: file here)"
+
+[entries."sidebar.help.item.entries_indent"]
+status = "draft"
+template = "a level in, under the row above, or out (>> <<; writing too)"
+
+[entries."sidebar.help.item.entries_move"]
+status = "draft"
+template = "move to another thread"
+
+[entries."sidebar.help.item.entries_new_row"]
+status = "draft"
+template = "a new row after this one (O: before), written in place; ⇧↵ the next"
+
+[entries."sidebar.help.item.entries_notes"]
+status = "draft"
+template = "edit thread notes (at Today: the day's, week's or month's)"
+
+[entries."sidebar.help.item.entries_remove"]
+status = "draft"
+template = "remove from thread"
+
+[entries."sidebar.help.item.entries_reorder"]
+status = "draft"
+template = "move an entry down or up: the thread in your order (:bytime: as written)"
+
+[entries."sidebar.help.item.entries_stance"]
+status = "draft"
+template = "stance / clear"
+
+[entries."sidebar.help.item.entries_undo"]
+status = "draft"
+template = "undo / redo"
+
+[entries."sidebar.help.item.filter_deep"]
+status = "draft"
+template = "this thread and everything inside it (at Today: everything), as one log"
+
+[entries."sidebar.help.item.filter_exact"]
+status = "draft"
+template = "words must all match, fuzzily; =word exactly"
+
+[entries."sidebar.help.item.filter_history"]
+status = "draft"
+template = "in /: past filters; empty ↵ clears"
+
+[entries."sidebar.help.item.filter_own"]
+status = "draft"
+template = "only this thread's own entries (at Today: those in no thread)"
+
+[entries."sidebar.help.item.filter_pins"]
+status = "draft"
+template = "pins only, #pin (again: off)"
+
+[entries."sidebar.help.item.filter_relevant"]
+status = "draft"
+template = "everything emotionally relevant, #1-5 #pin (again: off)"
+
+[entries."sidebar.help.item.filter_tags"]
+status = "draft"
+template = "stance as filed; #pin: pinned there; any of them"
+
+[entries."sidebar.help.item.outline_enter"]
+status = "draft"
+template = "go into thread / append to entry"
+
+[entries."sidebar.help.item.outline_fold"]
+status = "draft"
+template = "open / fold a thread or a long entry"
+
+[entries."sidebar.help.item.outline_fold_all"]
+status = "draft"
+template = "toggle, open all, close all"
+
+[entries."sidebar.help.item.outline_half_page"]
+status = "draft"
+template = "half page"
+
+[entries."sidebar.help.item.outline_move"]
+status = "draft"
+template = "move"
+
+[entries."sidebar.help.item.pins_all"]
+status = "draft"
+template = "every pin, due first, then overall, then by stance (↵ goes there)"
+
+[entries."sidebar.help.item.pins_glance_enter"]
+status = "draft"
+template = "on a glance heading: into that thread on its own"
+
+[entries."sidebar.help.item.pins_glance_wide"]
+status = "draft"
+template = "glance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)"
+
+[entries."sidebar.help.item.pins_goto"]
+status = "draft"
+template = "to where the selected entry lives; already there, into it"
+
+[entries."sidebar.help.item.pins_jump"]
+status = "draft"
+template = "to a pin in the strip at the top (again: the next)"
+
+[entries."sidebar.help.item.pins_log"]
+status = "draft"
+template = "the day's log: everything written that day (again, or q: back to the Plan)"
+
+[entries."sidebar.help.item.pins_pane_close"]
+status = "draft"
+template = "close the pane you're in / only the one you're in"
+
+[entries."sidebar.help.item.pins_pane_ctrl"]
+status = "draft"
+template = "any ⌃w command works with ⌃ still held, as in vim"
+
+[entries."sidebar.help.item.pins_pane_move"]
+status = "draft"
+template = "into the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)"
+
+[entries."sidebar.help.item.pins_pane_popout"]
+status = "draft"
+template = "the pane you're in, in a window of its own"
+
+[entries."sidebar.help.item.pins_pane_prev"]
+status = "draft"
+template = "back to the pane you were in last (⌃w t, ⌃w b: the first, the last)"
+
+[entries."sidebar.help.item.pins_pane_split"]
+status = "draft"
+template = "split the pane you're in: the same below it"
+
+[entries."sidebar.help.item.pins_pin"]
+status = "draft"
+template = "pin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)"
+
+[entries."sidebar.help.item.pins_threads"]
+status = "draft"
+template = "the threads: Recent, By area, and what's in no thread"
+
+[entries."sidebar.help.item.pins_unpin"]
+status = "draft"
+template = "unpin"
+
+[entries."sidebar.help.item.pins_unpin_dd"]
+status = "draft"
+template = "on a pin in g': unpin"
+
+[entries."sidebar.help.item.threads_back"]
+status = "draft"
+template = "back (again: further back)"
+
+[entries."sidebar.help.item.threads_cross"]
+status = "draft"
+template = "in a thread, on an entry: cross it off (under “N closed” at the top); again: not"
+
+[entries."sidebar.help.item.threads_find"]
+status = "draft"
+template = "find / create thread"
+
+[entries."sidebar.help.item.threads_finish"]
+status = "draft"
+template = "finish for good / let go"
+
+[entries."sidebar.help.item.threads_go_cmd"]
+status = "draft"
+template = "go to or create"
+
+[entries."sidebar.help.item.threads_in"]
+status = "draft"
+template = "put this thread in another (↵ toggles)"
+
+[entries."sidebar.help.item.threads_names"]
+status = "draft"
+template = "which threads' first lines are names"
+
+[entries."sidebar.help.item.threads_new_inside"]
+status = "draft"
+template = "new thread inside this one"
+
+[entries."sidebar.help.item.threads_prev"]
+status = "draft"
+template = "previous thread"
+
+[entries."sidebar.help.item.threads_range"]
+status = "draft"
+template = "a run of entries for S (j k stretch it, Esc lets go)"
+
+[entries."sidebar.help.item.threads_rename"]
+status = "draft"
+template = "rename"
+
+[entries."sidebar.help.item.threads_split"]
+status = "draft"
+template = "split this entry off into a thread of its own, and go in"
+
+[entries."sidebar.help.item.threads_up"]
+status = "draft"
+template = "up to the thread you came from (or another it's in)"
+
+[entries."sidebar.help.item.today_commit"]
+status = "draft"
+template = "commit to the day (45m 15:00 what done means)"
+
+[entries."sidebar.help.item.today_commit_cmd"]
+status = "draft"
+template = "the same, typed"
+
+[entries."sidebar.help.item.today_day_step"]
+status = "draft"
+template = "the day before / after"
+
+[entries."sidebar.help.item.today_done"]
+status = "draft"
+template = "a to-do: done that day / not done"
+
+[entries."sidebar.help.item.today_done_saying"]
+status = "draft"
+template = "done, saying what happened (written in the thread)"
+
+[entries."sidebar.help.item.today_due"]
+status = "draft"
+template = "when it's due (fri, oct 20 5d), and so when it starts to ask; none: not due"
+
+[entries."sidebar.help.item.today_lead"]
+status = "draft"
+template = "how long before it's due you'd start (5d), whosever the date"
+
+[entries."sidebar.help.item.today_leave"]
+status = "draft"
+template = "leave the thread, to Today: glance, the week and the day open"
+
+[entries."sidebar.help.item.today_open"]
+status = "draft"
+template = "a finished thread, open again"
+
+[entries."sidebar.help.item.today_quiet"]
+status = "draft"
+template = "on “N quiet threads” (By area): open it like a fold"
+
+[entries."sidebar.help.item.today_remove"]
+status = "draft"
+template = "in the day: off the plan, the week or the month, not that day, skip"
+
+[entries."sidebar.help.item.today_span"]
+status = "draft"
+template = "move to the day, the week, the month (off where it was)"
+
+[entries."sidebar.help.item.today_start"]
+status = "draft"
+template = "start the row (R: alongside); on a row under Done: keep it going"
+
+[entries."sidebar.help.item.today_today_cmd"]
+status = "draft"
+template = "something onto the day's plan in one go (Breakfast 30m)"
+
+[entries."sidebar.help.item.today_todo"]
+status = "draft"
+template = "make a line a to-do (x ticks it), or plain again"
+
+[entries."sidebar.help.no_match"]
+status = "draft"
+template = "No keys match “{query}”"
+
+[entries."sidebar.help.search_placeholder"]
+status = "draft"
+template = "Search keys…"
+
+[entries."sidebar.link_picker.link"]
+status = "draft"
+template = "link"
+
+[entries."sidebar.link_picker.no_matches"]
+status = "draft"
+template = "No matches"
+
+[entries."sidebar.mention.clear_stance"]
+status = "draft"
+template = "Clear stance"
+
+[entries."sidebar.mention.new_thread"]
+status = "draft"
+template = "New thread “{name}”"
+
+[entries."sidebar.mention.remove"]
+status = "draft"
+template = "remove"
+
+[entries."sidebar.mention.set_stance"]
+status = "draft"
+template = "set stance"
+
+[entries."sidebar.mention.stance"]
+status = "draft"
+template = "Stance {value}"
+
+[entries."sidebar.mention.stance_to"]
+status = "draft"
+template = "to"
+
+[entries."sidebar.mention.today"]
+status = "draft"
+[entries."sidebar.mention.today".variants]
+add = "On today"
+remove = "Not on today"
+
+[entries."sidebar.mirror.also_in"]
+status = "draft"
+template = "also in"
+
+[entries."sidebar.mirror.title"]
+status = "draft"
+template = "Also in {names}: it shows under each"
+
+[entries."sidebar.mode.ax_off"]
+status = "draft"
+template = "AX off"
+
+[entries."sidebar.mode.ax_off_title"]
+status = "draft"
+template = "Grant Accessibility to Electron to keep windows clear"
+
+[entries."sidebar.mode.badge"]
+status = "draft"
+[entries."sidebar.mode.badge".variants]
+command = "CMD"
+cycle = "SWITCH"
+edit = "EDIT"
+filter = "FILTER"
+help = "HELP"
+insert = "INSERT"
+names = "NAMES"
+normal = "NORMAL"
+switcher = "FIND"
+visual = "VISUAL"
+write = "WRITE"
+
+[entries."sidebar.mode.dock"]
+status = "draft"
+[entries."sidebar.mode.dock".variants]
+docked = "docked"
+floating = "floating"
+
+[entries."sidebar.mode.dock_title"]
+status = "draft"
+template = "Dock to the side or float (Option-P)"
+
+[entries."sidebar.mode.help_title"]
+status = "draft"
+template = "Keys (?)"
+
+[entries."sidebar.mode.loading"]
+status = "draft"
+template = "Loading"
+
+[entries."sidebar.mode.loading_title"]
+status = "draft"
+template = "The log is being opened (the first time, from the hub)"
+
+[entries."sidebar.mode.plain"]
+status = "draft"
+template = "plain"
+
+[entries."sidebar.mode.plain_title"]
+status = "draft"
+template = "Markdown as typed (:plain again for live preview)"
+
+[entries."sidebar.mode.unfiled"]
+status = "draft"
+template = "{count} in no thread"
+
+[entries."sidebar.mode.unfiled_title"]
+status = "draft"
+template = "gt: the threads, and what's in no thread"
+
+[entries."sidebar.names.empty"]
+status = "draft"
+template = "Every thread has a name"
+
+[entries."sidebar.names.flashed"]
+status = "draft"
+template = "{count} named, u to undo"
+
+[entries."sidebar.names.footer"]
+status = "draft"
+template = "{check} check, {name} name, {leave} leave"
+
+[entries."sidebar.names.prompt"]
+status = "draft"
+template = "Which of these are names?"
+
+[entries."sidebar.outline.caption_placeholder"]
+status = "draft"
+template = "Caption…"
+
+[entries."sidebar.outline.empty"]
+status = "draft"
+template = "Empty"
+
+[entries."sidebar.outline.go_in"]
+status = "draft"
+template = "go in"
+
+[entries."sidebar.outline.go_in_to_write"]
+status = "draft"
+template = "go in to write"
+
+[entries."sidebar.outline.no_threads_in"]
+status = "draft"
+template = "No threads in it"
+
+[entries."sidebar.picker.also_in"]
+status = "draft"
+template = "Also in {title}"
+
+[entries."sidebar.picker.child_create"]
+status = "draft"
+[entries."sidebar.picker.child_create".variants]
+fallback = "“{name}” inside this thread"
+here = "“{name}” inside {title}"
+
+[entries."sidebar.picker.child_prompt"]
+status = "draft"
+[entries."sidebar.picker.child_prompt".variants]
+fallback = "New thread inside…"
+here = "New thread inside {title}…"
+
+[entries."sidebar.picker.created"]
+status = "draft"
+template = "Created “{name}”"
+
+[entries."sidebar.picker.dest_prompt"]
+status = "draft"
+template = "Also file into…"
+
+[entries."sidebar.picker.file_prompt"]
+status = "draft"
+template = "File entry into…"
+
+[entries."sidebar.picker.filed_here"]
+status = "draft"
+template = "Filed in {title}, u to undo"
+
+[entries."sidebar.picker.go_prompt"]
+status = "draft"
+template = "Switch to thread…"
+
+[entries."sidebar.picker.in_create"]
+status = "draft"
+[entries."sidebar.picker.in_create".variants]
+many = "New thread “{name}”, and put them in it"
+one = "New thread “{name}”, and put it in it"
+
+[entries."sidebar.picker.in_need_thread"]
+status = "draft"
+template = "[[F]] puts a thread in another: select one, or go into it"
+
+[entries."sidebar.picker.in_prompt"]
+status = "draft"
+[entries."sidebar.picker.in_prompt".variants]
+many = "Put {count} threads in…"
+one = "Put {title} in…"
+
+[entries."sidebar.picker.move_create"]
+status = "draft"
+template = "New thread “{name}”, and move this there"
+
+[entries."sidebar.picker.move_prompt"]
+status = "draft"
+template = "Move entry to…"
+
+[entries."sidebar.picker.new_thread"]
+status = "draft"
+template = "New thread “{name}”"
+
+[entries."sidebar.picker.open_thread_first"]
+status = "draft"
+template = "Open a thread first"
+
+[entries."sidebar.picker.up_prompt"]
+status = "draft"
+template = "Up to…"
+
+[entries."sidebar.pin.badge"]
+status = "draft"
+template = "pinned"
+
+[entries."sidebar.pinned_strip.heading"]
+status = "draft"
+template = "Pinned"
+
+[entries."sidebar.pinned_strip.item_title"]
+status = "draft"
+template = "Pinned: go to it (gp)"
+
+[entries."sidebar.pinned_strip.more"]
+status = "draft"
+template = "+{count} more pinned"
+
+[entries."sidebar.pinned_strip.more_title"]
+status = "draft"
+template = "Every pin (g')"
+
+[entries."sidebar.quiet.closed"]
+status = "draft"
+template = "{count} closed"
+
+[entries."sidebar.quiet.closed_title"]
+status = "draft"
+template = "Crossed off (x in the thread): l or ↵ opens and folds"
+
+[entries."sidebar.quiet.threads"]
+status = "draft"
+[entries."sidebar.quiet.threads".variants]
+many = "{count} quiet threads"
+one = "{count} quiet thread"
+
+[entries."sidebar.quiet.threads_title"]
+status = "draft"
+template = "Areas with nothing in them for {days} days: l or ↵ opens and folds"
+
+[entries."sidebar.root_mark.waiting"]
+status = "draft"
+template = "{count} waiting for later days"
+
+[entries."sidebar.section.after"]
+status = "draft"
+template = "The day after"
+
+[entries."sidebar.section.areas"]
+status = "draft"
+template = "By area"
+
+[entries."sidebar.section.due"]
+status = "draft"
+template = "Due"
+
+[entries."sidebar.section.finished"]
+status = "draft"
+template = "Finished threads"
+
+[entries."sidebar.section.links"]
+status = "draft"
+template = "Linked from"
+
+[entries."sidebar.section.log"]
+status = "draft"
+template = "Log"
+
+[entries."sidebar.section.month"]
+status = "draft"
+template = "This month"
+
+[entries."sidebar.section.next"]
+status = "draft"
+template = "Tomorrow"
+
+[entries."sidebar.section.nostance"]
+status = "draft"
+template = "No stance"
+
+[entries."sidebar.section.overall"]
+status = "draft"
+template = "Overall"
+
+[entries."sidebar.section.recent"]
+status = "draft"
+template = "Recent"
+
+[entries."sidebar.section.stance1"]
+status = "draft"
+template = "Stance 1"
+
+[entries."sidebar.section.stance2"]
+status = "draft"
+template = "Stance 2"
+
+[entries."sidebar.section.stance3"]
+status = "draft"
+template = "Stance 3"
+
+[entries."sidebar.section.stance4"]
+status = "draft"
+template = "Stance 4"
+
+[entries."sidebar.section.stance5"]
+status = "draft"
+template = "Stance 5"
+
+[entries."sidebar.section.today"]
+status = "draft"
+template = "Today"
+
+[entries."sidebar.section.unfiled"]
+status = "draft"
+template = "No thread"
+
+[entries."sidebar.section.week"]
+status = "draft"
+template = "This week"
+
+[entries."sidebar.section_chip.title"]
+status = "draft"
+[entries."sidebar.section_chip.title".variants]
+folded = "Folded: open it and go there"
+open = "Go there (} and { move by section)"
+
+[entries."sidebar.section_heading.title"]
+status = "draft"
+[entries."sidebar.section_heading.title".variants]
+folded = "Folded: open it (l, za or ↵)"
+open = "Fold it (h, za or ↵)"
+
+[entries."sidebar.stance_preview.empty"]
+status = "draft"
+[entries."sidebar.stance_preview.empty".variants]
+both = "Nothing at {first} or {second} here yet"
+one = "Nothing at {range} here yet"
+
+[entries."sidebar.stance_preview.filter"]
+status = "draft"
+template = "filter to these"
+
+[entries."sidebar.stance_preview.heading"]
+status = "draft"
+[entries."sidebar.stance_preview.heading".variants]
+both = "Your {first} and {second} here"
+one = "Your {range} here"
+
+[entries."sidebar.switcher.current"]
+status = "draft"
+template = "current"
+
+[entries."sidebar.switcher.cycle_prefix"]
+status = "draft"
+template = "Release"
+
+[entries."sidebar.switcher.cycle_suffix"]
+status = "draft"
+template = "to switch"
+
+[entries."sidebar.switcher.empty"]
+status = "draft"
+template = "No threads yet. Type a name to create one."
+
+[entries."sidebar.switcher.entries_title"]
+status = "draft"
+template = "entries"
+
+[entries."sidebar.switcher.no_thread"]
+status = "draft"
+template = "No thread"
+
+[entries."sidebar.switcher.remove"]
+status = "draft"
+template = "remove"
+
+[entries."sidebar.sync.connecting"]
+status = "draft"
+template = "Connecting to {hub}, {waiting}"
+
+[entries."sidebar.sync.offline"]
+status = "draft"
+[entries."sidebar.sync.offline".variants]
+ago = "Offline, {waiting}, last heard from {ago} ago"
+never = "Offline, {waiting}"
+now = "Offline, {waiting}, last heard from just now"
+
+[entries."sidebar.sync.online"]
+status = "draft"
+[entries."sidebar.sync.online".variants]
+sending = "Sending {count} to {hub}"
+synced = "Synced with {hub}"
+
+[entries."sidebar.sync.waiting"]
+status = "draft"
+[entries."sidebar.sync.waiting".variants]
+count = "{count} waiting to send"
+none = "nothing waiting"
+
+[entries."sidebar.thread_notes.popout_title"]
+status = "draft"
+template = "The notes in a window of their own (:notes)"
+
+[entries."sidebar.view.glance"]
+status = "draft"
+template = "Glance"
+
+[entries."sidebar.view.log"]
+status = "draft"
+template = "Log"
+
+[entries."sidebar.view.pins"]
+status = "draft"
+template = "Pins"
+
+[entries."sidebar.view.threads"]
+status = "draft"
+template = "Threads"
+
+[entries."sidebar.view.title"]
+status = "draft"
+template = "A view, not a thread"
+
+[entries."sidebar.writing.close_title"]
+status = "draft"
+template = "Close (⌘W)"
+
+[entries."sidebar.writing.conflict"]
+status = "draft"
+template = "Changed elsewhere while you were typing here."
+
+[entries."sidebar.writing.dirty_title"]
+status = "draft"
+template = "Not saved yet"
+
+[entries."sidebar.writing.keep_mine"]
+status = "draft"
+template = "Keep mine"
+
+[entries."sidebar.writing.no_thread"]
+status = "draft"
+template = "in no thread"
+
+[entries."sidebar.writing.placeholder"]
+status = "draft"
+template = "Write…"
+
+[entries."sidebar.writing.save_status"]
+status = "draft"
+[entries."sidebar.writing.save_status".variants]
+dirty = "not saved yet"
+saved = "saved"
+
+[entries."sidebar.writing.take_theirs"]
+status = "draft"
+template = "Take that"
+
+[entries."sidebar.writing.untitled"]
+status = "draft"
+template = "Untitled"
+
+[entries."sidebar.writing.window_title"]
+status = "draft"
+template = "Writing"
+
+[entries."sidebar.writing_mark.badge"]
+status = "draft"
+template = "writing"
+
+[entries."sidebar.writing_mark.title"]
+status = "draft"
+template = "Open in its window (gw brings it up)"
+
+[entries."agents.keys.exit"]
+status = "draft"
+template = "Back to outline"
+
+[entries."agents.form.linked_entry"]
+status = "draft"
+template = "Linked entry"
+
+[entries."agents.server.configure"]
+status = "draft"
+template = "Configure server"
+
+[entries."agents.server.title"]
+status = "draft"
+template = "Connect to Agents server"
+
+[entries."agents.server.subtitle"]
+status = "draft"
+template = "Enter your T3 server URL and optional pairing token to connect."
+
+[entries."agents.server.url_label"]
+status = "draft"
+template = "Server URL"
+
+[entries."agents.server.token_label"]
+status = "draft"
+template = "Pairing token"
+
+[entries."agents.server.token_placeholder"]
+status = "draft"
+template = "Optional if already paired"
+
+[entries."agents.server.connecting"]
+status = "draft"
+template = "Connecting…"
+
+[entries."agents.server.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.server.pair"]
+status = "draft"
+template = "Pair and connect"
+
+[entries."agents.server.connect"]
+status = "draft"
+template = "Connect"
+
+[entries."sidebar.agent.chip"]
+status = "draft"
+template = "agent"
+
+[entries."sidebar.agent.no_entry"]
+status = "draft"
+template = "No entry selected"
+
+[entries."sidebar.agent.open_session"]
+status = "draft"
+template = "Open linked agent session (gA)"
+
+[entries."sidebar.mode.agents_title"]
+status = "draft"
+template = "Agents (ga)"
+
+[entries."sidebar.modeline.agents"]
+status = "draft"
+template = "Agents"
