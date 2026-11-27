@@ -21,12 +21,13 @@ rsync -az --delete --exclude node_modules --exclude dist \
   "$REMOTE":dev/note-agent/ )
 ( cd "$ROOT" && rsync -azR \
   vendor/t3code/package.json vendor/t3code/pnpm-lock.yaml vendor/t3code/pnpm-workspace.yaml vendor/t3code/.pnpmfile.cjs \
+  vendor/t3code/tsconfig.base.json vendor/t3code/tsconfig.effect.json \
   vendor/t3code/patches \
   vendor/t3code/packages/*/package.json vendor/t3code/apps/*/package.json \
   vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml copy/catalog.toml scripts/cdp.ts \
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
   server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   pnpm -C vendor/t3code install --frozen-lockfile --prefer-offline --filter @t3tools/client-runtime... >/tmp/pnpm-t3-install.log 2>&1 && echo T3_INSTALL_OK || { tail -20 /tmp/pnpm-t3-install.log; exit 1; }; \
