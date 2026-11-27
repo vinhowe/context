@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renderAnnotatedShot, ShotPreview, type NormBox, type ShotMode } from "@context/dev-review";
   import { onMount } from "svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
@@ -21,7 +22,8 @@
   let body = $state("");
   let later = $state(false);
   let image = $state<PromptImage | null>(null);
-  let previewUrl = $state<string | null>(null);
+  let boxes = $state<NormBox[]>([]);
+  let shotMode = $state<ShotMode>("highlight");
   let saving = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
@@ -41,17 +43,8 @@
       later = false;
     }
     image = null;
-  });
-
-  $effect(() => {
-    if (!image) {
-      previewUrl = null;
-      return;
-    }
-    const blob = new Blob([new Uint8Array(image.bytes)], { type: `image/${image.ext === "jpg" ? "jpeg" : image.ext}` });
-    const url = URL.createObjectURL(blob);
-    previewUrl = url;
-    return () => URL.revokeObjectURL(url);
+    boxes = [];
+    shotMode = "highlight";
   });
 
   onMount(() => {
@@ -78,20 +71,27 @@
 
   async function handlePaste(event: ClipboardEvent): Promise<void> {
     const pasted = await readClipboardImage(event);
-    if (pasted) image = pasted;
+    if (pasted) {
+      image = pasted;
+      boxes = [];
+    }
   }
 
   async function handleCapture(): Promise<void> {
     if (!onCapture) return;
     const shot = await onCapture();
-    if (shot) image = shot;
+    if (shot) {
+      image = shot;
+      boxes = [];
+    }
   }
 
   async function submit(): Promise<void> {
     if (!title.trim() || saving) return;
     saving = true;
     try {
-      await onSubmit({ title: title.trim(), body: body.trim(), later, ...(image ? { image } : {}) });
+      const baked = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
+      await onSubmit({ title: title.trim(), body: body.trim(), later, ...(baked ? { image: baked } : {}) });
       nav.leaveEditor();
     } finally {
       saving = false;
@@ -170,11 +170,19 @@
         class="w-full resize-y rounded-control border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
       ></textarea>
     {/if}
-    {#if previewUrl}
-      <div class="relative flex items-center gap-2 rounded-control border bg-background p-1.5">
-        <img src={previewUrl} alt="Attached screenshot" class="max-h-24 rounded object-contain" />
-        <Button variant="ghost" size="sm" type="button" class="ml-auto" onclick={() => (image = null)}>Remove</Button>
-      </div>
+    {#if image}
+      <ShotPreview
+        {image}
+        {boxes}
+        mode={shotMode}
+        maxHeightPx={160}
+        onBoxesChange={(next: NormBox[]) => (boxes = next)}
+        onModeChange={(next: ShotMode) => (shotMode = next)}
+        onRemove={() => {
+          image = null;
+          boxes = [];
+        }}
+      />
     {/if}
     <div class="flex items-center justify-end gap-2">
       {#if mode.kind === "new"}

@@ -1,4 +1,5 @@
 import type { InspectedTarget } from "./inspect";
+import type { NormBox } from "./shot-annotate.ts";
 import type { CopyEntry } from "./toml.js";
 import {
   createHttpReviewTransport,
@@ -33,8 +34,10 @@ interface PinOptions {
 
 class DevFeedbackStore {
   inspecting = $state(false);
+  regionCapturing = $state(false);
   drawerOpen = $state(false);
   pendingShot = $state<ReviewImageInput | null>(null);
+  pendingBoxes = $state<NormBox[]>([]);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -62,9 +65,19 @@ class DevFeedbackStore {
 
   async openQuickIssue(autoShot = true): Promise<void> {
     this.stopInspect();
+    this.regionCapturing = false;
+    this.pendingBoxes = [];
     if (autoShot && this.canCapture && !this.drawerOpen) {
       this.pendingShot = await this.captureScreenshot();
     }
+    this.drawerOpen = true;
+  }
+
+  async openQuickWithHighlight(box: NormBox): Promise<void> {
+    this.stopInspect();
+    this.regionCapturing = false;
+    this.pendingBoxes = [box];
+    if (this.canCapture) this.pendingShot = await this.captureScreenshot();
     this.drawerOpen = true;
   }
 

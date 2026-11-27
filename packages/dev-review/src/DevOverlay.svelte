@@ -6,6 +6,7 @@
   import DevPill from "./DevPill.svelte";
   import { devFeedback, type PillAnchor, type PillOffset } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
+  import { rectFromDrag, viewportRectToNormBox } from "./shot-annotate.ts";
   import { createHttpReviewTransport, type ReviewTransport } from "./transport.ts";
 
   interface Props {
@@ -34,25 +35,51 @@
   const activeCopy = $derived(copy ?? contextCopy);
 
   let copiedPrompt = $state(false);
+  let dragStart = $state<{ x: number; y: number } | null>(null);
+  let dragRect = $state<{ x: number; y: number; width: number; height: number } | null>(null);
 
   function toggleInspect(): void {
+    devFeedback.regionCapturing = false;
     const next = devFeedback.toggleInspect();
     if (activeCopy) activeCopy.reviewMode = next;
   }
 
   function stopInspect(): void {
     devFeedback.stopInspect();
+    devFeedback.regionCapturing = false;
+    dragStart = null;
+    dragRect = null;
     if (activeCopy) activeCopy.reviewMode = false;
   }
 
+  function handleOverlayDown(e: PointerEvent): void {
+    if (e.button !== 0 || devFeedback.selected) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragStart = { x: e.clientX, y: e.clientY };
+    dragRect = null;
+  }
+
   function handleOverlayMove(e: PointerEvent): void {
-    if (devFeedback.selected) return;
+    if (dragStart) {
+      const r = rectFromDrag(dragStart.x, dragStart.y, e.clientX, e.clientY);
+      if (r.width >= 8 || r.height >= 8) dragRect = r;
+      return;
+    }
+    if (!devFeedback.inspecting || devFeedback.selected) return;
     devFeedback.hovered = pickInspectTarget(e.clientX, e.clientY);
   }
 
-  function handleOverlayClick(e: MouseEvent): void {
-    e.preventDefault();
-    e.stopPropagation();
+  function handleOverlayUp(e: PointerEvent): void {
+    const start = dragStart;
+    const box = dragRect;
+    dragStart = null;
+    dragRect = null;
+    if (box && box.width >= 8 && box.height >= 8) {
+      void devFeedback.openQuickWithHighlight(viewportRectToNormBox(box));
+      return;
+    }
+    if (!start || !devFeedback.inspecting) return;
     const picked = pickInspectTarget(e.clientX, e.clientY);
     devFeedback.selectTarget(picked);
     devFeedback.hovered = picked;
@@ -66,16 +93,28 @@
     }, 1500);
   }
 
+  function startRegionCapture(): void {
+    stopInspect();
+    devFeedback.regionCapturing = true;
+  }
+
   function handleWindowKeyDown(e: KeyboardEvent): void {
-    if (e.key === "Escape" && devFeedback.inspecting) {
+    if (e.key === "Escape") {
       if (devFeedback.selected) devFeedback.selectTarget(null);
-      else stopInspect();
-    } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === "i") {
+      else if (devFeedback.inspecting || devFeedback.regionCapturing) stopInspect();
+      return;
+    }
+    if (!e.altKey || !e.shiftKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "i") {
       e.preventDefault();
       toggleInspect();
-    } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === "n") {
+    } else if (key === "n") {
       e.preventDefault();
       void devFeedback.openQuickIssue(true);
+    } else if (key === "s") {
+      e.preventDefault();
+      startRegionCapture();
     }
   }
 
@@ -95,17 +134,32 @@
   });
 </script>
 
-{#if devFeedback.inspecting}
+{#if devFeedback.inspecting || devFeedback.regionCapturing}
   <div
     data-dev-overlay="true"
     role="presentation"
     class="dr-shield"
+    onpointerdown={handleOverlayDown}
     onpointermove={handleOverlayMove}
-    onclick={handleOverlayClick}
-  ></div>
+    onpointerup={handleOverlayUp}
+    onpointercancel={() => {
+      dragStart = null;
+      dragRect = null;
+    }}
+  >
+    {#if devFeedback.regionCapturing && !dragRect}
+      <div class="dr-region-hint">Drag to highlight a region (Esc to cancel)</div>
+    {/if}
+  </div>
 {/if}
 
-{#if devFeedback.inspecting && (devFeedback.selected ?? devFeedback.hovered)}
+{#if dragRect}
+  <div
+    data-dev-overlay="true"
+    class="dr-highlight dr-drag-box"
+    style="left: {dragRect.x}px; top: {dragRect.y}px; width: {dragRect.width}px; height: {dragRect.height}px;"
+  ></div>
+{:else if devFeedback.inspecting && (devFeedback.selected ?? devFeedback.hovered)}
   {@const active = devFeedback.selected ?? devFeedback.hovered}
   {#if active}
     <div
@@ -143,6 +197,10 @@
   {offset}
   {wrapperClass}
   onToggleInspect={toggleInspect}
+  onRegionCapture={() => {
+    stopInspect();
+    devFeedback.regionCapturing = true;
+  }}
   onQuickIssue={() => void devFeedback.openQuickIssue(true)}
   onToggleDrawer={() => {
     devFeedback.drawerOpen = !devFeedback.drawerOpen;
@@ -156,6 +214,30 @@
     inset: 0;
     z-index: 9990;
     cursor: crosshair;
+    user-select: none;
+    touch-action: none;
+  }
+  .dr-region-hint {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    border: 1px solid #3f3f46;
+    background: rgba(9, 9, 11, 0.92);
+    color: #f4f4f5;
+    padding: 5px 12px;
+    font-family:
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      sans-serif;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .dr-drag-box {
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+    background: transparent;
   }
   .dr-highlight {
     pointer-events: none;
