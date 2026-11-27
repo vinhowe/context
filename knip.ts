@@ -32,10 +32,6 @@ const config: KnipConfig = {
       // gateway serves, run on other machines from the files themselves.
       entry: ["tests/perf/check.ts", "src/gateway/client/{hook,setup}.ts"],
     },
-    "packages/widget-host": {
-      // The widget host finds vault apps (apps/*/view.svelte) itself, and inlines base.css.
-      entry: ["example-vault/apps/*/view.svelte", "base.css"],
-    },
   },
 };
 

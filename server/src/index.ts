@@ -14,7 +14,6 @@ import { createScheduler } from "./scheduler/factory.js";
 import { EmailPoller } from "./email/poller.js";
 import { DocumentStore, loadDocumentBindings, stripDocumentActivity } from "./documents.js";
 import { DocumentChannel } from "./document-channel.js";
-import { readBlocks, putBlock } from "./widgets/time-block.js";
 import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 import { watchVault } from "./vault-watcher.js";
 import { isSelfWrite } from "./self-writes.js";
@@ -355,21 +354,6 @@ async function main(): Promise<void> {
             .catch((e: unknown) => ({ ok: false, error: errorMessage(e) }));
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
-          }
-          return;
-        }
-        // Widget channel: a surface reads/writes its note's data through the lens (server owns
-        // the vault — single writer). get returns rows; put applies one row and returns the set.
-        if (msg.type === "widget.get" || msg.type === "widget.put") {
-          try {
-            const state = msg.type === "widget.get" ? await readBlocks() : await putBlock(msg.row, msg.base); // base = {sha, row} the surface saw
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
-            }
-          } catch (e) {
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: errorMessage(e), rows: [] }));
-            }
           }
           return;
         }

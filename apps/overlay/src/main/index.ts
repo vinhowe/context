@@ -6,17 +6,10 @@ import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
 import type { NoteTarget, RunRecord, ServerMessage } from "@context/shared";
 import { ServerConnection } from "./server-connection.js";
-import { startWidgetServer } from "./widget-server.js";
 import { VAULT_NAME, todayFile } from "./config.js";
 import { loadHudPrefs, writeHudPrefs } from "./hud-prefs.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
-
-const WIDGET_PORT = Number(process.env.NOTE_AGENT_WIDGET_PORT ?? 4477);
-/** Where the compiled widget bundles live (built on neutron, rsynced to photon by redeploy). */
-function widgetDistDir(): string {
-  return process.env.NOTE_AGENT_WIDGET_DIST ?? join(app.getAppPath(), "..", "..", "packages", "widget-host", "dist");
-}
 
 // Remote debugging (CDP) for headless GUI inspection over an SSH tunnel.
 // Enable with NOTE_AGENT_DEBUG=1; port overridable via NOTE_AGENT_DEBUG_PORT.
@@ -188,11 +181,6 @@ function showSession(runId: string): void {
 /** Summon straight into thread mode (⌥.) — the bar opens with `>` typed (docs/threads.md). */
 function showThreads(): void {
   showOverlay().webContents.send("show-threads");
-}
-
-/** Summon hosting a vault widget (Alt+W) in a sandboxed iframe. */
-function showWidget(appName: string): void {
-  showOverlay().webContents.send("show-widget", appName);
 }
 
 function hideOverlay(): void {
@@ -687,15 +675,6 @@ if (!gotLock) {
     });
     server.connect();
 
-    // Serve compiled vault widgets over localhost for the overlay's sandboxed iframes.
-    startWidgetServer(widgetDistDir(), WIDGET_PORT);
-
-    // Widget data channel: the renderer's WidgetHost reads/writes its note's rows via the
-    // server (single writer). All widget writes go through the server's lens `put`.
-    ipcMain.handle("widget:get", (_e, app: string) => server.request({ type: "widget.get", app }));
-    ipcMain.handle("widget:put", (_e, app: string, row: unknown, base?: unknown) =>
-      server.request({ type: "widget.put", app, row, base }),
-    );
     // Thread ops: deterministic server writes on the hot path (no LLM). Short timeout —
     // if neutron can't answer in 3s the bar shows the error rather than hanging.
     ipcMain.handle("thread:op", (_e, op: string, text?: string) =>
@@ -705,7 +684,6 @@ if (!gotLock) {
     // ⌃⌥Space: plain ⌥Space belongs to the sidebar (apps/sidebar) now.
     globalShortcut.register("Control+Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
-    globalShortcut.register("Alt+W", () => showWidget("time-block"));
     try {
       globalShortcut.register("Alt+.", showThreads);
     } catch (e) {
@@ -723,9 +701,7 @@ if (!gotLock) {
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
     if (process.env.NOTE_AGENT_DEBUG) {
-      overlay.once("ready-to-show", () =>
-        process.env.NOTE_AGENT_SHOW_WIDGET ? showWidget(process.env.NOTE_AGENT_SHOW_WIDGET) : showCompose(),
-      );
+      overlay.once("ready-to-show", () => showCompose());
     }
   });
 

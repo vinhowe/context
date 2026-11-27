@@ -32,7 +32,7 @@ export class ServerConnection {
   private outbox: ClientMessage[] = [];
   private static readonly MAX_OUTBOX = 200;
   private statusCbs = new Set<(connected: boolean) => void>();
-  /** In-flight request/response calls (widget get/put), keyed by correlation id. */
+  /** In-flight request/response calls (thread ops), keyed by correlation id. */
   private pending = new Map<number, (reply: Frame) => void>();
   private nextReqId = 1;
   connected = false;
@@ -64,12 +64,8 @@ export class ServerConnection {
     ws.on("message", (raw) => {
       const msg = parseFrame(raw);
       if (!msg) return;
-      // Correlated responses (widget get/put) resolve their caller and don't fan out.
-      if (
-        (msg.type === "widget.rows" || msg.type === "thread.result") &&
-        typeof msg.id === "number" &&
-        this.settle(msg.id, msg)
-      ) {
+      // Correlated responses (thread ops) resolve their caller and don't fan out.
+      if (msg.type === "thread.result" && typeof msg.id === "number" && this.settle(msg.id, msg)) {
         return;
       }
       for (const l of this.listeners) l(msg as ServerMessage);
@@ -133,11 +129,11 @@ export class ServerConnection {
     if (this.outbox.length > ServerConnection.MAX_OUTBOX) this.outbox.shift();
   }
 
-  /** Request/response over the socket (widget get/put). Resolves on the matching id. */
+  /** Request/response over the socket (thread ops). Resolves on the matching id. */
   request(msg: Record<string, unknown>, timeoutMs = 8000): Promise<Frame> {
     return new Promise((resolve) => {
       if (this.ws?.readyState !== WebSocket.OPEN) {
-        resolve({ error: "disconnected", rows: [] });
+        resolve({ error: "disconnected" });
         return;
       }
       const id = this.nextReqId++;
@@ -146,7 +142,7 @@ export class ServerConnection {
       setTimeout(() => {
         if (this.pending.has(id)) {
           this.pending.delete(id);
-          resolve({ error: "timeout", rows: [] });
+          resolve({ error: "timeout" });
         }
       }, timeoutMs);
     });
