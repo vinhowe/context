@@ -22,7 +22,8 @@
     "test": "pnpm -r test",
     "test:behavior": "pnpm --filter @context/sidebar test:behavior",
     "usage": "pnpm -s --filter @context/sidebar usage",
-    "gateway": "pnpm -s --filter @context/sidebar gateway"
+    "gateway": "pnpm -s --filter @context/sidebar gateway",
+    "issue": "pnpm -s --filter @context/issues cli"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

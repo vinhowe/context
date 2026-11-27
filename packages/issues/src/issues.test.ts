@@ -1,0 +1,247 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "./cli.js";
+import { syncIssuesWithGit } from "./git-sync.js";
+import {
+  affectedDependents,
+  projectIssues,
+  readyIssues,
+  upstreamProblems,
+  verifyQueue,
+  wouldCreateCycle,
+} from "./project.js";
+import { IssueStore, resolveIssuesDir } from "./store.js";
+import type { IssueOp } from "./types.js";
+import { parseIssueOp } from "./validate.js";
+
+const tempDirs: string[] = [];
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function makeTemp(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+type TestOpInput = { [K in IssueOp["type"]]: Omit<Extract<IssueOp, { type: K }>, "actor" | "device"> }[IssueOp["type"]];
+const mkOp = (partial: TestOpInput): IssueOp => ({ actor: "vin", device: "neutron", ...partial });
+
+describe("issues projection & dependency graph", () => {
+  it("keeps later ideas out of ready and unblocks downstream optimistically on verify", () => {
+    const ops: IssueOp[] = [
+      mkOp({
+        opId: "o1",
+        at: "2026-11-26T10:00:00Z",
+        issueId: "i-111111",
+        type: "create",
+        title: "Base fix",
+        app: "canvas",
+      }),
+      mkOp({
+        opId: "o2",
+        at: "2026-11-26T10:01:00Z",
+        issueId: "i-222222",
+        type: "create",
+        title: "Follow-up polish",
+        app: "canvas",
+        blockedBy: ["i-111111"],
+      }),
+      mkOp({
+        opId: "o3",
+        at: "2026-11-26T10:02:00Z",
+        issueId: "i-333333",
+        type: "create",
+        title: "Future wish",
+        status: "later",
+        app: "canvas",
+      }),
+    ];
+
+    const initial = projectIssues(ops);
+    expect(readyIssues(initial).map((i) => i.id)).toEqual(["i-111111"]);
+
+    ops.push(
+      mkOp({
+        opId: "o4",
+        at: "2026-11-26T10:05:00Z",
+        issueId: "i-111111",
+        type: "update",
+        status: "verify",
+        note: "Fixed in abc123",
+        commit: "abc123",
+      }),
+    );
+
+    const afterVerify = projectIssues(ops);
+    expect(readyIssues(afterVerify).map((i) => i.id)).toEqual(["i-222222"]);
+    expect(verifyQueue(afterVerify).map((i) => i.id)).toEqual(["i-111111"]);
+  });
+
+  it("flags active/verify dependents stale and re-blocks open ones when verification is rejected", () => {
+    const ops: IssueOp[] = [
+      mkOp({ opId: "o1", at: "2026-11-26T10:00:00Z", issueId: "i-a", type: "create", title: "Root bug" }),
+      mkOp({
+        opId: "o2",
+        at: "2026-11-26T10:01:00Z",
+        issueId: "i-b",
+        type: "create",
+        title: "Open child",
+        blockedBy: ["i-a"],
+      }),
+      mkOp({
+        opId: "o3",
+        at: "2026-11-26T10:02:00Z",
+        issueId: "i-c",
+        type: "create",
+        title: "Verify child",
+        blockedBy: ["i-a"],
+      }),
+      mkOp({
+        opId: "o4",
+        at: "2026-11-26T10:03:00Z",
+        issueId: "i-d",
+        type: "create",
+        title: "Closed grandchild",
+        blockedBy: ["i-c"],
+      }),
+      mkOp({ opId: "o5", at: "2026-11-26T10:04:00Z", issueId: "i-a", type: "update", status: "verify" }),
+      mkOp({ opId: "o6", at: "2026-11-26T10:05:00Z", issueId: "i-c", type: "update", status: "verify" }),
+      mkOp({ opId: "o7", at: "2026-11-26T10:06:00Z", issueId: "i-d", type: "update", status: "closed" }),
+    ];
+
+    const beforeReject = projectIssues(ops);
+    // Topological order: prerequisite i-a always appears before dependent i-c.
+    expect(verifyQueue(beforeReject).map((i) => i.id)).toEqual(["i-a", "i-c"]);
+    expect(readyIssues(beforeReject).map((i) => i.id)).toEqual(["i-b"]);
+
+    // User rejects i-a after i-c reached verify and i-d was closed.
+    ops.push(
+      mkOp({
+        opId: "o8",
+        at: "2026-11-26T10:10:00Z",
+        issueId: "i-a",
+        type: "update",
+        status: "open",
+        note: "still clips on iPad",
+      }),
+    );
+
+    const afterReject = projectIssues(ops);
+    expect(readyIssues(afterReject).map((i) => i.id)).toEqual(["i-a"]);
+    const c = afterReject.get("i-c")!;
+    expect(upstreamProblems(c, afterReject)).toEqual([
+      { blockerId: "i-a", title: "Root bug", status: "open", reopenNote: "still clips on iPad" },
+    ]);
+
+    const impact = affectedDependents("i-a", afterReject);
+    expect(impact.reblocked.map((i) => i.id)).toEqual(["i-b"]);
+    expect(impact.stale.map((i) => i.id)).toEqual(["i-c"]);
+    expect(impact.closed.map((i) => i.id)).toEqual(["i-d"]);
+  });
+
+  it("detects dependency cycles and rejects malformed ops", () => {
+    const issues = projectIssues([
+      mkOp({ opId: "o1", at: "2026-11-26T10:00:00Z", issueId: "i-1", type: "create", title: "One" }),
+      mkOp({
+        opId: "o2",
+        at: "2026-11-26T10:01:00Z",
+        issueId: "i-2",
+        type: "create",
+        title: "Two",
+        blockedBy: ["i-1"],
+      }),
+    ]);
+    expect(wouldCreateCycle(issues, "i-1", "i-2")).toBe(true);
+    expect(wouldCreateCycle(issues, "i-1", "i-1")).toBe(true);
+    expect(wouldCreateCycle(issues, "i-2", "i-1")).toBe(false);
+    expect(parseIssueOp({ nope: true })).toBeNull();
+    expect(
+      parseIssueOp({ opId: "o", at: "t", actor: "a", device: "d", issueId: "i", type: "create", title: "" }),
+    ).toBeNull();
+  });
+});
+
+describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () => {
+  it("appends idempotently, stores content-addressed attachments, and drives the CLI workflow", () => {
+    const dir = makeTemp("issues-store-");
+    const imgPath = join(dir, "shot.png");
+    const imgBytes = Buffer.from("fake-png-bytes");
+    writeFileSync(imgPath, imgBytes);
+
+    const outputs: string[] = [];
+    const errors: string[] = [];
+    const run = (...argv: string[]) => runCli(argv, { dir, out: (s) => outputs.push(s), err: (s) => errors.push(s) });
+
+    expect(run("add", "Button clips at 340px", "--app", "sidebar", "--attach", imgPath)).toBe(0);
+    const id = outputs.at(-1)!.split(/\s+/)[0]!;
+    expect(run("ready", "--app", "sidebar")).toBe(0);
+    expect(outputs.at(-1)).toContain(id);
+
+    // Agent default (`done` / `verify`) moves to verify, not closed.
+    expect(run("done", id.slice(2), "--note", "Fixed width", "--commit", "deadbee")).toBe(0);
+    expect(outputs.at(-1)).toBe(`${id} -> verify`);
+
+    expect(run("show", id)).toBe(0);
+    const sha = createHash("sha256").update(imgBytes).digest("hex");
+    expect(outputs.at(-1)).toContain(`${sha}.png`);
+    expect(readFileSync(join(dir, "assets", `${sha}.png`)).equals(imgBytes)).toBe(true);
+
+    expect(run("close", id)).toBe(0);
+    expect(outputs.at(-1)).toBe(`${id} -> closed`);
+    expect(errors).toEqual([]);
+  });
+
+  it("shares one universal store across linked worktrees and syncs to refs/heads/issues without dirtying HEAD", () => {
+    const repo = makeTemp("issues-git-");
+    const wt = join(makeTemp("issues-wt-"), "feature");
+    const gitIn = (cwd: string, ...args: string[]) =>
+      execFileSync("git", args, {
+        cwd,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "Test",
+          GIT_AUTHOR_EMAIL: "test@example.com",
+          GIT_COMMITTER_NAME: "Test",
+          GIT_COMMITTER_EMAIL: "test@example.com",
+        },
+      });
+
+    gitIn(repo, "init", "-b", "main");
+    writeFileSync(join(repo, "README.md"), "hello\n");
+    gitIn(repo, "add", "README.md");
+    gitIn(repo, "commit", "-m", "init");
+    gitIn(repo, "worktree", "add", "-b", "feat", wt);
+
+    const mainDir = resolveIssuesDir(repo, {});
+    const wtDir = resolveIssuesDir(wt, {});
+    expect(wtDir).toBe(mainDir);
+
+    const store = new IssueStore(wtDir);
+    store.append([
+      mkOp({ opId: "o1", at: "2026-11-26T10:00:00Z", issueId: "i-abc123", type: "create", title: "From worktree" }),
+    ]);
+
+    const res = syncIssuesWithGit({ gitCommonDir: join(repo, ".git"), store });
+    expect(res.committed).toBe(1);
+    expect(res.commitSha).toBeTruthy();
+
+    // Working trees stay completely clean; ref holds ops.jsonl.
+    expect(gitIn(repo, "status", "--porcelain").trim()).toBe("");
+    expect(gitIn(wt, "status", "--porcelain").trim()).toBe("");
+    const fromGit = gitIn(repo, "show", "refs/heads/issues:ops.jsonl");
+    expect(fromGit).toContain("From worktree");
+
+    // Re-syncing into a fresh local store pulls ops back from the git ref.
+    const freshStore = new IssueStore(makeTemp("issues-fresh-"));
+    const pulled = syncIssuesWithGit({ gitCommonDir: join(repo, ".git"), store: freshStore });
+    expect(pulled.pulled).toBe(1);
+    expect(freshStore.project().get("i-abc123")?.title).toBe("From worktree");
+  });
+});

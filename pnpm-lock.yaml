@@ -483,6 +483,9 @@ importers:
 
   hub:
     dependencies:
+      '@context/issues':
+        specifier: workspace:*
+        version: link:../packages/issues
       ws:
         specifier: ^8.18.0
         version: 8.21.3
@@ -645,6 +648,21 @@ importers:
       vite:
         specifier: ^6.3.5
         version: 6.4.6(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.23.12)(yaml@2.9.1)
+
+  packages/issues:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.1
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.12
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
 
   packages/shared: {}
 

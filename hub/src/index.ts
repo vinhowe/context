@@ -3,11 +3,13 @@
 // defaults (9330, all interfaces).
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { resolveIssuesDir } from "@context/issues";
 import { createHub } from "./hub.js";
 
-const { HUB_DIR, HUB_PORT, HUB_HOST } = process.env;
+const { HUB_DIR, HUB_PORT, HUB_HOST, ISSUES_DIR } = process.env;
 const hub = await createHub({
   dir: HUB_DIR ?? join(homedir(), ".local/share/note-hub"),
+  issuesDir: ISSUES_DIR ?? resolveIssuesDir(),
   ...(HUB_PORT ? { port: Number(HUB_PORT) } : {}),
   ...(HUB_HOST ? { host: HUB_HOST } : {}),
 });

@@ -2,6 +2,8 @@
 // (GET /preview?url=, POST /preview: previews.ts).
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IssueStore } from "@context/issues";
+import { handleIssuesHttp } from "./issues.js";
 import { ASSET_NAME, olderEnvelope } from "./protocol.js";
 import type { Previews, Said } from "./previews.js";
 import type { AssetStore, EventStore } from "./store.js";
@@ -20,6 +22,8 @@ const TYPES: Partial<Record<string, string>> = {
 export interface HttpContext {
   events: EventStore;
   assets: AssetStore;
+  /** Isolated repo-backed issue store (issues.ts); never touches hub.db. */
+  issues: IssueStore;
   /** Store pushed events and tell connected devices; returns the ids taken. */
   accept: (incoming: unknown[], from: string) => string[];
   devices: () => string[];
@@ -138,6 +142,7 @@ const ROUTES: Partial<Record<string, Route>> = {
 
 async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
+  if (await handleIssuesHttp(ctx.issues, req, res, () => body(req))) return;
   if (url.pathname.startsWith("/assets/")) {
     const name = url.pathname.slice("/assets/".length);
     if (!ASSET_NAME.test(name)) {

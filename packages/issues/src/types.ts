@@ -1,0 +1,156 @@
+// Core domain types for the repo-native, append-only issue graph.
+// Facts (IssueOp) are stored; everything else (Issue, ready frontier, verify queue,
+// upstream-reopened warnings) is derived by projecting the log.
+
+export const ISSUE_STATUSES = ["later", "open", "in_progress", "verify", "closed", "dismissed"] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export const ISSUE_LINK_KINDS = ["blockedBy", "parent", "from"] as const;
+export type IssueLinkKind = (typeof ISSUE_LINK_KINDS)[number];
+
+/** Content-addressed attachment filename: `<sha256>.<ext>`. */
+export const ISSUE_ASSET_NAME = /^[a-f0-9]{64}\.[a-z0-9]{1,8}$/;
+export const ISSUE_ASSET_SHA = /^[a-f0-9]{64}$/;
+export const ISSUE_ASSET_EXT = /^[a-z0-9]{1,8}$/;
+
+export interface IssueViewport {
+  w: number;
+  h: number;
+}
+
+/** Optional situated provenance captured from a live UI surface (web, Electron, iPad). */
+export interface IssueContext {
+  device?: string;
+  branch?: string;
+  commit?: string;
+  url?: string;
+  svelteLoc?: string;
+  selector?: string;
+  copyId?: string;
+  text?: string;
+  viewport?: IssueViewport;
+}
+
+export interface IssueAttachment {
+  sha: string;
+  ext: string;
+  caption?: string;
+}
+
+export interface IssueClaim {
+  actor: string;
+  device: string;
+  branch?: string;
+  worktree?: string;
+  at: string;
+}
+
+export interface IssueNote {
+  at: string;
+  actor: string;
+  text: string;
+  commit?: string;
+}
+
+interface IssueOpBase {
+  opId: string;
+  at: string;
+  actor: string;
+  device: string;
+  issueId: string;
+}
+
+export interface CreateIssueOp extends IssueOpBase {
+  type: "create";
+  title: string;
+  body?: string;
+  status?: IssueStatus;
+  app?: string;
+  tags?: string[];
+  blockedBy?: string[];
+  parent?: string;
+  from?: string;
+  context?: IssueContext;
+  attachments?: IssueAttachment[];
+}
+
+export interface UpdateIssueOp extends IssueOpBase {
+  type: "update";
+  title?: string;
+  body?: string;
+  status?: IssueStatus;
+  app?: string;
+  addTags?: string[];
+  removeTags?: string[];
+  context?: IssueContext;
+  claim?: { branch?: string; worktree?: string } | null;
+  note?: string;
+  commit?: string;
+}
+
+export interface LinkIssueOp extends IssueOpBase {
+  type: "link";
+  kind: IssueLinkKind;
+  targetId: string;
+}
+
+export interface UnlinkIssueOp extends IssueOpBase {
+  type: "unlink";
+  kind: IssueLinkKind;
+  targetId: string;
+}
+
+export interface AttachIssueOp extends IssueOpBase {
+  type: "attach";
+  attachment: IssueAttachment;
+}
+
+export interface NoteIssueOp extends IssueOpBase {
+  type: "note";
+  text: string;
+  commit?: string;
+}
+
+export type IssueOp = CreateIssueOp | UpdateIssueOp | LinkIssueOp | UnlinkIssueOp | AttachIssueOp | NoteIssueOp;
+
+export interface Issue {
+  id: string;
+  title: string;
+  body?: string;
+  status: IssueStatus;
+  app?: string;
+  tags: string[];
+  blockedBy: string[];
+  parent?: string;
+  from?: string;
+  context?: IssueContext;
+  attachments: IssueAttachment[];
+  notes: IssueNote[];
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  device: string;
+  claimedBy?: IssueClaim;
+  verifiedAt?: string;
+  reopenedAt?: string;
+  reopenNote?: string;
+  closedAt?: string;
+}
+
+export interface UpstreamProblem {
+  blockerId: string;
+  title: string;
+  status: IssueStatus;
+  reopenNote?: string;
+}
+
+export interface AffectedDependents {
+  /** Open dependents that automatically dropped out of `ready`. */
+  reblocked: Issue[];
+  /** Active or awaiting-verification dependents now flagged with an upstream warning. */
+  stale: Issue[];
+  /** Already-closed dependents surfaced so the user can decide whether to reopen them. */
+  closed: Issue[];
+}
+
+export const attachmentName = (a: Pick<IssueAttachment, "sha" | "ext">): string => `${a.sha}.${a.ext}`;

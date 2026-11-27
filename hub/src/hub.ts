@@ -24,6 +24,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
+import { IssueStore } from "@context/issues";
 import { handler, MAX_BODY, type HttpContext } from "./http.js";
 import type { Fetcher } from "./pagefetch.js";
 import { Previews } from "./previews.js";
@@ -34,6 +35,8 @@ export type { HubEvent, HubMessage } from "./protocol.js";
 
 export interface HubOptions {
   dir: string;
+  /** Separate directory for the repo-backed issue store (defaults to `<dir>/issues`). */
+  issuesDir?: string;
   port?: number;
   host?: string;
   log?: (line: string) => void;
@@ -136,9 +139,11 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const events = new EventStore(opts.dir, say);
   const relay = new Relay(events, say);
   const assets = new AssetStore(join(opts.dir, "assets"));
+  const issues = new IssueStore(opts.issuesDir ?? join(opts.dir, "issues"));
   const ctx: HttpContext = {
     events,
     assets,
+    issues,
     previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),

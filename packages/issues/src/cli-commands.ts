@@ -1,0 +1,256 @@
+// Command handlers for the issues CLI.
+import { basename } from "node:path";
+import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.js";
+import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.js";
+import { syncIssuesWithGit } from "./git-sync.js";
+import {
+  affectedDependents,
+  listIssues,
+  readyIssues,
+  resolveIssueId,
+  verifyQueue,
+  wouldCreateCycle,
+  type IssueFilter,
+} from "./project.js";
+import {
+  currentGitBranch,
+  defaultActor,
+  defaultDevice,
+  newIssueId,
+  newOpId,
+  resolveGitCommonDir,
+  type IssueStore,
+} from "./store.js";
+import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.js";
+
+export interface CliEnv {
+  store: IssueStore;
+  cwd: string;
+  out: (text: string) => void;
+  err: (text: string) => void;
+}
+
+const baseOp = (issueId: string) => ({
+  opId: newOpId(),
+  at: new Date().toISOString(),
+  actor: defaultActor(),
+  device: defaultDevice(),
+  issueId,
+});
+
+function requireIssue(env: CliEnv, issues: ReadonlyMap<string, Issue>, query: string | undefined): Issue | null {
+  if (!query) {
+    env.err("missing issue id");
+    return null;
+  }
+  const found = resolveIssueId(issues, query);
+  if (!found) {
+    env.err(`no issue matching "${query}"`);
+    return null;
+  }
+  if ("ambiguous" in found) {
+    env.err(`ambiguous id "${query}": ${found.ambiguous.join(", ")}`);
+    return null;
+  }
+  return found;
+}
+
+function parseFilter(env: CliEnv, args: ParsedArgs): IssueFilter | null {
+  const rawStatus = flagOne(args, "status");
+  if (rawStatus && !ISSUE_STATUSES.includes(rawStatus as IssueStatus)) {
+    env.err(`invalid status "${rawStatus}" (expected: ${ISSUE_STATUSES.join(", ")})`);
+    return null;
+  }
+  const app = flagOne(args, "app");
+  const tag = flagOne(args, "tag");
+  return {
+    ...(app ? { app } : {}),
+    ...(tag ? { tag } : {}),
+    ...(rawStatus ? { status: rawStatus as IssueStatus } : {}),
+  };
+}
+
+export function cmdList(env: CliEnv, args: ParsedArgs, mode: "ready" | "list" | "vq"): number {
+  const filter = parseFilter(env, args);
+  if (!filter) return 1;
+  const issues = env.store.project();
+  const rows =
+    mode === "ready"
+      ? readyIssues(issues, filter)
+      : mode === "vq"
+        ? verifyQueue(issues, filter)
+        : listIssues(issues, filter, hasFlag(args, "all"));
+  env.out(
+    hasFlag(args, "json")
+      ? JSON.stringify(rows, null, 2)
+      : rows.length
+        ? rows.map((i) => formatIssueLine(i, issues)).join("\n")
+        : "(none)",
+  );
+  return 0;
+}
+
+export function cmdShow(env: CliEnv, args: ParsedArgs): number {
+  const issues = env.store.project();
+  const issue = requireIssue(env, issues, args.positional[0]);
+  if (!issue) return 1;
+  env.out(
+    hasFlag(args, "json")
+      ? JSON.stringify(issue, null, 2)
+      : formatIssueDetail(issue, issues, (n) => env.store.assets.path(n)),
+  );
+  return 0;
+}
+
+function resolveOptionalIds(env: CliEnv, issues: ReadonlyMap<string, Issue>, queries: string[]): string[] | null {
+  const ids: string[] = [];
+  for (const q of queries) {
+    const resolved = requireIssue(env, issues, q);
+    if (!resolved) return null;
+    ids.push(resolved.id);
+  }
+  return ids;
+}
+
+function resolveOptionalOne(
+  env: CliEnv,
+  issues: ReadonlyMap<string, Issue>,
+  query: string | undefined,
+): string | null | undefined {
+  if (!query) return undefined;
+  const resolved = requireIssue(env, issues, query);
+  return resolved ? resolved.id : null;
+}
+
+function buildCreateOp(
+  env: CliEnv,
+  args: ParsedArgs,
+  id: string,
+  links: { blockedBy: string[]; parent?: string; from?: string },
+): CreateIssueOp {
+  const op: CreateIssueOp = {
+    ...baseOp(id),
+    type: "create",
+    title: args.positional.join(" ").trim(),
+    status: hasFlag(args, "later") ? "later" : "open",
+  };
+  const body = flagOne(args, "body");
+  const app = flagOne(args, "app");
+  const tags = flagAll(args, "tag");
+  const branch = currentGitBranch(env.cwd);
+  const attachments = flagAll(args, "attach").map((p) => env.store.assets.storeFile(p));
+  if (body) op.body = body;
+  if (app) op.app = app;
+  if (tags.length) op.tags = tags;
+  if (links.blockedBy.length) op.blockedBy = links.blockedBy;
+  if (links.parent) op.parent = links.parent;
+  if (links.from) op.from = links.from;
+  if (branch) op.context = { branch };
+  if (attachments.length) op.attachments = attachments;
+  return op;
+}
+
+export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
+  const title = args.positional.join(" ").trim();
+  if (!title) {
+    env.err('usage: issue add "<title>" [--app X] [--later] [--blocked-by ID]');
+    return 1;
+  }
+  const issues = env.store.project();
+  const blockedBy = resolveOptionalIds(env, issues, flagAll(args, "blocked-by"));
+  const parent = resolveOptionalOne(env, issues, flagOne(args, "parent"));
+  const from = resolveOptionalOne(env, issues, flagOne(args, "from"));
+  if (!blockedBy || parent === null || from === null) return 1;
+
+  const id = newIssueId();
+  const links = { blockedBy, ...(parent ? { parent } : {}), ...(from ? { from } : {}) };
+  env.store.append([buildCreateOp(env, args, id, links)]);
+  env.out(hasFlag(args, "json") ? JSON.stringify(env.store.project().get(id), null, 2) : `${id}  ${title}`);
+  return 0;
+}
+
+export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus, kind: string): number {
+  const issue = requireIssue(env, env.store.project(), args.positional[0]);
+  if (!issue) return 1;
+  const note = flagOne(args, "note");
+  const commit = flagOne(args, "commit");
+  const branch = flagOne(args, "branch") ?? currentGitBranch(env.cwd);
+  const claim = status === "in_progress" ? { ...(branch ? { branch } : {}), worktree: basename(env.cwd) } : undefined;
+  env.store.append([
+    {
+      ...baseOp(issue.id),
+      type: "update",
+      status,
+      ...(claim ? { claim } : {}),
+      ...(note ? { note } : {}),
+      ...(commit ? { commit } : {}),
+    },
+  ]);
+  const msg =
+    kind === "reject"
+      ? formatRejectImpact(issue.id, affectedDependents(issue.id, env.store.project()))
+      : `${issue.id} -> ${status}`;
+  env.out(msg);
+  return 0;
+}
+
+export function cmdBlock(env: CliEnv, args: ParsedArgs, unlink: boolean): number {
+  const issues = env.store.project();
+  const issue = requireIssue(env, issues, args.positional[0]);
+  const blocker = requireIssue(env, issues, args.positional[1]);
+  if (!issue || !blocker) return 1;
+  if (!unlink && wouldCreateCycle(issues, issue.id, blocker.id)) {
+    env.err(`cannot link ${issue.id} blocked-by ${blocker.id}: would create a cycle`);
+    return 1;
+  }
+  env.store.append([
+    { ...baseOp(issue.id), type: unlink ? "unlink" : "link", kind: "blockedBy", targetId: blocker.id },
+  ]);
+  env.out(`${issue.id} ${unlink ? "unblocked from" : "blocked by"} ${blocker.id}`);
+  return 0;
+}
+
+export function cmdAttach(env: CliEnv, args: ParsedArgs): number {
+  const issue = requireIssue(env, env.store.project(), args.positional[0]);
+  const file = args.positional[1];
+  if (!issue) return 1;
+  if (!file) {
+    env.err("usage: issue attach <id> <file> [--caption '...']");
+    return 1;
+  }
+  const attachment = env.store.assets.storeFile(file, flagOne(args, "caption"));
+  env.store.append([{ ...baseOp(issue.id), type: "attach", attachment }]);
+  env.out(`${issue.id} attached ${attachment.sha.slice(0, 12)}.${attachment.ext}`);
+  return 0;
+}
+
+export function cmdNote(env: CliEnv, args: ParsedArgs): number {
+  const issue = requireIssue(env, env.store.project(), args.positional[0]);
+  if (!issue) return 1;
+  const text = args.positional.slice(1).join(" ").trim();
+  if (!text) {
+    env.err('usage: issue note <id> "<text>" [--commit SHA]');
+    return 1;
+  }
+  const commit = flagOne(args, "commit");
+  env.store.append([{ ...baseOp(issue.id), type: "note", text, ...(commit ? { commit } : {}) }]);
+  env.out(`${issue.id} noted`);
+  return 0;
+}
+
+export function cmdSync(env: CliEnv, args: ParsedArgs): number {
+  const common = resolveGitCommonDir(env.cwd);
+  if (!common) {
+    env.err("not inside a git repository");
+    return 1;
+  }
+  const res = syncIssuesWithGit({
+    gitCommonDir: common,
+    store: env.store,
+    pull: hasFlag(args, "pull"),
+    push: hasFlag(args, "push"),
+  });
+  const sha = res.commitSha ? ` (${res.commitSha.slice(0, 7)})` : "";
+  env.out(`synced ${res.ref}: pulled ${res.pulled}, committed ${res.committed}${sha}`);
+  return 0;
+}
