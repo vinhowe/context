@@ -1,16 +1,16 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { onMount } from "svelte";
-  import { computeHoverReticle, downloadFlightTrace } from "$lib/canvas-helpers";
-  import CanvasToolbar from "$lib/components/CanvasToolbar.svelte";
-  import CommandPalette from "$lib/components/CommandPalette.svelte";
-  import ToolConfigBar from "$lib/components/ToolConfigBar.svelte";
-  import Button from "$lib/components/ui/button/Button.svelte";
-  import FloatingBar from "$lib/components/ui/floating-bar/FloatingBar.svelte";
-  import { createCanvas2dRenderer } from "$lib/gpu/canvas2d-renderer";
-  import type { RendererBackend, SurfaceRenderer } from "$lib/gpu/types";
-  import { tryCreateWebGpuRenderer } from "$lib/gpu/webgpu-renderer";
-  import { CanvasInputController, type RawKeyEvent, type ToolMode } from "$lib/input";
+  import { computeHoverReticle, downloadFlightTrace } from "#lib/canvas-helpers";
+  import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
+  import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
+  import Button from "#lib/components/ui/button/Button.svelte";
+  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
+  import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
+  import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
+  import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
+  import { CanvasInputController, type RawKeyEvent, type ToolMode } from "#lib/input";
   import {
     type ActionDescriptor,
     type CanvasBridge,
@@ -19,7 +19,7 @@
     type EraserMode,
     type SemanticNode,
     type ToolPrefsSnapshot,
-  } from "$lib/wasm/bridge";
+  } from "#lib/wasm/bridge";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let backend = $state<RendererBackend>("booting");

@@ -30,6 +30,8 @@ const config: KnipConfig = {
       // The long-log check, run by path (tests/perf/check.ts says how); the hook the threads
       // gateway serves, run on other machines from the files themselves.
       entry: ["tests/perf/check.ts", "src/gateway/client/{hook,setup}.ts"],
+      // Resolved dynamically via nodeRequire.resolve("t3/package.json") in agents-backend.ts.
+      ignoreDependencies: ["t3"],
     },
   },
 };

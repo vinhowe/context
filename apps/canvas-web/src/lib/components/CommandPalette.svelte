@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Search } from "@lucide/svelte";
   import { tick } from "svelte";
-  import type { ActionDescriptor } from "$lib/wasm/bridge";
+  import type { ActionDescriptor } from "#lib/wasm/bridge";
 
   interface Props {
     open: boolean;

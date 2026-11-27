@@ -1,6 +1,6 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
-import type { OklchColor } from "$lib/color";
-import type { FrameView, HoverReticle } from "$lib/gpu/types";
+import type { OklchColor } from "#lib/color";
+import type { FrameView, HoverReticle } from "#lib/gpu/types";
 
 export interface SemanticNode {
   id: string;

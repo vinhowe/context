@@ -1,7 +1,7 @@
-import { oklchToLinearRgba } from "$lib/color";
-import type { HoverReticle } from "$lib/gpu/types";
-import type { ToolMode } from "$lib/input";
-import { type CanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "$lib/wasm/bridge";
+import { oklchToLinearRgba } from "#lib/color";
+import type { HoverReticle } from "#lib/gpu/types";
+import type { ToolMode } from "#lib/input";
+import { type CanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 interface ReticleContext {
   bridge: CanvasBridge | null;

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Download, Eraser, Hand, PenTool, Plus, Redo2, Search, Undo2 } from "@lucide/svelte";
-  import Button from "$lib/components/ui/button/Button.svelte";
-  import FloatingBar from "$lib/components/ui/floating-bar/FloatingBar.svelte";
-  import Separator from "$lib/components/ui/separator/Separator.svelte";
-  import type { RendererBackend } from "$lib/gpu/types";
-  import type { ToolMode } from "$lib/input";
+  import Button from "#lib/components/ui/button/Button.svelte";
+  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
+  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import type { RendererBackend } from "#lib/gpu/types";
+  import type { ToolMode } from "#lib/input";
 
   interface Props {
     backend: RendererBackend;
