@@ -362,6 +362,9 @@ importers:
       '@context/dev-review':
         specifier: workspace:*
         version: link:../../packages/dev-review
+      '@context/issues':
+        specifier: workspace:*
+        version: link:../../packages/issues
       '@context/ui-theme':
         specifier: workspace:*
         version: link:../../packages/ui-theme
@@ -638,6 +641,10 @@ importers:
         version: 2.1.9(@types/node@22.20.1)(lightningcss@1.32.0)
 
   packages/dev-review:
+    dependencies:
+      '@context/issues':
+        specifier: workspace:*
+        version: link:../issues
     devDependencies:
       svelte:
         specifier: ^5.28.0

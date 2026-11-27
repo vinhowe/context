@@ -6,10 +6,12 @@
   import DevPill from "./DevPill.svelte";
   import { devFeedback, type PillAnchor, type PillOffset } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
+  import { createHttpReviewTransport, type ReviewTransport } from "./transport.ts";
 
   interface Props {
     copy?: CopyReviewAdapter | undefined;
     app?: string | undefined;
+    transport?: ReviewTransport | undefined;
     feedbackEndpoint?: string | undefined;
     feedbackFileLabel?: string | undefined;
     anchor?: PillAnchor | undefined;
@@ -20,6 +22,7 @@
   const {
     copy,
     app,
+    transport,
     feedbackEndpoint = "/__dev/feedback",
     feedbackFileLabel,
     anchor = "bottom-right",
@@ -74,7 +77,15 @@
   }
 
   onMount(() => {
-    devFeedback.configure({ endpoint: feedbackEndpoint, feedbackLabel: feedbackFileLabel, app });
+    const activeTransport = transport ?? createHttpReviewTransport(feedbackEndpoint);
+    activeCopy?.setTransport?.(activeTransport, app);
+    devFeedback.configure({
+      endpoint: feedbackEndpoint,
+      feedbackLabel: feedbackFileLabel,
+      app,
+      transport: activeTransport,
+      onCopyOverrides: (overrides) => activeCopy?.applyOverrides?.(overrides),
+    });
     void devFeedback.load();
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => window.removeEventListener("keydown", handleWindowKeyDown);

@@ -8,6 +8,7 @@
   import AgentsHost from "$lib/AgentsHost.svelte";
   import { onKeydown } from "$lib/bindings";
   import { copyStore } from "$lib/copy";
+  import { createSidebarReviewTransport } from "$lib/review";
   import { connect } from "$lib/signals";
   import { ui } from "$lib/ui.svelte";
   import { view } from "$lib/view.svelte";
@@ -18,6 +19,7 @@
   import Pane from "$lib/Pane.svelte";
   import { panes } from "$lib/panes.svelte";
 
+  const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
   onMount(connect);
   // A private thread in any pane: the window is out of screenshots (main/ipc.ts), and the page says
@@ -76,7 +78,7 @@
     <!-- overlays sit over the log -->
     <Overlays />
   {/if}
-  <DevOverlay app="sidebar" anchor="bottom-right" offset={{ x: 10, y: 28 }} />
+  <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 28 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>

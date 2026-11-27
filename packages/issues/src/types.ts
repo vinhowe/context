@@ -5,6 +5,9 @@
 export const ISSUE_STATUSES = ["later", "open", "in_progress", "verify", "closed", "dismissed"] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 
+export const COPY_STATUSES = ["draft", "approved"] as const;
+export type CopyStatus = (typeof COPY_STATUSES)[number];
+
 export const ISSUE_LINK_KINDS = ["blockedBy", "parent", "from"] as const;
 export type IssueLinkKind = (typeof ISSUE_LINK_KINDS)[number];
 
@@ -111,7 +114,35 @@ export interface NoteIssueOp extends IssueOpBase {
   commit?: string;
 }
 
-export type IssueOp = CreateIssueOp | UpdateIssueOp | LinkIssueOp | UnlinkIssueOp | AttachIssueOp | NoteIssueOp;
+/** Human UI copy approval / text revision stored in the same append-only op log. */
+export interface CopyReviewOp {
+  opId: string;
+  at: string;
+  actor: string;
+  device: string;
+  type: "copy";
+  copyId: string;
+  status: CopyStatus;
+  template?: string;
+  variants?: Record<string, string>;
+  app?: string;
+  branch?: string;
+}
+
+export interface CopyDecision {
+  copyId: string;
+  status: CopyStatus;
+  template?: string;
+  variants?: Record<string, string>;
+  at: string;
+  actor: string;
+  device: string;
+  app?: string;
+  branch?: string;
+}
+
+export type IssueOp =
+  CreateIssueOp | UpdateIssueOp | LinkIssueOp | UnlinkIssueOp | AttachIssueOp | NoteIssueOp | CopyReviewOp;
 
 export interface Issue {
   id: string;

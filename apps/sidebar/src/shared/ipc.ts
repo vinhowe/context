@@ -71,6 +71,59 @@ interface ProblemReport {
   where?: string;
 }
 
+type ReviewCopyStatus = "draft" | "approved";
+
+export interface ReviewCopyEntry {
+  status: ReviewCopyStatus;
+  template?: string;
+  variants?: Record<string, string>;
+}
+
+export interface ReviewCopyUpdate {
+  id: string;
+  status: ReviewCopyStatus;
+  template?: string;
+  variants?: Record<string, string>;
+  app?: string;
+}
+
+export type ReviewIntent = "remove" | "change" | "move" | "style" | "note";
+type ReviewStatus = "later" | "open" | "in_progress" | "verify" | "closed" | "dismissed";
+
+export interface ReviewPin {
+  id: string;
+  createdAt: string;
+  status: ReviewStatus;
+  app?: string;
+  branch?: string;
+  intent: ReviewIntent;
+  note: string;
+  copyId: string | null;
+  svelteLoc: string | null;
+  selector: string;
+  text: string;
+  attachmentCount?: number;
+}
+
+export interface ReviewPinCreate {
+  app?: string;
+  branch?: string;
+  intent: ReviewIntent;
+  note: string;
+  status?: "open" | "later";
+  copyId?: string | null;
+  svelteLoc?: string | null;
+  selector?: string;
+  text?: string;
+  image?: { bytes: Uint8Array; ext: string; caption?: string };
+}
+
+export interface ReviewLoadResult {
+  pins: ReviewPin[];
+  copy: Record<string, ReviewCopyEntry>;
+  label?: string;
+}
+
 /** Renderer asks, main answers. */
 export interface Requests {
   /** Where the store keeps the log and syncs it. */
@@ -88,6 +141,11 @@ export interface Requests {
   "wm:status": { args: []; result: SidebarStatus };
   /** For poking at from CDP: window manager state, key window, fullscreen. */
   "wm:debug": { args: []; result: unknown };
+  /** Offline-first issues & copy approvals (main/issues.ts). */
+  "review:load": { args: []; result: ReviewLoadResult };
+  "review:create": { args: [input: ReviewPinCreate]; result: ReviewPin | null };
+  "review:dismiss": { args: [id: string]; result: boolean };
+  "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
 }
 
 /** Renderer tells main. */

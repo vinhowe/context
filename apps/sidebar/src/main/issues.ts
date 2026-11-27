@@ -1,0 +1,247 @@
+// Offline-first issue & copy-review store for Electron main (`photon`):
+// keeps a local @context/issues store in `place.data/issues/` and syncs ops + image attachments
+// to note-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  defaultActor,
+  ISSUE_ASSET_EXT,
+  ISSUE_ASSET_NAME,
+  IssueStore,
+  newIssueId,
+  newOpId,
+  type CopyDecision,
+  type CopyReviewOp,
+  type CreateIssueOp,
+  type Issue,
+  type IssueAttachment,
+  type IssueContext,
+} from "@context/issues";
+import type {
+  ReviewCopyEntry,
+  ReviewCopyUpdate,
+  ReviewIntent,
+  ReviewLoadResult,
+  ReviewPin,
+  ReviewPinCreate,
+} from "$shared/ipc";
+import { writeAtomic } from "./files.js";
+
+const RETRY_MS = 60_000;
+const INTENTS = new Set<ReviewIntent>(["remove", "change", "move", "style", "note"]);
+
+const intentOf = (issue: Issue): ReviewIntent =>
+  issue.tags.find((t): t is ReviewIntent => INTENTS.has(t as ReviewIntent)) ?? "note";
+
+function pinContextFields(ctx: IssueContext | undefined) {
+  const c = ctx ?? {};
+  return {
+    ...(c.branch ? { branch: c.branch } : {}),
+    copyId: c.copyId ?? null,
+    svelteLoc: c.svelteLoc ?? null,
+    selector: c.selector ?? "",
+    text: c.text ?? "",
+  };
+}
+
+function toPin(issue: Issue): ReviewPin {
+  return {
+    id: issue.id,
+    createdAt: issue.createdAt,
+    status: issue.status,
+    ...(issue.app ? { app: issue.app } : {}),
+    intent: intentOf(issue),
+    note: issue.title,
+    ...pinContextFields(issue.context),
+    ...(issue.attachments.length ? { attachmentCount: issue.attachments.length } : {}),
+  };
+}
+
+function toCopyMap(decisions: ReadonlyMap<string, CopyDecision>): Record<string, ReviewCopyEntry> {
+  const out: Record<string, ReviewCopyEntry> = {};
+  for (const d of decisions.values()) {
+    out[d.copyId] = {
+      status: d.status,
+      ...(d.template !== undefined ? { template: d.template } : {}),
+      ...(d.variants ? { variants: { ...d.variants } } : {}),
+    };
+  }
+  return out;
+}
+
+function readJson<T>(path: string, fallback: T): T {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildContext(input: ReviewPinCreate): IssueContext | undefined {
+  const ctx: IssueContext = {};
+  if (input.branch) ctx.branch = input.branch;
+  if (input.svelteLoc) ctx.svelteLoc = input.svelteLoc;
+  if (input.selector) ctx.selector = input.selector;
+  if (input.copyId) ctx.copyId = input.copyId;
+  if (input.text) ctx.text = input.text;
+  return Object.keys(ctx).length ? ctx : undefined;
+}
+
+export class ReviewSync {
+  private readonly store: IssueStore;
+  private readonly unsentFile: string;
+  private readonly cursorFile: string;
+  private unsentAssets: string[];
+  private cursor: number;
+  private syncing = false;
+
+  constructor(
+    dir: string,
+    private readonly hub: string | null,
+    private readonly device: string,
+  ) {
+    this.store = new IssueStore(dir);
+    this.unsentFile = join(dir, "unsent-assets.json");
+    this.cursorFile = join(dir, "sync-cursor.json");
+    this.unsentAssets = readJson<string[]>(this.unsentFile, []).filter((n) => ISSUE_ASSET_NAME.test(n));
+    this.cursor = readJson<number>(this.cursorFile, 0);
+    if (hub) {
+      setInterval(() => void this.sync(), RETRY_MS).unref();
+      void this.sync();
+    }
+  }
+
+  async load(): Promise<ReviewLoadResult> {
+    if (this.hub) await this.sync();
+    return {
+      pins: [...this.store.project().values()].map(toPin),
+      copy: toCopyMap(this.store.projectCopy()),
+      label: this.hub ? `${this.hub}/issues` : this.store.opsPath,
+    };
+  }
+
+  private storeImage(image: ReviewPinCreate["image"]): IssueAttachment | null {
+    if (!image?.bytes.byteLength) return null;
+    const bytes = Buffer.from(image.bytes);
+    const ext = ISSUE_ASSET_EXT.test(image.ext) ? image.ext : "png";
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    const name = `${sha}.${ext}`;
+    this.store.assets.put(name, bytes);
+    if (this.hub && !this.unsentAssets.includes(name)) {
+      this.unsentAssets.push(name);
+      writeAtomic(this.unsentFile, JSON.stringify(this.unsentAssets));
+    }
+    return image.caption ? { sha, ext, caption: image.caption } : { sha, ext };
+  }
+
+  createPin(input: ReviewPinCreate): ReviewPin | null {
+    const id = newIssueId();
+    const intent = INTENTS.has(input.intent) ? input.intent : "note";
+    const title = input.note.trim() || `${intent} this control`;
+    const attachment = this.storeImage(input.image);
+    const context = buildContext(input);
+    const op: CreateIssueOp = {
+      opId: newOpId(),
+      at: new Date().toISOString(),
+      actor: defaultActor(),
+      device: this.device,
+      issueId: id,
+      type: "create",
+      title,
+      status: input.status === "later" ? "later" : "open",
+      ...(input.app ? { app: input.app } : {}),
+      tags: [intent],
+      ...(context ? { context } : {}),
+      ...(attachment ? { attachments: [attachment] } : {}),
+    };
+    this.store.append([op]);
+    void this.sync();
+    const created = this.store.project().get(id);
+    return created ? toPin(created) : null;
+  }
+
+  dismissPin(id: string): boolean {
+    if (!id) return false;
+    this.store.append([
+      {
+        opId: newOpId(),
+        at: new Date().toISOString(),
+        actor: defaultActor(),
+        device: this.device,
+        issueId: id,
+        type: "update",
+        status: "dismissed",
+      },
+    ]);
+    void this.sync();
+    return true;
+  }
+
+  saveCopy(update: ReviewCopyUpdate): ReviewCopyEntry | null {
+    if (!update.id) return null;
+    const op: CopyReviewOp = {
+      opId: newOpId(),
+      at: new Date().toISOString(),
+      actor: defaultActor(),
+      device: this.device,
+      type: "copy",
+      copyId: update.id,
+      status: update.status,
+      ...(update.template !== undefined ? { template: update.template } : {}),
+      ...(update.variants ? { variants: update.variants } : {}),
+      ...(update.app ? { app: update.app } : {}),
+    };
+    this.store.append([op]);
+    void this.sync();
+    return {
+      status: update.status,
+      ...(update.template !== undefined ? { template: update.template } : {}),
+      ...(update.variants ? { variants: update.variants } : {}),
+    };
+  }
+
+  private async uploadAsset(name: string): Promise<boolean> {
+    if (!this.hub) return false;
+    const path = this.store.assets.path(name);
+    if (!existsSync(path)) return true;
+    const url = `${this.hub}/issues/assets/${name}`;
+    if ((await fetch(url, { method: "HEAD" })).ok) return true;
+    return (await fetch(url, { method: "PUT", body: readFileSync(path) })).ok;
+  }
+
+  private async flushAssets(): Promise<void> {
+    if (!this.unsentAssets.length) return;
+    const sent = await Promise.all(this.unsentAssets.map((n) => this.uploadAsset(n).catch(() => false)));
+    this.unsentAssets = this.unsentAssets.filter((_, i) => !sent[i]);
+    writeAtomic(this.unsentFile, JSON.stringify(this.unsentAssets));
+  }
+
+  private async sync(): Promise<void> {
+    if (!this.hub || this.syncing) return;
+    this.syncing = true;
+    try {
+      await this.flushAssets();
+      const localOps = this.store.readOps();
+      if (localOps.length) {
+        await fetch(`${this.hub}/issues/ops`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ops: localOps }),
+        });
+      }
+      const res = await fetch(`${this.hub}/issues/ops?after=${String(this.cursor)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { ops?: unknown[]; cursor?: number };
+      if (Array.isArray(data.ops) && data.ops.length) this.store.append(data.ops);
+      if (typeof data.cursor === "number" && data.cursor > this.cursor) {
+        this.cursor = data.cursor;
+        writeAtomic(this.cursorFile, JSON.stringify(this.cursor));
+      }
+    } catch {
+      // Offline on photon is normal; retry timer picks up once neutron is back.
+    } finally {
+      this.syncing = false;
+    }
+  }
+}

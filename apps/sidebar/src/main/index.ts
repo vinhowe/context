@@ -9,7 +9,8 @@ import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
-import { registerIpc, registerLinkIpc } from "./ipc.js";
+import { registerIpc, registerLinkIpc, registerReviewIpc } from "./ipc.js";
+import { ReviewSync } from "./issues.js";
 import { Icons } from "./links.js";
 import { PrefsStore } from "./prefs.js";
 import { watchMainStalls } from "./stalls.js";
@@ -179,6 +180,7 @@ function start(): void {
     (said) => sidebar.push("remind:said", said),
   );
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
+  registerReviewIpc(new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device));
   writing.restore(); // the writing windows that were open, back where they were
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
   registerShortcuts(assets, sidebar, cycle);

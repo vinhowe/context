@@ -1,4 +1,5 @@
 export {
+  COPY_STATUSES,
   ISSUE_ASSET_EXT,
   ISSUE_ASSET_NAME,
   ISSUE_ASSET_SHA,
@@ -7,6 +8,9 @@ export {
   attachmentName,
   type AffectedDependents,
   type AttachIssueOp,
+  type CopyDecision,
+  type CopyReviewOp,
+  type CopyStatus,
   type CreateIssueOp,
   type Issue,
   type IssueAttachment,
@@ -22,20 +26,21 @@ export {
   type UnlinkIssueOp,
   type UpdateIssueOp,
   type UpstreamProblem,
-} from "./types.js";
-export { parseIssueOp } from "./validate.js";
+} from "./types.ts";
+export { parseIssueOp } from "./validate.ts";
+export { projectCopy, projectIssues } from "./project.ts";
 export {
   affectedDependents,
   isUnblocking,
   listIssues,
-  projectIssues,
   readyIssues,
   resolveIssueId,
   upstreamProblems,
   verifyQueue,
   wouldCreateCycle,
   type IssueFilter,
-} from "./project.js";
+} from "./graph.ts";
+export { applyCopyDecisionsToCatalog, type ApplyCopyResult } from "./apply-copy.ts";
 export {
   IssueAssetStore,
   IssueStore,
@@ -46,5 +51,5 @@ export {
   newOpId,
   resolveGitCommonDir,
   resolveIssuesDir,
-} from "./store.js";
-export { DEFAULT_ISSUES_REF, syncIssuesWithGit, type GitSyncOptions, type GitSyncResult } from "./git-sync.js";
+} from "./store.ts";
+export { DEFAULT_ISSUES_REF, syncIssuesWithGit, type GitSyncOptions, type GitSyncResult } from "./git-sync.ts";

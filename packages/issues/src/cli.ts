@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Short, low-token CLI entry for both humans and AI agents (`pnpm issue <cmd>`).
-import { hasFlag, parseArgs, type ParsedArgs } from "./cli-args.js";
+import { hasFlag, parseArgs, type ParsedArgs } from "./cli-args.ts";
 import {
   cmdAdd,
+  cmdApplyCopy,
   cmdAttach,
   cmdBlock,
   cmdList,
@@ -11,9 +12,9 @@ import {
   cmdSync,
   cmdTransition,
   type CliEnv,
-} from "./cli-commands.js";
-import { IssueStore, resolveIssuesDir } from "./store.js";
-import type { IssueStatus } from "./types.js";
+} from "./cli-commands.ts";
+import { IssueStore, resolveIssuesDir } from "./store.ts";
+import type { IssueStatus } from "./types.ts";
 
 const HELP = `Usage: pnpm issue <command> [args]
 
@@ -34,6 +35,7 @@ const HELP = `Usage: pnpm issue <command> [args]
   unblock <id> <blocker-id>                              Remove blocked-by dependency
   note <id> "<text>" [--commit SHA]                      Append a note
   attach <id> <file> [--caption "..."]                   Attach an image file
+  apply-copy [catalog.toml]                              Apply remote copy approvals to catalog
   sync [--pull] [--push]                                 Snapshot ops.jsonl to refs/heads/issues`;
 
 const STATUS_COMMANDS: Partial<Record<string, IssueStatus>> = {
@@ -58,6 +60,7 @@ const HANDLERS: Partial<Record<string, (env: CliEnv, args: ParsedArgs) => number
   unblock: (env, args) => cmdBlock(env, args, true),
   note: cmdNote,
   attach: cmdAttach,
+  "apply-copy": cmdApplyCopy,
   sync: cmdSync,
 };
 

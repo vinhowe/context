@@ -1,10 +1,13 @@
 // Runtime validation for IssueOp values coming from JSONL files, HTTP requests, or edge caches.
 import {
+  COPY_STATUSES,
   ISSUE_ASSET_EXT,
   ISSUE_ASSET_SHA,
   ISSUE_LINK_KINDS,
   ISSUE_STATUSES,
   type AttachIssueOp,
+  type CopyReviewOp,
+  type CopyStatus,
   type CreateIssueOp,
   type IssueAttachment,
   type IssueContext,
@@ -16,9 +19,10 @@ import {
   type NoteIssueOp,
   type UnlinkIssueOp,
   type UpdateIssueOp,
-} from "./types.js";
+} from "./types.ts";
 
 const STATUS_SET = new Set<string>(ISSUE_STATUSES);
+const COPY_STATUS_SET = new Set<string>(COPY_STATUSES);
 const LINK_SET = new Set<string>(ISSUE_LINK_KINDS);
 const MAX_ID = 64;
 
@@ -93,10 +97,12 @@ function parseBase(r: Record<string, unknown>) {
   return { opId, at, actor, device, issueId };
 }
 
-function compact<T extends Record<string, unknown>>(obj: T): Partial<T> {
+type DefinedProps<T extends Record<string, unknown>> = { [K in keyof T]?: Exclude<T[K], undefined> };
+
+function compact<T extends Record<string, unknown>>(obj: T): DefinedProps<T> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
-  return out as Partial<T>;
+  return out as DefinedProps<T>;
 }
 
 function parseCreate(
@@ -174,9 +180,37 @@ function parseNote(base: NonNullable<ReturnType<typeof parseBase>>, r: Record<st
   return { ...base, type: "note", text, ...(commit ? { commit } : {}) };
 }
 
+function parseStringMap(v: unknown): Record<string, string> | undefined {
+  if (!isRecord(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (!k || k.length > 64 || typeof val !== "string" || val.length > 4096) return undefined;
+    out[k] = val;
+  }
+  return out;
+}
+
+function parseCopy(r: Record<string, unknown>): CopyReviewOp | null {
+  const opId = nonEmptyStr(r.opId, MAX_ID);
+  const at = nonEmptyStr(r.at, 64);
+  const actor = nonEmptyStr(r.actor, 64);
+  const device = nonEmptyStr(r.device, 64);
+  const copyId = nonEmptyStr(r.copyId, 128);
+  const status = typeof r.status === "string" && COPY_STATUS_SET.has(r.status) ? (r.status as CopyStatus) : null;
+  if (!opId || !at || !actor || !device || !copyId || !status) return null;
+  const extras = compact({
+    template: optStr(r.template, 4096),
+    variants: parseStringMap(r.variants),
+    app: nonEmptyStr(r.app, 64),
+    branch: nonEmptyStr(r.branch, 128),
+  });
+  return { opId, at, actor, device, type: "copy", copyId, status, ...extras };
+}
+
 /** Validate an untrusted value as an IssueOp; returns null if malformed. */
 export function parseIssueOp(raw: unknown): IssueOp | null {
   if (!isRecord(raw)) return null;
+  if (raw.type === "copy") return parseCopy(raw);
   const base = parseBase(raw);
   if (!base) return null;
   switch (raw.type) {

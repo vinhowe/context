@@ -4,19 +4,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runCli } from "./cli.js";
-import { syncIssuesWithGit } from "./git-sync.js";
-import {
-  affectedDependents,
-  projectIssues,
-  readyIssues,
-  upstreamProblems,
-  verifyQueue,
-  wouldCreateCycle,
-} from "./project.js";
-import { IssueStore, resolveIssuesDir } from "./store.js";
-import type { IssueOp } from "./types.js";
-import { parseIssueOp } from "./validate.js";
+import { runCli } from "./cli.ts";
+import { syncIssuesWithGit } from "./git-sync.ts";
+import { affectedDependents, readyIssues, upstreamProblems, verifyQueue, wouldCreateCycle } from "./graph.ts";
+import { projectIssues } from "./project.ts";
+import { IssueStore, resolveIssuesDir } from "./store.ts";
+import type { IssueOp } from "./types.ts";
+import { parseIssueOp } from "./validate.ts";
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -243,5 +237,47 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     const pulled = syncIssuesWithGit({ gitCommonDir: join(repo, ".git"), store: freshStore });
     expect(pulled.pulled).toBe(1);
     expect(freshStore.project().get("i-abc123")?.title).toBe("From worktree");
+  });
+
+  it("stores copy review decisions in the same op log and applies them to copy/catalog.toml", () => {
+    const dir = makeTemp("issues-copy-");
+    const catalogPath = join(dir, "catalog.toml");
+    writeFileSync(
+      catalogPath,
+      ['[entries."sidebar.mode.normal"]', 'status = "draft"', 'template = "NORMAL"', ""].join("\n"),
+      "utf8",
+    );
+
+    const store = new IssueStore(dir);
+    store.append([
+      mkOp({
+        opId: "op-c1",
+        at: "2026-11-26T12:00:00Z",
+        type: "copy",
+        copyId: "sidebar.mode.normal",
+        status: "approved",
+        template: "Normal",
+        app: "sidebar",
+      }),
+      mkOp({
+        opId: "op-c2",
+        at: "2026-11-26T12:01:00Z",
+        type: "copy",
+        copyId: "other.branch.only",
+        status: "approved",
+        template: "Other",
+      }),
+    ]);
+
+    expect(store.project().size).toBe(0);
+    expect(store.projectCopy().get("sidebar.mode.normal")?.status).toBe("approved");
+
+    const outputs: string[] = [];
+    expect(runCli(["apply-copy", catalogPath], { dir, out: (s) => outputs.push(s) })).toBe(0);
+    expect(outputs[0]).toContain("updated 1 entries");
+    expect(outputs[0]).toContain("1 not in this catalog");
+    const written = readFileSync(catalogPath, "utf8");
+    expect(written).toContain('status = "approved"');
+    expect(written).toContain('template = "Normal"');
   });
 });

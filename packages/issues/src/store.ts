@@ -5,9 +5,16 @@ import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { projectIssues } from "./project.js";
-import { ISSUE_ASSET_EXT, ISSUE_ASSET_NAME, type Issue, type IssueAttachment, type IssueOp } from "./types.js";
-import { parseIssueOp } from "./validate.js";
+import { projectCopy, projectIssues } from "./project.ts";
+import {
+  ISSUE_ASSET_EXT,
+  ISSUE_ASSET_NAME,
+  type CopyDecision,
+  type Issue,
+  type IssueAttachment,
+  type IssueOp,
+} from "./types.ts";
+import { parseIssueOp } from "./validate.ts";
 
 export const newIssueId = (): string => `i-${randomBytes(3).toString("hex")}`;
 export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
@@ -52,10 +59,12 @@ export function currentGitBranch(cwd = process.cwd()): string | undefined {
 
 /** Append-only JSONL issue operation log, shared across worktrees and served by note-hub. */
 export class IssueStore {
+  readonly dir: string;
   readonly opsPath: string;
   readonly assets: IssueAssetStore;
 
-  constructor(readonly dir: string) {
+  constructor(dir: string) {
+    this.dir = dir;
     mkdirSync(dir, { recursive: true });
     this.opsPath = join(dir, "ops.jsonl");
     this.assets = new IssueAssetStore(join(dir, "assets"));
@@ -116,11 +125,19 @@ export class IssueStore {
   project(): Map<string, Issue> {
     return projectIssues(this.readOps());
   }
+
+  /** Latest copy review decisions recorded in the op log. */
+  projectCopy(): Map<string, CopyDecision> {
+    return projectCopy(this.readOps());
+  }
 }
 
 /** Content-addressed attachment store isolated to `<issues-dir>/assets/<sha256>.<ext>`. */
 export class IssueAssetStore {
-  constructor(readonly dir: string) {
+  readonly dir: string;
+
+  constructor(dir: string) {
+    this.dir = dir;
     mkdirSync(dir, { recursive: true });
   }
 

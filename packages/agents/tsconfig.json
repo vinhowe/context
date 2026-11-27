@@ -9,6 +9,7 @@
     "types": ["svelte", "vite/client"],
     "declaration": false,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {
       "$lib": ["./src/lib"],
       "$lib/*": ["./src/lib/*"],

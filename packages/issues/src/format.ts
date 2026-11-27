@@ -1,6 +1,6 @@
 // Terse, plain-text formatters for CLI and agent consumption (low token footprint, no centered dots).
-import { upstreamProblems } from "./project.js";
-import { attachmentName, type AffectedDependents, type Issue } from "./types.js";
+import { upstreamProblems } from "./graph.ts";
+import { attachmentName, type AffectedDependents, type Issue } from "./types.ts";
 
 function formatTags(issue: Issue): string {
   const parts: string[] = [];

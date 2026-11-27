@@ -58,6 +58,10 @@ export const panelApi: SidebarApi = {
   status: () => Promise.resolve(status),
   onStatus: on("wm:changed"),
   debug: () => Promise.resolve({ status: { ok: true } }),
+  reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
+  reviewCreate: () => Promise.resolve(null),
+  reviewDismiss: () => Promise.resolve(false),
+  reviewCopy: () => Promise.resolve(null),
   report: nothing,
   reportStall: nothing, // (a pane's frames aren't the Mac's)
   openExternal: (url) => void chrome.tabs.create({ url }),

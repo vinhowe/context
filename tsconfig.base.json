@@ -12,6 +12,7 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true,
     "declaration": true,
     "sourceMap": true
   }

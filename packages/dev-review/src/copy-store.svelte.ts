@@ -6,6 +6,7 @@ import {
   type RenderedSegment,
   renderTemplateSegments,
 } from "./toml.js";
+import type { ReviewTransport } from "./transport.ts";
 
 const COPY_STORE_KEY = Symbol("context-copy-store");
 
@@ -17,6 +18,8 @@ export interface CopyReviewAdapter {
     id: string,
     update: { status: CopyStatus; template?: string; variants?: Record<string, string> },
   ): Promise<boolean>;
+  applyOverrides?(overrides: Record<string, CopyEntry>): void;
+  setTransport?(transport: ReviewTransport | null, app?: string): void;
 }
 
 interface CopyTextOptions {
@@ -34,6 +37,8 @@ class ReactiveCopyStore implements CopyReviewAdapter {
   catalog: CopyCatalog;
   reviewMode = $state(false);
   private endpoint: string;
+  private transport: ReviewTransport | null = null;
+  private app: string | undefined = undefined;
 
   constructor(initial: CopyCatalog, endpoint: string) {
     this.catalog = $state(structuredClone(initial));
@@ -48,25 +53,53 @@ class ReactiveCopyStore implements CopyReviewAdapter {
     return this.catalog[id];
   }
 
+  setTransport(transport: ReviewTransport | null, app?: string): void {
+    this.transport = transport;
+    this.app = app;
+  }
+
+  applyOverrides(overrides: Record<string, CopyEntry>): void {
+    for (const [id, entry] of Object.entries(overrides)) {
+      const existing = this.catalog[id];
+      if (!existing) continue;
+      this.catalog[id] = {
+        status: entry.status,
+        ...(entry.template !== undefined
+          ? { template: entry.template }
+          : existing.template !== undefined
+            ? { template: existing.template }
+            : {}),
+        ...(entry.variants !== undefined
+          ? { variants: { ...existing.variants, ...entry.variants } }
+          : existing.variants !== undefined
+            ? { variants: existing.variants }
+            : {}),
+      };
+    }
+  }
+
   async saveEntry(
     id: string,
     update: { status: CopyStatus; template?: string; variants?: Record<string, string> },
   ): Promise<boolean> {
     const existing = this.catalog[id];
     if (!existing) return false;
-    const next: CopyEntry = {
+    this.catalog[id] = {
       status: update.status,
       ...(update.template !== undefined ? { template: update.template } : {}),
       ...(update.variants !== undefined ? { variants: update.variants } : {}),
     };
-    this.catalog[id] = next;
 
+    if (this.transport?.saveCopy) {
+      const saved = await this.transport.saveCopy(id, update, { app: this.app });
+      return saved !== null;
+    }
     if (!this.endpoint) return true;
     try {
       const res = await fetch(this.endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, ...update }),
+        body: JSON.stringify({ id, ...update, ...(this.app ? { app: this.app } : {}) }),
       });
       return res.ok;
     } catch {
@@ -75,7 +108,7 @@ class ReactiveCopyStore implements CopyReviewAdapter {
   }
 }
 
-/** Create a reactive Copy Provenance store backed by the dev-review Vite middleware. */
+/** Create a reactive Copy Provenance store backed by the dev-review Vite middleware or a ReviewTransport. */
 export function createCopyStore(initial: CopyCatalog, endpoint = "/__copy/review"): CopyReviewAdapter {
   return new ReactiveCopyStore(initial, endpoint);
 }

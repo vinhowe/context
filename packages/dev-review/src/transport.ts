@@ -1,0 +1,150 @@
+// Pluggable transport contract for @context/dev-review (Vite HTTP, Electron IPC, or direct hub HTTP).
+import type { CopyEntry, CopyStatus } from "./toml.js";
+
+export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
+
+export type FeedbackStatus = "later" | "open" | "in_progress" | "verify" | "closed" | "dismissed";
+
+export interface FeedbackPin {
+  id: string;
+  createdAt: string;
+  status: FeedbackStatus;
+  app?: string | undefined;
+  branch?: string | undefined;
+  intent: FeedbackIntent;
+  note: string;
+  copyId: string | null;
+  svelteLoc: string | null;
+  selector: string;
+  text: string;
+  attachmentCount?: number | undefined;
+}
+
+export interface ReviewImageInput {
+  bytes: Uint8Array;
+  ext: string;
+  caption?: string | undefined;
+}
+
+export interface ReviewPinInput {
+  app?: string | undefined;
+  branch?: string | undefined;
+  intent: FeedbackIntent;
+  note: string;
+  status?: "open" | "later" | undefined;
+  copyId?: string | null | undefined;
+  svelteLoc?: string | null | undefined;
+  selector?: string | undefined;
+  text?: string | undefined;
+  image?: ReviewImageInput | undefined;
+}
+
+export interface ReviewSnapshot {
+  pins: FeedbackPin[];
+  copy?: Record<string, CopyEntry> | undefined;
+  branch?: string | undefined;
+  label?: string | undefined;
+}
+
+export interface ReviewTransport {
+  load(): Promise<ReviewSnapshot>;
+  createPin(input: ReviewPinInput): Promise<FeedbackPin | null>;
+  dismissPin(id: string): Promise<boolean>;
+  saveCopy?(
+    id: string,
+    update: { status: CopyStatus; template?: string; variants?: Record<string, string> },
+    meta?: { app?: string | undefined; branch?: string | undefined },
+  ): Promise<CopyEntry | null>;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+/** Extract the first pasted image file from a ClipboardEvent, if any. */
+export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
+  const items = event.clipboardData?.items;
+  if (!items) return null;
+  for (const item of items) {
+    if (!item.type.startsWith("image/")) continue;
+    const file = item.getAsFile();
+    if (!file) continue;
+    const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
+    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
+    return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+  }
+  return null;
+}
+
+async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
+  if (!feedbackEndpoint) return { pins: [] };
+  const res = await fetch(feedbackEndpoint);
+  if (!res.ok) return { pins: [] };
+  const data = (await res.json()) as {
+    pins?: FeedbackPin[];
+    copy?: Record<string, CopyEntry>;
+    branch?: string;
+    feedbackPath?: string;
+  };
+  return {
+    pins: Array.isArray(data.pins) ? data.pins : [],
+    ...(data.copy ? { copy: data.copy } : {}),
+    ...(typeof data.branch === "string" && data.branch ? { branch: data.branch } : {}),
+    ...(typeof data.feedbackPath === "string" && data.feedbackPath ? { label: data.feedbackPath } : {}),
+  };
+}
+
+async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): Promise<FeedbackPin | null> {
+  if (!feedbackEndpoint) return null;
+  const image = input.image
+    ? {
+        base64: bytesToBase64(input.image.bytes),
+        ext: input.image.ext,
+        ...(input.image.caption ? { caption: input.image.caption } : {}),
+      }
+    : undefined;
+  const res = await fetch(feedbackEndpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...input, ...(image ? { image } : {}) }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { pin?: FeedbackPin };
+  return data.pin ?? null;
+}
+
+async function httpSaveCopy(
+  copyEndpoint: string,
+  id: string,
+  update: { status: CopyStatus; template?: string; variants?: Record<string, string> },
+  meta?: { app?: string | undefined; branch?: string | undefined },
+): Promise<CopyEntry | null> {
+  if (!copyEndpoint) return null;
+  const res = await fetch(copyEndpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id, ...update, ...(meta?.app ? { app: meta.app } : {}) }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { entry?: CopyEntry };
+  return data.entry ?? null;
+}
+
+/** Default HTTP transport talking to Vite devReviewPlugin (`/__dev/feedback` + `/__copy/review`). */
+export function createHttpReviewTransport(
+  feedbackEndpoint = "/__dev/feedback",
+  copyEndpoint = "/__copy/review",
+): ReviewTransport {
+  return {
+    load: () => httpLoad(feedbackEndpoint),
+    createPin: (input) => httpCreatePin(feedbackEndpoint, input),
+    async dismissPin(id) {
+      if (!feedbackEndpoint) return false;
+      const res = await fetch(`${feedbackEndpoint}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      return res.ok;
+    },
+    saveCopy: (id, update, meta) => httpSaveCopy(copyEndpoint, id, update, meta),
+  };
+}

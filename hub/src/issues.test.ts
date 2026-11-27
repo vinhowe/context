@@ -87,4 +87,34 @@ describe("hub /issues/* doorway", () => {
     // Not leaked into personal /assets/ store.
     expect((await fetch(`${base}/assets/${sha}.png`, { method: "HEAD" })).status).toBe(404);
   });
+
+  it("syncs human copy approval ops alongside issues in /issues/state", async () => {
+    const { base } = await startHub();
+    const copyOp = {
+      opId: "op-copy-1",
+      at: "2026-11-26T12:05:00Z",
+      actor: "vin",
+      device: "photon",
+      type: "copy",
+      copyId: "sidebar.mode.normal",
+      status: "approved",
+      template: "Normal",
+      app: "sidebar",
+    };
+
+    const res = (await fetch(`${base}/issues/ops`, {
+      method: "POST",
+      body: JSON.stringify({ ops: [copyOp] }),
+    }).then((r) => r.json())) as { accepted: string[]; cursor: number };
+    expect(res).toEqual({ accepted: ["op-copy-1"], cursor: 1 });
+
+    const state = (await fetch(`${base}/issues/state`).then((r) => r.json())) as {
+      issues: unknown[];
+      copy: { copyId: string; status: string; template?: string }[];
+      cursor: number;
+    };
+    expect(state.issues).toEqual([]);
+    expect(state.copy).toHaveLength(1);
+    expect(state.copy[0]).toMatchObject({ copyId: "sidebar.mode.normal", status: "approved", template: "Normal" });
+  });
 });

@@ -1,8 +1,9 @@
 // Command handlers for the issues CLI.
-import { basename } from "node:path";
-import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.js";
-import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.js";
-import { syncIssuesWithGit } from "./git-sync.js";
+import { basename, resolve } from "node:path";
+import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
+import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
+import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.ts";
+import { syncIssuesWithGit } from "./git-sync.ts";
 import {
   affectedDependents,
   listIssues,
@@ -11,7 +12,7 @@ import {
   verifyQueue,
   wouldCreateCycle,
   type IssueFilter,
-} from "./project.js";
+} from "./graph.ts";
 import {
   currentGitBranch,
   defaultActor,
@@ -20,8 +21,8 @@ import {
   newOpId,
   resolveGitCommonDir,
   type IssueStore,
-} from "./store.js";
-import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.js";
+} from "./store.ts";
+import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.ts";
 
 export interface CliEnv {
   store: IssueStore;
@@ -252,5 +253,18 @@ export function cmdSync(env: CliEnv, args: ParsedArgs): number {
   });
   const sha = res.commitSha ? ` (${res.commitSha.slice(0, 7)})` : "";
   env.out(`synced ${res.ref}: pulled ${res.pulled}, committed ${res.committed}${sha}`);
+  return 0;
+}
+
+export function cmdApplyCopy(env: CliEnv, args: ParsedArgs): number {
+  const catalogPath = resolve(env.cwd, args.positional[0] ?? "copy/catalog.toml");
+  const decisions = env.store.projectCopy();
+  const { updated, skipped } = applyCopyDecisionsToCatalog(catalogPath, decisions);
+  const skipNote = skipped.length ? ` (${skipped.length} not in this catalog)` : "";
+  env.out(
+    updated.length
+      ? `updated ${updated.length} entries in ${catalogPath}: ${updated.join(", ")}${skipNote}`
+      : `no catalog changes needed${skipNote}`,
+  );
   return 0;
 }

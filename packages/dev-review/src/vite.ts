@@ -1,8 +1,16 @@
-import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
+import { currentGitBranch, IssueStore, resolveIssuesDir } from "@context/issues";
 import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
+import {
+  appendCopyToStore,
+  appendPinToStore,
+  copyDecisionsToCatalog,
+  dismissPinInStore,
+  issueToPin,
+  type CreatePinBody,
+} from "./vite-issues.ts";
 
 /** Version-agnostic Vite plugin shape compatible across Vite 5, 6, and 8 workspaces. */
 interface DevReviewVitePlugin {
@@ -15,7 +23,9 @@ interface DevReviewVitePlugin {
 }
 
 interface DevReviewPluginOptions {
-  /** Path where agent feedback pins are persisted (default: `<git-common-repo>/.local/ui-feedback.json`). */
+  /** Optional override for the shared `@context/issues` store directory (default: `<git-common-dir>/issues`). */
+  issuesDir?: string;
+  /** Legacy alias kept for existing configs; ignored when `issuesDir` is set. */
   feedbackPath?: string;
   /** Optional `copy/catalog.toml` path to enable live Copy Provenance editing. */
   catalogPath?: string;
@@ -28,21 +38,7 @@ interface ReviewPayload {
   status: "draft" | "approved";
   template?: string;
   variants?: Record<string, string>;
-}
-
-function gitText(args: string[]): string | undefined {
-  try {
-    const out = execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    return out || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Resolve one shared `.local/ui-feedback.json` across all worktrees of the same git repo (beads pattern). */
-function resolveSharedFeedbackPath(): string {
-  const commonDir = gitText(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  return commonDir ? resolve(dirname(commonDir), ".local/ui-feedback.json") : resolve(".local/ui-feedback.json");
+  app?: string;
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -59,14 +55,18 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
   res.end(JSON.stringify(body));
 }
 
-async function handleReviewRequest(catalogPath: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function handleReviewRequest(
+  meta: { catalogPath: string; store: IssueStore; branch?: string | undefined },
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
   if (req.method !== "POST") {
     sendJson(res, 405, { ok: false, error: "method not allowed" });
     return;
   }
   try {
     const payload = JSON.parse(await readBody(req)) as ReviewPayload;
-    const catalog = parseCatalogToml(await readFile(catalogPath, "utf8"));
+    const catalog = parseCatalogToml(await readFile(meta.catalogPath, "utf8"));
     const entry = catalog[payload.id];
     if (!entry) {
       sendJson(res, 404, { ok: false, error: "unknown copy id" });
@@ -75,59 +75,52 @@ async function handleReviewRequest(catalogPath: string, req: IncomingMessage, re
     entry.status = payload.status;
     if (payload.template !== undefined) entry.template = payload.template;
     if (payload.variants !== undefined) entry.variants = payload.variants;
-    await writeFile(catalogPath, serializeCatalogToml(catalog), "utf8");
+    await writeFile(meta.catalogPath, serializeCatalogToml(catalog), "utf8");
+    appendCopyToStore(meta.store, { ...payload, ...(meta.branch ? { branch: meta.branch } : {}) });
     sendJson(res, 200, { ok: true, entry });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    sendJson(res, 400, { ok: false, error: msg });
+    sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
   }
-}
-
-async function readFeedbackFile(feedbackPath: string): Promise<unknown[]> {
-  try {
-    const raw = await readFile(feedbackPath, "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? Array.from<unknown>(parsed) : [];
-  } catch {
-    return [];
-  }
-}
-
-interface FeedbackRouteMeta {
-  feedbackPath: string;
-  branch?: string | undefined;
 }
 
 async function handleFeedbackRequest(
-  meta: FeedbackRouteMeta,
+  meta: { store: IssueStore; branch?: string | undefined },
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
   try {
     if (req.method === "GET") {
-      const pins = await readFeedbackFile(meta.feedbackPath);
-      sendJson(res, 200, { ok: true, pins, feedbackPath: meta.feedbackPath, branch: meta.branch });
+      const pins = [...meta.store.project().values()].map(issueToPin);
+      const copy = copyDecisionsToCatalog(meta.store.projectCopy());
+      sendJson(res, 200, { ok: true, pins, copy, feedbackPath: meta.store.opsPath, branch: meta.branch });
       return;
     }
-    if (req.method === "PUT") {
-      const body = JSON.parse(await readBody(req)) as { pins?: unknown[] };
-      const pins = Array.isArray(body.pins) ? body.pins : [];
-      await mkdir(dirname(meta.feedbackPath), { recursive: true });
-      await writeFile(meta.feedbackPath, `${JSON.stringify(pins, null, 2)}\n`, "utf8");
-      sendJson(res, 200, { ok: true, pins });
+    if (req.method === "POST") {
+      const body = JSON.parse(await readBody(req)) as CreatePinBody;
+      sendJson(res, 200, { ok: true, pin: appendPinToStore(meta.store, body, meta.branch) });
+      return;
+    }
+    if (req.method === "DELETE") {
+      const id = new URL(req.url ?? "/", "http://dev").searchParams.get("id");
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: "missing id" });
+        return;
+      }
+      dismissPinInStore(meta.store, id);
+      sendJson(res, 200, { ok: true });
       return;
     }
     sendJson(res, 405, { ok: false, error: "method not allowed" });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    sendJson(res, 400, { ok: false, error: msg });
+    sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
   }
 }
 
-/** Vite dev plugin powering `@context/dev-review` feedback pin storage and optional TOML copy review. */
+/** Vite dev plugin powering `@context/dev-review` backed by the shared `@context/issues` store. */
 export function devReviewPlugin(options: DevReviewPluginOptions = {}): DevReviewVitePlugin {
-  const feedbackPath = options.feedbackPath ? resolve(options.feedbackPath) : resolveSharedFeedbackPath();
-  const branch = gitText(["branch", "--show-current"]);
+  const storeDir = options.issuesDir ? resolve(options.issuesDir) : resolveIssuesDir();
+  const store = new IssueStore(storeDir);
+  const branch = currentGitBranch();
   const catalogPath = options.catalogPath ? resolve(options.catalogPath) : null;
   const virtualId = options.virtualCatalogId ?? "virtual:copy-catalog";
   const resolvedVirtualId = `\0${virtualId}`;
@@ -135,23 +128,23 @@ export function devReviewPlugin(options: DevReviewPluginOptions = {}): DevReview
   return {
     name: "context-dev-review",
     resolveId(id) {
-      if (catalogPath && id === virtualId) return resolvedVirtualId;
-      return undefined;
+      return catalogPath && id === virtualId ? resolvedVirtualId : undefined;
     },
     async load(id) {
       if (!catalogPath || id !== resolvedVirtualId) return undefined;
       this.addWatchFile(catalogPath);
-      const raw = await readFile(catalogPath, "utf8");
-      const catalog = parseCatalogToml(raw);
+      const catalog = parseCatalogToml(await readFile(catalogPath, "utf8"));
       return `export const initialCatalog = ${JSON.stringify(catalog)};`;
     },
     configureServer(server) {
+      const meta = { store, branch };
       server.middlewares.use("/__dev/feedback", (req, res) => {
-        void handleFeedbackRequest({ feedbackPath, branch }, req, res);
+        void handleFeedbackRequest(meta, req, res);
       });
       if (catalogPath) {
+        const reviewMeta = { catalogPath, store, branch };
         server.middlewares.use("/__copy/review", (req, res) => {
-          void handleReviewRequest(catalogPath, req, res);
+          void handleReviewRequest(reviewMeta, req, res);
         });
       }
     },

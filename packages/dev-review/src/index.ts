@@ -1,3 +1,15 @@
 export { default as Copy } from "./Copy.svelte";
-export { copyText, createCopyStore, getCopyStore, setCopyStore } from "./copy-store.svelte";
+export { copyText, createCopyStore, getCopyStore, setCopyStore, type CopyReviewAdapter } from "./copy-store.svelte";
 export { default as DevOverlay } from "./DevOverlay.svelte";
+export {
+  createHttpReviewTransport,
+  readPastedImage,
+  type FeedbackIntent,
+  type FeedbackPin,
+  type FeedbackStatus,
+  type ReviewImageInput,
+  type ReviewPinInput,
+  type ReviewSnapshot,
+  type ReviewTransport,
+} from "./transport.ts";
+export type { CopyCatalog, CopyEntry, CopyStatus } from "./toml.js";

@@ -50,6 +50,11 @@ const api = {
   onStatus: on("wm:changed"),
   debug: () => invoke("wm:debug"),
 
+  reviewLoad: () => invoke("review:load"),
+  reviewCreate: (input: Requests["review:create"]["args"][0]) => invoke("review:create", input),
+  reviewDismiss: (id: string) => invoke("review:dismiss", id),
+  reviewCopy: (update: Requests["review:copy"]["args"][0]) => invoke("review:copy", update),
+
   report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
   reportStall: (ms: number, message: string) => tell("diag:stall", ms, message),
   openExternal: (url: string) => tell("open:external", url),

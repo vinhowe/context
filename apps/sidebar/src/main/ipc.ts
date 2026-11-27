@@ -7,6 +7,7 @@ import { capture } from "./capture.js";
 import { timed } from "./busy.js";
 import { report } from "./diag.js";
 import { pageTitle, type Icons } from "./links.js";
+import type { ReviewSync } from "./issues.js";
 import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
@@ -47,6 +48,14 @@ function obey<K extends keyof Commands>(
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
+}
+
+/** Offline-first issue pins & copy approvals (issues.ts). */
+export function registerReviewIpc(review: ReviewSync): void {
+  answer("review:load", () => review.load());
+  answer("review:create", (input) => review.createPin(input));
+  answer("review:dismiss", (id) => review.dismissPin(id));
+  answer("review:copy", (update) => review.saveCopy(update));
 }
 
 /** A window with a private thread on its page is out of any screenshot or screen share; otherwise

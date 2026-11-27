@@ -10,6 +10,8 @@ rsync -az --delete --exclude node_modules --exclude out --exclude native/build \
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
 rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/issues/" "$REMOTE":dev/note-agent/packages/issues/
+rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/agents/" "$REMOTE":dev/note-agent/packages/agents/

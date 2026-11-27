@@ -26,7 +26,16 @@ function files(path: string): string[] {
 function sources(app: string): string {
   const repo = resolve(app, "../..");
   const inApp = ["src/renderer", "src/shared", "src/preload", "electron.vite.config.ts", "svelte.config.js"];
-  const inRepo = ["hub", "pnpm-lock.yaml", "tsconfig.base.json"];
+  const inRepo = [
+    "hub",
+    "copy/catalog.toml",
+    "packages/agents",
+    "packages/dev-review",
+    "packages/issues",
+    "packages/ui-theme",
+    "pnpm-lock.yaml",
+    "tsconfig.base.json",
+  ];
   const paths = [...inApp.map((p) => join(app, p)), join(app, "package.json"), ...inRepo.map((p) => join(repo, p))];
   const hash = createHash("sha1");
   for (const file of paths.flatMap(files)) hash.update(`${relative(repo, file)}\0`).update(readFileSync(file));

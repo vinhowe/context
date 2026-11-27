@@ -8,12 +8,14 @@
   import type { WriteTabs } from "$shared/ipc";
   import { titleOf } from "$shared/model";
   import { copyPlain, copyStore } from "../copy";
+  import { createSidebarReviewTransport } from "../review";
   import { store } from "../store.svelte";
   import { track } from "../track";
   import { used } from "../usage";
   import WritingTab from "./WritingTab.svelte";
   import X from "@lucide/svelte/icons/x";
 
+  const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
 
   let shown = $state<WriteTabs>({ tabs: [], active: null });
@@ -117,7 +119,7 @@
       />
     {/each}
   </div>
-  <DevOverlay app="sidebar-writing" anchor="bottom-right" offset={{ x: 10, y: 10 }} />
+  <DevOverlay app="sidebar-writing" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 10 }} />
 </div>
 
 <style>

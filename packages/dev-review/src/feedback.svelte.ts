@@ -1,6 +1,14 @@
 import type { InspectedTarget } from "./inspect";
+import type { CopyEntry } from "./toml.js";
+import {
+  createHttpReviewTransport,
+  type FeedbackIntent,
+  type FeedbackPin,
+  type ReviewImageInput,
+  type ReviewTransport,
+} from "./transport.ts";
 
-export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
+export type { FeedbackIntent } from "./transport.ts";
 
 export type PillAnchor = "bottom-right" | "bottom-left" | "top-right" | "top-left";
 
@@ -9,24 +17,17 @@ export interface PillOffset {
   y?: number | undefined;
 }
 
-interface FeedbackPin {
-  id: string;
-  createdAt: string;
-  status: "open" | "resolved";
-  app?: string | undefined;
-  branch?: string | undefined;
-  intent: FeedbackIntent;
-  note: string;
-  copyId: string | null;
-  svelteLoc: string | null;
-  selector: string;
-  text: string;
-}
-
 interface FeedbackConfig {
   endpoint: string;
   feedbackLabel?: string | undefined;
   app?: string | undefined;
+  transport?: ReviewTransport | undefined;
+  onCopyOverrides?: ((overrides: Record<string, CopyEntry>) => void) | undefined;
+}
+
+interface PinOptions {
+  later?: boolean | undefined;
+  image?: ReviewImageInput | undefined;
 }
 
 class DevFeedbackStore {
@@ -35,19 +36,21 @@ class DevFeedbackStore {
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
-  feedbackLabel = $state(".local/ui-feedback.json");
-  private endpoint = "/__dev/feedback";
+  feedbackLabel = $state("pnpm issue ready");
+  private transport: ReviewTransport = createHttpReviewTransport();
   private app: string | undefined = undefined;
   private branch: string | undefined = undefined;
+  private onCopyOverrides: ((overrides: Record<string, CopyEntry>) => void) | undefined = undefined;
 
   get openPins(): FeedbackPin[] {
-    return this.pins.filter((p) => p.status === "open");
+    return this.pins.filter((p) => p.status === "open" || p.status === "later" || p.status === "in_progress");
   }
 
   configure(config: FeedbackConfig): void {
-    this.endpoint = config.endpoint;
+    this.transport = config.transport ?? createHttpReviewTransport(config.endpoint);
     if (config.feedbackLabel) this.feedbackLabel = config.feedbackLabel;
     this.app = config.app;
+    this.onCopyOverrides = config.onCopyOverrides;
   }
 
   toggleInspect(): boolean {
@@ -70,68 +73,69 @@ class DevFeedbackStore {
   }
 
   async load(): Promise<void> {
-    if (!this.endpoint) return;
     try {
-      const res = await fetch(this.endpoint);
-      if (!res.ok) return;
-      const data = (await res.json()) as { pins?: FeedbackPin[]; branch?: string; feedbackPath?: string };
-      if (Array.isArray(data.pins)) this.pins = data.pins;
-      if (typeof data.branch === "string" && data.branch) this.branch = data.branch;
-      if (typeof data.feedbackPath === "string" && data.feedbackPath) this.feedbackLabel = data.feedbackPath;
+      const snap = await this.transport.load();
+      this.pins = snap.pins;
+      if (snap.branch) this.branch = snap.branch;
+      if (snap.label) this.feedbackLabel = snap.label;
+      if (snap.copy && Object.keys(snap.copy).length > 0) this.onCopyOverrides?.(snap.copy);
     } catch (err: unknown) {
-      console.warn("[dev-review] failed to load feedback pins:", err);
+      console.warn("[dev-review] failed to load feedback:", err);
     }
   }
 
-  async addPin(target: InspectedTarget, intent: FeedbackIntent, note: string): Promise<void> {
-    const pin: FeedbackPin = {
-      id: `fb-${Date.now().toString(36)}`,
-      createdAt: new Date().toISOString(),
-      status: "open",
+  async addPin(target: InspectedTarget, intent: FeedbackIntent, note: string, opts: PinOptions = {}): Promise<void> {
+    const cleanNote = note.trim() || `${intent} this control`;
+    const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
       ...(this.branch ? { branch: this.branch } : {}),
       intent,
-      note: note.trim() || `${intent} this control`,
+      note: cleanNote,
+      status: opts.later ? "later" : "open",
       copyId: target.copyId,
       svelteLoc: target.svelteLoc,
       selector: target.selector,
       text: target.text,
-    };
-    this.pins = [...this.pins, pin];
-    await this.persist();
+      ...(opts.image ? { image: opts.image } : {}),
+    });
+    if (created) this.pins = [...this.pins, created];
+  }
+
+  async addQuickIssue(note: string, opts: PinOptions = {}): Promise<void> {
+    const clean = note.trim();
+    if (!clean) return;
+    const created = await this.transport.createPin({
+      ...(this.app ? { app: this.app } : {}),
+      ...(this.branch ? { branch: this.branch } : {}),
+      intent: "note",
+      note: clean,
+      status: opts.later ? "later" : "open",
+      ...(opts.image ? { image: opts.image } : {}),
+    });
+    if (created) this.pins = [...this.pins, created];
   }
 
   async deletePin(id: string): Promise<void> {
     this.pins = this.pins.filter((p) => p.id !== id);
-    await this.persist();
+    try {
+      await this.transport.dismissPin(id);
+    } catch (err: unknown) {
+      console.warn("[dev-review] failed to dismiss pin:", err);
+    }
   }
 
   formatPromptForAgent(): string {
     const open = this.openPins;
-    if (open.length === 0) return "No open UI feedback pins.";
-    const lines = [`Address these UI feedback pins (also saved in ${this.feedbackLabel}):`, ""];
+    if (open.length === 0) return "No open UI feedback items.";
+    const lines = [`Address these open issues (see \`pnpm issue ready\`):`, ""];
     for (const [i, pin] of open.entries()) {
       const tag = pin.app ? `[${pin.app}] ` : "";
       const loc = pin.svelteLoc ? ` (${pin.svelteLoc})` : "";
       const copy = pin.copyId ? ` [copy: ${pin.copyId}]` : "";
-      lines.push(
-        `${i + 1}. ${tag}**${pin.intent.toUpperCase()}**${loc}${copy}: ${pin.note} — target \`${pin.selector}\` ("${pin.text}")`,
-      );
+      const target = pin.selector ? ` — target \`${pin.selector}\` ("${pin.text}")` : "";
+      lines.push(`${i + 1}. ${tag}${pin.id} **${pin.intent.toUpperCase()}**${loc}${copy}: ${pin.note}${target}`);
     }
     return lines.join("\n");
-  }
-
-  private async persist(): Promise<void> {
-    if (!this.endpoint) return;
-    try {
-      await fetch(this.endpoint, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pins: $state.snapshot(this.pins) }),
-      });
-    } catch (err: unknown) {
-      console.warn("[dev-review] failed to persist feedback pins:", err);
-    }
   }
 }
 

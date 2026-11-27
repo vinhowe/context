@@ -78,7 +78,11 @@ function getOps(store: IssueStore, url: URL, res: ServerResponse): void {
 
 function getState(store: IssueStore, res: ServerResponse): void {
   const { cursor } = store.opsAfter(Number.MAX_SAFE_INTEGER);
-  sendJson(res, 200, { issues: [...store.project().values()], cursor });
+  sendJson(res, 200, {
+    issues: [...store.project().values()],
+    copy: [...store.projectCopy().values()],
+    cursor,
+  });
 }
 
 /** Handle `/issues/*` requests; returns true if handled, false otherwise. */

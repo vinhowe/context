@@ -62,3 +62,12 @@ Geometry Law (uniform container padding + derived outer radii), and UI Copy Prov
 - `pnpm format`; `scripts/redeploy-sidebar.sh` and `scripts/redeploy.sh` deploy to photon.
 - `T3_SERVER_URL=<server> pnpm -C packages/agents dev`: Agents client dev server against a T3 server.
 - On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.
+
+## Issues
+
+Shared across all worktrees (`packages/issues`, `.git/issues/ops.jsonl`; `pnpm issue --help` for all verbs):
+
+- **Orient & claim:** `pnpm issue ready [--app X]`, `show <id>` (includes local screenshot paths), and `claim <id>` before starting so parallel worktrees don't collide.
+- **File discoveries & blockers:** log side bugs or follow-ups without derailing the current task via `pnpm issue add "<title>" [--app X] [--later] [--blocked-by ID] [--from ID]`, and wire prerequisites with `block <id> <blocker-id>`.
+- **Finish into `verify`:** default to `pnpm issue done <id> --note "..." --commit <sha>` (moves to `verify` for the user to check where it runs); only `close` when the user explicitly asks.
+- **Respect upstream warnings & copy guardrails:** if `show`/`ready` flags `WARN: upstream reopened`, inspect that blocker before building further on it; never record `copy` approvals or run `apply-copy` unless asked.

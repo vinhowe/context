@@ -1,9 +1,9 @@
 // Pure Git plumbing sync for the append-only ops.jsonl onto an orphan ref (default: refs/heads/issues).
 // Never touches HEAD, the index, or any working tree across linked worktrees.
 import { execFileSync } from "node:child_process";
-import type { IssueStore } from "./store.js";
-import type { IssueOp } from "./types.js";
-import { parseIssueOp } from "./validate.js";
+import type { IssueStore } from "./store.ts";
+import type { IssueOp } from "./types.ts";
+import { parseIssueOp } from "./validate.ts";
 
 export const DEFAULT_ISSUES_REF = "refs/heads/issues";
 

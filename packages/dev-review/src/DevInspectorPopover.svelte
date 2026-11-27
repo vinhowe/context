@@ -3,6 +3,7 @@
   import type { CopyReviewAdapter } from "./copy-store.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import type { InspectedTarget } from "./inspect";
+  import { readPastedImage, type ReviewImageInput } from "./transport.ts";
 
   const INTENTS: { id: FeedbackIntent; label: string }[] = [
     { id: "remove", label: "Remove" },
@@ -23,18 +24,22 @@
 
   let intent = $state<FeedbackIntent>("change");
   let note = $state("");
+  let later = $state(false);
+  let image = $state<ReviewImageInput | null>(null);
   let saving = $state(false);
 
   $effect(() => {
     const _key = target.selector;
     intent = "change";
     note = "";
+    later = false;
+    image = null;
   });
 
   const popoverPos = $derived.by(() => {
     const margin = 8;
     const width = Math.min(360, window.innerWidth - margin * 2);
-    const approxHeight = copyEntry ? 390 : 230;
+    const approxHeight = copyEntry ? 410 : 250;
     const maxX = Math.max(margin, window.innerWidth - width - margin);
     const maxY = Math.max(margin, window.innerHeight - approxHeight - margin);
     const preferBelow = target.rect.y + target.rect.height + 10;
@@ -43,10 +48,15 @@
     return { x, y };
   });
 
+  async function onPaste(e: ClipboardEvent): Promise<void> {
+    const pasted = await readPastedImage(e);
+    if (pasted) image = pasted;
+  }
+
   async function submitFeedback(): Promise<void> {
     saving = true;
     try {
-      await devFeedback.addPin(target, intent, note);
+      await devFeedback.addPin(target, intent, note, { later, ...(image ? { image } : {}) });
       devFeedback.selectTarget(null);
     } finally {
       saving = false;
@@ -100,11 +110,26 @@
         </button>
       {/each}
     </div>
-    <textarea rows="2" placeholder="e.g. Remove this control, or move it to..." class="dr-textarea" bind:value={note}
-    ></textarea>
+    <textarea
+      rows="2"
+      placeholder="Describe change or bug (paste an image to attach)"
+      class="dr-textarea"
+      bind:value={note}
+      onpaste={(e) => void onPaste(e)}></textarea>
     <div class="dr-actions">
+      {#if image}
+        <button type="button" class="dr-chip" onclick={() => (image = null)}>Image ({image.ext}) ×</button>
+      {/if}
+      <button
+        type="button"
+        aria-pressed={later}
+        class="dr-chip {later ? 'dr-chip-active' : ''}"
+        onclick={() => (later = !later)}
+      >
+        Later
+      </button>
       <button type="button" disabled={saving} class="dr-btn dr-btn-primary" onclick={() => void submitFeedback()}>
-        Pin feedback
+        {later ? "Save later" : "Pin issue"}
       </button>
     </div>
   </div>
