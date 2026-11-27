@@ -77,6 +77,7 @@
     initialThread={targetThread}
     {initialDraft}
     initialIssues={targetIssues}
+    onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
   />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />

@@ -3,7 +3,7 @@
   import type { CopyReviewAdapter } from "./copy-store.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import type { InspectedTarget } from "./inspect";
-  import { readPastedImage, type ReviewImageInput } from "./transport.ts";
+  import { cycleContainerTab, readPastedImage, type ReviewImageInput } from "./transport.ts";
 
   const INTENTS: { id: FeedbackIntent; label: string }[] = [
     { id: "remove", label: "Remove" },
@@ -27,6 +27,8 @@
   let later = $state(false);
   let image = $state<ReviewImageInput | null>(null);
   let saving = $state(false);
+  let popoverEl: HTMLDivElement | undefined = $state();
+  let noteEl: HTMLTextAreaElement | undefined = $state();
 
   $effect(() => {
     const _key = target.selector;
@@ -34,6 +36,7 @@
     note = "";
     later = false;
     image = null;
+    queueMicrotask(() => noteEl?.focus());
   });
 
   const popoverPos = $derived.by(() => {
@@ -64,6 +67,7 @@
   }
 
   async function submitFeedback(): Promise<void> {
+    if (saving) return;
     saving = true;
     try {
       await devFeedback.addPin(target, intent, note, { later, ...(image ? { image } : {}) });
@@ -72,14 +76,29 @@
       saving = false;
     }
   }
+
+  function onKeydown(e: KeyboardEvent): void {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      devFeedback.selectTarget(null);
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      void submitFeedback();
+    } else if (e.key === "Tab") {
+      cycleContainerTab(e, popoverEl);
+    }
+  }
 </script>
 
 <div
+  bind:this={popoverEl}
   data-dev-overlay="true"
   role="dialog"
+  tabindex="-1"
   aria-label="Dev element review and feedback"
   class="dr-popover"
   style="left: {popoverPos.x}px; top: {popoverPos.y}px;"
+  onkeydown={onKeydown}
 >
   <div class="dr-head">
     <div class="dr-meta">
@@ -121,8 +140,9 @@
       {/each}
     </div>
     <textarea
+      bind:this={noteEl}
       rows="2"
-      placeholder="Describe change or bug (paste an image to attach)"
+      placeholder="Describe change or bug (⌘Enter to add, paste image)"
       class="dr-textarea"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
@@ -141,7 +161,7 @@
         Later
       </button>
       <button type="button" disabled={saving} class="dr-btn dr-btn-primary" onclick={() => void submitFeedback()}>
-        {later ? "Save later" : "Pin issue"}
+        {later ? "Park later" : "Add issue"}
       </button>
     </div>
   </div>

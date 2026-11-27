@@ -30,6 +30,7 @@
     initialThread = null,
     initialDraft = null,
     initialIssues = null,
+    onCaptureScreenshot,
     onThreadCreated,
     onExit,
   }: {
@@ -40,6 +41,7 @@
     initialThread?: AgentThreadRef | null | undefined;
     initialDraft?: AgentDraftSeed | null | undefined;
     initialIssues?: AgentIssuesTarget | null | undefined;
+    onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
     onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
@@ -175,6 +177,7 @@
           initialIssueId={route.current.issueId}
           onSpawn={handleSpawnIssue}
           onOpenThread={handleOpenIssueThread}
+          onCapture={onCaptureScreenshot}
         />
       {:else if route.current.view === "thread" && threadMachine !== null}
         {#if threadMachineKnown}

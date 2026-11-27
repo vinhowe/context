@@ -37,6 +37,31 @@ export const newOpId = (): string => `op-${Date.now().toString(36)}-${randHex(4)
 export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");
 
+export interface PromptImage {
+  readonly bytes: Uint8Array;
+  readonly ext: string;
+}
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", copy);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function readClipboardImage(event: ClipboardEvent): Promise<PromptImage | null> {
+  const items = event.clipboardData?.items;
+  if (!items) return null;
+  for (const item of items) {
+    if (!item.type.startsWith("image/")) continue;
+    const file = item.getAsFile();
+    if (!file) continue;
+    const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
+    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
+    return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+  }
+  return null;
+}
+
 export function parseStreamOps(raw: string): { ops: IssueOp[]; cursor: number } | null {
   try {
     const data = JSON.parse(raw) as { ops?: unknown[]; cursor?: number };
@@ -74,7 +99,7 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   }
   lines.push(
     "",
-    `Run \`pnpm issue start ${issue.id}\` when starting and \`pnpm issue done ${issue.id}\` when ready to verify.`,
+    `Run \`pnpm issue claim ${issue.id}\` when starting and \`pnpm issue done ${issue.id}\` when ready to verify.`,
   );
   return { text: lines.join("\n"), entryTitle: `${issue.id} ${issue.title}` };
 }

@@ -34,6 +34,7 @@ interface PinOptions {
 class DevFeedbackStore {
   inspecting = $state(false);
   drawerOpen = $state(false);
+  pendingShot = $state<ReviewImageInput | null>(null);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -57,6 +58,14 @@ class DevFeedbackStore {
 
   openTracker(issueId?: string): void {
     this.transport.openTracker?.(issueId);
+  }
+
+  async openQuickIssue(autoShot = true): Promise<void> {
+    this.stopInspect();
+    if (autoShot && this.canCapture && !this.drawerOpen) {
+      this.pendingShot = await this.captureScreenshot();
+    }
+    this.drawerOpen = true;
   }
 
   async captureScreenshot(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {

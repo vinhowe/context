@@ -26,6 +26,7 @@ export interface AgentsViewProps {
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
   initialIssues?: AgentIssuesTarget | null | undefined;
+  onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onExit?: (() => void) | undefined;
 }

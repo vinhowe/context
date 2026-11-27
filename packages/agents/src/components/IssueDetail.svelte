@@ -282,9 +282,13 @@
       {/if}
     </div>
   {:else}
-    <div class="grid h-full place-items-center text-muted-foreground">
-      Press <Kbd>n</Kbd> to create an issue, or switch tabs with <Kbd>[</Kbd>
-      <Kbd>]</Kbd>
+    <div class="grid h-full place-items-center px-6 text-muted-foreground">
+      <p class="flex flex-wrap items-center justify-center gap-1.5">
+        <span>Press</span>
+        <Kbd>n</Kbd> <span>to create an issue, or switch tabs with</span>
+        <Kbd>[</Kbd>
+        <Kbd>]</Kbd>
+      </p>
     </div>
   {/if}
 </div>

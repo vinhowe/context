@@ -28,6 +28,7 @@ import {
   normalizeHubBase,
   nowIso,
   parseStreamOps,
+  sha256Hex,
   type IssueTab,
 } from "./issues-helpers";
 
@@ -104,11 +105,42 @@ class IssuesClient {
     };
   }
 
+  async uploadAsset(bytes: Uint8Array, rawExt: string): Promise<IssueAttachment | null> {
+    if (bytes.byteLength === 0) return null;
+    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
+    const sha = await sha256Hex(bytes);
+    const name = `${sha}.${ext}`;
+    const url = `${this.baseUrl}/issues/assets/${name}`;
+    try {
+      const head = await fetch(url, { method: "HEAD" });
+      if (!head.ok) {
+        const put = await fetch(url, { method: "PUT", body: new Uint8Array(bytes) });
+        if (!put.ok) return null;
+      }
+      return { sha, ext };
+    } catch {
+      return null;
+    }
+  }
+
+  async attach(id: string, attachment: IssueAttachment): Promise<void> {
+    await this.#emit({
+      opId: newOpId(),
+      at: nowIso(),
+      actor: this.#actor,
+      device: this.#device,
+      issueId: id,
+      type: "attach",
+      attachment,
+    });
+  }
+
   async create(input: {
     title: string;
     body?: string;
     status?: "open" | "later";
     app?: string;
+    attachments?: IssueAttachment[];
   }): Promise<string | null> {
     const title = input.title.trim();
     if (!title) return null;
@@ -124,6 +156,7 @@ class IssuesClient {
       ...(input.body?.trim() ? { body: input.body.trim() } : {}),
       status: input.status ?? "open",
       ...(input.app ? { app: input.app } : {}),
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
     };
     await this.#emit(op);
     return issueId;

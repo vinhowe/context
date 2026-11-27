@@ -209,10 +209,15 @@ const seq = new KeySeq(
   },
 );
 
-/** Keys typed into an editor or an input are theirs. */
+/** Keys typed into an editor, input, or dev-review overlay are theirs. */
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return !!target.closest(".cm-editor") || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+  return (
+    !!target.closest(".cm-editor") ||
+    !!target.closest("[data-dev-overlay]") ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA"
+  );
 }
 
 /** An editor is open but lost the keyboard (taken some other way than leaving it): give it back,

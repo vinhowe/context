@@ -73,6 +73,9 @@
     } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === "i") {
       e.preventDefault();
       toggleInspect();
+    } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      void devFeedback.openQuickIssue(true);
     }
   }
 
@@ -140,6 +143,7 @@
   {offset}
   {wrapperClass}
   onToggleInspect={toggleInspect}
+  onQuickIssue={() => void devFeedback.openQuickIssue(true)}
   onToggleDrawer={() => {
     devFeedback.drawerOpen = !devFeedback.drawerOpen;
   }}

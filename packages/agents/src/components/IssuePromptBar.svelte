@@ -2,23 +2,28 @@
   import { onMount } from "svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
-  import type { IssuePromptMode } from "../lib/issues-helpers";
+  import { readClipboardImage, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
   import { nav } from "../keys/nav.svelte";
 
   const {
     mode,
+    onCapture,
     onSubmit,
     onCancel,
   }: {
     mode: IssuePromptMode;
-    onSubmit: (payload: { title: string; body: string; later: boolean }) => Promise<void> | void;
+    onCapture?: (() => Promise<PromptImage | null>) | undefined;
+    onSubmit: (payload: { title: string; body: string; later: boolean; image?: PromptImage }) => Promise<void> | void;
     onCancel: () => void;
   } = $props();
 
   let title = $state("");
   let body = $state("");
   let later = $state(false);
+  let image = $state<PromptImage | null>(null);
+  let previewUrl = $state<string | null>(null);
   let saving = $state(false);
+  let formEl: HTMLFormElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
 
   $effect(() => {
@@ -35,6 +40,18 @@
       body = "";
       later = false;
     }
+    image = null;
+  });
+
+  $effect(() => {
+    if (!image) {
+      previewUrl = null;
+      return;
+    }
+    const blob = new Blob([new Uint8Array(image.bytes)], { type: `image/${image.ext === "jpg" ? "jpeg" : image.ext}` });
+    const url = URL.createObjectURL(blob);
+    previewUrl = url;
+    return () => URL.revokeObjectURL(url);
   });
 
   onMount(() => {
@@ -55,15 +72,26 @@
     mode.kind === "reject"
       ? "Reason for reopening (shown on downstream work)"
       : mode.kind === "note"
-        ? "Add a note"
-        : "Short issue title",
+        ? "Add a note (paste image to attach)"
+        : "Short issue title (paste image to attach)",
   );
+
+  async function handlePaste(event: ClipboardEvent): Promise<void> {
+    const pasted = await readClipboardImage(event);
+    if (pasted) image = pasted;
+  }
+
+  async function handleCapture(): Promise<void> {
+    if (!onCapture) return;
+    const shot = await onCapture();
+    if (shot) image = shot;
+  }
 
   async function submit(): Promise<void> {
     if (!title.trim() || saving) return;
     saving = true;
     try {
-      await onSubmit({ title: title.trim(), body: body.trim(), later });
+      await onSubmit({ title: title.trim(), body: body.trim(), later, ...(image ? { image } : {}) });
       nav.leaveEditor();
     } finally {
       saving = false;
@@ -75,22 +103,55 @@
     nav.leaveEditor();
   }
 
+  function cycleTab(event: KeyboardEvent): void {
+    if (!formEl) return;
+    const nodes = [
+      ...formEl.querySelectorAll<HTMLElement>(
+        "input:not([disabled]), textarea:not([disabled]), button:not([disabled])",
+      ),
+    ];
+    if (nodes.length === 0) return;
+    const idx = nodes.indexOf(document.activeElement as HTMLElement);
+    const next = event.shiftKey
+      ? idx <= 0
+        ? nodes.length - 1
+        : idx - 1
+      : idx < 0 || idx >= nodes.length - 1
+        ? 0
+        : idx + 1;
+    event.preventDefault();
+    nodes[next]?.focus();
+  }
+
   function onKey(event: KeyboardEvent): void {
     if (event.key === "Escape") {
       event.preventDefault();
       cancel();
-    } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey || event.target === inputEl)) {
+    } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void submit();
+    } else if (event.key === "Tab") {
+      cycleTab(event);
     }
   }
 </script>
 
-<div class="border-b bg-card px-4 py-3 text-xs" role="form" aria-label={heading}>
+<form
+  bind:this={formEl}
+  class="border-b bg-card px-4 py-3 text-xs"
+  data-form-dialog="true"
+  aria-label={heading}
+  onsubmit={(e) => {
+    e.preventDefault();
+    void submit();
+  }}
+  onkeydown={onKey}
+  onpaste={(e) => void handlePaste(e)}
+>
   <div class="mb-2 flex items-center justify-between gap-2">
     <span class="font-medium text-foreground">{heading}</span>
     <span class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-      <Kbd>Enter</Kbd> save <Kbd>Esc</Kbd> cancel
+      <Kbd>Tab</Kbd> move <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit <Kbd>Esc</Kbd> cancel
     </span>
   </div>
   <div class="flex flex-col gap-2">
@@ -99,17 +160,21 @@
       bind:value={title}
       type="text"
       {placeholder}
-      onkeydown={onKey}
       class="h-8 w-full rounded-control border bg-background px-2.5 text-xs text-foreground outline-none focus:border-primary"
     />
     {#if mode.kind === "new" || mode.kind === "edit"}
       <textarea
         bind:value={body}
         rows="3"
-        placeholder="Optional details (Ctrl/Cmd+Enter to save)"
-        onkeydown={onKey}
+        placeholder="Optional details (paste image or ⌘Enter to submit)"
         class="w-full resize-y rounded-control border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
       ></textarea>
+    {/if}
+    {#if previewUrl}
+      <div class="relative flex items-center gap-2 rounded-control border bg-background p-1.5">
+        <img src={previewUrl} alt="Attached screenshot" class="max-h-24 rounded object-contain" />
+        <Button variant="ghost" size="sm" type="button" class="ml-auto" onclick={() => (image = null)}>Remove</Button>
+      </div>
     {/if}
     <div class="flex items-center justify-end gap-2">
       {#if mode.kind === "new"}
@@ -118,14 +183,13 @@
           <span>Park for later</span>
         </label>
       {/if}
-      <Button variant="ghost" size="sm" tabindex={-1} onclick={cancel}>Cancel</Button>
-      <Button
-        variant="default"
-        size="sm"
-        tabindex={-1}
-        disabled={saving || !title.trim()}
-        onclick={() => void submit()}
-      >
+      {#if onCapture}
+        <Button variant="outline" size="sm" type="button" onclick={() => void handleCapture()}>
+          {image ? "Retake shot" : "Shot"}
+        </Button>
+      {/if}
+      <Button variant="ghost" size="sm" type="button" onclick={cancel}>Cancel</Button>
+      <Button variant="default" size="sm" type="submit" disabled={saving || !title.trim()}>
         {mode.kind === "reject"
           ? "Reopen"
           : mode.kind === "note"
@@ -138,4 +202,4 @@
       </Button>
     </div>
   </div>
-</div>
+</form>

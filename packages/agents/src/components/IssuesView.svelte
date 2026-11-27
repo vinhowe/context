@@ -1,7 +1,7 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
-  import { TAB_LABELS, tabForStatus, type IssuePromptMode } from "../lib/issues-helpers";
+  import { TAB_LABELS, tabForStatus, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
   import {
     ISSUE_TABS,
     issuesStore,
@@ -21,11 +21,13 @@
     initialIssueId,
     onSpawn,
     onOpenThread,
+    onCapture,
   }: {
     tab: IssueTab;
     initialIssueId?: string | undefined;
     onSpawn: (issue: Issue) => void;
     onOpenThread: (ref: IssueThreadRef) => void;
+    onCapture?: (() => Promise<PromptImage | null>) | undefined;
   } = $props();
 
   let promptMode = $state<IssuePromptMode | null>(null);
@@ -142,21 +144,11 @@
     });
   }
 
-  async function handlePromptSubmit(payload: { title: string; body: string; later: boolean }): Promise<void> {
-    const mode = promptMode;
-    promptMode = null;
-    if (!mode) return;
-    if (mode.kind === "new") {
-      const id = await issuesStore.create({
-        title: payload.title,
-        ...(payload.body ? { body: payload.body } : {}),
-        status: payload.later ? "later" : "open",
-      });
-      if (id) {
-        nav.message = `Created ${id}`;
-        selectIssueById(id);
-      }
-    } else if (mode.kind === "edit") {
+  async function applyExistingPrompt(
+    mode: Exclude<IssuePromptMode, { readonly kind: "new" }>,
+    payload: { title: string; body: string },
+  ): Promise<void> {
+    if (mode.kind === "edit") {
       await issuesStore.edit(mode.issueId, { title: payload.title, body: payload.body });
       nav.message = `Updated ${mode.issueId}`;
     } else if (mode.kind === "reject") {
@@ -170,6 +162,33 @@
       await issuesStore.addNote(mode.issueId, payload.title);
       nav.message = `Added note to ${mode.issueId}`;
     }
+  }
+
+  async function handlePromptSubmit(payload: {
+    title: string;
+    body: string;
+    later: boolean;
+    image?: PromptImage;
+  }): Promise<void> {
+    const mode = promptMode;
+    promptMode = null;
+    if (!mode) return;
+    const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
+    if (mode.kind === "new") {
+      const id = await issuesStore.create({
+        title: payload.title,
+        ...(payload.body ? { body: payload.body } : {}),
+        status: payload.later ? "later" : "open",
+        ...(attachment ? { attachments: [attachment] } : {}),
+      });
+      if (id) {
+        nav.message = `Created ${id}`;
+        selectIssueById(id);
+      }
+      return;
+    }
+    await applyExistingPrompt(mode, payload);
+    if (attachment) await issuesStore.attach(mode.issueId, attachment);
   }
 
   let placedInitial: string | null = null;
@@ -227,7 +246,7 @@
 />
 
 {#if promptMode}
-  <IssuePromptBar mode={promptMode} onSubmit={handlePromptSubmit} onCancel={() => (promptMode = null)} />
+  <IssuePromptBar mode={promptMode} {onCapture} onSubmit={handlePromptSubmit} onCancel={() => (promptMode = null)} />
 {/if}
 
 <div

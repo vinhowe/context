@@ -10,8 +10,8 @@ import { keyName } from "./notation";
 import { claims, EMPTY, step } from "./sequence";
 
 const EDITOR_SELECTOR = ".cm-editor";
-/** Where keys and focus belong to something else: an editor, form inputs, or dev-review's inspector. */
-const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay], input, textarea, select, [contenteditable="true"]`;
+/** Where keys and focus belong to something else: an editor, modal form, inputs, or dev-review's inspector. */
+const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay], [data-form-dialog], input, textarea, select, [contenteditable="true"]`;
 
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 

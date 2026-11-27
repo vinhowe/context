@@ -72,6 +72,21 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** Keep Tab / Shift+Tab cycling inside a popover or dialog container. */
+export function cycleContainerTab(e: KeyboardEvent, container: HTMLElement | null | undefined): void {
+  if (e.key !== "Tab" || !container) return;
+  const nodes = [
+    ...container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ];
+  if (nodes.length === 0) return;
+  const idx = nodes.indexOf(document.activeElement as HTMLElement);
+  const next = e.shiftKey ? (idx <= 0 ? nodes.length - 1 : idx - 1) : idx < 0 || idx >= nodes.length - 1 ? 0 : idx + 1;
+  e.preventDefault();
+  nodes[next]?.focus();
+}
+
 /** Extract the first pasted image file from a ClipboardEvent, if any. */
 export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
   const items = event.clipboardData?.items;
