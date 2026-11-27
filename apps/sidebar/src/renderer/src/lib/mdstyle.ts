@@ -6,9 +6,9 @@ import { EditorView, WidgetType } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
-const MUTED = "var(--muted-foreground)";
+const MUTED = "var(--color-muted-foreground)";
 /** An indent guide's colour: faint, as Obsidian's are (app.css draws the same in rows). */
-const GUIDE = "color-mix(in oklab, var(--muted-foreground) 30%, transparent)";
+const GUIDE = "color-mix(in oklab, var(--color-muted-foreground) 30%, transparent)";
 const UNDERLINE = {
   textDecoration: "underline",
   textUnderlineOffset: "2px",
@@ -31,32 +31,32 @@ export const highlight = HighlightStyle.define([
 /** Classes the live preview puts on lines and spans (mdlive.ts). */
 export const theme = EditorView.theme({
   ".cm-md-code": {
-    backgroundColor: "var(--muted)",
-    borderRadius: "calc(var(--radius) * 0.4)",
+    backgroundColor: "var(--color-muted)",
+    borderRadius: "var(--radius-sm)",
     padding: "0 3px",
   },
   ".cm-line.cm-md-pre": {
     fontFamily: MONO,
     fontSize: "0.92em",
     lineHeight: "1.45",
-    backgroundColor: "var(--muted)",
+    backgroundColor: "var(--color-muted)",
     padding: "0 7px",
   },
   ".cm-line.cm-md-pre-first": {
-    borderTopLeftRadius: "calc(var(--radius) * 0.6)",
-    borderTopRightRadius: "calc(var(--radius) * 0.6)",
+    borderTopLeftRadius: "var(--radius-control)",
+    borderTopRightRadius: "var(--radius-control)",
   },
   ".cm-line.cm-md-pre-last": {
-    borderBottomLeftRadius: "calc(var(--radius) * 0.6)",
-    borderBottomRightRadius: "calc(var(--radius) * 0.6)",
+    borderBottomLeftRadius: "var(--radius-control)",
+    borderBottomRightRadius: "var(--radius-control)",
   },
   // A code block's fence, hidden: a strip of the block's background, as a rendered block's padding.
   ".cm-line.cm-md-fence": { fontSize: "0", lineHeight: "5px" },
-  ".cm-line.cm-md-quote": { borderLeft: "2px solid var(--border)", paddingLeft: "8px", color: MUTED },
+  ".cm-line.cm-md-quote": { borderLeft: "2px solid var(--color-border)", paddingLeft: "8px", color: MUTED },
   // A bullet's line hangs: wrapped lines start under the text, not under the bullet.
   ".cm-line.cm-md-li": { paddingLeft: "1.15em", textIndent: "-1.15em" },
   ".cm-line.cm-md-hr": {
-    background: "linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat",
+    background: "linear-gradient(var(--color-border), var(--color-border)) center / 100% 1px no-repeat",
   },
   // A nested item's line, set in by its depth (mdlive.ts), and still hanging under a bullet; a
   // faint guide down from each bullet above it, as Obsidian draws them (the line's background, so
@@ -87,8 +87,8 @@ export const theme = EditorView.theme({
     maxWidth: "100%",
     maxHeight: "15rem",
     margin: "2px 0",
-    border: "1px solid var(--border)",
-    borderRadius: "calc(var(--radius) * 0.5)",
+    border: "1px solid var(--color-border)",
+    borderRadius: "var(--radius-control)",
     objectFit: "contain",
     verticalAlign: "top",
   },

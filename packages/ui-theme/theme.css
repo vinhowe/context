@@ -1,6 +1,12 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource/comic-relief/400.css";
 @import "@fontsource/comic-relief/700.css";
+@import "@fontsource/source-serif-pro/400.css";
+@import "@fontsource/source-serif-pro/400-italic.css";
+@import "@fontsource/source-serif-pro/600.css";
+@import "@fontsource/source-serif-pro/600-italic.css";
+@import "@fontsource/source-serif-pro/700.css";
+@import "@fontsource/source-serif-pro/700-italic.css";
 
 /* Metric-matched Comic Relief alias for AI-authored draft UI copy */
 @font-face {
@@ -21,6 +27,7 @@
 
 @theme {
   --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-prose: "Source Serif Pro", Georgia, serif;
   --font-draft: "Comic Relief Matched", "Comic Relief", "DM Sans Variable", sans-serif;
 
   /* Pure achromatic OKLCH grayscale ladder (C = 0) */
@@ -58,10 +65,20 @@
   --color-destructive-foreground: light-dark(oklch(0.985 0 0), oklch(0.985 0 0));
   --color-draft: light-dark(oklch(0.62 0.17 45), oklch(0.76 0.14 55));
 
-  /* Concentric radii exposed as Tailwind utilities */
+  /* Concentric radii exposed as Tailwind utilities (including shadcn rounded-sm/md/lg/xl) */
   --radius-control: 6px;
   --radius-panel: calc(6px + var(--inset-bar)); /* 10px */
   --radius-popover: 12px;
+  --radius-sm: 4px;
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-panel);
+  --radius-xl: var(--radius-popover);
+}
+
+/* Serif prose x-height matched to DM Sans (0.517) so inline prose & sans chrome read as one size. */
+@utility font-prose {
+  font-family: var(--font-prose);
+  font-size-adjust: 0.517;
 }
 
 .copy-draft {

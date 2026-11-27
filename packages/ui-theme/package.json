@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shared Context design tokens (achromatic OKLCH grayscale, concentric geometry, DM Sans + Comic Relief draft typography) for Tailwind v4 apps.",
+  "description": "Shared Context design tokens (achromatic OKLCH grayscale, concentric geometry, DM Sans + Source Serif Pro prose + Comic Relief draft typography) for Tailwind v4 apps.",
   "exports": {
     ".": {
       "style": "./theme.css",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.5",
-    "@fontsource/comic-relief": "^5.2.5"
+    "@fontsource/comic-relief": "^5.2.5",
+    "@fontsource/source-serif-pro": "5.3.0"
   }
 }

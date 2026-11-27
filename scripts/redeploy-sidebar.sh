@@ -14,7 +14,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml copy/catalog.toml scripts/cdp.ts \
   server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
-  pnpm install --frozen-lockfile --prefer-offline >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \
+  pnpm install --frozen-lockfile --prefer-offline --filter @context/sidebar... >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \
   cd apps/sidebar && N=native/build/Release/wm.node && \
   if [ ! -f \$N ] || [ -n \"\$(find native -maxdepth 1 -newer \$N -type f)\" ]; then \
     pnpm exec node-gyp rebuild --directory=native --python=/opt/homebrew/bin/python3.12 >/tmp/gyp-sidebar.log 2>&1 && echo NATIVE_BUILD_OK || { tail -25 /tmp/gyp-sidebar.log; exit 1; }; \

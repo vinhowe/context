@@ -18,11 +18,10 @@
     "translate-log": "node --import ./src/report/resolve.ts src/translate/cli.ts"
   },
   "dependencies": {
+    "@context/ui-theme": "workspace:*",
     "@effect/opentelemetry": "4.1.6",
     "@effect/platform-browser": "4.1.6",
     "@effect/platform-node": "4.1.6",
-    "@fontsource/comic-relief": "5.3.0",
-    "@fontsource/source-serif-pro": "5.3.0",
     "@livestore/adapter-node": "0.5.0",
     "@livestore/adapter-web": "0.5.0",
     "@livestore/common": "0.5.0",
@@ -37,7 +36,6 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.1",
-    "@fontsource-variable/inter": "^5.3.0",
     "@lezer/common": "^1.5.3",
     "@lezer/highlight": "^1.2.5",
     "@lucide/svelte": "^1.51.0",

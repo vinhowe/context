@@ -83,15 +83,22 @@ function defineEx(): void {
 }
 
 const theme = EditorView.theme({
-  "&": { color: "var(--foreground)", backgroundColor: "transparent", fontSize: "12px" },
+  "&": { color: "var(--color-foreground)", backgroundColor: "transparent", fontSize: "12px" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { lineHeight: "1.625", overflow: "auto" },
-  ".cm-content": { padding: "0", caretColor: "var(--foreground)" },
+  ".cm-content": { padding: "0", caretColor: "var(--color-foreground)" },
   ".cm-line": { padding: "0" },
   // (A placeholder is the interface's copy, in its font, whatever's typed: app.css.)
-  ".cm-placeholder": { color: "var(--muted-foreground)", fontFamily: "var(--font-sans)", fontSizeAdjust: "none" },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--foreground)", borderLeftWidth: "1.5px" },
-  ".cm-fat-cursor": { background: "var(--primary) !important", color: "var(--primary-foreground) !important" },
+  ".cm-placeholder": {
+    color: "var(--color-muted-foreground)",
+    fontFamily: "var(--font-draft)",
+    fontSizeAdjust: "none",
+  },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-foreground)", borderLeftWidth: "1.5px" },
+  ".cm-fat-cursor": {
+    background: "var(--color-primary) !important",
+    color: "var(--color-primary-foreground) !important",
+  },
   "&:not(.cm-focused) .cm-fat-cursor": {
     background: "none !important",
     outline: "none !important",
@@ -99,12 +106,12 @@ const theme = EditorView.theme({
   },
   "&:not(.cm-focused) .cm-cursorLayer": { display: "none" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
-    background: "color-mix(in oklab, var(--ring) 35%, transparent) !important",
+    background: "color-mix(in oklab, var(--color-ring) 35%, transparent) !important",
   },
   // vim's own ex/command panel, styled to sit in the column
-  ".cm-panels": { backgroundColor: "transparent", color: "var(--muted-foreground)", fontSize: "12px" },
-  ".cm-panels-bottom": { borderTop: "1px solid var(--border)" },
-  ".cm-vim-panel input": { color: "var(--foreground)", fontFamily: "inherit" },
+  ".cm-panels": { backgroundColor: "transparent", color: "var(--color-muted-foreground)", fontSize: "12px" },
+  ".cm-panels-bottom": { borderTop: "1px solid var(--color-border)" },
+  ".cm-vim-panel input": { color: "var(--color-foreground)", fontFamily: "inherit" },
 });
 
 /** The vim state behind an editor (none until vim has set it up). */
@@ -202,11 +209,11 @@ export interface EditorOptions {
   oneLine?: boolean;
 }
 
-/** What's typed: what you write in the body font (app.css font-body); a command or a filter, plain. */
+/** What's typed: what you write in the prose font (DM Sans-matched Source Serif); a command or a filter, DM Sans. */
 const bodyFont = EditorView.theme({
-  ".cm-scroller": { fontFamily: '"Source Serif Pro", serif', fontSizeAdjust: "0.546" },
+  ".cm-scroller": { fontFamily: "var(--font-prose)", fontSizeAdjust: "0.517" },
 });
-const plainFont = EditorView.theme({ ".cm-scroller": { fontFamily: "var(--font-plain)" } });
+const plainFont = EditorView.theme({ ".cm-scroller": { fontFamily: "var(--font-sans)" } });
 
 export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
   defineEx();
