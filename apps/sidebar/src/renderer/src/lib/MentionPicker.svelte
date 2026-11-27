@@ -41,34 +41,35 @@
       >
         {#if item.kind === "stance"}
           <Gauge class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate"
-            >{#if item.current}<Copy id="sidebar.mention.clear_stance" />{:else}<Copy
+          <span class="min-w-0 flex-1 truncate">
+            {#if item.current}<Copy id="sidebar.mention.clear_stance" />{:else}<Copy
                 id="sidebar.mention.stance"
                 params={{ value: item.value }}
-              />{/if}</span
-          >
+              />{/if}
+          </span>
         {:else if item.kind === "pin"}
           <Pin class="size-3 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{item.label}</span>
         {:else if item.kind === "today"}
           <CalendarCheck class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate"
-            ><Copy id="sidebar.mention.today" variant={item.on ? "remove" : "add"} /></span
-          >
+          <span class="min-w-0 flex-1 truncate">
+            <Copy id="sidebar.mention.today" variant={item.on ? "remove" : "add"} />
+          </span>
         {:else if item.kind === "create"}
           <Plus class="size-3 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate"
-            ><Copy id="sidebar.mention.new_thread" params={{ name: item.name }} /></span
-          >
-        {:else if item.kind === "thread"}
+          <span class="min-w-0 flex-1 truncate">
+            <Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />
+          </span>
+        {:else}
           <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
           {#if twins.has(nameKey(titleOf(item.entry)))}<span
               class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
-              >{nameContext(store.model, item.entry, Date.now())}</span
-            >{/if}
-          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
-              ><X class="size-3" /><Copy id="sidebar.mention.remove" /></span
-            >{/if}
+            >
+              {nameContext(store.model, item.entry, Date.now())}
+            </span>{/if}
+          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+              <X class="size-3" /><Copy id="sidebar.mention.remove" />
+            </span>{/if}
         {/if}
       </div>
     {/each}

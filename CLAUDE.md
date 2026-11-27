@@ -1,7 +1,7 @@
 # Context
 
 Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
-agent (`server/`, `apps/overlay/`, see `DESIGN.md`), the threads & agents system (`apps/sidebar/`,
+agent (`server/`, `apps/overlay/`), the threads & agents system (`apps/sidebar/`,
 `hub/`, `packages/agents/`, upstream T3 read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md`
 and `packages/agents/README.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
 `packages/dev-review`, `packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`).

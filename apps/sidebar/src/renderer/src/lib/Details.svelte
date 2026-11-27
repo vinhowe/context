@@ -13,6 +13,8 @@
       : strong
         ? 'font-medium text-foreground/85'
         : ''}"
-    title={d.title}>{d.text}</span
+    title={d.title}
   >
+    {d.text}
+  </span>
 {/each}

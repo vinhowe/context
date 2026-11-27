@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { NoteTarget, ServerMessage, ThreadsState } from "@context/shared";
+import type { NoteTarget, ServerMessage } from "@context/shared";
 
 /** Latest trackpad scroll phase seen by the native NSEvent monitor (see native/cursor.c). */
 export interface ScrollState {
@@ -63,41 +63,6 @@ const api = {
   /** Connection up/down to the server (for the offline indicator + queue flush). */
   onConnection(cb: (connected: boolean) => void): void {
     ipcRenderer.on("connection", (_e, connected: boolean) => cb(connected));
-  },
-  /** Fired by ⌥. — open the bar in thread mode with `>` typed. */
-  onShowThreads(cb: () => void): void {
-    ipcRenderer.on("show-threads", () => cb());
-  },
-  /** A thread op (docs/threads.md): cue / wait / new / go / done / park / get. Deterministic,
-   *  answered with the derived stack or an error. */
-  threadOp(op: string, text?: string): Promise<{ state?: ThreadsState; error?: string }> {
-    return ipcRenderer.invoke("thread:op", op, text);
-  },
-  /** HUD window: report content height; `empty` asks main to hide the pane entirely. */
-  hudResize(height: number, empty: boolean): void {
-    ipcRenderer.send("hud:resize", height, empty);
-  },
-  /** HUD window: move mode on/off (⌥⇧H) — the pane turns solid and draggable. */
-  onHudMode(cb: (move: boolean) => void): void {
-    ipcRenderer.on("hud-mode", (_e, move: boolean) => cb(move));
-  },
-  /** Show a vault widget (sandboxed iframe) in the overlay. */
-  onShowWidget(cb: (app: string) => void): void {
-    ipcRenderer.on("show-widget", (_e, app: string) => cb(app));
-  },
-  /** Read a widget's rows from its note (via the server's lens). */
-  widgetGet(app: string): Promise<{ rows: unknown[]; error?: string }> {
-    return ipcRenderer.invoke("widget:get", app);
-  },
-  /** Write one row through the lens `put`. `base` = the note version + row state this
-   *  surface last saw; the server refuses the write if that same row moved (hand edits
-   *  win) and returns current truth either way. */
-  widgetPut(
-    app: string,
-    row: unknown,
-    base?: { sha: string; row?: unknown },
-  ): Promise<{ rows: unknown[]; sha?: string; path?: string; conflict?: boolean; error?: string }> {
-    return ipcRenderer.invoke("widget:put", app, row, base);
   },
   /** Two-finger scroll drag (picture-in-picture style). start hides the cursor, move shifts
    *  the window by wheel deltas and warps the cursor along with it, end shows it again. */

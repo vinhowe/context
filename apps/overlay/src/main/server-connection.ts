@@ -3,19 +3,16 @@ import type { ClientMessage, ServerMessage } from "@context/shared";
 import { SERVER_URL } from "./config.js";
 
 type Listener = (msg: ServerMessage) => void;
-/** A frame off the wire: a ServerMessage, or a correlated reply to `request` (passed through
- *  to the renderer as is; the preload types it). */
-type Frame = Record<string, unknown>;
 
 /** A frame as text. ws delivers one Buffer per message by default (binaryType "nodebuffer"). */
 const frameText = (raw: RawData): string =>
   (Array.isArray(raw) ? Buffer.concat(raw) : raw instanceof ArrayBuffer ? Buffer.from(raw) : raw).toString();
 
 /** Parse a frame; anything that isn't a JSON object is dropped. */
-function parseFrame(raw: RawData): Frame | null {
+function parseFrame(raw: RawData): ServerMessage | null {
   try {
     const msg: unknown = JSON.parse(frameText(raw));
-    return typeof msg === "object" && msg !== null ? (msg as Frame) : null;
+    return typeof msg === "object" && msg !== null ? (msg as ServerMessage) : null;
   } catch {
     return null;
   }
@@ -32,9 +29,6 @@ export class ServerConnection {
   private outbox: ClientMessage[] = [];
   private static readonly MAX_OUTBOX = 200;
   private statusCbs = new Set<(connected: boolean) => void>();
-  /** In-flight request/response calls (widget get/put), keyed by correlation id. */
-  private pending = new Map<number, (reply: Frame) => void>();
-  private nextReqId = 1;
   connected = false;
 
   /** Subscribe to connection up/down transitions (for the renderer's offline indicator). */
@@ -64,15 +58,7 @@ export class ServerConnection {
     ws.on("message", (raw) => {
       const msg = parseFrame(raw);
       if (!msg) return;
-      // Correlated responses (widget get/put) resolve their caller and don't fan out.
-      if (
-        (msg.type === "widget.rows" || msg.type === "thread.result") &&
-        typeof msg.id === "number" &&
-        this.settle(msg.id, msg)
-      ) {
-        return;
-      }
-      for (const l of this.listeners) l(msg as ServerMessage);
+      for (const l of this.listeners) l(msg);
     });
     ws.on("close", () => {
       this.setConnected(false);
@@ -131,34 +117,6 @@ export class ServerConnection {
     if (msg.type === "hello" || msg.type === "listRuns") return;
     this.outbox.push(msg);
     if (this.outbox.length > ServerConnection.MAX_OUTBOX) this.outbox.shift();
-  }
-
-  /** Request/response over the socket (widget get/put). Resolves on the matching id. */
-  request(msg: Record<string, unknown>, timeoutMs = 8000): Promise<Frame> {
-    return new Promise((resolve) => {
-      if (this.ws?.readyState !== WebSocket.OPEN) {
-        resolve({ error: "disconnected", rows: [] });
-        return;
-      }
-      const id = this.nextReqId++;
-      this.pending.set(id, resolve);
-      this.ws.send(JSON.stringify({ ...msg, id }));
-      setTimeout(() => {
-        if (this.pending.has(id)) {
-          this.pending.delete(id);
-          resolve({ error: "timeout", rows: [] });
-        }
-      }, timeoutMs);
-    });
-  }
-
-  /** Hand a correlated reply to the request waiting on its id; false if none is. */
-  private settle(id: number, reply: Frame): boolean {
-    const resolve = this.pending.get(id);
-    if (!resolve) return false;
-    resolve(reply);
-    this.pending.delete(id);
-    return true;
   }
 
   /** Deliver anything queued while disconnected, oldest first. */

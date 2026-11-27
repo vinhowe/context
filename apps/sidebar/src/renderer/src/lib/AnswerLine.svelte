@@ -95,8 +95,11 @@
           onmousedown={(e) => {
             e.preventDefault();
             void answer(m);
-          }}><span class="font-plain">{k}</span> <Copy id="sidebar.answer.match" variant={m} /></button
+          }}
         >
+          <span class="font-plain">{k}</span>
+          <Copy id="sidebar.answer.match" variant={m} />
+        </button>
       {/each}
       <span><Copy id="sidebar.answer.just_words" params={{ key: "↵" }} /></span>
     </div>

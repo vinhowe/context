@@ -128,25 +128,27 @@
   >
     <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
     {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
-        class="shrink-0"><Copy id="sidebar.writing.no_thread" /></span
-      >{/each}
+        class="shrink-0"
+      >
+        <Copy id="sidebar.writing.no_thread" />
+      </span>{/each}
     {#if stance}<span class="shrink-0 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
     <span class="flex-1"></span>
-    <span class="shrink-0 tabular-nums"
-      ><Copy id="sidebar.writing.save_status" variant={saving.dirty ? "dirty" : "saved"} /></span
-    >
+    <span class="shrink-0 tabular-nums">
+      <Copy id="sidebar.writing.save_status" variant={saving.dirty ? "dirty" : "saved"} />
+    </span>
   </header>
   {#if saving.elsewhere !== null}
     <div
       class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
     >
       <span class="min-w-0 flex-1 truncate"><Copy id="sidebar.writing.conflict" /></span>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}
-        ><Copy id="sidebar.writing.take_theirs" /></button
-      >
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}
-        ><Copy id="sidebar.writing.keep_mine" /></button
-      >
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>
+        <Copy id="sidebar.writing.take_theirs" />
+      </button>
+      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>
+        <Copy id="sidebar.writing.keep_mine" />
+      </button>
     </div>
   {/if}
   <main class="writing min-h-0 flex-1 overflow-y-auto px-8 py-6">

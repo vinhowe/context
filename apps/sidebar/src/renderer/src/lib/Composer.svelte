@@ -168,22 +168,25 @@
           title={copyPlain("sidebar.composer.remove_dest_title")}
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
-          ><span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
+          <span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" />
+        </button>
       {:else}
         <span
           class="max-w-36 truncate rounded-sm px-1 {nameFontOf(d.id)} {i === 0
             ? 'bg-secondary text-primary'
-            : 'bg-muted text-foreground/80'}">{d.title}</span
+            : 'bg-muted text-foreground/80'}"
         >
+          {d.title}
+        </span>
       {/if}
     {:else}
       {#if !compose.into}<span class="italic"><Copy id="sidebar.composer.no_thread" /></span>{/if}
     {/each}
     {#if ui.composerFocused}
-      <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
-        ><Keys keys="#" class="h-3.5" /><Copy id="sidebar.composer.mention_hint" /></span
-      >
+      <span class="flex items-center gap-1 px-1 text-muted-foreground/70">
+        <Keys keys="#" class="h-3.5" /><Copy id="sidebar.composer.mention_hint" />
+      </span>
     {/if}
     <span class="flex-1"></span>
     {#if compose.stance}
@@ -195,10 +198,9 @@
         title={copyPlain("sidebar.composer.clear_stance_title")}
         use:tally={"write.stance-clear"}
         onclick={() => (compose.stance = null)}
-        ><Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><X
-          class="size-3 opacity-60"
-        /></button
       >
+        <Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if compose.pin !== null}
       <!-- With no thread to write into, it's pinned overall, and says so. -->
@@ -208,12 +210,13 @@
         title={copyPlain("sidebar.composer.unpin_title")}
         use:tally={"write.unpin"}
         onclick={() => (compose.pin = null)}
-        ><Copy
+      >
+        <Copy
           id="sidebar.composer.pin_chip"
           variant={compose.dests.length ? "here" : "overall"}
           params={{ term: compose.pin }}
-        /><X class="size-3 opacity-60" /></button
-      >
+        /><X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if compose.today}
       <button
@@ -222,8 +225,9 @@
         title={copyPlain("sidebar.composer.off_today_title")}
         use:tally={"write.off-today"}
         onclick={() => (compose.today = false)}
-        ><Copy id="sidebar.composer.on_today" /><X class="size-3 opacity-60" /></button
       >
+        <Copy id="sidebar.composer.on_today" /><X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}
   </div>

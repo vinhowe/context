@@ -35,7 +35,7 @@ function tapIn(input: Input): Tap | undefined {
 /** Every window of ours, open now or made later: its keys, as taps. */
 function watchOwnWindows(summon: () => void): void {
   const cmd = doubleTaps(summon);
-  const watch = (win: BrowserWindow): void => {
+  const watch = (win: { webContents: Electron.WebContents }): void => {
     win.webContents.on("before-input-event", (_ev, input) => {
       const tap = tapIn(input);
       if (tap) cmd(tap, performance.now());

@@ -70,8 +70,10 @@
         <button
           class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
           use:tally={"click.parent"}
-          onclick={() => switchTo(p.id)}>{p.title}</button
+          onclick={() => switchTo(p.id)}
         >
+          {p.title}
+        </button>
       {/each}
       <Keys keys="_" class="h-3.5 shrink-0" />
     </div>
@@ -86,31 +88,35 @@
         {name?.text ?? ""}
       </h1>
       {#if view.head.state === "resolved"}
-        <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
-          ><Copy id="sidebar.header.resolved" variant={view.head.outcome === "done" ? "done" : "let_go"} /></span
-        >
+        <span class="mt-0.5 text-[0.625rem] text-muted-foreground">
+          <Copy id="sidebar.header.resolved" variant={view.head.outcome === "done" ? "done" : "let_go"} />
+        </span>
       {/if}
       {#if view.secret}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
           title={copyPlain("sidebar.header.private_title")}
-          ><EyeOff class="size-3" /><Copy id="sidebar.header.private" /></span
         >
+          <EyeOff class="size-3" /><Copy id="sidebar.header.private" />
+        </span>
       {/if}
       {#if ordered}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap text-muted-foreground"
           title={copyPlain("sidebar.header.your_order_title")}
-          ><ArrowUpDown class="size-3" /><Copy id="sidebar.header.your_order" /></span
         >
+          <ArrowUpDown class="size-3" /><Copy id="sidebar.header.your_order" />
+        </span>
       {/if}
       {#if view.chip}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap tabular-nums {view
             .chip.warn
             ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground'}">{view.chip.text}</span
+            : 'text-muted-foreground'}"
         >
+          {view.chip.text}
+        </span>
       {/if}
     {:else if view.pins}
       <ViewName name="sidebar.view.pins" detailSnippet={pinsTotal ? pinsDetail : undefined} />

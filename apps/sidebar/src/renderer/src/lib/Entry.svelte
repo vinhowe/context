@@ -279,9 +279,9 @@
           {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
           {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
           {#if pinThread && "none" in pinThread}
-            <span class="rounded-sm bg-muted px-1" title={pinThread.title}
-              ><Copy id="sidebar.entry.pin_none" variant={pinThread.none} /></span
-            >
+            <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
+              <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
+            </span>
           {:else if pinThread}
             {@const t = pinThread}
             <button
@@ -291,8 +291,10 @@
               onclick={(e) => {
                 e.stopPropagation();
                 onjump(t.id);
-              }}>{t.title}</button
+              }}
             >
+              {t.title}
+            </button>
           {/if}
           {#if stance}
             <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
@@ -308,8 +310,10 @@
                 e.stopPropagation();
                 used("click.also-in", "click");
                 onjump(t.id);
-              }}><span class="truncate {nameFontOf(t.id)}">{t.title}</span></Badge
+              }}
             >
+              <span class="truncate {nameFontOf(t.id)}">{t.title}</span>
+            </Badge>
           {/each}
           {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
           {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
@@ -318,8 +322,8 @@
     </div>
   </div>
   {#if side.length}
-    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70"
-      ><Details list={side} strong={false} /></span
-    >
+    <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">
+      <Details list={side} strong={false} />
+    </span>
   {/if}
 </div>

@@ -240,9 +240,9 @@
           <span class="flex w-[5.5rem] shrink-0 flex-wrap gap-0.5">
             {#each keys as k (k)}<Keys keys={k} />{/each}
           </span>
-          <span class="text-muted-foreground"
-            >{#if copyId}<Copy id={copyId} />{/if}</span
-          >
+          <span class="text-muted-foreground">
+            {#if copyId}<Copy id={copyId} />{/if}
+          </span>
         </div>
       {/each}
     </div>

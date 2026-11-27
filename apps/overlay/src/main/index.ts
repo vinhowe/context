@@ -6,17 +6,9 @@ import { homedir } from "node:os";
 import { readFile, writeFile, mkdir, access, rename } from "node:fs/promises";
 import type { NoteTarget, RunRecord, ServerMessage } from "@context/shared";
 import { ServerConnection } from "./server-connection.js";
-import { startWidgetServer } from "./widget-server.js";
 import { VAULT_NAME, todayFile } from "./config.js";
-import { loadHudPrefs, writeHudPrefs } from "./hud-prefs.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
-
-const WIDGET_PORT = Number(process.env.NOTE_AGENT_WIDGET_PORT ?? 4477);
-/** Where the compiled widget bundles live (built on neutron, rsynced to photon by redeploy). */
-function widgetDistDir(): string {
-  return process.env.NOTE_AGENT_WIDGET_DIST ?? join(app.getAppPath(), "..", "..", "packages", "widget-host", "dist");
-}
 
 // Remote debugging (CDP) for headless GUI inspection over an SSH tunnel.
 // Enable with NOTE_AGENT_DEBUG=1; port overridable via NOTE_AGENT_DEBUG_PORT.
@@ -185,102 +177,11 @@ function showSession(runId: string): void {
   showOverlay().webContents.send("focus-session", runId);
 }
 
-/** Summon straight into thread mode (⌥.) — the bar opens with `>` typed (docs/threads.md). */
-function showThreads(): void {
-  showOverlay().webContents.send("show-threads");
-}
-
-/** Summon hosting a vault widget (Alt+W) in a sandboxed iframe. */
-function showWidget(appName: string): void {
-  showOverlay().webContents.send("show-widget", appName);
-}
-
 function hideOverlay(): void {
   endDrag();
   // No app.hide() needed: the overlay is a non-activating panel, so the previously active
   // app never lost activation and gets key focus back as soon as the panel orders out.
   overlay?.hide();
-}
-
-// ---- threads HUD (docs/threads.md) -----------------------------------------------------
-// A second, click-through window: glass over everything, on every Space, never focused.
-// ⌥H toggles it; ⌥⇧H toggles move mode (solid + draggable); position and enabled state persist.
-
-const HUD_WIDTH = 340;
-let hud: BrowserWindow | null = null;
-let hudEnabled = true;
-let hudEmpty = true; // renderer reports "no live threads" → keep the pane hidden
-let hudMove = false;
-
-function saveHudPrefs(): void {
-  if (!hud || hud.isDestroyed()) return;
-  const [x, y] = hud.getPosition();
-  writeHudPrefs({ x, y, enabled: hudEnabled });
-}
-const hudWanted = () => hudEnabled && !hudEmpty;
-
-function createHud(): BrowserWindow {
-  const prefs = loadHudPrefs();
-  hudEnabled = prefs.enabled ?? true;
-  const win = new BrowserWindow({
-    width: HUD_WIDTH,
-    height: 40,
-    show: false,
-    frame: false,
-    transparent: true,
-    hasShadow: false,
-    focusable: false,
-    resizable: false,
-    movable: true,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    fullscreenable: false,
-    roundedCorners: false,
-    ...(process.platform === "darwin" ? { type: "panel" as const } : {}),
-    webPreferences: { preload: join(__dirname, "../preload/index.mjs"), sandbox: false },
-  });
-  win.setBackgroundColor("#00000000");
-  win.setAlwaysOnTop(true, "screen-saver");
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  win.setIgnoreMouseEvents(true, { forward: true });
-  // Default home: top-right of the primary display, or wherever it was last dragged.
-  if (typeof prefs.x === "number" && typeof prefs.y === "number") {
-    win.setPosition(prefs.x, prefs.y);
-  } else {
-    const { x, y, width } = screen.getPrimaryDisplay().workArea;
-    win.setPosition(x + width - HUD_WIDTH - 16, y + 12);
-  }
-  win.on("moved", saveHudPrefs);
-  if (process.env.ELECTRON_RENDERER_URL) {
-    void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#hud`);
-  } else {
-    void win.loadFile(join(__dirname, "../renderer/index.html"), { hash: "hud" });
-  }
-  return win;
-}
-
-function syncHudVisibility(): void {
-  if (!hud || hud.isDestroyed()) return;
-  if (hudWanted() || hudMove) {
-    if (!hud.isVisible()) hud.showInactive();
-  } else if (hud.isVisible()) {
-    hud.hide();
-  }
-}
-
-function toggleHud(): void {
-  hudEnabled = !hudEnabled;
-  if (!hudEnabled && hudMove) setHudMove(false);
-  saveHudPrefs();
-  syncHudVisibility();
-}
-
-function setHudMove(move: boolean): void {
-  hudMove = move;
-  if (!hud || hud.isDestroyed()) return;
-  hud.setIgnoreMouseEvents(!move, move ? undefined : { forward: true });
-  hud.webContents.send("hud-mode", move);
-  syncHudVisibility();
 }
 
 function toggleOverlay(): void {
@@ -533,15 +434,6 @@ ipcMain.on("overlay:resize", (_e, height: number) => {
 
 ipcMain.on("overlay:hide", () => hideOverlay());
 
-ipcMain.on("hud:resize", (_e, height: number, empty: boolean) => {
-  if (!hud || hud.isDestroyed()) return;
-  hudEmpty = empty;
-  const h = Math.max(24, Math.ceil(height));
-  const [w = HUD_WIDTH, cur = 0] = hud.getSize();
-  if (h !== cur) hud.setSize(w, h, false);
-  syncHudVisibility();
-});
-
 ipcMain.on("drag:start", () => {
   if (!cursor || !overlay || overlay.isDestroyed()) return;
   const c = screen.getCursorScreenPoint();
@@ -687,34 +579,10 @@ if (!gotLock) {
     });
     server.connect();
 
-    // Serve compiled vault widgets over localhost for the overlay's sandboxed iframes.
-    startWidgetServer(widgetDistDir(), WIDGET_PORT);
-
-    // Widget data channel: the renderer's WidgetHost reads/writes its note's rows via the
-    // server (single writer). All widget writes go through the server's lens `put`.
-    ipcMain.handle("widget:get", (_e, app: string) => server.request({ type: "widget.get", app }));
-    ipcMain.handle("widget:put", (_e, app: string, row: unknown, base?: unknown) =>
-      server.request({ type: "widget.put", app, row, base }),
-    );
-    // Thread ops: deterministic server writes on the hot path (no LLM). Short timeout —
-    // if neutron can't answer in 3s the bar shows the error rather than hanging.
-    ipcMain.handle("thread:op", (_e, op: string, text?: string) =>
-      server.request({ type: "thread.op", op, text }, 3000),
-    );
-
     // ⌃⌥Space: plain ⌥Space belongs to the sidebar (apps/sidebar) now.
     globalShortcut.register("Control+Alt+Space", toggleOverlay);
     globalShortcut.register("Alt+Shift+Space", openDailyNote);
-    globalShortcut.register("Alt+W", () => showWidget("time-block"));
-    try {
-      globalShortcut.register("Alt+.", showThreads);
-    } catch (e) {
-      console.warn("[overlay] could not register Alt+. for threads:", e);
-    }
-    globalShortcut.register("Alt+H", toggleHud);
-    globalShortcut.register("Alt+Shift+H", () => setHudMove(!hudMove));
     overlay = createOverlay();
-    hud = createHud();
     // Start watching trackpad phases now so even the first gesture has boundaries.
     if (cursor) {
       scrollMonitorStarted = true;
@@ -723,9 +591,7 @@ if (!gotLock) {
 
     // In debug mode, show immediately so CDP can inspect it without a keypress.
     if (process.env.NOTE_AGENT_DEBUG) {
-      overlay.once("ready-to-show", () =>
-        process.env.NOTE_AGENT_SHOW_WIDGET ? showWidget(process.env.NOTE_AGENT_SHOW_WIDGET) : showCompose(),
-      );
+      overlay.once("ready-to-show", () => showCompose());
     }
   });
 

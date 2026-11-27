@@ -57,7 +57,7 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         background: here("src/background.ts"),
         content: here("src/content.ts"),

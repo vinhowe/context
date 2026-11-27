@@ -12,20 +12,22 @@
   "dependencies": {
     "@context/dev-review": "workspace:*",
     "@context/ui-theme": "workspace:*",
+    "@lucide/svelte": "^1.81.0",
     "bits-ui": "^1.3.12",
     "clsx": "^2.1.1",
-    "lucide-svelte": "^0.511.0",
     "tailwind-merge": "^3.2.0",
-    "tailwind-variants": "^1.0.0"
+    "tailwind-variants": "^3.3.0"
   },
   "devDependencies": {
-    "@sveltejs/adapter-static": "^3.0.8",
-    "@sveltejs/kit": "^2.21.0",
-    "@sveltejs/vite-plugin-svelte": "^5.0.3",
-    "@tailwindcss/vite": "^4.1.4",
-    "svelte": "^5.28.0",
-    "svelte-check": "^4.1.1",
-    "tailwindcss": "^4.1.4",
-    "vite": "^6.3.5"
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.8",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
   }
 }

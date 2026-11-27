@@ -34,13 +34,15 @@
         <span
           class="min-w-0 flex-1 truncate {nameFont(found.entry)} {found.entry.crossed
             ? 'line-through text-muted-foreground'
-            : ''}">{titleOf(found.entry)}</span
+            : ''}"
         >
-        <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80"
-          >{#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}"
-              >{titleOf(found.thread)}</span
-            >{/if}{stamp(found.entry.createdAt)}</span
-        >
+          {titleOf(found.entry)}
+        </span>
+        <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80">
+          {#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}">
+              {titleOf(found.thread)}
+            </span>{/if}{stamp(found.entry.createdAt)}
+        </span>
       </div>
     {:else}
       <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.link_picker.no_matches" /></div>

@@ -142,7 +142,7 @@ export function registerIpc(assets: Assets, store: StoreOptions, sidebar: Sideba
     if (ASSET_NAME.test(name)) void shell.openPath(assets.path(name));
   });
   obey("clipboard:write", (text) => {
-    clipboard.writeText(text);
+    void clipboard.writeText(text);
   });
   obey("usage:record", (counts: unknown) => {
     usage.take(counts);

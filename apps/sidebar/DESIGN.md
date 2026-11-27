@@ -8,10 +8,8 @@ Start here if you're new to this part of the repo. This document covers the thre
 [README.md](README.md) covers the mechanics: keys, files, the dev loop. This document covers why
 the system is shaped the way it is.
 
-It is a separate system from the older overlay (`apps/overlay` + `server/`). The overlay is
-described in the top-level `DESIGN.md` and `docs/threads.md`. Despite the shared word "threads",
-those documents describe a different model. The two systems run side by side and share nothing
-at runtime.
+It is a separate system from the older overlay (`apps/overlay` + `server/`). The two systems run
+side by side and share nothing at runtime.
 
 ---
 
@@ -734,7 +732,7 @@ apps/sidebar/
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @context/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
 ops/note-hub.service      systemd user units on neutron
-scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a renderer over CDP),
+scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP),
                           check-size.ts (complexity and size limits)
 ```
 
@@ -750,9 +748,6 @@ scripts/                  redeploy-sidebar.sh, sidebar-diag.sh, cdp.ts (drive a 
 - **Diagnostics are ambient.**
   - Errors from main, the renderer and native crashes are appended to
     `~/Library/Logs/note-sidebar/errors.jsonl` on photon.
-  - A Claude Code hook (`.claude/settings.local.json` → `scripts/sidebar-diag.sh`) puts anything
-    new into the agent's context on every prompt.
-  - It also reports when the hub service is down, or when the hub has logged errors.
 - **Which features get used is counted, on each device, never synced.**
   - Every feature has a name in `src/shared/features.ts`, and every key, command, finder ending,
     shortcut and counted click names one (the type checker and a test keep them in step). Like an

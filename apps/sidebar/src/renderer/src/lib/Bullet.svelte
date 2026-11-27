@@ -44,8 +44,10 @@
     onclick={(e) => {
       e.stopPropagation();
       ontoggle();
-    }}>{@render dot()}</button
+    }}
   >
+    {@render dot()}
+  </button>
 {:else}
   <span class="block w-3 shrink-0 self-start text-center {font}">{@render dot()}</span>
 {/if}

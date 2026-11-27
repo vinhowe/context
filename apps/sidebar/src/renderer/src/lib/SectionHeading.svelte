@@ -40,7 +40,9 @@
     }}
   >
     <Copy id="sidebar.section.{heading}" />{#if folded}<span
-        class="font-plain font-normal tabular-nums text-muted-foreground/70">{folded}</span
-      ><ChevronRight class="size-3 text-muted-foreground/70" />{/if}
+        class="font-plain font-normal tabular-nums text-muted-foreground/70"
+      >
+        {folded}
+      </span><ChevronRight class="size-3 text-muted-foreground/70" />{/if}
   </button>
 </LineMark>

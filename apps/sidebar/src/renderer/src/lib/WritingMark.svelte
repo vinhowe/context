@@ -12,6 +12,7 @@
   <span
     class="flex items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap"
     title={copyPlain("sidebar.writing_mark.title")}
-    ><PenLine class="size-2.5" /><Copy id="sidebar.writing_mark.badge" /></span
   >
+    <PenLine class="size-2.5" /><Copy id="sidebar.writing_mark.badge" />
+  </span>
 {/if}

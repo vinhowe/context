@@ -5,25 +5,19 @@ import { join } from "node:path";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import { PROTOCOL_VERSION } from "@context/shared";
-import type { ClientMessage, DocumentRequest, ServerMessage } from "@context/shared";
+import type { ClientMessage, ServerMessage } from "@context/shared";
 import { config, todayStr } from "./config.js";
 import { ensureDailyNote, DAILY_TEMPLATE_REL } from "./daily-note.js";
-import { ThreadsLens, isDailyRel, changedOutsideRegion } from "./threads.js";
 import { Engine } from "./engine.js";
 import { createScheduler } from "./scheduler/factory.js";
-import { EmailPoller } from "./email/poller.js";
-import { DocumentStore, loadDocumentBindings, stripDocumentActivity } from "./documents.js";
-import { DocumentChannel } from "./document-channel.js";
-import { readBlocks, putBlock } from "./widgets/time-block.js";
-import { gateConfig, recordOpen, recordClose, recordCheckin } from "./gates.js";
 import { watchVault } from "./vault-watcher.js";
 import { isSelfWrite } from "./self-writes.js";
 import { SettleTracker, settleExcluded } from "./settle.js";
 import { snapshotMd } from "./scheduler/vault-snapshot.js";
 import { diffLines } from "diff";
 import { pendingProposals, takeProposal, declineProposal } from "./proposals.js";
-import { errorMessage, isRecord, str } from "./narrow.js";
-import { detached, isDocumentFrame, parseFrame } from "./inbound.js";
+import { errorMessage, isRecord } from "./narrow.js";
+import { detached, parseFrame } from "./inbound.js";
 
 const clients = new Set<WebSocket>();
 /** clientIds already processed (insertion-ordered, capped) — resend dedupe. */
@@ -66,22 +60,10 @@ function broadcast(msg: ServerMessage): void {
 }
 
 const engine = new Engine(broadcast);
-/** The threads lens (docs/threads.md): deterministic ops on the daily note's `# threads` region. */
-const threads = new ThreadsLens();
-async function broadcastThreads(): Promise<void> {
-  try {
-    broadcast({ type: "threads.state", state: await threads.state() });
-  } catch (err) {
-    console.error("[threads] state failed", err);
-  }
-}
 /** Set in main() once the tracker exists; the /settle/fire route flushes through it. */
 let settleRef: SettleTracker | null = null;
 
-// ---- gate HTTP routes -----------------------------------------------------
-// Dumb actuators (iOS Shortcuts, browser extensions) speak plain HTTP over the tailnet:
-// fetch compiled config, POST open/close events. Shares the WS port so the phone only
-// ever needs one address. CORS is open — the tailnet is the perimeter.
+// ---- HTTP routes ----------------------------------------------------------
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = "";
@@ -92,17 +74,6 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   const body: unknown = raw ? JSON.parse(raw) : {};
   if (body === null) throw new Error("body is null"); // reading a field of it threw here before
   return isRecord(body) ? body : {}; // a JSON primitive has none of the fields routes read
-}
-
-async function readRawBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of req) {
-    total += (chunk as Buffer).length;
-    if (total > maxBytes) throw new Error("body too large");
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks);
 }
 
 async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -117,40 +88,6 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
     return;
   }
   try {
-    // Voice capture (phone): raw audio body -> local Whisper -> routed exactly like bar
-    // input. The response carries the transcript so the actuator can show what it heard.
-    if (req.method === "POST" && path === "/capture/voice") {
-      const audio = await readRawBody(req, 50 * 1024 * 1024);
-      if (audio.length < 1000) throw new Error("no audio");
-      const tr = await fetch("http://127.0.0.1:9321/transcribe", { method: "POST", body: audio });
-      if (!tr.ok) throw new Error(`transcriber: ${tr.status} ${await tr.text().catch(() => "")}`);
-      const { text } = (await tr.json()) as { text: string };
-      if (!text.trim()) {
-        res.writeHead(200, headers).end(JSON.stringify({ ok: false, error: "heard nothing" }));
-        return;
-      }
-      await engine.submit({ kind: "today" }, text);
-      res.writeHead(200, headers).end(JSON.stringify({ ok: true, text }));
-      return;
-    }
-    if (req.method === "GET" && path === "/gate/config") {
-      res.writeHead(200, headers).end(JSON.stringify(await gateConfig()));
-      return;
-    }
-    if (req.method === "POST" && path === "/gate/open") {
-      const b = await readBody(req);
-      const gate = str(b.gate).trim();
-      const warrant = str(b.warrant).trim();
-      if (!gate || !warrant) throw new Error("need gate and warrant");
-      const r = await recordOpen(
-        gate,
-        warrant,
-        b.pre === undefined ? undefined : Number(b.pre),
-        b.plan === undefined ? undefined : Number(b.plan),
-      );
-      res.writeHead(200, headers).end(JSON.stringify({ ok: true, ...r }));
-      return;
-    }
     // Manual settle trigger: process hand edits NOW instead of waiting out the quiet
     // window. Body {paths: [...]} ingests those specific notes; empty body flushes
     // whatever is currently dirty.
@@ -160,22 +97,6 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
       const fired = explicit?.length ? explicit : (settleRef?.flush() ?? []);
       if (explicit?.length) void engine.fireSettle(explicit);
       res.writeHead(200, headers).end(JSON.stringify({ ok: true, fired }));
-      return;
-    }
-    if (req.method === "POST" && path === "/gate/checkin") {
-      const b = await readBody(req);
-      const gate = str(b.gate).trim();
-      if (!gate || b.state === undefined) throw new Error("need gate and state");
-      const recorded = await recordCheckin(gate, Number(b.state), Number(b.more ?? 0));
-      res.writeHead(200, headers).end(JSON.stringify({ ok: true, recorded }));
-      return;
-    }
-    if (req.method === "POST" && path === "/gate/close") {
-      const b = await readBody(req);
-      const gate = str(b.gate).trim();
-      if (!gate) throw new Error("need gate");
-      const closed = await recordClose(gate, b.post === undefined ? undefined : Number(b.post));
-      res.writeHead(200, headers).end(JSON.stringify({ ok: true, closed }));
       return;
     }
     res.writeHead(404, headers).end(JSON.stringify({ ok: false, error: "not found" }));
@@ -197,14 +118,6 @@ async function ensureToday(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const documents = new DocumentStore({
-    vaultDir: config.vaultDir,
-    timeZone: config.timezone,
-    bindings: await loadDocumentBindings(process.env.NOTE_AGENT_DOCUMENTS),
-  });
-  const documentChannel = new DocumentChannel(documents);
-  await documents.recoverActivity();
-  setInterval(() => void documents.recoverActivity(), 60_000).unref();
   await engine.init();
 
   await ensureToday();
@@ -218,9 +131,7 @@ async function main(): Promise<void> {
 
   const httpServer = createServer((req, res) => void handleHttp(req, res));
   const wss = new WebSocketServer({ server: httpServer });
-  httpServer.listen(config.port, () => {
-    console.log(`[note-agent] gate HTTP on http://0.0.0.0:${config.port}/gate/*`);
-  });
+  httpServer.listen(config.port);
   console.log(`[note-agent] server listening on ws://0.0.0.0:${config.port}`);
   console.log(`[note-agent] vault: ${config.vaultDir}`);
   console.log(`[note-agent] codex home: ${config.codexHome}`);
@@ -230,11 +141,6 @@ async function main(): Promise<void> {
     const tickMs = Number(process.env.NOTE_AGENT_TICK_MS ?? 30000);
     createScheduler(engine, tickMs).start();
     console.log(`[note-agent] scheduler: ON (tick ${tickMs}ms)`);
-  }
-
-  // Opt-in: drain inbound email from Cloudflare KV and route each message like bar input.
-  if (process.env.NOTE_AGENT_EMAIL) {
-    void new EmailPoller(engine).start();
   }
 
   // Hand edits, once settled, become proposals: any watcher event that isn't the
@@ -275,41 +181,15 @@ async function main(): Promise<void> {
   }
   engine.onProposalsChanged = () => broadcast({ type: "proposals", items: pendingProposals() });
 
-  // Liveness is subscription, not ticking: report note changes (hand edits, sync
-  // arrivals, run writes) so open surfaces re-`get`. Consumers dedupe echoes by sha.
   let watcherErrNotified = false;
   watchVault(
     config.vaultDir,
     (relPath, sha) => {
-      broadcast({ type: "note.changed", path: relPath, sha });
-      void documentChannel.noteChanged(relPath);
       if (settleExcluded(relPath)) return;
       void (async () => {
         const content = await readFile(join(config.vaultDir, relPath), "utf8").catch(() => null);
         if (content === null) return;
         const prev = baseline.get(relPath) ?? "";
-        if (isDailyRel(relPath)) {
-          // Any change to a daily note (hand, sync, or our own op) may move the thread stack.
-          void broadcastThreads();
-          // The `# threads` region is machine-owned: a thread op is a self-write, but it must
-          // not swallow a hand edit made ABOVE the region since the last baseline — and a
-          // hand edit that only touched the region is not intake material either.
-          if (isSelfWrite(relPath, sha)) {
-            const handEditAbove = changedOutsideRegion(stripDocumentActivity(prev), stripDocumentActivity(content));
-            if (!handEditAbove) {
-              baseline.set(relPath, content);
-              return;
-            }
-            settle.touch(relPath, lineDelta(prev, content));
-            return;
-          }
-          if (!changedOutsideRegion(stripDocumentActivity(prev), stripDocumentActivity(content))) {
-            baseline.set(relPath, content);
-            return;
-          }
-          settle.touch(relPath, lineDelta(prev, content));
-          return;
-        }
         if (isSelfWrite(relPath, sha)) {
           baseline.set(relPath, content); // machine write: hand edits measure from here
           return;
@@ -328,11 +208,6 @@ async function main(): Promise<void> {
   console.log(`[note-agent] vault watcher + settle pipeline: ON`);
 
   wss.on("connection", (ws) => {
-    documentChannel.connect(ws, (message) => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
-    });
-    // Preserve request order on each connection (notably subscribe/unsubscribe).
-    let documentRequests: Promise<void> = Promise.resolve();
     // A connection only becomes a delivery target once it says `hello`. Overlays do; the
     // internal MCP bridge only ever sends `tool_call`. Without this, the bridge (connected
     // during every run that calls notify) would count as "an overlay is connected" and the
@@ -342,12 +217,6 @@ async function main(): Promise<void> {
       detached(async (raw: RawData) => {
         const msg = parseFrame(raw);
         if (!msg) return;
-        if (isDocumentFrame(msg)) {
-          documentRequests = documentRequests
-            .then(() => documentChannel.handle(ws, msg))
-            .catch((error: unknown) => console.error("[documents] channel error:", error));
-          return;
-        }
         // Tool calls from the MCP bridge (internal), not overlay client messages.
         if (msg.type === "tool_call") {
           const result = await engine
@@ -355,21 +224,6 @@ async function main(): Promise<void> {
             .catch((e: unknown) => ({ ok: false, error: errorMessage(e) }));
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: "tool_result", id: msg.id, ok: result.ok, error: result.error }));
-          }
-          return;
-        }
-        // Widget channel: a surface reads/writes its note's data through the lens (server owns
-        // the vault — single writer). get returns rows; put applies one row and returns the set.
-        if (msg.type === "widget.get" || msg.type === "widget.put") {
-          try {
-            const state = msg.type === "widget.get" ? await readBlocks() : await putBlock(msg.row, msg.base); // base = {sha, row} the surface saw
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, app: msg.app, ...state }));
-            }
-          } catch (e) {
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "widget.rows", id: msg.id, error: errorMessage(e), rows: [] }));
-            }
           }
           return;
         }
@@ -389,18 +243,6 @@ async function main(): Promise<void> {
             }
           }
         }
-        // Thread ops (bar `>` mode): deterministic lens write, correlated reply, then a
-        // state broadcast so every surface (pill line, HUD) updates from one push.
-        if (msg.type === "thread.op") {
-          try {
-            const state = await threads.op(msg.op, msg.text);
-            send(ws, { type: "thread.result", id: msg.id, state });
-            broadcast({ type: "threads.state", state });
-          } catch (e) {
-            send(ws, { type: "thread.result", id: msg.id, error: errorMessage(e) });
-          }
-          return;
-        }
         // "Open today" from the overlay: ensure the note exists here, hand back its bytes.
         if (msg.type === "open_daily") {
           try {
@@ -418,10 +260,6 @@ async function main(): Promise<void> {
           send(ws, { type: "runs.list", runs: engine.listRuns() });
           send(ws, { type: "proposals", items: pendingProposals() });
           if (settleRef) send(ws, { type: "settle.state", ...settleRef.state() });
-          void threads.state().then(
-            (state) => send(ws, { type: "threads.state", state }),
-            () => undefined,
-          );
           // Replay notifications that fired while no overlay was connected, then clear them.
           if (pendingNotifies.length) {
             for (const m of pendingNotifies) send(ws, m);
@@ -441,18 +279,14 @@ async function main(): Promise<void> {
 
     ws.on("close", () => {
       clients.delete(ws);
-      documentChannel.disconnect(ws);
     });
     ws.on("error", () => {
       clients.delete(ws);
-      documentChannel.disconnect(ws);
     });
   });
 }
 
-async function handle(
-  msg: Exclude<ClientMessage, DocumentRequest | { type: "thread.op" | "open_daily" }>,
-): Promise<void> {
+async function handle(msg: Exclude<ClientMessage, { type: "open_daily" }>): Promise<void> {
   switch (msg.type) {
     case "hello":
       return;

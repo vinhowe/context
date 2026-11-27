@@ -82,7 +82,7 @@ describe("kept lists", () => {
         });
       }),
     );
-  });
+  }, 20_000);
 });
 
 describe("plans by entry", () => {

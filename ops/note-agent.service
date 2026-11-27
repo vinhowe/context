@@ -1,14 +1,11 @@
 [Unit]
-Description=note-agent server (WS + gates on 9310, scheduler, email poller)
+Description=note-agent server (WS on 9310, scheduler)
 After=network-online.target
 
 [Service]
 WorkingDirectory=/home/user/dev/note-agent/server
 Environment=PATH=/home/user/.local/share/pnpm:/home/user/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
 Environment=NOTE_AGENT_SCHEDULER=1
-Environment=NOTE_AGENT_EMAIL=1
-Environment=NOTE_AGENT_CF_KV=00000000000000000000000000000000
-Environment=NOTE_AGENT_CF_ACCOUNT=00000000000000000000000000000000
 ExecStart=/usr/bin/env pnpm exec tsx src/index.ts
 Restart=on-failure
 RestartSec=5

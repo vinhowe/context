@@ -11,9 +11,9 @@
 </script>
 
 {#if original}
-  <Badge variant="outline" class="h-4 gap-0.5 rounded-sm px-1 font-normal {tone}" title={pinned.title}
-    ><Pin class="size-2.5" /><Copy id="sidebar.pin.badge" /></Badge
-  >
+  <Badge variant="outline" class="h-4 gap-0.5 rounded-sm px-1 font-normal {tone}" title={pinned.title}>
+    <Pin class="size-2.5" /><Copy id="sidebar.pin.badge" />
+  </Badge>
 {:else}
   <span title={pinned.title}><Pin class="size-3 {tone}" /></span>
 {/if}

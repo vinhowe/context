@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "paths": {
       "$lib/*": ["./src/renderer/src/lib/*"],
       "@context/shared": ["../../packages/shared/src/index.ts"]

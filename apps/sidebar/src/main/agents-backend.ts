@@ -31,10 +31,11 @@ class CatalogStore {
     this.plainFile = join(userData, "agents-catalog.json");
   }
 
-  read(): string | null {
+  async read(): Promise<string | null> {
     try {
-      if (safeStorage.isEncryptionAvailable() && existsSync(this.encFile)) {
-        return safeStorage.decryptString(readFileSync(this.encFile));
+      if ((await safeStorage.isAsyncEncryptionAvailable()) && existsSync(this.encFile)) {
+        const { result } = await safeStorage.decryptStringAsync(readFileSync(this.encFile));
+        return result;
       }
       if (existsSync(this.plainFile)) return readFileSync(this.plainFile, "utf8");
     } catch (e) {
@@ -43,10 +44,10 @@ class CatalogStore {
     return null;
   }
 
-  write(raw: string): boolean {
+  async write(raw: string): Promise<boolean> {
     try {
-      if (safeStorage.isEncryptionAvailable()) {
-        writeFileSync(this.encFile, safeStorage.encryptString(raw), { mode: 0o600 });
+      if (await safeStorage.isAsyncEncryptionAvailable()) {
+        writeFileSync(this.encFile, await safeStorage.encryptStringAsync(raw), { mode: 0o600 });
         return true;
       }
       writeFileSync(this.plainFile, raw, { encoding: "utf8", mode: 0o600 });

@@ -6,9 +6,6 @@
 // Gesture boundaries come from the native NSEvent monitor (phase/momentumPhase) read over
 // a sync IPC per wheel event. With a plain mouse wheel, or without the addon, there are no
 // phases and an idle timer delimits gestures instead.
-//
-// Known gap: wheel events inside the sandboxed widget iframe never reach this document, so
-// scrolling over a widget neither scrolls the pill nor drags it.
 
 const PHASE_ENDED = 1 << 3; // NSEventPhaseEnded
 const PHASE_CANCELLED = 1 << 4; // NSEventPhaseCancelled

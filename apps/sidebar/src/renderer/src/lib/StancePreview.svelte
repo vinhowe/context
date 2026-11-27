@@ -56,9 +56,9 @@
        than being covered (the stance can stay while you're back in the outline). -->
   <div class="mb-1.5 overflow-hidden rounded-md border border-border py-0.5">
     <div class="flex items-center gap-1 px-2 pt-0.5 text-[0.625rem] text-muted-foreground">
-      <span class="min-w-0 flex-1 truncate"
-        ><Copy id="sidebar.stance_preview.heading" variant={endsVariant} params={endsParams} /></span
-      >
+      <span class="min-w-0 flex-1 truncate">
+        <Copy id="sidebar.stance_preview.heading" variant={endsVariant} params={endsParams} />
+      </span>
       {#if ui.composerFocused}<Keys keys="⇥" class="h-3.5" /><Copy id="sidebar.stance_preview.filter" />{/if}
     </div>
     {#each said as x (x.id)}
@@ -66,9 +66,9 @@
         {#if x.stance}<Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[x.stance]}">{x.stance}</Badge>{/if}
         {#if x.pinned}<Pin class="size-3 shrink-0 text-muted-foreground" />{/if}
         <span class="min-w-0 flex-1 truncate {nameFontOf(x.id)}">{x.title}</span>
-        <span class="shrink-0 font-plain text-[0.625rem] tabular-nums text-muted-foreground/70"
-          >{ago(x.at, ui.now)}</span
-        >
+        <span class="shrink-0 font-plain text-[0.625rem] tabular-nums text-muted-foreground/70">
+          {ago(x.at, ui.now)}
+        </span>
       </div>
     {:else}
       <div class="px-2 pb-0.5 text-muted-foreground/70">

@@ -64,5 +64,5 @@ redeploy-overlay:
 redeploy-sidebar:
     bash scripts/redeploy-sidebar.sh
 
-redeploy-threshold:
-    bash scripts/redeploy-threshold.sh
+redeploy-context:
+    bash scripts/redeploy-context.sh

@@ -17,6 +17,8 @@ minimumReleaseAgeExclude:
   - "@effect/vitest@4.1.6"
   - effect@4.1.6
   - t3@0.1.13
+  - "@lucide/svelte@1.81.0"
+  - vite@8.4.0
 
 overrides:
   "@livestore/common": "0.5.0"

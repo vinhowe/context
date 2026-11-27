@@ -37,23 +37,25 @@
         class="min-w-0 flex-1 truncate text-left text-foreground/90 hover:text-foreground"
         title={copyPlain("sidebar.filter.edit_title")}
         use:tally={"filter.edit"}
-        onclick={() => startFilter(a.deep)}>{a.line}</button
+        onclick={() => startFilter(a.deep)}
       >
+        {a.line}
+      </button>
     {/if}
-    <span class="max-w-[40%] shrink truncate text-[0.625rem]"
-      ><Copy
+    <span class="max-w-[40%] shrink truncate text-[0.625rem]">
+      <Copy
         id="sidebar.filter.scope"
         variant={scopeVariant}
         params={scopeTitle !== undefined ? { title: scopeTitle } : undefined}
-      /></span
-    >
+      />
+    </span>
     {#if a}
-      <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums"
-        ><Copy
+      <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums">
+        <Copy
           id="sidebar.filter.count"
           params={{ shown: outline.shownCount, total: outline.scope?.length ?? outline.topCount }}
-        /></span
-      >
+        />
+      </span>
       <button
         class="shrink-0 rounded-sm p-0.5 hover:bg-accent hover:text-foreground"
         title={copyPlain("sidebar.filter.clear_title")}
@@ -62,8 +64,10 @@
           clearFilter(a.place);
           if (typing) closeOverlay();
           focusRoot();
-        }}><X class="size-3" /></button
+        }}
       >
+        <X class="size-3" />
+      </button>
     {/if}
   </div>
 {/if}

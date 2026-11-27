@@ -22,11 +22,10 @@
   <span
     class="flex max-w-[50%] min-w-0 shrink items-center gap-0.5 self-center text-[0.625rem] text-muted-foreground/70"
     title={copyPlain("sidebar.mirror.title", { names })}
-    ><Link2 class="size-3 shrink-0" /><span class="truncate"
-      ><Copy id="sidebar.mirror.also_in" />
-      {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1
-          ? ", "
-          : ""}{/each}</span
-    ></span
   >
+    <Link2 class="size-3 shrink-0" /><span class="truncate">
+      <Copy id="sidebar.mirror.also_in" />
+      {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1 ? ", " : ""}{/each}
+    </span>
+  </span>
 {/if}

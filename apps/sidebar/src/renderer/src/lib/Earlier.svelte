@@ -19,8 +19,9 @@
     title={copyPlain("sidebar.earlier.title")}
     use:tally={"fold.earlier"}
     onclick={() => switchTo(row.entry.id)}
-    ><Copy id="sidebar.earlier.count" params={{ count: row.earlier ?? 0 }} /><Keys keys="↵" class="h-3.5" /><Copy
-      id="sidebar.earlier.go_in"
-    /></button
   >
+    <Copy id="sidebar.earlier.count" params={{ count: row.earlier ?? 0 }} /><Keys keys="↵" class="h-3.5" /><Copy
+      id="sidebar.earlier.go_in"
+    />
+  </button>
 </div>

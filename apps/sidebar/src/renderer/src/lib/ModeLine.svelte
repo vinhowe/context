@@ -72,39 +72,42 @@
     <CommandLine />
   {:else}
     {#if ui.windowFocused}
-      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}"
-        ><Copy id="sidebar.mode.badge" variant={mode} /></span
-      >
+      <span class="rounded-sm px-1 font-semibold tracking-wide {modeTone}">
+        <Copy id="sidebar.mode.badge" variant={mode} />
+      </span>
       {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
-        <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.mode.plain_title")}
-          ><Copy id="sidebar.mode.plain" /></span
-        >
+        <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.mode.plain_title")}>
+          <Copy id="sidebar.mode.plain" />
+        </span>
       {/if}
     {/if}
     <span
       class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn'
         ? 'text-amber-600 dark:text-amber-400'
         : 'text-foreground/80'}"
-      >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
+      {#if ui.message}<Rich text={ui.message.text} />{/if}
+    </span>
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
       <button
         class="text-muted-foreground hover:text-foreground"
         title={copyPlain("sidebar.mode.unfiled_title")}
         use:tally={"threads.view"}
-        onclick={toggleThreads}><Copy id="sidebar.mode.unfiled" params={{ count: view.unfiledCount }} /></button
+        onclick={toggleThreads}
       >
+        <Copy id="sidebar.mode.unfiled" params={{ count: view.unfiledCount }} />
+      </button>
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}
-      <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}
-        ><Copy id="sidebar.mode.ax_off" /></span
-      >
+      <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}>
+        <Copy id="sidebar.mode.ax_off" />
+      </span>
     {/if}
     {#if !store.ready}
-      <span class="text-muted-foreground" data-loading title={copyPlain("sidebar.mode.loading_title")}
-        ><Copy id="sidebar.mode.loading" /></span
-      >
+      <span class="text-muted-foreground" data-loading title={copyPlain("sidebar.mode.loading_title")}>
+        <Copy id="sidebar.mode.loading" />
+      </span>
     {/if}
     {#if sync.state !== "off"}
       <span
@@ -114,11 +117,13 @@
         title={syncTitle(sync, ui.now)}
         data-pending={sync.pending || undefined}
         data-offline={sync.state === "offline" || undefined}
-        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
-            class="size-3"
-          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">{sync.pending}</span
-          >{/if}</span
       >
+        {#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
+            class="size-3"
+          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">
+            {sync.pending}
+          </span>{/if}
+      </span>
     {/if}
     {#if !saying && !ui.bare}
       <button
@@ -126,11 +131,12 @@
         title={copyPlain("sidebar.mode.dock_title")}
         use:tally={"window.dock"}
         onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-        ><Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} /></button
       >
-      <button title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}
-        ><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button
-      >
+        <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+      </button>
+      <button title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}>
+        <Keys keys="?" class="cursor-pointer hover:bg-accent" />
+      </button>
     {/if}
   {/if}
 </div>

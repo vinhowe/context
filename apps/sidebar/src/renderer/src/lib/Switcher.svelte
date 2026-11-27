@@ -155,22 +155,25 @@
   <span
     class="min-w-0 flex-1 truncate {nameFont(e)} {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
-      : ''}">{titleOf(e)}</span
+      : ''}"
   >
+    {titleOf(e)}
+  </span>
   {@const home = homeIfTwin(e)}
   {#if home}<span class="max-w-[35%] shrink-0 truncate text-[0.625rem] text-muted-foreground/70">{home}</span>{/if}
   {#if tags?.has(e.id)}<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
   {#if e.id === currentId}<span class="text-[0.625rem] text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
-  {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
-      ><X class="size-3" /><Copy id="sidebar.switcher.remove" /></span
-    >{/if}
+  {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+      <X class="size-3" /><Copy id="sidebar.switcher.remove" />
+    </span>{/if}
   {#if picker.detail?.has(e.id)}
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
   {:else}
-    <span class="flex shrink-0 items-center gap-1 font-plain tabular-nums text-muted-foreground/70"
-      ><span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.switcher.entries_title")}>{e.members.size}</span
-      >{ago(e.activeAt, now)}</span
-    >
+    <span class="flex shrink-0 items-center gap-1 font-plain tabular-nums text-muted-foreground/70">
+      <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.switcher.entries_title")}>
+        {e.members.size}
+      </span>{ago(e.activeAt, now)}
+    </span>
   {/if}
 {/snippet}
 
@@ -211,11 +214,11 @@
         {:else if row.kind === "create"}
           {@const label = picker.createLabel?.(row.name)}
           <Plus class="size-3 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate"
-            >{#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}</span
-          >
+          <span class="min-w-0 flex-1 truncate">
+            {#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}
+          </span>
           <Keys keys={picker.createFirst ? "↵" : "⇧↵"} />
-        {:else if row.kind === "thread"}
+        {:else}
           {@render thread(row.entry)}
         {/if}
       </div>

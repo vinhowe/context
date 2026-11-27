@@ -230,8 +230,9 @@
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex pr-1.5 pb-0.5 pl-0.5 text-muted-foreground/60">
         <div class="flex items-center gap-1" style:padding-left="{(depthOf(row) + 1) * INDENT}px">
-          {#if row.section === "areas"}<span class="mr-1.5 italic"><Copy id="sidebar.outline.no_threads_in" /></span
-            ><Keys keys="↵" /><Copy id="sidebar.outline.go_in" />
+          {#if row.section === "areas"}<span class="mr-1.5 italic">
+              <Copy id="sidebar.outline.no_threads_in" />
+            </span><Keys keys="↵" /><Copy id="sidebar.outline.go_in" />
           {:else}<span class="mr-1.5 italic"><Copy id="sidebar.outline.empty" /></span><Keys keys="↵" /><Copy
               id="sidebar.outline.go_in_to_write"
             />{/if}
