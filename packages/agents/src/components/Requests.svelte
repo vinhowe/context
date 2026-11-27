@@ -21,7 +21,10 @@
     type pendingRequests,
     type ThreadId,
   } from "../lib/t3";
-  import { Check, MessageCircleQuestionMark, Send, ShieldAlert } from "@lucide/svelte";
+  import Check from "@lucide/svelte/icons/check";
+  import MessageCircleQuestionMark from "@lucide/svelte/icons/message-circle-question-mark";
+  import Send from "@lucide/svelte/icons/send";
+  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
 
   import { Button } from "../lib/components/ui/button";
   import { cn } from "../lib/utils";

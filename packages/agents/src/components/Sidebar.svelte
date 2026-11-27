@@ -7,7 +7,9 @@
   import { route } from "../lib/route.svelte";
   import { archiveThread, shellView, type EnvironmentId, type ThreadId, type ThreadShell } from "../lib/t3";
   import { connectionPhase, machines } from "../lib/machines";
-  import { ArrowLeft, Plus, Server } from "@lucide/svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Server from "@lucide/svelte/icons/server";
 
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";

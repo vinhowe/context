@@ -11,7 +11,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
 
-  import { CornerDownLeft, LoaderCircle } from "@lucide/svelte";
+  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 
   import { Button } from "../lib/components/ui/button";
   import { copy, type Text as Shown } from "../lib/copy";

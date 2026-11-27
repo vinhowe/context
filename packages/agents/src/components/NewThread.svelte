@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ModelSelection, ProjectId, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
 
-  import { Link2 } from "@lucide/svelte";
+  import Link2 from "@lucide/svelte/icons/link-2";
 
   import { Kbd } from "../lib/components/ui/kbd";
   import { nav } from "../keys/nav.svelte";

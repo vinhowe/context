@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { ArrowLeft, KeyRound, LoaderCircle, Server } from "@lucide/svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import KeyRound from "@lucide/svelte/icons/key-round";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Server from "@lucide/svelte/icons/server";
 
   import { Button } from "../lib/components/ui/button";
   import { copy, plain } from "../lib/copy";

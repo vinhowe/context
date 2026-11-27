@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { Brain, ChevronRight, CircleAlert, FileDiff, ListChecks, Terminal } from "@lucide/svelte";
+  import Brain from "@lucide/svelte/icons/brain";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import FileDiff from "@lucide/svelte/icons/file-diff";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
+  import Terminal from "@lucide/svelte/icons/terminal";
 
   import { Badge } from "../lib/components/ui/badge";
   import { cn } from "../lib/utils";

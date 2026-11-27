@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, Check, Search } from "@lucide/svelte";
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Check from "@lucide/svelte/icons/check";
+  import Search from "@lucide/svelte/icons/search";
 
   import { Kbd } from "../lib/components/ui/kbd";
   import { cn } from "../lib/utils";

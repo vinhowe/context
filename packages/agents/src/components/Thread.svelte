@@ -20,7 +20,8 @@
   import { machines } from "../lib/machines";
   import { copy, isCopy } from "../lib/copy";
   import { route } from "../lib/route.svelte";
-  import { Archive, Square } from "@lucide/svelte";
+  import Archive from "@lucide/svelte/icons/archive";
+  import Square from "@lucide/svelte/icons/square";
 
   import { Badge } from "../lib/components/ui/badge";
   import { Button } from "../lib/components/ui/button";
