@@ -21,8 +21,18 @@ async function formatted(path: string, text: string): Promise<string | null> {
   return prettier.format(text, { ...options, filepath: file });
 }
 
+/** What's staged, less submodules: a submodule is staged as a commit, not a file to format. */
+function stagedFiles(): string[] {
+  const SUBMODULE = "160000";
+  return lines(git("diff", "--cached", "--raw", "--diff-filter=ACMR")).flatMap((line) => {
+    const [meta = "", ...paths] = line.split("\t");
+    const path = paths.at(-1);
+    return path === undefined || meta.split(" ")[1] === SUBMODULE ? [] : [path];
+  });
+}
+
 async function main(): Promise<number> {
-  const staged = lines(git("diff", "--cached", "--name-only", "--diff-filter=ACMR"));
+  const staged = stagedFiles();
   const partial = new Set(lines(git("diff", "--name-only")));
   const restaged: string[] = [];
   const unformatted: string[] = [];

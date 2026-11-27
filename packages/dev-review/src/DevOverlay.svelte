@@ -3,16 +3,23 @@
   import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
   import DevFeedbackDrawer from "./DevFeedbackDrawer.svelte";
   import DevInspectorPopover from "./DevInspectorPopover.svelte";
-  import { devFeedback } from "./feedback.svelte";
+  import DevPill from "./DevPill.svelte";
+  import { devFeedback, type PillCorner } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
 
   interface Props {
     copy?: CopyReviewAdapter | undefined;
     feedbackEndpoint?: string | undefined;
     feedbackFileLabel?: string | undefined;
+    pillCorner?: PillCorner | undefined;
   }
 
-  const { copy, feedbackEndpoint = "/__dev/feedback", feedbackFileLabel = ".local/ui-feedback.json" }: Props = $props();
+  const {
+    copy,
+    feedbackEndpoint = "/__dev/feedback",
+    feedbackFileLabel = ".local/ui-feedback.json",
+    pillCorner = "bottom-right",
+  }: Props = $props();
 
   const contextCopy = getCopyStore();
   const activeCopy = $derived(copy ?? contextCopy);
@@ -105,49 +112,19 @@
   <DevFeedbackDrawer />
 {/if}
 
-<div data-dev-overlay="true" class="dr-pill">
-  <button
-    type="button"
-    aria-pressed={devFeedback.inspecting}
-    title="Toggle dev inspect (Alt+Shift+I)"
-    class="dr-pill-btn {devFeedback.inspecting ? 'dr-pill-active' : ''}"
-    onclick={toggleInspect}
-  >
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
-      <circle cx="8" cy="8" r="5" />
-      <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
-    </svg>
-    <span>{devFeedback.inspecting ? "Inspecting" : "Inspect"}</span>
-    {#if activeCopy && activeCopy.draftCount > 0}
-      <span class="dr-count">{activeCopy.draftCount}</span>
-    {/if}
-  </button>
-
-  <button
-    type="button"
-    title="Open agent feedback queue ({feedbackFileLabel})"
-    class="dr-pill-btn"
-    onclick={() => {
-      devFeedback.drawerOpen = !devFeedback.drawerOpen;
-    }}
-  >
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
-      <path d="M2.5 3.5h11v7.5H6l-3.5 2.5V3.5z" stroke-linejoin="round" />
-    </svg>
-    <span class="dr-num">{devFeedback.openPins.length}</span>
-  </button>
-
-  {#if devFeedback.openPins.length > 0}
-    <button
-      type="button"
-      title="Copy structured feedback prompt for agent"
-      class="dr-pill-btn dr-pill-copy"
-      onclick={() => void copyAgentPrompt()}
-    >
-      <span>{copiedPrompt ? "Copied" : "Copy prompt"}</span>
-    </button>
-  {/if}
-</div>
+<DevPill
+  inspecting={devFeedback.inspecting}
+  draftCount={activeCopy?.draftCount ?? 0}
+  openPinCount={devFeedback.openPins.length}
+  {copiedPrompt}
+  {feedbackFileLabel}
+  defaultCorner={pillCorner}
+  onToggleInspect={toggleInspect}
+  onToggleDrawer={() => {
+    devFeedback.drawerOpen = !devFeedback.drawerOpen;
+  }}
+  onCopyPrompt={() => void copyAgentPrompt()}
+/>
 
 <style>
   .dr-shield {
@@ -181,69 +158,5 @@
   .dr-badge-loc {
     margin-left: 6px;
     color: #a1a1aa;
-  }
-  .dr-pill {
-    position: fixed;
-    bottom: 16px;
-    right: 16px;
-    z-index: 9993;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 9999px;
-    border: 1px solid #3f3f46;
-    background: rgba(10, 10, 10, 0.94);
-    color: #e4e4e7;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(12px);
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-  }
-  .dr-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 9999px;
-    border: none;
-    background: transparent;
-    color: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .dr-pill-btn:hover {
-    background: #27272a;
-  }
-  .dr-pill-active {
-    background: #fbbf24;
-    color: #09090b;
-  }
-  .dr-pill-active:hover {
-    background: #f59e0b;
-  }
-  .dr-pill-copy {
-    background: #27272a;
-    color: #f4f4f5;
-  }
-  .dr-pill-copy:hover {
-    background: #3f3f46;
-  }
-  .dr-count {
-    border-radius: 9999px;
-    background: rgba(9, 9, 11, 0.8);
-    padding: 2px 6px;
-    font-size: 10px;
-    line-height: 1;
-    color: #fcd34d;
-    font-variant-numeric: tabular-nums;
-  }
-  .dr-num {
-    font-variant-numeric: tabular-nums;
   }
 </style>

@@ -18,7 +18,9 @@ export default defineConfig(
       "**/.wrangler/",
       "**/.svelte-kit/",
       "crates/canvas-wasm/pkg/",
-      ".claude/",
+      "**/target/",
+      "**/vendor/",
+      "**/.claude/",
       // Generated: stock shadcn-svelte components, and Cloudflare's runtime types.
       "**/components/ui/",
       "**/worker-configuration.d.ts",

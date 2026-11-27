@@ -33,12 +33,11 @@ interface CopyTextResult {
 class ReactiveCopyStore implements CopyReviewAdapter {
   catalog: CopyCatalog;
   reviewMode = $state(false);
+  private endpoint: string;
 
-  constructor(
-    initial: CopyCatalog,
-    private endpoint: string,
-  ) {
+  constructor(initial: CopyCatalog, endpoint: string) {
     this.catalog = $state(structuredClone(initial));
+    this.endpoint = endpoint;
   }
 
   get draftCount(): number {

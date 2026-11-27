@@ -52,4 +52,4 @@ In your root layout, construct a store from `virtual:copy-catalog` and register 
 
 Then render copy with `<Copy id="app.title" />`, or resolve plain strings for HTML attributes (`title`, `placeholder`, `<option>`) with `copyText(getCopyStore(), "palette.placeholder").text`.
 
-Toggle inspect with **Inspect** (bottom-right pill) or **`Alt+Shift+I`**, click any element to pin structured feedback with Svelte source `file:line` provenance into `.local/ui-feedback.json`, then either tell your agent _"address `.local/ui-feedback.json`"_ or click **Copy prompt**.
+Toggle inspect with **Inspect** (bottom-right pill, draggable via its grip handle or positioned with `pillCorner="top-right" | "top-left" | "bottom-left" | "bottom-right"`, double-click grip to reset) or **`Alt+Shift+I`**, click any element to pin structured feedback with Svelte source `file:line` provenance into `.local/ui-feedback.json`, then either tell your agent _"address `.local/ui-feedback.json`"_ or click **Copy prompt**.

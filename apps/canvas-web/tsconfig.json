@@ -7,7 +7,6 @@
     "declaration": false,
     "noEmit": true,
     "paths": {
-      "$canvas-wasm": ["../../crates/canvas-wasm/pkg/canvas_wasm.js"],
       "$lib": ["./src/lib"],
       "$lib/*": ["./src/lib/*"]
     }

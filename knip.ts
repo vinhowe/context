@@ -13,10 +13,15 @@ const config: KnipConfig = {
     ".": {
       // Run by path: by hand, from hooks, and on photon (cdp.ts).
       entry: ["scripts/*.ts"],
-      // A separate project with its own install and lockfile (Cloudflare Worker).
-      ignore: ["email-worker/**"],
+      // email-worker: a separate project with its own install and lockfile (Cloudflare Worker).
+      // vendor: read-only upstream submodules (any depth so .claude/worktrees/*/vendor is ignored too).
+      ignore: ["email-worker/**", "**/vendor/**"],
       // Spawned by scripts/check-size.ts from node_modules/.bin.
       ignoreDependencies: ["oxlint"],
+    },
+    "apps/canvas-web": {
+      // Built by `just build-wasm` (gitignored); typed in src/env.d.ts so JS-only worktrees stay green.
+      ignoreUnresolved: [/^\$canvas-wasm$/],
     },
     server: {
       // mcp-bridge.ts is spawned per Codex run; smoke.ts is run by hand.

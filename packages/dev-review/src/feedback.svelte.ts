@@ -2,6 +2,8 @@ import type { InspectedTarget } from "./inspect";
 
 export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
 
+export type PillCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
+
 interface FeedbackPin {
   id: string;
   createdAt: string;

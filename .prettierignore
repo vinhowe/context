@@ -14,6 +14,7 @@ apps/sidebar/resources/AppIcon.icon/
 # Generated or non-JS/TS Canvas artifacts
 **/.svelte-kit/
 crates/canvas-wasm/pkg/
+**/vendor/
 Cargo.lock
 copy/catalog.toml
 apps/canvas-ipad/
