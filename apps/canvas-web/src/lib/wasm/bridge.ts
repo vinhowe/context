@@ -98,11 +98,13 @@ function parseJson<T>(raw: string, fallback: T): T {
   }
 }
 
-function sliceF32(mem: ArrayBuffer, ptr: number, count: number): Float32Array {
-  return count > 0 ? new Float32Array(mem, ptr, count) : new Float32Array(0);
+function sliceF32(memory: WebAssembly.Memory, ptr: number, count: number): Float32Array {
+  return count > 0 ? new Float32Array(memory.buffer, ptr, count) : new Float32Array(0);
 }
 
-function buildFrameView(canvas: WasmCanvas, mem: ArrayBuffer, query: FrameQuery): FrameView {
+function buildFrameView(canvas: WasmCanvas, memory: WebAssembly.Memory, query: FrameQuery): FrameView {
+  // prepareFrame may grow WASM linear memory and detach any earlier ArrayBuffer, so read
+  // `memory.buffer` only after preparation finishes (inside sliceF32).
   canvas.prepareFrame(query.viewportW, query.viewportH);
   return {
     originX: canvas.cameraOriginX(),
@@ -112,9 +114,9 @@ function buildFrameView(canvas: WasmCanvas, mem: ArrayBuffer, query: FrameQuery)
     viewportH: query.viewportH,
     dpr: query.dpr,
     isDark: query.isDark,
-    rects: sliceF32(mem, canvas.rectDataPtr(), canvas.rectFloatCount()),
-    inkSegments: sliceF32(mem, canvas.inkDataPtr(), canvas.inkFloatCount()),
-    inkBatches: sliceF32(mem, canvas.inkBatchDataPtr(), canvas.inkBatchFloatCount()),
+    rects: sliceF32(memory, canvas.rectDataPtr(), canvas.rectFloatCount()),
+    inkSegments: sliceF32(memory, canvas.inkDataPtr(), canvas.inkFloatCount()),
+    inkBatches: sliceF32(memory, canvas.inkBatchDataPtr(), canvas.inkBatchFloatCount()),
     reticle: query.reticle,
   };
 }
@@ -127,7 +129,7 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
 
   return {
     canvas,
-    readFrameView: (query) => buildFrameView(canvas, wasm.memory.buffer, query),
+    readFrameView: (query) => buildFrameView(canvas, wasm.memory, query),
     readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
     searchActions: (query, isApple) => parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
