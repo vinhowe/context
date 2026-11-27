@@ -39,6 +39,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
     addGestureRecognizer(hover)
 
+    let dblTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+    dblTap.numberOfTapsRequired = 2
+    addGestureRecognizer(dblTap)
+
     let pencilInteraction = UIPencilInteraction()
     pencilInteraction.delegate = self
     addInteraction(pencilInteraction)
@@ -156,6 +160,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case .keyboardS: return "KeyS"
     default: return key.charactersIgnoringModifiers
     }
+  }
+
+  @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+    guard recognizer.state == .ended, bridge.toolMode == .select else { return }
+    let pt = recognizer.location(in: self)
+    bridge.beginEditing(atX: pt.x, y: pt.y)
   }
 
   // MARK: - Apple Pencil / Pointer Hover Reticle
@@ -395,7 +405,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
-    if !bridge.isPaletteOpen && uiView.window != nil && !uiView.isFirstResponder {
+    if !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
       uiView.becomeFirstResponder()
     }
   }

@@ -163,49 +163,62 @@ struct CardLayoutOverlay: View {
   var body: some View {
     ZStack(alignment: .topLeading) {
       ForEach(cards) { card in
-        ZStack(alignment: .topLeading) {
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemBackground))
-            .overlay(
-              RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-            )
-          if !card.is_editing {
+        if !card.is_editing {
+          let z = max(card.zoom, 0.01)
+          let cardW = card.layout.size_width * z
+          let cardH = max(card.screen_height, card.layout.size_height * z)
+          let cornerR = 12.0 * z
+          ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+              .fill(Color(uiColor: .secondarySystemBackground))
+              .overlay(
+                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                  .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+              )
+              .shadow(color: .black.opacity(0.08), radius: 4 * z, y: 1 * z)
+
+            ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
+              RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
+                .fill(pill.is_error ? Color.red.opacity(0.12) : Color.primary.opacity(0.08))
+                .frame(width: pill.rect.width * z, height: pill.rect.height * z)
+                .offset(x: pill.rect.x * z, y: pill.rect.y * z)
+            }
+
             ForEach(Array(card.layout.rules.enumerated()), id: \.offset) { _, rule in
               Rectangle()
                 .fill(Color.primary.opacity(0.8))
-                .frame(width: rule.width, height: rule.thickness)
-                .offset(x: rule.x, y: rule.y)
+                .frame(width: rule.width * z, height: max(1.0, rule.thickness * z))
+                .offset(x: rule.x * z, y: rule.y * z)
             }
+
             ForEach(Array(card.layout.runs.enumerated()), id: \.offset) { _, run in
               Text(run.text)
-                .font(runFont(run))
+                .font(runFont(run, zoom: z))
                 .foregroundStyle(run.kind == "math_fallback" ? Color.red : Color.primary)
-                .offset(x: run.x, y: run.y)
+                .fixedSize()
+                .offset(x: run.x * z, y: run.y * z)
             }
           }
+          .frame(width: cardW, height: cardH, alignment: .topLeading)
+          .rotationEffect(.radians(card.rotation_rad), anchor: .topLeading)
+          .offset(x: card.screen_x, y: card.screen_y)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(card.layout.spoken_text)
         }
-        .frame(
-          width: card.layout.size_width,
-          height: max(card.screen_height / max(card.zoom, 0.01), card.layout.size_height)
-        )
-        .scaleEffect(card.zoom, anchor: .topLeading)
-        .rotationEffect(.radians(card.rotation_rad), anchor: .topLeading)
-        .offset(x: card.screen_x, y: card.screen_y)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.layout.spoken_text)
       }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .ignoresSafeArea()
     .allowsHitTesting(false)
   }
 
-  private func runFont(_ run: CanvasLayoutRun) -> Font {
+  private func runFont(_ run: CanvasLayoutRun, zoom: Double) -> Font {
     let weight: Font.Weight = run.bold ? .semibold : .regular
     let design: Font.Design =
       (run.kind == "code" || run.kind == "math_fallback")
       ? .monospaced
       : (run.kind == "heading" ? .default : .serif)
-    let base = Font.system(size: run.font_size, weight: weight, design: design)
+    let base = Font.system(size: max(1.0, run.font_size * zoom), weight: weight, design: design)
     return run.italic ? base.italic() : base
   }
 }

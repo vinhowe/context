@@ -76,52 +76,61 @@ struct CanvasIPadApp: App {
           CardLayoutOverlay(cards: bridge.renderedCards)
 
           if let session = bridge.editSession {
-            NativeCardTextView(
-              session: session,
-              onSplice: { nid, start, del, ins, caret in
-                bridge.applyTextSplice(
-                  nodeId: nid,
-                  start: start,
-                  delLen: del,
-                  insert: ins,
-                  nextCaret: caret
-                )
-              },
-              onClose: { bridge.endEditing() }
-            )
-            .frame(
-              width: max(session.screen_width, 240),
-              height: max(session.screen_height, 130)
-            )
-            .background(
-              RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(uiColor: .systemBackground).opacity(0.96))
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
-            )
-            .position(
-              x: session.screen_x + max(session.screen_width, 240) * 0.5,
-              y: session.screen_y + max(session.screen_height, 130) * 0.5
-            )
+            let editW = max(session.screen_width, 240)
+            let editH = max(session.screen_height, 130)
+            ZStack(alignment: .topLeading) {
+              NativeCardTextView(
+                session: session,
+                onSplice: { nid, start, del, ins, caret in
+                  bridge.applyTextSplice(
+                    nodeId: nid,
+                    start: start,
+                    delLen: del,
+                    insert: ins,
+                    nextCaret: caret
+                  )
+                },
+                onClose: { bridge.endEditing() }
+              )
+              .frame(width: editW, height: editH)
+              .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                  .fill(Color(uiColor: .secondarySystemBackground))
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                      .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1.5)
+                  )
+                  .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+              )
+              .offset(x: session.screen_x, y: session.screen_y)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
           }
 
-          ForEach(bridge.remotePeers) { peer in
-            if let x = peer.screen_x, let y = peer.screen_y {
-              let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
-              HStack(spacing: 4) {
-                Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
-                  .font(.system(size: 13, weight: .semibold))
-                  .foregroundStyle(accent)
-                Text(peer.display_name)
-                  .font(.system(size: 10, weight: .medium))
-                  .foregroundStyle(.white)
-                  .padding(.horizontal, 6)
-                  .padding(.vertical, 2)
-                  .background(accent, in: Capsule())
+          ZStack(alignment: .topLeading) {
+            ForEach(bridge.remotePeers) { peer in
+              if let x = peer.screen_x, let y = peer.screen_y {
+                let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
+                HStack(spacing: 4) {
+                  Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
+                  Text(peer.display_name)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(accent, in: Capsule())
+                }
+                .offset(x: x, y: y)
+                .allowsHitTesting(false)
               }
-              .position(x: x + 24, y: y + 10)
-              .allowsHitTesting(false)
             }
           }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
 
           VStack(spacing: 8) {
             HStack {
@@ -195,7 +204,11 @@ struct CanvasIPadApp: App {
                 Divider().frame(height: 18)
 
                 BarButton(systemImage: "plus", label: "New Card") {
-                  bridge.createCardCentered(viewportW: geo.size.width, viewportH: geo.size.height)
+                  bridge.runAction(
+                    id: "board.create_card",
+                    viewportW: geo.size.width,
+                    viewportH: geo.size.height
+                  )
                 }
 
                 BarButton(systemImage: "arrow.uturn.backward", label: "Undo", disabled: !bridge.canUndo) {
