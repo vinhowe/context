@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use client::{PendingOp, SyncClient};
-pub use crdt::{PlainTextCrdt, TextCrdt, Utf16Splice};
+pub use crdt::{LoroTextCrdt, PlainTextCrdt, TextCrdt, Utf16Splice};
 pub use server::{CommittedOp, PushOutcome, SyncServerState};
 pub use undo::{UndoEntry, UndoStack};
 

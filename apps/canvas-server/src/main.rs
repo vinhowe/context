@@ -8,9 +8,10 @@ mod store;
 mod ws;
 
 use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use canvas_schema::BoardId;
+use canvas_schema::{BoardId, ToolPreferences};
 use hub::BoardHub;
 use serde::Serialize;
 use std::net::SocketAddr;
@@ -37,6 +38,7 @@ pub struct ServerConfig {
 pub struct AppState {
     pub config: ServerConfig,
     pub default_board_id: BoardId,
+    pub store: Arc<BoardStore>,
     pub hub: BoardHub,
 }
 
@@ -101,10 +103,54 @@ async fn list_boards(State(state): State<Arc<AppState>>) -> Json<BoardsResponse>
     Json(BoardsResponse { boards })
 }
 
+fn resolve_prefs_user(headers: &HeaderMap) -> Option<String> {
+    if headers
+        .get("x-canvas-guest")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+    {
+        return None;
+    }
+    if let Some(login) = headers
+        .get("tailscale-user-login")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return Some(login.to_owned());
+    }
+    Some("owner".to_owned())
+}
+
+async fn get_user_prefs(
+    headers: HeaderMap,
+    State(state): State<Arc<AppState>>,
+) -> Json<ToolPreferences> {
+    let Some(user_id) = resolve_prefs_user(&headers) else {
+        return Json(ToolPreferences::default());
+    };
+    Json(state.store.load_user_prefs(&user_id))
+}
+
+async fn put_user_prefs(
+    headers: HeaderMap,
+    State(state): State<Arc<AppState>>,
+    Json(prefs): Json<ToolPreferences>,
+) -> (StatusCode, Json<ToolPreferences>) {
+    let Some(user_id) = resolve_prefs_user(&headers) else {
+        return (StatusCode::OK, Json(prefs));
+    };
+    if state.store.save_user_prefs(&user_id, &prefs).is_err() {
+        return (StatusCode::INTERNAL_SERVER_ERROR, Json(prefs));
+    }
+    (StatusCode::OK, Json(prefs))
+}
+
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/api/boards", get(list_boards))
+        .route("/api/prefs", get(get_user_prefs).put(put_user_prefs))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))
         .with_state(state)
@@ -116,13 +162,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&config.data_dir)?;
     let db_path = config.data_dir.join("canvas.sqlite");
     let store = Arc::new(BoardStore::open(&db_path)?);
-    let hub = BoardHub::new(store);
+    let hub = BoardHub::new(Arc::clone(&store));
     let default_board_id = BoardId("home".to_owned());
     let _ = hub.room(&default_board_id).await;
 
     let state = Arc::new(AppState {
         config: config.clone(),
         default_board_id,
+        store,
         hub,
     });
     let app = build_router(state);
@@ -191,5 +238,31 @@ mod tests {
         assert_eq!(undo_seq, 2);
         let (_, after_tree) = hub.semantic_tree(&board_id).await;
         assert!(after_tree.reading_order.is_empty());
+    }
+
+    #[test]
+    fn user_prefs_persist_per_user_and_isolate_share_guests() {
+        let store = BoardStore::open_in_memory().unwrap();
+        assert!(!store.load_user_prefs("owner").vim_mode);
+
+        let prefs = ToolPreferences {
+            vim_mode: true,
+            ..ToolPreferences::default()
+        };
+        store.save_user_prefs("owner", &prefs).unwrap();
+        assert!(store.load_user_prefs("owner").vim_mode);
+        // Other users / guests keep clean defaults.
+        assert!(!store.load_user_prefs("friend@example.com").vim_mode);
+
+        let mut guest_headers = HeaderMap::new();
+        guest_headers.insert("x-canvas-guest", "1".parse().unwrap());
+        assert_eq!(resolve_prefs_user(&guest_headers), None);
+
+        let mut ts_headers = HeaderMap::new();
+        ts_headers.insert("tailscale-user-login", "vin@example.com".parse().unwrap());
+        assert_eq!(
+            resolve_prefs_user(&ts_headers).as_deref(),
+            Some("vin@example.com")
+        );
     }
 }

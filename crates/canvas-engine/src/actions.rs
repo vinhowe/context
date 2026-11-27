@@ -23,6 +23,7 @@ pub enum ActionId {
     ZoomReset,
     ZoomIn,
     ZoomOut,
+    ToggleVimMode,
     OpenCommandPalette,
     ExportFlightTrace,
 }
@@ -321,6 +322,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 1,
     },
     ActionMeta {
+        id: ActionId::ToggleVimMode,
+        key: "editor.toggle_vim_mode",
+        copy_id: "action.toggle_vim_mode",
+        fallback_title: "Toggle Vim Mode",
+        category: "Editor",
+        keywords: &["vim", "modal", "normal", "insert", "keybinds", "keyboard"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::OpenCommandPalette,
         key: "ui.command_palette",
         copy_id: "action.command_palette",
@@ -434,6 +446,9 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ZoomReset => engine.reset_camera(),
         ActionId::ZoomIn => zoom_center(engine, viewport, 1.28),
         ActionId::ZoomOut => zoom_center(engine, viewport, 1.0 / 1.28),
+        ActionId::ToggleVimMode => {
+            engine.prefs.vim_mode = !engine.prefs.vim_mode;
+        }
         ActionId::OpenCommandPalette => return ActionEffect::OpenPalette,
         ActionId::ExportFlightTrace => return ActionEffect::ExportTrace,
     }
@@ -464,12 +479,15 @@ fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
         .camera
         .screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
     let bounds = Rect::new(
-        center.x - 120.0 + stagger,
-        center.y - 65.0 + stagger,
-        240.0,
-        130.0,
+        center.x - 150.0 + stagger,
+        center.y - 75.0 + stagger,
+        300.0,
+        150.0,
     );
-    let _ = engine.create_card(bounds, &format!("Card {}", count + 1));
+    let starter = format!("# Card {}\n\nWrite Markdown or $E = mc^2$", count + 1);
+    if let Ok(id) = engine.create_card(bounds, &starter) {
+        let _ = engine.begin_editing_node(&id);
+    }
 }
 
 fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {

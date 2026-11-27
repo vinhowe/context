@@ -90,6 +90,19 @@ void canvas_queue_presence(CanvasHandle *handle, double screen_x, double screen_
 uint8_t canvas_step_presence(CanvasHandle *handle, double dt_secs);
 char *canvas_remote_peers_screen_json(CanvasHandle *handle);
 
+char *canvas_begin_editing_at(CanvasHandle *handle, double screen_x, double screen_y);
+void canvas_end_editing(CanvasHandle *handle);
+char *canvas_active_edit_session_json(CanvasHandle *handle);
+bool canvas_apply_text_splice(
+    CanvasHandle *handle,
+    const char *node_id,
+    size_t utf16_start,
+    size_t utf16_delete_len,
+    const char *insert_text,
+    size_t next_caret
+);
+char *canvas_visible_cards_json(CanvasHandle *handle, double viewport_w, double viewport_h);
+
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
 
 #ifdef __cplusplus

@@ -91,6 +91,7 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
         }
         "canvas_get_semantic_tree" => call_semantic_tree(&args, state).await,
         "canvas_dispatch_command" => call_dispatch_command(&args, state).await,
+        "canvas_edit_card_text" => call_edit_card_text(&args, state).await,
         "canvas_undo_agent_turn" => call_undo_agent_turn(&args, state).await,
         _ => Err(format!("unknown tool: {name}")),
     };
@@ -152,6 +153,56 @@ async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Va
     }))
 }
 
+async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+    let board_id = BoardId(
+        args.get("board_id")
+            .and_then(Value::as_str)
+            .unwrap_or("home")
+            .to_owned(),
+    );
+    let node_id = args
+        .get("node_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "missing `node_id` argument".to_owned())?;
+    let utf16_start =
+        usize::try_from(args.get("utf16_start").and_then(Value::as_u64).unwrap_or(0)).unwrap_or(0);
+    let utf16_delete_len = usize::try_from(
+        args.get("utf16_delete_len")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+    )
+    .unwrap_or(0);
+    let insert_text = args
+        .get("insert_text")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let agent_turn = args
+        .get("agent_turn")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(|s| AgentTurnId(s.to_owned()));
+    let text = state
+        .hub
+        .edit_agent_card_text(
+            &board_id,
+            node_id,
+            &canvas_sync::Utf16Splice {
+                utf16_start,
+                utf16_delete_len,
+                insert_text,
+            },
+            agent_turn,
+        )
+        .await?;
+    Ok(json!({
+        "board_id": board_id.0,
+        "node_id": node_id,
+        "text": text
+    }))
+}
+
 async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
     let board_id = BoardId(
         args.get("board_id")
@@ -199,6 +250,22 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "board_id": { "type": "string", "default": "home" },
                     "command": { "type": "object" }
+                }
+            }
+        },
+        {
+            "name": "canvas_edit_card_text",
+            "description": "Collaboratively splice Markdown or LaTeX text inside a card via the board's Loro text CRDT, merging live with active human editors.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["node_id", "insert_text"],
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "node_id": { "type": "string" },
+                    "utf16_start": { "type": "integer", "default": 0 },
+                    "utf16_delete_len": { "type": "integer", "default": 0 },
+                    "insert_text": { "type": "string" },
+                    "agent_turn": { "type": "string" }
                 }
             }
         },

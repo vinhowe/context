@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 axum = { workspace = true }
 canvas-engine = { workspace = true }
+canvas-layout = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }

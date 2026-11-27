@@ -19,6 +19,10 @@ check-pr: check-fast
     just build-wasm
     pnpm --filter @context/canvas-web build
 
+# Real-browser visual, DOM-overlap, Live Preview, and reload-persistence verification
+verify-canvas-web:
+    node scripts/verify-canvas-web.ts
+
 # Auto-format workspace (TS/Svelte/JSON + Rust)
 fmt:
     pnpm format

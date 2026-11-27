@@ -47,6 +47,12 @@ pub enum SyncClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wet_ink: Option<InkStroke>,
     },
+    /// Live binary `Loro` CRDT text delta (base64-encoded) for concurrent card editing.
+    TextUpdate {
+        update_b64: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent_turn: Option<AgentTurnId>,
+    },
 }
 
 /// Messages sent from the authoritative sync server to connected clients.
@@ -58,11 +64,21 @@ pub enum SyncServerMsg {
         server_seq: u64,
         nodes: Vec<Node>,
         acked_ops: Vec<OpId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text_snapshot_b64: Option<String>,
     },
     Committed {
         server_seq: u64,
         op_id: OpId,
         ops: Vec<NodeOp>,
+        agent_turn: Option<AgentTurnId>,
+    },
+    /// Broadcast `Loro` CRDT text delta committed on the board.
+    TextUpdate {
+        server_seq: u64,
+        client_id: ClientId,
+        update_b64: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         agent_turn: Option<AgentTurnId>,
     },
     Rejected {

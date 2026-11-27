@@ -103,6 +103,8 @@ final class CanvasEngineBridge {
   var toolMode: CanvasToolMode = .select
   var syncStatus: CanvasSyncStatus = .offline
   var remotePeers: [ScreenPeerPresence] = []
+  var renderedCards: [CanvasRenderedCard] = []
+  var editSession: CanvasEditSession? = nil
   var eraserMode: CanvasEraserMode = .vectorSplit
   var penPresets: [Float] = [2.0, 4.0, 8.0]
   var activePenPreset: Int = 1
@@ -200,6 +202,60 @@ final class CanvasEngineBridge {
 
   func flushSyncOutbox() {
     syncClient?.flushOutbox()
+  }
+
+  // MARK: - Focus-Swap Native Editing & Portable Card Layout
+
+  func beginEditing(atX x: Double, y: Double) {
+    guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8) {
+      editSession = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+    }
+    onNeedsRedraw?()
+  }
+
+  func endEditing() {
+    if let h = handle { canvas_end_editing(h) }
+    editSession = nil
+    onNeedsRedraw?()
+  }
+
+  func applyTextSplice(nodeId: String, start: Int, delLen: Int, insert: String, nextCaret: Int) {
+    guard let h = handle else { return }
+    _ = nodeId.withCString { nid in
+      insert.withCString { ins in
+        canvas_apply_text_splice(h, nid, start, delLen, ins, nextCaret)
+      }
+    }
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func refreshEditSession() {
+    guard let h = handle, let ptr = canvas_active_edit_session_json(h) else {
+      editSession = nil
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8) {
+      editSession = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+    }
+  }
+
+  func refreshRenderedCards(viewportW: Double, viewportH: Double) {
+    guard let h = handle, let ptr = canvas_visible_cards_json(h, viewportW, viewportH) else {
+      renderedCards = []
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8) {
+      renderedCards = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
+    }
   }
 
   deinit {
@@ -521,6 +577,8 @@ final class CanvasEngineBridge {
     }
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
+    refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
+    refreshEditSession()
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
     lastPresenceStepTime = now

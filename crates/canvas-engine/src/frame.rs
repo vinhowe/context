@@ -296,14 +296,10 @@ impl FrameScratch {
                     isolated_passes,
                 );
             }
-            NodeKind::Card { fill, .. } => {
-                push_rect(
-                    &mut self.rect_floats,
-                    node.bounds,
-                    node.rotation_rad,
-                    *fill,
-                    ctx.camera,
-                );
+            NodeKind::Card { .. } => {
+                // Card surfaces and portable Markdown/LaTeX typography are composited by the
+                // theme-aware card layer (`CardLayer.svelte` / `CardLayoutOverlay`), avoiding
+                // double-bordered GPU rect halos behind cards.
             }
             NodeKind::Media { .. } => {
                 let fill = Oklch::new(0.85, 0.01, 240.0, 1.0);

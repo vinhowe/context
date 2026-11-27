@@ -1,4 +1,4 @@
-use crate::BoardDoc;
+use crate::{BoardDoc, LoroTextCrdt, Utf16Splice};
 use canvas_schema::{AtomicPatch, BoardId, ClientId, NodeOp, OpId, SyncClientMsg, SyncServerMsg};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -16,7 +16,7 @@ struct BufferedCommit {
 }
 
 /// Pure Sans-IO sync client state machine with offline queue, gap-free ordering,
-/// and flicker-free optimistic rebase.
+/// flicker-free optimistic rebase, and per-board `Loro` text CRDT sync.
 #[derive(Debug, Clone)]
 pub struct SyncClient {
     pub client_id: ClientId,
@@ -24,12 +24,14 @@ pub struct SyncClient {
     pub is_agent: bool,
     pub server_doc: BoardDoc,
     pub view_doc: BoardDoc,
+    pub text: LoroTextCrdt,
     pub last_seen_seq: u64,
     next_op_seq: u64,
     pending: VecDeque<PendingOp>,
     buffered: BTreeMap<u64, BufferedCommit>,
     outbox: VecDeque<SyncClientMsg>,
     connected: bool,
+    has_unsent_text: bool,
 }
 
 impl SyncClient {
@@ -40,19 +42,39 @@ impl SyncClient {
         display_name: String,
         is_agent: bool,
     ) -> Self {
+        let text = LoroTextCrdt::for_client(&client_id);
         Self {
             client_id,
             display_name,
             is_agent,
             server_doc: BoardDoc::new(board_id.clone()),
             view_doc: BoardDoc::new(board_id),
+            text,
             last_seen_seq: 0,
             next_op_seq: 1,
             pending: VecDeque::new(),
             buffered: BTreeMap::new(),
             outbox: VecDeque::new(),
             connected: false,
+            has_unsent_text: false,
         }
+    }
+
+    /// Apply a local UTF-16 text splice immediately in `Loro` and enqueue its binary delta.
+    pub fn apply_local_text_splice(&mut self, key: &str, splice: &Utf16Splice) -> bool {
+        let delta = self.text.apply_utf16_splice_delta(key, splice);
+        if delta.is_empty() {
+            return false;
+        }
+        if self.connected {
+            self.outbox.push_back(SyncClientMsg::TextUpdate {
+                update_b64: LoroTextCrdt::encode_b64(&delta),
+                agent_turn: None,
+            });
+        } else {
+            self.has_unsent_text = true;
+        }
+        true
     }
 
     /// Apply a local patch optimistically to `view_doc`, enqueue for server ACK, and emit if online.
@@ -76,7 +98,8 @@ impl SyncClient {
         op_id
     }
 
-    /// Called when the transport connects or reconnects: emits `Hello` and re-sends all un-ACKed ops.
+    /// Called when the transport connects or reconnects: emits `Hello`, re-sends un-ACKed ops,
+    /// and flushes any offline `Loro` text edits cleanly via idempotent CRDT snapshot merge.
     pub fn on_connected(&mut self) {
         self.connected = true;
         self.outbox.clear();
@@ -87,6 +110,13 @@ impl SyncClient {
                 op_id: item.op_id.clone(),
                 patch: item.patch.clone(),
             });
+        }
+        if let Some(snap_b64) = self.text.export_snapshot_b64() {
+            self.outbox.push_back(SyncClientMsg::TextUpdate {
+                update_b64: snap_b64,
+                agent_turn: None,
+            });
+            self.has_unsent_text = false;
         }
     }
 
@@ -114,21 +144,25 @@ impl SyncClient {
     }
 
     /// Apply an incoming server message in exact `server_seq` order, rebasing remaining pending ops
-    /// cleanly over `server_doc`. Returns `true` if `view_doc` may have changed.
+    /// cleanly over `server_doc`. Returns `true` if `view_doc` or `text` may have changed.
     pub fn receive_server_msg(&mut self, msg: SyncServerMsg) -> bool {
         match msg {
             SyncServerMsg::Snapshot {
                 server_seq,
                 nodes,
                 acked_ops,
+                text_snapshot_b64,
                 ..
-            } => self.apply_snapshot(server_seq, nodes, acked_ops),
+            } => self.apply_snapshot(server_seq, nodes, acked_ops, text_snapshot_b64),
             SyncServerMsg::Committed {
                 server_seq,
                 op_id,
                 ops,
                 ..
             } => self.apply_committed(server_seq, op_id, ops),
+            SyncServerMsg::TextUpdate { update_b64, .. } => {
+                self.text.import_b64(&update_b64).unwrap_or(false)
+            }
             SyncServerMsg::Rejected { op_id, .. } => {
                 if self.remove_pending(&op_id) {
                     self.rebuild_view();
@@ -176,9 +210,14 @@ impl SyncClient {
         server_seq: u64,
         nodes: Vec<canvas_schema::Node>,
         acked_ops: Vec<OpId>,
+        text_snapshot_b64: Option<String>,
     ) -> bool {
+        let mut text_changed = false;
+        if let Some(b64) = text_snapshot_b64 {
+            text_changed = self.text.import_b64(&b64).unwrap_or(false);
+        }
         if server_seq < self.last_seen_seq {
-            return false;
+            return text_changed;
         }
         self.server_doc.nodes.clear();
         for node in nodes {

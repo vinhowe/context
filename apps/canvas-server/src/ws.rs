@@ -60,6 +60,19 @@ impl SocketSession {
             } => {
                 self.on_presence(cursor, tool, wet_ink).await;
             }
+            SyncClientMsg::TextUpdate {
+                update_b64,
+                agent_turn,
+            } => {
+                let cid = self
+                    .client_id
+                    .clone()
+                    .unwrap_or_else(|| ClientId("anon".to_owned()));
+                self.state
+                    .hub
+                    .apply_text_update(&self.board_id, cid, update_b64, agent_turn)
+                    .await;
+            }
         }
     }
 

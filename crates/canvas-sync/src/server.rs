@@ -1,5 +1,7 @@
-use crate::BoardDoc;
-use canvas_schema::{AgentTurnId, AtomicPatch, BoardId, Node, NodeOp, OpId, SyncServerMsg};
+use crate::{BoardDoc, LoroTextCrdt, Utf16Splice};
+use canvas_schema::{
+    AgentTurnId, AtomicPatch, BoardId, ClientId, Node, NodeOp, OpId, SyncServerMsg,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,10 +27,12 @@ pub enum PushOutcome {
     Rejected(SyncServerMsg),
 }
 
-/// Pure Sans-IO authoritative LWW board state machine (shared by `canvas-server` and DST).
+/// Pure Sans-IO authoritative LWW board state machine + per-board `Loro` text CRDT
+/// (shared by `canvas-server` and DST).
 #[derive(Debug, Clone)]
 pub struct SyncServerState {
     pub doc: BoardDoc,
+    pub text: LoroTextCrdt,
     pub server_seq: u64,
     applied_ops: BTreeMap<OpId, CommittedOp>,
     op_log: Vec<CommittedOp>,
@@ -40,6 +44,7 @@ impl SyncServerState {
     pub fn new(board_id: BoardId) -> Self {
         Self {
             doc: BoardDoc::new(board_id),
+            text: LoroTextCrdt::for_client(&ClientId("server".to_owned())),
             server_seq: 0,
             applied_ops: BTreeMap::new(),
             op_log: Vec::new(),
@@ -47,13 +52,14 @@ impl SyncServerState {
         }
     }
 
-    /// Reconstruct authoritative server state from persisted `SQLite` snapshot + op log.
+    /// Reconstruct authoritative server state from persisted `SQLite` snapshot + op log + `Loro` text bytes.
     #[must_use]
     pub fn from_persisted(
         board_id: BoardId,
         server_seq: u64,
         nodes: Vec<Node>,
         op_log: Vec<CommittedOp>,
+        text_snapshot: Option<&[u8]>,
     ) -> Self {
         let mut doc = BoardDoc::new(board_id);
         for node in nodes {
@@ -62,12 +68,17 @@ impl SyncServerState {
             }
         }
         let _ = doc.apply_ops_sanitized(&[]);
+        let mut text = LoroTextCrdt::for_client(&ClientId("server".to_owned()));
+        if let Some(bytes) = text_snapshot {
+            let _ = text.import_bytes(bytes);
+        }
         let mut applied_ops = BTreeMap::new();
         for entry in &op_log {
             applied_ops.insert(entry.op_id.clone(), entry.clone());
         }
         Self {
             doc,
+            text,
             server_seq,
             applied_ops,
             op_log,
@@ -76,11 +87,20 @@ impl SyncServerState {
     }
 
     /// Handle a client `Hello`: emit incremental `Committed` ops if `last_seen_seq` is covered,
-    /// or a full `Snapshot` if fresh/stale.
+    /// or a full `Snapshot` if fresh/stale (always syncing `Loro` text state).
     #[must_use]
     pub fn handle_hello(&self, last_seen_seq: u64) -> Vec<SyncServerMsg> {
+        let text_sync =
+            self.text
+                .export_snapshot_b64()
+                .map(|update_b64| SyncServerMsg::TextUpdate {
+                    server_seq: self.server_seq,
+                    client_id: ClientId("server".to_owned()),
+                    update_b64,
+                    agent_turn: None,
+                });
         if last_seen_seq == self.server_seq && last_seen_seq > 0 {
-            return Vec::new();
+            return text_sync.into_iter().collect();
         }
         let first_logged = self.op_log.first().map(|entry| entry.server_seq);
         let can_replay = last_seen_seq > 0
@@ -88,18 +108,22 @@ impl SyncServerState {
             && first_logged.is_some_and(|first| last_seen_seq.saturating_add(1) >= first);
 
         if can_replay {
-            return self
+            let mut msgs: Vec<SyncServerMsg> = self
                 .op_log
                 .iter()
                 .filter(|entry| entry.server_seq > last_seen_seq)
                 .map(committed_msg)
                 .collect();
+            if let Some(t) = text_sync {
+                msgs.push(t);
+            }
+            return msgs;
         }
 
         vec![self.snapshot_msg()]
     }
 
-    /// Build a full board `Snapshot` message.
+    /// Build a full board `Snapshot` message including the `Loro` text CRDT snapshot.
     #[must_use]
     pub fn snapshot_msg(&self) -> SyncServerMsg {
         SyncServerMsg::Snapshot {
@@ -107,7 +131,50 @@ impl SyncServerState {
             server_seq: self.server_seq,
             nodes: self.doc.nodes.values().cloned().collect(),
             acked_ops: self.applied_ops.keys().cloned().collect(),
+            text_snapshot_b64: self.text.export_snapshot_b64(),
         }
+    }
+
+    /// Merge an incoming `Loro` CRDT text delta into the authoritative board text doc.
+    ///
+    /// # Errors
+    /// Returns an error string if the base64 or `Loro` payload is malformed.
+    pub fn handle_text_update(
+        &mut self,
+        client_id: ClientId,
+        update_b64: String,
+        agent_turn: Option<AgentTurnId>,
+    ) -> Result<Option<SyncServerMsg>, String> {
+        let changed = self.text.import_b64(&update_b64)?;
+        if !changed {
+            return Ok(None);
+        }
+        Ok(Some(SyncServerMsg::TextUpdate {
+            server_seq: self.server_seq,
+            client_id,
+            update_b64,
+            agent_turn,
+        }))
+    }
+
+    /// Apply a UTF-16 splice directly from an AI MCP peer and return the broadcast message.
+    #[must_use]
+    pub fn apply_agent_text_splice(
+        &mut self,
+        key: &str,
+        splice: &Utf16Splice,
+        agent_turn: Option<AgentTurnId>,
+    ) -> Option<SyncServerMsg> {
+        let delta = self.text.apply_utf16_splice_delta(key, splice);
+        if delta.is_empty() {
+            return None;
+        }
+        Some(SyncServerMsg::TextUpdate {
+            server_seq: self.server_seq,
+            client_id: ClientId("mcp-agent".to_owned()),
+            update_b64: LoroTextCrdt::encode_b64(&delta),
+            agent_turn,
+        })
     }
 
     /// Validate, sanitize, apply, and assign a monotonic `server_seq` to a client patch.

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
   import { onMount } from "svelte";
   import {
     buildInputController,
@@ -7,25 +6,27 @@
     createKeyHandlers,
     downloadFlightTrace,
   } from "#lib/canvas-helpers";
-  import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
-  import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import CanvasChrome from "#lib/components/CanvasChrome.svelte";
+  import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
+  import CardLayer from "#lib/components/CardLayer.svelte";
   import PeerCursors from "#lib/components/PeerCursors.svelte";
-  import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
   import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
   import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
   import type { ToolMode } from "#lib/input";
+  import { loadUserPrefsJson, saveUserPrefs } from "#lib/prefs-sync";
   import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
   import {
     type ActionDescriptor,
     type CanvasBridge,
     createCanvasBridge,
     DEFAULT_TOOL_PREFS,
+    type EditSessionView,
     type EraserMode,
     type PeerCursor,
+    type RenderedCard,
     type SemanticNode,
+    type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
 
@@ -43,6 +44,8 @@
   let syncStatus = $state<SyncStatus>("idle");
   let syncPending = $state(0);
   let remotePeers = $state<PeerCursor[]>([]);
+  let visibleCards = $state<RenderedCard[]>([]);
+  let editSession = $state<EditSessionView | null>(null);
   let semanticNodes = $state<SemanticNode[]>([]);
 
   let bridge: CanvasBridge | null = null;
@@ -56,6 +59,13 @@
     dirty = true;
   }
 
+  function refreshOverlayProjection(): void {
+    if (!bridge || !canvasEl) return;
+    remotePeers = bridge.readRemotePeers();
+    visibleCards = bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight);
+    editSession = bridge.readActiveEditSession();
+  }
+
   function syncUiSlice(): void {
     if (!bridge) return;
     const c = bridge.canvas;
@@ -66,7 +76,7 @@
     canUndo = c.canUndo();
     canRedo = c.canRedo();
     toolPrefs = bridge.readToolPrefs();
-    remotePeers = bridge.readRemotePeers();
+    refreshOverlayProjection();
     semanticNodes = bridge.readSemanticTree().reading_order;
     syncTransport?.flushOutbox();
   }
@@ -82,7 +92,11 @@
       downloadFlightTrace(bridge);
       return;
     }
+    const prevVim = toolPrefs.vim_mode;
     syncUiSlice();
+    if (toolPrefs.vim_mode !== prevVim || actionId.startsWith("eraser.") || actionId.startsWith("pen.")) {
+      saveUserPrefs(toolPrefs);
+    }
     markDirty();
   }
 
@@ -94,17 +108,38 @@
     if (!bridge) return;
     fn(bridge.canvas);
     toolPrefs = bridge.readToolPrefs();
+    saveUserPrefs(toolPrefs);
     markDirty();
+  }
+
+  function handleCanvasDblClick(e: MouseEvent): void {
+    if (!bridge || !canvasEl || toolMode !== "select") return;
+    const rect = canvasEl.getBoundingClientRect();
+    const session = bridge.beginEditingAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (!session) return;
+    editSession = session;
+    refreshOverlayProjection();
+  }
+
+  function handleEditorSplice(splice: TextSpliceInput): void {
+    if (!bridge) return;
+    bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
+    syncUiSlice();
+    dirty = true;
+  }
+
+  function closeEditor(): void {
+    if (!bridge || !editSession) return;
+    bridge.canvas.endEditing();
+    editSession = null;
+    syncUiSlice();
+    dirty = true;
   }
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
-    togglePalette: () => {
-      paletteOpen = !paletteOpen;
-    },
-    setSpacePanning: (active) => {
-      spacePanning = active;
-    },
+    togglePalette: () => (paletteOpen = !paletteOpen),
+    setSpacePanning: (active) => (spacePanning = active),
     syncUiSlice,
     markDirty,
   });
@@ -116,7 +151,7 @@
       hoverPos,
       toolMode,
       toolPrefs,
-      hidden: spacePanning || isDrawingInk || paletteOpen,
+      hidden: spacePanning || isDrawingInk || paletteOpen || editSession !== null,
     });
     const view = bridge.readFrameView({
       viewportW: el.clientWidth,
@@ -130,13 +165,18 @@
 
   async function bootCanvas(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): Promise<void> {
     const boardId = new URLSearchParams(window.location.search).get("board") ?? "home";
-    const [loadedBridge, gpuRenderer] = await Promise.all([createCanvasBridge(boardId), tryCreateWebGpuRenderer(el)]);
+    const [loadedBridge, gpuRenderer, savedPrefs] = await Promise.all([
+      createCanvasBridge(boardId),
+      tryCreateWebGpuRenderer(el),
+      loadUserPrefsJson(),
+    ]);
     if (signal.aborted) {
       loadedBridge.dispose();
       gpuRenderer?.dispose();
       return;
     }
     bridge = loadedBridge;
+    if (savedPrefs) loadedBridge.canvas.applyToolPrefsJson(savedPrefs);
     renderer = gpuRenderer ?? createCanvas2dRenderer(el);
     backend = renderer.backend;
     bridge.canvas.setToolMode(toolMode);
@@ -162,27 +202,21 @@
       getSync: () => syncTransport,
       getToolMode: () => toolMode,
       getSpacePanning: () => spacePanning,
-      setSpacePanning: (active) => {
-        spacePanning = active;
-      },
-      setHoverPos: (pos) => {
-        hoverPos = pos;
-      },
-      setDrawingInk: (drawing) => {
-        isDrawingInk = drawing;
-      },
+      setSpacePanning: (active) => (spacePanning = active),
+      setHoverPos: (pos) => (hoverPos = pos),
+      setDrawingInk: (drawing) => (isDrawingInk = drawing),
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
       onCameraMoved: () => {
         if (bridge) {
           zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
-          remotePeers = bridge.readRemotePeers();
+          refreshOverlayProjection();
         }
-        markDirty();
+        dirty = true;
       },
       onCommitUi: () => {
         syncUiSlice();
-        markDirty();
+        dirty = true;
       },
       markDirty,
     });
@@ -248,76 +282,42 @@
 </script>
 
 <main class="relative h-screen w-screen overflow-hidden bg-background text-foreground">
-  <canvas bind:this={canvasEl} class="block h-full w-full touch-none {cursorClass}"></canvas>
-  <PeerCursors peers={remotePeers} />
-
-  <header class="pointer-events-none fixed inset-x-0 top-4 z-20 flex flex-col gap-2 px-4">
-    <CanvasToolbar
-      {backend}
-      {toolMode}
-      {isApple}
-      {canUndo}
-      {canRedo}
-      {syncStatus}
-      {syncPending}
-      peerCount={remotePeers.length}
-      onOpenPalette={() => {
-        paletteOpen = true;
-      }}
-      onRunAction={runAction}
+  <canvas bind:this={canvasEl} class="block h-full w-full touch-none {cursorClass}" ondblclick={handleCanvasDblClick}
+  ></canvas>
+  <CardLayer cards={visibleCards} />
+  {#if editSession}
+    <CardEditorOverlay
+      session={editSession}
+      layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
+      vimMode={toolPrefs.vim_mode}
+      onSplice={handleEditorSplice}
+      onClose={closeEditor}
     />
-
-    {#if toolMode === "ink" || toolMode === "eraser"}
-      <div class="flex justify-end">
-        <ToolConfigBar
-          {toolMode}
-          prefs={toolPrefs}
-          onSelectPenPreset={(i: number) => updatePrefs((c) => c.selectPenPreset(i))}
-          onSetPenPresetWidth={(i: number, w: number) => updatePrefs((c) => c.setPenPresetWidth(i, w))}
-          onSelectEraserPreset={(i: number) => updatePrefs((c) => c.selectEraserPreset(i))}
-          onSetEraserPresetRadius={(i: number, r: number) => updatePrefs((c) => c.setEraserPresetRadius(i, r))}
-          onSetEraserMode={(m: EraserMode) => updatePrefs((c) => c.setEraserMode(m))}
-          onSelectColor={(i: number) => updatePrefs((c) => c.selectColor(i))}
-          onAddColorOklch={(l: number, ch: number, h: number) => updatePrefs((c) => c.addColorOklch(l, ch, h))}
-        />
-      </div>
-    {/if}
-  </header>
-
-  <div class="pointer-events-none fixed bottom-4 left-4 z-20">
-    <FloatingBar>
-      <Button
-        title="Reset zoom to 100%"
-        class="w-14 px-0 tabular-nums text-muted-foreground hover:text-foreground"
-        onclick={() => runAction("view.zoom_reset")}
-      >
-        <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
-      </Button>
-    </FloatingBar>
-  </div>
-
-  {#if nodeCount === 0}
-    <div
-      class="pointer-events-none fixed inset-x-0 bottom-5 z-10 flex justify-center px-4 text-center text-xs text-muted-foreground"
-    >
-      <div class="inline-flex h-7 items-center rounded-full border border-border bg-surface/90 px-3">
-        <Copy id="empty.board_hint" />
-      </div>
-    </div>
   {/if}
-
-  <CommandPalette
-    open={paletteOpen}
-    search={searchPaletteActions}
-    onRun={runAction}
-    onClose={() => {
-      paletteOpen = false;
-    }}
+  <PeerCursors peers={remotePeers} />
+  <CanvasChrome
+    {backend}
+    {toolMode}
+    {toolPrefs}
+    {isApple}
+    {zoomPercent}
+    {nodeCount}
+    {canUndo}
+    {canRedo}
+    {syncStatus}
+    {syncPending}
+    peerCount={remotePeers.length}
+    {paletteOpen}
+    {semanticNodes}
+    {searchPaletteActions}
+    onTogglePalette={(open: boolean) => (paletteOpen = open)}
+    onRunAction={runAction}
+    onSelectPenPreset={(i: number) => updatePrefs((c) => c.selectPenPreset(i))}
+    onSetPenPresetWidth={(i: number, w: number) => updatePrefs((c) => c.setPenPresetWidth(i, w))}
+    onSelectEraserPreset={(i: number) => updatePrefs((c) => c.selectEraserPreset(i))}
+    onSetEraserPresetRadius={(i: number, r: number) => updatePrefs((c) => c.setEraserPresetRadius(i, r))}
+    onSetEraserMode={(m: EraserMode) => updatePrefs((c) => c.setEraserMode(m))}
+    onSelectColor={(i: number) => updatePrefs((c) => c.selectColor(i))}
+    onAddColorOklch={(l: number, ch: number, h: number) => updatePrefs((c) => c.addColorOklch(l, ch, h))}
   />
-
-  <div class="sr-only" role="application" aria-label="Infinite canvas">
-    {#each semanticNodes as node (node.id)}
-      <div role="article" aria-label={node.label}>{node.label}</div>
-    {/each}
-  </div>
 </main>

@@ -1,10 +1,11 @@
 use crate::store::{BoardStore, BoardSummary};
 use canvas_engine::resolve_command;
+use canvas_layout::layout_card_markdown;
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, ClientId, Command, NodeKind, OpId, PeerPresence,
     SemanticNode, SemanticRole, SemanticTree, SyncServerMsg, deterministic_peer_hue,
 };
-use canvas_sync::{PushOutcome, SyncServerState};
+use canvas_sync::{PushOutcome, SyncServerState, TextCrdt, Utf16Splice};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -168,6 +169,80 @@ impl BoardHub {
         }
     }
 
+    /// Merge a client `Loro` text CRDT delta, persist snapshot to `SQLite`, and broadcast to room peers.
+    pub async fn apply_text_update(
+        &self,
+        board_id: &BoardId,
+        client_id: ClientId,
+        update_b64: String,
+        agent_turn: Option<AgentTurnId>,
+    ) {
+        let room = self.room(board_id).await;
+        let maybe_msg = {
+            let mut state = room.state.lock().await;
+            match state.handle_text_update(client_id, update_b64, agent_turn) {
+                Ok(Some(msg)) => {
+                    if let Err(err) = self.store.persist_text_snapshot(&state) {
+                        eprintln!(
+                            "[canvas-server] persist text error on {}: {err}",
+                            board_id.0
+                        );
+                    }
+                    Some(msg)
+                }
+                Ok(None) => None,
+                Err(err) => {
+                    eprintln!("[canvas-server] text update error on {}: {err}", board_id.0);
+                    None
+                }
+            }
+        };
+        if let Some(msg) = maybe_msg {
+            room.broadcast(&msg);
+        }
+    }
+
+    /// Collaboratively splice a card's Markdown/LaTeX text from an MCP AI peer via `Loro` CRDT.
+    ///
+    /// # Errors
+    /// Returns an error if the target card node does not exist.
+    pub async fn edit_agent_card_text(
+        &self,
+        board_id: &BoardId,
+        node_id: &str,
+        splice: &Utf16Splice,
+        agent_turn: Option<AgentTurnId>,
+    ) -> Result<String, String> {
+        let room = self.room(board_id).await;
+        let (maybe_msg, updated_text) = {
+            let mut state = room.state.lock().await;
+            let text_key = state
+                .doc
+                .nodes
+                .get(&canvas_schema::NodeId(node_id.to_owned()))
+                .and_then(|n| match &n.kind {
+                    NodeKind::Card { text_key, .. } => Some(text_key.clone()),
+                    _ => None,
+                })
+                .ok_or_else(|| format!("card node not found: {node_id}"))?;
+            let msg = state.apply_agent_text_splice(&text_key, splice, agent_turn);
+            if msg.is_some()
+                && let Err(err) = self.store.persist_text_snapshot(&state)
+            {
+                eprintln!(
+                    "[canvas-server] persist text error on {}: {err}",
+                    board_id.0
+                );
+            }
+            let text = state.text.get_text(&text_key);
+            (msg, text)
+        };
+        if let Some(msg) = maybe_msg {
+            room.broadcast(&msg);
+        }
+        Ok(updated_text)
+    }
+
     /// Project the canonical world-space Semantic Tree for a board (used by MCP AI peers).
     pub async fn semantic_tree(&self, board_id: &BoardId) -> (u64, SemanticTree) {
         let room = self.room(board_id).await;
@@ -176,23 +251,7 @@ impl BoardHub {
             .doc
             .nodes
             .values()
-            .map(|n| {
-                let (role, label) = match &n.kind {
-                    NodeKind::Card { text_key, .. } => (SemanticRole::Card, text_key.clone()),
-                    NodeKind::Ink(_) => (SemanticRole::InkStroke, "Ink stroke".to_owned()),
-                    NodeKind::Media { .. } => (SemanticRole::Media, "Media".to_owned()),
-                    NodeKind::Widget { bundle_id, .. } => {
-                        (SemanticRole::Widget, format!("Widget {bundle_id}"))
-                    }
-                };
-                SemanticNode {
-                    id: n.id.clone(),
-                    role,
-                    label,
-                    screen_rect: n.bounds,
-                    children: Vec::new(),
-                }
-            })
+            .map(|n| project_server_semantic_node(n, &state.text))
             .collect();
         nodes.sort_by(|a, b| {
             a.screen_rect
@@ -278,5 +337,65 @@ impl BoardHub {
             client: ClientId("mcp-agent".to_owned()),
             seq,
         }
+    }
+}
+
+fn project_server_semantic_node(
+    n: &canvas_schema::Node,
+    text_crdt: &canvas_sync::LoroTextCrdt,
+) -> SemanticNode {
+    let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
+        NodeKind::Card { text_key, .. } => {
+            let source = text_crdt.get_text(text_key);
+            let layout = layout_card_markdown(&source, n.bounds.width);
+            let label = if layout.spoken_text.is_empty() {
+                text_key.clone()
+            } else {
+                layout.spoken_text.clone()
+            };
+            (
+                SemanticRole::Card,
+                label,
+                layout.heading_level,
+                layout.math_ml.as_ref().map(|_| layout.spoken_text),
+                layout.math_ml,
+                Some(source),
+            )
+        }
+        NodeKind::Ink(_) => (
+            SemanticRole::InkStroke,
+            "Ink stroke".to_owned(),
+            None,
+            None,
+            None,
+            None,
+        ),
+        NodeKind::Media { .. } => (
+            SemanticRole::Media,
+            "Media".to_owned(),
+            None,
+            None,
+            None,
+            None,
+        ),
+        NodeKind::Widget { bundle_id, .. } => (
+            SemanticRole::Widget,
+            format!("Widget {bundle_id}"),
+            None,
+            None,
+            None,
+            None,
+        ),
+    };
+    SemanticNode {
+        id: n.id.clone(),
+        role,
+        label,
+        screen_rect: n.bounds,
+        children: Vec::new(),
+        heading_level,
+        spoken_math,
+        math_ml,
+        markdown_source,
     }
 }

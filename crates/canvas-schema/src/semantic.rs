@@ -22,6 +22,14 @@ pub struct SemanticNode {
     pub label: String,
     pub screen_rect: Rect,
     pub children: Vec<NodeId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading_level: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spoken_math: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub math_ml: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown_source: Option<String>,
 }
 
 /// Full semantic projection in spatial reading order.

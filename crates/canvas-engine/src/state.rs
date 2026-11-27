@@ -74,6 +74,7 @@ pub enum ToolState {
     },
     EditingText {
         node_id: NodeId,
+        caret_utf16: usize,
     },
     InteractingWidget {
         node_id: NodeId,

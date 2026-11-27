@@ -3,6 +3,7 @@
 //! and Semantic Tree projection.
 
 mod actions;
+mod editing;
 mod eraser;
 mod frame;
 mod ink;
@@ -11,19 +12,21 @@ mod presence;
 mod resolve;
 mod state;
 
+use canvas_layout::layout_card_markdown;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, ClientId, Command, InputEvent, Node, NodeId, NodeKind, Rejection,
     SemanticNode, SemanticRole, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
     ToolPreferences,
 };
-use canvas_sync::{BoardDoc, InvariantViolation, PlainTextCrdt, SyncClient, TextCrdt, UndoStack};
+use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, TextCrdt, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
 use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
 use std::collections::{BTreeMap, VecDeque};
 
 pub use actions::{ActionDescriptor, ActionEffect, ActionId};
+pub use editing::{EditSessionView, RenderedCard};
 pub use frame::{
     FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
 };
@@ -45,7 +48,6 @@ pub struct CanvasEngine {
     pub tool: ToolState,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
-    pub text: PlainTextCrdt,
     pub(crate) space_pan_active: bool,
     pub(crate) spring_hold: Option<SpringHold>,
     peers: PeerTracker,
@@ -81,7 +83,6 @@ impl CanvasEngine {
             tool: ToolState::Idle,
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
-            text: PlainTextCrdt::default(),
             space_pan_active: false,
             spring_hold: None,
             peers: PeerTracker::default(),
@@ -100,6 +101,7 @@ impl CanvasEngine {
 
     /// Update client identity before opening a sync connection so generated node/op IDs are unique.
     pub fn set_client_identity(&mut self, client_id: ClientId, display_name: String) {
+        self.sync.text.set_client_id(&client_id);
         self.sync.client_id = client_id;
         self.sync.display_name = display_name;
     }
@@ -120,13 +122,77 @@ impl CanvasEngine {
         self.sync.drain_outbox()
     }
 
-    /// Apply an incoming server sync message; returns `true` when the view or presence changed.
+    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges.
     pub fn receive_sync_msg(&mut self, msg: SyncServerMsg) -> bool {
-        if let SyncServerMsg::PeerPresence { peers } = msg {
-            self.peers.apply_peers(peers, &self.sync.client_id);
-            return true;
+        match msg {
+            SyncServerMsg::PeerPresence { peers } => {
+                self.peers.apply_peers(peers, &self.sync.client_id);
+                true
+            }
+            SyncServerMsg::TextUpdate { update_b64, .. } => {
+                if let ToolState::EditingText {
+                    node_id,
+                    caret_utf16,
+                } = &mut self.tool
+                    && let Some(text_key) = self
+                        .sync
+                        .view_doc
+                        .nodes
+                        .get(node_id)
+                        .and_then(editing::card_text_key)
+                        .map(str::to_owned)
+                    && let Ok((changed, next_caret)) = self.sync.text.import_b64_preserving_caret(
+                        &update_b64,
+                        &text_key,
+                        *caret_utf16,
+                    )
+                {
+                    *caret_utf16 = next_caret;
+                    return changed;
+                }
+                self.sync.text.import_b64(&update_b64).unwrap_or(false)
+            }
+            other => self.sync.receive_server_msg(other),
         }
-        self.sync.receive_server_msg(msg)
+    }
+
+    /// Hit-test a card at `screen_pos` and enter Focus-Swap editing with exact caret placement.
+    pub fn begin_editing_at(&mut self, screen_pos: Vec2) -> Option<EditSessionView> {
+        editing::begin_editing_at(self, screen_pos)
+    }
+
+    /// Enter Focus-Swap editing on `node_id` directly (e.g. immediately after creating a card).
+    pub fn begin_editing_node(&mut self, node_id: &NodeId) -> Option<EditSessionView> {
+        editing::begin_editing_node(self, node_id)
+    }
+
+    /// Exit Focus-Swap editing back to `ToolState::Idle`.
+    pub fn end_editing(&mut self) {
+        if matches!(self.tool, ToolState::EditingText { .. }) {
+            self.tool = ToolState::Idle;
+        }
+    }
+
+    /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
+    #[must_use]
+    pub fn active_edit_session(&self) -> Option<EditSessionView> {
+        editing::active_edit_session(self)
+    }
+
+    /// Apply a native UTF-16 splice into the card's `Loro` text CRDT and queue sync delta.
+    pub fn apply_text_splice(
+        &mut self,
+        node_id: &NodeId,
+        splice: &Utf16Splice,
+        next_caret: usize,
+    ) -> bool {
+        editing::apply_text_splice(self, node_id, splice, next_caret)
+    }
+
+    /// Project all visible cards with their deterministic Rust Markdown + LaTeX layouts.
+    #[must_use]
+    pub fn visible_rendered_cards(&self, viewport: Vec2) -> Vec<RenderedCard> {
+        editing::visible_rendered_cards(self, viewport)
     }
 
     /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.
@@ -260,7 +326,7 @@ impl CanvasEngine {
     pub fn create_card(&mut self, bounds: Rect, label: &str) -> Result<NodeId, Rejection> {
         let id = self.alloc_node_id("card");
         let z_order = format!("a{:06}", self.next_id_seq);
-        let fill = Oklch::new(0.68, 0.12, 255.0, 0.22);
+        let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
         let node = Node {
             id: id.clone(),
             parent: None,
@@ -277,9 +343,9 @@ impl CanvasEngine {
             node,
             agent_turn: None,
         })?;
-        self.text.apply_utf16_splice(
+        let _ = self.sync.apply_local_text_splice(
             &id.0,
-            &canvas_sync::Utf16Splice {
+            &Utf16Splice {
                 utf16_start: 0,
                 utf16_delete_len: 0,
                 insert_text: label.to_owned(),
@@ -533,21 +599,48 @@ impl CanvasEngine {
             n.bounds.width * z,
             n.bounds.height * z,
         );
-        let (role, label) = match &n.kind {
+        let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
             NodeKind::Card { text_key, .. } => {
-                let text = self.text.get_text(text_key);
-                let label = if text.is_empty() {
+                let text = self.sync.text.get_text(text_key);
+                let layout = layout_card_markdown(&text, n.bounds.width);
+                let label = if layout.spoken_text.is_empty() {
                     "Empty card".to_owned()
                 } else {
-                    text
+                    layout.spoken_text.clone()
                 };
-                (SemanticRole::Card, label)
+                (
+                    SemanticRole::Card,
+                    label,
+                    layout.heading_level,
+                    layout.math_ml.as_ref().map(|_| layout.spoken_text),
+                    layout.math_ml,
+                    Some(text),
+                )
             }
-            NodeKind::Ink(_) => (SemanticRole::InkStroke, "Ink stroke".to_owned()),
-            NodeKind::Media { .. } => (SemanticRole::Media, "Media".to_owned()),
-            NodeKind::Widget { bundle_id, .. } => {
-                (SemanticRole::Widget, format!("Widget {bundle_id}"))
-            }
+            NodeKind::Ink(_) => (
+                SemanticRole::InkStroke,
+                "Ink stroke".to_owned(),
+                None,
+                None,
+                None,
+                None,
+            ),
+            NodeKind::Media { .. } => (
+                SemanticRole::Media,
+                "Media".to_owned(),
+                None,
+                None,
+                None,
+                None,
+            ),
+            NodeKind::Widget { bundle_id, .. } => (
+                SemanticRole::Widget,
+                format!("Widget {bundle_id}"),
+                None,
+                None,
+                None,
+                None,
+            ),
         };
         SemanticNode {
             id: n.id.clone(),
@@ -555,6 +648,10 @@ impl CanvasEngine {
             label,
             screen_rect,
             children: Vec::new(),
+            heading_level,
+            spoken_math,
+            math_ml,
+            markdown_source,
         }
     }
 }
@@ -596,8 +693,10 @@ mod tests {
         assert!(engine.redo());
         assert!((engine.doc().nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
 
+        let cards = engine.visible_rendered_cards(Vec2::new(1280.0, 720.0));
+        assert_eq!(cards.len(), 1);
         let frame = engine.prepare_frame(Vec2::new(1280.0, 720.0));
-        assert_eq!(frame.rect_count(), 1);
+        assert_eq!(frame.rect_count(), 0);
     }
 
     #[test]
@@ -802,7 +901,7 @@ mod tests {
                         let _ = ipad.receive_sync_msg(b);
                     }
                 }
-                SyncClientMsg::Presence { .. } => {}
+                SyncClientMsg::Presence { .. } | SyncClientMsg::TextUpdate { .. } => {}
             }
         }
         for msg in ipad.drain_sync_outbox() {
@@ -819,7 +918,7 @@ mod tests {
                         let _ = ipad.receive_sync_msg(b);
                     }
                 }
-                SyncClientMsg::Presence { .. } => {}
+                SyncClientMsg::Presence { .. } | SyncClientMsg::TextUpdate { .. } => {}
             }
         }
         assert_eq!(web.doc().nodes.len(), 2);
@@ -955,6 +1054,66 @@ mod tests {
                 .prepare_frame(Vec2::new(800.0, 600.0))
                 .ink_segment_count(),
             0
+        );
+    }
+
+    #[test]
+    fn focus_swap_editing_syncs_loro_text_and_projects_semantic_math() {
+        let board = BoardId("focus-swap".to_owned());
+        let mut server = canvas_sync::SyncServerState::new(board.clone());
+        let mut a = CanvasEngine::with_client(
+            board.clone(),
+            ClientId("peer-a".to_owned()),
+            "A".to_owned(),
+            false,
+        );
+        let mut b =
+            CanvasEngine::with_client(board, ClientId("peer-b".to_owned()), "B".to_owned(), false);
+        a.sync_connected();
+        b.sync_connected();
+
+        let id = a
+            .create_card(Rect::new(20.0, 20.0, 300.0, 140.0), "# Math\n\n$x^2$")
+            .unwrap();
+        let session = a.begin_editing_at(Vec2::new(40.0, 35.0)).unwrap();
+        assert_eq!(session.node_id, id.0);
+        assert!(!session.use_upright_lens);
+
+        // Drain A's node creation + initial Loro text delta into server & Peer B.
+        for msg in a.drain_sync_outbox() {
+            match msg {
+                SyncClientMsg::PushPatch { op_id, patch } => {
+                    if let canvas_sync::PushOutcome::Broadcast(reply) =
+                        server.handle_push(op_id, patch)
+                    {
+                        let _ = a.receive_sync_msg(reply.clone());
+                        let _ = b.receive_sync_msg(reply);
+                    }
+                }
+                SyncClientMsg::TextUpdate {
+                    update_b64,
+                    agent_turn,
+                } => {
+                    if let Ok(Some(reply)) =
+                        server.handle_text_update(a.sync.client_id.clone(), update_b64, agent_turn)
+                    {
+                        let _ = b.receive_sync_msg(reply);
+                    }
+                }
+                SyncClientMsg::Hello { .. } | SyncClientMsg::Presence { .. } => {}
+            }
+        }
+
+        // Peer B renders the exact Markdown heading + spoken math + MathML in its Semantic Tree.
+        let tree = b.semantic_tree();
+        assert_eq!(tree.reading_order.len(), 1);
+        assert_eq!(tree.reading_order[0].heading_level, Some(1));
+        assert!(tree.reading_order[0].label.contains("x squared"));
+        assert!(
+            tree.reading_order[0]
+                .math_ml
+                .as_deref()
+                .is_some_and(|m| m.contains("<msup>"))
         );
     }
 }

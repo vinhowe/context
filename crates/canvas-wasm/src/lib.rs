@@ -3,10 +3,13 @@
 //! with outer-boundary `catch_unwind` containment.
 
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, StylusSample, SyncServerMsg,
+    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
+    SyncServerMsg,
 };
+use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use wasm_bindgen::prelude::*;
 
@@ -100,6 +103,21 @@ impl WasmCanvas {
         self.engine
             .prefs
             .add_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0))
+    }
+
+    #[wasm_bindgen(js_name = setVimMode)]
+    pub fn set_vim_mode(&mut self, enabled: bool) {
+        self.engine.prefs.vim_mode = enabled;
+    }
+
+    /// Hydrate per-user `ToolPreferences` from synced JSON (returns `true` on valid payload).
+    #[wasm_bindgen(js_name = applyToolPrefsJson)]
+    pub fn apply_tool_prefs_json(&mut self, prefs_json: &str) -> bool {
+        let Ok(prefs) = serde_json::from_str::<canvas_schema::ToolPreferences>(prefs_json) else {
+            return false;
+        };
+        self.engine.prefs = prefs;
+        true
     }
 
     /// Return current syncable `ToolPreferences` as JSON.
@@ -484,6 +502,90 @@ impl WasmCanvas {
     pub fn undo_agent_turn(&mut self, turn_id: &str) -> bool {
         self.engine
             .undo_agent_turn(&AgentTurnId(turn_id.to_owned()))
+    }
+
+    /// Hit-test a card at `(screen_x, screen_y)` and enter Focus-Swap editing; returns JSON `EditSessionView | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = beginEditingAt)]
+    pub fn begin_editing_at(&mut self, screen_x: f64, screen_y: f64) -> Result<String, JsValue> {
+        let session = self.engine.begin_editing_at(Vec2::new(screen_x, screen_y));
+        serde_json::to_string(&session)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Enter Focus-Swap editing on a specific card node ID; returns JSON `EditSessionView | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = beginEditingNode)]
+    pub fn begin_editing_node(&mut self, node_id: &str) -> Result<String, JsValue> {
+        let session = self.engine.begin_editing_node(&NodeId(node_id.to_owned()));
+        serde_json::to_string(&session)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = endEditing)]
+    pub fn end_editing(&mut self) {
+        self.engine.end_editing();
+    }
+
+    /// Return the current Focus-Swap editing session as JSON (`EditSessionView | null`).
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = activeEditSessionJson)]
+    pub fn active_edit_session_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.active_edit_session())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Apply a native UTF-16 splice from DOM `<textarea>` into `Loro` CRDT and queue sync delta.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = applyTextSplice)]
+    pub fn apply_text_splice(
+        &mut self,
+        node_id: &str,
+        utf16_start: usize,
+        utf16_delete_len: usize,
+        insert_text: &str,
+        next_caret: usize,
+    ) -> bool {
+        self.engine.apply_text_splice(
+            &NodeId(node_id.to_owned()),
+            &Utf16Splice {
+                utf16_start,
+                utf16_delete_len,
+                insert_text: insert_text.to_owned(),
+            },
+            next_caret,
+        )
+    }
+
+    /// Return all visible cards with deterministic Rust Markdown + LaTeX layout runs as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = visibleCardsJson)]
+    pub fn visible_cards_json(&self, viewport_w: f64, viewport_h: f64) -> Result<String, JsValue> {
+        let cards = self
+            .engine
+            .visible_rendered_cards(Vec2::new(viewport_w, viewport_h));
+        serde_json::to_string(&cards)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Lay out a single LaTeX expression deterministically via Rust `BuiltInMathLayouter` as JSON.
+    /// Used by Obsidian-style Live Preview widgets so edit-mode math matches at-rest math identically.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = layoutMathJson)]
+    pub fn layout_math_json(&self, latex: &str, display_mode: bool) -> Result<String, JsValue> {
+        let laid = BuiltInMathLayouter.layout_math(latex, display_mode);
+        serde_json::to_string(&laid)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 }
 

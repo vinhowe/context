@@ -1,6 +1,9 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BoardId, ClientId, EraserMode, InputEvent, StylusSample, SyncServerMsg};
+use canvas_schema::{
+    BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg,
+};
+use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
 use core::ptr;
 use std::ffi::CString;
@@ -539,6 +542,86 @@ pub extern "C" fn canvas_step_presence(handle: *mut CanvasHandle, dt_secs: f64) 
 pub extern "C" fn canvas_remote_peers_screen_json(handle: *mut CanvasHandle) -> *mut c_char {
     let json = with_handle(handle, |eng| {
         serde_json::to_string(&eng.remote_peers_screen()).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Hit-test a card at `(screen_x, screen_y)` and enter Focus-Swap editing; returns JSON `EditSessionView | null`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_begin_editing_at(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.begin_editing_at(Vec2::new(screen_x, screen_y)))
+            .unwrap_or_else(|_| "null".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_end_editing(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::end_editing);
+}
+
+/// Return active Focus-Swap edit session as JSON (`EditSessionView | null`).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_active_edit_session_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.active_edit_session()).unwrap_or_else(|_| "null".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Apply a UTF-16 splice from `UITextView` into `Loro` CRDT and queue sync delta.
+///
+/// # Safety
+/// `node_id` and `insert_text` must be null or valid NUL-terminated UTF-8 C strings.
+#[allow(clippy::too_many_arguments)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_apply_text_splice(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    utf16_start: usize,
+    utf16_delete_len: usize,
+    insert_text: *const c_char,
+    next_caret: usize,
+) -> bool {
+    if node_id.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let text = if insert_text.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(insert_text) }
+            .to_str()
+            .unwrap_or("")
+    };
+    with_handle(handle, |eng| {
+        eng.apply_text_splice(
+            &NodeId(id.to_owned()),
+            &Utf16Splice {
+                utf16_start,
+                utf16_delete_len,
+                insert_text: text.to_owned(),
+            },
+            next_caret,
+        )
+    })
+}
+
+/// Return visible cards with Rust-laid-out Markdown + LaTeX runs as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_visible_cards_json(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.visible_rendered_cards(Vec2::new(viewport_w, viewport_h)))
+            .unwrap_or_else(|_| "[]".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }

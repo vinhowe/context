@@ -1,4 +1,4 @@
-use canvas_schema::{BoardId, Node};
+use canvas_schema::{BoardId, Node, ToolPreferences};
 use canvas_sync::{CommittedOp, SyncServerState};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -34,15 +34,21 @@ impl BoardStore {
             "CREATE TABLE IF NOT EXISTS boards (
                 board_id TEXT PRIMARY KEY,
                 server_seq INTEGER NOT NULL,
-                nodes_json TEXT NOT NULL
+                nodes_json TEXT NOT NULL,
+                text_snapshot BLOB
             );
             CREATE TABLE IF NOT EXISTS board_ops (
                 board_id TEXT NOT NULL,
                 server_seq INTEGER NOT NULL,
                 op_json TEXT NOT NULL,
                 PRIMARY KEY (board_id, server_seq)
+            );
+            CREATE TABLE IF NOT EXISTS user_prefs (
+                user_id TEXT PRIMARY KEY,
+                prefs_json TEXT NOT NULL
             );",
         )?;
+        let _ = conn.execute("ALTER TABLE boards ADD COLUMN text_snapshot BLOB", []);
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -59,15 +65,21 @@ impl BoardStore {
             "CREATE TABLE IF NOT EXISTS boards (
                 board_id TEXT PRIMARY KEY,
                 server_seq INTEGER NOT NULL,
-                nodes_json TEXT NOT NULL
+                nodes_json TEXT NOT NULL,
+                text_snapshot BLOB
             );
             CREATE TABLE IF NOT EXISTS board_ops (
                 board_id TEXT NOT NULL,
                 server_seq INTEGER NOT NULL,
                 op_json TEXT NOT NULL,
                 PRIMARY KEY (board_id, server_seq)
+            );
+            CREATE TABLE IF NOT EXISTS user_prefs (
+                user_id TEXT PRIMARY KEY,
+                prefs_json TEXT NOT NULL
             );",
         )?;
+        let _ = conn.execute("ALTER TABLE boards ADD COLUMN text_snapshot BLOB", []);
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -79,23 +91,29 @@ impl BoardStore {
         let Ok(conn) = self.conn.lock() else {
             return SyncServerState::new(board_id.clone());
         };
-        let row: Option<(i64, String)> = conn
+        let row: Option<(i64, String, Option<Vec<u8>>)> = conn
             .query_row(
-                "SELECT server_seq, nodes_json FROM boards WHERE board_id = ?1",
+                "SELECT server_seq, nodes_json, text_snapshot FROM boards WHERE board_id = ?1",
                 params![&board_id.0],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .ok()
             .flatten();
 
-        let Some((seq_i64, nodes_json)) = row else {
+        let Some((seq_i64, nodes_json, text_snapshot)) = row else {
             return SyncServerState::new(board_id.clone());
         };
         let server_seq = u64::try_from(seq_i64).unwrap_or(0);
         let nodes: Vec<Node> = serde_json::from_str(&nodes_json).unwrap_or_default();
         let op_log = load_op_log(&conn, &board_id.0);
-        SyncServerState::from_persisted(board_id.clone(), server_seq, nodes, op_log)
+        SyncServerState::from_persisted(
+            board_id.clone(),
+            server_seq,
+            nodes,
+            op_log,
+            text_snapshot.as_deref(),
+        )
     }
 
     /// Persist an accepted commit and updated board snapshot atomically.
@@ -110,6 +128,7 @@ impl BoardStore {
         let nodes: Vec<&Node> = state.doc.nodes.values().collect();
         let nodes_json =
             serde_json::to_string(&nodes).map_err(|e| format!("serialize nodes: {e}"))?;
+        let text_snap = state.text.export_snapshot();
         let op_json = serde_json::to_string(entry).map_err(|e| format!("serialize op: {e}"))?;
         let seq_i64 = i64::try_from(state.server_seq).unwrap_or(i64::MAX);
         let entry_seq_i64 = i64::try_from(entry.server_seq).unwrap_or(i64::MAX);
@@ -122,12 +141,13 @@ impl BoardStore {
             .transaction()
             .map_err(|e| format!("sqlite tx begin: {e}"))?;
         tx.execute(
-            "INSERT INTO boards (board_id, server_seq, nodes_json)
-             VALUES (?1, ?2, ?3)
+            "INSERT INTO boards (board_id, server_seq, nodes_json, text_snapshot)
+             VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(board_id) DO UPDATE SET
                server_seq = excluded.server_seq,
-               nodes_json = excluded.nodes_json",
-            params![&state.doc.id.0, seq_i64, nodes_json],
+               nodes_json = excluded.nodes_json,
+               text_snapshot = excluded.text_snapshot",
+            params![&state.doc.id.0, seq_i64, nodes_json, text_snap],
         )
         .map_err(|e| format!("sqlite upsert board: {e}"))?;
         tx.execute(
@@ -144,6 +164,30 @@ impl BoardStore {
             );
         }
         tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))
+    }
+
+    /// Persist only the updated `Loro` text snapshot for a board.
+    ///
+    /// # Errors
+    /// Returns an error string if the `SQLite` upsert fails.
+    pub fn persist_text_snapshot(&self, state: &SyncServerState) -> Result<(), String> {
+        let nodes: Vec<&Node> = state.doc.nodes.values().collect();
+        let nodes_json =
+            serde_json::to_string(&nodes).map_err(|e| format!("serialize nodes: {e}"))?;
+        let text_snap = state.text.export_snapshot();
+        let seq_i64 = i64::try_from(state.server_seq).unwrap_or(i64::MAX);
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
+        conn.execute(
+            "INSERT INTO boards (board_id, server_seq, nodes_json, text_snapshot)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(board_id) DO UPDATE SET text_snapshot = excluded.text_snapshot",
+            params![&state.doc.id.0, seq_i64, nodes_json, text_snap],
+        )
+        .map(|_| ())
+        .map_err(|e| format!("sqlite persist text snapshot: {e}"))
     }
 
     /// List all persisted boards with their revision and node counts.
@@ -175,6 +219,45 @@ impl BoardStore {
                 }
             })
             .collect()
+    }
+
+    /// Load synced per-user `ToolPreferences` (falls back to clean defaults if unseen).
+    #[must_use]
+    pub fn load_user_prefs(&self, user_id: &str) -> ToolPreferences {
+        let Ok(conn) = self.conn.lock() else {
+            return ToolPreferences::default();
+        };
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT prefs_json FROM user_prefs WHERE user_id = ?1",
+                params![user_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        raw.and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default()
+    }
+
+    /// Persist synced per-user `ToolPreferences` in `SQLite` WAL.
+    ///
+    /// # Errors
+    /// Returns an error message string if serialization or `SQLite` write fails.
+    pub fn save_user_prefs(&self, user_id: &str, prefs: &ToolPreferences) -> Result<(), String> {
+        let prefs_json =
+            serde_json::to_string(prefs).map_err(|e| format!("serialize prefs: {e}"))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
+        conn.execute(
+            "INSERT INTO user_prefs (user_id, prefs_json) VALUES (?1, ?2)
+             ON CONFLICT(user_id) DO UPDATE SET prefs_json = excluded.prefs_json",
+            params![user_id, prefs_json],
+        )
+        .map(|_| ())
+        .map_err(|e| format!("sqlite save prefs: {e}"))
     }
 }
 

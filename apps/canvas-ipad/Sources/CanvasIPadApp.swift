@@ -73,6 +73,37 @@ struct CanvasIPadApp: App {
           MetalCanvasRepresentable(bridge: bridge)
             .ignoresSafeArea()
 
+          CardLayoutOverlay(cards: bridge.renderedCards)
+
+          if let session = bridge.editSession {
+            NativeCardTextView(
+              session: session,
+              onSplice: { nid, start, del, ins, caret in
+                bridge.applyTextSplice(
+                  nodeId: nid,
+                  start: start,
+                  delLen: del,
+                  insert: ins,
+                  nextCaret: caret
+                )
+              },
+              onClose: { bridge.endEditing() }
+            )
+            .frame(
+              width: max(session.screen_width, 240),
+              height: max(session.screen_height, 130)
+            )
+            .background(
+              RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(uiColor: .systemBackground).opacity(0.96))
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+            )
+            .position(
+              x: session.screen_x + max(session.screen_width, 240) * 0.5,
+              y: session.screen_y + max(session.screen_height, 130) * 0.5
+            )
+          }
+
           ForEach(bridge.remotePeers) { peer in
             if let x = peer.screen_x, let y = peer.screen_y {
               let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor

@@ -30,6 +30,8 @@ declare module "$canvas-wasm" {
     setEraserMode(mode: string): void;
     selectColor(index: number): void;
     addColorOklch(l: number, c: number, h: number): number;
+    setVimMode(enabled: boolean): void;
+    applyToolPrefsJson(prefsJson: string): boolean;
     toolPrefsJson(): string;
     activePenWidth(): number;
     activeEraserRadius(): number;
@@ -74,6 +76,19 @@ declare module "$canvas-wasm" {
     remotePeersScreenJson(): string;
     syncPendingCount(): number;
     undoAgentTurn(turnId: string): boolean;
+    beginEditingAt(screenX: number, screenY: number): string;
+    beginEditingNode(nodeId: string): string;
+    endEditing(): void;
+    activeEditSessionJson(): string;
+    applyTextSplice(
+      nodeId: string,
+      utf16Start: number,
+      utf16DeleteLen: number,
+      insertText: string,
+      nextCaret: number,
+    ): boolean;
+    visibleCardsJson(viewportW: number, viewportH: number): string;
+    layoutMathJson(latex: string, displayMode: boolean): string;
   }
 
   export default function init(): Promise<InitOutput>;

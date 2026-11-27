@@ -1,4 +1,4 @@
-use crate::{PushOutcome, SyncClient, SyncServerState, UndoStack};
+use crate::{PushOutcome, SyncClient, SyncServerState, TextCrdt, UndoStack};
 use canvas_math::{Oklch, Rect};
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, ClientId, Node, NodeId, NodeKind, NodeOp, SyncClientMsg,
@@ -190,14 +190,45 @@ fn edit_reparent(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
     }
 }
 
+fn edit_text(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
+    let key = ids
+        .get(rng.range(ids.len()))
+        .map_or("shared-card", |id| id.0.as_str());
+    let cur = peer.client.text.get_text(key);
+    let len_utf16: usize = cur.chars().map(char::len_utf16).sum();
+    let start = rng.range(len_utf16.saturating_add(1));
+    let del = if len_utf16 > start && rng.range(3) == 0 {
+        rng.range((len_utf16 - start).min(4).saturating_add(1))
+    } else {
+        0
+    };
+    let snippets = ["hello ", "$x^2$ ", "# Title\n", "world", "α+β", ""];
+    let insert = snippets
+        .get(rng.range(snippets.len()))
+        .copied()
+        .unwrap_or("x");
+    let _ = peer.client.apply_local_text_splice(
+        key,
+        &crate::Utf16Splice {
+            utf16_start: start,
+            utf16_delete_len: del,
+            insert_text: insert.to_owned(),
+        },
+    );
+    if peer.online {
+        peer.in_flight_to_server.extend(peer.client.drain_outbox());
+    }
+}
+
 fn apply_random_edit(peer: &mut SimPeer, rng: &mut Rng, turn_counter: &mut u64) {
     let ids: Vec<NodeId> = peer.client.view_doc.nodes.keys().cloned().collect();
-    match rng.range(7) {
+    match rng.range(9) {
         0 | 1 => edit_create(peer, &ids, rng, turn_counter),
         2 if !ids.is_empty() => edit_translate(peer, &ids, rng),
         3 if !ids.is_empty() => edit_delete(peer, &ids, rng),
         4 if ids.len() >= 2 => edit_reparent(peer, &ids, rng),
-        5 => {
+        5 | 6 => edit_text(peer, &ids, rng),
+        7 => {
             if let Some(patch) = peer.undo.pop_undo() {
                 peer.last_created_unacked = None;
                 peer.submit(patch, false);
@@ -243,6 +274,22 @@ fn route_to_server(
                 }
             }
         },
+        SyncClientMsg::TextUpdate {
+            update_b64,
+            agent_turn,
+        } => {
+            let sender_id = peers.get(sender_idx).map_or_else(
+                || ClientId("unknown".to_owned()),
+                |p| p.client.client_id.clone(),
+            );
+            if let Ok(Some(bcast)) = server.handle_text_update(sender_id, update_b64, agent_turn) {
+                for peer in peers.iter_mut() {
+                    if peer.online {
+                        peer.inbox.push(bcast.clone());
+                    }
+                }
+            }
+        }
         SyncClientMsg::Presence { .. } => {}
     }
 }
@@ -375,6 +422,12 @@ fn assert_converged(server: &SyncServerState, peers: &[SimPeer], seed: u64) {
         assert_eq!(
             peer.client.view_doc.nodes, server.doc.nodes,
             "DST seed {seed}: peer {} nodes differ from server",
+            peer.client.client_id.0
+        );
+        assert_eq!(
+            peer.client.text.all_texts(),
+            server.text.all_texts(),
+            "DST seed {seed}: peer {} Loro text CRDT diverged from server",
             peer.client.client_id.0
         );
     }
