@@ -53,6 +53,16 @@
     if (pasted) image = pasted;
   }
 
+  async function captureElementShot(): Promise<void> {
+    const pad = 24;
+    const x = Math.max(0, Math.floor(target.rect.x - pad));
+    const y = Math.max(0, Math.floor(target.rect.y - pad));
+    const width = Math.min(window.innerWidth - x, Math.ceil(target.rect.width + pad * 2));
+    const height = Math.min(window.innerHeight - y, Math.ceil(target.rect.height + pad * 2));
+    const shot = await devFeedback.captureScreenshot(width > 16 && height > 16 ? { x, y, width, height } : undefined);
+    if (shot) image = shot;
+  }
+
   async function submitFeedback(): Promise<void> {
     saving = true;
     try {
@@ -119,6 +129,8 @@
     <div class="dr-actions">
       {#if image}
         <button type="button" class="dr-chip" onclick={() => (image = null)}>Image ({image.ext}) ×</button>
+      {:else if devFeedback.canCapture}
+        <button type="button" class="dr-chip" onclick={() => void captureElementShot()}>Shot</button>
       {/if}
       <button
         type="button"

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { IssueStore } from "@context/issues";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHub, type Hub } from "./hub.js";
 
@@ -116,5 +117,77 @@ describe("hub /issues/* doorway", () => {
     expect(state.issues).toEqual([]);
     expect(state.copy).toHaveLength(1);
     expect(state.copy[0]).toMatchObject({ copyId: "sidebar.mode.normal", status: "approved", template: "Normal" });
+  });
+
+  it("streams initial ops, HTTP pushes, and direct disk CLI writes over SSE", async () => {
+    const { base, issuesDir } = await startHub();
+    const ac = new AbortController();
+    const res = await fetch(`${base}/issues/stream?after=0`, { signal: ac.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+
+    const body = res.body as ReadableStream<Uint8Array> | null;
+    if (!body) throw new Error("missing SSE body");
+    const reader = body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    async function nextEvent(): Promise<{ ops: { opId: string }[]; cursor: number }> {
+      while (!buf.includes("\n\n")) {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error("stream closed early");
+        buf += dec.decode(chunk.value, { stream: true });
+      }
+      const idx = buf.indexOf("\n\n");
+      const frame = buf.slice(0, idx);
+      buf = buf.slice(idx + 2);
+      const line = frame.split("\n").find((l) => l.startsWith("data: "));
+      if (!line) return nextEvent();
+      return JSON.parse(line.slice("data: ".length)) as { ops: { opId: string }[]; cursor: number };
+    }
+
+    expect(await nextEvent()).toEqual({ ops: [], cursor: 0 });
+
+    // 1. Live HTTP POST push
+    await fetch(`${base}/issues/ops`, {
+      method: "POST",
+      body: JSON.stringify({
+        ops: [
+          {
+            opId: "op-sse-1",
+            at: "2026-11-27T12:00:00Z",
+            actor: "vin",
+            device: "photon",
+            issueId: "i-aa11bb",
+            type: "create",
+            title: "Live push test",
+          },
+        ],
+      }),
+    });
+    const ev1 = await nextEvent();
+    expect(ev1.cursor).toBe(1);
+    expect(ev1.ops.map((o) => o.opId)).toEqual(["op-sse-1"]);
+
+    // 2. Direct disk write (simulating a CLI agent running `pnpm issue start` in another worktree)
+    const cliStore = new IssueStore(issuesDir);
+    cliStore.append([
+      {
+        opId: "op-sse-2",
+        at: "2026-11-27T12:01:00Z",
+        actor: "claude",
+        device: "neutron",
+        issueId: "i-aa11bb",
+        type: "update",
+        status: "in_progress",
+        claim: { branch: "feat/sse" },
+      },
+    ]);
+    const ev2 = await nextEvent();
+    expect(ev2.cursor).toBe(2);
+    expect(ev2.ops.map((o) => o.opId)).toEqual(["op-sse-2"]);
+
+    ac.abort();
+    await reader.cancel().catch(() => undefined);
   });
 });

@@ -21,7 +21,7 @@ const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafa
 function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   const kind = value.kind;
-  return kind === "focus" || kind === "thread" || kind === "draft";
+  return kind === "focus" || kind === "thread" || kind === "draft" || kind === "issues";
 }
 
 export class AgentsWindow {

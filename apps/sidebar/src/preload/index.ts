@@ -68,6 +68,7 @@ const api = {
   reviewCreate: (input: Requests["review:create"]["args"][0]) => invoke("review:create", input),
   reviewDismiss: (id: string) => invoke("review:dismiss", id),
   reviewCopy: (update: Requests["review:copy"]["args"][0]) => invoke("review:copy", update),
+  reviewCapture: (rect?: Requests["review:capture"]["args"][0]) => invoke("review:capture", rect),
 
   report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
   reportStall: (ms: number, message: string) => tell("diag:stall", ms, message),

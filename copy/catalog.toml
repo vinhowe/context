@@ -582,6 +582,66 @@ template = "First"
 status = "draft"
 template = "Up"
 
+[entries."agents.keys.approveIssue"]
+status = "draft"
+template = "Approve and close issue (or approve copy)"
+
+[entries."agents.keys.blockIssue"]
+status = "draft"
+template = "Add or remove blocker"
+
+[entries."agents.keys.dismissIssue"]
+status = "draft"
+template = "Dismiss issue"
+
+[entries."agents.keys.editIssue"]
+status = "draft"
+template = "Edit issue title and body"
+
+[entries."agents.keys.filterIssues"]
+status = "draft"
+template = "Jump to issue or view"
+
+[entries."agents.keys.goIssues"]
+status = "draft"
+template = "Go to issues"
+
+[entries."agents.keys.goVerify"]
+status = "draft"
+template = "Go to verify queue"
+
+[entries."agents.keys.newIssue"]
+status = "draft"
+template = "New issue"
+
+[entries."agents.keys.noteIssue"]
+status = "draft"
+template = "Add a note to the issue"
+
+[entries."agents.keys.openIssue"]
+status = "draft"
+template = "Open linked thread"
+
+[entries."agents.keys.parkIssue"]
+status = "draft"
+template = "Park for later or promote to open"
+
+[entries."agents.keys.rejectIssue"]
+status = "draft"
+template = "Reject and reopen with a note"
+
+[entries."agents.keys.spawnIssue"]
+status = "draft"
+template = "Start an agent thread for this issue"
+
+[entries."agents.keys.tabNext"]
+status = "draft"
+template = "Next issues tab"
+
+[entries."agents.keys.tabPrev"]
+status = "draft"
+template = "Previous issues tab"
+
 [entries."agents.keys.yank"]
 status = "draft"
 template = "Copy the item's text"
@@ -665,6 +725,10 @@ template = "Requests"
 [entries."agents.region.sidebar"]
 status = "draft"
 template = "Threads"
+
+[entries."agents.region.issues"]
+status = "draft"
+template = "Issues"
 
 [entries."agents.region.transcript"]
 status = "draft"

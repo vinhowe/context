@@ -1,10 +1,11 @@
 // Isolated HTTP doorway for the repo-backed issue store (`@context/issues`):
 //   GET  /issues/ops?after=N         { ops, cursor }
 //   POST /issues/ops  { ops }        append idempotent ops; { accepted, cursor }
-//   GET  /issues/state               materialized { issues, cursor }
+//   GET  /issues/state               materialized { issues, copy, cursor }
+//   GET  /issues/stream?after=N      Server-Sent Events live stream (POST + fs.watch)
 //   PUT|GET|HEAD /issues/assets/<sha>.<ext>   isolated attachment blobs
 // Completely separate from hub.db (personal notes) and personal AssetStore.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, statSync, watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
 
@@ -17,8 +18,123 @@ const ASSET_TYPES: Partial<Record<string, string>> = {
   svg: "image/svg+xml",
 };
 
+const CORS_HEADERS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, PUT, HEAD, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
+const WATCH_DEBOUNCE_MS = 30;
+const KEEPALIVE_MS = 25_000;
+
+interface StreamClient {
+  res: ServerResponse;
+  cursor: number;
+}
+
+class IssueStreamHub {
+  readonly store: IssueStore;
+  private readonly clients = new Set<StreamClient>();
+  private watcher: FSWatcher | null = null;
+  private debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(store: IssueStore) {
+    this.store = store;
+  }
+
+  subscribe(req: IncomingMessage, res: ServerResponse, after: number): void {
+    res.writeHead(200, {
+      ...CORS_HEADERS,
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+    });
+    const initial = this.store.opsAfter(after);
+    const client: StreamClient = { res, cursor: initial.cursor };
+    res.write(`event: ops\ndata: ${JSON.stringify(initial)}\n\n`);
+    this.clients.add(client);
+    this.ensureWatching();
+    req.on("close", () => {
+      this.clients.delete(client);
+      if (this.clients.size === 0) this.stopWatching();
+    });
+  }
+
+  notify(): void {
+    if (this.clients.size === 0) return;
+    for (const client of [...this.clients]) {
+      if (client.res.writableEnded) {
+        this.clients.delete(client);
+        continue;
+      }
+      const next = this.store.opsAfter(client.cursor);
+      if (next.ops.length === 0) continue;
+      client.cursor = next.cursor;
+      client.res.write(`event: ops\ndata: ${JSON.stringify(next)}\n\n`);
+    }
+    if (this.clients.size === 0) this.stopWatching();
+  }
+
+  private scheduleNotify(): void {
+    if (this.debounceTimer) clearTimeout(this.debounceTimer);
+    this.debounceTimer = setTimeout(() => {
+      this.debounceTimer = null;
+      this.notify();
+    }, WATCH_DEBOUNCE_MS);
+    this.debounceTimer.unref();
+  }
+
+  private ensureWatching(): void {
+    if (!this.watcher) {
+      try {
+        this.watcher = watch(this.store.dir, (_event, name) => {
+          if (!name || name === "ops.jsonl") this.scheduleNotify();
+        });
+        this.watcher.unref();
+      } catch {
+        this.watcher = null;
+      }
+    }
+    if (!this.keepaliveTimer) {
+      this.keepaliveTimer = setInterval(() => {
+        for (const client of this.clients) {
+          if (!client.res.writableEnded) client.res.write(": keepalive\n\n");
+        }
+      }, KEEPALIVE_MS);
+      this.keepaliveTimer.unref();
+    }
+  }
+
+  private stopWatching(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+    if (this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
+    if (this.watcher) {
+      this.watcher.close();
+      this.watcher = null;
+    }
+  }
+}
+
+const streams = new WeakMap<IssueStore, IssueStreamHub>();
+
+function streamFor(store: IssueStore): IssueStreamHub {
+  let hub = streams.get(store);
+  if (!hub) {
+    hub = new IssueStreamHub(store);
+    streams.set(store, hub);
+  }
+  return hub;
+}
+
 function sendJson(res: ServerResponse, code: number, payload: unknown): void {
-  res.writeHead(code, { "content-type": "application/json" });
+  res.writeHead(code, { ...CORS_HEADERS, "content-type": "application/json" });
   res.end(JSON.stringify(payload));
 }
 
@@ -30,6 +146,7 @@ function serveIssueAsset(store: IssueStore, name: string, method: string, res: S
   const path = store.assets.path(name);
   const ext = name.slice(name.lastIndexOf(".") + 1);
   res.writeHead(200, {
+    ...CORS_HEADERS,
     "content-type": ASSET_TYPES[ext] ?? "application/octet-stream",
     "content-length": statSync(path).size,
   });
@@ -67,7 +184,8 @@ async function postOps(store: IssueStore, res: ServerResponse, readBody: () => P
     sendJson(res, 400, { error: "expected { ops: [...] }" });
     return;
   }
-  const { accepted, cursor } = store.append(ops);
+  const { fresh, accepted, cursor } = store.append(ops);
+  if (fresh.length > 0) streamFor(store).notify();
   sendJson(res, 200, { accepted, cursor });
 }
 
@@ -85,6 +203,11 @@ function getState(store: IssueStore, res: ServerResponse): void {
   });
 }
 
+function getStream(store: IssueStore, url: URL, req: IncomingMessage, res: ServerResponse): void {
+  const after = Math.max(0, Number(url.searchParams.get("after") ?? 0) || 0);
+  streamFor(store).subscribe(req, res, after);
+}
+
 /** Handle `/issues/*` requests; returns true if handled, false otherwise. */
 export async function handleIssuesHttp(
   store: IssueStore,
@@ -94,6 +217,11 @@ export async function handleIssuesHttp(
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://hub");
   if (!url.pathname.startsWith("/issues/")) return false;
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, CORS_HEADERS);
+    res.end();
+    return true;
+  }
   if (url.pathname.startsWith("/issues/assets/")) {
     await handleIssueAsset(store, req, res, readBody);
     return true;
@@ -102,6 +230,7 @@ export async function handleIssuesHttp(
   if (key === "GET /issues/ops") getOps(store, url, res);
   else if (key === "POST /issues/ops") await postOps(store, res, readBody);
   else if (key === "GET /issues/state") getState(store, res);
+  else if (key === "GET /issues/stream") getStream(store, url, req, res);
   else sendJson(res, 404, { error: "not found" });
   return true;
 }

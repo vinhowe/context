@@ -41,5 +41,11 @@ export function createSidebarReviewTransport(): ReviewTransport {
         ...(meta?.app ? { app: meta.app } : {}),
       });
     },
+    captureScreenshot(rect) {
+      return window.sidebar.reviewCapture(rect);
+    },
+    openTracker(issueId) {
+      window.sidebar.openAgents({ kind: "issues", ...(issueId ? { issueId } : {}) });
+    },
   };
 }

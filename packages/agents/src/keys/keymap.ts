@@ -6,7 +6,7 @@ import { copy, type CopyRef } from "../lib/copy";
 import { parseKeys } from "./notation";
 
 /** A part of the screen with a cursor. The composer is an editor, reached with `i`, not a region. */
-export type Region = "sidebar" | "transcript" | "requests" | "form";
+export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues";
 
 export const regionLabel = (region: Region): CopyRef => copy(`agents.region.${region}`);
 
@@ -19,6 +19,8 @@ export type GlobalAction =
   | "regionNext"
   | "regionPrevious"
   | "goRequests"
+  | "goIssues"
+  | "goVerify"
   | "insert"
   | "newThread"
   | "stop"
@@ -32,6 +34,20 @@ interface RegionActions {
     "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
   readonly requests: "activate";
   readonly form: "choose" | "pickProject" | "pickProvider" | "pickModel" | "pickAccess" | "addProject" | "pickMachine";
+  readonly issues:
+    | "openIssue"
+    | "spawnIssue"
+    | "approveIssue"
+    | "rejectIssue"
+    | "parkIssue"
+    | "blockIssue"
+    | "newIssue"
+    | "editIssue"
+    | "noteIssue"
+    | "filterIssues"
+    | "tabNext"
+    | "tabPrev"
+    | "dismissIssue";
 }
 
 export type RegionAction = RegionActions[Region];
@@ -48,8 +64,8 @@ export interface Binding {
   readonly repeat?: boolean;
 }
 
-const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form"];
-const LISTS: readonly Region[] = ["sidebar", "transcript", "requests"];
+const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form", "issues"];
+const LISTS: readonly Region[] = ["sidebar", "transcript", "requests", "issues"];
 
 function bind(
   sequences: string,
@@ -71,6 +87,8 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("L <Tab>", "regionNext", "global", { repeat: true }),
   ...bind("H <S-Tab>", "regionPrevious", "global", { repeat: true }),
   ...bind("gr", "goRequests", "global"),
+  ...bind("gi", "goIssues", "global"),
+  ...bind("gv", "goVerify", "global"),
   ...bind("i", "insert", "global"),
   ...bind("gn", "newThread", "global"),
   ...bind("<C-c>", "stop", "global"),
@@ -103,6 +121,20 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("a", "pickAccess", ["form"]),
   ...bind("A", "addProject", ["form"]),
   ...bind("e", "pickMachine", ["form"]),
+
+  ...bind("<CR> l", "openIssue", ["issues"]),
+  ...bind("s", "spawnIssue", ["issues"]),
+  ...bind("a", "approveIssue", ["issues"]),
+  ...bind("r", "rejectIssue", ["issues"]),
+  ...bind("p", "parkIssue", ["issues"]),
+  ...bind("b", "blockIssue", ["issues"]),
+  ...bind("n", "newIssue", ["issues"]),
+  ...bind("e", "editIssue", ["issues"]),
+  ...bind("c", "noteIssue", ["issues"]),
+  ...bind("f /", "filterIssues", ["issues"]),
+  ...bind("]", "tabNext", ["issues"]),
+  ...bind("[", "tabPrev", ["issues"]),
+  ...bind("dd", "dismissIssue", ["issues"]),
 ];
 
 /** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */

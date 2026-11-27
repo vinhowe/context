@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
 
   import Help from "./components/Help.svelte";
+  import IssuesView from "./components/IssuesView.svelte";
   import NewThread from "./components/NewThread.svelte";
   import Picker from "./components/Picker.svelte";
   import Sidebar from "./components/Sidebar.svelte";
@@ -14,26 +15,31 @@
   import { nav } from "./keys/nav.svelte";
   import { copy, useCopyStore, type CopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
+  import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
   import { route, setHashRouting } from "./lib/route.svelte";
   import { startSshPrompts } from "./lib/sshPrompts";
-  import type { AgentDraftSeed, AgentThreadRef } from "./lib/types";
+  import type { AgentDraftSeed, AgentIssuesTarget, AgentThreadRef } from "./lib/types";
   import { cn } from "./lib/utils";
 
   const {
     embedded = false,
     copyStore: externalCopyStore,
     defaultSshPeers = [],
+    issuesUrl = "",
     initialThread = null,
     initialDraft = null,
+    initialIssues = null,
     onThreadCreated,
     onExit,
   }: {
     embedded?: boolean | undefined;
     copyStore?: CopyStore | undefined;
     defaultSshPeers?: readonly string[] | undefined;
+    issuesUrl?: string | undefined;
     initialThread?: AgentThreadRef | null | undefined;
     initialDraft?: AgentDraftSeed | null | undefined;
+    initialIssues?: AgentIssuesTarget | null | undefined;
     onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
@@ -46,6 +52,10 @@
   const id = $derived(environmentId());
   const phase = $derived(id === null ? "registering" : connectionPhase(id));
   const knownMachines = $derived(machines());
+
+  /** An issue currently being spawned into a NewThread; cleared once the thread is created. */
+  let spawningIssue = $state<Issue | null>(null);
+  const activeDraft = $derived<AgentDraftSeed | null>(spawningIssue ? formatIssueDraft(spawningIssue) : initialDraft);
 
   /** The open thread's machine; saved machines register a moment after this app's own. */
   const threadMachine = $derived(route.current.view === "thread" ? (route.current.environmentId ?? id) : null);
@@ -71,19 +81,46 @@
     return () => setHashRouting(true);
   });
 
+  $effect(() => issuesStore.connect(issuesUrl));
+
   $effect(() => {
     if (id === null || defaultSshPeers.length === 0) return;
     seedDefaultSshPeers(defaultSshPeers, knownMachines);
   });
 
   $effect(() => {
-    if (initialThread) {
+    if (initialIssues) {
+      spawningIssue = null;
+      const defaultTab = initialIssues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
+      route.openIssues(defaultTab, initialIssues.issueId);
+      nav.focus("issues");
+    } else if (initialThread) {
+      spawningIssue = null;
       route.openThread(initialThread.environmentId, initialThread.threadId);
     } else if (initialDraft) {
+      spawningIssue = null;
       route.openNew();
       nav.focus("form");
     }
   });
+
+  function handleSpawnIssue(issue: Issue): void {
+    spawningIssue = issue;
+    route.openNew();
+    nav.focus("form");
+  }
+
+  function handleOpenIssueThread(ref: IssueThreadRef): void {
+    route.openThread(ref.environmentId as EnvironmentId, ref.threadId as ThreadId);
+    nav.focus("transcript");
+  }
+
+  function handleThreadCreated(envId: EnvironmentId, threadId: ThreadId): void {
+    const linked = spawningIssue;
+    spawningIssue = null;
+    if (linked) void issuesStore.linkThread(linked.id, { environmentId: envId, threadId });
+    onThreadCreated?.(envId, threadId);
+  }
 
   let root: HTMLDivElement;
 
@@ -95,8 +132,21 @@
   $effect(() => startSshPrompts());
   $effect(() =>
     nav.registerGlobal("newThread", () => {
+      spawningIssue = null;
       route.openNew();
       nav.focus("form");
+    }),
+  );
+  $effect(() =>
+    nav.registerGlobal("goIssues", () => {
+      route.openIssues(issuesStore.verify.length > 0 ? "verify" : "ready");
+      nav.focus("issues");
+    }),
+  );
+  $effect(() =>
+    nav.registerGlobal("goVerify", () => {
+      route.openIssues("verify");
+      nav.focus("issues");
     }),
   );
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));
@@ -119,7 +169,14 @@
   {:else}
     <Sidebar localId={id} {phase} {onExit} />
     <main class="flex min-h-0 min-w-0 flex-col">
-      {#if route.current.view === "thread" && threadMachine !== null}
+      {#if route.current.view === "issues"}
+        <IssuesView
+          tab={route.current.tab}
+          initialIssueId={route.current.issueId}
+          onSpawn={handleSpawnIssue}
+          onOpenThread={handleOpenIssueThread}
+        />
+      {:else if route.current.view === "thread" && threadMachine !== null}
         {#if threadMachineKnown}
           {#key `${threadMachine}/${route.current.threadId}`}
             <Thread environmentId={threadMachine} threadId={route.current.threadId} />
@@ -130,7 +187,7 @@
           </p>
         {/if}
       {:else}
-        <NewThread localId={id} {initialDraft} {onThreadCreated} />
+        <NewThread localId={id} initialDraft={activeDraft} onThreadCreated={handleThreadCreated} />
       {/if}
     </main>
   {/if}

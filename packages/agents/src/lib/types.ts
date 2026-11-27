@@ -9,3 +9,8 @@ export interface AgentDraftSeed {
   readonly text: string;
   readonly entryTitle?: string | undefined;
 }
+
+export interface AgentIssuesTarget {
+  readonly tab?: "verify" | "ready" | "active" | "later" | "copy" | "all" | undefined;
+  readonly issueId?: string | undefined;
+}

@@ -46,6 +46,13 @@ export interface ReviewSnapshot {
   label?: string | undefined;
 }
 
+export interface ReviewCaptureRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ReviewTransport {
   load(): Promise<ReviewSnapshot>;
   createPin(input: ReviewPinInput): Promise<FeedbackPin | null>;
@@ -55,6 +62,8 @@ export interface ReviewTransport {
     update: { status: CopyStatus; template?: string; variants?: Record<string, string> },
     meta?: { app?: string | undefined; branch?: string | undefined },
   ): Promise<CopyEntry | null>;
+  captureScreenshot?(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null>;
+  openTracker?(issueId?: string): void;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

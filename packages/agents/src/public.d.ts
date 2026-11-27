@@ -13,12 +13,19 @@ export interface AgentDraftSeed {
   readonly entryTitle?: string | undefined;
 }
 
+export interface AgentIssuesTarget {
+  readonly tab?: "verify" | "ready" | "active" | "later" | "copy" | "all" | undefined;
+  readonly issueId?: string | undefined;
+}
+
 export interface AgentsViewProps {
   embedded?: boolean | undefined;
   copyStore?: CopyStore | undefined;
   defaultSshPeers?: readonly string[] | undefined;
+  issuesUrl?: string | undefined;
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
+  initialIssues?: AgentIssuesTarget | null | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onExit?: (() => void) | undefined;
 }

@@ -64,6 +64,7 @@ export const panelApi: SidebarApi = {
   reviewCreate: () => Promise.resolve(null),
   reviewDismiss: () => Promise.resolve(false),
   reviewCopy: () => Promise.resolve(null),
+  reviewCapture: () => Promise.resolve(null),
   report: nothing,
   reportStall: nothing, // (a pane's frames aren't the Mac's)
   openExternal: (url) => void chrome.tabs.create({ url }),

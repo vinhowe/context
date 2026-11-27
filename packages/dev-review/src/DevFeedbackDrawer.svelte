@@ -1,76 +1,40 @@
 <script lang="ts">
+  import DevQuickIssueForm from "./DevQuickIssueForm.svelte";
   import { devFeedback } from "./feedback.svelte";
-  import { readPastedImage, type ReviewImageInput } from "./transport.ts";
-
-  let draftNote = $state("");
-  let later = $state(false);
-  let image = $state<ReviewImageInput | null>(null);
-  let saving = $state(false);
-
-  async function onPaste(e: ClipboardEvent): Promise<void> {
-    const pasted = await readPastedImage(e);
-    if (pasted) image = pasted;
-  }
-
-  async function submitQuick(): Promise<void> {
-    if (!draftNote.trim() || saving) return;
-    saving = true;
-    try {
-      await devFeedback.addQuickIssue(draftNote, { later, ...(image ? { image } : {}) });
-      draftNote = "";
-      later = false;
-      image = null;
-    } finally {
-      saving = false;
-    }
-  }
 </script>
 
 <div data-dev-overlay="true" class="dr-drawer">
   <div class="dr-drawer-head">
     <span>Issues ({devFeedback.openPins.length})</span>
-    <button
-      type="button"
-      aria-label="Close issues drawer"
-      class="dr-close"
-      onclick={() => {
-        devFeedback.drawerOpen = false;
-      }}
-    >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
-        <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
-      </svg>
-    </button>
-  </div>
-
-  <div class="dr-quick">
-    <input
-      type="text"
-      placeholder="File a bug or future idea (paste image to attach)"
-      class="dr-input"
-      bind:value={draftNote}
-      onpaste={(e) => void onPaste(e)}
-      onkeydown={(e) => {
-        if (e.key === "Enter") void submitQuick();
-      }}
-    />
-    <div class="dr-quick-row">
-      {#if image}
-        <button type="button" class="dr-chip" onclick={() => (image = null)}>Image ({image.ext}) ×</button>
+    <div class="dr-head-actions">
+      {#if devFeedback.canOpenTracker}
+        <button
+          type="button"
+          class="dr-chip"
+          onclick={() => {
+            devFeedback.drawerOpen = false;
+            devFeedback.openTracker();
+          }}
+        >
+          Tracker
+        </button>
       {/if}
       <button
         type="button"
-        aria-pressed={later}
-        class="dr-chip {later ? 'dr-chip-active' : ''}"
-        onclick={() => (later = !later)}
+        aria-label="Close issues drawer"
+        class="dr-close"
+        onclick={() => {
+          devFeedback.drawerOpen = false;
+        }}
       >
-        Later
-      </button>
-      <button type="button" disabled={saving || !draftNote.trim()} class="dr-add" onclick={() => void submitQuick()}>
-        {later ? "Park" : "Add"}
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
+        </svg>
       </button>
     </div>
   </div>
+
+  <DevQuickIssueForm />
 
   {#if devFeedback.openPins.length === 0}
     <p class="dr-empty">Toggle Inspect (Alt+Shift+I) to pin an element, or type above.</p>
@@ -80,6 +44,18 @@
         <li class="dr-item">
           <div class="dr-item-body">
             <span class="dr-intent">{pin.status === "later" ? "later" : pin.intent}</span>
+            {#if devFeedback.canOpenTracker}
+              <button
+                type="button"
+                class="dr-id-link"
+                onclick={() => {
+                  devFeedback.drawerOpen = false;
+                  devFeedback.openTracker(pin.id);
+                }}
+              >
+                {pin.id}
+              </button>
+            {/if}
             {#if pin.svelteLoc ?? pin.selector}
               <span class="dr-item-loc">{pin.svelteLoc ?? pin.selector}</span>
             {/if}
@@ -123,36 +99,17 @@
       sans-serif;
     box-sizing: border-box;
   }
-  .dr-drawer-head {
+  .dr-drawer-head,
+  .dr-head-actions {
     display: flex;
     align-items: center;
+    gap: 6px;
+  }
+  .dr-drawer-head {
     justify-content: space-between;
     font-size: 12px;
     font-weight: 500;
     margin-bottom: 8px;
-  }
-  .dr-quick {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .dr-input {
-    width: 100%;
-    height: 30px;
-    box-sizing: border-box;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #f4f4f5;
-    font-size: 12px;
-    padding: 0 8px;
-    outline: none;
-  }
-  .dr-quick-row {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
   }
   .dr-chip {
     height: 24px;
@@ -164,34 +121,29 @@
     font-size: 11px;
     cursor: pointer;
   }
-  .dr-chip-active {
-    background: #f4f4f5;
-    color: #09090b;
-    border-color: #f4f4f5;
-    font-weight: 600;
-  }
-  .dr-add {
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 6px;
-    border: none;
-    background: #f4f4f5;
-    color: #09090b;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .dr-add:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .dr-close {
+  .dr-id-link {
+    margin-left: 6px;
     border: none;
     background: transparent;
-    color: #a1a1aa;
+    padding: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: #93c5fd;
     cursor: pointer;
-    padding: 4px;
+  }
+  .dr-id-link:hover {
+    text-decoration: underline;
+  }
+  .dr-close,
+  .dr-del {
+    border: none;
+    background: transparent;
+    cursor: pointer;
     border-radius: 5px;
+  }
+  .dr-close {
+    color: #a1a1aa;
+    padding: 4px;
   }
   .dr-close:hover {
     background: #27272a;
@@ -228,19 +180,20 @@
   .dr-item-body {
     min-width: 0;
   }
+  .dr-intent,
+  .dr-item-loc {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+  }
   .dr-intent {
     border-radius: 4px;
     background: #27272a;
     padding: 2px 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
     text-transform: uppercase;
     color: #fcd34d;
   }
   .dr-item-loc {
     margin-left: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
     color: #a1a1aa;
   }
   .dr-note {
@@ -248,14 +201,10 @@
     color: #e4e4e7;
   }
   .dr-del {
-    border: none;
-    background: transparent;
     color: #71717a;
     font-size: 16px;
     line-height: 1;
-    cursor: pointer;
     padding: 2px 6px;
-    border-radius: 4px;
   }
   .dr-del:hover {
     background: #27272a;

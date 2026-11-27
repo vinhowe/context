@@ -9,6 +9,14 @@ export function openAgents(): void {
   window.sidebar.openAgents({ kind: "focus" });
 }
 
+export function openIssues(issueId?: string): void {
+  window.sidebar.openAgents({ kind: "issues", ...(issueId ? { issueId } : {}) });
+}
+
+export function openVerify(): void {
+  window.sidebar.openAgents({ kind: "issues", tab: "verify" });
+}
+
 export function openAgentSession(environmentId: string, threadId: string): void {
   window.sidebar.openAgents({ kind: "thread", environmentId, threadId });
 }

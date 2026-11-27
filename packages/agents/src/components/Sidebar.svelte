@@ -8,10 +8,12 @@
   import { archiveThread, shellView, type EnvironmentId, type ThreadId, type ThreadShell } from "../lib/t3";
   import { connectionPhase, machines } from "../lib/machines";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
 
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
+  import { issuesStore } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
 
@@ -169,7 +171,7 @@
       </span>
     </div>
   </header>
-  <div class="p-2">
+  <div class="flex flex-col gap-1.5 p-2">
     <Button
       variant="outline"
       size="sm"
@@ -180,6 +182,28 @@
     >
       <span class="flex items-center gap-1.5"><Plus /><Text text={copy("agents.sidebar.new_thread")} /></span>
       <Kbd>gn</Kbd>
+    </Button>
+    <Button
+      variant={route.current.view === "issues" ? "secondary" : "ghost"}
+      size="sm"
+      class="w-full justify-between"
+      tabindex={-1}
+      data-action="go-issues"
+      onclick={() => nav.run("goIssues", 1)}
+    >
+      <span class="flex items-center gap-1.5">
+        <ListChecks />
+        <span><Text text={copy("agents.region.issues")} /></span>
+        {#if issuesStore.verify.length > 0}
+          <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
+            {issuesStore.verify.length}v
+          </span>
+        {/if}
+        {#if issuesStore.ready.length > 0}
+          <span class="font-mono text-[0.625rem] text-muted-foreground">{issuesStore.ready.length}</span>
+        {/if}
+      </span>
+      <Kbd>gi</Kbd>
     </Button>
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>

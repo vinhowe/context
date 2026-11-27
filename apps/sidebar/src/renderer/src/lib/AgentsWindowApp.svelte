@@ -3,7 +3,7 @@
   // same Electron process and LiveStore as the Sidebar strip, with local t3@0.1.13 + neutron SSH.
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
-  import { AgentsView, type AgentDraftSeed, type AgentThreadRef } from "@context/agents";
+  import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
   import type { Id } from "$shared/model";
   import { linkAgent } from "./actions";
   import { copyStore } from "./copy";
@@ -18,11 +18,21 @@
   }
 
   let targetThread = $state<AgentThreadRef | null>(null);
+  let targetIssues = $state<AgentIssuesTarget | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
+  let issuesUrl = $state("http://127.0.0.1:9330");
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
   );
+
+  function httpBaseFromHub(hub: string | null): string {
+    if (!hub) return "http://127.0.0.1:9330";
+    return hub
+      .replace(/^ws/i, "http")
+      .replace(/\/sync\/?$/i, "")
+      .replace(/\/+$/, "");
+  }
 
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = draftFor;
@@ -34,13 +44,25 @@
 
   onMount(() => {
     void store.init();
+    void window.sidebar.storeOptions().then((opts) => {
+      issuesUrl = httpBaseFromHub(opts.hub);
+    });
     window.sidebar.onAgentsNavigate((target) => {
       if (target.kind === "thread") {
         draftFor = null;
+        targetIssues = null;
         targetThread = { environmentId: target.environmentId, threadId: target.threadId };
       } else if (target.kind === "draft") {
         targetThread = null;
+        targetIssues = null;
         draftFor = { entryId: target.entryId, title: target.title, text: target.text };
+      } else if (target.kind === "issues") {
+        targetThread = null;
+        draftFor = null;
+        targetIssues = {
+          ...(target.tab ? { tab: target.tab } : {}),
+          ...(target.issueId ? { issueId: target.issueId } : {}),
+        };
       }
     });
   });
@@ -51,8 +73,10 @@
     embedded={true}
     {copyStore}
     defaultSshPeers={["neutron"]}
+    {issuesUrl}
     initialThread={targetThread}
     {initialDraft}
+    initialIssues={targetIssues}
     onThreadCreated={handleThreadCreated}
   />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />
