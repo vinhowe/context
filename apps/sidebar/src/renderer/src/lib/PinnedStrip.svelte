@@ -67,8 +67,10 @@
         <span
           class="mt-px shrink-0 text-[0.625rem] tabular-nums {l.term.warn
             ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground/70'}">{l.term.text}</span
+            : 'text-muted-foreground/70'}"
         >
+          {l.term.text}
+        </span>
       </button>
     {/each}
     {#if more > 0}
@@ -76,8 +78,10 @@
         class="self-start rounded-sm px-1 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
         title="Every pin (g')"
         use:tally={"pins.view"}
-        onclick={togglePins}>+{more} more pinned</button
+        onclick={togglePins}
       >
+        +{more} more pinned
+      </button>
     {/if}
   </section>
 {/if}

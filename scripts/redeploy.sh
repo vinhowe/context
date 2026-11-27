@@ -11,7 +11,7 @@ rsync -az --exclude node_modules --exclude dist \
 # Native cursor addon (two-finger scroll drag, native/cursor.c): compile on photon when the
 # source is newer than the .node (rsync preserves mtimes). node-gyp is an overlay
 # devDependency: ship the workspace manifests + lockfile and do a frozen install (a no-op
-# when nothing changed; both machines run pnpm 10). Python is pinned to Homebrew's —
+# when nothing changed; both machines run pnpm 12). Python is pinned to Homebrew's —
 # photon's /usr/local Python 3.7 can't parse gyp.
 # Every workspace member's manifest must match the lockfile, or the frozen install refuses.
 ( cd /home/user/dev/note-agent && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/cdp.ts \

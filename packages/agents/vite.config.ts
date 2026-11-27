@@ -37,7 +37,7 @@ export default defineConfig({
     allowedHosts: [".ts.net"],
     ...(publicUrl
       ? {
-          hmr: {
+          ws: {
             protocol: publicUrl.protocol === "https:" ? "wss" : "ws",
             host: publicUrl.hostname,
             clientPort: Number(publicUrl.port || (publicUrl.protocol === "https:" ? 443 : 80)),

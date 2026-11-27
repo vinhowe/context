@@ -86,8 +86,10 @@
             onclick={(e) => {
               e.stopPropagation();
               close(r.id, "click");
-            }}><X class="size-3" /></button
+            }}
           >
+            <X class="size-3" />
+          </button>
         </div>
       {/each}
     </div>

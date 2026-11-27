@@ -176,6 +176,7 @@ function installIntersect(): void {
   window.IntersectionObserver = class {
     readonly root: Element | null;
     readonly rootMargin = "0px";
+    readonly scrollMargin = "0px";
     readonly thresholds: readonly number[];
     private readonly els = new Map<Element, string>();
     constructor(cb: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {

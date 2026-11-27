@@ -9,6 +9,8 @@
 {#if ui.writing.includes(id)}
   <span
     class="flex items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap"
-    title="Open in its window (gw brings it up)"><PenLine class="size-2.5" />writing</span
+    title="Open in its window (gw brings it up)"
   >
+    <PenLine class="size-2.5" />writing
+  </span>
 {/if}

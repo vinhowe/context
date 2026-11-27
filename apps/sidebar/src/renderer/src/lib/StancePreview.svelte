@@ -59,9 +59,9 @@
         {#if x.stance}<Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[x.stance]}">{x.stance}</Badge>{/if}
         {#if x.pinned}<Pin class="size-3 shrink-0 text-muted-foreground" />{/if}
         <span class="min-w-0 flex-1 truncate {nameFontOf(x.id)}">{x.title}</span>
-        <span class="shrink-0 font-plain text-[0.625rem] tabular-nums text-muted-foreground/70"
-          >{ago(x.at, ui.now)}</span
-        >
+        <span class="shrink-0 font-plain text-[0.625rem] tabular-nums text-muted-foreground/70">
+          {ago(x.at, ui.now)}
+        </span>
       </div>
     {:else}
       <div class="px-2 pb-0.5 text-muted-foreground/70">Nothing at {ends.join(" or ")} here yet</div>

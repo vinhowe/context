@@ -67,8 +67,9 @@
         <Text text={picker.title} />
       </span>
       <span class="flex min-w-0 flex-1 items-center text-xs" data-picker-query>
-        <span class="truncate whitespace-pre">{picker.secret ? "•".repeat(picker.query.length) : picker.query}</span
-        ><span class="h-3.5 w-1.5 shrink-0 animate-pulse bg-foreground"></span>
+        <span class="truncate whitespace-pre">
+          {picker.secret ? "•".repeat(picker.query.length) : picker.query}
+        </span><span class="h-3.5 w-1.5 shrink-0 animate-pulse bg-foreground"></span>
         {#if picker.query === "" && !picker.secret}
           <span class="pl-1.5 text-muted-foreground"><Text text={copy("agents.picker.type_to_filter")} /></span>
         {/if}
@@ -106,8 +107,10 @@
                 class={cn(
                   run.hit && "font-semibold text-foreground underline underline-offset-2",
                   run.draft && "copy-draft",
-                )}>{run.text}</span
+                )}
               >
+                {run.text}
+              </span>
             {/each}
           </span>
           {#if match.item.detail}
@@ -126,9 +129,9 @@
     </div>
     <div class="flex h-7 shrink-0 items-center gap-3 border-t px-3 text-[0.625rem] text-muted-foreground">
       <span class="flex items-center gap-1">
-        <Kbd><ArrowUp /></Kbd><Kbd><ArrowDown /></Kbd><Text text={copy("agents.picker.or")} /><Kbd>Ctrl+N</Kbd><Kbd
-          >Ctrl+P</Kbd
-        >
+        <Kbd><ArrowUp /></Kbd><Kbd><ArrowDown /></Kbd><Text text={copy("agents.picker.or")} /><Kbd>Ctrl+N</Kbd><Kbd>
+          Ctrl+P
+        </Kbd>
       </span>
       {#each hints as hint (hint.key)}
         <span class="flex items-center gap-1"><Kbd>{hint.key}</Kbd><Text text={hint.does} /></span>

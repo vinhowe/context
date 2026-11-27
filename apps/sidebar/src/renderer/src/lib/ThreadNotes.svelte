@@ -67,8 +67,10 @@
       <button
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"
         title="The notes in a window of their own (:notes)"
-        onclick={() => view.current && window.sidebar.openWriting(view.current.id)}><Maximize2 class="size-3" /></button
+        onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
       >
+        <Maximize2 class="size-3" />
+      </button>
     {/if}
   </section>
 {/if}

@@ -83,8 +83,11 @@
           onmousedown={(e) => {
             e.preventDefault();
             void answer(m);
-          }}>{k} {m}</button
+          }}
         >
+          {k}
+          {m}
+        </button>
       {/each}
       <span>↵ just the words</span>
     </div>

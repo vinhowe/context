@@ -32,8 +32,10 @@
       onclick={(e) => {
         e.stopPropagation();
         onjump(a.id);
-      }}>{a.title}{i < Math.min(SHOWN, named.length) - 1 ? "," : ""}</button
+      }}
     >
+      {a.title}{i < Math.min(SHOWN, named.length) - 1 ? "," : ""}
+    </button>
   {/each}
   {#if more > 0}<span class="shrink-0 font-plain tabular-nums">+{more}</span>{/if}
 </span>

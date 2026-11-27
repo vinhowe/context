@@ -1,8 +1,8 @@
 # The log's vocabulary, version 2 (2026-11-24)
 
 The user, 2026-11-24, for the rebuild (docs/livestore.md): ground up rather than carrying every old
-form forward; drop habits and focus; looks gone from the hub, the old ones too, for now. The old log is translated once
-into this one (`scripts/translate-log.ts`), and kept as it was, read only, beside it.
+form forward; drop habits and focus; looks gone from the hub, the old ones too, for now. The old log was translated once
+into this one, and kept as it was, read only, beside it.
 
 ## The envelope
 

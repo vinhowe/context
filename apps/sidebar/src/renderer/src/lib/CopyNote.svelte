@@ -38,12 +38,12 @@
       class="min-w-0 rounded-sm border border-border bg-transparent px-1 py-0.5 text-foreground outline-none focus:border-ring"
     />
     <div class="flex items-center justify-end gap-1">
-      <button class="rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-muted" onclick={() => closeNote()}
-        >Leave</button
-      >
-      <button class="rounded-sm bg-muted px-1.5 py-0.5 text-foreground hover:bg-accent" onclick={done}
-        >{changed ? "Change" : "Keep"}</button
-      >
+      <button class="rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-muted" onclick={() => closeNote()}>
+        Leave
+      </button>
+      <button class="rounded-sm bg-muted px-1.5 py-0.5 text-foreground hover:bg-accent" onclick={done}>
+        {changed ? "Change" : "Keep"}
+      </button>
     </div>
   </div>
 {/if}

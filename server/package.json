@@ -15,14 +15,14 @@
     "@modelcontextprotocol/sdk": "^1.13.0",
     "@context/shared": "workspace:*",
     "diff": "^7.0.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/diff": "^7.0.0",
-    "@types/node": "^22.10.0",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.5.13",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

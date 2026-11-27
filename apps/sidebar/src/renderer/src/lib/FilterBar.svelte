@@ -32,14 +32,16 @@
         class="min-w-0 flex-1 truncate text-left text-foreground/90 hover:text-foreground"
         title="Change it (/)"
         use:tally={"filter.edit"}
-        onclick={() => startFilter(a.deep)}>{a.line}</button
+        onclick={() => startFilter(a.deep)}
       >
+        {a.line}
+      </button>
     {/if}
     <span class="max-w-[40%] shrink truncate text-[0.625rem]">{scopeWords(view.head?.title, deep)}</span>
     {#if a}
-      <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums"
-        >{outline.shownCount} of {outline.scope?.length ?? outline.topCount}</span
-      >
+      <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums">
+        {outline.shownCount} of {outline.scope?.length ?? outline.topCount}
+      </span>
       <button
         class="shrink-0 rounded-sm p-0.5 hover:bg-accent hover:text-foreground"
         title="Clear the filter"
@@ -48,8 +50,10 @@
           clearFilter(a.place);
           if (typing) closeOverlay();
           focusRoot();
-        }}><X class="size-3" /></button
+        }}
       >
+        <X class="size-3" />
+      </button>
     {/if}
   </div>
 {/if}

@@ -77,26 +77,29 @@
       class="min-w-0 flex-1 py-0.5 leading-snug break-words whitespace-normal {ui.message?.tone === 'warn'
         ? 'text-amber-600 dark:text-amber-400'
         : 'text-foreground/80'}"
-      >{#if ui.message}<Rich text={ui.message.text} />{/if}</span
     >
+      {#if ui.message}<Rich text={ui.message.text} />{/if}
+    </span>
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
       <button
         class="text-muted-foreground hover:text-foreground"
         title="gt: the threads, and what's in no thread"
         use:tally={"threads.view"}
-        onclick={toggleThreads}>{view.unfiledCount} in no thread</button
+        onclick={toggleThreads}
       >
+        {view.unfiledCount} in no thread
+      </button>
     {/if}
     {#if ui.status && ui.status.native && !ui.status.trusted}
-      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear"
-        >AX off</span
-      >
+      <span class="text-amber-600 dark:text-amber-400" title="Grant Accessibility to Electron to keep windows clear">
+        AX off
+      </span>
     {/if}
     {#if !store.ready}
-      <span class="text-muted-foreground" data-loading title="The log is being opened (the first time, from the hub)"
-        >Loading</span
-      >
+      <span class="text-muted-foreground" data-loading title="The log is being opened (the first time, from the hub)">
+        Loading
+      </span>
     {/if}
     {#if sync.state !== "off"}
       <span
@@ -106,11 +109,13 @@
         title={syncTitle(sync, ui.now)}
         data-pending={sync.pending || undefined}
         data-offline={sync.state === "offline" || undefined}
-        >{#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
-            class="size-3"
-          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">{sync.pending}</span
-          >{/if}</span
       >
+        {#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
+            class="size-3"
+          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">
+            {sync.pending}
+          </span>{/if}
+      </span>
     {/if}
     {#if !saying && !ui.bare}
       <button
@@ -118,11 +123,12 @@
         title="Dock to the side or float (Option-P)"
         use:tally={"window.dock"}
         onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-        >{ui.status?.pinned ? "docked" : "floating"}</button
       >
-      <button title="Keys (?)" use:tally={"help"} onclick={toggleHelp}
-        ><Keys keys="?" class="cursor-pointer hover:bg-accent" /></button
-      >
+        {ui.status?.pinned ? "docked" : "floating"}
+      </button>
+      <button title="Keys (?)" use:tally={"help"} onclick={toggleHelp}>
+        <Keys keys="?" class="cursor-pointer hover:bg-accent" />
+      </button>
     {/if}
   {/if}
 </div>

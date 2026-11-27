@@ -48,8 +48,10 @@
         <button
           class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
           use:tally={"click.parent"}
-          onclick={() => switchTo(p.id)}>{p.title}</button
+          onclick={() => switchTo(p.id)}
         >
+          {p.title}
+        </button>
       {/each}
       <Keys keys="_" class="h-3.5 shrink-0" />
     </div>
@@ -64,31 +66,35 @@
         {name?.text ?? ""}
       </h1>
       {#if view.head.state === "resolved"}
-        <span class="mt-0.5 text-[0.625rem] text-muted-foreground"
-          >{view.head.outcome === "done" ? "finished" : "let go"}</span
-        >
+        <span class="mt-0.5 text-[0.625rem] text-muted-foreground">
+          {view.head.outcome === "done" ? "finished" : "let go"}
+        </span>
       {/if}
       {#if view.secret}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
           title="Out of sight from everywhere else, and out of screenshots while you're here (:private to change)"
-          ><EyeOff class="size-3" />private</span
         >
+          <EyeOff class="size-3" />private
+        </span>
       {/if}
       {#if ordered}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap text-muted-foreground"
           title="In your order (J K move an entry), not as written: :bytime puts it back"
-          ><ArrowUpDown class="size-3" />your order</span
         >
+          <ArrowUpDown class="size-3" />your order
+        </span>
       {/if}
       {#if view.chip}
         <span
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap tabular-nums {view
             .chip.warn
             ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground'}">{view.chip.text}</span
+            : 'text-muted-foreground'}"
         >
+          {view.chip.text}
+        </span>
       {/if}
     {:else if view.pins}
       <ViewName name="Pins" detail={pinCount(view.pinGroups)} />

@@ -50,15 +50,16 @@
         {:else if item.kind === "create"}
           <Plus class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">New thread “{item.name}”</span>
-        {:else if item.kind === "thread"}
+        {:else}
           <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
           {#if twins.has(nameKey(titleOf(item.entry)))}<span
               class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
-              >{nameContext(store.model, item.entry, Date.now())}</span
-            >{/if}
-          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground"
-              ><X class="size-3" />remove</span
-            >{/if}
+            >
+              {nameContext(store.model, item.entry, Date.now())}
+            </span>{/if}
+          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+              <X class="size-3" />remove
+            </span>{/if}
         {/if}
       </div>
     {/each}

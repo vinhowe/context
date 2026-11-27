@@ -352,7 +352,7 @@
                 <span class="text-neutral-300">{active.pendingAction.from}</span>
                 → <span class="font-semibold text-neutral-200">{active.pendingAction.to}</span>
               </div>
-            {:else if active.pendingAction.kind === "create_spec"}
+            {:else}
               <div class="text-[13px] text-neutral-100">
                 New spec <span class="font-semibold">{active.pendingAction.path}</span>
               </div>

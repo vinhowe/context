@@ -13,5 +13,6 @@
 <h1 class="flex min-w-0 flex-1 items-center gap-1 font-medium text-muted-foreground" title="A view, not a thread">
   <ListFilter class="size-3 shrink-0 -translate-y-[0.5px]" /><span data-copy={kept ? "kept" : undefined}>{name}</span>
 </h1>
-{#if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-plain' : ''}">{detail}</span
-  >{/if}
+{#if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-plain' : ''}">
+    {detail}
+  </span>{/if}

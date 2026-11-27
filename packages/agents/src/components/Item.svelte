@@ -155,8 +155,10 @@
           class={cn(
             step.status === "completed" && "text-muted-foreground line-through",
             step.status === "running" && "font-medium",
-          )}>{step.text}</span
+          )}
         >
+          {step.text}
+        </span>
       </li>
     {/each}
   </ul>

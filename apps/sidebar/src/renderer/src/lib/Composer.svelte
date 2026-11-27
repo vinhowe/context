@@ -159,22 +159,25 @@
           title="Remove"
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
-          ><span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" /></button
         >
+          <span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" />
+        </button>
       {:else}
         <span
           class="max-w-36 truncate rounded-sm px-1 {nameFontOf(d.id)} {i === 0
             ? 'bg-secondary text-primary'
-            : 'bg-muted text-foreground/80'}">{d.title}</span
+            : 'bg-muted text-foreground/80'}"
         >
+          {d.title}
+        </span>
       {/if}
     {:else}
       {#if !compose.into}<span class="italic">no thread</span>{/if}
     {/each}
     {#if ui.composerFocused}
-      <span class="flex items-center gap-1 px-1 text-muted-foreground/70"
-        ><Keys keys="#" class="h-3.5" />thread or stance</span
-      >
+      <span class="flex items-center gap-1 px-1 text-muted-foreground/70">
+        <Keys keys="#" class="h-3.5" />thread or stance
+      </span>
     {/if}
     <span class="flex-1"></span>
     {#if compose.stance}
@@ -185,8 +188,10 @@
         ]}"
         title="Clear stance"
         use:tally={"write.stance-clear"}
-        onclick={() => (compose.stance = null)}>stance {compose.stance}<X class="size-3 opacity-60" /></button
+        onclick={() => (compose.stance = null)}
       >
+        stance {compose.stance}<X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if compose.pin !== null}
       <!-- With no thread to write into, it's pinned overall, and says so. -->
@@ -196,8 +201,9 @@
         title="Don't pin it"
         use:tally={"write.unpin"}
         onclick={() => (compose.pin = null)}
-        >pin {compose.dests.length ? "" : "overall "}{compose.pin}<X class="size-3 opacity-60" /></button
       >
+        pin {compose.dests.length ? "" : "overall "}{compose.pin}<X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if compose.today}
       <button
@@ -205,8 +211,10 @@
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title="Not on today"
         use:tally={"write.off-today"}
-        onclick={() => (compose.today = false)}>on today<X class="size-3 opacity-60" /></button
+        onclick={() => (compose.today = false)}
       >
+        on today<X class="size-3 opacity-60" />
+      </button>
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}
   </div>

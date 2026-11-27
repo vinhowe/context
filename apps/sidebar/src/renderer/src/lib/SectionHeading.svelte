@@ -37,8 +37,8 @@
       toggleSection(heading);
     }}
   >
-    {SECTION_NAMES[heading]}{#if folded}<span class="font-plain font-normal tabular-nums text-muted-foreground/70"
-        >{folded}</span
-      ><ChevronRight class="size-3 text-muted-foreground/70" />{/if}
+    {SECTION_NAMES[heading]}{#if folded}<span class="font-plain font-normal tabular-nums text-muted-foreground/70">
+        {folded}
+      </span><ChevronRight class="size-3 text-muted-foreground/70" />{/if}
   </button>
 </LineMark>

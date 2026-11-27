@@ -16,6 +16,8 @@
     style:padding-left="{(row.depth + 1) * INDENT}px"
     title="Go in to see them all"
     use:tally={"fold.earlier"}
-    onclick={() => switchTo(row.entry.id)}>{row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in</button
+    onclick={() => switchTo(row.entry.id)}
   >
+    {row.earlier} earlier, <Keys keys="↵" class="h-3.5" /> to go in
+  </button>
 </div>

@@ -13,9 +13,9 @@
 
 <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
   {#each choices.extra as id (id)}
-    <span class="max-w-36 truncate rounded-sm bg-muted px-1 {nameFontOf(id)} text-foreground/80"
-      >{titleOf(store.model.get(id))}</span
-    >
+    <span class="max-w-36 truncate rounded-sm bg-muted px-1 {nameFontOf(id)} text-foreground/80">
+      {titleOf(store.model.get(id))}
+    </span>
   {/each}
   {#if choices.stance}<span class="rounded-sm px-1 {STANCE_TONE[choices.stance]}">stance {choices.stance}</span>{/if}
   {#if choices.pin !== null}<span class="rounded-sm bg-muted px-1">pin {choices.pin}</span>{/if}

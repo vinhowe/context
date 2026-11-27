@@ -126,8 +126,10 @@
   >
     <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
     {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
-        class="shrink-0">in no thread</span
-      >{/each}
+        class="shrink-0"
+      >
+        in no thread
+      </span>{/each}
     {#if stance}<span class="shrink-0 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</span>{/if}
     <span class="flex-1"></span>
     <span class="shrink-0 tabular-nums">{saving.dirty ? "not saved yet" : "saved"}</span>
