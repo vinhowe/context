@@ -15,6 +15,7 @@ if [ -d "$APP" ] && [ "$(cat "$DEST/stamp" 2>/dev/null)" = "$STAMP" ]; then
   exit 0
 fi
 
+[ -d node_modules/electron/dist/Electron.app ] || node node_modules/electron/install.js
 T=$(mktemp -d)
 cp -R node_modules/electron/dist/Electron.app "$T/context.app"
 R="$T/context.app/Contents/Resources"

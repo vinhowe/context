@@ -13,7 +13,7 @@ import {
   type AgentsPasswordPromptRequest,
 } from "@context/agents/desktop";
 
-const require = createRequire(import.meta.url);
+const nodeRequire = createRequire(import.meta.url);
 
 export interface AgentsBackendOptions {
   readonly userData: string;
@@ -61,7 +61,7 @@ class CatalogStore {
 }
 
 function resolveT3LauncherPath(): string {
-  const pkgPath = require.resolve("t3/package.json");
+  const pkgPath = nodeRequire.resolve("t3/package.json");
   return join(dirname(pkgPath), "bin", "t3.mjs");
 }
 
