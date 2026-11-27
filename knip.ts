@@ -13,9 +13,8 @@ const config: KnipConfig = {
     ".": {
       // Run by path: by hand, from hooks, and on photon (cdp.ts).
       entry: ["scripts/*.ts"],
-      // email-worker: a separate project with its own install and lockfile (Cloudflare Worker).
       // vendor: read-only upstream submodules (any depth so .claude/worktrees/*/vendor is ignored too).
-      ignore: ["email-worker/**", "**/vendor/**"],
+      ignore: ["**/vendor/**"],
       // Spawned by scripts/check-size.ts from node_modules/.bin.
       ignoreDependencies: ["oxlint"],
     },
@@ -24,8 +23,8 @@ const config: KnipConfig = {
       ignoreUnresolved: [/^\$canvas-wasm$/],
     },
     server: {
-      // mcp-bridge.ts is spawned per Codex run; smoke.ts is run by hand.
-      entry: ["src/mcp-bridge.ts", "src/scheduler/smoke.ts"],
+      // mcp-bridge.ts is spawned per Codex run.
+      entry: ["src/mcp-bridge.ts"],
     },
     "apps/sidebar": {
       // The long-log check, run by path (tests/perf/check.ts says how); the hook the threads

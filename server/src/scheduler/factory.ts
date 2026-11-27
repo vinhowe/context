@@ -16,7 +16,7 @@ import { recordSelfWrite } from "../self-writes.js";
  *  a restart re-notifying a still-broken spec is a feature). */
 const flagNotified = new Map<string, number>();
 
-export function schedulerDeps(engine: Engine): TickDeps {
+function schedulerDeps(engine: Engine): TickDeps {
   const scanner = new VaultScanner(config.vaultDir);
   return {
     now: () => new Date(),

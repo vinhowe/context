@@ -34,10 +34,6 @@ export interface EditorCallbacks {
   onHistoryPrev: () => void;
   /** Cmd/Ctrl+Down — scrub to a newer session (past newest = fresh compose). */
   onHistoryNext: () => void;
-  /** Plain Enter. Return true to consume it (thread mode submits on Enter); false = newline. */
-  onEnter: () => boolean;
-  /** Up/Down arrows. Return true to consume (palette selection); false = normal cursor move. */
-  onArrow: (delta: number) => boolean;
 }
 
 export function createEditor(parent: HTMLElement, cb: EditorCallbacks): EditorView {
@@ -60,9 +56,6 @@ export function createEditor(parent: HTMLElement, cb: EditorCallbacks): EditorVi
           return true;
         },
       },
-      { key: "Enter", run: () => cb.onEnter() },
-      { key: "ArrowUp", run: () => cb.onArrow(-1) },
-      { key: "ArrowDown", run: () => cb.onArrow(1) },
       {
         key: "Mod-ArrowUp",
         run: () => {
@@ -101,13 +94,6 @@ export function createEditor(parent: HTMLElement, cb: EditorCallbacks): EditorVi
   // Quick-capture bar: start in insert mode so you can type immediately.
   enterInsert(view);
   return view;
-}
-
-/** Replace the document and leave the cursor at the end, in insert mode. */
-export function setDoc(view: EditorView, text: string): void {
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } });
-  enterInsert(view);
-  view.dispatch({ selection: { anchor: view.state.doc.length } });
 }
 
 /** Put vim into insert mode (used on open and after each summon). */

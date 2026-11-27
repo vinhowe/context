@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { type EditorView } from "@codemirror/view";
-  import { createEditor, enterInsert, setDoc } from "$lib/editor";
-  import { fuzzyScore, type ThreadsState, type Thread, type ThreadOp } from "@context/shared";
+  import { createEditor, enterInsert } from "$lib/editor";
   import { SessionStore } from "$lib/sessions.svelte";
   import { parseDiff, type DiffLine } from "$lib/diff";
   import { summarizeCommand } from "$lib/tools";
@@ -24,106 +23,6 @@
   let isEmpty = $state(true);
   let connected = $state(true);
 
-  // ---- Threads (docs/threads.md): `>` flips the bar into thread mode. Deterministic ops,
-  // no LLM; bare text is a resumption cue, marks are ~ + @ x z. Plain Enter submits.
-  let docText = $state("");
-  let threadsState = $state<ThreadsState>({ threads: [], current: null, day: "" });
-  let threadError = $state<string | null>(null);
-  let threadBusy = $state(false);
-  let paletteSel = $state(0);
-  const threadMode = $derived(docText.startsWith(">"));
-  const threadBody = $derived(threadMode ? docText.slice(1).replace(/^\s+/, "") : "");
-  const currentThread = $derived(threadsState.threads.find((t) => t.name === threadsState.current) ?? null);
-  /** Palette query: "" (empty body → whole list), text after @ or +, or null (a cue is being typed). */
-  const paletteQuery = $derived.by(() => {
-    if (!threadMode) return null;
-    const b = threadBody;
-    if (b === "") return "";
-    if (b.startsWith("@") || b.startsWith("+")) return b.slice(1).trim();
-    return null;
-  });
-  const paletteItems = $derived.by((): Thread[] => {
-    if (paletteQuery === null) return [];
-    const items = threadsState.threads;
-    if (!paletteQuery) return items;
-    return items
-      .map((t) => ({ t, s: fuzzyScore(paletteQuery, t.name) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .map((x) => x.t);
-  });
-  $effect(() => {
-    track(paletteItems.length);
-    paletteSel = 0;
-  });
-
-  function parseThreadInput(body: string): { op: ThreadOp; text: string } | null {
-    const b = body.trim();
-    if (b === "") return null;
-    if (b === "x") return { op: "done", text: "" };
-    if (b === "z") return { op: "park", text: "" };
-    if (b.startsWith("~")) return { op: "wait", text: b.slice(1) };
-    if (b.startsWith("+")) return { op: "new", text: b.slice(1) };
-    if (b.startsWith("@")) return { op: "go", text: b.slice(1) };
-    return { op: "cue", text: b };
-  }
-
-  async function threadSubmit(): Promise<void> {
-    if (threadBusy) return;
-    const body = threadBody;
-    let req = parseThreadInput(body);
-    // Palette: Enter on an empty body or an `@` query goes to the highlighted item.
-    if (paletteQuery !== null && !body.startsWith("+")) {
-      const sel = paletteItems[paletteSel];
-      if (sel) req = { op: "go", text: sel.name };
-    }
-    if (!req) return;
-    threadBusy = true;
-    threadError = null;
-    const r = await window.noteAgent.threadOp(req.op, req.text);
-    threadBusy = false;
-    if (r.error) {
-      threadError = r.error;
-      reportHeight();
-      return;
-    }
-    if (r.state) threadsState = r.state;
-    clearEditor();
-    window.noteAgent.hide(); // the cue is left; back to work
-  }
-
-  function onEnter(): boolean {
-    if (!threadMode) return false;
-    void threadSubmit();
-    return true;
-  }
-  function onArrow(delta: number): boolean {
-    if (!threadMode || paletteQuery === null || !paletteItems.length) return false;
-    paletteSel = (paletteSel + delta + paletteItems.length) % paletteItems.length;
-    return true;
-  }
-  function enterThreadMode(): void {
-    store.activeId = null;
-    if (view) setDoc(view, "> ");
-    threadError = null;
-    focusEditor();
-    reportHeight();
-  }
-  /** "18m" / "overdue" for a timed wait, from the spec's wake ISO. */
-  const waitIn = (t: Thread): string => {
-    if (!t.wait?.until) return "";
-    const mins = Math.ceil((Date.parse(t.wait.until) - now) / 60_000);
-    return mins <= 0
-      ? "overdue"
-      : mins < 60
-        ? `${mins}m`
-        : `${Math.floor(mins / 60)}h${mins % 60 ? `${mins % 60}m` : ""}`;
-  };
-  const statusDot = (t: Thread): string => (t.status === "waiting" ? "◔" : t.status === "parked" ? "○" : "●");
-  const threadWhen = (t: Thread): string => {
-    const [day, time] = t.lastAt.split(" ");
-    return day === threadsState.day ? (time ?? "") : (day ?? "");
-  };
   // Queries composed while offline. Held here (never sent) until reconnect, so they can be
   // seen and cancelled; flushed in order once the server is reachable again.
   // Every capture sits here until the server acks its clientId — so a green-but-dead
@@ -225,21 +124,15 @@
   function onChange() {
     if (!view) return;
     isEmpty = view.state.doc.length === 0;
-    docText = view.state.doc.toString();
     reportHeight();
   }
 
   function clearEditor() {
     view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
     isEmpty = true;
-    docText = "";
   }
 
   function submit(text: string) {
-    if (text.startsWith(">")) {
-      void threadSubmit(); // ⌘⏎ in thread mode behaves like Enter
-      return;
-    }
     const id = crypto.randomUUID();
     const runId = store.activeId;
     enqueue(id, text, runId); // held until the server's ack removes it
@@ -296,8 +189,6 @@
       onSubmit: submit,
       onClose: () => window.noteAgent.hide(),
       onChange,
-      onEnter,
-      onArrow,
       onHistoryPrev: () => scrub(1),
       onHistoryNext: () => scrub(-1),
       onEmptySubmit: emptySubmit,
@@ -325,9 +216,7 @@
         settleFiles = m.files;
         settleFireAt = m.fireAt;
       }
-      if (m.type === "threads.state") threadsState = m.state;
     });
-    window.noteAgent.onShowThreads(enterThreadMode);
     window.addEventListener("keydown", onProposalKeys, true);
     const tick = setInterval(() => (now = Date.now()), 15_000);
     onDestroyTick = () => clearInterval(tick);
@@ -364,10 +253,6 @@
       slots.length,
       slots.filter((s) => s.done).length,
       settleFiles.length,
-      threadMode,
-      paletteItems.length,
-      threadError,
-      threadsState.current,
     );
     reportHeight();
     scrollBottom();
@@ -511,95 +396,17 @@
             class="pointer-events-none absolute left-[6px] top-0 z-0 flex select-none items-baseline gap-3 text-[15px] leading-[1.55] text-neutral-300"
           >
             <span>{active ? "Reply to continue…" : "Command…"}</span>
-            {#if !active && currentThread}
-              <!-- Ambient: the current thread and its resumption cue, in place of the hints. -->
-              <span class="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-neutral-500">
-                <span class={currentThread.status === "waiting" ? "text-amber-300/80" : "text-emerald-400/80"}
-                  >{statusDot(currentThread)}</span
-                >
-                <span class="text-neutral-300">{currentThread.name}</span>
-                {#if currentThread.wait}<span
-                    >· ~{currentThread.wait.what}{waitIn(currentThread) ? ` (${waitIn(currentThread)})` : ""}</span
-                  >{/if}
-                {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
-                <span class="ml-1"><Kbd label=">" dim /></span>
-              </span>
-            {:else}
-              <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
-                <Kbd label="⌘⏎" />
-                {active ? "reply" : "send"}
-                <span class="ml-1.5"><Kbd label="⌘↑" /></span> history
-                <span class="ml-1.5"><Kbd label="⇧⎋" /></span> close
-              </span>
-            {/if}
+            <span class="flex items-center gap-1.5 text-[12px] text-neutral-500">
+              <Kbd label="⌘⏎" />
+              {active ? "reply" : "send"}
+              <span class="ml-1.5"><Kbd label="⌘↑" /></span> history
+              <span class="ml-1.5"><Kbd label="⇧⎋" /></span> close
+            </span>
           </div>
         {/if}
         <div bind:this={editorEl} class="relative z-10"></div>
       </div>
     </div>
-
-    {#if threadMode}
-      <!-- Thread mode: the resume palette. Current thread's tail on top, then live threads. -->
-      <div class="border-t border-white/10 px-4 py-2 no-drag text-[13px]">
-        {#if threadError}
-          <div class="mb-1 text-[12px] text-red-400">{threadError}</div>
-        {/if}
-        {#if paletteQuery === null}
-          {#if currentThread}
-            <div class="flex items-center gap-2 text-[12px] text-neutral-500">
-              <span class="text-neutral-400">on</span>
-              <span class="text-neutral-200">{currentThread.name}</span>
-              {#if currentThread.cue}<span class="truncate">· {currentThread.cue}</span>{/if}
-            </div>
-          {:else}
-            <div class="text-[12px] text-neutral-500">
-              no current thread — <span class="text-neutral-300">+name</span> starts one
-            </div>
-          {/if}
-        {:else}
-          {#each paletteItems as t, i (t.slug + t.startedDay)}
-            <div
-              class="flex items-center gap-2 rounded px-1 py-0.5 {i === paletteSel
-                ? 'bg-white/10 text-neutral-100'
-                : 'text-neutral-400'}"
-            >
-              <span
-                class={t.status === "waiting"
-                  ? "text-amber-300/80"
-                  : t.status === "parked"
-                    ? "text-neutral-600"
-                    : "text-emerald-400/80"}>{statusDot(t)}</span
-              >
-              <span class="shrink-0 {t.name === threadsState.current ? 'font-medium' : ''}">{t.name}</span>
-              {#if t.wait}<span class="shrink-0 text-[12px] text-neutral-500"
-                  >~{t.wait.what}{waitIn(t) ? ` ${waitIn(t)}` : ""}</span
-                >{/if}
-              {#if t.parent}<span class="shrink-0 text-[11px] text-neutral-600">↰ {t.parent}</span>{/if}
-              <span class="min-w-0 flex-1 truncate text-[12px] text-neutral-500">{t.cue}</span>
-              <span class="shrink-0 text-[11px] tabular-nums text-neutral-600">{threadWhen(t)}</span>
-            </div>
-          {/each}
-          {#if paletteQuery && !paletteItems.length}
-            <div class="text-[12px] text-neutral-500">
-              {#if threadBody.startsWith("+")}⏎ starts <span class="text-neutral-300">{paletteQuery}</span>{:else}no
-                thread matches “{paletteQuery}”{/if}
-            </div>
-          {:else if !threadsState.threads.length}
-            <div class="text-[12px] text-neutral-500">
-              no threads yet — <span class="text-neutral-300">+name</span> starts one
-            </div>
-          {/if}
-        {/if}
-        <div class="mt-1.5 flex items-center gap-2 text-[11px] text-neutral-600">
-          <span><Kbd label="~" dim /> wait</span>
-          <span><Kbd label="+" dim /> new</span>
-          <span><Kbd label="@" dim /> go</span>
-          <span><Kbd label="x" dim /> done</span>
-          <span><Kbd label="z" dim /> park</span>
-          <span class="ml-auto"><Kbd label="⏎" dim /> {threadBusy ? "…" : "send"}</span>
-        </div>
-      </div>
-    {/if}
 
     {#if slots.length}
       <div class="border-t border-white/10 px-4 py-2 no-drag">
