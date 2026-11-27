@@ -4,21 +4,27 @@
   import DevFeedbackDrawer from "./DevFeedbackDrawer.svelte";
   import DevInspectorPopover from "./DevInspectorPopover.svelte";
   import DevPill from "./DevPill.svelte";
-  import { devFeedback, type PillCorner } from "./feedback.svelte";
+  import { devFeedback, type PillAnchor, type PillOffset } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
 
   interface Props {
     copy?: CopyReviewAdapter | undefined;
+    app?: string | undefined;
     feedbackEndpoint?: string | undefined;
     feedbackFileLabel?: string | undefined;
-    pillCorner?: PillCorner | undefined;
+    anchor?: PillAnchor | undefined;
+    offset?: PillOffset | undefined;
+    class?: string | undefined;
   }
 
   const {
     copy,
+    app,
     feedbackEndpoint = "/__dev/feedback",
-    feedbackFileLabel = ".local/ui-feedback.json",
-    pillCorner = "bottom-right",
+    feedbackFileLabel,
+    anchor = "bottom-right",
+    offset,
+    class: wrapperClass,
   }: Props = $props();
 
   const contextCopy = getCopyStore();
@@ -68,7 +74,7 @@
   }
 
   onMount(() => {
-    devFeedback.configure(feedbackEndpoint, feedbackFileLabel);
+    devFeedback.configure({ endpoint: feedbackEndpoint, feedbackLabel: feedbackFileLabel, app });
     void devFeedback.load();
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
@@ -113,12 +119,15 @@
 {/if}
 
 <DevPill
+  {app}
   inspecting={devFeedback.inspecting}
   draftCount={activeCopy?.draftCount ?? 0}
   openPinCount={devFeedback.openPins.length}
   {copiedPrompt}
-  {feedbackFileLabel}
-  defaultCorner={pillCorner}
+  feedbackFileLabel={devFeedback.feedbackLabel}
+  {anchor}
+  {offset}
+  {wrapperClass}
   onToggleInspect={toggleInspect}
   onToggleDrawer={() => {
     devFeedback.drawerOpen = !devFeedback.drawerOpen;

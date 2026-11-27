@@ -47,10 +47,10 @@
 <style>
   .dr-drawer {
     position: fixed;
-    bottom: 64px;
-    right: 16px;
+    bottom: 56px;
+    right: 8px;
     z-index: 9994;
-    width: 380px;
+    width: min(380px, calc(100vw - 16px));
     padding: 12px;
     border-radius: 14px;
     border: 1px solid #3f3f46;

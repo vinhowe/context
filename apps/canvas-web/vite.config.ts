@@ -13,7 +13,6 @@ export default defineConfig({
     tailwindcss(),
     devReviewPlugin({
       catalogPath: resolve(REPO_ROOT, "copy/catalog.toml"),
-      feedbackPath: resolve(REPO_ROOT, ".local/ui-feedback.json"),
     }),
     sveltekit(),
   ],

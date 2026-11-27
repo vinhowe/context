@@ -32,9 +32,9 @@
   });
 
   const popoverPos = $derived.by(() => {
-    const width = 360;
+    const margin = 8;
+    const width = Math.min(360, window.innerWidth - margin * 2);
     const approxHeight = copyEntry ? 390 : 230;
-    const margin = 12;
     const maxX = Math.max(margin, window.innerWidth - width - margin);
     const maxY = Math.max(margin, window.innerHeight - approxHeight - margin);
     const preferBelow = target.rect.y + target.rect.height + 10;
@@ -114,7 +114,7 @@
   .dr-popover {
     position: fixed;
     z-index: 9995;
-    width: 360px;
+    width: min(360px, calc(100vw - 16px));
     padding: 12px;
     border-radius: 14px;
     border: 1px solid #3f3f46;

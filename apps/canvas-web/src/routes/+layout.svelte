@@ -12,5 +12,5 @@
 {@render children()}
 
 {#if import.meta.env.DEV}
-  <DevOverlay />
+  <DevOverlay app="canvas" />
 {/if}

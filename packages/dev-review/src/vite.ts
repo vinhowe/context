@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, resolve } from "node:path";
@@ -5,7 +6,7 @@ import type { Plugin } from "vite";
 import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
 
 interface DevReviewPluginOptions {
-  /** Path where agent feedback pins are persisted (default: `.local/ui-feedback.json`). */
+  /** Path where agent feedback pins are persisted (default: `<git-common-repo>/.local/ui-feedback.json`). */
   feedbackPath?: string;
   /** Optional `copy/catalog.toml` path to enable live Copy Provenance editing. */
   catalogPath?: string;
@@ -18,6 +19,21 @@ interface ReviewPayload {
   status: "draft" | "approved";
   template?: string;
   variants?: Record<string, string>;
+}
+
+function gitText(args: string[]): string | undefined {
+  try {
+    const out = execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return out || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resolve one shared `.local/ui-feedback.json` across all worktrees of the same git repo (beads pattern). */
+function resolveSharedFeedbackPath(): string {
+  const commonDir = gitText(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  return commonDir ? resolve(dirname(commonDir), ".local/ui-feedback.json") : resolve(".local/ui-feedback.json");
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -68,17 +84,27 @@ async function readFeedbackFile(feedbackPath: string): Promise<unknown[]> {
   }
 }
 
-async function handleFeedbackRequest(feedbackPath: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+interface FeedbackRouteMeta {
+  feedbackPath: string;
+  branch?: string | undefined;
+}
+
+async function handleFeedbackRequest(
+  meta: FeedbackRouteMeta,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
   try {
     if (req.method === "GET") {
-      sendJson(res, 200, { ok: true, pins: await readFeedbackFile(feedbackPath) });
+      const pins = await readFeedbackFile(meta.feedbackPath);
+      sendJson(res, 200, { ok: true, pins, feedbackPath: meta.feedbackPath, branch: meta.branch });
       return;
     }
     if (req.method === "PUT") {
       const body = JSON.parse(await readBody(req)) as { pins?: unknown[] };
       const pins = Array.isArray(body.pins) ? body.pins : [];
-      await mkdir(dirname(feedbackPath), { recursive: true });
-      await writeFile(feedbackPath, `${JSON.stringify(pins, null, 2)}\n`, "utf8");
+      await mkdir(dirname(meta.feedbackPath), { recursive: true });
+      await writeFile(meta.feedbackPath, `${JSON.stringify(pins, null, 2)}\n`, "utf8");
       sendJson(res, 200, { ok: true, pins });
       return;
     }
@@ -91,7 +117,8 @@ async function handleFeedbackRequest(feedbackPath: string, req: IncomingMessage,
 
 /** Vite dev plugin powering `@context/dev-review` feedback pin storage and optional TOML copy review. */
 export function devReviewPlugin(options: DevReviewPluginOptions = {}): Plugin {
-  const feedbackPath = resolve(options.feedbackPath ?? ".local/ui-feedback.json");
+  const feedbackPath = options.feedbackPath ? resolve(options.feedbackPath) : resolveSharedFeedbackPath();
+  const branch = gitText(["branch", "--show-current"]);
   const catalogPath = options.catalogPath ? resolve(options.catalogPath) : null;
   const virtualId = options.virtualCatalogId ?? "virtual:copy-catalog";
   const resolvedVirtualId = `\0${virtualId}`;
@@ -111,7 +138,7 @@ export function devReviewPlugin(options: DevReviewPluginOptions = {}): Plugin {
     },
     configureServer(server) {
       server.middlewares.use("/__dev/feedback", (req, res) => {
-        void handleFeedbackRequest(feedbackPath, req, res);
+        void handleFeedbackRequest({ feedbackPath, branch }, req, res);
       });
       if (catalogPath) {
         server.middlewares.use("/__copy/review", (req, res) => {

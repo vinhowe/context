@@ -61,15 +61,17 @@ class ReactiveCopyStore implements CopyReviewAdapter {
     };
     this.catalog[id] = next;
 
-    if (import.meta.env.DEV) {
+    if (!this.endpoint) return true;
+    try {
       const res = await fetch(this.endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id, ...update }),
       });
       return res.ok;
+    } catch {
+      return false;
     }
-    return true;
   }
 }
 

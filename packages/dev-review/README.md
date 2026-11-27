@@ -13,7 +13,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [
     devReviewPlugin({
-      feedbackPath: ".local/ui-feedback.json",
+      // Default: `<git-common-repo>/.local/ui-feedback.json` (shared across worktrees)
       // Optional: enable live Copy Provenance editing against a TOML catalog
       // catalogPath: "copy/catalog.toml",
     }),
@@ -29,7 +29,7 @@ export default defineConfig({
 </script>
 
 {#if import.meta.env.DEV}
-  <DevOverlay />
+  <DevOverlay app="canvas" anchor="bottom-right" offset={{ x: 16, y: 16 }} />
 {/if}
 ```
 
@@ -52,4 +52,4 @@ In your root layout, construct a store from `virtual:copy-catalog` and register 
 
 Then render copy with `<Copy id="app.title" />`, or resolve plain strings for HTML attributes (`title`, `placeholder`, `<option>`) with `copyText(getCopyStore(), "palette.placeholder").text`.
 
-Toggle inspect with **Inspect** (bottom-right pill, draggable via its grip handle or positioned with `pillCorner="top-right" | "top-left" | "bottom-left" | "bottom-right"`, double-click grip to reset) or **`Alt+Shift+I`**, click any element to pin structured feedback with Svelte source `file:line` provenance into `.local/ui-feedback.json`, then either tell your agent _"address `.local/ui-feedback.json`"_ or click **Copy prompt**.
+The trigger renders as a compact circular button (anchored with `anchor` + `offset`, customizable via `class`, draggable anywhere with per-app persistence, double-click to reset). Click to expand or press **`Alt+Shift+I`** to toggle Inspect directly, click any element to pin structured feedback with Svelte source `file:line` provenance into the worktree-shared `.local/ui-feedback.json`, then either tell your agent _"address `.local/ui-feedback.json`"_ or click **Copy prompt**.
