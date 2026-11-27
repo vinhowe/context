@@ -1,0 +1,187 @@
+<script lang="ts">
+  import { Brain, ChevronRight, CircleAlert, FileDiff, ListChecks, Terminal } from "@lucide/svelte";
+
+  import { Badge } from "$lib/components/ui/badge";
+  import { cn } from "$lib/utils";
+  import { copy, plain, variant } from "../lib/copy";
+  import { renderMarkdown } from "../lib/markdown";
+  import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
+  import Text from "./Text.svelte";
+
+  const {
+    item,
+    environmentId,
+    threadId,
+    expanded,
+    onToggle,
+  }: {
+    item: TranscriptItem["item"];
+    environmentId: EnvironmentId;
+    threadId: ThreadId;
+    expanded: boolean;
+    onToggle: (open: boolean) => void;
+  } = $props();
+
+  /** Once opened, the full item: the snapshot leaves long command output out. */
+  const full = $derived(expanded ? turnItemDetail(environmentId, threadId, item) : item);
+
+  const omitted = $derived(plain(copy("agents.item.omitted")));
+  const block = "group/work overflow-hidden rounded-panel border bg-card text-card-foreground";
+  const summary =
+    "flex h-7 cursor-default list-none items-center gap-2 px-2 text-xs select-none hover:bg-muted/50 [&::-webkit-details-marker]:hidden";
+  const chevron = "size-3 shrink-0 text-muted-foreground transition-transform group-open/work:rotate-90";
+  const pre =
+    "max-h-80 overflow-auto border-t bg-muted/40 p-2.5 font-mono text-[0.6875rem]/relaxed whitespace-pre-wrap";
+  const note = "text-[0.6875rem] text-muted-foreground";
+  const empty = "border-t px-3 py-1.5 text-[0.6875rem] text-muted-foreground";
+
+  function splitPath(path: string) {
+    const index = path.lastIndexOf("/");
+    return index === -1 ? { dir: "", name: path } : { dir: path.slice(0, index + 1), name: path.slice(index + 1) };
+  }
+</script>
+
+<!--
+  The common item types get their own rendering; every other type (forks, handoffs, subagents,
+  checkpoints, notices, types added upstream later) falls through to a one-line summary.
+-->
+{#if item.type === "user_message"}
+  <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-[0.8125rem]/relaxed whitespace-pre-wrap">
+    {item.textOmitted ? omitted : item.text}
+  </div>
+{:else if item.type === "assistant_message"}
+  <div class="prose">
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
+    {@html renderMarkdown(item.textOmitted ? omitted : item.text)}
+    {#if item.streaming}<span class="inline-block h-3.5 w-1.5 animate-pulse bg-foreground align-text-bottom"
+      ></span>{/if}
+  </div>
+{:else if item.type === "reasoning"}
+  <details class={block} open={expanded} ontoggle={(event) => onToggle(event.currentTarget.open)}>
+    <summary class={summary} tabindex="-1">
+      <ChevronRight class={chevron} />
+      <Brain class="size-3.5 text-muted-foreground" />
+      <span class="text-muted-foreground">
+        <Text text={variant("agents.item.thinking", item.streaming ? "streaming" : "done")} />
+      </span>
+    </summary>
+    <div class="prose border-t px-3 py-2 text-muted-foreground">
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
+      {@html renderMarkdown(item.text)}
+    </div>
+  </details>
+{:else if item.type === "command_execution"}
+  {@const failed = item.status === "failed" || item.outputIndicatesFailure}
+  <details
+    class={cn(block, failed && "border-destructive/40")}
+    open={expanded}
+    ontoggle={(event) => onToggle(event.currentTarget.open)}
+  >
+    <summary class={summary} tabindex="-1">
+      <ChevronRight class={chevron} />
+      <Terminal class="size-3.5 text-muted-foreground" />
+      <code class="min-w-0 flex-1 truncate font-mono text-[0.6875rem]">{item.input.split("\n")[0]}</code>
+      {#if item.status === "running"}
+        <Badge variant="outline" class="animate-pulse"><Text text={copy("agents.item.running")} /></Badge>
+      {:else if item.exitCode !== undefined}
+        <Badge variant={item.exitCode === 0 ? "secondary" : "destructive"}>
+          <Text text={copy("agents.item.exit", { code: item.exitCode })} />
+        </Badge>
+      {:else}
+        <Badge variant={failed ? "destructive" : "secondary"}>{item.status}</Badge>
+      {/if}
+    </summary>
+    {#if item.input.includes("\n")}<pre class={pre}>{item.input}</pre>{/if}
+    {#if full === undefined}
+      <div class={empty}><Text text={copy("agents.item.loading_output")} /></div>
+    {:else if full.type === "command_execution" && full.output}
+      <pre class={pre}>{full.output}</pre>
+    {:else if !item.input.includes("\n")}
+      <div class={empty}><Text text={copy("agents.item.no_output")} /></div>
+    {/if}
+  </details>
+{:else if item.type === "file_change"}
+  {@const path = splitPath(item.fileName)}
+  <details class={block} open={expanded} ontoggle={(event) => onToggle(event.currentTarget.open)}>
+    <summary class={summary} tabindex="-1">
+      <ChevronRight class={chevron} />
+      <FileDiff class="size-3.5 text-muted-foreground" />
+      <code class="flex min-w-0 flex-1 font-mono text-[0.6875rem]" title={item.fileName}>
+        <span class="truncate text-muted-foreground">{path.dir}</span><span class="shrink-0">{path.name}</span>
+      </code>
+      {#if item.additions !== undefined}
+        <span class="font-mono text-[0.6875rem] text-emerald-600 dark:text-emerald-400">+{item.additions}</span>
+      {/if}
+      {#if item.deletions !== undefined}
+        <span class="font-mono text-[0.6875rem] text-destructive">-{item.deletions}</span>
+      {/if}
+    </summary>
+    {#if item.diffStr}
+      <pre class={pre}>{#each item.diffStr.split("\n") as line, i (i)}<span
+            class={cn(
+              line.startsWith("+") && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              line.startsWith("-") && "bg-destructive/10 text-destructive",
+              line.startsWith("@@") && "text-muted-foreground",
+            )}>{`${line}\n`}</span
+          >{/each}</pre>
+    {:else}
+      <div class={empty}><Text text={copy("agents.item.no_diff")} /></div>
+    {/if}
+  </details>
+{:else if item.type === "proposed_plan"}
+  <div class="overflow-hidden rounded-panel border bg-card">
+    <div
+      class="flex h-7 items-center gap-2 border-b px-2 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
+    >
+      <ListChecks class="size-3.5" /><Text text={copy("agents.item.plan")} />
+    </div>
+    <div class="prose px-3 py-2">
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
+      {@html renderMarkdown(item.markdown)}
+    </div>
+  </div>
+{:else if item.type === "todo_list"}
+  <ul class="flex flex-col gap-1 rounded-panel border bg-card px-3 py-2 text-xs">
+    {#each item.steps as step (step.id)}
+      <li class="flex items-start gap-2">
+        <span
+          class={cn(
+            "mt-1 size-2 shrink-0 border",
+            step.status === "completed" && "border-foreground bg-foreground",
+            step.status === "running" && "animate-pulse border-sky-500 bg-sky-500",
+          )}
+        ></span>
+        <span
+          class={cn(
+            step.status === "completed" && "text-muted-foreground line-through",
+            step.status === "running" && "font-medium",
+          )}>{step.text}</span
+        >
+      </li>
+    {/each}
+  </ul>
+{:else if item.type === "approval_request"}
+  <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+    <Text text={copy("agents.item.asked_approval", { kind: item.requestKind })} />
+    {#if item.prompt}<span>{item.prompt}</span>{/if}
+    <Badge variant="outline">{item.status}</Badge>
+  </div>
+{:else if item.type === "user_input_request"}
+  <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+    <Text text={copy("agents.item.asked")} />
+    {#each item.questions as question, index (index)}<span>{question.question}</span>{/each}
+    <Badge variant="outline">{item.status}</Badge>
+  </div>
+{:else if item.type === "error"}
+  <div
+    class="flex items-start gap-2 rounded-panel border border-destructive/40 bg-destructive/5 px-3 py-2 text-destructive"
+  >
+    <CircleAlert class="mt-0.5 size-3.5 shrink-0" />{item.failure.message}
+  </div>
+{:else if item.type === "system_notice" || item.type === "run_interrupt_request" || item.type === "run_interrupt_result"}
+  <div class={note}>{item.message}</div>
+{:else if item.type === "file_search" || item.type === "web_search"}
+  <div class={note}>{item.title ?? item.type.replace("_", " ")}</div>
+{:else}
+  <div class={note}>{item.title ?? item.type.replaceAll("_", " ")}</div>
+{/if}

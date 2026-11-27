@@ -1,0 +1,21 @@
+{
+  "extends": "../../vendor/t3code/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "verbatimModuleSyntax": true,
+    "lib": ["ES2023", "ES2024.Promise", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "types": ["svelte", "vite/client"],
+    "declaration": false,
+    "noEmit": true,
+    "paths": {
+      "$lib": ["./src/lib"],
+      "$lib/*": ["./src/lib/*"],
+      // One effect for Lite and T3's packages, as vite.config.ts's dedupe does at runtime.
+      "effect": ["./node_modules/effect/dist/index.d.ts"],
+      "effect/*": ["./node_modules/effect/dist/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

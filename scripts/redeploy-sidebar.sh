@@ -7,7 +7,11 @@ REMOTE=photon
 ROOT=/home/user/dev/note-agent
 rsync -az --delete --exclude node_modules --exclude out --exclude native/build \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml scripts/cdp.ts \
+rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
+rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml copy/catalog.toml scripts/cdp.ts \
   server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 ssh "$REMOTE" 'bash -lc "cd ~/dev/note-agent && \
   pnpm install --frozen-lockfile --prefer-offline >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }; \

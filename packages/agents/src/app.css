@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-svelte/tailwind.css";
+/* Context's tokens: achromatic OKLCH, concentric radii, DM Sans with Comic Relief for draft copy. */
+@import "@context/ui-theme";
+
+@theme {
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer base {
+  html,
+  body {
+    @apply h-full overflow-hidden antialiased;
+  }
+  /* The base text size goes on body: on html it would shrink rem, and every size with it. */
+  body {
+    @apply text-xs/relaxed;
+  }
+}
+
+/* Agent markdown, on the theme's tokens. */
+@layer components {
+  .prose {
+    @apply text-[0.8125rem]/relaxed text-foreground;
+  }
+  .prose > :first-child {
+    @apply mt-0;
+  }
+  .prose > :last-child {
+    @apply mb-0;
+  }
+  .prose p,
+  .prose ul,
+  .prose ol,
+  .prose pre,
+  .prose blockquote,
+  .prose table {
+    @apply my-2;
+  }
+  .prose h1,
+  .prose h2,
+  .prose h3,
+  .prose h4 {
+    @apply mt-4 mb-1.5 text-[0.8125rem] font-semibold;
+  }
+  .prose h1 {
+    @apply text-sm;
+  }
+  .prose ul {
+    @apply list-disc pl-5;
+  }
+  .prose ol {
+    @apply list-decimal pl-5;
+  }
+  .prose li + li {
+    @apply mt-0.5;
+  }
+  .prose a {
+    @apply underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground;
+  }
+  .prose code {
+    @apply bg-muted px-1 py-px font-mono text-[0.75rem];
+  }
+  .prose pre {
+    @apply overflow-x-auto rounded-control border bg-muted/50 p-2.5 font-mono text-[0.75rem]/relaxed;
+  }
+  .prose pre code {
+    @apply bg-transparent p-0;
+  }
+  .prose blockquote {
+    @apply border-l-2 pl-3 text-muted-foreground;
+  }
+  .prose table {
+    @apply w-full border-collapse text-xs;
+  }
+  .prose th,
+  .prose td {
+    @apply border px-2 py-1 text-left;
+  }
+  .prose hr {
+    @apply my-4;
+  }
+}
+
+/*
+ * In the desktop app the window has no title bar: the top bars drag the window, and the
+ * sidebar's leaves room for macOS's traffic lights (the preload sets the inset). Electron
+ * inherits app-region, so children reset to `initial`; controls opt out with no-drag.
+ */
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+/* Top bars: the desktop app on macOS places its traffic lights for a 52px bar. */
+:root {
+  --topbar-height: 2.5rem;
+}
+:root[data-titlebar="mac"] {
+  --topbar-height: 52px;
+}
+@layer base {
+  .drag-region > * {
+    -webkit-app-region: initial;
+  }
+}
+.drag-region button,
+.drag-region a {
+  -webkit-app-region: no-drag;
+}

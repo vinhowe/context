@@ -1,10 +1,11 @@
 # Context
 
 Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
-agent (`server/`, `apps/overlay/`, see `DESIGN.md`), the threads system (`apps/sidebar/`, `hub/`,
-see `apps/sidebar/DESIGN.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`, `packages/dev-review`,
-`packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
-for whatever you touch before changing it.
+agent (`server/`, `apps/overlay/`, see `DESIGN.md`), the threads & agents system (`apps/sidebar/`,
+`hub/`, `packages/agents/`, upstream T3 read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md`
+and `packages/agents/README.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
+`packages/dev-review`, `packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`).
+Read the design doc for whatever you touch before changing it.
 
 ## How we work
 
@@ -59,4 +60,5 @@ Geometry Law (uniform container padding + derived outer radii), and UI Copy Prov
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).
 - `pnpm format`; `scripts/redeploy-sidebar.sh` and `scripts/redeploy.sh` deploy to photon.
+- `T3_SERVER_URL=<server> pnpm -C packages/agents dev`: Agents client dev server against a T3 server.
 - On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.

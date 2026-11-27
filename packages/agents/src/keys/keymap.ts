@@ -1,0 +1,111 @@
+/**
+ * Every key the app answers outside an editor. The key handler, the `?` help and the tests all
+ * read this one table, so the help cannot drift from what the keys do.
+ */
+import { copy, type CopyRef } from "../lib/copy";
+import { parseKeys } from "./notation";
+
+/** A part of the screen with a cursor. The composer is an editor, reached with `i`, not a region. */
+export type Region = "sidebar" | "transcript" | "requests" | "form";
+
+export const regionLabel = (region: Region): CopyRef => copy(`agents.region.${region}`);
+
+/** Actions any region can take: cursor movement, implemented once for every region. */
+export type ListAction = "down" | "up" | "top" | "bottom";
+
+export type GlobalAction =
+  | "threadNext"
+  | "threadPrevious"
+  | "regionNext"
+  | "regionPrevious"
+  | "goRequests"
+  | "insert"
+  | "newThread"
+  | "stop"
+  | "help";
+
+/** Actions a region implements itself. */
+interface RegionActions {
+  readonly sidebar: "open" | "preview" | "archive";
+  readonly transcript:
+    "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
+  readonly requests: "activate";
+  readonly form: "choose" | "pickProject" | "pickProvider" | "pickModel" | "pickAccess" | "addProject" | "pickMachine";
+}
+
+export type RegionAction = RegionActions[Region];
+export type Action = GlobalAction | ListAction | RegionAction;
+
+export interface Binding {
+  readonly keys: readonly string[];
+  readonly action: Action;
+  /** `global`, or the regions where the binding applies. */
+  readonly scope: "global" | readonly Region[];
+  /** Takes a count, as `3j` does. */
+  readonly count?: boolean;
+  /** Acts on key repeat. Only movement does: a held key must never answer or archive twice. */
+  readonly repeat?: boolean;
+}
+
+const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form"];
+const LISTS: readonly Region[] = ["sidebar", "transcript", "requests"];
+
+function bind(
+  sequences: string,
+  action: Action,
+  scope: Binding["scope"],
+  flags: { count?: boolean; repeat?: boolean } = {},
+): Binding[] {
+  return sequences.split(" ").map((sequence) => ({ keys: parseKeys(sequence), action, scope, ...flags }));
+}
+
+/** What the `?` help says a binding does: one catalog entry per action. */
+export const helpFor = (binding: Binding): CopyRef => copy(`agents.keys.${binding.action}`);
+
+const MOVE = { count: true, repeat: true } as const;
+
+export const BINDINGS: readonly Binding[] = [
+  ...bind("J", "threadNext", "global", MOVE),
+  ...bind("K", "threadPrevious", "global", MOVE),
+  ...bind("L <Tab>", "regionNext", "global", { repeat: true }),
+  ...bind("H <S-Tab>", "regionPrevious", "global", { repeat: true }),
+  ...bind("gr", "goRequests", "global"),
+  ...bind("i", "insert", "global"),
+  ...bind("gn", "newThread", "global"),
+  ...bind("<C-c>", "stop", "global"),
+  ...bind("?", "help", "global"),
+
+  ...bind("j <Down>", "down", ALL_REGIONS, MOVE),
+  ...bind("k <Up>", "up", ALL_REGIONS, MOVE),
+  ...bind("gg", "top", LISTS),
+  ...bind("G", "bottom", LISTS),
+
+  ...bind("<CR> l", "open", ["sidebar"]),
+  ...bind("o", "preview", ["sidebar"]),
+  ...bind("dd", "archive", ["sidebar"]),
+
+  ...bind("<CR> o za", "toggle", ["transcript"]),
+  ...bind("zR", "expandAll", ["transcript"]),
+  ...bind("zM", "collapseAll", ["transcript"]),
+  ...bind("yy", "yank", ["transcript"]),
+  ...bind("<C-d>", "halfPageDown", ["transcript"], { repeat: true }),
+  ...bind("<C-u>", "halfPageUp", ["transcript"], { repeat: true }),
+  ...bind("<C-e>", "lineDown", ["transcript"], { repeat: true }),
+  ...bind("<C-y>", "lineUp", ["transcript"], { repeat: true }),
+
+  ...bind("<CR> <Space>", "activate", ["requests"]),
+
+  ...bind("<CR> l", "choose", ["form"]),
+  ...bind("p", "pickProject", ["form"]),
+  ...bind("v", "pickProvider", ["form"]),
+  ...bind("m", "pickModel", ["form"]),
+  ...bind("a", "pickAccess", ["form"]),
+  ...bind("A", "addProject", ["form"]),
+  ...bind("e", "pickMachine", ["form"]),
+];
+
+export function bindingsFor(region: Region): readonly Binding[] {
+  return BINDINGS.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
+}
+
+export const ALL_REGION_NAMES = ALL_REGIONS;

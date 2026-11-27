@@ -1,0 +1,56 @@
+import * as NodeURL from "node:url";
+
+import { devReviewPlugin } from "@context/dev-review/vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
+import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
+import { defineConfig } from "vite";
+
+// The T3 server this UI talks to. Its API and socket are proxied so the page and the server share
+// an origin, which is what the server's cookie session expects.
+const server = process.env.T3_SERVER_URL ?? "http://127.0.0.1:13773";
+
+// Where browsers reach this dev server, when that is not the page's own origin: the desktop app
+// shows the page under its t3code-dev:// scheme, so hot reload must be told the real address.
+const publicUrl = process.env.AGENTS_PUBLIC_URL ? new URL(process.env.AGENTS_PUBLIC_URL) : null;
+
+const repoRoot = NodeURL.fileURLToPath(new URL("../..", import.meta.url));
+
+export default defineConfig({
+  plugins: [
+    tailwindcss(),
+    // The repo's copy catalog (virtual:copy-catalog) and, in dev, the inspector's feedback pins.
+    devReviewPlugin({
+      catalogPath: `${repoRoot}copy/catalog.toml`,
+    }),
+    svelte(),
+  ],
+  resolve: {
+    alias: { $lib: NodeURL.fileURLToPath(new URL("./src/lib", import.meta.url)) },
+    // T3's packages (vendor/t3code) bring their own effect; one copy runs, note-agent's.
+    dedupe: ["effect"],
+  },
+  server: {
+    port: Number(process.env.PORT ?? 5833),
+    strictPort: true,
+    // Reached through `tailscale serve` from another machine (fork/lite-share.sh).
+    allowedHosts: [".ts.net"],
+    ...(publicUrl
+      ? {
+          hmr: {
+            protocol: publicUrl.protocol === "https:" ? "wss" : "ws",
+            host: publicUrl.hostname,
+            clientPort: Number(publicUrl.port || (publicUrl.protocol === "https:" ? 443 : 80)),
+          },
+        }
+      : {}),
+    proxy: Object.fromEntries(
+      DEV_PROXIED_PATH_PREFIXES.map((prefix) => [
+        prefix,
+        // As T3's own web app does at the pinned tag: keep the client's Host, since cookie origin
+        // checks and DPoP proofs compare against it.
+        { target: server, changeOrigin: false, ws: prefix === "/ws" || prefix === "/api" },
+      ]),
+    ),
+  },
+});

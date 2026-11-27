@@ -186,3 +186,652 @@ template = "Nothing to redo"
 [entries."action.reason_requires_draw_tool"]
 status = "draft"
 template = "Switch to Ink or Eraser"
+
+[entries."agents.access.ask_commands"]
+status = "draft"
+template = "Ask before commands"
+
+[entries."agents.access.ask_everything"]
+status = "draft"
+template = "Ask before everything"
+
+[entries."agents.access.full"]
+status = "draft"
+template = "Full access"
+
+[entries."agents.app.looking"]
+status = "draft"
+template = "Looking for the T3 server…"
+
+[entries."agents.app.machine_gone"]
+status = "draft"
+template = "This thread's machine isn't connected. Connect it from a new thread (gn)."
+
+[entries."agents.app.machine_waiting"]
+status = "draft"
+template = "Waiting for this thread's machine…"
+
+[entries."agents.app.title"]
+status = "draft"
+template = "Agents"
+
+[entries."agents.composer.first"]
+status = "draft"
+template = "What should the agent do?"
+
+[entries."agents.composer.message"]
+status = "draft"
+template = "Message the agent"
+
+[entries."agents.composer.queue"]
+status = "draft"
+template = "Queue a message for after this run"
+
+[entries."agents.composer.send"]
+status = "draft"
+template = "Send"
+
+[entries."agents.composer.sending"]
+status = "draft"
+template = "Sending"
+
+[entries."agents.folders.add"]
+status = "draft"
+template = "Add {path}"
+
+[entries."agents.folders.already_project"]
+status = "draft"
+template = "already a project"
+
+[entries."agents.folders.creates"]
+status = "draft"
+template = "creates the folder"
+
+[entries."agents.folders.empty"]
+status = "draft"
+template = "Type a path that starts with ~/ or /"
+
+[entries."agents.folders.listing"]
+status = "draft"
+template = "listing…"
+
+[entries."agents.folders.open"]
+status = "draft"
+template = "Open {title}"
+
+[entries."agents.folders.parent"]
+status = "draft"
+template = "parent folder"
+
+[entries."agents.folders.project"]
+status = "draft"
+template = "project"
+
+[entries."agents.folders.restores"]
+status = "draft"
+template = "archived project: restores it"
+
+[entries."agents.form.access"]
+status = "draft"
+template = "Access"
+
+[entries."agents.form.add_failed"]
+status = "draft"
+template = "Could not add the project: {error}"
+
+[entries."agents.form.add_folder"]
+status = "draft"
+template = "Add a project folder…"
+
+[entries."agents.form.add_project_title"]
+status = "draft"
+template = "Add project"
+
+[entries."agents.form.connect_ssh"]
+status = "draft"
+template = "Connect over SSH…"
+
+[entries."agents.form.connect_ssh_title"]
+status = "draft"
+template = "Connect over SSH"
+
+[entries."agents.form.connecting"]
+status = "draft"
+template = "Connecting to {host}…"
+
+[entries."agents.form.default_model"]
+status = "draft"
+template = "default"
+
+[entries."agents.form.hint_add"]
+status = "draft"
+template = "add a project folder"
+
+[entries."agents.form.hint_pick"]
+status = "draft"
+template = "on a row to pick, then type to filter"
+
+[entries."agents.form.hint_write"]
+status = "draft"
+template = "write the first message"
+
+[entries."agents.form.machine"]
+status = "draft"
+template = "Machine"
+
+[entries."agents.form.model"]
+status = "draft"
+template = "Model"
+
+[entries."agents.form.model_count"]
+status = "draft"
+template = "{count} models"
+
+[entries."agents.form.no_options"]
+status = "draft"
+[entries."agents.form.no_options".variants]
+machine = "No machine options yet"
+project = "No project options yet"
+provider = "No provider options yet"
+model = "No model options yet"
+access = "No access options yet"
+
+[entries."agents.form.no_project"]
+status = "draft"
+template = "No project"
+
+[entries."agents.form.no_providers"]
+status = "draft"
+template = "No ready providers yet. Install or sign in to an agent on the server."
+
+[entries."agents.form.pick_first"]
+status = "draft"
+template = "Pick a project, a provider and a model first."
+
+[entries."agents.form.project"]
+status = "draft"
+template = "Project"
+
+[entries."agents.form.project_added"]
+status = "draft"
+template = "Added project {title}"
+
+[entries."agents.form.project_chosen"]
+status = "draft"
+template = "Project {title}"
+
+[entries."agents.form.provider"]
+status = "draft"
+template = "Provider"
+
+[entries."agents.form.setting_up"]
+status = "draft"
+template = "setting up T3 over SSH"
+
+[entries."agents.form.ssh_config"]
+status = "draft"
+template = "~/.ssh/config"
+
+[entries."agents.help.any_list"]
+status = "draft"
+template = "Any list"
+
+[entries."agents.help.close"]
+status = "draft"
+template = "closes"
+
+[entries."agents.help.composer"]
+status = "draft"
+template = "Composer"
+
+[entries."agents.help.counts"]
+status = "draft"
+template = "Counts work where they make sense:"
+
+[entries."agents.help.editor_leave"]
+status = "draft"
+template = "In normal mode: back to the app"
+
+[entries."agents.help.editor_newline"]
+status = "draft"
+template = "New line in insert mode"
+
+[entries."agents.help.editor_normal"]
+status = "draft"
+template = "Insert mode to normal mode"
+
+[entries."agents.help.editor_send"]
+status = "draft"
+template = "Send (insert mode, or normal mode with nothing pending)"
+
+[entries."agents.help.editor_vim"]
+status = "draft"
+template = "Everything else is vim: motions, operators, text objects, registers, undo"
+
+[entries."agents.help.everywhere"]
+status = "draft"
+template = "Everywhere"
+
+[entries."agents.help.title"]
+status = "draft"
+template = "Keys"
+
+[entries."agents.item.asked"]
+status = "draft"
+template = "Asked:"
+
+[entries."agents.item.asked_approval"]
+status = "draft"
+template = "Asked to approve {kind}"
+
+[entries."agents.item.exit"]
+status = "draft"
+template = "exit {code}"
+
+[entries."agents.item.loading_output"]
+status = "draft"
+template = "Loading output…"
+
+[entries."agents.item.no_diff"]
+status = "draft"
+template = "No diff in this snapshot"
+
+[entries."agents.item.no_output"]
+status = "draft"
+template = "No output"
+
+[entries."agents.item.omitted"]
+status = "draft"
+template = "(text not loaded)"
+
+[entries."agents.item.plan"]
+status = "draft"
+template = "Plan"
+
+[entries."agents.item.running"]
+status = "draft"
+template = "running"
+
+[entries."agents.item.thinking"]
+status = "draft"
+[entries."agents.item.thinking".variants]
+streaming = "Thinking…"
+done = "Thinking"
+
+[entries."agents.keys.activate"]
+status = "draft"
+template = "Choose the option, or write the answer"
+
+[entries."agents.keys.addProject"]
+status = "draft"
+template = "Add a project folder (Tab completes)"
+
+[entries."agents.keys.archive"]
+status = "draft"
+template = "Archive the thread (asks first)"
+
+[entries."agents.keys.bottom"]
+status = "draft"
+template = "Last (in the transcript, follow new output)"
+
+[entries."agents.keys.choose"]
+status = "draft"
+template = "Pick a value for the row (type to filter)"
+
+[entries."agents.keys.collapseAll"]
+status = "draft"
+template = "Collapse every item"
+
+[entries."agents.keys.down"]
+status = "draft"
+template = "Down"
+
+[entries."agents.keys.expandAll"]
+status = "draft"
+template = "Expand every item"
+
+[entries."agents.keys.goRequests"]
+status = "draft"
+template = "Go to the pending requests"
+
+[entries."agents.keys.halfPageDown"]
+status = "draft"
+template = "Scroll half a page down"
+
+[entries."agents.keys.halfPageUp"]
+status = "draft"
+template = "Scroll half a page up"
+
+[entries."agents.keys.help"]
+status = "draft"
+template = "Show or hide these keys"
+
+[entries."agents.keys.insert"]
+status = "draft"
+template = "Write in the composer"
+
+[entries."agents.keys.lineDown"]
+status = "draft"
+template = "Scroll a line down"
+
+[entries."agents.keys.lineUp"]
+status = "draft"
+template = "Scroll a line up"
+
+[entries."agents.keys.newThread"]
+status = "draft"
+template = "New thread"
+
+[entries."agents.keys.open"]
+status = "draft"
+template = "Open the thread and go to its transcript"
+
+[entries."agents.keys.pickAccess"]
+status = "draft"
+template = "Pick the access level"
+
+[entries."agents.keys.pickMachine"]
+status = "draft"
+template = "Pick the machine, or connect one over SSH"
+
+[entries."agents.keys.pickModel"]
+status = "draft"
+template = "Pick the model"
+
+[entries."agents.keys.pickProject"]
+status = "draft"
+template = "Pick the project"
+
+[entries."agents.keys.pickProvider"]
+status = "draft"
+template = "Pick the provider"
+
+[entries."agents.keys.preview"]
+status = "draft"
+template = "Open the thread and stay in the list"
+
+[entries."agents.keys.regionNext"]
+status = "draft"
+template = "Next region"
+
+[entries."agents.keys.regionPrevious"]
+status = "draft"
+template = "Previous region"
+
+[entries."agents.keys.stop"]
+status = "draft"
+template = "Stop the running turn"
+
+[entries."agents.keys.threadNext"]
+status = "draft"
+template = "Open the next thread"
+
+[entries."agents.keys.threadPrevious"]
+status = "draft"
+template = "Open the previous thread"
+
+[entries."agents.keys.toggle"]
+status = "draft"
+template = "Expand or collapse the item"
+
+[entries."agents.keys.top"]
+status = "draft"
+template = "First"
+
+[entries."agents.keys.up"]
+status = "draft"
+template = "Up"
+
+[entries."agents.keys.yank"]
+status = "draft"
+template = "Copy the item's text"
+
+[entries."agents.loading"]
+status = "draft"
+template = "Loading…"
+
+[entries."agents.machine.this_machine"]
+status = "draft"
+template = "this machine"
+
+[entries."agents.nav.cancelled"]
+status = "draft"
+template = "Cancelled"
+
+[entries."agents.nav.editor_closed"]
+status = "draft"
+template = "The field you were typing in closed. Esc to continue"
+
+[entries."agents.nav.entry_gone"]
+status = "draft"
+template = "That entry went away; the cursor moved. Press again to choose"
+
+[entries."agents.nav.no_composer"]
+status = "draft"
+template = "No composer here"
+
+[entries."agents.nav.no_requests"]
+status = "draft"
+template = "No pending requests"
+
+[entries."agents.nav.no_threads"]
+status = "draft"
+template = "No threads"
+
+[entries."agents.nav.nothing_running"]
+status = "draft"
+template = "Nothing is running"
+
+[entries."agents.picker.clear"]
+status = "draft"
+template = "clear"
+
+[entries."agents.picker.close"]
+status = "draft"
+template = "close"
+
+[entries."agents.picker.complete"]
+status = "draft"
+template = "complete"
+
+[entries."agents.picker.no_match"]
+status = "draft"
+template = "Nothing matches “{query}”"
+
+[entries."agents.picker.open_or_add"]
+status = "draft"
+template = "open folder or add"
+
+[entries."agents.picker.or"]
+status = "draft"
+template = "or"
+
+[entries."agents.picker.pick"]
+status = "draft"
+template = "pick"
+
+[entries."agents.picker.type_to_filter"]
+status = "draft"
+template = "type to filter"
+
+[entries."agents.region.form"]
+status = "draft"
+template = "New thread"
+
+[entries."agents.region.requests"]
+status = "draft"
+template = "Requests"
+
+[entries."agents.region.sidebar"]
+status = "draft"
+template = "Threads"
+
+[entries."agents.region.transcript"]
+status = "draft"
+template = "Transcript"
+
+[entries."agents.requests.answer_all"]
+status = "draft"
+template = "Answer every question first"
+
+[entries."agents.requests.answer_failed"]
+status = "draft"
+template = "Answer failed: {error}"
+
+[entries."agents.requests.approval_needed"]
+status = "draft"
+template = "Approval needed for {kind}"
+
+[entries."agents.requests.approve"]
+status = "draft"
+template = "Approve"
+
+[entries."agents.requests.decline"]
+status = "draft"
+template = "Decline"
+
+[entries."agents.requests.question"]
+status = "draft"
+template = "Question"
+
+[entries."agents.requests.send"]
+status = "draft"
+template = "Send answers"
+
+[entries."agents.requests.write_answer"]
+status = "draft"
+template = "Or write an answer"
+
+[entries."agents.sidebar.archive_ask"]
+status = "draft"
+template = "Archive “{title}”? y/n"
+
+[entries."agents.sidebar.archive_failed"]
+status = "draft"
+template = "Archive failed: {error}"
+
+[entries."agents.sidebar.archived"]
+status = "draft"
+template = "Archived “{title}”"
+
+[entries."agents.sidebar.connection"]
+status = "draft"
+template = "Connection: {phase}"
+
+[entries."agents.sidebar.new_thread"]
+status = "draft"
+template = "New thread"
+
+[entries."agents.sidebar.no_projects"]
+status = "draft"
+template = "No projects"
+
+[entries."agents.sidebar.no_threads"]
+status = "draft"
+template = "No threads"
+
+[entries."agents.ssh.connect_failed"]
+status = "draft"
+template = "Could not connect to {host}: {error}"
+
+[entries."agents.ssh.connect_to"]
+status = "draft"
+template = "Connect to {host}"
+
+[entries."agents.ssh.connected"]
+status = "draft"
+template = "connected, {label}"
+
+[entries."agents.ssh.connected_message"]
+status = "draft"
+template = "Connected to {label}"
+
+[entries."agents.ssh.connected_unsaved"]
+status = "draft"
+template = "Connected to {label}. Not saved: this app's secure storage is unavailable, so connect again after a reload"
+
+[entries."agents.ssh.connecting_message"]
+status = "draft"
+template = "Connecting to {host}… the first time installs T3 there, which can take a minute"
+
+[entries."agents.ssh.enter_sends"]
+status = "draft"
+template = "Enter sends"
+
+[entries."agents.ssh.known_host"]
+status = "draft"
+template = "{address}, from known_hosts"
+
+[entries."agents.ssh.needs_desktop"]
+status = "draft"
+template = "SSH machines need the desktop app"
+
+[entries."agents.ssh.password"]
+status = "draft"
+template = "Password"
+
+[entries."agents.ssh.prompt_title"]
+status = "draft"
+template = "SSH {who}"
+
+[entries."agents.ssh.reading_config"]
+status = "draft"
+template = "Reading ~/.ssh/config…"
+
+[entries."agents.ssh.type_host"]
+status = "draft"
+template = "Type a host from ~/.ssh/config, or user@host:port"
+
+[entries."agents.status.keys"]
+status = "draft"
+template = "keys"
+
+[entries."agents.status.mode"]
+status = "draft"
+[entries."agents.status.mode".variants]
+nav = "nav"
+pick = "pick"
+
+[entries."agents.status.request_waiting"]
+status = "draft"
+template = "Request waiting"
+
+[entries."agents.thread.archive"]
+status = "draft"
+template = "Archive"
+
+[entries."agents.thread.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.thread.copy_failed"]
+status = "draft"
+template = "Could not copy: {error}"
+
+[entries."agents.thread.deleted"]
+status = "draft"
+template = "This thread was deleted."
+
+[entries."agents.thread.on_machine"]
+status = "draft"
+template = "on {machine}"
+
+[entries."agents.thread.stop"]
+status = "draft"
+template = "Stop"
+
+[entries."agents.thread.stop_failed"]
+status = "draft"
+template = "Stop failed: {error}"
+
+[entries."agents.thread.stopped"]
+status = "draft"
+template = "Stopped"
+
+[entries."agents.thread.stopping"]
+status = "draft"
+template = "Stopping…"
+
+[entries."agents.thread.untitled"]
+status = "draft"
+template = "Thread"
