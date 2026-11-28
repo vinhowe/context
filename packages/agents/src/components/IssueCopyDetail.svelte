@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
 
+  import { Badge } from "../lib/components/ui/badge";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
   import type { CopyDecision } from "../lib/issues.svelte";
@@ -14,6 +15,7 @@
     onApproveCopy: (decision: CopyDecision) => void;
   } = $props();
 
+  const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
   const shortTime = (iso: string): string => iso.slice(0, 16).replace("T", " ");
   const statusTone = (status: string): string =>
     status === "approved"
@@ -22,12 +24,16 @@
 </script>
 
 <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <span class={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase", statusTone(copyItem.status))}>
+  <div class="flex min-h-5 flex-wrap items-center gap-2" data-issue-meta>
+    <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(copyItem.status))}>
       {copyItem.status}
-    </span>
+    </Badge>
     <span class="font-mono break-all text-muted-foreground">{copyItem.copyId}</span>
-    {#if copyItem.app}<span class="text-muted-foreground">{copyItem.app}</span>{/if}
+    {#if copyItem.app}
+      <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+        {copyItem.app}
+      </Badge>
+    {/if}
     <span class="ml-auto text-muted-foreground">{copyItem.actor} {shortTime(copyItem.at)}</span>
   </div>
   {#if copyItem.template !== undefined}
