@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import type { PillAnchor, PillOffset } from "./feedback.svelte";
   import { buildPillStyle, clampPillCoords, loadPillCoords, type PillCoords, savePillCoords } from "./pill-position";
+  import { overlayShortcutLabel } from "./shortcuts.ts";
 
   interface Props {
     app?: string | undefined;
@@ -83,6 +84,9 @@
   });
 
   const posStyle = $derived(buildPillStyle(customPos, anchor, offset));
+  const keyN = overlayShortcutLabel("N");
+  const keyS = overlayShortcutLabel("S");
+  const keyI = overlayShortcutLabel("I");
 </script>
 
 <div bind:this={pillEl} data-dev-overlay="true" data-dev-pill="true" class="dr-pill {wrapperClass}" style={posStyle}>
@@ -90,8 +94,8 @@
     <button
       type="button"
       tabindex={-1}
-      aria-label="New issue with screenshot (Alt+Shift+N)"
-      title="New issue + screenshot (Alt+Shift+N, drag pill to move)"
+      aria-label="New issue with screenshot ({keyN})"
+      title="New issue + screenshot ({keyN}, drag pill to move)"
       class="dr-orb"
       onpointerdown={startDrag}
       onpointermove={moveDrag}
@@ -109,8 +113,8 @@
     <button
       type="button"
       tabindex={-1}
-      aria-label="Drag to highlight screenshot region (Alt+Shift+S)"
-      title="Highlight region (Alt+Shift+S)"
+      aria-label="Drag to highlight screenshot region ({keyS})"
+      title="Highlight region ({keyS})"
       class="dr-orb"
       onpointerdown={startDrag}
       onpointermove={moveDrag}
@@ -125,8 +129,8 @@
     <button
       type="button"
       tabindex={-1}
-      aria-label="Inspect element or copy (Alt+Shift+I)"
-      title="Inspect element or copy (Alt+Shift+I, drag to highlight)"
+      aria-label="Inspect element or copy ({keyI})"
+      title="Inspect element or copy ({keyI}, drag to highlight)"
       class="dr-orb"
       onpointerdown={startDrag}
       onpointermove={moveDrag}
@@ -144,7 +148,7 @@
       type="button"
       tabindex={-1}
       aria-pressed={inspecting}
-      title="Exit inspect (Esc or Alt+Shift+I)"
+      title="Exit inspect (Esc or {keyI})"
       class="dr-pill-btn dr-pill-active"
       onpointerdown={(e) => e.preventDefault()}
       onclick={onToggleInspect}

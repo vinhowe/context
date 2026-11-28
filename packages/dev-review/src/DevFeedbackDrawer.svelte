@@ -1,6 +1,8 @@
 <script lang="ts">
   import DevQuickIssueForm from "./DevQuickIssueForm.svelte";
   import { devFeedback } from "./feedback.svelte";
+  import { overlayShortcutLabel } from "./shortcuts.ts";
+  const keyI = overlayShortcutLabel("I");
 </script>
 
 <div data-dev-overlay="true" class="dr-drawer">
@@ -37,7 +39,7 @@
   <DevQuickIssueForm />
 
   {#if devFeedback.openPins.length === 0}
-    <p class="dr-empty">Toggle Inspect (Alt+Shift+I) to pin an element, or type above.</p>
+    <p class="dr-empty">Toggle Inspect ({keyI}) to pin an element, or type above.</p>
   {:else}
     <ul class="dr-list">
       {#each devFeedback.openPins as pin (pin.id)}

@@ -6,6 +6,7 @@
   import DevPill from "./DevPill.svelte";
   import { devFeedback, type PillAnchor, type PillOffset } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
+  import { resolveOverlayShortcut } from "./shortcuts.ts";
   import { rectFromDrag, viewportRectToNormBox } from "./shot-annotate.ts";
   import { createHttpReviewTransport, type ReviewTransport } from "./transport.ts";
 
@@ -114,26 +115,17 @@
     }
   }
 
-  const SHORTCUT_KEYS = new Set(["i", "n", "s"]);
-  const SHORTCUT_CODES: Readonly<Record<string, string>> = { KeyI: "i", KeyN: "n", KeyS: "s" };
-
-  function resolveShortcut(e: KeyboardEvent): string | null {
-    if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return null;
-    const k = SHORTCUT_CODES[e.code] ?? e.key.toLowerCase();
-    return SHORTCUT_KEYS.has(k) ? k : null;
-  }
-
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
       handleEscape(e);
       return;
     }
-    const key = resolveShortcut(e);
-    if (!key) return;
+    const action = resolveOverlayShortcut(e);
+    if (!action) return;
     e.preventDefault();
     e.stopPropagation();
-    if (key === "i") toggleInspect();
-    else if (key === "n") void devFeedback.openQuickIssue(true);
+    if (action === "inspect") toggleInspect();
+    else if (action === "quick") void devFeedback.openQuickIssue(true);
     else startRegionCapture();
   }
 
