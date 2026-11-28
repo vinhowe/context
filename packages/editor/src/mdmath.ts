@@ -1,6 +1,6 @@
 // Math live-preview decoration builder used by mdlive.ts: replaces untouched $...$ / $$...$$
-// spans inline/block with click-to-edit KaTeX widgets, and shows a live KaTeX preview below
-// the line whenever the cursor is inside a math expression (or typing an unclosed $$... block).
+// spans inline/block with click-to-edit KaTeX widgets, shows an inline KaTeX preview next to
+// active single-$ math, and shows a block KaTeX preview below active/unclosed $$...$$ math.
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
 import { findMathSpans, findUnclosedDisplayMath, type MathSpan } from "./math";
@@ -28,10 +28,14 @@ function addActiveMathPreview(
   decos: Range<Decoration>[],
 ): void {
   decos.push(MATH_SRC.range(span.from, span.to));
+  const preview = new MathWidget({ latex: span.latex, display: span.display, caretTarget: null, isPreview: true });
+  if (!span.display) {
+    decos.push(Decoration.widget({ widget: preview, side: 1 }).range(span.to));
+    return;
+  }
   const endLine = state.doc.lineAt(span.to);
   if (previewLines.has(endLine.number)) return;
   previewLines.add(endLine.number);
-  const preview = new MathWidget({ latex: span.latex, display: span.display, caretTarget: null, isPreview: true });
   decos.push(Decoration.widget({ widget: preview, block: true, side: 1 }).range(endLine.to));
 }
 
