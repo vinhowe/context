@@ -22,7 +22,7 @@ export interface DeploymentRecord {
   updatedAt: string;
 }
 
-export interface VerifyTargetStatus {
+interface VerifyTargetStatus {
   readonly app: string;
   readonly state: VerifyBuildState;
   readonly runningSha?: string | undefined;
