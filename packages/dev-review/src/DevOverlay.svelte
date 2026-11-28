@@ -114,23 +114,27 @@
     }
   }
 
+  const SHORTCUT_KEYS = new Set(["i", "n", "s"]);
+  const SHORTCUT_CODES: Readonly<Record<string, string>> = { KeyI: "i", KeyN: "n", KeyS: "s" };
+
+  function resolveShortcut(e: KeyboardEvent): string | null {
+    if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return null;
+    const k = SHORTCUT_CODES[e.code] ?? e.key.toLowerCase();
+    return SHORTCUT_KEYS.has(k) ? k : null;
+  }
+
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
       handleEscape(e);
       return;
     }
-    if (!e.altKey || !e.shiftKey) return;
-    const key = e.key.toLowerCase();
-    if (key === "i") {
-      e.preventDefault();
-      toggleInspect();
-    } else if (key === "n") {
-      e.preventDefault();
-      void devFeedback.openQuickIssue(true);
-    } else if (key === "s") {
-      e.preventDefault();
-      startRegionCapture();
-    }
+    const key = resolveShortcut(e);
+    if (!key) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (key === "i") toggleInspect();
+    else if (key === "n") void devFeedback.openQuickIssue(true);
+    else startRegionCapture();
   }
 
   onMount(() => {
