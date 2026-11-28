@@ -1141,6 +1141,18 @@ template = "Rename thread"
 status = "draft"
 template = "Renamed to “{title}”"
 
+[entries."agents.sidebar.toggle"]
+status = "draft"
+template = "Toggle sidebar"
+
+[entries."agents.sidebar.collapse"]
+status = "draft"
+template = "Hide sidebar (⌘B)"
+
+[entries."agents.sidebar.expand"]
+status = "draft"
+template = "Show sidebar (⌘B)"
+
 [entries."agents.ssh.connect_failed"]
 status = "draft"
 template = "Could not connect to {host}: {error}"

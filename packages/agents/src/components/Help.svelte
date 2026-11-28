@@ -28,6 +28,8 @@
     if (!row) group.rows.push((row = { action: binding.action, keys: [], help: helpFor(binding) }));
     row.keys.push(binding.keys.join(""));
   }
+  const everywhereGroup = groups.find((candidate) => candidate.name.copy === "agents.help.everywhere");
+  everywhereGroup?.rows.push({ keys: ["Cmd+B", "Ctrl+B"], help: copy("agents.sidebar.toggle") });
 
   const EDITOR_ROWS: readonly Row[] = [
     { keys: ["Esc"], help: copy("agents.help.editor_normal") },

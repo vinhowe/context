@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
   import { SvelteSet } from "svelte/reactivity";
@@ -8,9 +7,10 @@
   import { reveal } from "../keys/reveal";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
-  import { copy, plain } from "../lib/copy";
+  import { copy } from "../lib/copy";
   import { machineNote } from "../lib/formItems";
   import { issuesStore } from "../lib/issues.svelte";
+  import { layout } from "../lib/layout.svelte";
   import { connectionPhase, machines } from "../lib/machines";
   import { route } from "../lib/route.svelte";
   import {
@@ -25,6 +25,7 @@
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
   import { cn } from "../lib/utils";
+  import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarProject from "./SidebarProject.svelte";
   import Text from "./Text.svelte";
   import ThreadContextMenu from "./ThreadContextMenu.svelte";
@@ -71,7 +72,7 @@
   const cursor = $derived(nav.cursor("sidebar"));
   const active = $derived(nav.isActive("sidebar"));
 
-  let list: HTMLElement;
+  let list: HTMLElement | undefined = $state();
 
   function toggleArchiveSection(archiveKey: string) {
     if (expandedArchives.has(archiveKey)) expandedArchives.delete(archiveKey);
@@ -132,13 +133,16 @@
     const id = threadIds[Math.max(0, Math.min(threadIds.length - 1, start + delta))];
     if (id === undefined) return;
     openById(id);
-    reveal(list, id);
+    if (list) reveal(list, id);
   }
 
-  $effect(() =>
-    nav.register("sidebar", {
+  $effect(() => {
+    if (!layout.sidebarVisible) return;
+    return nav.register("sidebar", {
       ids: () => ids,
-      reveal: (id) => reveal(list, id),
+      reveal: (id) => {
+        if (list) reveal(list, id);
+      },
       actions: {
         open: (id) => {
           if (id === null) return;
@@ -157,8 +161,8 @@
         archive: archiveWithConfirm,
         unarchive: unarchiveById,
       },
-    }),
-  );
+    });
+  });
   $effect(() => nav.registerGlobal("threadNext", (count) => step(count)));
   $effect(() => nav.registerGlobal("threadPrevious", (count) => step(-count)));
 
@@ -169,8 +173,13 @@
     if (archiveKey && !expandedArchives.has(archiveKey)) expandedArchives.add(archiveKey);
   });
 
-  // Close transient menu or inline rename if its target thread disappears.
+  // Close transient menu or inline rename if its target thread disappears or sidebar hides.
   $effect(() => {
+    if (!layout.sidebarVisible) {
+      contextMenu = null;
+      renamingKey = null;
+      return;
+    }
     if (contextMenu && !navIndex.threadsByKey.has(contextMenu.entry.key)) contextMenu = null;
     if (renamingKey && !navIndex.threadsByKey.has(renamingKey)) renamingKey = null;
   });
@@ -178,148 +187,121 @@
   // The cursor starts on the open thread and moves to each thread that opens, once it is listed.
   let placedFor: string | null = null;
   $effect(() => {
-    if (opened === null || opened === placedFor || !ids.includes(opened)) return;
+    if (!layout.sidebarVisible || opened === null || opened === placedFor || !ids.includes(opened)) return;
     placedFor = opened;
     nav.place("sidebar", opened);
   });
 </script>
 
-<nav
-  class="flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground"
-  data-active={active || undefined}
-  onpointerdown={() => nav.focus("sidebar")}
->
-  <header
-    class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b pr-3 pl-(--desktop-window-controls-inset,0.75rem)"
+{#if layout.sidebarVisible}
+  <nav
+    class="flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground"
+    data-sidebar
+    data-active={active || undefined}
+    onpointerdown={() => nav.focus("sidebar")}
   >
-    <div class="flex min-w-0 items-center gap-1.5">
-      {#if onExit}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          title={plain(copy("agents.keys.exit"))}
-          data-action="exit-agents"
-          onclick={onExit}
-        >
-          <ArrowLeft />
-        </Button>
-      {/if}
-      <span class="truncate text-xs font-semibold tracking-tight whitespace-nowrap">
-        <Text text={copy("agents.app.title")} />
-      </span>
-    </div>
-    <div class="flex shrink-0 items-center gap-1.5">
-      <span
-        class="flex shrink-0 items-center gap-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
-        title={plain(copy("agents.sidebar.connection", { phase }))}
+    <SidebarHeader {phase} {onExit} />
+    <div class="flex flex-col gap-1.5 p-2">
+      <Button
+        variant={route.current.view === "new" ? "secondary" : "outline"}
+        size="sm"
+        class="w-full justify-between"
+        tabindex={-1}
+        aria-current={route.current.view === "new" ? "page" : undefined}
+        data-action="new-thread"
+        onclick={() => nav.run("newThread", 1)}
       >
-        <span class={cn("size-1.5", phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500")}></span>
-        <!-- Only a problem is worth the words; connected is the dot alone. -->
-        {#if phase !== "connected"}{phase}{/if}
-      </span>
+        <span class="flex items-center gap-1.5"><Plus /><Text text={copy("agents.sidebar.new_thread")} /></span>
+        <Kbd>gn</Kbd>
+      </Button>
+      <Button
+        variant={route.current.view === "issues" ? "secondary" : "ghost"}
+        size="sm"
+        class="w-full justify-between"
+        tabindex={-1}
+        aria-current={route.current.view === "issues" ? "page" : undefined}
+        data-action="go-issues"
+        onclick={() => nav.run("goIssues", 1)}
+      >
+        <span class="flex items-center gap-1.5">
+          <ListChecks />
+          <span><Text text={copy("agents.region.issues")} /></span>
+          {#if issuesStore.verify.length > 0}
+            <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
+              {issuesStore.verify.length}v
+            </span>
+          {/if}
+          {#if issuesStore.ready.length > 0}
+            <span class="font-mono text-[0.625rem] text-muted-foreground">{issuesStore.ready.length}</span>
+          {/if}
+        </span>
+        <Kbd>gi</Kbd>
+      </Button>
     </div>
-  </header>
-  <div class="flex flex-col gap-1.5 p-2">
-    <Button
-      variant={route.current.view === "new" ? "secondary" : "outline"}
-      size="sm"
-      class="w-full justify-between"
-      tabindex={-1}
-      aria-current={route.current.view === "new" ? "page" : undefined}
-      data-action="new-thread"
-      onclick={() => nav.run("newThread", 1)}
-    >
-      <span class="flex items-center gap-1.5"><Plus /><Text text={copy("agents.sidebar.new_thread")} /></span>
-      <Kbd>gn</Kbd>
-    </Button>
-    <Button
-      variant={route.current.view === "issues" ? "secondary" : "ghost"}
-      size="sm"
-      class="w-full justify-between"
-      tabindex={-1}
-      aria-current={route.current.view === "issues" ? "page" : undefined}
-      data-action="go-issues"
-      onclick={() => nav.run("goIssues", 1)}
-    >
-      <span class="flex items-center gap-1.5">
-        <ListChecks />
-        <span><Text text={copy("agents.region.issues")} /></span>
-        {#if issuesStore.verify.length > 0}
-          <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
-            {issuesStore.verify.length}v
-          </span>
-        {/if}
-        {#if issuesStore.ready.length > 0}
-          <span class="font-mono text-[0.625rem] text-muted-foreground">{issuesStore.ready.length}</span>
-        {/if}
-      </span>
-      <Kbd>gi</Kbd>
-    </Button>
-  </div>
-  <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
-    {#each sections as section (section.machine.id)}
-      <div data-machine={section.machine.id}>
-        {#if several}
-          {@const note = machineNote(section.machine)}
-          {@const meta = section.phase === "connected" ? note : section.phase}
-          <h2
-            class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
-            title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
-          >
-            <span
-              class={cn(
-                "size-1.5 shrink-0",
-                section.phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500",
-              )}
-            ></span>
-            <span class="truncate">{section.machine.label}</span>
-            {#if meta}
-              <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
-            {/if}
-          </h2>
-        {/if}
-        {#each section.groups as group (group.project.id)}
-          <SidebarProject
-            {group}
-            {opened}
-            {cursor}
-            {active}
-            archiveExpanded={expandedArchives.has(group.archiveKey)}
-            {renamingKey}
-            menuTargetKey={contextMenu?.entry.key ?? null}
-            onOpenThread={(entry: SidebarThreadEntry) => {
-              nav.point("sidebar", entry.key);
-              openEntry(entry);
-            }}
-            onToggleArchive={(archiveKey: string) => {
-              nav.point("sidebar", archiveKey);
-              toggleArchiveSection(archiveKey);
-            }}
-            onUnarchive={performUnarchive}
-            onContextMenu={openContextMenu}
-            onCommitRename={commitRename}
-            onCancelRename={() => (renamingKey = null)}
-          />
-        {:else}
-          <p class="px-3 py-2 text-muted-foreground">
-            <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
-          </p>
-        {/each}
-      </div>
-    {:else}
-      <p class="px-3 py-2 text-muted-foreground">
-        <Text text={copy("agents.loading")} />
-      </p>
-    {/each}
-  </div>
-  {#if contextMenu}
-    <ThreadContextMenu
-      entry={contextMenu.entry}
-      x={contextMenu.x}
-      y={contextMenu.y}
-      onSelect={handleMenuAction}
-      onClose={() => (contextMenu = null)}
-    />
-  {/if}
-</nav>
+    <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
+      {#each sections as section (section.machine.id)}
+        <div data-machine={section.machine.id}>
+          {#if several}
+            {@const note = machineNote(section.machine)}
+            {@const meta = section.phase === "connected" ? note : section.phase}
+            <h2
+              class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
+              title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+            >
+              <span
+                class={cn(
+                  "size-1.5 shrink-0",
+                  section.phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500",
+                )}
+              ></span>
+              <span class="truncate">{section.machine.label}</span>
+              {#if meta}
+                <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+              {/if}
+            </h2>
+          {/if}
+          {#each section.groups as group (group.project.id)}
+            <SidebarProject
+              {group}
+              {opened}
+              {cursor}
+              {active}
+              archiveExpanded={expandedArchives.has(group.archiveKey)}
+              {renamingKey}
+              menuTargetKey={contextMenu?.entry.key ?? null}
+              onOpenThread={(entry: SidebarThreadEntry) => {
+                nav.point("sidebar", entry.key);
+                openEntry(entry);
+              }}
+              onToggleArchive={(archiveKey: string) => {
+                nav.point("sidebar", archiveKey);
+                toggleArchiveSection(archiveKey);
+              }}
+              onUnarchive={performUnarchive}
+              onContextMenu={openContextMenu}
+              onCommitRename={commitRename}
+              onCancelRename={() => (renamingKey = null)}
+            />
+          {:else}
+            <p class="px-3 py-2 text-muted-foreground">
+              <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
+            </p>
+          {/each}
+        </div>
+      {:else}
+        <p class="px-3 py-2 text-muted-foreground">
+          <Text text={copy("agents.loading")} />
+        </p>
+      {/each}
+    </div>
+    {#if contextMenu}
+      <ThreadContextMenu
+        entry={contextMenu.entry}
+        x={contextMenu.x}
+        y={contextMenu.y}
+        onSelect={handleMenuAction}
+        onClose={() => (contextMenu = null)}
+      />
+    {/if}
+  </nav>
+{/if}

@@ -5,6 +5,7 @@
 
   import Help from "./components/Help.svelte";
   import IssuesView from "./components/IssuesView.svelte";
+  import MainTopbar from "./components/MainTopbar.svelte";
   import MruSwitcher from "./components/MruSwitcher.svelte";
   import NewThread from "./components/NewThread.svelte";
   import Picker from "./components/Picker.svelte";
@@ -18,6 +19,8 @@
   import { copy, useCopyStore, type CopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
   import { formatIssueDraft, issuesStore, type BuildInfo, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
+  import { mainRegionForView } from "./lib/layout";
+  import { layout, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
@@ -206,6 +209,12 @@
     if (embedded) root.focus({ preventScroll: true });
     return cleanup;
   });
+  $effect(() => startLayoutKeys(() => layout.toggleSidebar()));
+  $effect(() => {
+    if (!layout.sidebarVisible && nav.region === "sidebar") {
+      nav.focus(mainRegionForView(route.current.view));
+    }
+  });
   $effect(() =>
     startSwitcherKeys({
       getMruTargets: () => orderMruTargets(switchTargets, mruStore.entries, currentSwitchKey),
@@ -239,11 +248,13 @@
 <!-- Focusable so the app can take the keyboard back from an editor. -->
 <div
   class={cn(
-    "grid grid-cols-[15rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] bg-background text-foreground outline-none",
+    "relative grid grid-rows-[minmax(0,1fr)_auto] bg-background text-foreground outline-none",
+    layout.sidebarDocked ? "grid-cols-[15rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
     embedded ? "h-full" : "h-dvh",
   )}
   tabindex="-1"
   data-app-root
+  data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
   <Sidebar localId={id} {phase} {onExit} />
@@ -258,6 +269,7 @@
         {onRestartToUpdate}
       />
     {:else if id === null}
+      {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
       <p class="grid flex-1 place-items-center text-muted-foreground">
         <Text text={copy("agents.app.looking")} />
       </p>
@@ -267,6 +279,7 @@
           <Thread environmentId={threadMachine} threadId={route.current.threadId} />
         {/key}
       {:else}
+        {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
         <p class="grid flex-1 place-items-center text-muted-foreground">
           <Text text={copy(gaveUp ? "agents.app.machine_gone" : "agents.app.machine_waiting")} />
         </p>

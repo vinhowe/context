@@ -111,9 +111,14 @@
 /* Top bars: the desktop app on macOS places its traffic lights for a 52px bar. */
 :root {
   --topbar-height: 2.5rem;
+  --titlebar-leading-inset: 0.75rem;
 }
 :root[data-titlebar="mac"] {
   --topbar-height: 52px;
+  --titlebar-leading-inset: 5.5rem;
+}
+.topbar-leading-inset {
+  padding-left: var(--desktop-window-controls-inset, var(--titlebar-leading-inset));
 }
 .drag-region button,
 .drag-region a,

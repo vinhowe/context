@@ -17,7 +17,7 @@
 
 <footer
   data-status
-  class="col-span-2 flex h-6 items-center gap-3 border-t bg-sidebar pr-3 text-[0.6875rem] text-muted-foreground"
+  class="col-span-full flex h-6 items-center gap-3 border-t bg-sidebar pr-3 text-[0.6875rem] text-muted-foreground"
 >
   <span
     data-status-mode

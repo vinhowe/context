@@ -1,0 +1,28 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  import { layout } from "../lib/layout.svelte";
+  import { cn } from "../lib/utils";
+  import SidebarToggleButton from "./SidebarToggleButton.svelte";
+
+  const {
+    class: className = "",
+    children,
+  }: {
+    class?: string;
+    children?: Snippet;
+  } = $props();
+</script>
+
+<header
+  class={cn(
+    "drag-region flex h-(--topbar-height) shrink-0 items-center gap-2 border-b pr-3 sm:pr-4",
+    layout.mainHasLeadingChrome ? "topbar-leading-inset" : "pl-3 sm:pl-4",
+    className,
+  )}
+>
+  {#if layout.mainHasLeadingChrome}
+    <SidebarToggleButton class="shrink-0" />
+  {/if}
+  {@render children?.()}
+</header>

@@ -36,6 +36,7 @@
   import { cn } from "../lib/utils";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
+  import MainTopbar from "./MainTopbar.svelte";
   import QueuedMessages from "./QueuedMessages.svelte";
   import Text from "./Text.svelte";
   import Requests from "./Requests.svelte";
@@ -183,7 +184,7 @@
   }
 </script>
 
-<header class="drag-region flex h-(--topbar-height) shrink-0 items-center gap-2.5 border-b px-4">
+<MainTopbar class="gap-2.5">
   <StatusDot status={shellThread?.status ?? "idle"} />
   <h1 class="truncate text-xs font-semibold">
     {#if title !== undefined}{title}{:else}<Text text={copy("agents.thread.untitled")} />{/if}
@@ -227,7 +228,7 @@
       <Archive /><Text text={copy("agents.thread.archive")} />
     </Button>
   {/if}
-</header>
+</MainTopbar>
 
 <div
   class="flex min-h-0 flex-1 flex-col overflow-y-auto"
