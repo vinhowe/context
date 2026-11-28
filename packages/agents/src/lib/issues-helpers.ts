@@ -1,5 +1,5 @@
 // Pure non-reactive helpers for the Agents issues view (kept out of .svelte.ts to avoid Svelte reactivity lint rules).
-import { attachmentName, parseIssueOp, type Issue, type IssueOp } from "@context/issues/core";
+import { attachmentName, isUnblocking, parseIssueOp, type Issue, type IssueOp } from "@context/issues/core";
 
 export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
@@ -24,11 +24,29 @@ export const TAB_LABELS: Record<IssueTab, string> = {
   all: "All",
 };
 
-export function tabForStatus(status: Issue["status"]): IssueTab {
+export function isIssueBlocked(
+  issue: Pick<Issue, "blockedBy">,
+  byId: ReadonlyMap<string, Pick<Issue, "status">>,
+): boolean {
+  return issue.blockedBy.some((id) => {
+    const blocker = byId.get(id);
+    return blocker !== undefined && !isUnblocking(blocker.status);
+  });
+}
+
+export function tabForStatus(status: Issue["status"], blocked = false): IssueTab {
   if (status === "verify") return "verify";
   if (status === "in_progress") return "active";
   if (status === "later") return "later";
+  if (status === "open" && !blocked) return "ready";
   return "all";
+}
+
+export function tabForIssue(
+  issue: Pick<Issue, "status" | "blockedBy">,
+  byId: ReadonlyMap<string, Pick<Issue, "status">>,
+): IssueTab {
+  return tabForStatus(issue.status, isIssueBlocked(issue, byId));
 }
 
 function randHex(bytes: number): string {

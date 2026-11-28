@@ -1,7 +1,7 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
-  import { TAB_LABELS, tabForStatus, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
+  import { TAB_LABELS, tabForIssue, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
   import {
     ISSUE_TABS,
     issuesStore,
@@ -60,7 +60,9 @@
   function selectIssueById(id: string): void {
     const target = issuesStore.byId.get(id);
     if (!target) return;
-    if (tab === "copy" || !issueRows.some((i) => i.id === id)) route.openIssues(tabForStatus(target.status), id);
+    if (tab === "copy" || !issueRows.some((i) => i.id === id)) {
+      route.openIssues(tabForIssue(target, issuesStore.byId), id);
+    }
     nav.point("issues", id);
   }
 
