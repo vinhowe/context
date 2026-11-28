@@ -26,6 +26,7 @@ import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
+import { flushAllSessions } from "./session.js";
 import { registerUpdateIpc } from "./update.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
@@ -212,13 +213,7 @@ function start(): void {
     (said) => sidebar.push("remind:said", said),
   );
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
-  registerUpdateIpc(here, async () => {
-    agents.flush();
-    popouts.flush();
-    usage?.flush();
-    globalShortcut.unregisterAll();
-    await agentsBackend?.stop();
-  });
+  registerUpdateIpc(here, () => prepareShutdown());
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device));
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
@@ -257,23 +252,27 @@ function keepUp(sidebar: SidebarWindow): void {
   });
 }
 
+/** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
+async function prepareShutdown(): Promise<void> {
+  flushAllSessions();
+  usage?.flush();
+  globalShortcut.unregisterAll();
+  native?.unpin(!restarting(), true); // give windows back their space (skipped on restart)
+  await agentsBackend?.stop();
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   restarted();
   void app.whenReady().then(start);
   app.on("will-quit", () => {
-    usage?.flush();
-    void agentsBackend?.stop();
-    globalShortcut.unregisterAll();
-    native?.unpin(!restarting(), true); // give windows back their space
+    void prepareShutdown();
   });
-  // launchctl kickstart -k / kill: still give the space back before going.
+  // launchctl kickstart -k / kill: flush sessions and give the space back before going.
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     process.on(sig, () => {
-      usage?.flush();
-      native?.unpin(!restarting(), true);
-      void agentsBackend?.stop().finally(() => app.exit(0));
+      void prepareShutdown().finally(() => app.exit(0));
     });
   }
   app.on("window-all-closed", () => undefined); // a sidebar outlives its window being closed

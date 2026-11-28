@@ -3,21 +3,20 @@
 // own session of it). The sidebar stays as it is; a window is moved and closed as any window is.
 // Requests about the sidebar's own window (the keyboard, its width, its layout) are the sidebar's
 // alone (ipc.ts).
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, type Rectangle } from "electron";
-import { writeAtomic } from "./files.js";
 import { pageUrl } from "./pages.js";
+import { SessionStore } from "./session.js";
 
 const WIDTH = 720;
 const HEIGHT = 820;
 /** Each new one this far down and right of the last, so they don't sit exactly on top. */
 const STEP = 24;
-const KEEP_MS = 400;
 
 interface KeptPopOut {
   thread: string;
   bounds?: Rectangle;
+  focused?: boolean;
 }
 
 /** Windows of their own, the same page as the sidebar's (main's build, in `here`): each its own
@@ -34,12 +33,11 @@ interface PopOutOptions {
 
 export class PopOuts {
   private readonly wins = new Map<BrowserWindow, string>();
-  private readonly file: string;
+  private readonly session: SessionStore<KeptPopOut[]>;
   private quitting = false;
-  private keepTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly o: PopOutOptions) {
-    this.file = join(o.dir, "popouts.json");
+    this.session = new SessionStore(join(o.dir, "popouts.json"), "popouts", () => this.snapshot());
     app.on("before-quit", () => {
       this.quitting = true;
     });
@@ -50,22 +48,13 @@ export class PopOuts {
 
   /** Reopen pop-out thread windows that were open before restart. */
   restore(): void {
-    let kept: KeptPopOut[];
-    try {
-      const parsed = JSON.parse(readFileSync(this.file, "utf8")) as unknown;
-      kept = Array.isArray(parsed)
-        ? parsed.filter((item): item is KeptPopOut => typeof item === "object" && item !== null && "thread" in item)
-        : [];
-    } catch {
-      return;
-    }
-    for (const item of kept) this.open(item.thread, item.bounds, true);
-  }
-
-  /** Flush current pop-out window positions before an explicit restart. */
-  flush(): void {
-    clearTimeout(this.keepTimer);
-    this.saveNow();
+    const raw = this.session.readRaw();
+    if (!Array.isArray(raw)) return;
+    const kept = raw.filter(
+      (item): item is KeptPopOut =>
+        typeof item === "object" && item !== null && typeof (item as KeptPopOut).thread === "string",
+    );
+    for (const item of kept) this.open(item.thread, item.bounds, !item.focused);
   }
 
   /** A new window at `thread` ("": glance), up and with the keyboard (or inactive when restoring). */
@@ -87,10 +76,9 @@ export class PopOuts {
     this.wins.set(win, thread);
     win.on("closed", () => {
       this.wins.delete(win);
-      if (!this.quitting) this.saveNow();
+      if (!this.quitting) this.session.flush();
     });
-    win.on("moved", () => this.keepSoon());
-    win.on("resized", () => this.keepSoon());
+    this.session.watchWindow(win);
     win.once("ready-to-show", () => {
       if (inactive) {
         win.showInactive();
@@ -98,27 +86,16 @@ export class PopOuts {
         win.show();
         win.focus();
       }
-      this.saveNow();
     });
-    const hash = `window/${thread}`;
-    void win.loadURL(`${this.o.page}#${hash}`);
+    void win.loadURL(`${this.o.page}#window/${thread}`);
   }
 
-  private saveNow(): void {
+  private snapshot(): KeptPopOut[] {
     const entries: KeptPopOut[] = [];
     for (const [win, thread] of this.wins) {
-      if (!win.isDestroyed()) entries.push({ thread, bounds: win.getBounds() });
+      if (!win.isDestroyed()) entries.push({ thread, bounds: win.getBounds(), focused: win.isFocused() });
     }
-    try {
-      writeAtomic(this.file, JSON.stringify(entries));
-    } catch {
-      // Non-fatal.
-    }
-  }
-
-  private keepSoon(): void {
-    clearTimeout(this.keepTimer);
-    this.keepTimer = setTimeout(() => this.saveNow(), KEEP_MS);
+    return entries;
   }
 
   /** Below and right of the newest one, if there's one. */

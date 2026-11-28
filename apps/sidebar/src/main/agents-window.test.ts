@@ -79,6 +79,12 @@ class FakeBrowserWindow extends EventEmitter {
   focus(): void {
     this.focused = true;
     this.focusCount++;
+    this.emit("focus");
+  }
+
+  blur(): void {
+    this.focused = false;
+    this.emit("blur");
   }
 
   setAlwaysOnTop(): void {
@@ -111,6 +117,7 @@ vi.mock("electron", () => ({
 }));
 
 const { AgentsWindow } = await import("./agents-window");
+const { flushAllSessions } = await import("./session");
 
 describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   let dir = "";
@@ -205,14 +212,14 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
   });
 
-  it("persists open/focused state on flush and restores it on next launch", () => {
+  it("persists open/focused state via SessionStore and restores focused vs inactive on next launch", () => {
     const { agents: first } = makeAgents();
     first.show({ kind: "focus" });
     const win1 = FakeBrowserWindow.instances[0];
     expect(win1).toBeDefined();
     if (!win1) return;
     win1.emit("ready-to-show");
-    first.flush();
+    flushAllSessions();
 
     FakeBrowserWindow.instances = [];
     const { agents: second } = makeAgents();
@@ -225,11 +232,23 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win2.showCount).toBe(1);
     expect(win2.focusCount).toBe(1);
 
-    win2.hide();
-    second.flush();
+    // Blurring persists unfocused state -> next launch restores via showInactive without stealing focus.
+    win2.blur();
     FakeBrowserWindow.instances = [];
     const { agents: third } = makeAgents();
-    expect(third.restore()).toBe(false);
+    expect(third.restore()).toBe(true);
+    const win3 = FakeBrowserWindow.instances[0];
+    expect(win3).toBeDefined();
+    if (!win3) return;
+    win3.emit("ready-to-show");
+    expect(win3.visible).toBe(true);
+    expect(win3.showInactiveCount).toBe(1);
+    expect(win3.focusCount).toBe(0);
+
+    win3.hide();
+    FakeBrowserWindow.instances = [];
+    const { agents: fourth } = makeAgents();
+    expect(fourth.restore()).toBe(false);
     expect(FakeBrowserWindow.instances).toHaveLength(0);
   });
 });

@@ -4,14 +4,12 @@
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
 // sessions and the live issues stream stay warm; bounds persist in `agents-window.json`.
 import { app, BrowserWindow, ipcMain, nativeTheme, type Rectangle } from "electron";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentsOpenTarget } from "$shared/ipc";
-import { writeAtomic } from "./files.js";
+import { SessionStore } from "./session.js";
 
 const WIDTH = 1120;
 const HEIGHT = 760;
-const KEEP_MS = 500;
 
 interface Kept {
   bounds?: Rectangle;
@@ -39,8 +37,7 @@ export class AgentsWindow {
   private rendererReady = false;
   private showWhenReady: "focus" | "inactive" | false = false;
   private quitting = false;
-  private keepTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly file: string;
+  private readonly session: SessionStore<Kept>;
 
   constructor(
     private readonly o: {
@@ -50,8 +47,8 @@ export class AgentsWindow {
       onVisibilityChange: () => void;
     },
   ) {
-    this.file = join(o.dir, "agents-window.json");
-    this.loadBounds();
+    this.session = new SessionStore(join(o.dir, "agents-window.json"), "agents", () => this.snapshot());
+    this.loadState();
     app.on("before-quit", () => {
       this.quitting = true;
     });
@@ -86,12 +83,6 @@ export class AgentsWindow {
       this.showWhenReady = mode;
     }
     return true;
-  }
-
-  /** Synchronously flush current visibility, focus, and bounds (called right before restart). */
-  flush(): void {
-    clearTimeout(this.keepTimer);
-    this.saveState();
   }
 
   /** Pre-create the hidden window in the background so the first `gi` / `ga` opens immediately. */
@@ -214,46 +205,28 @@ export class AgentsWindow {
     win.on("closed", () => {
       if (this.win === win) this.resetWindow();
     });
-    win.on("show", () => {
-      this.o.onVisibilityChange();
-      this.saveState();
-    });
+    win.on("show", () => this.o.onVisibilityChange());
     win.on("hide", () => {
       if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
       this.o.onVisibilityChange();
-      this.saveState();
     });
-    win.on("moved", () => this.keepSoon());
-    win.on("resized", () => this.keepSoon());
+    this.session.watchWindow(win);
   }
 
-  private loadBounds(): void {
-    try {
-      const kept = JSON.parse(readFileSync(this.file, "utf8")) as Kept;
-      if (kept.bounds) this.bounds = kept.bounds;
-      if (typeof kept.shown === "boolean") this.keptShown = kept.shown;
-      if (typeof kept.focused === "boolean") this.keptFocused = kept.focused;
-    } catch {
-      // First launch.
-    }
+  private loadState(): void {
+    const raw = this.session.readRaw();
+    if (typeof raw !== "object" || raw === null) return;
+    const kept = raw as Kept;
+    if (kept.bounds) this.bounds = kept.bounds;
+    if (typeof kept.shown === "boolean") this.keptShown = kept.shown;
+    if (typeof kept.focused === "boolean") this.keptFocused = kept.focused;
   }
 
-  private saveState(): void {
+  private snapshot(): Kept {
     const win = this.win && !this.win.isDestroyed() ? this.win : null;
     if (win) this.bounds = win.getBounds();
     const shown = Boolean(win?.isVisible());
     const focused = shown && Boolean(win?.isFocused());
-    try {
-      writeAtomic(this.file, JSON.stringify({ bounds: this.bounds, shown, focused }));
-    } catch (e) {
-      console.warn("[agents] couldn't keep the agents window state", e);
-    }
-  }
-
-  private keepSoon(): void {
-    clearTimeout(this.keepTimer);
-    this.keepTimer = setTimeout(() => {
-      this.saveState();
-    }, KEEP_MS);
+    return { ...(this.bounds ? { bounds: this.bounds } : {}), shown, focused };
   }
 }

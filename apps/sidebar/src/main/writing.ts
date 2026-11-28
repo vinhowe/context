@@ -7,16 +7,13 @@
 // tabs; they're there when it comes back, after a restart too, where it was. The sidebar is told
 // which entries are open, so their rows say so. Never in a screenshot.
 import { app, BrowserWindow, ipcMain, type Input, type Rectangle } from "electron";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WriteTabTo } from "$shared/ipc";
-import { writeAtomic } from "./files.js";
+import { SessionStore } from "./session.js";
 import { usedMain } from "./usage.js";
 
 const WIDTH = 900;
 const HEIGHT = 780;
-/** Moves and resizes are kept after this pause (ms). */
-const KEEP_MS = 500;
 
 /** The window as kept for next time: its tabs, the one in front, where it was, and if it was up. */
 interface Kept {
@@ -24,6 +21,7 @@ interface Kept {
   active: string | null;
   bounds?: Rectangle;
   shown: boolean;
+  focused?: boolean;
 }
 
 /** A window kept from before tabs: its entry, and where it was. */
@@ -67,8 +65,7 @@ export class WritingWindows {
   private readonly closed: string[] = [];
   private bounds: Rectangle | undefined;
   private quitting = false;
-  private keepTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly file: string;
+  private readonly session: SessionStore<Kept>;
 
   constructor(
     private readonly o: {
@@ -80,7 +77,7 @@ export class WritingWindows {
       onVisibilityChange?: () => void;
     },
   ) {
-    this.file = join(o.dir, "writing.json");
+    this.session = new SessionStore(join(o.dir, "writing.json"), "writing", () => this.snapshot());
     app.on("before-quit", () => {
       this.quitting = true;
     });
@@ -96,20 +93,20 @@ export class WritingWindows {
     });
   }
 
-  /** The window as it was last time: its tabs, and up if it was. */
+  /** The window as it was last time: its tabs, and up (focused or inactive) if it was. */
   restore(): void {
-    let kept: Kept | null;
-    try {
-      kept = keptOf(JSON.parse(readFileSync(this.file, "utf8")));
-    } catch {
-      return;
-    }
+    const kept = keptOf(this.session.readRaw());
     if (!kept?.tabs.length) return;
     this.tabs = kept.tabs;
     this.active = kept.active && this.tabs.includes(kept.active) ? kept.active : (this.tabs[0] ?? null);
     this.bounds = kept.bounds;
     const win = this.window();
-    if (kept.shown) win.once("ready-to-show", () => win.showInactive());
+    if (kept.shown) {
+      win.once("ready-to-show", () => {
+        if (kept.focused) this.raise(win);
+        else win.showInactive();
+      });
+    }
     this.opened();
   }
 
@@ -201,15 +198,14 @@ export class WritingWindows {
     });
     win.on("show", () => this.dock());
     win.on("hide", () => this.dock());
-    win.on("moved", () => this.keepSoon());
-    win.on("resized", () => this.keepSoon());
+    this.session.watchWindow(win);
   }
 
   /** The tabs changed: the page, the sidebar, and next time's. */
   private opened(): void {
     this.tell();
     this.o.changed([...this.tabs]);
-    this.keepSoon();
+    this.session.schedule();
   }
 
   private tell(): void {
@@ -224,20 +220,13 @@ export class WritingWindows {
   private dock(): void {
     if (this.o.onVisibilityChange) this.o.onVisibilityChange();
     else if (process.platform === "darwin") app.setActivationPolicy(this.isVisible() ? "regular" : "accessory");
-    this.keepSoon();
   }
 
-  private keepSoon(): void {
-    clearTimeout(this.keepTimer);
-    this.keepTimer = setTimeout(() => {
-      const win = this.win && !this.win.isDestroyed() ? this.win : null;
-      if (win) this.bounds = win.getBounds();
-      const kept: Kept = { tabs: this.tabs, active: this.active, shown: win?.isVisible() ?? false };
-      try {
-        writeAtomic(this.file, JSON.stringify(this.bounds ? { ...kept, bounds: this.bounds } : kept));
-      } catch (e) {
-        console.warn("[writing] couldn't keep the writing window", e);
-      }
-    }, KEEP_MS);
+  private snapshot(): Kept {
+    const win = this.win && !this.win.isDestroyed() ? this.win : null;
+    if (win) this.bounds = win.getBounds();
+    const shown = Boolean(win?.isVisible());
+    const focused = shown && Boolean(win?.isFocused());
+    return { tabs: this.tabs, active: this.active, shown, focused, ...(this.bounds ? { bounds: this.bounds } : {}) };
   }
 }
