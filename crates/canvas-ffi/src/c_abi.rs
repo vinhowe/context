@@ -1,5 +1,5 @@
-use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
-use canvas_math::{Oklch, Rect, Vec2};
+use canvas_engine::{ActionId, CanvasEngine, InkOcrResult, KeyPress, ToolMode, WidgetCreateSpec};
+use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign,
     TextFont,
@@ -999,4 +999,374 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         }
     }))
     .unwrap_or_else(|_| CanvasFrameView::empty())
+}
+
+/// Return the canonical Semantic Tree as JSON for `VoiceOver` accessibility elements; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_semantic_tree_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.semantic_tree())
+            .unwrap_or_else(|_| r#"{"reading_order":[]}"#.to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Return all visible AI widgets projected to screen coordinates as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_visible_widgets_json(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.visible_widgets(Vec2::new(viewport_w, viewport_h)))
+            .unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Return active widget interaction session as JSON (`VisibleWidget | null`); caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_active_widget_session_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.active_widget_session()).unwrap_or_else(|_| "null".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Enter `InteractingWidget` mode for `node_id`; returns JSON `VisibleWidget | null` freed with `canvas_free_string`.
+///
+/// # Safety
+/// `node_id` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_begin_widget_interaction(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+) -> *mut c_char {
+    if node_id.is_null() {
+        return CString::new("null").map_or(ptr::null_mut(), CString::into_raw);
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.begin_widget_interaction(&NodeId(id.to_owned())))
+            .unwrap_or_else(|_| "null".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Hit-test a widget at world coordinates `(world_x, world_y)` and activate it; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_begin_widget_interaction_at(
+    handle: *mut CanvasHandle,
+    world_x: f64,
+    world_y: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.begin_widget_interaction_at(Vec2::new(world_x, world_y)))
+            .unwrap_or_else(|_| "null".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Exit `InteractingWidget` mode while preserving widget selection.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_end_widget_interaction(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::end_widget_interaction);
+}
+
+/// Create a widget from JSON (`{ bundle_id, title?, html?, state_json?, summary?, bounds? }`); returns `node_id` or `NULL`.
+/// Caller frees returned non-null string with `canvas_free_string`.
+///
+/// # Safety
+/// `spec_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_create_widget_json(
+    handle: *mut CanvasHandle,
+    spec_json: *const c_char,
+) -> *mut c_char {
+    if spec_json.is_null() {
+        return ptr::null_mut();
+    }
+    let raw = unsafe { CStr::from_ptr(spec_json) }.to_str().unwrap_or("");
+    let created = with_handle(handle, |eng| {
+        let Ok((bounds, spec)) = parse_widget_spec(raw, eng.camera) else {
+            return String::new();
+        };
+        eng.create_widget(bounds, spec)
+            .map_or_else(|_| String::new(), |id| id.0)
+    });
+    if created.is_empty() {
+        ptr::null_mut()
+    } else {
+        CString::new(created).map_or(ptr::null_mut(), CString::into_raw)
+    }
+}
+
+/// Update widget `state_json` (and optional `summary`) via undoable `Command::UpdateNodes`.
+///
+/// # Safety
+/// `node_id`, `state_json`, and `summary` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_update_widget_state(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    state_json: *const c_char,
+    summary: *const c_char,
+) -> bool {
+    if node_id.is_null() || state_json.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let state_s = unsafe { CStr::from_ptr(state_json) }.to_str().unwrap_or("");
+    let summary_opt = optional_cstr(summary);
+    with_handle(handle, |eng| {
+        eng.update_widget_state(&NodeId(id.to_owned()), state_s, summary_opt)
+    })
+}
+
+/// Update passive widget runtime metadata (`snapshot_data_url` / `error_message`) without polluting undo.
+///
+/// # Safety
+/// `node_id`, `snapshot_data_url`, and `error_message` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_update_widget_runtime(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    snapshot_data_url: *const c_char,
+    error_message: *const c_char,
+) -> bool {
+    if node_id.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let snap_opt = optional_cstr(snapshot_data_url);
+    let err_opt = optional_cstr(error_message);
+    with_handle(handle, |eng| {
+        eng.update_widget_runtime(&NodeId(id.to_owned()), snap_opt, err_opt)
+    })
+}
+
+/// Return ink strokes pending background OCR as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pending_ocr_strokes_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.pending_ocr_strokes()).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Write background handwriting OCR result from JSON (`{ node_id, ocr_text, confidence?, lang?, updated_at_ms? }`).
+///
+/// # Safety
+/// `payload_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[allow(clippy::cast_possible_truncation)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_apply_ink_ocr_json(
+    handle: *mut CanvasHandle,
+    payload_json: *const c_char,
+) -> bool {
+    if payload_json.is_null() {
+        return false;
+    }
+    let raw = unsafe { CStr::from_ptr(payload_json) }
+        .to_str()
+        .unwrap_or("");
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return false;
+    };
+    let Some(node_id) = val
+        .get("node_id")
+        .and_then(serde_json::Value::as_str)
+        .filter(|s| !s.is_empty())
+    else {
+        return false;
+    };
+    let Some(ocr_text) = val.get("ocr_text").and_then(serde_json::Value::as_str) else {
+        return false;
+    };
+    let confidence = val
+        .get("confidence")
+        .and_then(serde_json::Value::as_f64)
+        .map_or(1.0_f32, |c| c as f32);
+    let lang = val
+        .get("lang")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let updated_at_ms = val
+        .get("updated_at_ms")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(0);
+    with_handle(handle, |eng| {
+        eng.apply_ink_ocr(
+            &NodeId(node_id.to_owned()),
+            InkOcrResult {
+                ocr_text: ocr_text.to_owned(),
+                confidence,
+                lang,
+                updated_at_ms,
+            },
+        )
+    })
+}
+
+fn optional_cstr(ptr: *const c_char) -> Option<String> {
+    if ptr.is_null() {
+        None
+    } else {
+        Some(
+            unsafe { CStr::from_ptr(ptr) }
+                .to_str()
+                .unwrap_or("")
+                .to_owned(),
+        )
+    }
+}
+
+fn parse_widget_spec(spec_json: &str, camera: Camera) -> Result<(Rect, WidgetCreateSpec), String> {
+    let val: serde_json::Value =
+        serde_json::from_str(spec_json).map_err(|e| format!("invalid widget spec JSON: {e}"))?;
+    let bundle_id = val
+        .get("bundle_id")
+        .and_then(serde_json::Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| "missing `bundle_id`".to_owned())?
+        .to_owned();
+    let title = val
+        .get("title")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let html = val
+        .get("html")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let summary = val
+        .get("summary")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let state_json = match val.get("state_json") {
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+        None => "{}".to_owned(),
+    };
+    let bounds = if let Some(b) = val.get("bounds") {
+        serde_json::from_value::<Rect>(b.clone()).map_err(|e| format!("invalid bounds: {e}"))?
+    } else {
+        let w = val
+            .get("width")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(320.0);
+        let h = val
+            .get("height")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(220.0);
+        let x = val
+            .get("x")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(camera.origin.x + 120.0);
+        let y = val
+            .get("y")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(camera.origin.y + 120.0);
+        Rect::new(x, y, w, h)
+    };
+    Ok((
+        bounds,
+        WidgetCreateSpec {
+            bundle_id,
+            title,
+            html,
+            state_json,
+            summary,
+        },
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ffi_widget_ocr_and_semantic_tree_round_trip() {
+        let board = CString::new("ffi-test").unwrap();
+        let handle = unsafe { canvas_create(board.as_ptr()) };
+        assert!(!handle.is_null());
+
+        let spec = CString::new(
+            r#"{"bundle_id":"ai.calc","title":"Calculator","state_json":{"val":7},"bounds":{"x":20,"y":30,"width":240,"height":180}}"#,
+        )
+        .unwrap();
+        let wid_ptr = unsafe { canvas_create_widget_json(handle, spec.as_ptr()) };
+        assert!(!wid_ptr.is_null());
+        let wid = unsafe { CStr::from_ptr(wid_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(wid_ptr) };
+
+        let wid_c = CString::new(wid.as_str()).unwrap();
+        let state_c = CString::new(r#"{"val":42}"#).unwrap();
+        let summary_c = CString::new("42").unwrap();
+        assert!(unsafe {
+            canvas_update_widget_state(handle, wid_c.as_ptr(), state_c.as_ptr(), summary_c.as_ptr())
+        });
+
+        let snap_c = CString::new("data:image/png;base64,iVBORw0KGgo=").unwrap();
+        assert!(unsafe {
+            canvas_update_widget_runtime(handle, wid_c.as_ptr(), snap_c.as_ptr(), ptr::null())
+        });
+
+        let ses_ptr = canvas_begin_widget_interaction_at(handle, 50.0, 60.0);
+        let ses_json = unsafe { CStr::from_ptr(ses_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(ses_ptr) };
+        assert!(ses_json.contains(&wid));
+
+        let active_ptr = canvas_active_widget_session_json(handle);
+        let active_json = unsafe { CStr::from_ptr(active_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(active_ptr) };
+        assert!(active_json.contains("Calculator"));
+
+        canvas_end_widget_interaction(handle);
+
+        // Draw an ink stroke and write OCR through FFI.
+        canvas_set_tool_mode(handle, 1);
+        canvas_pointer_down(handle, 10.0, 10.0, 100.0, 0.5);
+        let move_pts = [30.0, 15.0, 110.0, 0.6];
+        unsafe { canvas_pointer_move_batch(handle, move_pts.as_ptr(), move_pts.len()) };
+        canvas_pointer_up(handle, 50.0, 20.0, 120.0, 0.5);
+
+        let pending_ptr = canvas_pending_ocr_strokes_json(handle);
+        let pending_json = unsafe { CStr::from_ptr(pending_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(pending_ptr) };
+        let strokes: Vec<serde_json::Value> = serde_json::from_str(&pending_json).unwrap();
+        assert_eq!(strokes.len(), 1);
+        let ink_id = strokes[0]["node_id"].as_str().unwrap();
+
+        let ocr_payload = CString::new(format!(
+            r#"{{"node_id":"{ink_id}","ocr_text":"Handwritten Note","confidence":0.9,"lang":"en-US","updated_at_ms":200}}"#
+        ))
+        .unwrap();
+        assert!(unsafe { canvas_apply_ink_ocr_json(handle, ocr_payload.as_ptr()) });
+
+        let tree_ptr = canvas_semantic_tree_json(handle);
+        let tree_json = unsafe { CStr::from_ptr(tree_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(tree_ptr) };
+        assert!(tree_json.contains("Calculator: 42"));
+        assert!(tree_json.contains("Handwriting: Handwritten Note"));
+
+        // Null handle safety.
+        assert!(!unsafe { canvas_apply_ink_ocr_json(ptr::null_mut(), ocr_payload.as_ptr()) });
+        unsafe { canvas_destroy(handle) };
+    }
 }
