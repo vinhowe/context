@@ -431,7 +431,7 @@ impl FrameScratch {
                 );
             }
             NodeKind::Widget { .. } => {
-                let fill = Oklch::new(0.25, 0.02, 260.0, 1.0);
+                let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
                 push_rect(
                     &mut self.rect_floats,
                     node.bounds,

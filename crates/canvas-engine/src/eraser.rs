@@ -264,6 +264,10 @@ fn encode_fragment(template: &InkStroke, run: &[AbsPoint]) -> Option<InkStroke> 
         color: template.color,
         base_width: template.base_width,
         points,
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
     })
 }
 

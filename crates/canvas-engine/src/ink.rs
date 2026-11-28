@@ -84,6 +84,10 @@ pub fn finalize_wet_stroke(wet: WetInkStroke, z_order: String) -> Node {
         color: wet.color,
         base_width: wet.base_width,
         points: wet.points,
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
     };
     let bounds = stroke_bounds(&stroke);
     Node {

@@ -32,6 +32,9 @@ pub enum InvariantViolation {
     NonFiniteNodeBounds(NodeId),
     NonFiniteRotation(NodeId),
     NonFiniteConnectorGeometry(NodeId),
+    InvalidInkGeometry(NodeId),
+    InvalidCardStyle(NodeId),
+    InvalidWidgetSnapshot(NodeId),
     DanglingParent {
         node: NodeId,
         missing_parent: NodeId,
@@ -79,6 +82,7 @@ impl BoardDoc {
         }
         let mut repairs = self.repair_parent_links();
         repairs.extend(self.repair_connector_links(&removed_bounds));
+        repairs.extend(self.repair_widget_snapshots());
         self.revision = self.revision.saturating_add(1);
         repairs
     }
@@ -109,8 +113,23 @@ impl BoardDoc {
             if !node.rotation_rad.is_finite() {
                 return Err(InvariantViolation::NonFiniteRotation(id.clone()));
             }
-            if !node.has_valid_geometry() {
-                return Err(InvariantViolation::NonFiniteConnectorGeometry(id.clone()));
+            match &node.kind {
+                NodeKind::Ink(_) if !node.has_valid_geometry() => {
+                    return Err(InvariantViolation::InvalidInkGeometry(id.clone()));
+                }
+                NodeKind::Card { .. } if !node.has_valid_geometry() => {
+                    return Err(InvariantViolation::InvalidCardStyle(id.clone()));
+                }
+                NodeKind::Connector { .. } if !node.has_valid_geometry() => {
+                    return Err(InvariantViolation::NonFiniteConnectorGeometry(id.clone()));
+                }
+                NodeKind::Widget {
+                    snapshot_data_url: Some(url),
+                    ..
+                } if !canvas_schema::is_safe_widget_snapshot_url(url) => {
+                    return Err(InvariantViolation::InvalidWidgetSnapshot(id.clone()));
+                }
+                _ => {}
             }
             self.check_parent_chain(id)?;
             self.check_connector_endpoints(id, node)?;
@@ -143,6 +162,23 @@ impl BoardDoc {
             let s_fixed = detach_if_invalid(id, start, &present, removed_bounds, fallback);
             let e_fixed = detach_if_invalid(id, end, &present, removed_bounds, fallback);
             if s_fixed || e_fixed {
+                repairs.push(NodeOp::Upsert(node.clone()));
+            }
+        }
+        repairs
+    }
+
+    fn repair_widget_snapshots(&mut self) -> Vec<NodeOp> {
+        let mut repairs = Vec::new();
+        for node in self.nodes.values_mut() {
+            if let NodeKind::Widget {
+                snapshot_data_url, ..
+            } = &mut node.kind
+                && snapshot_data_url
+                    .as_deref()
+                    .is_some_and(|url| !canvas_schema::is_safe_widget_snapshot_url(url))
+            {
+                *snapshot_data_url = None;
                 repairs.push(NodeOp::Upsert(node.clone()));
             }
         }
@@ -325,5 +361,81 @@ mod tests {
         } else {
             panic!("expected connector");
         }
+    }
+
+    #[test]
+    fn detects_invalid_ink_ocr_and_sanitizes_unsafe_widget_snapshot() {
+        use canvas_schema::{InkPointDelta, InkStroke};
+
+        let mut doc = BoardDoc::new(BoardId("b4".to_owned()));
+        let bad_ink = Node {
+            id: NodeId("ink1".to_owned()),
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 40.0, 20.0),
+            rotation_rad: 0.0,
+            z_order: "a0".to_owned(),
+            kind: NodeKind::Ink(InkStroke {
+                origin: Vec2::ZERO,
+                created_at_ms: 10,
+                color: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                base_width: 3.0,
+                points: vec![InkPointDelta {
+                    dx: 0.0,
+                    dy: 0.0,
+                    dt_ms: 0,
+                    pressure: 0.5,
+                    tilt_x: 0.0,
+                    tilt_y: 0.0,
+                }],
+                ocr_text: Some("hi".to_owned()),
+                ocr_confidence: Some(2.0),
+                ocr_lang: None,
+                ocr_updated_at_ms: None,
+            }),
+            extra: BTreeMap::new(),
+        };
+        doc.nodes.insert(bad_ink.id.clone(), bad_ink);
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::InvalidInkGeometry(_))
+        ));
+
+        doc.nodes.clear();
+        let unsafe_widget = Node {
+            id: NodeId("w1".to_owned()),
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 200.0, 140.0),
+            rotation_rad: 0.0,
+            z_order: "a1".to_owned(),
+            kind: NodeKind::Widget {
+                bundle_id: "ai.test".to_owned(),
+                state_json: "{}".to_owned(),
+                title: Some("Widget".to_owned()),
+                html: None,
+                snapshot_data_url: Some("data:text/html,<script>alert(1)</script>".to_owned()),
+                summary: None,
+                error_message: None,
+            },
+            extra: BTreeMap::new(),
+        };
+        doc.nodes
+            .insert(unsafe_widget.id.clone(), unsafe_widget.clone());
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::InvalidWidgetSnapshot(_))
+        ));
+
+        let mut sanitized_doc = BoardDoc::new(BoardId("b5".to_owned()));
+        let repairs = sanitized_doc.apply_ops_sanitized(&[NodeOp::Upsert(unsafe_widget)]);
+        assert_eq!(repairs.len(), 1);
+        assert!(sanitized_doc.check_invariants().is_ok());
+        let stored = sanitized_doc.nodes.get(&NodeId("w1".to_owned())).unwrap();
+        assert!(matches!(
+            &stored.kind,
+            NodeKind::Widget {
+                snapshot_data_url: None,
+                ..
+            }
+        ));
     }
 }

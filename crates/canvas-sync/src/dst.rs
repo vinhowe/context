@@ -1,8 +1,8 @@
 use crate::{PushOutcome, SyncClient, SyncServerState, TextCrdt, UndoStack};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, AtomicPatch, BoardId, ClientId, ConnectorCap, ConnectorEndpoint, Node, NodeId,
-    NodeKind, NodeOp, SyncClientMsg, SyncServerMsg,
+    AgentTurnId, AtomicPatch, BoardId, ClientId, ConnectorCap, ConnectorEndpoint, InkPointDelta,
+    InkStroke, Node, NodeId, NodeKind, NodeOp, SyncClientMsg, SyncServerMsg,
 };
 use std::collections::BTreeMap;
 
@@ -156,6 +156,74 @@ impl SimPeer {
         }
     }
 
+    fn make_ink(&mut self, rng: &mut Rng, parent: Option<NodeId>) -> Node {
+        let id = self.alloc_id();
+        let x = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let y = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let has_ocr = rng.range(2) == 0;
+        Node {
+            id,
+            parent,
+            bounds: Rect::new(x, y, 80.0, 24.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: NodeKind::Ink(InkStroke {
+                origin: Vec2::new(x, y),
+                created_at_ms: 1_000,
+                color: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                base_width: 3.0,
+                points: vec![
+                    InkPointDelta {
+                        dx: 0.0,
+                        dy: 0.0,
+                        dt_ms: 0,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    },
+                    InkPointDelta {
+                        dx: 24.0,
+                        dy: 8.0,
+                        dt_ms: 16,
+                        pressure: 0.7,
+                        tilt_x: 0.1,
+                        tilt_y: 0.0,
+                    },
+                ],
+                ocr_text: has_ocr.then(|| format!("handwriting {}", self.local_node_seq)),
+                ocr_confidence: has_ocr.then_some(0.91),
+                ocr_lang: has_ocr.then(|| "en-US".to_owned()),
+                ocr_updated_at_ms: has_ocr.then_some(2_000),
+            }),
+            extra: BTreeMap::new(),
+        }
+    }
+
+    fn make_widget(&mut self, rng: &mut Rng, parent: Option<NodeId>) -> Node {
+        let id = self.alloc_id();
+        let x = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let y = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let has_error = rng.range(4) == 0;
+        Node {
+            id,
+            parent,
+            bounds: Rect::new(x, y, 280.0, 180.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: NodeKind::Widget {
+                bundle_id: "ai.timer".to_owned(),
+                state_json: format!(r#"{{"step":{}}}"#, self.local_node_seq),
+                title: Some(format!("Widget {}", self.local_node_seq)),
+                html: Some("<div>ok</div>".to_owned()),
+                snapshot_data_url: (rng.range(2) == 0)
+                    .then(|| "data:image/png;base64,iVBORw0KGgo=".to_owned()),
+                summary: Some("ready".to_owned()),
+                error_message: has_error.then(|| "timeout".to_owned()),
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
     fn submit(&mut self, patch: AtomicPatch, record_undo: bool) {
         if record_undo {
             self.undo.record(&patch);
@@ -181,18 +249,18 @@ impl SimPeer {
 }
 
 fn edit_create(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng, turn_counter: &mut u64) {
-    let node = match rng.range(5) {
+    let parent = if !ids.is_empty() && rng.range(3) == 0 {
+        ids.get(rng.range(ids.len())).cloned()
+    } else {
+        None
+    };
+    let node = match rng.range(7) {
         0 => peer.make_group_or_section(rng, false),
         1 => peer.make_group_or_section(rng, true),
         2 => peer.make_connector(rng, ids),
-        _ => {
-            let parent = if !ids.is_empty() && rng.range(3) == 0 {
-                ids.get(rng.range(ids.len())).cloned()
-            } else {
-                None
-            };
-            peer.make_card(rng, parent)
-        }
+        3 => peer.make_ink(rng, parent),
+        4 => peer.make_widget(rng, parent),
+        _ => peer.make_card(rng, parent),
     };
     let id = node.id.clone();
     let turn = if peer.client.is_agent {
@@ -298,15 +366,63 @@ fn edit_text(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
     }
 }
 
+fn edit_widget_or_ocr(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
+    let Some(id) = ids.get(rng.range(ids.len())).cloned() else {
+        return;
+    };
+    let Some(orig) = peer.client.view_doc.nodes.get(&id).cloned() else {
+        return;
+    };
+    let mut updated = orig.clone();
+    let seq = rng.next_u64() % 1_000;
+    match &mut updated.kind {
+        NodeKind::Widget {
+            state_json,
+            snapshot_data_url,
+            summary,
+            error_message,
+            ..
+        } => match rng.range(3) {
+            0 => {
+                *state_json = format!(r#"{{"tick":{seq}}}"#);
+                *summary = Some(format!("tick {seq}"));
+            }
+            1 => {
+                *snapshot_data_url = Some("data:image/svg+xml,<svg/>".to_owned());
+                *error_message = None;
+            }
+            _ => {
+                *error_message = Some(format!("err-{seq}"));
+            }
+        },
+        NodeKind::Ink(stroke) => {
+            stroke.ocr_text = Some(format!("ocr-{seq}"));
+            stroke.ocr_confidence = Some(0.88);
+            stroke.ocr_lang = Some("en".to_owned());
+            stroke.ocr_updated_at_ms = Some(i64::try_from(seq).unwrap_or(0));
+        }
+        _ => return,
+    }
+    peer.submit(
+        AtomicPatch {
+            ops: vec![NodeOp::Upsert(updated)],
+            inverse: vec![NodeOp::Upsert(orig)],
+            agent_turn: None,
+        },
+        false,
+    );
+}
+
 fn apply_random_edit(peer: &mut SimPeer, rng: &mut Rng, turn_counter: &mut u64) {
     let ids: Vec<NodeId> = peer.client.view_doc.nodes.keys().cloned().collect();
-    match rng.range(9) {
+    match rng.range(10) {
         0 | 1 => edit_create(peer, &ids, rng, turn_counter),
         2 if !ids.is_empty() => edit_translate(peer, &ids, rng),
         3 if !ids.is_empty() => edit_delete(peer, &ids, rng),
         4 if ids.len() >= 2 => edit_reparent(peer, &ids, rng),
         5 | 6 => edit_text(peer, &ids, rng),
-        7 => {
+        7 if !ids.is_empty() => edit_widget_or_ocr(peer, &ids, rng),
+        8 => {
             if let Some(patch) = peer.undo.pop_undo() {
                 peer.last_created_unacked = None;
                 peer.submit(patch, false);
