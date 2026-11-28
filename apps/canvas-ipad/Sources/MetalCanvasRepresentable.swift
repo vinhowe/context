@@ -20,6 +20,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var panActive = false
   private var pinchActive = false
   private var panRecognizer: UIPanGestureRecognizer?
+  private var cachedA11yElements: [UIAccessibilityElement] = []
+  private var lastA11yStructureKey: String = ""
+  private var lastA11yGeometryKey: String = ""
 
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
@@ -254,10 +257,19 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
-    guard recognizer.state == .ended, bridge.toolMode == .select else { return }
+    guard recognizer.state == .ended else { return }
+    if bridge.activeWidget != nil || bridge.isCapturingWidgetSnapshot {
+      if bridge.activeWidget != nil {
+        bridge.requestWidgetDeactivateWithSnapshot()
+      }
+      return
+    }
+    guard bridge.toolMode == .select else { return }
     cancelActivePointer()
     let pt = recognizer.location(in: self)
-    bridge.beginEditing(atX: pt.x, y: pt.y)
+    if !bridge.beginEditing(atX: pt.x, y: pt.y) {
+      bridge.beginWidgetInteraction(atX: pt.x, y: pt.y)
+    }
   }
 
   // MARK: - Apple Pencil / Pointer Hover
@@ -312,6 +324,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     {
       cancelActivePointer()
     }
+    if bridge.activeWidget != nil || bridge.isCapturingWidgetSnapshot {
+      if bridge.activeWidget != nil {
+        bridge.requestWidgetDeactivateWithSnapshot()
+      }
+      return
+    }
     let allCount = event?.allTouches?.count ?? touches.count
     if allCount > 1 {
       if activePointerTouch?.type != .pencil {
@@ -336,7 +354,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         bridge.setToolMode(.select)
       }
     }
-    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && window != nil {
+    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && bridge.activeWidget == nil && window != nil {
       becomeFirstResponder()
     }
 
@@ -459,6 +477,15 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   // MARK: - Simultaneous 2-Finger Pan + Pinch Gestures
 
   @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
+    guard bridge.activeWidget == nil && !bridge.isCapturingWidgetSnapshot else {
+      if bridge.activeWidget != nil {
+        bridge.requestWidgetDeactivateWithSnapshot()
+      }
+      panActive = false
+      lastPanTouchCount = 0
+      syncInteractionState()
+      return
+    }
     let touches = recognizer.numberOfTouches
     switch recognizer.state {
     case .began:
@@ -470,9 +497,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       renderer?.markActive()
     case .changed:
       let pt = recognizer.location(in: self)
-      if touches != lastPanTouchCount {
+      if !panActive || touches != lastPanTouchCount {
+        panActive = true
+        syncInteractionState()
         lastPanPoint = pt
         lastPanTouchCount = touches
+        renderer?.markActive()
         return
       }
       bridge.pan(dx: pt.x - lastPanPoint.x, dy: pt.y - lastPanPoint.y)
@@ -485,6 +515,15 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
+    guard bridge.activeWidget == nil && !bridge.isCapturingWidgetSnapshot else {
+      if bridge.activeWidget != nil {
+        bridge.requestWidgetDeactivateWithSnapshot()
+      }
+      pinchActive = false
+      lastPinchScale = recognizer.scale
+      syncInteractionState()
+      return
+    }
     guard recognizer.numberOfTouches >= 2 else {
       if recognizer.state != .changed {
         pinchActive = false
@@ -502,6 +541,13 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastPinchScale = recognizer.scale
       renderer?.markActive()
     case .changed:
+      if !pinchActive {
+        pinchActive = true
+        syncInteractionState()
+        lastPinchScale = recognizer.scale
+        renderer?.markActive()
+        return
+      }
       let factor = Double(recognizer.scale / max(lastPinchScale, 0.001))
       lastPinchScale = recognizer.scale
       bridge.zoom(anchorX: mid.x, anchorY: mid.y, factor: factor)
@@ -530,6 +576,75 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       bridge.toggleEraser()
     }
   }
+
+  // MARK: - VoiceOver SemanticTree Projection
+
+  override var isAccessibilityElement: Bool {
+    get { false }
+    set {}
+  }
+
+  override var accessibilityElements: [Any]? {
+    get { cachedA11yElements }
+    set {}
+  }
+
+  func updateSemanticAccessibility(tree: CanvasSemanticTree) {
+    let structureKey = tree.reading_order
+      .map { "\($0.id):\($0.role):\($0.label)" }
+      .joined(separator: "|")
+    let geomKey = tree.reading_order
+      .map { "\(Int($0.screen_rect.x)),\(Int($0.screen_rect.y)),\(Int($0.screen_rect.width)),\(Int($0.screen_rect.height))" }
+      .joined(separator: "|")
+    guard structureKey != lastA11yStructureKey || geomKey != lastA11yGeometryKey else {
+      return
+    }
+    let structureChanged = structureKey != lastA11yStructureKey
+    lastA11yStructureKey = structureKey
+    lastA11yGeometryKey = geomKey
+
+    cachedA11yElements = tree.reading_order.map { node in
+      let element = UIAccessibilityElement(accessibilityContainer: self)
+      element.accessibilityLabel = node.label
+      element.accessibilityFrameInContainerSpace = CGRect(
+        x: node.screen_rect.x,
+        y: node.screen_rect.y,
+        width: max(24.0, node.screen_rect.width),
+        height: max(24.0, node.screen_rect.height)
+      )
+      if node.role == "section" || node.heading_level != nil {
+        element.accessibilityTraits = .header
+      } else if node.role == "widget" {
+        let nodeId = node.id
+        element.accessibilityTraits = .button
+        element.accessibilityCustomActions = [
+          UIAccessibilityCustomAction(name: "Activate Widget") { [weak self] _ in
+            MainActor.assumeIsolated {
+              self?.bridge.beginWidgetInteraction(nodeId: nodeId) ?? false
+            }
+          }
+        ]
+      } else if node.role == "card" {
+        element.accessibilityTraits = .staticText
+        let centerX = node.screen_rect.x + node.screen_rect.width * 0.5
+        let centerY = node.screen_rect.y + node.screen_rect.height * 0.5
+        element.accessibilityCustomActions = [
+          UIAccessibilityCustomAction(name: "Edit Card") { [weak self] _ in
+            MainActor.assumeIsolated {
+              self?.bridge.beginEditing(atX: centerX, y: centerY) ?? false
+            }
+          }
+        ]
+      } else {
+        element.accessibilityTraits = .staticText
+      }
+      return element
+    }
+
+    if structureChanged {
+      UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+  }
 }
 
 struct MetalCanvasRepresentable: UIViewRepresentable {
@@ -547,8 +662,15 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
+    uiView.updateSemanticAccessibility(tree: bridge.semanticTree)
     let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
-    if !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
+    if !hasModal
+      && !bridge.isPaletteOpen
+      && bridge.editSession == nil
+      && bridge.activeWidget == nil
+      && uiView.window != nil
+      && !uiView.isFirstResponder
+    {
       uiView.becomeFirstResponder()
     }
   }

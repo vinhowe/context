@@ -2535,3 +2535,42 @@ template = "page"
 [entries."agents.mru.cancel"]
 status = "draft"
 template = "cancel"
+
+
+# === Track 3: Slice 4 ===
+
+[entries."widget.preview_badge"]
+status = "draft"
+template = "Widget"
+
+[entries."widget.fallback_title"]
+status = "draft"
+template = "Widget unavailable"
+
+[entries."widget.error_crashed"]
+status = "draft"
+template = "Widget stopped responding"
+
+[entries."widget.error_timeout"]
+status = "draft"
+template = "Widget timed out"
+
+[entries."widget.error_invalid"]
+status = "draft"
+template = "Widget payload rejected"
+
+[entries."widget.done"]
+status = "draft"
+template = "Done"
+
+[entries."widget.empty_state"]
+status = "draft"
+template = "Double-click to interact"
+
+[entries."ocr.handwriting_prefix"]
+status = "draft"
+template = "Handwriting"
+
+[entries."ocr.pending"]
+status = "draft"
+template = "Recognizing handwriting"

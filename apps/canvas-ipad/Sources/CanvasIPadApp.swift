@@ -82,7 +82,11 @@ struct CanvasIPadApp: App {
 
           SectionOverlayView(bridge: bridge)
           CardLayoutOverlay(cards: bridge.renderedCards)
-          SelectionOverlayView(overlay: bridge.selectionOverlay, isEditing: bridge.editSession != nil)
+          WidgetOverlayView(bridge: bridge)
+          SelectionOverlayView(
+            overlay: bridge.selectionOverlay,
+            isEditing: bridge.editSession != nil || bridge.activeWidget != nil
+          )
 
           if let session = bridge.editSession {
             let isLoose = session.style.chrome == "loose"
