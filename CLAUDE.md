@@ -45,7 +45,9 @@ unicode symbols. Plain words over jargon.
 
 For the canvas UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome/grid, Concentric
 Geometry Law (uniform container padding + derived outer radii), and UI Copy Provenance via
-`copy/catalog.toml` (AI-authored copy must stay `status = "draft"`, never self-approve).
+`copy/catalog.toml` (AI-authored copy must stay `status = "draft"` until the user explicitly
+approves the wording — never self-approve, but when the user tells you copy is approved in chat or
+an issue, flip it to `status = "approved"` via the confirmation hook).
 
 ## Commands
 

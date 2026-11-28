@@ -30,13 +30,19 @@ allow() {
 case "$TARGET" in
   */copy/catalog.toml | copy/catalog.toml)
     if printf '%s\n' "$NEW_TEXT" | grep -Eq '^[[:space:]]*status[[:space:]]*=[[:space:]]*"approved"'; then
-      MSG='Only the user may mark UI copy as approved in copy/catalog.toml (AI-authored copy must stay status = "draft").'
+      MSG='Confirm marking UI copy as approved in copy/catalog.toml (agents must never self-approve; proceed only when the user explicitly approved this wording).'
       if [[ "$IS_ANTIGRAVITY" == "true" ]]; then
         jq -n --arg reason "$MSG" '{ decision: "force_ask", reason: $reason }'
         exit 0
       fi
-      printf '%s\n' "$MSG" >&2
-      exit 2
+      jq -n --arg reason "$MSG" '{
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "ask",
+          permissionDecisionReason: $reason
+        }
+      }'
+      exit 0
     fi
     allow
     ;;

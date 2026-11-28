@@ -63,7 +63,7 @@ function serializeCatalog(catalog: Catalog): string {
     '# - status = "draft"    -> rendered in metric-matched Comic Relief (AI-authored, awaiting review)',
     '# - status = "approved" -> rendered in DM Sans (explicitly approved by the user)',
     "#",
-    '# Guardrail: AI agents must NEVER set status = "approved" (enforced by scripts/guard-copy-catalog.sh via PreToolUse hooks).',
+    '# Guardrail: AI agents must never self-approve UI copy; only set status = "approved" when explicitly approved by the user (confirmed via scripts/guard-copy-catalog.sh).',
     "",
   ];
   for (const id of Object.keys(catalog).toSorted()) {
