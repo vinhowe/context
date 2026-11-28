@@ -83,18 +83,40 @@ void describe("canvas-share-worker", () => {
       "/mcp/call",
       "/health",
       "/api/boards",
+      "/api/boards/",
+      "/api/boards/home",
+      "/api/folders",
+      "/api/folders/",
+      "/api/folders/f1",
+      "/api/search",
+      "/api/search/",
+      "/api/search?q=test",
       "/api/prefs",
       "/api/share",
       "/api/share/revoke",
     ]) {
-      const res = await handleWorkerRequest(
-        new Request(`https://share.example.test${path}`, {
-          headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
-        }),
-        env,
-        { nowSecs: NOW },
-      );
-      assert.equal(res.status, 404, `expected 404 for ${path}`);
+      for (const method of ["GET", "HEAD"]) {
+        const res = await handleWorkerRequest(
+          new Request(`https://share.example.test${path}`, {
+            method,
+            headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
+          }),
+          env,
+          { nowSecs: NOW },
+        );
+        assert.equal(res.status, 404, `expected 404 for ${method} ${path}`);
+      }
+      for (const method of ["POST", "PATCH", "DELETE"]) {
+        const res = await handleWorkerRequest(
+          new Request(`https://share.example.test${path}`, {
+            method,
+            headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
+          }),
+          env,
+          { nowSecs: NOW },
+        );
+        assert.equal(res.status, 405, `expected 405 for ${method} ${path}`);
+      }
     }
   });
 
