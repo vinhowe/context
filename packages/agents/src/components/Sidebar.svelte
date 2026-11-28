@@ -33,11 +33,9 @@
   /** This app's own machine, where an old link without a machine points. */
   const {
     localId,
-    phase,
     onExit,
   }: {
     localId: EnvironmentId | null;
-    phase: string;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -215,7 +213,7 @@
     data-active={active || undefined}
     onpointerdown={() => nav.focus("sidebar")}
   >
-    <SidebarHeader {phase} {onExit} />
+    <SidebarHeader {onExit} />
     <div class="flex flex-col gap-1.5 p-2">
       <Button
         variant={route.current.view === "new" ? "secondary" : "outline"}

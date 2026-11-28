@@ -1095,7 +1095,15 @@ template = "Restored “{title}”"
 
 [entries."agents.sidebar.connection"]
 status = "draft"
-template = "Connection: {phase}"
+template = "Hub: {hub}, Issues: {issues}"
+
+[entries."agents.sidebar.connection_issues_offline"]
+status = "draft"
+template = "issues offline"
+
+[entries."agents.sidebar.connection_issues_connecting"]
+status = "draft"
+template = "issues connecting"
 
 [entries."agents.sidebar.new_thread"]
 status = "approved"

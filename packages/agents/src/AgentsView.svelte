@@ -22,7 +22,7 @@
   import { mainRegionForView } from "./lib/layout";
   import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
-  import { connectionPhase, environmentId, machines } from "./lib/machines";
+  import { environmentId, machines } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
   import { route, setHashRouting } from "./lib/route.svelte";
   import { startSshPrompts } from "./lib/sshPrompts";
@@ -80,7 +80,6 @@
   });
 
   const id = $derived(environmentId());
-  const phase = $derived(id === null ? "registering" : connectionPhase(id));
   const knownMachines = $derived(machines());
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
@@ -278,7 +277,7 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {phase} {onExit} />
+  <Sidebar localId={id} {onExit} />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     {#if route.current.view === "issues"}
       <IssuesView

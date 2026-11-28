@@ -3,15 +3,13 @@
 
   import { Button } from "../lib/components/ui/button";
   import { copy, plain } from "../lib/copy";
-  import { cn } from "../lib/utils";
+  import ConnectionDot from "./ConnectionDot.svelte";
   import SidebarToggleButton from "./SidebarToggleButton.svelte";
   import Text from "./Text.svelte";
 
   const {
-    phase,
     onExit,
   }: {
-    phase: string;
     onExit?: (() => void) | undefined;
   } = $props();
 </script>
@@ -37,14 +35,7 @@
     </span>
   </div>
   <div class="flex shrink-0 items-center gap-1.5">
-    <span
-      class="flex shrink-0 items-center gap-1.5 text-[0.625rem] whitespace-nowrap text-muted-foreground"
-      title={plain(copy("agents.sidebar.connection", { phase }))}
-    >
-      <span class={cn("size-1.5", phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500")}></span>
-      <!-- Only a problem is worth the words; connected is the dot alone. -->
-      {#if phase !== "connected"}{phase}{/if}
-    </span>
+    <ConnectionDot />
     <SidebarToggleButton />
   </div>
 </header>

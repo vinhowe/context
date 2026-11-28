@@ -34,9 +34,8 @@ import {
   type CreateIssueInput,
   type IssueTab,
 } from "./issues-helpers";
+import type { IssuesConnection } from "./connectionStatus";
 import { fetchVerifyStatuses, pruneStaleVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
-
-type IssuesConnection = "idle" | "connecting" | "live" | "offline";
 
 class IssuesClient {
   ops = $state<IssueOp[]>([]);
