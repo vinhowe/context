@@ -10,8 +10,8 @@ import { keyName } from "./notation";
 import { claims, EMPTY, step } from "./sequence";
 
 const EDITOR_SELECTOR = ".cm-editor";
-/** Where keys and focus belong to something else: an editor, modal form, inputs, or dev-review's inspector. */
-const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay], [data-form-dialog], input, textarea, select, [contenteditable="true"]`;
+/** Where keys and focus belong to something else: an editor, modal form, inputs, or an open dev-review drawer/popover. */
+const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], input, textarea, select, [contenteditable="true"]`;
 
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 
@@ -25,8 +25,12 @@ function textSelected(): boolean {
   return selection !== null && !selection.isCollapsed && selection.toString().length > 0;
 }
 
-/** A real key nobody has handled yet, outside editors and the inspector. */
-const fresh = (event: KeyboardEvent) => event.isTrusted && !event.defaultPrevented && !owned(event.target);
+/** A real key nobody has handled yet, outside editors, modals, and active dev-review shields. */
+const fresh = (event: KeyboardEvent) =>
+  event.isTrusted &&
+  !event.defaultPrevented &&
+  !owned(event.target) &&
+  document.querySelector("[data-dev-shield]") === null;
 
 /** Ctrl+C copies a selection; it stops a run only when there is nothing to copy. */
 const copies = (name: string) => name === "<C-c>" && textSelected();

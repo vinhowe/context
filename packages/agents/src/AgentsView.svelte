@@ -91,19 +91,24 @@
   });
 
   $effect(() => {
-    if (initialIssues) {
-      spawningIssue = null;
-      const defaultTab = initialIssues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
-      route.openIssues(defaultTab, initialIssues.issueId);
-      nav.focus("issues");
-    } else if (initialThread) {
-      spawningIssue = null;
-      route.openThread(initialThread.environmentId, initialThread.threadId);
-    } else if (initialDraft) {
-      spawningIssue = null;
-      route.openNew();
-      nav.focus("form");
-    }
+    const issues = initialIssues;
+    const thread = initialThread;
+    const draft = initialDraft;
+    untrack(() => {
+      if (issues) {
+        spawningIssue = null;
+        const defaultTab = issues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
+        route.openIssues(defaultTab, issues.issueId);
+        nav.focus("issues");
+      } else if (thread) {
+        spawningIssue = null;
+        route.openThread(thread.environmentId, thread.threadId);
+      } else if (draft) {
+        spawningIssue = null;
+        route.openNew();
+        nav.focus("form");
+      }
+    });
   });
 
   function handleSpawnIssue(issue: Issue): void {

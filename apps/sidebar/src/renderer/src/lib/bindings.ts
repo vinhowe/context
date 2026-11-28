@@ -211,10 +211,11 @@ const seq = new KeySeq(
 
 /** Keys typed into an editor, input, or dev-review overlay are theirs. */
 function typing(target: EventTarget | null): boolean {
+  if (document.querySelector("[data-dev-shield]") !== null) return true;
   if (!(target instanceof Element)) return false;
   return (
     !!target.closest(".cm-editor") ||
-    !!target.closest("[data-dev-overlay]") ||
+    !!target.closest("[data-dev-overlay]:not([data-dev-pill])") ||
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA"
   );

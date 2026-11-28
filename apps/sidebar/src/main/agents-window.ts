@@ -77,6 +77,7 @@ export class AgentsWindow {
     win.setAlwaysOnTop(this.pinned, "floating");
     win.show();
     win.focus();
+    win.webContents.focus();
   }
 
   private window(): BrowserWindow {

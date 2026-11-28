@@ -46,6 +46,7 @@
 
   function startDrag(e: PointerEvent): void {
     if (!pillEl || e.button !== 0) return;
+    e.preventDefault();
     const rect = pillEl.getBoundingClientRect();
     drag = { startX: e.clientX, startY: e.clientY, dx: e.clientX - rect.left, dy: e.clientY - rect.top, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -84,10 +85,11 @@
   const posStyle = $derived(buildPillStyle(customPos, anchor, offset));
 </script>
 
-<div bind:this={pillEl} data-dev-overlay="true" class="dr-pill {wrapperClass}" style={posStyle}>
+<div bind:this={pillEl} data-dev-overlay="true" data-dev-pill="true" class="dr-pill {wrapperClass}" style={posStyle}>
   {#if !inspecting}
     <button
       type="button"
+      tabindex={-1}
       aria-label="New issue with screenshot (Alt+Shift+N)"
       title="New issue + screenshot (Alt+Shift+N, drag pill to move)"
       class="dr-orb"
@@ -106,6 +108,7 @@
     </button>
     <button
       type="button"
+      tabindex={-1}
       aria-label="Drag to highlight screenshot region (Alt+Shift+S)"
       title="Highlight region (Alt+Shift+S)"
       class="dr-orb"
@@ -121,6 +124,7 @@
     </button>
     <button
       type="button"
+      tabindex={-1}
       aria-label="Inspect element or copy (Alt+Shift+I)"
       title="Inspect element or copy (Alt+Shift+I, drag to highlight)"
       class="dr-orb"
@@ -138,19 +142,35 @@
   {:else}
     <button
       type="button"
+      tabindex={-1}
       aria-pressed={inspecting}
       title="Exit inspect (Esc or Alt+Shift+I)"
       class="dr-pill-btn dr-pill-active"
+      onpointerdown={(e) => e.preventDefault()}
       onclick={onToggleInspect}
     >
       <span>Inspecting</span>
       {#if draftCount > 0}<span class="dr-count">{draftCount}</span>{/if}
     </button>
-    <button type="button" title="Open issues drawer ({feedbackFileLabel})" class="dr-pill-btn" onclick={onToggleDrawer}>
+    <button
+      type="button"
+      tabindex={-1}
+      title="Open issues drawer ({feedbackFileLabel})"
+      class="dr-pill-btn"
+      onpointerdown={(e) => e.preventDefault()}
+      onclick={onToggleDrawer}
+    >
       <span class="dr-num">{openPinCount}</span>
     </button>
     {#if openPinCount > 0}
-      <button type="button" title="Copy prompt for agent" class="dr-pill-btn dr-pill-copy" onclick={onCopyPrompt}>
+      <button
+        type="button"
+        tabindex={-1}
+        title="Copy prompt for agent"
+        class="dr-pill-btn dr-pill-copy"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={onCopyPrompt}
+      >
         <span>{copiedPrompt ? "Copied" : "Copy"}</span>
       </button>
     {/if}

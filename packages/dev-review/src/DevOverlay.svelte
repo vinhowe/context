@@ -98,10 +98,25 @@
     devFeedback.regionCapturing = true;
   }
 
+  function handleEscape(e: KeyboardEvent): void {
+    if (devFeedback.selected) {
+      e.preventDefault();
+      e.stopPropagation();
+      devFeedback.selectTarget(null);
+    } else if (devFeedback.inspecting || devFeedback.regionCapturing) {
+      e.preventDefault();
+      e.stopPropagation();
+      stopInspect();
+    } else if (devFeedback.drawerOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      devFeedback.drawerOpen = false;
+    }
+  }
+
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
-      if (devFeedback.selected) devFeedback.selectTarget(null);
-      else if (devFeedback.inspecting || devFeedback.regionCapturing) stopInspect();
+      handleEscape(e);
       return;
     }
     if (!e.altKey || !e.shiftKey) return;
@@ -129,14 +144,15 @@
       onCopyOverrides: (overrides) => activeCopy?.applyOverrides?.(overrides),
     });
     void devFeedback.load();
-    window.addEventListener("keydown", handleWindowKeyDown);
-    return () => window.removeEventListener("keydown", handleWindowKeyDown);
+    window.addEventListener("keydown", handleWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", handleWindowKeyDown, true);
   });
 </script>
 
 {#if devFeedback.inspecting || devFeedback.regionCapturing}
   <div
     data-dev-overlay="true"
+    data-dev-shield="true"
     role="presentation"
     class="dr-shield"
     onpointerdown={handleOverlayDown}
