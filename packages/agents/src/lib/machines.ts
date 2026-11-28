@@ -79,3 +79,9 @@ export function connectionPhase(id: EnvironmentId): string {
   const state = read(catalog.stateAtom(id));
   return AsyncResult.isSuccess(state) ? state.value.phase : "starting";
 }
+
+/** Connection phase of this app's own local server, or `"registering"` before it registers. */
+export function localConnectionPhase(): string {
+  const id = environmentId();
+  return id === null ? "registering" : connectionPhase(id);
+}

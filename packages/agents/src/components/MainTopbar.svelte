@@ -3,6 +3,7 @@
 
   import { layout } from "../lib/layout.svelte";
   import { cn } from "../lib/utils";
+  import ConnectionDot from "./ConnectionDot.svelte";
   import SidebarToggleButton from "./SidebarToggleButton.svelte";
 
   const {
@@ -28,6 +29,9 @@
 >
   {#if layout.mainHasLeadingChrome}
     <SidebarToggleButton class="shrink-0" />
+  {/if}
+  {#if !layout.sidebarVisible}
+    <ConnectionDot />
   {/if}
   {@render children?.()}
 </header>

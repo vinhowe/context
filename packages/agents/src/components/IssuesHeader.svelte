@@ -71,22 +71,6 @@
     {/each}
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-2">
-    <span
-      class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground"
-      title={`Issues stream: ${issuesStore.connection}`}
-    >
-      <span
-        class={cn(
-          "size-1.5 rounded-full",
-          issuesStore.connection === "live"
-            ? "bg-emerald-500"
-            : issuesStore.connection === "offline"
-              ? "bg-amber-500"
-              : "animate-pulse bg-muted-foreground",
-        )}
-      ></span>
-      {#if issuesStore.connection !== "live"}{issuesStore.connection}{/if}
-    </span>
     <Button variant="outline" size="sm" tabindex={-1} onclick={onNew}>
       <Plus /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
     </Button>
