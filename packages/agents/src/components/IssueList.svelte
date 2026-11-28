@@ -1,9 +1,20 @@
 <script lang="ts">
+  import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Clock from "@lucide/svelte/icons/clock";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+
   import { nav } from "../keys/nav.svelte";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
-  import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
   import { cn } from "../lib/utils";
+  import {
+    hasNonLiveVerify,
+    hasRestartableStaged,
+    type VerifyBucketExpanded,
+    type VerifyGroups,
+  } from "../lib/verify-groups";
+  import IssueListRow from "./IssueListRow.svelte";
 
   const {
     tab,
@@ -11,6 +22,10 @@
     copyRows,
     cursor,
     active,
+    verifyGroups = null,
+    verifyExpanded = { staged: false, notDeployed: false },
+    onToggleVerifyBucket,
+    onRestartToUpdate,
     onListEl,
     onOpen,
   }: {
@@ -19,12 +34,31 @@
     copyRows: readonly CopyDecision[];
     cursor: string | null;
     active: boolean;
+    verifyGroups?: VerifyGroups | null | undefined;
+    verifyExpanded?: VerifyBucketExpanded | undefined;
+    onToggleVerifyBucket?: ((bucket: "staged" | "notDeployed") => void) | undefined;
+    onRestartToUpdate?: (() => void) | undefined;
     onListEl: (el: HTMLElement | undefined) => void;
     onOpen: (issue: Issue) => void;
   } = $props();
 
   let listEl: HTMLElement | undefined = $state();
+  let restarting = $state(false);
   $effect(() => onListEl(listEl));
+
+  const grouped = $derived(tab === "verify" && verifyGroups !== null && hasNonLiveVerify(verifyGroups));
+  const canRestartStaged = $derived(
+    Boolean(onRestartToUpdate) &&
+      verifyGroups !== null &&
+      hasRestartableStaged(verifyGroups.staged, issuesStore.verifyStatuses),
+  );
+
+  function triggerRestart(event: MouseEvent): void {
+    event.stopPropagation();
+    if (!onRestartToUpdate || restarting) return;
+    restarting = true;
+    onRestartToUpdate();
+  }
 </script>
 
 <div class="min-h-0 overflow-y-auto border-r" bind:this={listEl}>
@@ -60,49 +94,84 @@
     {:else}
       <p class="px-3 py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
     {/each}
-  {:else}
-    {#each issueRows as item (item.id)}
-      {@const warned = issuesStore.upstreamFor(item.id).length > 0}
-      {@const verifyStatus = item.status === "verify" ? issuesStore.verifyStatusFor(item.id) : null}
-      {@const hasMeta = Boolean(item.claimedBy) || item.attachments.length > 0 || (item.threads?.length ?? 0) > 0}
-      <button
-        type="button"
-        data-nav-id={item.id}
-        data-cursor={item.id === cursor || undefined}
-        tabindex={-1}
-        onclick={() => nav.point("issues", item.id)}
-        ondblclick={() => onOpen(item)}
-        class={cn(
-          "flex w-full flex-col gap-0.5 border-b border-l-2 border-l-transparent px-3 py-2 text-left text-xs hover:bg-accent/50",
-          item.id === cursor &&
-            (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
-        )}
-      >
-        <div class="flex items-center gap-1.5">
-          <span class="font-mono text-[0.6875rem] text-muted-foreground">{item.id}</span>
-          {#if item.app}<span class="text-[0.6875rem] text-muted-foreground">{item.app}</span>{/if}
-          {#if warned}
-            <span class="text-[0.625rem] font-medium text-amber-600 uppercase dark:text-amber-400">warn</span>
-          {/if}
-          {#if verifyStatus && verifyStatus.state !== "unknown"}
-            <span
-              class={cn("ml-auto size-1.5 shrink-0 rounded-full", verifyDotTone(verifyStatus.state))}
-              title={verifyStatusTitle(verifyStatus)}
-            ></span>
-            <span class="text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
-          {:else}
-            <span class="ml-auto text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
+  {:else if grouped && verifyGroups}
+    <div data-verify-section="live">
+      {#if verifyGroups.live.length > 0}
+        <div
+          class="flex items-center gap-1.5 border-b bg-muted/25 px-3 py-1.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2 class="size-3 shrink-0" />
+          <span>Live in this build</span>
+          <span class="ml-auto font-mono text-muted-foreground tabular-nums">{verifyGroups.live.length}</span>
+        </div>
+        {#each verifyGroups.live as item (item.id)}
+          <IssueListRow {item} {cursor} {active} showVerifyDot={false} {onOpen} />
+        {/each}
+      {:else}
+        <p class="border-b px-3 py-3 text-xs text-muted-foreground">Nothing live to verify in this build.</p>
+      {/if}
+    </div>
+
+    {#if verifyGroups.staged.length > 0}
+      <div data-verify-section="staged">
+        <div class="flex items-center gap-1 border-b bg-amber-500/10 pr-2">
+          <button
+            type="button"
+            tabindex={-1}
+            aria-expanded={verifyExpanded.staged}
+            onclick={() => onToggleVerifyBucket?.("staged")}
+            class="flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+          >
+            <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")} />
+            <RefreshCw class="size-3 shrink-0" />
+            <span class="truncate">Restart to test</span>
+            <span class="ml-auto font-mono tabular-nums">{verifyGroups.staged.length}</span>
+          </button>
+          {#if canRestartStaged}
+            <button
+              type="button"
+              tabindex={-1}
+              disabled={restarting}
+              onclick={triggerRestart}
+              class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-800 transition hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
+            >
+              <RefreshCw class={cn("size-2.5 shrink-0", restarting && "animate-spin")} />
+              <span>{restarting ? "Restarting" : "Restart"}</span>
+            </button>
           {/if}
         </div>
-        <span class="truncate font-medium text-foreground">{item.title}</span>
-        {#if hasMeta}
-          <div class="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
-            {#if item.claimedBy}<span class="truncate">{item.claimedBy.actor}</span>{/if}
-            {#if item.attachments.length > 0}<span>{item.attachments.length} img</span>{/if}
-            {#if (item.threads?.length ?? 0) > 0}<span>thread</span>{/if}
-          </div>
+        {#if verifyExpanded.staged}
+          {#each verifyGroups.staged as item (item.id)}
+            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} {onOpen} />
+          {/each}
         {/if}
-      </button>
+      </div>
+    {/if}
+
+    {#if verifyGroups.notDeployed.length > 0}
+      <div data-verify-section="not-deployed">
+        <button
+          type="button"
+          tabindex={-1}
+          aria-expanded={verifyExpanded.notDeployed}
+          onclick={() => onToggleVerifyBucket?.("notDeployed")}
+          class="flex w-full items-center gap-1.5 border-b bg-muted/35 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60"
+        >
+          <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.notDeployed && "rotate-90")} />
+          <Clock class="size-3 shrink-0" />
+          <span class="truncate">Not deployed yet</span>
+          <span class="ml-auto font-mono tabular-nums">{verifyGroups.notDeployed.length}</span>
+        </button>
+        {#if verifyExpanded.notDeployed}
+          {#each verifyGroups.notDeployed as item (item.id)}
+            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} {onOpen} />
+          {/each}
+        {/if}
+      </div>
+    {/if}
+  {:else}
+    {#each issueRows as item (item.id)}
+      <IssueListRow {item} {cursor} {active} {onOpen} />
     {:else}
       <p class="px-3 py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
     {/each}
