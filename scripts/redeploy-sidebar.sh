@@ -50,8 +50,9 @@ ssh "$REMOTE" "UPDATE_JSON=$(printf %q "$UPDATE_JSON") NOW=$NOW bash -lc 'set -e
   else
     echo NATIVE_UP_TO_DATE
   fi
-  rm -rf out.staging
-  pnpm exec electron-vite build --outDir out.staging >/tmp/build-sidebar.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build-sidebar.log; exit 1; }
+  rm -rf out.staging src/renderer/out.staging
+  pnpm exec electron-vite build --outDir \"\$PWD/out.staging\" >/tmp/build-sidebar.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build-sidebar.log; exit 1; }
+  test -f out.staging/main/index.js && test -f out.staging/preload/index.mjs && test -f out.staging/renderer/index.html || { echo BUILD_INCOMPLETE; ls -la out.staging; exit 1; }
   printf \"%s\n\" \"\$UPDATE_JSON\" > out.staging/update.json
   rm -rf out.next && mv out.staging out.next
   bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }
