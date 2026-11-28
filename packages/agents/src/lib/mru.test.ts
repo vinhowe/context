@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
 import { MruSwitcherStore } from "./mru.svelte";
+import { describeMruPending, EMPTY_MRU_STATE, MRU_HALF_PAGE, stepMruKey, type MruKeyInput } from "./mruVim";
 import { issueSwitchKey, orderMruTargets, threadSwitchKey, type SwitchTarget } from "./switcher";
 
 const env = (value: string) => value as EnvironmentId;
@@ -124,5 +125,127 @@ describe("MruSwitcherStore Ctrl+Tab cycling", () => {
     store.openQuick();
     expect(store.mode).toBe("quick");
     expect(store.mruItems).toEqual([]);
+  });
+
+  it("supports clamped half-page moves and top/bottom/index jumps", () => {
+    const store = new MruSwitcherStore(null);
+    store.stepMru(ALL_TARGETS, 1);
+    expect(store.mruIndex).toBe(1);
+
+    store.moveMru(MRU_HALF_PAGE, false);
+    expect(store.mruIndex).toBe(ALL_TARGETS.length - 1);
+
+    store.moveMru(-MRU_HALF_PAGE, false);
+    expect(store.mruIndex).toBe(0);
+
+    store.jumpMru("bottom");
+    expect(store.mruIndex).toBe(ALL_TARGETS.length - 1);
+
+    store.jumpMru("top");
+    expect(store.mruIndex).toBe(0);
+
+    store.jumpMru(2);
+    expect(store.mruIndex).toBe(2);
+  });
+});
+
+describe("mruVim key bindings", () => {
+  const key = (k: string, mods: Partial<MruKeyInput> = {}): MruKeyInput => ({
+    key: k,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    isComposing: false,
+    repeat: false,
+    ...mods,
+  });
+
+  it("navigates with Ctrl+J/K, Ctrl+N/P, Ctrl+Down/Up, Ctrl+D/U, Ctrl+g/gg, and Ctrl+Shift+G while holding Ctrl", () => {
+    expect(stepMruKey(EMPTY_MRU_STATE, key("j", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: 1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("k", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: -1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("n", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: 1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("p", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: -1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("ArrowDown", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: 1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("ArrowUp", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: -1,
+      wrap: true,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("d", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: MRU_HALF_PAGE,
+      wrap: false,
+    });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("u", { ctrlKey: true }))).toMatchObject({
+      kind: "move",
+      delta: -MRU_HALF_PAGE,
+      wrap: false,
+    });
+
+    const firstG = stepMruKey(EMPTY_MRU_STATE, key("g", { ctrlKey: true }));
+    expect(firstG.kind).toBe("pending");
+    if (firstG.kind === "pending") {
+      expect(describeMruPending(firstG.state)).toBe("g");
+      expect(stepMruKey(firstG.state, key("g", { ctrlKey: true }))).toMatchObject({ kind: "jump", target: "top" });
+    }
+    expect(stepMruKey(EMPTY_MRU_STATE, key("G", { ctrlKey: true, shiftKey: true }))).toMatchObject({
+      kind: "jump",
+      target: "bottom",
+    });
+  });
+
+  it("commits on Ctrl+L/Ctrl+M/Enter and cancels on Esc/Ctrl+C/Ctrl+[", () => {
+    expect(stepMruKey(EMPTY_MRU_STATE, key("l", { ctrlKey: true }))).toEqual({ kind: "commit" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("m", { ctrlKey: true }))).toEqual({ kind: "commit" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("Enter", { ctrlKey: true }))).toEqual({ kind: "commit" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("c", { ctrlKey: true }))).toEqual({ kind: "cancel" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("[", { ctrlKey: true }))).toEqual({ kind: "cancel" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("Escape", { ctrlKey: true }))).toEqual({ kind: "cancel" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("Control", { ctrlKey: true }))).toEqual({ kind: "pass" });
+  });
+
+  it("supports plain vim j/k, counts, gg/G, l/o commit, and q/Esc cancel", () => {
+    expect(stepMruKey(EMPTY_MRU_STATE, key("j"))).toMatchObject({ kind: "move", delta: 1, wrap: true });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("k"))).toMatchObject({ kind: "move", delta: -1, wrap: true });
+
+    const c3 = stepMruKey(EMPTY_MRU_STATE, key("3"));
+    expect(c3.kind).toBe("pending");
+    if (c3.kind === "pending") {
+      expect(describeMruPending(c3.state)).toBe("3");
+      expect(stepMruKey(c3.state, key("j"))).toMatchObject({ kind: "move", delta: 3, wrap: false });
+      expect(stepMruKey(c3.state, key("G", { shiftKey: true }))).toMatchObject({ kind: "jump", target: 2 });
+      expect(stepMruKey(c3.state, key("Escape"))).toEqual({ kind: "pending", state: EMPTY_MRU_STATE });
+    }
+
+    const g1 = stepMruKey(EMPTY_MRU_STATE, key("g"));
+    if (g1.kind === "pending") {
+      expect(stepMruKey(g1.state, key("g"))).toMatchObject({ kind: "jump", target: "top" });
+    }
+    expect(stepMruKey(EMPTY_MRU_STATE, key("G", { shiftKey: true }))).toMatchObject({ kind: "jump", target: "bottom" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("l"))).toEqual({ kind: "commit" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("o"))).toEqual({ kind: "commit" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("q"))).toEqual({ kind: "cancel" });
+    expect(stepMruKey(EMPTY_MRU_STATE, key("Escape"))).toEqual({ kind: "cancel" });
   });
 });

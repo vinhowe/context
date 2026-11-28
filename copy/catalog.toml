@@ -2420,6 +2420,10 @@ template = "Release Ctrl to switch"
 status = "draft"
 template = "cycle"
 
+[entries."agents.mru.page"]
+status = "draft"
+template = "page"
+
 [entries."agents.mru.cancel"]
 status = "draft"
 template = "cancel"

@@ -1,6 +1,7 @@
 // Global shortcut listener for Agents switchers (Cmd+K / Ctrl+K and Ctrl+Tab / Ctrl+Shift+Tab).
 import { nav } from "../keys/nav.svelte";
 import { mruStore } from "./mru.svelte";
+import { describeMruPending, EMPTY_MRU_STATE, stepMruKey, type MruKeyState } from "./mruVim";
 import type { SwitchTarget } from "./switcher";
 
 const TEXT_INPUT_SELECTOR = '.cm-editor, input, textarea, select, [contenteditable="true"]';
@@ -30,58 +31,43 @@ function isMruStepTrigger(event: KeyboardEvent): boolean {
   return event.ctrlKey && !event.metaKey && !event.altKey && event.key === "Tab";
 }
 
-const MRU_PLAIN_DELTA: Readonly<Record<string, 1 | -1>> = {
-  ArrowDown: 1,
-  j: 1,
-  ArrowUp: -1,
-  k: -1,
-};
-
-const MRU_CTRL_DELTA: Readonly<Record<string, 1 | -1>> = {
-  n: 1,
-  p: -1,
-};
-
-function mruNavDelta(event: KeyboardEvent): 1 | -1 | 0 {
-  if (event.key === "Tab" && !event.metaKey && !event.altKey) return event.shiftKey ? -1 : 1;
-  if (event.ctrlKey) return MRU_CTRL_DELTA[event.key.toLowerCase()] ?? 0;
-  return MRU_PLAIN_DELTA[event.key] ?? 0;
-}
-
-function handleActiveMruKey(event: KeyboardEvent, opts: SwitcherKeyOptions): boolean {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
+function applyMruKey(event: KeyboardEvent, state: MruKeyState, opts: SwitcherKeyOptions): MruKeyState {
+  const outcome = stepMruKey(state, event);
+  if (outcome.kind === "pass") return state;
+  event.preventDefault();
+  event.stopPropagation();
+  if (outcome.kind === "cancel") {
     mruStore.close();
     nav.leaveEditor();
-    return true;
+    return EMPTY_MRU_STATE;
   }
-  if (event.key === "Enter" && !event.repeat) {
-    event.preventDefault();
-    event.stopPropagation();
+  if (outcome.kind === "commit") {
     const chosen = mruStore.commitMru();
     if (chosen) opts.onCommitMru(chosen);
     nav.leaveEditor();
-    return true;
+    return EMPTY_MRU_STATE;
   }
-  const delta = mruNavDelta(event);
-  if (delta !== 0) {
-    event.preventDefault();
-    event.stopPropagation();
-    mruStore.stepMru(opts.getMruTargets(), delta);
-    return true;
-  }
-  return false;
+  if (outcome.kind === "move") mruStore.moveMru(outcome.delta, outcome.wrap);
+  else if (outcome.kind === "jump") mruStore.jumpMru(outcome.target);
+  mruStore.setMruPending(describeMruPending(outcome.state));
+  return outcome.state;
 }
 
 export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
   const mac = isMacPlatform();
+  let mruKeyState: MruKeyState = EMPTY_MRU_STATE;
+
+  const resetMruState = () => {
+    mruKeyState = EMPTY_MRU_STATE;
+    mruStore.setMruPending("");
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.isComposing || document.querySelector("[data-dev-shield]") !== null) return;
     if (isMruStepTrigger(event)) {
       event.preventDefault();
       event.stopPropagation();
+      resetMruState();
       mruStore.stepMru(opts.getMruTargets(), event.shiftKey ? -1 : 1);
       return;
     }
@@ -89,25 +75,30 @@ export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
     if (!event.repeat && isQuickSwitchTrigger(event, mac, modalOpen)) {
       event.preventDefault();
       event.stopPropagation();
+      resetMruState();
       const wasOpen = mruStore.mode === "quick";
       mruStore.toggleQuick();
       if (wasOpen) nav.leaveEditor();
       return;
     }
-    if (mruStore.mode === "mru") handleActiveMruKey(event, opts);
+    if (mruStore.mode === "mru") mruKeyState = applyMruKey(event, mruKeyState, opts);
   };
 
   const onKeyUp = (event: KeyboardEvent) => {
     if (mruStore.mode !== "mru" || event.key !== "Control") return;
     event.preventDefault();
     event.stopPropagation();
+    resetMruState();
     const chosen = mruStore.commitMru();
     if (chosen) opts.onCommitMru(chosen);
     nav.leaveEditor();
   };
 
   const onBlur = () => {
-    if (mruStore.mode === "mru") mruStore.close();
+    if (mruStore.mode === "mru") {
+      resetMruState();
+      mruStore.close();
+    }
   };
 
   window.addEventListener("keydown", onKeyDown, true);
