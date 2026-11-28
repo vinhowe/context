@@ -7,12 +7,14 @@
  */
 import type { NormBox, ShotMode } from "@context/dev-review";
 
+import { normalizeIssueApp, type IssueAppId } from "./issueApps";
+import { formatIssueCommitText } from "./issueCommit";
 import type { IssuePromptMode, PromptImage } from "./issues-helpers";
 
 export interface IssuePromptDraft {
   readonly mode: IssuePromptMode;
-  readonly title: string;
-  readonly body: string;
+  readonly text: string;
+  readonly app: IssueAppId | null;
   readonly later: boolean;
   readonly createMore: boolean;
   readonly blockedBySelected: boolean;
@@ -134,9 +136,11 @@ function parseBlocker(raw: unknown): { readonly id: string; readonly title: stri
 
 function parseNewPromptMode(raw: Record<string, unknown>): IssuePromptMode {
   const blocker = parseBlocker(raw.blocker);
+  const defaultApp = normalizeIssueApp(typeof raw.defaultApp === "string" ? raw.defaultApp : null);
   return {
     kind: "new",
     defaultLater: bool(raw.defaultLater),
+    ...(defaultApp ? { defaultApp } : {}),
     ...(blocker ? { blocker } : {}),
     ...(typeof raw.defaultBlocked === "boolean" ? { defaultBlocked: raw.defaultBlocked } : {}),
   };
@@ -146,7 +150,16 @@ function parsePromptMode(raw: unknown): IssuePromptMode | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === "new") return parseNewPromptMode(raw);
   if (typeof raw.issueId !== "string" || typeof raw.title !== "string") return null;
-  if (raw.kind === "edit") return { kind: "edit", issueId: raw.issueId, title: raw.title, body: str(raw.body) };
+  if (raw.kind === "edit") {
+    const app = normalizeIssueApp(typeof raw.app === "string" ? raw.app : null);
+    return {
+      kind: "edit",
+      issueId: raw.issueId,
+      title: raw.title,
+      body: str(raw.body),
+      ...(app ? { app } : {}),
+    };
+  }
   if (raw.kind === "reject") return { kind: "reject", issueId: raw.issueId, title: raw.title };
   if (raw.kind === "note") return { kind: "note", issueId: raw.issueId, title: raw.title };
   return null;
@@ -180,10 +193,11 @@ function parseIssuePromptDraft(raw: unknown): IssuePromptDraft | null {
   const mode = parsePromptMode(raw.mode);
   if (!mode) return null;
   const shotMode: ShotMode = raw.shotMode === "crop" ? "crop" : "highlight";
+  const text = typeof raw.text === "string" ? raw.text : formatIssueCommitText(str(raw.title), str(raw.body));
   return {
     mode,
-    title: str(raw.title),
-    body: str(raw.body),
+    text,
+    app: normalizeIssueApp(typeof raw.app === "string" ? raw.app : null),
     later: bool(raw.later),
     createMore: bool(raw.createMore),
     blockedBySelected: bool(raw.blockedBySelected),
@@ -196,8 +210,8 @@ function parseIssuePromptDraft(raw: unknown): IssuePromptDraft | null {
 function serializeIssuePromptDraft(draft: IssuePromptDraft, includeImage: boolean): string {
   return JSON.stringify({
     mode: draft.mode,
-    title: draft.title,
-    body: draft.body,
+    text: draft.text,
+    app: draft.app,
     later: draft.later,
     createMore: draft.createMore,
     blockedBySelected: draft.blockedBySelected,
@@ -225,12 +239,8 @@ export function setIssuePromptDraft(draft: IssuePromptDraft | null): void {
   }
 }
 
-export function hasIssuePromptContent(draft: {
-  readonly title: string;
-  readonly body: string;
-  readonly image: PromptImage | null;
-}): boolean {
-  return draft.title.trim() !== "" || draft.body.trim() !== "" || draft.image !== null;
+export function hasIssuePromptContent(draft: { readonly text: string; readonly image: PromptImage | null }): boolean {
+  return draft.text.trim() !== "" || draft.image !== null;
 }
 
 /** Resets in-memory caches so tests can simulate a fresh page reload. */

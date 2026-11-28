@@ -38,11 +38,11 @@ describe("normalizeIssueApp", () => {
 describe("issueAppOf", () => {
   it("prefers issue.app and falls back to matching tags including @-prefixed legacy tags", () => {
     expect(issueAppOf({ app: "canvas-web", tags: ["sidebar"] })).toBe("canvas");
-    expect(issueAppOf({ app: undefined, tags: ["bug", "@ipad"] })).toBe("canvas-ipad");
-    expect(issueAppOf({ app: undefined, tags: ["@canvas-ipad"] })).toBe("canvas-ipad");
-    expect(issueAppOf({ app: undefined, tags: ["note-hub"] })).toBe("hub");
+    expect(issueAppOf({ tags: ["bug", "@ipad"] })).toBe("canvas-ipad");
+    expect(issueAppOf({ tags: ["@canvas-ipad"] })).toBe("canvas-ipad");
+    expect(issueAppOf({ tags: ["note-hub"] })).toBe("hub");
     expect(issueAppOf({ app: "unknown", tags: ["@sidebar"] })).toBe("sidebar");
-    expect(issueAppOf({ app: undefined, tags: ["p1", "ux"] })).toBeNull();
+    expect(issueAppOf({ tags: ["p1", "ux"] })).toBeNull();
   });
 });
 
@@ -122,8 +122,8 @@ describe("filterAppCandidates & countIssuesByApp", () => {
       countIssuesByApp([
         { app: "canvas", tags: [] },
         { app: "canvas-web", tags: [] },
-        { app: undefined, tags: ["@ipad"] },
-        { app: undefined, tags: ["misc"] },
+        { tags: ["@ipad"] },
+        { tags: ["misc"] },
       ]),
     ).toEqual({
       agents: 0,

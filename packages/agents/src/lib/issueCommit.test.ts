@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatIssueCommitText, parseIssueCommitText } from "./issueCommit";
+import { formatIssueCommitText, mentionKeyAction, mentionReplacement, parseIssueCommitText } from "./issueCommit";
 
 describe("parseIssueCommitText", () => {
   it("parses empty and whitespace-only input", () => {
@@ -51,6 +51,51 @@ describe("formatIssueCommitText", () => {
     expect(parseIssueCommitText(formatted)).toEqual({
       title: "Short title",
       body: "First paragraph\n\nSecond paragraph",
+    });
+  });
+});
+
+describe("mentionKeyAction & mentionReplacement", () => {
+  it("maps vim and arrow keys for the mention popup while passing Cmd+Enter through", () => {
+    const base = { ctrlKey: false, metaKey: false, altKey: false };
+    expect(mentionKeyAction({ ...base, key: "ArrowDown" })).toBe("next");
+    expect(mentionKeyAction({ ...base, key: "ArrowUp" })).toBe("prev");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "j" })).toBe("next");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "n" })).toBe("next");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "k" })).toBe("prev");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "p" })).toBe("prev");
+    expect(mentionKeyAction({ ...base, key: "Tab" })).toBe("pick");
+    expect(mentionKeyAction({ ...base, key: "Enter" })).toBe("pick");
+    expect(mentionKeyAction({ ...base, key: "Escape" })).toBe("dismiss");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "[" })).toBe("dismiss");
+    expect(mentionKeyAction({ ...base, metaKey: true, key: "Enter" })).toBe("pass");
+    expect(mentionKeyAction({ ...base, ctrlKey: true, key: "Enter" })).toBe("pass");
+  });
+
+  it("removes leading @query at line start and inserts @mention inline mid-sentence", () => {
+    expect(mentionReplacement("@can", { from: 0, to: 4, query: "can" }, "@canvas")).toEqual({
+      from: 0,
+      to: 4,
+      insert: "",
+      anchor: 0,
+    });
+    expect(mentionReplacement("@can Fix zoom", { from: 0, to: 4, query: "can" }, "@canvas")).toEqual({
+      from: 0,
+      to: 5,
+      insert: "",
+      anchor: 0,
+    });
+    expect(mentionReplacement("Sync @can", { from: 5, to: 9, query: "can" }, "@canvas")).toEqual({
+      from: 5,
+      to: 9,
+      insert: "@canvas ",
+      anchor: 13,
+    });
+    expect(mentionReplacement("Sync @can state", { from: 5, to: 9, query: "can" }, "@canvas")).toEqual({
+      from: 5,
+      to: 9,
+      insert: "@canvas",
+      anchor: 13,
     });
   });
 });

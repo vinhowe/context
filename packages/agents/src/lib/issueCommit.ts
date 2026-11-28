@@ -1,11 +1,12 @@
 /**
  * Commit-style issue entry helpers: splitting line 1 (title) from the body, round-trip formatting,
- * a lightweight CM6 decoration for line 1, and a cursor watcher for `@` app mention autocomplete.
+ * a lightweight CM6 decoration for line 1, cursor watcher for `@` mentions, and prompt form helpers.
  */
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
-import { findActiveAtQuery, type ActiveAtQuery } from "./issueApps";
+import { findActiveAtQuery, stripLeadingAppPrefix, type ActiveAtQuery, type IssueAppId } from "./issueApps";
+import type { IssuePromptMode } from "./issues-helpers";
 
 export interface ParsedIssueCommit {
   readonly title: string;
@@ -83,4 +84,112 @@ export function createAtMentionExtension(onQuery: (query: ActiveAtQuery | null) 
     }
     onQuery(findActiveAtQuery(update.state.doc.toString(), sel.head));
   });
+}
+
+export type MentionKeyAction = "next" | "prev" | "pick" | "dismiss" | "pass";
+
+const CTRL_MENTION_KEYS: Record<string, MentionKeyAction> = {
+  j: "next",
+  n: "next",
+  k: "prev",
+  p: "prev",
+  "[": "dismiss",
+};
+
+const PLAIN_MENTION_KEYS: Record<string, MentionKeyAction> = {
+  ArrowDown: "next",
+  ArrowUp: "prev",
+  Tab: "pick",
+  Enter: "pick",
+  Escape: "dismiss",
+};
+
+/** Decide how a keydown interacts with an open `@` mention autocomplete popup. */
+export function mentionKeyAction(
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">,
+): MentionKeyAction {
+  if (event.metaKey || event.altKey) return "pass";
+  const table = event.ctrlKey ? CTRL_MENTION_KEYS : PLAIN_MENTION_KEYS;
+  return table[event.key] ?? "pass";
+}
+
+/**
+ * Compute the document edit when selecting an app mention:
+ * - At start of line 1 (`from === 0`), remove the leading `@query` so line 1 stays a clean title.
+ * - Elsewhere, replace `@query` with `@<mention> ` so mid-sentence references stay natural.
+ */
+export function mentionReplacement(
+  doc: string,
+  query: ActiveAtQuery,
+  mention: string,
+): { readonly from: number; readonly to: number; readonly insert: string; readonly anchor: number } {
+  if (query.from === 0) {
+    const eatSpace = doc.charAt(query.to) === " " ? 1 : 0;
+    return { from: 0, to: query.to + eatSpace, insert: "", anchor: 0 };
+  }
+  const hasSpace = doc.charAt(query.to) === " ";
+  const insert = hasSpace ? mention : `${mention} `;
+  return { from: query.from, to: query.to, insert, anchor: query.from + mention.length + 1 };
+}
+
+export function initialTextForMode(mode: IssuePromptMode): string {
+  return mode.kind === "edit" ? formatIssueCommitText(mode.title, mode.body) : "";
+}
+
+export function initialAppForMode(mode: IssuePromptMode): IssueAppId | null {
+  if (mode.kind === "new") return mode.defaultApp ?? null;
+  if (mode.kind === "edit") return mode.app ?? null;
+  return null;
+}
+
+export function resolveIssueCommit(
+  raw: string,
+  commitMode: boolean,
+  explicitApp: IssueAppId | null,
+): { readonly title: string; readonly body: string; readonly app: IssueAppId | null } {
+  if (!commitMode) return { title: raw.trim(), body: "", app: null };
+  const parsed = parseIssueCommitText(raw);
+  const extracted = explicitApp === null ? stripLeadingAppPrefix(parsed.title) : null;
+  return {
+    title: (extracted ? extracted.title : parsed.title).trim(),
+    body: parsed.body,
+    app: explicitApp ?? extracted?.app ?? null,
+  };
+}
+
+export function promptHeading(mode: IssuePromptMode, blockedBySelected: boolean): string {
+  if (mode.kind === "new") {
+    return blockedBySelected && mode.blocker ? `New issue (blocked by ${mode.blocker.id})` : "New issue";
+  }
+  if (mode.kind === "edit") return `Edit ${mode.issueId}`;
+  if (mode.kind === "reject") return `Reject ${mode.issueId} (${mode.title})`;
+  return `Note on ${mode.issueId}`;
+}
+
+export function promptPlaceholder(mode: IssuePromptMode): string {
+  if (mode.kind === "reject") return "Reason for reopening (shown on downstream work)";
+  if (mode.kind === "note") return "Add a note (Markdown supported, paste image to attach)";
+  return "Issue title (or @canvas title), blank line for Markdown details";
+}
+
+export function promptSubmitLabel(mode: IssuePromptMode, later: boolean): string {
+  if (mode.kind === "reject") return "Reopen";
+  if (mode.kind === "note") return "Add note";
+  if (mode.kind === "edit") return "Save";
+  return later ? "Park" : "Create";
+}
+
+/** Anchor coordinates for the `@` autocomplete popover inside `wrapEl`, clamped to stay in view. */
+export function mentionPopupCoords(
+  view: EditorView | undefined,
+  wrapEl: HTMLElement | undefined,
+  from: number,
+): { readonly left: number; readonly top: number } | null {
+  const coords = view?.coordsAtPos(from);
+  if (!coords || !wrapEl) return null;
+  const rect = wrapEl.getBoundingClientRect();
+  return {
+    left: Math.max(0, Math.min(Math.round(coords.left - rect.left), Math.max(0, rect.width - 220))),
+    top: Math.max(24, Math.round(coords.bottom - rect.top)),
+  };
 }

@@ -9,6 +9,8 @@ import {
   type IssueOp,
 } from "@context/issues/core";
 
+import type { IssueAppId } from "./issueApps";
+
 export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
 
@@ -16,12 +18,29 @@ export type IssuePromptMode =
   | {
       readonly kind: "new";
       readonly defaultLater: boolean;
+      readonly defaultApp?: IssueAppId | null | undefined;
       readonly blocker?: { readonly id: string; readonly title: string } | undefined;
       readonly defaultBlocked?: boolean | undefined;
     }
-  | { readonly kind: "edit"; readonly issueId: string; readonly title: string; readonly body: string }
+  | {
+      readonly kind: "edit";
+      readonly issueId: string;
+      readonly title: string;
+      readonly body: string;
+      readonly app?: IssueAppId | null | undefined;
+    }
   | { readonly kind: "reject"; readonly issueId: string; readonly title: string }
   | { readonly kind: "note"; readonly issueId: string; readonly title: string };
+
+export interface IssuePromptSubmitPayload {
+  readonly title: string;
+  readonly body: string;
+  readonly app: IssueAppId | null;
+  readonly later: boolean;
+  readonly blockedBy?: string[];
+  readonly image?: PromptImage;
+  readonly keepOpen?: boolean;
+}
 
 export const TAB_LABELS: Record<IssueTab, string> = {
   verify: "Verify",
@@ -123,6 +142,14 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export async function readImageFile(file: File): Promise<PromptImage> {
+  const rawExt = file.type.startsWith("image/")
+    ? file.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg")
+    : "png";
+  const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
+  return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+}
+
 export async function readClipboardImage(event: ClipboardEvent): Promise<PromptImage | null> {
   const items = event.clipboardData?.items;
   if (!items) return null;
@@ -130,9 +157,7 @@ export async function readClipboardImage(event: ClipboardEvent): Promise<PromptI
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
-    const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
-    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+    return readImageFile(file);
   }
   return null;
 }
