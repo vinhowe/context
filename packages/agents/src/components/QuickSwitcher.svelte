@@ -269,6 +269,10 @@
         <Kbd>Esc</Kbd>
         <Text text={copy("agents.switcher.close")} />
       </span>
+      <span class="ml-auto flex items-center gap-1">
+        <Kbd>Ctrl+Tab</Kbd>
+        <Text text={copy("agents.mru.title")} />
+      </span>
     </div>
   </div>
 </div>

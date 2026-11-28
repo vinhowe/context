@@ -5,6 +5,7 @@
 
   import Help from "./components/Help.svelte";
   import IssuesView from "./components/IssuesView.svelte";
+  import MruSwitcher from "./components/MruSwitcher.svelte";
   import NewThread from "./components/NewThread.svelte";
   import Picker from "./components/Picker.svelte";
   import QuickSwitcher from "./components/QuickSwitcher.svelte";
@@ -24,6 +25,7 @@
   import {
     buildIssueTargets,
     buildThreadTargets,
+    orderMruTargets,
     routeSwitchKey,
     type QuickActionId,
     type SwitchTarget,
@@ -180,7 +182,12 @@
     if (embedded) root.focus({ preventScroll: true });
     return cleanup;
   });
-  $effect(() => startSwitcherKeys());
+  $effect(() =>
+    startSwitcherKeys({
+      getMruTargets: () => orderMruTargets(switchTargets, mruStore.entries, currentSwitchKey),
+      onCommitMru: handleSwitchTarget,
+    }),
+  );
   $effect(() => startSshPrompts());
   $effect(() =>
     nav.registerGlobal("newThread", () => {
@@ -254,4 +261,6 @@
     onSelectTarget={handleSwitchTarget}
     onSelectAction={handleQuickAction}
   />
+{:else if mruStore.mode === "mru"}
+  <MruSwitcher currentKey={currentSwitchKey} onCommit={handleSwitchTarget} />
 {/if}

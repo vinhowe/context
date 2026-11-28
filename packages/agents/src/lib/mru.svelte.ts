@@ -1,5 +1,6 @@
 // Reactive MRU history and switcher modal state shared across Agents switchers.
 import { nav } from "../keys/nav.svelte";
+import type { SwitchTarget } from "./switcher";
 
 const STORAGE_KEY = "context-agents:mru";
 const MAX_ENTRIES = 40;
@@ -9,7 +10,7 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export type SwitcherMode = "closed" | "quick";
+export type SwitcherMode = "closed" | "quick" | "mru";
 
 function readStorage(storage: StorageLike | null): string[] {
   if (!storage) return [];
@@ -52,6 +53,8 @@ export class MruSwitcherStore {
   readonly #storage: StorageLike | null;
   entries = $state<readonly string[]>([]);
   mode = $state<SwitcherMode>("closed");
+  mruItems = $state<readonly SwitchTarget[]>([]);
+  mruIndex = $state(0);
 
   constructor(storage: StorageLike | null = defaultStorage()) {
     this.#storage = storage;
@@ -68,6 +71,8 @@ export class MruSwitcherStore {
   openQuick(): void {
     nav.closePicker();
     nav.help = false;
+    this.mruItems = [];
+    this.mruIndex = 0;
     this.mode = "quick";
   }
 
@@ -76,8 +81,37 @@ export class MruSwitcherStore {
     else this.openQuick();
   }
 
+  stepMru(items: readonly SwitchTarget[], delta: 1 | -1): void {
+    if (this.mode !== "mru") {
+      if (items.length === 0) return;
+      nav.closePicker();
+      nav.help = false;
+      this.mruItems = items;
+      this.mruIndex = items.length > 1 ? (delta > 0 ? 1 : items.length - 1) : 0;
+      this.mode = "mru";
+      return;
+    }
+    const count = this.mruItems.length;
+    if (count > 0) this.mruIndex = (this.mruIndex + delta + count) % count;
+  }
+
+  hoverMru(index: number): void {
+    if (this.mode === "mru" && index >= 0 && index < this.mruItems.length) {
+      this.mruIndex = index;
+    }
+  }
+
+  commitMru(): SwitchTarget | null {
+    if (this.mode !== "mru") return null;
+    const chosen = this.mruItems[this.mruIndex] ?? null;
+    this.close();
+    return chosen;
+  }
+
   close(): void {
     this.mode = "closed";
+    this.mruItems = [];
+    this.mruIndex = 0;
   }
 }
 

@@ -79,6 +79,7 @@ const ISSUE_PRIORITY: Record<IssueStatus, number> = {
 const MAX_RECENT = 6;
 const MAX_BROWSE_ISSUES = 8;
 const MAX_BROWSE_THREADS = 8;
+const MAX_MRU_ITEMS = 24;
 
 export const threadSwitchKey = (environmentId: string, threadId: string): string =>
   `thread:${environmentId}/${threadId}`;
@@ -175,7 +176,7 @@ export function highlightRuns(text: string, positions: readonly number[]): Highl
     const ch = text.charAt(i);
     const hit = marked.has(i);
     const last = out.at(-1);
-    if (last && last.hit === hit) last.text += ch;
+    if (last?.hit === hit) last.text += ch;
     else out.push({ text: ch, hit });
   }
   return out;
@@ -283,4 +284,43 @@ export function initialQuickIndex(rows: readonly RankedQuickItem[], query: strin
   const first = rows[0];
   if (first && currentKey !== null && first.item.key === currentKey && rows.length > 1) return 1;
   return 0;
+}
+
+function targetRecencyMs(target: SwitchTarget): number {
+  if (target.kind === "thread") return target.activityMs;
+  const parsed = Date.parse(target.updatedAt);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * MRU-ordered list of issues and threads for Ctrl+Tab cycling: current item at index 0,
+ * followed by visited MRU items, then backfilled with active threads and issues by recency.
+ */
+export function orderMruTargets(
+  targets: readonly SwitchTarget[],
+  mruKeys: readonly string[],
+  currentKey: string | null,
+): SwitchTarget[] {
+  const byKey = new Map(targets.map((t) => [t.key, t]));
+  const seen = new Set<string>();
+  const out: SwitchTarget[] = [];
+  const pushKey = (key: string | null) => {
+    if (!key || seen.has(key)) return;
+    const item = byKey.get(key);
+    if (!item) return;
+    seen.add(key);
+    out.push(item);
+  };
+
+  pushKey(currentKey);
+  for (const key of mruKeys) pushKey(key);
+
+  const rest = targets
+    .filter((t) => !seen.has(t.key) && !isDoneIssue(t))
+    .toSorted((a, b) => targetRecencyMs(b) - targetRecencyMs(a) || a.key.localeCompare(b.key));
+  for (const item of rest) {
+    if (out.length >= MAX_MRU_ITEMS) break;
+    out.push(item);
+  }
+  return out;
 }

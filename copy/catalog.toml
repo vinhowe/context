@@ -2265,3 +2265,19 @@ template = "Issues"
 [entries."agents.switcher.action_verify"]
 status = "draft"
 template = "Verify queue"
+
+[entries."agents.mru.title"]
+status = "draft"
+template = "Recent"
+
+[entries."agents.mru.release_hint"]
+status = "draft"
+template = "Release Ctrl to switch"
+
+[entries."agents.mru.cycle"]
+status = "draft"
+template = "cycle"
+
+[entries."agents.mru.cancel"]
+status = "draft"
+template = "cancel"
