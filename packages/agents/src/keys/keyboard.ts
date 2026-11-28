@@ -11,7 +11,7 @@ import { claims, EMPTY, step } from "./sequence";
 
 const EDITOR_SELECTOR = ".cm-editor";
 /** Where keys and focus belong to something else: an editor, modal form, inputs, or an open dev-review drawer/popover. */
-const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], input, textarea, select, [contenteditable="true"]`;
+const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], [data-modal-dialog], input, textarea, select, [contenteditable="true"]`;
 
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 

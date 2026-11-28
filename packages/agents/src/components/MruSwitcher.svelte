@@ -1,13 +1,13 @@
 <script lang="ts">
   import Clock from "@lucide/svelte/icons/clock";
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
+  import { revealElement } from "../keys/reveal";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy, plain } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import type { SwitchTarget } from "../lib/switcher";
-  import { cn } from "../lib/utils";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";
 
@@ -21,6 +21,8 @@
 
   let dialogEl: HTMLElement | undefined = $state();
   let listEl: HTMLElement | undefined = $state();
+  let lastPointerX = -1;
+  let lastPointerY = -1;
   const items = $derived(mruStore.mruItems);
   const selected = $derived(mruStore.mruIndex);
   const pending = $derived(mruStore.mruPending);
@@ -37,21 +39,26 @@
     nav.leaveEditor();
   }
 
+  function onRowPointerMove(event: PointerEvent, idx: number): void {
+    if (event.clientX === lastPointerX && event.clientY === lastPointerY) return;
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
+    mruStore.hoverMru(idx);
+  }
+
   onMount(() => {
     dialogEl?.focus({ preventScroll: true });
   });
 
   $effect(() => {
-    const idx = selected;
-    void tick().then(() => {
-      listEl?.querySelector<HTMLElement>(`[data-index="${idx}"]`)?.scrollIntoView({ block: "nearest" });
-    });
+    if (!listEl) return;
+    revealElement(listEl, listEl.querySelector<HTMLElement>(`[data-index="${selected}"]`), 6);
   });
 </script>
 
 <div
   bind:this={dialogEl}
-  class="fixed inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[1px] outline-none"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-background/40 outline-none"
   role="dialog"
   aria-modal="true"
   aria-label={plain(copy("agents.mru.title"))}
@@ -87,11 +94,8 @@
           tabindex={-1}
           data-index={idx}
           data-mru-key={item.key}
-          class={cn(
-            "flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs transition-colors",
-            idx === selected ? "border-l-primary bg-accent/85 text-accent-foreground" : "hover:bg-accent/40",
-          )}
-          onpointermove={() => mruStore.hoverMru(idx)}
+          class="flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs hover:bg-accent/40 aria-selected:border-l-primary aria-selected:bg-accent/85 aria-selected:text-accent-foreground aria-selected:hover:bg-accent/85"
+          onpointermove={(event) => onRowPointerMove(event, idx)}
           onclick={() => pick(idx)}
         >
           <SwitcherRow target={item} isCurrent={item.key === currentKey} />

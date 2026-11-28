@@ -5,10 +5,19 @@
   import CircleDot from "@lucide/svelte/icons/circle-dot";
   import CirclePlay from "@lucide/svelte/icons/circle-play";
   import Clock from "@lucide/svelte/icons/clock";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Plus from "@lucide/svelte/icons/plus";
 
+  import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
-  import { highlightRuns, issueStatusLabel, issueStatusTone, type SwitchTarget } from "../lib/switcher";
+  import {
+    highlightRuns,
+    issueStatusLabel,
+    issueStatusTone,
+    type QuickAction,
+    type SwitchTarget,
+  } from "../lib/switcher";
   import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
@@ -18,7 +27,7 @@
     positions = [],
     isCurrent = false,
   }: {
-    target: SwitchTarget;
+    target: SwitchTarget | QuickAction;
     positions?: readonly number[];
     isCurrent?: boolean;
   } = $props();
@@ -26,7 +35,23 @@
   const runs = $derived(highlightRuns(target.title, positions));
 </script>
 
-{#if target.kind === "issue"}
+{#if target.kind === "action"}
+  <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+    {#if target.actionId === "newThread"}
+      <Plus class="size-3.5" />
+    {:else if target.actionId === "goVerify"}
+      <CircleCheck class="size-3.5" />
+    {:else}
+      <ListChecks class="size-3.5" />
+    {/if}
+  </span>
+  <span class="min-w-0 flex-1 truncate font-medium text-foreground">
+    {#each runs as run, runIdx (runIdx)}
+      <span class={cn(run.hit && "font-semibold text-foreground underline underline-offset-2")}>{run.text}</span>
+    {/each}
+  </span>
+  <Kbd>{target.shortcut}</Kbd>
+{:else if target.kind === "issue"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     {#if target.status === "verify"}
       <CircleCheck class="size-3.5 text-amber-600 dark:text-amber-400" />

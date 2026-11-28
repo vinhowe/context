@@ -1,13 +1,10 @@
 <script lang="ts">
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import ListChecks from "@lucide/svelte/icons/list-checks";
-  import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { revealElement } from "../keys/reveal";
   import { copy, plain, type CopyRef } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import {
@@ -18,7 +15,6 @@
     type QuickVimOutcome,
   } from "../lib/quickVim";
   import {
-    highlightRuns,
     initialQuickIndex,
     rankQuickItems,
     type QuickAction,
@@ -80,8 +76,22 @@
 
   const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query }));
   const grouped = $derived(query.trim() === "");
-  let selected = $derived(initialQuickIndex(rows, query, currentKey));
-  const pendingText = $derived(describeQuickPending({ mode: vimMode, selected, count: pendingCount, pendingG }));
+  let lastQuery: string | null = null;
+  let selected = $state(0);
+  let lastPointerX = -1;
+  let lastPointerY = -1;
+  const pendingText = $derived(describeQuickPending({ mode: "normal", selected: 0, count: pendingCount, pendingG }));
+
+  $effect.pre(() => {
+    const currentQuery = query;
+    const count = rows.length;
+    if (lastQuery !== currentQuery) {
+      lastQuery = currentQuery;
+      selected = initialQuickIndex(rows, currentQuery, currentKey);
+    } else if (selected >= count) {
+      selected = Math.max(0, count - 1);
+    }
+  });
 
   const SECTION_COPY: Record<QuickSection, CopyRef> = {
     recent: copy("agents.switcher.section_recent"),
@@ -108,17 +118,29 @@
     vimMode = "insert";
     pendingCount = "";
     pendingG = false;
-    void tick().then(() => {
-      if (!inputEl) return;
-      inputEl.focus();
-      const pos = caret === "start" ? 0 : inputEl.value.length;
-      inputEl.setSelectionRange(pos, pos);
-    });
+    if (!inputEl) return;
+    inputEl.focus();
+    const pos = caret === "start" ? 0 : query.length;
+    inputEl.setSelectionRange(pos, pos);
   }
 
   function blurToDialog(): void {
     inputEl?.blur();
     dialogEl?.focus({ preventScroll: true });
+  }
+
+  function onRowPointerMove(event: PointerEvent, idx: number): void {
+    if (event.clientX === lastPointerX && event.clientY === lastPointerY) return;
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
+    if (selected !== idx) selected = idx;
+  }
+
+  function clearQuery(focus: boolean): void {
+    query = "";
+    if (inputEl) inputEl.value = "";
+    if (focus) focusInput("end");
+    else blurToDialog();
   }
 
   function applyOutcome(outcome: QuickVimOutcome): void {
@@ -130,11 +152,8 @@
     pendingCount = outcome.state.count;
     pendingG = outcome.state.pendingG;
     if (outcome.kind === "focusInput") focusInput(outcome.caret);
-    else if (outcome.kind === "clearQuery") {
-      query = "";
-      if (outcome.focus) focusInput("end");
-      else blurToDialog();
-    } else if (outcome.kind === "deleteWord") query = deletePrevWord(query);
+    else if (outcome.kind === "clearQuery") clearQuery(outcome.focus);
+    else if (outcome.kind === "deleteWord") query = deletePrevWord(query);
     else if (outcome.state.mode === "normal" && document.activeElement === inputEl) blurToDialog();
   }
 
@@ -169,16 +188,14 @@
   });
 
   $effect(() => {
-    const targetIdx = selected;
-    void tick().then(() => {
-      listEl?.querySelector<HTMLElement>(`[data-index="${targetIdx}"]`)?.scrollIntoView({ block: "nearest" });
-    });
+    if (!listEl) return;
+    revealElement(listEl, listEl.querySelector<HTMLElement>(`[data-index="${selected}"]`), 6);
   });
 </script>
 
 <div
   bind:this={dialogEl}
-  class="fixed inset-0 z-50 flex justify-center bg-background/55 pt-[14vh] backdrop-blur-[1px] outline-none"
+  class="fixed inset-0 z-50 flex justify-center bg-background/55 pt-[14vh] outline-none"
   role="dialog"
   aria-modal="true"
   aria-label={plain(copy("agents.switcher.title"))}
@@ -260,36 +277,11 @@
           tabindex={-1}
           data-index={idx}
           data-switch-key={entry.item.key}
-          class={cn(
-            "flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs transition-colors",
-            idx === selected ? "border-l-primary bg-accent/80 text-accent-foreground" : "hover:bg-accent/40",
-          )}
-          onpointermove={() => {
-            if (selected !== idx) selected = idx;
-          }}
+          class="flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs hover:bg-accent/40 aria-selected:border-l-primary aria-selected:bg-accent/80 aria-selected:text-accent-foreground aria-selected:hover:bg-accent/80"
+          onpointermove={(event) => onRowPointerMove(event, idx)}
           onclick={() => choose(idx)}
         >
-          {#if entry.item.kind === "action"}
-            <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-              {#if entry.item.actionId === "newThread"}
-                <Plus class="size-3.5" />
-              {:else if entry.item.actionId === "goVerify"}
-                <CircleCheck class="size-3.5" />
-              {:else}
-                <ListChecks class="size-3.5" />
-              {/if}
-            </span>
-            <span class="min-w-0 flex-1 truncate font-medium text-foreground">
-              {#each highlightRuns(entry.item.title, entry.positions) as run, runIdx (runIdx)}
-                <span class={cn(run.hit && "font-semibold text-foreground underline underline-offset-2")}>
-                  {run.text}
-                </span>
-              {/each}
-            </span>
-            <Kbd>{entry.item.shortcut}</Kbd>
-          {:else}
-            <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
-          {/if}
+          <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
         </button>
       {:else}
         <p class="px-3.5 py-6 text-center text-xs text-muted-foreground">
