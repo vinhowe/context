@@ -17,6 +17,7 @@
     sendMessage,
     shellView,
     threadState,
+    unarchiveThread,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
@@ -25,6 +26,7 @@
   import { copy, isCopy } from "../lib/copy";
   import { route } from "../lib/route.svelte";
   import Archive from "@lucide/svelte/icons/archive";
+  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
   import GitBranch from "@lucide/svelte/icons/git-branch";
   import Square from "@lucide/svelte/icons/square";
 
@@ -45,7 +47,15 @@
   const projection = $derived(Option.getOrUndefined(detail.data));
   /** Named in the header when the thread runs somewhere other than this app's own machine. */
   const remote = $derived(machines().find((machine) => machine.id === environmentId && machine.kind !== "local"));
-  const shellThread = $derived(shellView(environmentId).threads.find((t) => t.id === threadId));
+  const shell = $derived(shellView(environmentId));
+  const shellThread = $derived(
+    shell.threads.find((t) => t.id === threadId) ?? shell.archivedThreads.find((t) => t.id === threadId),
+  );
+  const archived = $derived(Boolean(shellThread?.archivedAt ?? projection?.thread.archivedAt));
+  const project = $derived(shellThread ? shell.projects.find((p) => p.id === shellThread.projectId) : undefined);
+  const workspaceRoot = $derived(
+    shellThread?.worktreePath ?? projection?.thread.worktreePath ?? project?.workspaceRoot ?? null,
+  );
   const title = $derived(shellThread?.title ?? projection?.thread.title);
   const items = $derived(projection?.visibleTurnItems ?? []);
   const ids = $derived(items.map((entry) => entry.sourceItemId as string));
@@ -166,6 +176,11 @@
       nav.message = copy("agents.thread.cancel_queued_failed", { error: message });
     });
   }
+
+  async function unarchive() {
+    await unarchiveThread(environmentId, threadId);
+    if (title) nav.message = copy("agents.sidebar.unarchived", { title });
+  }
 </script>
 
 <header class="drag-region flex h-(--topbar-height) shrink-0 items-center gap-2.5 border-b px-4">
@@ -203,9 +218,15 @@
       <Kbd class="bg-destructive/15 text-destructive">Ctrl+C</Kbd>
     </Button>
   {/if}
-  <Button variant="ghost" size="sm" tabindex={-1} onclick={archive}>
-    <Archive /><Text text={copy("agents.thread.archive")} />
-  </Button>
+  {#if archived}
+    <Button variant="ghost" size="sm" tabindex={-1} onclick={unarchive}>
+      <ArchiveRestore /><Text text={copy("agents.thread.unarchive")} />
+    </Button>
+  {:else}
+    <Button variant="ghost" size="sm" tabindex={-1} onclick={archive}>
+      <Archive /><Text text={copy("agents.thread.archive")} />
+    </Button>
+  {/if}
 </header>
 
 <div
@@ -239,6 +260,7 @@
           item={entry.item}
           {environmentId}
           {threadId}
+          {workspaceRoot}
           expanded={expanded.has(entry.sourceItemId)}
           onToggle={(open: boolean) => toggle(entry.sourceItemId, open)}
         />

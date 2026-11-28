@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderMarkdown } from "./markdown";
+import { extractMarkdownWorkspaceImages, renderMarkdown, workspaceImageKey } from "./markdown";
 
 describe("renderMarkdown", () => {
   it("never renders a script link or raw HTML from the agent", () => {
@@ -18,5 +18,60 @@ describe("renderMarkdown", () => {
     expect(renderMarkdown("[docs](https://example.com)")).toMatch(
       /<a href="https:\/\/example.com" target="_blank" rel="noreferrer noopener">docs<\/a>/,
     );
+  });
+
+  it("extracts unique workspace and absolute host image paths across nested markdown", () => {
+    const md = [
+      "- ![after](/tmp/after.png)",
+      "> ![same](/tmp/after.png)",
+      "![file](file:///tmp/shot.png)",
+      "![rel](docs/diagram.png)",
+      "![web](https://example.com/pic.png)",
+    ].join("\n\n");
+    expect(extractMarkdownWorkspaceImages(md, "/repo")).toEqual([
+      { key: workspaceImageKey("/tmp/after.png"), path: "/tmp/after.png" },
+      { key: workspaceImageKey("/tmp/shot.png"), path: "/tmp/shot.png" },
+      { key: workspaceImageKey("/repo/docs/diagram.png", true), path: "/repo/docs/diagram.png", relative: true },
+    ]);
+  });
+
+  it("renders signed asset URLs for workspace images and falls back cleanly while loading or failing", () => {
+    const key = workspaceImageKey("/tmp/after.png");
+    const loading = renderMarkdown("![after](/tmp/after.png)");
+    expect(loading).not.toMatch(/<img/);
+    expect(loading).toMatch(/class="md-img-loading"/);
+
+    const signed = renderMarkdown("![after](/tmp/after.png#v1)", {
+      resolveImage: (k) =>
+        k === key ? { _tag: "Success", url: "http://127.0.0.1:13773/api/assets/tok/after.png" } : undefined,
+    });
+    expect(signed).toMatch(/<img src="http:\/\/127\.0\.0\.1:13773\/api\/assets\/tok\/after\.png#v1" alt="after"/);
+    expect(signed).toMatch(/data-lightbox-src="http:\/\/127\.0\.0\.1:13773\/api\/assets\/tok\/after\.png#v1"/);
+
+    const failed = renderMarkdown("![after](/tmp/after.png)", {
+      resolveImage: () => ({ _tag: "Failure" }),
+    });
+    expect(failed).not.toMatch(/<img/);
+    expect(failed).toMatch(/class="md-img-fallback"/);
+    expect(failed).toMatch(/Image unavailable: after/);
+  });
+
+  it("renders safe direct images and blocks unsafe image schemes", () => {
+    const ok = renderMarkdown("![ok](https://example.com/a.png) ![proto](//cdn.example.com/b.png)");
+    expect(ok).toMatch(/src="https:\/\/example\.com\/a\.png"/);
+    expect(ok).toMatch(/src="https:\/\/cdn\.example\.com\/b\.png"/);
+
+    const blocked = renderMarkdown(
+      "![svg](data:image/svg+xml,<svg/>) ![home](~/secret.png) ![js](javascript:alert(1))",
+    );
+    expect(blocked).not.toMatch(/<img/);
+    expect(blocked).not.toMatch(/javascript:|svg\+xml/);
+  });
+
+  it("swaps runtime-failed image URLs to unavailable fallback", () => {
+    const url = "https://example.com/missing.png";
+    const html = renderMarkdown(`![shot](${url})`, { isFailedUrl: (u) => u === url });
+    expect(html).not.toMatch(/<img/);
+    expect(html).toMatch(/Image unavailable: shot/);
   });
 });

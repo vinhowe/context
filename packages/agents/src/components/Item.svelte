@@ -9,20 +9,23 @@
   import { Badge } from "../lib/components/ui/badge";
   import { cn } from "../lib/utils";
   import { copy, plain, variant } from "../lib/copy";
-  import { renderMarkdown } from "../lib/markdown";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
+  import Markdown from "./Markdown.svelte";
+  import MessageAttachments from "./MessageAttachments.svelte";
   import Text from "./Text.svelte";
 
   const {
     item,
     environmentId,
     threadId,
+    workspaceRoot = null,
     expanded,
     onToggle,
   }: {
     item: TranscriptItem["item"];
     environmentId: EnvironmentId;
     threadId: ThreadId;
+    workspaceRoot?: string | null | undefined;
     expanded: boolean;
     onToggle: (open: boolean) => void;
   } = $props();
@@ -52,15 +55,24 @@
 -->
 {#if item.type === "user_message"}
   <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-[0.8125rem]/relaxed whitespace-pre-wrap">
-    {item.textOmitted ? omitted : item.text}
+    {#if item.textOmitted || item.text}
+      <div>{item.textOmitted ? omitted : item.text}</div>
+    {/if}
+    {#if item.attachments.length > 0}
+      <MessageAttachments attachments={item.attachments} {environmentId} />
+    {/if}
   </div>
 {:else if item.type === "assistant_message"}
-  <div class="prose">
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
-    {@html renderMarkdown(item.textOmitted ? omitted : item.text)}
-    {#if item.streaming}<span class="inline-block h-3.5 w-1.5 animate-pulse bg-foreground align-text-bottom"
-      ></span>{/if}
-  </div>
+  <Markdown
+    source={item.textOmitted ? omitted : item.text}
+    {environmentId}
+    {threadId}
+    {workspaceRoot}
+    streaming={item.streaming}
+  />
+  {#if item.attachments && item.attachments.length > 0}
+    <MessageAttachments attachments={item.attachments} {environmentId} />
+  {/if}
 {:else if item.type === "reasoning"}
   <details class={block} open={expanded} ontoggle={(event) => onToggle(event.currentTarget.open)}>
     <summary class={summary} tabindex="-1">
@@ -70,10 +82,13 @@
         <Text text={variant("agents.item.thinking", item.streaming ? "streaming" : "done")} />
       </span>
     </summary>
-    <div class="prose border-t px-3 py-2 text-muted-foreground">
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
-      {@html renderMarkdown(item.text)}
-    </div>
+    <Markdown
+      source={item.text}
+      {environmentId}
+      {threadId}
+      {workspaceRoot}
+      class="border-t px-3 py-2 text-muted-foreground"
+    />
   </details>
 {:else if item.type === "command_execution"}
   {@const failed = item.status === "failed" || item.outputIndicatesFailure}
@@ -140,10 +155,7 @@
     >
       <ListChecks class="size-3.5" /><Text text={copy("agents.item.plan")} />
     </div>
-    <div class="prose px-3 py-2">
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
-      {@html renderMarkdown(item.markdown)}
-    </div>
+    <Markdown source={item.markdown} {environmentId} {threadId} {workspaceRoot} class="px-3 py-2" />
   </div>
 {:else if item.type === "todo_list"}
   <ul class="flex flex-col gap-1 rounded-panel border bg-card px-3 py-2 text-xs">
