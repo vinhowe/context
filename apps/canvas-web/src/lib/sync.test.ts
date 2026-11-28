@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { CanvasSyncTransport } from "./sync.ts";
+import type { CanvasBridge } from "./wasm/bridge.ts";
+
+const noop = (): void => undefined;
+
+class FakeWebSocket {
+  static readonly OPEN = 1;
+  static instances: FakeWebSocket[] = [];
+  readyState = FakeWebSocket.OPEN;
+  private listeners = new Map<string, ((event: { code?: number; data?: unknown }) => void)[]>();
+  closed = false;
+  readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
+    FakeWebSocket.instances.push(this);
+  }
+
+  addEventListener(type: string, cb: (event: { code?: number; data?: unknown }) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(cb);
+    this.listeners.set(type, list);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+
+  send(_raw: string): void {
+    noop();
+  }
+
+  emitClose(code: number): void {
+    for (const cb of this.listeners.get("close") ?? []) cb({ code });
+  }
+}
+
+function makeFakeBridge(): CanvasBridge {
+  return {
+    canvas: {
+      setClientIdentity: noop,
+      syncConnected: noop,
+      syncDisconnected: noop,
+      syncPendingCount: () => 0,
+      queuePresence: noop,
+    },
+    drainSyncOutbox: () => [],
+    receiveSyncMsg: () => false,
+  } as unknown as CanvasBridge;
+}
+
+const g = globalThis as Record<string, unknown>;
+const prevWindow = g.window;
+const prevWebSocket = g.WebSocket;
+
+afterEach(() => {
+  FakeWebSocket.instances = [];
+  g.window = prevWindow;
+  g.WebSocket = prevWebSocket;
+});
+
+function installGlobals(scheduledTimers: number[]): void {
+  g.WebSocket = FakeWebSocket;
+  g.window = {
+    location: { protocol: "http:", host: "127.0.0.1:5175", search: "" },
+    setTimeout: (_cb: () => void, ms: number) => {
+      scheduledTimers.push(ms);
+      return scheduledTimers.length;
+    },
+    clearTimeout: noop,
+  };
+}
+
+void describe("CanvasSyncTransport close code handling", () => {
+  void it("stops reconnecting and fires onBoardDeleted on WS close 4004", () => {
+    const timers: number[] = [];
+    installGlobals(timers);
+    let deletedCount = 0;
+    let authErrors = 0;
+    const transport = new CanvasSyncTransport(makeFakeBridge(), "brd_1", {
+      onStatusChange: noop,
+      onRemoteUpdate: noop,
+      onAuthError: () => {
+        authErrors += 1;
+      },
+      onBoardDeleted: () => {
+        deletedCount += 1;
+      },
+    });
+    transport.start();
+    const ws = FakeWebSocket.instances[0];
+    assert.ok(ws);
+    ws.emitClose(4004);
+
+    assert.equal(deletedCount, 1);
+    assert.equal(authErrors, 0);
+    assert.equal(timers.length, 0);
+
+    transport.start();
+    assert.equal(FakeWebSocket.instances.length, 1);
+  });
+
+  void it("preserves 4001/4003 auth errors and reconnects on normal 1006 owner close", () => {
+    const timers: number[] = [];
+    installGlobals(timers);
+    const authReasons: string[] = [];
+    const t1 = new CanvasSyncTransport(makeFakeBridge(), "brd_1", {
+      onStatusChange: noop,
+      onRemoteUpdate: noop,
+      onAuthError: (reason) => authReasons.push(reason),
+    });
+    t1.start();
+    FakeWebSocket.instances[0]?.emitClose(4001);
+    assert.deepEqual(authReasons, ["expired"]);
+    assert.equal(timers.length, 0);
+
+    const t2 = new CanvasSyncTransport(makeFakeBridge(), "brd_2", {
+      onStatusChange: noop,
+      onRemoteUpdate: noop,
+      onAuthError: (reason) => authReasons.push(reason),
+    });
+    t2.start();
+    FakeWebSocket.instances[1]?.emitClose(4003);
+    assert.deepEqual(authReasons, ["expired", "revoked"]);
+    assert.equal(timers.length, 0);
+
+    const t3 = new CanvasSyncTransport(makeFakeBridge(), "brd_3", {
+      onStatusChange: noop,
+      onRemoteUpdate: noop,
+    });
+    t3.start();
+    FakeWebSocket.instances[2]?.emitClose(1006);
+    assert.equal(timers.length, 1);
+    t3.dispose();
+  });
+});

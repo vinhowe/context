@@ -7,6 +7,7 @@ export interface SyncTransportCallbacks {
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onRemoteUpdate: () => void;
   onAuthError?: (reason: GuestAuthError) => void;
+  onBoardDeleted?: () => void;
 }
 
 export interface SyncTransportOptions {
@@ -20,6 +21,7 @@ const INITIAL_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 8_000;
 const CLOSE_CODE_EXPIRED = 4001;
 const CLOSE_CODE_REVOKED = 4003;
+const CLOSE_CODE_BOARD_DELETED = 4004;
 
 function createSessionClientId(): string {
   try {
@@ -155,6 +157,11 @@ export class CanvasSyncTransport {
   }
 
   private handleCloseCode(code: number): void {
+    if (code === CLOSE_CODE_BOARD_DELETED) {
+      this.disposed = true;
+      this.callbacks.onBoardDeleted?.();
+      return;
+    }
     if (code === CLOSE_CODE_EXPIRED || code === CLOSE_CODE_REVOKED) {
       this.disposed = true;
       this.callbacks.onAuthError?.(code === CLOSE_CODE_EXPIRED ? "expired" : "revoked");

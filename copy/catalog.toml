@@ -2535,3 +2535,157 @@ template = "page"
 [entries."agents.mru.cancel"]
 status = "draft"
 template = "cancel"
+
+# === Track 2: Multi-Board ===
+
+[entries."boards.switcher_button"]
+status = "draft"
+template = "Boards"
+
+[entries."boards.switcher_title"]
+status = "draft"
+template = "Boards"
+
+[entries."boards.switcher_subtitle"]
+status = "draft"
+template = "Switch boards, organize folders, and manage tags"
+
+[entries."boards.new_board"]
+status = "draft"
+template = "New board"
+
+[entries."boards.create_placeholder"]
+status = "draft"
+template = "Board title"
+
+[entries."boards.create_submit"]
+status = "draft"
+template = "Create"
+
+[entries."boards.rename_placeholder"]
+status = "draft"
+template = "Rename board"
+
+[entries."boards.tags_placeholder"]
+status = "draft"
+template = "Tags (comma separated)"
+
+[entries."boards.move_to_folder"]
+status = "draft"
+template = "Move to folder"
+
+[entries."boards.root_folder"]
+status = "draft"
+template = "Root (Unfiled)"
+
+[entries."boards.unfiled_section"]
+status = "draft"
+template = "Unfiled"
+
+[entries."boards.show_archived"]
+status = "draft"
+template = "Show archived"
+
+[entries."boards.archive"]
+status = "draft"
+template = "Archive"
+
+[entries."boards.unarchive"]
+status = "draft"
+template = "Unarchive"
+
+[entries."boards.archived_badge"]
+status = "draft"
+template = "Archived"
+
+[entries."boards.delete"]
+status = "draft"
+template = "Delete"
+
+[entries."boards.delete_confirm"]
+status = "draft"
+template = "Delete board “{title}”?"
+
+[entries."boards.delete_confirm_action"]
+status = "draft"
+template = "Confirm delete"
+
+[entries."boards.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."boards.save"]
+status = "draft"
+template = "Save"
+
+[entries."boards.empty"]
+status = "draft"
+template = "No boards match"
+
+[entries."boards.filter_placeholder"]
+status = "draft"
+template = "Filter boards or tags..."
+
+[entries."boards.deleted_notice"]
+status = "draft"
+template = "Active board was deleted. Switched to {title}."
+
+[entries."boards.current_badge"]
+status = "draft"
+template = "Current"
+
+[entries."boards.all_view"]
+status = "draft"
+template = "All"
+
+[entries."folders.new_folder"]
+status = "draft"
+template = "New folder"
+
+[entries."folders.create_placeholder"]
+status = "draft"
+template = "Folder name"
+
+[entries."folders.rename_placeholder"]
+status = "draft"
+template = "Rename folder"
+
+[entries."folders.delete_confirm"]
+status = "draft"
+template = "Delete folder “{name}”?"
+
+[entries."folders.empty"]
+status = "draft"
+template = "No folders yet"
+
+[entries."search.section_actions"]
+status = "draft"
+template = "Actions"
+
+[entries."search.section_boards"]
+status = "draft"
+template = "Boards"
+
+[entries."search.section_content"]
+status = "draft"
+template = "Board content"
+
+[entries."search.placeholder"]
+status = "draft"
+template = "Search actions, boards, and content..."
+
+[entries."search.empty"]
+status = "draft"
+template = "No matching actions, boards, or content."
+
+[entries."search.searching"]
+status = "draft"
+template = "Searching boards..."
+
+[entries."search.board_badge"]
+status = "draft"
+template = "Board"
+
+[entries."search.hit_badge"]
+status = "draft"
+template = "Content"

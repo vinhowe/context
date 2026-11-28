@@ -35,8 +35,24 @@ const WS_ALLOWED_HEADERS = [
   "sec-websocket-extensions",
 ] as const;
 
-const BLOCKED_EXACT = new Set(["/mcp", "/health", "/api/boards", "/api/prefs", "/api/share"]);
-const BLOCKED_PREFIXES = ["/mcp/", "/health/", "/api/boards/", "/api/prefs/", "/api/share/"];
+const BLOCKED_EXACT = new Set([
+  "/mcp",
+  "/health",
+  "/api/boards",
+  "/api/folders",
+  "/api/search",
+  "/api/prefs",
+  "/api/share",
+]);
+const BLOCKED_PREFIXES = [
+  "/mcp/",
+  "/health/",
+  "/api/boards/",
+  "/api/folders/",
+  "/api/search/",
+  "/api/prefs/",
+  "/api/share/",
+];
 
 function isBlockedRoute(path: string): boolean {
   return BLOCKED_EXACT.has(path) || BLOCKED_PREFIXES.some((prefix) => path.startsWith(prefix));

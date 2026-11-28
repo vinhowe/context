@@ -1,63 +1,124 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Search } from "@lucide/svelte";
+  import { FileSearch, Layers, Search } from "@lucide/svelte";
   import { tick } from "svelte";
+  import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
   import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
   import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
+  import { buildPaletteItems, type PaletteItem, resolvePaletteKeyAction, stepPaletteIndex } from "#lib/palette-model";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
 
   interface Props {
     open: boolean;
+    isGuest: boolean;
+    boards: BoardSummary[];
+    activeBoardId: string;
     search: (query: string) => ActionDescriptor[];
     onRun: (actionId: string) => void;
+    onSelectBoard: (boardId: string) => void;
     onClose: () => void;
   }
 
-  const { open, search, onRun, onClose }: Props = $props();
+  const { open, isGuest, boards, activeBoardId, search, onRun, onSelectBoard, onClose }: Props = $props();
 
   const copyStore = getCopyStore();
-  const placeholderCopy = $derived(copyText(copyStore, "palette.placeholder"));
+  const placeholderCopy = $derived(copyText(copyStore, isGuest ? "palette.placeholder" : "search.placeholder"));
 
   let query = $state("");
   let selectedIndex = $state(0);
+  let searchHits = $state<BoardSearchHit[]>([]);
+  let searching = $state(false);
   let inputEl: HTMLInputElement | undefined = $state();
+  let searchSeq = 0;
+  let lastQuery = "";
 
-  const results = $derived(open ? search(query) : []);
+  const actions = $derived(open ? search(query) : []);
+  const items = $derived(open ? buildPaletteItems({ actions, boards, searchHits, query, isGuest }) : []);
 
   $effect(() => {
-    if (!open) return;
+    if (!open) {
+      lastQuery = "";
+      return;
+    }
     query = "";
+    lastQuery = "";
+    searchHits = [];
+    searching = false;
     selectedIndex = 0;
     void tick().then(() => inputEl?.focus());
   });
 
   $effect(() => {
-    if (selectedIndex >= results.length) {
-      selectedIndex = Math.max(0, results.length - 1);
+    if (!open) return;
+    if (query !== lastQuery) {
+      lastQuery = query;
+      selectedIndex = 0;
     }
   });
 
-  function execute(item: ActionDescriptor | undefined): void {
-    if (!item?.enabled) return;
-    onRun(item.id);
+  $effect(() => {
+    if (selectedIndex >= items.length) {
+      selectedIndex = Math.max(0, items.length - 1);
+    }
+  });
+
+  $effect(() => {
+    const trimmed = query.trim();
+    if (!open || isGuest || !trimmed) {
+      searchSeq += 1;
+      searchHits = [];
+      searching = false;
+      return;
+    }
+    const seq = ++searchSeq;
+    const ac = new AbortController();
+    searching = true;
+    const timer = window.setTimeout(() => {
+      void searchWorkspace(trimmed, { includeArchived: false }, ac.signal)
+        .then((res) => {
+          if (seq === searchSeq && !ac.signal.aborted) searchHits = res.results;
+        })
+        .catch(() => {
+          if (seq === searchSeq && !ac.signal.aborted) searchHits = [];
+        })
+        .finally(() => {
+          if (seq === searchSeq) searching = false;
+        });
+    }, 150);
+    return () => {
+      window.clearTimeout(timer);
+      ac.abort();
+    };
+  });
+
+  function executeItem(item: PaletteItem | undefined): void {
+    if (!item) return;
+    if (item.kind === "action") {
+      if (!item.action.enabled) return;
+      onRun(item.action.id);
+      onClose();
+      return;
+    }
+    const boardId = item.kind === "board" ? item.board.id : item.hit.board_id;
+    onSelectBoard(boardId);
     onClose();
   }
 
   function handleKeyDown(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
+    e.stopPropagation();
+    const action = resolvePaletteKeyAction(e, document.activeElement === inputEl);
+    if (action === "close") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "ArrowDown") {
+    } else if (action === "next") {
       e.preventDefault();
-      if (results.length > 0) selectedIndex = (selectedIndex + 1) % results.length;
-    } else if (e.key === "ArrowUp") {
+      selectedIndex = stepPaletteIndex(selectedIndex, 1, items.length);
+    } else if (action === "prev") {
       e.preventDefault();
-      if (results.length > 0) {
-        selectedIndex = (selectedIndex - 1 + results.length) % results.length;
-      }
-    } else if (e.key === "Enter") {
+      selectedIndex = stepPaletteIndex(selectedIndex, -1, items.length);
+    } else if (action === "execute") {
       e.preventDefault();
-      execute(results[selectedIndex]);
+      executeItem(items[selectedIndex]);
     }
   }
 </script>
@@ -90,45 +151,66 @@
       </div>
 
       <div class="max-h-72 overflow-y-auto pt-1" role="listbox">
-        {#if results.length === 0}
+        {#if items.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
-            <Copy id="palette.empty" />
+            <Copy id={searching ? "search.searching" : isGuest ? "palette.empty" : "search.empty"} />
           </div>
         {:else}
-          {#each results as item, idx (item.id)}
+          {#each items as item, idx (item.key)}
             {@const highlighted = idx === selectedIndex}
+            {@const disabled = item.kind === "action" && !item.action.enabled}
             <button
               type="button"
               role="option"
               aria-selected={highlighted}
-              aria-disabled={!item.enabled}
-              class="flex h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs transition-colors {highlighted
+              aria-disabled={disabled}
+              class="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-left text-xs transition-colors {highlighted
                 ? 'bg-muted text-foreground'
-                : 'text-foreground/90 hover:bg-muted/60'} {!item.enabled
+                : 'text-foreground/90 hover:bg-muted/60'} {disabled
                 ? 'cursor-not-allowed opacity-45'
                 : 'cursor-pointer'}"
-              onmouseenter={() => {
-                selectedIndex = idx;
-              }}
-              onclick={() => execute(item)}
+              onmouseenter={() => (selectedIndex = idx)}
+              onfocus={() => (selectedIndex = idx)}
+              onclick={() => executeItem(item)}
             >
-              <span class="flex min-w-0 items-center gap-2 truncate">
-                <span class="truncate font-medium">
-                  <Copy id={item.copy_id} />
+              {#if item.kind === "action"}
+                <span class="flex min-w-0 items-center gap-2 truncate">
+                  <span class="truncate font-medium"><Copy id={item.action.copy_id} /></span>
+                  {#if !item.action.enabled && item.action.disabled_reason_copy_id}
+                    <span class="truncate text-[11px] text-muted-foreground">
+                      <Copy id={item.action.disabled_reason_copy_id} />
+                    </span>
+                  {/if}
                 </span>
-                {#if !item.enabled && item.disabled_reason_copy_id}
-                  <span class="truncate text-[11px] text-muted-foreground">
-                    <Copy id={item.disabled_reason_copy_id} />
+                <span class="flex shrink-0 items-center gap-2">
+                  <span class="text-[11px] text-muted-foreground">{item.action.category}</span>
+                  {#if item.action.shortcut}
+                    <ShortcutHint shortcut={item.action.shortcut} />
+                  {/if}
+                </span>
+              {:else if item.kind === "board"}
+                <span class="flex min-w-0 items-center gap-2 truncate">
+                  <Layers class="size-3.5 shrink-0 text-muted-foreground" />
+                  <span class="truncate font-medium">{item.board.title}</span>
+                  {#if item.board.id === activeBoardId}
+                    <span class="rounded-sm border border-border bg-surface px-1 py-0.5 text-[10px]">
+                      <Copy id="boards.current_badge" />
+                    </span>
+                  {/if}
+                </span>
+                <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.board_badge" /></span>
+              {:else}
+                <span class="flex min-w-0 flex-1 flex-col truncate">
+                  <span class="flex items-center gap-1.5 truncate font-medium">
+                    <FileSearch class="size-3.5 shrink-0 text-muted-foreground" />
+                    <span class="truncate">{item.hit.board_title}</span>
                   </span>
-                {/if}
-              </span>
-
-              <span class="flex shrink-0 items-center gap-2">
-                <span class="text-[11px] text-muted-foreground">{item.category}</span>
-                {#if item.shortcut}
-                  <ShortcutHint shortcut={item.shortcut} />
-                {/if}
-              </span>
+                  {#if item.hit.snippet}
+                    <span class="truncate pl-5 text-[11px] text-muted-foreground">{item.hit.snippet}</span>
+                  {/if}
+                </span>
+                <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.hit_badge" /></span>
+              {/if}
             </button>
           {/each}
         {/if}

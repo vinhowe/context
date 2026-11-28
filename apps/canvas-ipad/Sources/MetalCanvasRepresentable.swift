@@ -125,7 +125,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window != nil && !bridge.isPaletteOpen {
+    let hasModal = window?.rootViewController?.presentedViewController != nil
+    if window != nil && !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil {
       becomeFirstResponder()
     }
   }
@@ -336,7 +337,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         bridge.setToolMode(.select)
       }
     }
-    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && window != nil {
+    let hasModal = window?.rootViewController?.presentedViewController != nil
+    if !isFirstResponder && !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil
+      && window != nil
+    {
       becomeFirstResponder()
     }
 
@@ -551,5 +555,12 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
     if !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
       uiView.becomeFirstResponder()
     }
+  }
+
+  static func dismantleUIView(_ uiView: CanvasMTKView, coordinator: ()) {
+    uiView.isPaused = true
+    uiView.delegate = nil
+    uiView.renderer = nil
+    uiView.resignFirstResponder()
   }
 }

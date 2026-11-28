@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Download, Eye, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
+  import { Download, Eye, Layers, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
@@ -19,6 +19,8 @@
     syncPending: number;
     isGuest: boolean;
     readOnly: boolean;
+    currentBoardTitle: string;
+    onOpenBoardSwitcher: () => void;
     onOpenPalette: () => void;
     onOpenShare: () => void;
     onRunAction: (actionId: string) => void;
@@ -34,6 +36,8 @@
     syncPending,
     isGuest,
     readOnly,
+    currentBoardTitle,
+    onOpenBoardSwitcher,
     onOpenPalette,
     onOpenShare,
     onRunAction,
@@ -65,6 +69,20 @@
         class="size-2 shrink-0 rounded-full {syncDotClass}"
       ></span>
     </span>
+    {#if !isGuest}
+      <Separator />
+      <Button
+        data-board-switcher-trigger
+        title={currentBoardTitle}
+        aria-label="Switch board"
+        class="size-8 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
+        onclick={onOpenBoardSwitcher}
+      >
+        <Layers class="size-4 shrink-0 md:size-3.5" />
+        <span class="sr-only"><Copy id="boards.switcher_button" /></span>
+        <span class="hidden max-w-36 truncate md:inline">{currentBoardTitle}</span>
+      </Button>
+    {/if}
     <Separator />
     <Button
       title="Command Palette ({isApple ? '⌘K' : 'Ctrl+K'})"
