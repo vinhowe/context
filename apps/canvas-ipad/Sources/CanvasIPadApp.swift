@@ -86,7 +86,7 @@ struct CanvasIPadApp: App {
 
           if let session = bridge.editSession {
             let isLoose = session.style.chrome == "loose"
-            let z = max(session.zoom, 0.2)
+            let z = max(session.zoom, 0.01)
             let extraW = session.style.sizing == "auto_width" ? 28.0 * z : 0.0
             let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
             let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
