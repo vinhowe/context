@@ -23,6 +23,7 @@ interface FeedbackConfig {
   endpoint: string;
   feedbackLabel?: string | undefined;
   app?: string | undefined;
+  commit?: string | undefined;
   transport?: ReviewTransport | undefined;
   onCopyOverrides?: ((overrides: Record<string, CopyEntry>) => void) | undefined;
 }
@@ -45,6 +46,7 @@ class DevFeedbackStore {
   private transport: ReviewTransport = createHttpReviewTransport();
   private app: string | undefined = undefined;
   private branch: string | undefined = undefined;
+  private commit: string | undefined = undefined;
   private onCopyOverrides: ((overrides: Record<string, CopyEntry>) => void) | undefined = undefined;
 
   get openPins(): FeedbackPin[] {
@@ -98,6 +100,7 @@ class DevFeedbackStore {
     this.transport = config.transport ?? createHttpReviewTransport(config.endpoint);
     if (config.feedbackLabel) this.feedbackLabel = config.feedbackLabel;
     this.app = config.app;
+    this.commit = config.commit;
     this.onCopyOverrides = config.onCopyOverrides;
   }
 
@@ -125,6 +128,7 @@ class DevFeedbackStore {
       const snap = await this.transport.load();
       this.pins = snap.pins;
       if (snap.branch) this.branch = snap.branch;
+      if (!this.commit && snap.commit) this.commit = snap.commit;
       if (snap.label) this.feedbackLabel = snap.label;
       if (snap.copy && Object.keys(snap.copy).length > 0) this.onCopyOverrides?.(snap.copy);
     } catch (err: unknown) {
@@ -137,6 +141,7 @@ class DevFeedbackStore {
     const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
       ...(this.branch ? { branch: this.branch } : {}),
+      ...(this.commit ? { commit: this.commit } : {}),
       intent,
       note: cleanNote,
       status: opts.later ? "later" : "open",
@@ -155,6 +160,7 @@ class DevFeedbackStore {
     const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
       ...(this.branch ? { branch: this.branch } : {}),
+      ...(this.commit ? { commit: this.commit } : {}),
       intent: "note",
       note: clean,
       status: opts.later ? "later" : "open",

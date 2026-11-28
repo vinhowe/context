@@ -28,6 +28,7 @@ function pinContextFields(ctx: IssueContext | undefined) {
   const c = ctx ?? {};
   return {
     ...(c.branch ? { branch: c.branch } : {}),
+    ...(c.commit ? { commit: c.commit } : {}),
     copyId: c.copyId ?? null,
     svelteLoc: c.svelteLoc ?? null,
     selector: c.selector ?? "",
@@ -65,6 +66,7 @@ export function copyDecisionsToCatalog(decisions: ReadonlyMap<string, CopyDecisi
 export interface CreatePinBody {
   app?: string;
   branch?: string;
+  commit?: string;
   intent?: FeedbackIntent;
   note?: string;
   status?: "open" | "later";
@@ -73,6 +75,11 @@ export interface CreatePinBody {
   selector?: string;
   text?: string;
   image?: { base64?: string; ext?: string; caption?: string };
+}
+
+export interface PinFallbackMeta {
+  branch?: string | undefined;
+  commit?: string | undefined;
 }
 
 function storeBase64Image(store: IssueStore, img: CreatePinBody["image"]): IssueAttachment | null {
@@ -85,14 +92,21 @@ function storeBase64Image(store: IssueStore, img: CreatePinBody["image"]): Issue
   return img.caption ? { sha, ext, caption: img.caption } : { sha, ext };
 }
 
-function buildPinContext(body: CreatePinBody, fallbackBranch?: string): IssueContext | undefined {
+type ContextTextKey = "branch" | "commit" | "svelteLoc" | "selector" | "copyId" | "text";
+
+function buildPinContext(body: CreatePinBody, fallback?: PinFallbackMeta): IssueContext | undefined {
+  const fields: readonly (readonly [ContextTextKey, string | null | undefined])[] = [
+    ["branch", body.branch ?? fallback?.branch],
+    ["commit", body.commit ?? fallback?.commit],
+    ["svelteLoc", body.svelteLoc],
+    ["selector", body.selector],
+    ["copyId", body.copyId],
+    ["text", body.text],
+  ];
   const ctx: IssueContext = {};
-  const branch = body.branch ?? fallbackBranch;
-  if (branch) ctx.branch = branch;
-  if (body.svelteLoc) ctx.svelteLoc = body.svelteLoc;
-  if (body.selector) ctx.selector = body.selector;
-  if (body.copyId) ctx.copyId = body.copyId;
-  if (body.text) ctx.text = body.text;
+  for (const [k, v] of fields) {
+    if (v) ctx[k] = v;
+  }
   return Object.keys(ctx).length ? ctx : undefined;
 }
 
@@ -122,9 +136,9 @@ function buildCreatePinOp(
 }
 
 /** Append a new UI pin / quick issue op to `store` and return its FeedbackPin projection. */
-export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallbackBranch?: string): FeedbackPin {
+export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallback?: PinFallbackMeta): FeedbackPin {
   const id = newIssueId();
-  const op = buildCreatePinOp(id, body, storeBase64Image(store, body.image), buildPinContext(body, fallbackBranch));
+  const op = buildCreatePinOp(id, body, storeBase64Image(store, body.image), buildPinContext(body, fallback));
   store.append([op]);
   const created = store.project().get(id);
   if (created) return issueToPin(created);

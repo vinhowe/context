@@ -1,18 +1,22 @@
 <script lang="ts">
   import { DevOverlay, setCopyStore } from "@context/dev-review";
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { copyStore } from "#lib/copy/store.svelte";
-  import { createCanvasReviewTransport } from "#lib/review-capture";
+  import { canvasBuildCommit, createCanvasReviewTransport, reportCanvasDeployment } from "#lib/review-capture";
   import "../app.css";
 
   const { children }: { children: Snippet } = $props();
   const reviewTransport = createCanvasReviewTransport();
+  const buildCommit = canvasBuildCommit();
 
   setCopyStore(copyStore);
+  onMount(() => {
+    if (buildCommit) reportCanvasDeployment(buildCommit);
+  });
 </script>
 
 {@render children()}
 
 {#if import.meta.env.DEV}
-  <DevOverlay app="canvas" transport={reviewTransport} />
+  <DevOverlay app="canvas" commit={buildCommit} transport={reviewTransport} />
 {/if}

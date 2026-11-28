@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { currentGitBranch, IssueStore, resolveIssuesDir } from "@context/issues";
+import { currentGitBranch, currentGitCommit, IssueStore, resolveIssuesDir } from "@context/issues";
 import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
 import {
   appendCopyToStore,
@@ -84,7 +84,7 @@ async function handleReviewRequest(
 }
 
 async function handleFeedbackRequest(
-  meta: { store: IssueStore; branch?: string | undefined },
+  meta: { store: IssueStore; branch?: string | undefined; commit?: string | undefined },
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
@@ -92,12 +92,22 @@ async function handleFeedbackRequest(
     if (req.method === "GET") {
       const pins = [...meta.store.project().values()].map(issueToPin);
       const copy = copyDecisionsToCatalog(meta.store.projectCopy());
-      sendJson(res, 200, { ok: true, pins, copy, feedbackPath: meta.store.opsPath, branch: meta.branch });
+      sendJson(res, 200, {
+        ok: true,
+        pins,
+        copy,
+        feedbackPath: meta.store.opsPath,
+        branch: meta.branch,
+        commit: meta.commit,
+      });
       return;
     }
     if (req.method === "POST") {
       const body = JSON.parse(await readBody(req)) as CreatePinBody;
-      sendJson(res, 200, { ok: true, pin: appendPinToStore(meta.store, body, meta.branch) });
+      sendJson(res, 200, {
+        ok: true,
+        pin: appendPinToStore(meta.store, body, { branch: meta.branch, commit: meta.commit }),
+      });
       return;
     }
     if (req.method === "DELETE") {
@@ -121,6 +131,7 @@ export function devReviewPlugin(options: DevReviewPluginOptions = {}): DevReview
   const storeDir = options.issuesDir ? resolve(options.issuesDir) : resolveIssuesDir();
   const store = new IssueStore(storeDir);
   const branch = currentGitBranch();
+  const commit = currentGitCommit();
   const catalogPath = options.catalogPath ? resolve(options.catalogPath) : null;
   const virtualId = options.virtualCatalogId ?? "virtual:copy-catalog";
   const resolvedVirtualId = `\0${virtualId}`;
@@ -137,7 +148,7 @@ export function devReviewPlugin(options: DevReviewPluginOptions = {}): DevReview
       return `export const initialCatalog = ${JSON.stringify(catalog)};`;
     },
     configureServer(server) {
-      const meta = { store, branch };
+      const meta = { store, branch, commit };
       server.middlewares.use("/__dev/feedback", (req, res) => {
         void handleFeedbackRequest(meta, req, res);
       });

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import * as NodeURL from "node:url";
 
 import { devReviewPlugin } from "@context/dev-review/vite";
@@ -16,8 +17,20 @@ const issuesHub = process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
 const publicUrl = process.env.AGENTS_PUBLIC_URL ? new URL(process.env.AGENTS_PUBLIC_URL) : null;
 
 const repoRoot = NodeURL.fileURLToPath(new URL("../..", import.meta.url));
+const buildCommit = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+})();
 
 export default defineConfig({
+  define: { __BUILD_COMMIT__: JSON.stringify(buildCommit) },
   plugins: [
     tailwindcss(),
     // The repo's copy catalog (virtual:copy-catalog) and, in dev, the inspector's feedback pins.

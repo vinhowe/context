@@ -23,7 +23,7 @@ const HELP = `Usage: pnpm issue <command> [args]
   vq | verify-queue [--app X] [--json]                   Topologically ordered verify queue
   show <id> [--json]                                     Full issue detail & image paths
   add "<title>" [--body ...] [--app X] [--tag T]...      Create an issue (--later parks ideas)
-                [--later] [--blocked-by ID]... [--parent ID] [--from ID] [--attach FILE]...
+                [--later] [--blocked-by ID]... [--parent ID] [--from ID] [--commit SHA] [--attach FILE]...
   claim <id> [--branch B] [--note "..."]                 Mark in_progress for this worktree
   verify | done <id> [--note "..."] [--commit SHA] [--attach FILE]... [--caption "..."]
                                                          Agent default: mark ready to verify with proof

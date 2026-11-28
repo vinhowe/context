@@ -38,6 +38,7 @@ function pinContextFields(ctx: IssueContext | undefined) {
   const c = ctx ?? {};
   return {
     ...(c.branch ? { branch: c.branch } : {}),
+    ...(c.commit ? { commit: c.commit } : {}),
     copyId: c.copyId ?? null,
     svelteLoc: c.svelteLoc ?? null,
     selector: c.selector ?? "",
@@ -78,9 +79,11 @@ function readJson<T>(path: string, fallback: T): T {
   }
 }
 
-function buildContext(input: ReviewPinCreate): IssueContext | undefined {
+function buildContext(input: ReviewPinCreate, fallbackCommit: string | null): IssueContext | undefined {
   const ctx: IssueContext = {};
   if (input.branch) ctx.branch = input.branch;
+  const commit = input.commit ?? fallbackCommit ?? undefined;
+  if (commit) ctx.commit = commit;
   if (input.svelteLoc) ctx.svelteLoc = input.svelteLoc;
   if (input.selector) ctx.selector = input.selector;
   if (input.copyId) ctx.copyId = input.copyId;
@@ -100,6 +103,7 @@ export class ReviewSync {
     dir: string,
     private readonly hub: string | null,
     private readonly device: string,
+    private readonly buildCommit: string | null = null,
   ) {
     this.store = new IssueStore(dir);
     this.unsentFile = join(dir, "unsent-assets.json");
@@ -117,6 +121,7 @@ export class ReviewSync {
     return {
       pins: [...this.store.project().values()].map(toPin),
       copy: toCopyMap(this.store.projectCopy()),
+      ...(this.buildCommit ? { commit: this.buildCommit } : {}),
       label: this.hub ? `${this.hub}/issues` : this.store.opsPath,
     };
   }
@@ -140,7 +145,7 @@ export class ReviewSync {
     const intent = INTENTS.has(input.intent) ? input.intent : "note";
     const title = input.note.trim() || `${intent} this control`;
     const attachment = this.storeImage(input.image);
-    const context = buildContext(input);
+    const context = buildContext(input, this.buildCommit);
     const op: CreateIssueOp = {
       opId: newOpId(),
       at: new Date().toISOString(),

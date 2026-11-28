@@ -16,7 +16,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     dirs.push(dir);
     const bytes = new Uint8Array(Buffer.from("fake-screenshot"));
 
-    const first = new ReviewSync(dir, null, "photon");
+    const first = new ReviewSync(dir, null, "photon", "abc1234deadbeef");
     const created = first.createPin({
       app: "sidebar",
       intent: "style",
@@ -27,6 +27,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     });
     expect(created).not.toBeNull();
     expect(created?.attachmentCount).toBe(1);
+    expect(created?.commit).toBe("abc1234deadbeef");
 
     const savedCopy = first.saveCopy({
       id: "sidebar.mode.normal",

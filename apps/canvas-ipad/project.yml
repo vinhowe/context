@@ -23,8 +23,13 @@ targets:
         buildPhase: resources
       - path: ../../copy/catalog.toml
         buildPhase: resources
+    info:
+      path: Build/Info.plist
+      properties:
+        BuildCommit: "$(BUILD_COMMIT)"
     settings:
       base:
+        BUILD_COMMIT: ""
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"
         DEVELOPMENT_TEAM: YOUR_TEAM_ID

@@ -59,6 +59,16 @@ export interface IssueNote {
   transcript?: string;
 }
 
+/** A single transition into `verify`, preserving commit provenance across reopen bounces. */
+export interface IssueVerification {
+  at: string;
+  actor: string;
+  commit?: string;
+  note?: string;
+  session?: string;
+  transcript?: string;
+}
+
 /** Loose link to an agent thread in `@context/agents` (T3 environmentId + threadId). */
 export interface IssueThreadRef {
   environmentId: string;
@@ -178,6 +188,8 @@ export interface Issue {
   claimedBy?: IssueClaim;
   threads?: IssueThreadRef[];
   verifiedAt?: string;
+  verifiedCommit?: string;
+  verifications?: IssueVerification[];
   reopenedAt?: string;
   reopenNote?: string;
   closedAt?: string;

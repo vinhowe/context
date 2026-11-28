@@ -59,6 +59,11 @@ final class ReviewStore {
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
+  let buildCommit: String? = {
+    guard let raw = Bundle.main.object(forInfoDictionaryKey: "BuildCommit") as? String else { return nil }
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty || trimmed.hasPrefix("$(") ? nil : trimmed
+  }()
 
   init() {
     let savedHub = UserDefaults.standard.string(forKey: Self.hubDefaultsKey)
@@ -126,6 +131,7 @@ final class ReviewStore {
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
     let ctx = IssueContext(
       device: deviceName,
+      commit: buildCommit,
       copyId: copyId,
       viewport: vp
     )
@@ -211,6 +217,7 @@ final class ReviewStore {
     defer { syncing = false }
 
     do {
+      await reportDeployment(baseURL: trimmedBase)
       try await flushUnsentAssets(baseURL: trimmedBase)
       if !ops.isEmpty {
         try await pushOps(baseURL: trimmedBase, batch: ops)
@@ -273,6 +280,26 @@ final class ReviewStore {
     }
     unsentAssets = remaining
     Self.writeJSON(unsentAssets, to: unsentAssetsURL)
+  }
+
+  private struct DeploymentBody: Encodable {
+    let app: String
+    let device: String
+    let runningSha: String
+  }
+
+  private func reportDeployment(baseURL: String) async {
+    guard let sha = buildCommit, !sha.isEmpty,
+      let url = URL(string: "\(baseURL)/issues/deployments")
+    else { return }
+    var req = URLRequest(url: url)
+    req.httpMethod = "POST"
+    req.setValue("application/json", forHTTPHeaderField: "content-type")
+    req.timeoutInterval = 5
+    guard let body = try? JSONEncoder().encode(DeploymentBody(app: "canvas-ipad", device: deviceName, runningSha: sha))
+    else { return }
+    req.httpBody = body
+    _ = try? await URLSession.shared.data(for: req)
   }
 
   private struct PushBody: Encodable {

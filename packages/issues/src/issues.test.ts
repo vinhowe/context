@@ -334,4 +334,58 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     expect(detail).toContain("session: 90b98570-c440");
     expect(detail).toContain("transcript: /tmp/transcript.jsonl");
   });
+
+  it("tracks per-verification commit SHAs across reopen bounces even without a note and resolves HEAD", () => {
+    const repo = makeTemp("issues-verify-commit-");
+    const gitIn = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "Test",
+          GIT_AUTHOR_EMAIL: "test@example.com",
+          GIT_COMMITTER_NAME: "Test",
+          GIT_COMMITTER_EMAIL: "test@example.com",
+        },
+      }).trim();
+    gitIn("init", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "v1\n");
+    gitIn("add", "a.txt");
+    gitIn("commit", "-m", "v1");
+    const sha1 = gitIn("rev-parse", "HEAD");
+
+    const dir = makeTemp("issues-verify-store-");
+    const outputs: string[] = [];
+    const run = (...argv: string[]) =>
+      runCli(argv, { cwd: repo, dir, out: (s) => outputs.push(s), err: () => undefined });
+
+    expect(run("add", "Bounce test", "--actor", "vin")).toBe(0);
+    const id = outputs.at(-1)!.split(/\s+/)[0]!;
+    const store = new IssueStore(dir);
+    expect(store.project().get(id)?.context?.commit).toBe(sha1);
+
+    // First verify with --commit HEAD and no --note.
+    expect(run("verify", id, "--commit", "HEAD", "--actor", "agent:1")).toBe(0);
+    let projected = store.project().get(id)!;
+    expect(projected.verifiedCommit).toBe(sha1);
+    expect(projected.verifications).toHaveLength(1);
+    expect(projected.verifications?.[0]?.commit).toBe(sha1);
+
+    // Reject, make a second commit, and re-verify with a note.
+    expect(run("reject", id, "--note", "Still flaky", "--actor", "vin")).toBe(0);
+    writeFileSync(join(repo, "a.txt"), "v2\n");
+    gitIn("add", "a.txt");
+    gitIn("commit", "-m", "v2");
+    const sha2 = gitIn("rev-parse", "HEAD");
+
+    expect(run("verify", id, "--commit", sha2, "--note", "Fixed race", "--actor", "agent:2")).toBe(0);
+    projected = store.project().get(id)!;
+    expect(projected.verifiedCommit).toBe(sha2);
+    expect(projected.verifications).toHaveLength(2);
+    expect(projected.verifications?.map((v) => v.commit)).toEqual([sha1, sha2]);
+
+    expect(run("show", id)).toBe(0);
+    expect(outputs.at(-1)).toContain(`verified: ${projected.verifiedAt} (${sha2}) [round 2]`);
+  });
 });

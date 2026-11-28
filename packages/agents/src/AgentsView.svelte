@@ -17,7 +17,7 @@
   import { nav } from "./keys/nav.svelte";
   import { copy, useCopyStore, type CopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
-  import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
+  import { formatIssueDraft, issuesStore, type BuildInfo, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
   import { route, setHashRouting } from "./lib/route.svelte";
@@ -40,22 +40,28 @@
     copyStore: externalCopyStore,
     defaultSshPeers = [],
     issuesUrl = "",
+    buildCommit,
+    buildInfo = null,
     initialThread = null,
     initialDraft = null,
     initialIssues = null,
     onCaptureScreenshot,
     onThreadCreated,
+    onRestartToUpdate,
     onExit,
   }: {
     embedded?: boolean | undefined;
     copyStore?: CopyStore | undefined;
     defaultSshPeers?: readonly string[] | undefined;
     issuesUrl?: string | undefined;
+    buildCommit?: string | undefined;
+    buildInfo?: BuildInfo | null | undefined;
     initialThread?: AgentThreadRef | null | undefined;
     initialDraft?: AgentDraftSeed | null | undefined;
     initialIssues?: AgentIssuesTarget | null | undefined;
     onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
     onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
+    onRestartToUpdate?: (() => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -100,6 +106,11 @@
   $effect(() => {
     setHashRouting(!embedded);
     return () => setHashRouting(true);
+  });
+
+  $effect(() => {
+    if (buildInfo) issuesStore.setBuildInfo(buildInfo);
+    else if (buildCommit) issuesStore.setBuildInfo({ runningSha: buildCommit, stagedSha: null });
   });
 
   $effect(() => {
@@ -231,6 +242,7 @@
         onSpawn={handleSpawnIssue}
         onOpenThread={handleOpenIssueThread}
         onCapture={onCaptureScreenshot}
+        {onRestartToUpdate}
       />
     {:else if id === null}
       <p class="grid flex-1 place-items-center text-muted-foreground">

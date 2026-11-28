@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devReviewPlugin } from "@context/dev-review/vite";
@@ -10,8 +11,23 @@ import { defineConfig } from "vite";
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(here, "../..");
 const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
+const ISSUES_HUB = process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
+const buildCommit = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+})();
 
 export default defineConfig({
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(buildCommit),
+  },
   plugins: [
     tailwindcss(),
     devReviewPlugin({
@@ -37,6 +53,7 @@ export default defineConfig({
       "/api": { target: CANVAS_SERVER },
       "/mcp": { target: CANVAS_SERVER },
       "/health": { target: CANVAS_SERVER },
+      "/issues": { target: ISSUES_HUB, changeOrigin: true },
     },
   },
 });

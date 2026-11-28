@@ -28,7 +28,7 @@ import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { flushAllSessions } from "./session.js";
-import { registerUpdateIpc } from "./update.js";
+import { readRunningCommit, registerUpdateIpc } from "./update.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -224,9 +224,10 @@ function start(): void {
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
   );
+  const hubHttp = place.hub ? httpOf(place.hub) : null;
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
-  registerUpdateIpc(here, () => prepareShutdown());
-  registerReviewIpc(new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device));
+  registerUpdateIpc({ mainDir: here, hub: hubHttp, device, beforeRestart: () => prepareShutdown() });
+  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
   if (!agents.restore() && !place.test) {

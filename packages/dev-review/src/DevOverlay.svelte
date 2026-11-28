@@ -13,6 +13,7 @@
   interface Props {
     copy?: CopyReviewAdapter | undefined;
     app?: string | undefined;
+    commit?: string | undefined;
     transport?: ReviewTransport | undefined;
     feedbackEndpoint?: string | undefined;
     feedbackFileLabel?: string | undefined;
@@ -24,6 +25,7 @@
   const {
     copy,
     app,
+    commit,
     transport,
     feedbackEndpoint = "/__dev/feedback",
     feedbackFileLabel,
@@ -136,6 +138,7 @@
       endpoint: feedbackEndpoint,
       feedbackLabel: feedbackFileLabel,
       app,
+      commit,
       transport: activeTransport,
       onCopyOverrides: (overrides) => activeCopy?.applyOverrides?.(overrides),
     });

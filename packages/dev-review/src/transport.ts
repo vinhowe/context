@@ -11,6 +11,7 @@ export interface FeedbackPin {
   status: FeedbackStatus;
   app?: string | undefined;
   branch?: string | undefined;
+  commit?: string | undefined;
   intent: FeedbackIntent;
   note: string;
   copyId: string | null;
@@ -29,6 +30,7 @@ export interface ReviewImageInput {
 export interface ReviewPinInput {
   app?: string | undefined;
   branch?: string | undefined;
+  commit?: string | undefined;
   intent: FeedbackIntent;
   note: string;
   status?: "open" | "later" | undefined;
@@ -43,6 +45,7 @@ export interface ReviewSnapshot {
   pins: FeedbackPin[];
   copy?: Record<string, CopyEntry> | undefined;
   branch?: string | undefined;
+  commit?: string | undefined;
   label?: string | undefined;
 }
 
@@ -102,6 +105,8 @@ export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImag
   return null;
 }
 
+const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
+
 async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   if (!feedbackEndpoint) return { pins: [] };
   const res = await fetch(feedbackEndpoint);
@@ -110,13 +115,18 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
     pins?: FeedbackPin[];
     copy?: Record<string, CopyEntry>;
     branch?: string;
+    commit?: string;
     feedbackPath?: string;
   };
+  const branch = nonEmptyString(data.branch);
+  const commit = nonEmptyString(data.commit);
+  const label = nonEmptyString(data.feedbackPath);
   return {
     pins: Array.isArray(data.pins) ? data.pins : [],
     ...(data.copy ? { copy: data.copy } : {}),
-    ...(typeof data.branch === "string" && data.branch ? { branch: data.branch } : {}),
-    ...(typeof data.feedbackPath === "string" && data.feedbackPath ? { label: data.feedbackPath } : {}),
+    ...(branch ? { branch } : {}),
+    ...(commit ? { commit } : {}),
+    ...(label ? { label } : {}),
   };
 }
 

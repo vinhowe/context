@@ -11,6 +11,7 @@ fi
 REMOTE=photon
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")"
 SUBJECT="$(git -C "$ROOT" log -1 --pretty=%s 2>/dev/null || echo 'staged update')"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
@@ -37,7 +38,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
   server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
-UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], subject: process.argv[2], builtAt: process.argv[3] }))' "$SHA" "$SUBJECT" "$BUILT_AT")"
+UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
 
 ssh "$REMOTE" "UPDATE_JSON=$(printf %q "$UPDATE_JSON") NOW=$NOW bash -lc 'set -e
   cd ~/dev/note-agent

@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
+  import type { BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
   import { copyStore } from "./copy";
   import { createSidebarReviewTransport } from "./review";
@@ -21,6 +22,7 @@
   let targetIssues = $state<AgentIssuesTarget | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
   let issuesUrl = $state("");
+  let buildInfo = $state<BuildInfo | null>(null);
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
@@ -52,6 +54,16 @@
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
     });
+    void window.sidebar.buildInfo().then((info) => {
+      buildInfo = info;
+    });
+    window.sidebar.onUpdateChanged((pending) => {
+      buildInfo = {
+        runningSha: buildInfo?.runningSha ?? null,
+        stagedSha: pending ? (pending.commit ?? pending.sha) : null,
+        ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
+      };
+    });
     window.sidebar.onAgentsNavigate((target) => {
       if (target.kind === "thread") {
         draftFor = null;
@@ -80,11 +92,13 @@
     {copyStore}
     defaultSshPeers={["neutron"]}
     {issuesUrl}
+    {buildInfo}
     initialThread={targetThread}
     {initialDraft}
     initialIssues={targetIssues}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
+    onRestartToUpdate={() => window.sidebar.restartToUpdate()}
   />
   <UpdateBubble bottom={98} right={16} />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />

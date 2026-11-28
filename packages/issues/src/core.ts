@@ -22,6 +22,7 @@ export {
   type IssueOp,
   type IssueStatus,
   type IssueThreadRef,
+  type IssueVerification,
   type IssueViewport,
   type LinkIssueOp,
   type NoteIssueOp,
