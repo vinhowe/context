@@ -3,13 +3,13 @@
  * machine list). When an upstream merge renames or reshapes something, the breakage lands in
  * these two files rather than across components.
  */
-import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from "@t3tools/client-runtime/work-log/item-detail";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import { createEnvironmentShellAtoms } from "@t3tools/client-runtime/state/shell";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   createEnvironmentThreadStateAtoms,
   EMPTY_ENVIRONMENT_THREAD_STATE,
@@ -19,14 +19,12 @@ import {
   CommandId,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
-  ProjectId,
-  WS_METHODS,
   type EnvironmentId,
-  type FilesystemBrowseEntry,
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadShell,
+  type ProjectId,
   type ProviderApprovalDecision,
   type RuntimeRequestId,
   type RunId,
@@ -41,6 +39,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { read, registry } from "./atoms.svelte";
 import { settle } from "./commands";
 import { runtime } from "./runtime";
+
+export { addProject, folderListing, scratchProject, unarchiveProject, type FolderListing } from "./t3Projects";
 
 export {
   buildPendingUserInputAnswers,
@@ -60,18 +60,9 @@ const threads = createEnvironmentThreadStateAtoms(runtime);
 const orchestration = createOrchestrationEnvironmentAtoms(runtime);
 const NO_CONFIG = Atom.make<ServerConfig | null>(null);
 const server = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: () => NO_CONFIG });
-const filesystem = createFilesystemEnvironmentAtoms(runtime);
 const launchThread = createEnvironmentRpcCommand(runtime, {
   label: "lite:launch-thread",
   tag: ORCHESTRATION_V2_WS_METHODS.launchThread,
-});
-const mutateProject = createEnvironmentRpcCommand(runtime, {
-  label: "lite:mutate-project",
-  tag: WS_METHODS.projectsMutate,
-});
-const ensureScratch = createEnvironmentRpcCommand(runtime, {
-  label: "lite:ensure-scratch",
-  tag: WS_METHODS.projectsEnsureScratch,
 });
 
 /**
@@ -122,12 +113,23 @@ export function pendingRequests(state: EnvironmentThreadState) {
   });
 }
 
+export interface QueuedMessage {
+  readonly runId: RunId;
+  readonly text: string;
+}
+
 export function activeRunId(state: EnvironmentThreadState): RunId | null {
   const projection = Option.getOrUndefined(state.data);
-  const run = projection?.runs.findLast((candidate) =>
-    ["preparing", "queued", "starting", "running", "waiting"].includes(candidate.status),
-  );
-  return run?.id ?? null;
+  return projection ? (deriveThreadQueueWorkflowState(projection).activeRun?.id ?? null) : null;
+}
+
+export function queuedMessages(state: EnvironmentThreadState): readonly QueuedMessage[] {
+  const projection = Option.getOrUndefined(state.data);
+  if (!projection) return [];
+  return deriveThreadQueueWorkflowState(projection).queuedRuns.map((entry) => ({
+    runId: entry.run.id,
+    text: entry.text,
+  }));
 }
 
 export function providers(id: EnvironmentId): readonly ServerProvider[] {
@@ -140,26 +142,6 @@ export function serverConfig(id: EnvironmentId): ServerConfig | null {
   return read(server.configValueAtom(id));
 }
 
-export interface FolderListing {
-  /** The folder listed, as an absolute path on the server; null until it answers. */
-  readonly directory: string | null;
-  readonly entries: readonly FilesystemBrowseEntry[];
-  readonly status: "loading" | "ready" | "failed";
-}
-
-/** The subfolders of `directoryPath` (`~/`, `/srv/`), listed by the server. Reactive. */
-export function folderListing(id: EnvironmentId, directoryPath: string): FolderListing {
-  const result = read(filesystem.browse({ environmentId: id, input: { partialPath: directoryPath } }));
-  if (AsyncResult.isSuccess(result)) {
-    return { directory: result.value.parentPath, entries: result.value.entries, status: "ready" };
-  }
-  return {
-    directory: null,
-    entries: [],
-    status: AsyncResult.isFailure(result) ? "failed" : "loading",
-  };
-}
-
 const newCommandId = () => CommandId.make(crypto.randomUUID());
 
 type Dispatchable = Parameters<typeof orchestration.v2.dispatchCommand.run>[1]["input"];
@@ -168,8 +150,10 @@ function dispatch(id: EnvironmentId, input: Dispatchable) {
   return settle(runAtomCommand(registry, orchestration.v2.dispatchCommand, { environmentId: id, input }));
 }
 
-/** While a run is active the message waits for it; otherwise it starts a run now. */
-export function sendMessage(id: EnvironmentId, threadId: ThreadId, text: string, activeRun: RunId | null) {
+export type MessageSendMode = "start" | "steer" | "queue";
+
+/** Starts a run when idle, steers the active run, or queues after it. */
+export function sendMessage(id: EnvironmentId, threadId: ThreadId, text: string, mode: MessageSendMode) {
   return dispatch(id, {
     type: "message.dispatch",
     commandId: newCommandId(),
@@ -179,8 +163,23 @@ export function sendMessage(id: EnvironmentId, threadId: ThreadId, text: string,
     attachments: [],
     createdBy: "user",
     creationSource: "web",
-    dispatchMode: activeRun === null ? { type: "start_immediately" } : { type: "queue_after_active" },
+    ...(mode === "steer" ? { deliveryIntent: "steer" as const } : {}),
+    dispatchMode: mode === "queue" ? { type: "queue_after_active" } : { type: "start_immediately" },
   });
+}
+
+export function promoteQueuedToSteer(id: EnvironmentId, threadId: ThreadId, queuedRunId: RunId, targetRunId: RunId) {
+  return dispatch(id, {
+    type: "queued-message.promote-to-steer",
+    commandId: newCommandId(),
+    threadId,
+    queuedRunId,
+    targetRunId,
+  });
+}
+
+export function cancelQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: RunId) {
+  return dispatch(id, { type: "queued-run.cancel", commandId: newCommandId(), threadId, runId });
 }
 
 export function interrupt(id: EnvironmentId, threadId: ThreadId, runId: RunId) {
@@ -248,42 +247,4 @@ export async function startThread(
     }),
   );
   return result.threadId;
-}
-
-/** Adds a folder as a project, creating the folder if it is missing, as the full app does. */
-export async function addProject(
-  id: EnvironmentId,
-  input: { workspaceRoot: string; title: string },
-): Promise<ProjectId> {
-  const projectId = ProjectId.make(crypto.randomUUID());
-  await settle(
-    runAtomCommand(registry, mutateProject, {
-      environmentId: id,
-      input: {
-        type: "project.create",
-        commandId: newCommandId(),
-        projectId,
-        title: input.title,
-        workspaceRoot: input.workspaceRoot,
-        createWorkspaceRootIfMissing: true,
-        defaultModelSelection: null,
-      },
-    }),
-  );
-  return projectId;
-}
-
-export function unarchiveProject(id: EnvironmentId, projectId: ProjectId) {
-  return settle(
-    runAtomCommand(registry, mutateProject, {
-      environmentId: id,
-      input: { type: "project.update", commandId: newCommandId(), projectId, archived: false },
-    }),
-  );
-}
-
-/** The server's Scratch project, for a thread with no project; created on first use. */
-export async function scratchProject(id: EnvironmentId): Promise<ProjectId> {
-  const result = await settle(runAtomCommand(registry, ensureScratch, { environmentId: id, input: {} }));
-  return result.projectId;
 }

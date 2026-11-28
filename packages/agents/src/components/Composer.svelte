@@ -12,6 +12,8 @@
   import { untrack } from "svelte";
 
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import CornerUpRight from "@lucide/svelte/icons/corner-up-right";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 
   import { Button } from "../lib/components/ui/button";
@@ -25,12 +27,18 @@
     draftKey,
     placeholder,
     onSend,
+    sendLabel,
+    sendKind = "send",
+    alternate,
     disabled = false,
     initialText,
   }: {
     draftKey: string;
     placeholder: Shown;
     onSend: (text: string) => Promise<unknown>;
+    sendLabel?: Shown | undefined;
+    sendKind?: "send" | "steer" | undefined;
+    alternate?: { readonly label: Shown; readonly onSend: (text: string) => Promise<unknown> } | undefined;
     disabled?: boolean | undefined;
     initialText?: string | undefined;
   } = $props();
@@ -48,16 +56,19 @@
   let error = $state<string | null>(null);
   let empty = $state(startText.trim() === "");
 
+  const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
+  const busy = $derived(sending.has(draftKey));
+
   /** Resolves true once sent, which removes the sent text from the editor. */
-  async function send(text: string): Promise<boolean> {
+  async function dispatchText(text: string, runner: (message: string) => Promise<unknown>): Promise<boolean> {
     const message = text.trim();
     const key = draftKey;
     if (message.length === 0 || sending.has(key) || disabled) return false;
     sending.add(key);
     error = null;
     try {
-      await onSend(message);
-      // Keep anything typed after Enter, even if this composer is gone by now.
+      await runner(message);
+      // Keep anything typed after submitting, even if this composer is gone by now.
       const draft = drafts.get(key) ?? "";
       const rest = draft.startsWith(text) ? draft.slice(text.length) : draft;
       if (rest.trim() === "") drafts.delete(key);
@@ -81,31 +92,52 @@
 <div class="shrink-0 border-t" data-composer>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-6 py-3">
     {#if error}<p class="text-destructive">{error}</p>{/if}
-    <div class="flex items-end gap-2">
-      <div class="min-w-0 flex-1">
-        <Editor
-          onready={(controls: EditorControls) => (editor = controls)}
-          composer
-          initial={startText}
-          {placeholder}
-          onChange={change}
-          onSubmit={send}
-        />
-      </div>
-      <Button
-        size="lg"
-        tabindex={-1}
-        disabled={sending.has(draftKey) || disabled || empty}
-        onclick={() => editor?.submitNow()}
-      >
-        {#if sending.has(draftKey)}<LoaderCircle class="animate-spin" /><Text
-            text={copy("agents.composer.sending")}
-          />{:else}<CornerDownLeft /><Text text={copy("agents.composer.send")} /><Kbd
-            class="bg-primary-foreground/15 text-primary-foreground"
+    <Editor
+      onready={(controls: EditorControls) => (editor = controls)}
+      composer
+      initial={startText}
+      {placeholder}
+      onChange={change}
+      onSubmit={(text) => dispatchText(text, onSend)}
+      onAlternateSubmit={alternate ? (text) => dispatchText(text, alternate.onSend) : undefined}
+    />
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
+        <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
+      </span>
+      <div class="flex items-center gap-1.5">
+        {#if alternate}
+          <Button
+            variant="outline"
+            size="sm"
+            tabindex={-1}
+            data-action="queue"
+            disabled={busy || disabled || empty}
+            onclick={() => editor?.submitNow(true)}
           >
-            Cmd+Enter
-          </Kbd>{/if}
-      </Button>
+            <ListPlus /><Text text={alternate.label} /><Kbd>Cmd+Shift+Enter</Kbd>
+          </Button>
+        {/if}
+        <Button
+          size="sm"
+          tabindex={-1}
+          data-action={sendKind}
+          disabled={busy || disabled || empty}
+          onclick={() => editor?.submitNow(false)}
+        >
+          {#if busy}<LoaderCircle class="animate-spin" /><Text
+              text={copy("agents.composer.sending")}
+            />{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{:else}<CornerDownLeft /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{/if}
+        </Button>
+      </div>
     </div>
   </div>
 </div>

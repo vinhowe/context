@@ -368,9 +368,21 @@ template = "What should the agent do?"
 status = "draft"
 template = "Message the agent"
 
+[entries."agents.composer.newline_hint"]
+status = "draft"
+template = "newline"
+
 [entries."agents.composer.queue"]
 status = "draft"
 template = "Queue a message for after this run"
+
+[entries."agents.composer.queue_action"]
+status = "draft"
+template = "Queue"
+
+[entries."agents.composer.running"]
+status = "draft"
+template = "Steer the active run, or queue for after"
 
 [entries."agents.composer.send"]
 status = "draft"
@@ -379,6 +391,10 @@ template = "Send"
 [entries."agents.composer.sending"]
 status = "draft"
 template = "Sending"
+
+[entries."agents.composer.steer"]
+status = "draft"
+template = "Steer"
 
 [entries."agents.folders.add"]
 status = "draft"
@@ -545,9 +561,13 @@ template = "New line in insert mode"
 status = "draft"
 template = "Insert mode to normal mode"
 
+[entries."agents.help.editor_queue"]
+status = "draft"
+template = "Queue for after the running turn"
+
 [entries."agents.help.editor_send"]
 status = "draft"
-template = "Send (insert mode, or normal mode with nothing pending)"
+template = "Send or steer (insert mode, or normal mode with nothing pending)"
 
 [entries."agents.help.editor_vim"]
 status = "draft"
@@ -1013,6 +1033,14 @@ template = "Request waiting"
 status = "draft"
 template = "Archive"
 
+[entries."agents.thread.cancel_queued"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.thread.cancel_queued_failed"]
+status = "draft"
+template = "Could not cancel queued message: {error}"
+
 [entries."agents.thread.copied"]
 status = "draft"
 template = "Copied"
@@ -1028,6 +1056,18 @@ template = "This thread was deleted."
 [entries."agents.thread.on_machine"]
 status = "draft"
 template = "on {machine}"
+
+[entries."agents.thread.queued_header"]
+status = "draft"
+template = "Queued ({count})"
+
+[entries."agents.thread.steer_failed"]
+status = "draft"
+template = "Could not steer: {error}"
+
+[entries."agents.thread.steer_now"]
+status = "draft"
+template = "Steer now"
 
 [entries."agents.thread.stop"]
 status = "draft"

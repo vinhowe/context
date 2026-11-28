@@ -9,14 +9,18 @@
   import {
     activeRunId,
     archiveThread,
+    cancelQueuedRun,
     interrupt,
     pendingRequests,
+    promoteQueuedToSteer,
+    queuedMessages,
     sendMessage,
     shellView,
     threadState,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
+  import type { RunId } from "@t3tools/contracts";
   import { machines } from "../lib/machines";
   import { copy, isCopy } from "../lib/copy";
   import { route } from "../lib/route.svelte";
@@ -29,6 +33,7 @@
   import { cn } from "../lib/utils";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
+  import QueuedMessages from "./QueuedMessages.svelte";
   import Text from "./Text.svelte";
   import Requests from "./Requests.svelte";
   import StatusDot from "./StatusDot.svelte";
@@ -44,6 +49,7 @@
   const items = $derived(projection?.visibleTurnItems ?? []);
   const ids = $derived(items.map((entry) => entry.sourceItemId as string));
   const runId = $derived(activeRunId(detail));
+  const queued = $derived(queuedMessages(detail));
   const requests = $derived(pendingRequests(detail));
   const error = $derived(Option.getOrUndefined(detail.error));
   const cursor = $derived(nav.cursor("transcript"));
@@ -144,6 +150,21 @@
     await archiveThread(environmentId, threadId);
     route.openNew();
   }
+
+  function steerQueued(queuedRunId: RunId) {
+    if (runId === null) return;
+    promoteQueuedToSteer(environmentId, threadId, queuedRunId, runId).catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      nav.message = copy("agents.thread.steer_failed", { error: message });
+    });
+  }
+
+  function cancelQueued(queuedRunId: RunId) {
+    cancelQueuedRun(environmentId, threadId, queuedRunId).catch((cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      nav.message = copy("agents.thread.cancel_queued_failed", { error: message });
+    });
+  }
 </script>
 
 <header class="drag-region flex h-(--topbar-height) shrink-0 items-center gap-2.5 border-b px-4">
@@ -217,8 +238,17 @@
 </div>
 
 <Requests {environmentId} {threadId} {requests} />
+<QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
 <Composer
   draftKey={threadId}
-  placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.queue")}
-  onSend={(text: string) => sendMessage(environmentId, threadId, text, runId)}
+  placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.running")}
+  sendLabel={runId === null ? undefined : copy("agents.composer.steer")}
+  sendKind={runId === null ? "send" : "steer"}
+  onSend={(text: string) => sendMessage(environmentId, threadId, text, runId === null ? "start" : "steer")}
+  alternate={runId === null
+    ? undefined
+    : {
+        label: copy("agents.composer.queue_action"),
+        onSend: (text: string) => sendMessage(environmentId, threadId, text, "queue"),
+      }}
 />

@@ -33,6 +33,7 @@
     { keys: ["Esc"], help: copy("agents.help.editor_normal") },
     { keys: ["Esc"], help: copy("agents.help.editor_leave") },
     { keys: ["Cmd+Enter", "Ctrl+Enter"], help: copy("agents.help.editor_send") },
+    { keys: ["Cmd+Shift+Enter", "Ctrl+Shift+Enter"], help: copy("agents.help.editor_queue") },
     { keys: ["Enter"], help: copy("agents.help.editor_newline") },
     { keys: ["…"], help: copy("agents.help.editor_vim") },
   ];
