@@ -6,14 +6,14 @@
   import { onMount } from "svelte";
 
   import { cn } from "../lib/utils";
+  import { editorKeyAction } from "../keys/editorKeys";
   import { nav, type EditorControls } from "../keys/nav.svelte";
-  import { keyName } from "../keys/notation";
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
   import "../lib/vimHooks";
 
   /**
-   * A CodeMirror editor with real vim. It owns every key typed in it; the app sees only the two it
-   * hands back: Escape in idle normal mode (leave) and Enter (submit, unless vim is mid-command).
+   * A CodeMirror editor with real vim. It owns every key typed in it; the app sees only the ones
+   * it hands back: Escape in idle normal mode (leave) and Cmd+Enter / Ctrl+Enter (submit).
    */
   const {
     initial = "",
@@ -22,6 +22,7 @@
     composer = false,
     onChange,
     onSubmit,
+    onAlternateSubmit,
     onready,
   }: {
     initial?: string;
@@ -32,6 +33,8 @@
     onChange?: (text: string) => void;
     /** Resolves true once the text is used, which removes it from the editor. */
     onSubmit: (text: string) => boolean | Promise<boolean>;
+    /** Optional alternate submit action (Cmd+Shift+Enter / Ctrl+Shift+Enter). */
+    onAlternateSubmit?: ((text: string) => boolean | Promise<boolean>) | undefined;
     onready?: (controls: EditorControls) => void;
   } = $props();
 
@@ -61,11 +64,12 @@
   /** The editor now: it can be destroyed while a submit is awaited. */
   const live = (): EditorView | undefined => view;
 
-  async function submit() {
+  async function submit(alternate = false) {
     const before = live();
     if (!before) return;
     const text = before.state.doc.toString();
-    if (!(await onSubmit(text))) return;
+    const handler = alternate && onAlternateSubmit ? onAlternateSubmit : onSubmit;
+    if (!(await handler(text))) return;
     const after = live();
     // Remove only what was submitted: anything typed while it was sending stays.
     if (after?.state.doc.toString().startsWith(text)) {
@@ -98,54 +102,37 @@
 
   const insertMode = () => vimState()?.insertMode === true;
 
-  /** Escape leaves the editor only from idle normal mode; elsewhere it's vim's. */
-  function leave(): boolean {
-    if (!idleNormal()) return false;
-    nav.leaveEditor();
-    return true;
-  }
-
-  /** Enter sends from insert mode, or from normal mode with nothing pending. Held, it never resends. */
-  function send(repeat: boolean): boolean {
-    if (!insertMode() && !idleNormal()) return false;
-    if (!repeat) void submit();
-    return true;
-  }
-
-  /** Shift+Enter starts a new line in insert mode; a one-line editor sends instead. */
-  function newline(): boolean {
-    if (!insertMode()) return false;
-    if (singleLine) void submit();
-    else view?.dispatch(view.state.replaceSelection("\n"), { scrollIntoView: true });
-    return true;
-  }
-
-  /** The keys the editor answers itself rather than vim; each says whether it took the key. */
-  const EDITOR_KEYS = new Map<string, (repeat: boolean) => boolean>([
-    // Focus must not wander out of the editor to a button.
-    ["<Tab>", () => true],
-    ["<S-Tab>", () => true],
-    ["<Esc>", leave],
-    ["<CR>", send],
-    ["<S-CR>", newline],
-  ]);
-
-  /** Safari ends composition before the Enter that confirms a candidate: that Enter is the IME's. */
-  function composing(event: KeyboardEvent, editor: EditorView): boolean {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari marks that Enter only with keyCode 229
-    return event.isComposing || event.keyCode === 229 || editor.composing;
-  }
-
   // Capture runs before CodeMirror's own handlers on the content element.
   function onKeydown(event: KeyboardEvent) {
     // Not vim's `:` and `/` prompts, and not a key that belongs to an input method.
-    if (event.target !== view?.contentDOM || composing(event, view)) return;
-    const name = keyName(event);
-    const handler = name === null ? undefined : EDITOR_KEYS.get(name);
-    if (handler?.(event.repeat)) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
+    if (event.target !== view?.contentDOM) return;
+    const action = editorKeyAction(
+      {
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        repeat: event.repeat,
+        isComposing: event.isComposing,
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari marks that Enter only with keyCode 229
+        keyCode: event.keyCode,
+      },
+      {
+        singleLine,
+        insertMode: insertMode(),
+        idleNormal: idleNormal(),
+        hasAlternate: onAlternateSubmit !== undefined,
+        editorComposing: view.composing,
+      },
+    );
+    if (action === "pass") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === "leave") nav.leaveEditor();
+    else if (action === "newline") view.dispatch(view.state.replaceSelection("\n"), { scrollIntoView: true });
+    else if (action === "submit") void submit(false);
+    else if (action === "submitAlternate") void submit(true);
   }
 
   onMount(() => {
@@ -180,7 +167,7 @@
     host.addEventListener("focusin", onFocusIn);
     host.addEventListener("focusout", onFocusOut);
     const unregister = composer ? nav.registerComposer({ enter }) : undefined;
-    onready?.({ enter, submitNow: () => void submit() });
+    onready?.({ enter, submitNow: (alternate?: boolean) => void submit(alternate) });
     return () => {
       unregister?.();
       host.removeEventListener("keydown", onKeydown, true);

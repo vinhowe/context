@@ -360,6 +360,26 @@ template = "Waiting for this thread's machine…"
 status = "draft"
 template = "Agents"
 
+[entries."agents.branch.current"]
+status = "draft"
+template = "current"
+
+[entries."agents.branch.default"]
+status = "draft"
+template = "default"
+
+[entries."agents.branch.default_current"]
+status = "draft"
+template = "default, current"
+
+[entries."agents.branch.remote"]
+status = "draft"
+template = "remote"
+
+[entries."agents.branch.worktree"]
+status = "draft"
+template = "worktree"
+
 [entries."agents.composer.first"]
 status = "draft"
 template = "What should the agent do?"
@@ -368,9 +388,21 @@ template = "What should the agent do?"
 status = "draft"
 template = "Message the agent"
 
+[entries."agents.composer.newline_hint"]
+status = "draft"
+template = "newline"
+
 [entries."agents.composer.queue"]
 status = "draft"
 template = "Queue a message for after this run"
+
+[entries."agents.composer.queue_action"]
+status = "draft"
+template = "Queue"
+
+[entries."agents.composer.running"]
+status = "draft"
+template = "Queue a message for after this run, or steer now"
 
 [entries."agents.composer.send"]
 status = "draft"
@@ -379,6 +411,10 @@ template = "Send"
 [entries."agents.composer.sending"]
 status = "draft"
 template = "Sending"
+
+[entries."agents.composer.steer"]
+status = "draft"
+template = "Steer"
 
 [entries."agents.folders.add"]
 status = "draft"
@@ -432,6 +468,10 @@ template = "Add a project folder…"
 status = "draft"
 template = "Add project"
 
+[entries."agents.form.branch"]
+status = "draft"
+template = "Base branch"
+
 [entries."agents.form.connect_ssh"]
 status = "draft"
 template = "Connect over SSH…"
@@ -477,6 +517,8 @@ status = "draft"
 [entries."agents.form.no_options".variants]
 machine = "No machine options yet"
 project = "No project options yet"
+workspace = "No workspace options yet"
+branch = "No branches found yet"
 provider = "No provider options yet"
 model = "No model options yet"
 access = "No access options yet"
@@ -517,6 +559,10 @@ template = "setting up T3 over SSH"
 status = "draft"
 template = "~/.ssh/config"
 
+[entries."agents.form.workspace"]
+status = "draft"
+template = "Workspace"
+
 [entries."agents.help.any_list"]
 status = "draft"
 template = "Any list"
@@ -545,9 +591,17 @@ template = "New line in insert mode"
 status = "draft"
 template = "Insert mode to normal mode"
 
+[entries."agents.help.editor_queue"]
+status = "draft"
+template = "Queue for after the running turn"
+
 [entries."agents.help.editor_send"]
 status = "draft"
-template = "Send (insert mode, or normal mode with nothing pending)"
+template = "Send, or queue while running (insert mode, or normal mode with nothing pending)"
+
+[entries."agents.help.editor_steer"]
+status = "draft"
+template = "Steer the running turn"
 
 [entries."agents.help.editor_vim"]
 status = "draft"
@@ -690,6 +744,14 @@ template = "Pick the project"
 [entries."agents.keys.pickProvider"]
 status = "draft"
 template = "Pick the provider"
+
+[entries."agents.keys.pickBranch"]
+status = "draft"
+template = "Pick the worktree base branch"
+
+[entries."agents.keys.pickWorkspace"]
+status = "draft"
+template = "Pick current checkout or new worktree"
 
 [entries."agents.keys.preview"]
 status = "draft"
@@ -1013,6 +1075,14 @@ template = "Request waiting"
 status = "draft"
 template = "Archive"
 
+[entries."agents.thread.cancel_queued"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.thread.cancel_queued_failed"]
+status = "draft"
+template = "Could not cancel queued message: {error}"
+
 [entries."agents.thread.copied"]
 status = "draft"
 template = "Copied"
@@ -1028,6 +1098,18 @@ template = "This thread was deleted."
 [entries."agents.thread.on_machine"]
 status = "draft"
 template = "on {machine}"
+
+[entries."agents.thread.queued_header"]
+status = "draft"
+template = "Queued ({count})"
+
+[entries."agents.thread.steer_failed"]
+status = "draft"
+template = "Could not steer: {error}"
+
+[entries."agents.thread.steer_now"]
+status = "draft"
+template = "Steer now"
 
 [entries."agents.thread.stop"]
 status = "draft"
@@ -1048,6 +1130,18 @@ template = "Stopping…"
 [entries."agents.thread.untitled"]
 status = "draft"
 template = "Thread"
+
+[entries."agents.workspace.local"]
+status = "draft"
+template = "Current checkout"
+
+[entries."agents.workspace.worktree"]
+status = "draft"
+template = "New worktree"
+
+[entries."agents.workspace.worktree_detail"]
+status = "draft"
+template = "auto-named branch"
 
 [entries."sidebar.answer.flashed"]
 status = "draft"

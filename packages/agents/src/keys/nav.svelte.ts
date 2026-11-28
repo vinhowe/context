@@ -35,8 +35,8 @@ export interface EditorHandle {
 
 /** What an editor's owner can do with it, handed over once it's mounted (Editor's `onready`). */
 export interface EditorControls extends EditorHandle {
-  /** Submit what is written, as the Send button does. */
-  submitNow(): void;
+  /** Submit what is written, as the Send button does. Pass `true` for the alternate submit action. */
+  submitNow(alternate?: boolean): void;
 }
 
 type GlobalHandler = (count: number) => void;

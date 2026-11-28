@@ -1,9 +1,6 @@
 <script lang="ts" module>
   import { SvelteSet } from "svelte/reactivity";
 
-  /** Unsent text per thread, kept while the page is open so switching threads loses nothing. */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain storage: nothing reads it reactively
-  const drafts = new Map<string, string>();
   /** Threads with a send in flight; outlives the component, so a remount cannot send twice. */
   const sending = new SvelteSet<string>();
 </script>
@@ -12,10 +9,14 @@
   import { untrack } from "svelte";
 
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
+  import CornerUpRight from "@lucide/svelte/icons/corner-up-right";
+  import ListPlus from "@lucide/svelte/icons/list-plus";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 
   import { Button } from "../lib/components/ui/button";
+  import { Kbd } from "../lib/components/ui/kbd";
   import { copy, type Text as Shown } from "../lib/copy";
+  import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
   import type { EditorControls } from "../keys/nav.svelte";
   import Editor from "./Editor.svelte";
   import Text from "./Text.svelte";
@@ -24,43 +25,59 @@
     draftKey,
     placeholder,
     onSend,
+    sendLabel,
+    sendKind = "send",
+    alternate,
     disabled = false,
     initialText,
   }: {
     draftKey: string;
     placeholder: Shown;
     onSend: (text: string) => Promise<unknown>;
+    sendLabel?: Shown | undefined;
+    sendKind?: "send" | "queue" | "steer" | undefined;
+    alternate?:
+      | {
+          readonly label: Shown;
+          readonly kind?: "queue" | "steer" | undefined;
+          readonly onSend: (text: string) => Promise<unknown>;
+        }
+      | undefined;
     disabled?: boolean | undefined;
     initialText?: string | undefined;
   } = $props();
 
   const startText = untrack(() => {
+    const saved = getComposerDraft(draftKey);
+    if (saved) return saved;
     if (initialText !== undefined) {
-      if (initialText.trim()) drafts.set(draftKey, initialText);
-      else drafts.delete(draftKey);
+      setComposerDraft(draftKey, initialText);
       return initialText;
     }
-    return drafts.get(draftKey) ?? "";
+    return "";
   });
 
   let editor: EditorControls | undefined;
   let error = $state<string | null>(null);
   let empty = $state(startText.trim() === "");
 
+  const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
+  const busy = $derived(sending.has(draftKey));
+
   /** Resolves true once sent, which removes the sent text from the editor. */
-  async function send(text: string): Promise<boolean> {
+  async function dispatchText(text: string, runner: (message: string) => Promise<unknown>): Promise<boolean> {
     const message = text.trim();
     const key = draftKey;
     if (message.length === 0 || sending.has(key) || disabled) return false;
     sending.add(key);
     error = null;
     try {
-      await onSend(message);
-      // Keep anything typed after Enter, even if this composer is gone by now.
-      const draft = drafts.get(key) ?? "";
+      await runner(message);
+      // Keep anything typed after submitting, even if this composer is gone by now.
+      const draft = getComposerDraft(key);
       const rest = draft.startsWith(text) ? draft.slice(text.length) : draft;
-      if (rest.trim() === "") drafts.delete(key);
-      else drafts.set(key, rest);
+      if (rest.trim() === "") deleteComposerDraft(key);
+      else setComposerDraft(key, rest);
       return true;
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -72,35 +89,65 @@
 
   function change(text: string) {
     empty = text.trim() === "";
-    if (empty) drafts.delete(draftKey);
-    else drafts.set(draftKey, text);
+    setComposerDraft(draftKey, text);
   }
 </script>
 
 <div class="shrink-0 border-t" data-composer>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-6 py-3">
     {#if error}<p class="text-destructive">{error}</p>{/if}
-    <div class="flex items-end gap-2">
-      <div class="min-w-0 flex-1">
-        <Editor
-          onready={(controls: EditorControls) => (editor = controls)}
-          composer
-          initial={startText}
-          {placeholder}
-          onChange={change}
-          onSubmit={send}
-        />
+    <Editor
+      onready={(controls: EditorControls) => (editor = controls)}
+      composer
+      initial={startText}
+      {placeholder}
+      onChange={change}
+      onSubmit={(text: string) => dispatchText(text, onSend)}
+      onAlternateSubmit={alternate ? (text: string) => dispatchText(text, alternate.onSend) : undefined}
+    />
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
+        <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
+      </span>
+      <div class="flex items-center gap-1.5">
+        {#if alternate}
+          <Button
+            variant="outline"
+            size="sm"
+            tabindex={-1}
+            data-action={alternate.kind ?? "steer"}
+            disabled={busy || disabled || empty}
+            onclick={() => editor?.submitNow(true)}
+          >
+            {#if alternate.kind === "queue"}<ListPlus />{:else}<CornerUpRight />{/if}<Text
+              text={alternate.label}
+            /><Kbd>Cmd+Shift+Enter</Kbd>
+          </Button>
+        {/if}
+        <Button
+          size="sm"
+          tabindex={-1}
+          data-action={sendKind}
+          disabled={busy || disabled || empty}
+          onclick={() => editor?.submitNow(false)}
+        >
+          {#if busy}<LoaderCircle class="animate-spin" /><Text
+              text={copy("agents.composer.sending")}
+            />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{:else}<CornerDownLeft /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{/if}
+        </Button>
       </div>
-      <Button
-        size="lg"
-        tabindex={-1}
-        disabled={sending.has(draftKey) || disabled || empty}
-        onclick={() => editor?.submitNow()}
-      >
-        {#if sending.has(draftKey)}<LoaderCircle class="animate-spin" /><Text
-            text={copy("agents.composer.sending")}
-          />{:else}<CornerDownLeft /><Text text={copy("agents.composer.send")} />{/if}
-      </Button>
     </div>
   </div>
 </div>

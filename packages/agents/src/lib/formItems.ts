@@ -5,9 +5,112 @@
 import * as DateTime from "effect/DateTime";
 
 import type { PickerItem } from "../keys/picker";
-import { copy, type Text } from "./copy";
-import type { Project, ServerProvider, ShellView } from "./t3";
+import { copy, type CopyRef, type Text } from "./copy";
+import type { Project, ServerProvider, ShellView, VcsRef } from "./t3";
 import type { Machine } from "./machines";
+import { branchItems, workspaceModeItems, type WorkspaceMode } from "./worktreeForm";
+
+export interface FormRowSpec {
+  readonly id: string;
+  readonly label: CopyRef;
+  readonly key: string;
+  readonly items: readonly PickerItem[];
+  readonly value: string;
+  readonly set: (value: string) => void;
+}
+
+const formRow = (spec: Omit<FormRowSpec, "label">): FormRowSpec => ({
+  ...spec,
+  label: copy(`agents.form.${spec.id}`),
+});
+
+export interface NewThreadRowsInput {
+  readonly showMachines: boolean;
+  readonly canConnectSsh: boolean;
+  readonly machines: readonly Machine[];
+  readonly environmentId: string;
+  readonly projects: readonly Project[];
+  readonly scratchRoot: string | null;
+  readonly projectId: string;
+  readonly isGitProject: boolean;
+  readonly refs: readonly VcsRef[];
+  readonly workspaceMode: WorkspaceMode;
+  readonly baseRef: string;
+  readonly providers: readonly ServerProvider[];
+  readonly instanceId: string;
+  readonly models: ServerProvider["models"];
+  readonly model: string;
+  readonly runtimeMode: string;
+  readonly setters: {
+    readonly machine: (value: string) => void;
+    readonly project: (value: string) => void;
+    readonly workspace: (value: string) => void;
+    readonly branch: (value: string) => void;
+    readonly provider: (value: string) => void;
+    readonly model: (value: string) => void;
+    readonly access: (value: string) => void;
+  };
+}
+
+function workspaceRows(input: NewThreadRowsInput): FormRowSpec[] {
+  if (!input.isGitProject) return [];
+  return [
+    formRow({
+      id: "workspace",
+      key: "w",
+      items: workspaceModeItems(input.refs),
+      value: input.workspaceMode,
+      set: input.setters.workspace,
+    }),
+    ...(input.workspaceMode === "worktree"
+      ? [
+          formRow({
+            id: "branch",
+            key: "b",
+            items: branchItems(input.refs),
+            value: input.baseRef,
+            set: input.setters.branch,
+          }),
+        ]
+      : []),
+  ];
+}
+
+/** Builds the new-thread form's rows in screen order. */
+export function buildNewThreadRows(input: NewThreadRowsInput): FormRowSpec[] {
+  const { setters } = input;
+  const machineRow = input.showMachines
+    ? [
+        formRow({
+          id: "machine",
+          key: "e",
+          items: machineItems(input.machines, input.canConnectSsh),
+          value: input.environmentId,
+          set: setters.machine,
+        }),
+      ]
+    : [];
+  return [
+    ...machineRow,
+    formRow({
+      id: "project",
+      key: "p",
+      items: projectItems(input.projects, input.scratchRoot),
+      value: input.projectId,
+      set: setters.project,
+    }),
+    ...workspaceRows(input),
+    formRow({
+      id: "provider",
+      key: "v",
+      items: providerItems(input.providers),
+      value: input.instanceId,
+      set: setters.provider,
+    }),
+    formRow({ id: "model", key: "m", items: modelItems(input.models), value: input.model, set: setters.model }),
+    formRow({ id: "access", key: "a", items: ACCESS, value: input.runtimeMode, set: setters.access }),
+  ];
+}
 
 /** Row values that are not a machine or a project. */
 export const SCRATCH = "scratch";
@@ -24,7 +127,7 @@ export const ACCESS: readonly PickerItem[] = [
 export const machineNote = (machine: Machine): Text =>
   machine.kind === "local" ? copy("agents.machine.this_machine") : (machine.address ?? machine.kind);
 
-export function machineItems(machines: readonly Machine[], canConnect: boolean): PickerItem[] {
+function machineItems(machines: readonly Machine[], canConnect: boolean): PickerItem[] {
   return [
     ...machines.map((machine) => ({ value: machine.id, label: machine.label, detail: machineNote(machine) })),
     ...(canConnect
@@ -50,7 +153,7 @@ export function orderProjects(shell: ShellView, scratchRoot: string | null): Pro
     );
 }
 
-export function projectItems(projects: readonly Project[], scratchRoot: string | null): PickerItem[] {
+function projectItems(projects: readonly Project[], scratchRoot: string | null): PickerItem[] {
   return [
     ...projects.map((project) => ({
       value: project.id,
@@ -62,14 +165,14 @@ export function projectItems(projects: readonly Project[], scratchRoot: string |
   ];
 }
 
-export const providerItems = (providers: readonly ServerProvider[]): PickerItem[] =>
+const providerItems = (providers: readonly ServerProvider[]): PickerItem[] =>
   providers.map((entry) => ({
     value: entry.instanceId,
     label: entry.displayName ?? entry.instanceId,
     detail: copy("agents.form.model_count", { count: entry.models.length }),
   }));
 
-export const modelItems = (models: ServerProvider["models"]): PickerItem[] =>
+const modelItems = (models: ServerProvider["models"]): PickerItem[] =>
   models.map((entry) => ({
     value: entry.slug,
     label: entry.name,

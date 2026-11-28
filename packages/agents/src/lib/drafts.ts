@@ -1,0 +1,240 @@
+/**
+ * Persisted input drafts for `@context/agents`: composer prompts (per thread / new thread) and
+ * the IssuesView prompt bar (new / edit / reject / note, including details, flags, and screenshots).
+ *
+ * Keeps an in-memory cache synced to `localStorage` so drafts survive switching views AND full
+ * page refreshes without ever throwing when storage is unavailable or full.
+ */
+import type { NormBox, ShotMode } from "@context/dev-review";
+
+import type { IssuePromptMode, PromptImage } from "./issues-helpers";
+
+export interface IssuePromptDraft {
+  readonly mode: IssuePromptMode;
+  readonly title: string;
+  readonly body: string;
+  readonly later: boolean;
+  readonly createMore: boolean;
+  readonly blockedBySelected: boolean;
+  readonly image: PromptImage | null;
+  readonly boxes: readonly NormBox[];
+  readonly shotMode: ShotMode;
+}
+
+const COMPOSER_KEY = "context-agents:composer-drafts";
+const ISSUE_PROMPT_KEY = "context-agents:issue-prompt";
+const MAX_COMPOSER_DRAFTS = 50;
+
+let composerCache: Map<string, string> | null = null;
+let issuePromptCache: IssuePromptDraft | null | undefined;
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function removeStorage(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable.
+  }
+}
+
+function parseJson(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+const bool = (v: unknown, fallback = false): boolean => (typeof v === "boolean" ? v : fallback);
+
+function loadComposerMap(): Map<string, string> {
+  if (composerCache !== null) return composerCache;
+  const map = new Map<string, string>();
+  const parsed = parseJson(readStorage(COMPOSER_KEY));
+  if (isRecord(parsed)) {
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === "string" && v.trim() !== "") map.set(k, v);
+    }
+  }
+  composerCache = map;
+  return map;
+}
+
+function saveComposerMap(map: Map<string, string>): void {
+  while (map.size > MAX_COMPOSER_DRAFTS) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+  if (map.size === 0) removeStorage(COMPOSER_KEY);
+  else writeStorage(COMPOSER_KEY, JSON.stringify(Object.fromEntries(map)));
+}
+
+export function getComposerDraft(key: string): string {
+  return loadComposerMap().get(key) ?? "";
+}
+
+export function setComposerDraft(key: string, text: string): void {
+  const map = loadComposerMap();
+  if (text.trim() === "") {
+    if (!map.delete(key)) return;
+  } else {
+    // Re-insert so recently edited drafts stay at the end (LRU order).
+    map.delete(key);
+    map.set(key, text);
+  }
+  saveComposerMap(map);
+}
+
+export function deleteComposerDraft(key: string): void {
+  const map = loadComposerMap();
+  if (map.delete(key)) saveComposerMap(map);
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (const byte of bytes) bin += String.fromCharCode(byte);
+  return btoa(bin);
+}
+
+function base64ToBytes(encoded: string): Uint8Array | null {
+  try {
+    const bin = atob(encoded);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function parseBlocker(raw: unknown): { readonly id: string; readonly title: string } | undefined {
+  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") return undefined;
+  return { id: raw.id, title: raw.title };
+}
+
+function parseNewPromptMode(raw: Record<string, unknown>): IssuePromptMode {
+  const blocker = parseBlocker(raw.blocker);
+  return {
+    kind: "new",
+    defaultLater: bool(raw.defaultLater),
+    ...(blocker ? { blocker } : {}),
+    ...(typeof raw.defaultBlocked === "boolean" ? { defaultBlocked: raw.defaultBlocked } : {}),
+  };
+}
+
+function parsePromptMode(raw: unknown): IssuePromptMode | null {
+  if (!isRecord(raw)) return null;
+  if (raw.kind === "new") return parseNewPromptMode(raw);
+  if (typeof raw.issueId !== "string" || typeof raw.title !== "string") return null;
+  if (raw.kind === "edit") return { kind: "edit", issueId: raw.issueId, title: raw.title, body: str(raw.body) };
+  if (raw.kind === "reject") return { kind: "reject", issueId: raw.issueId, title: raw.title };
+  if (raw.kind === "note") return { kind: "note", issueId: raw.issueId, title: raw.title };
+  return null;
+}
+
+function parseBoxes(raw: unknown): NormBox[] {
+  if (!Array.isArray(raw)) return [];
+  const boxes: NormBox[] = [];
+  for (const item of raw) {
+    if (
+      isRecord(item) &&
+      typeof item.x === "number" &&
+      typeof item.y === "number" &&
+      typeof item.w === "number" &&
+      typeof item.h === "number"
+    ) {
+      boxes.push({ x: item.x, y: item.y, w: item.w, h: item.h });
+    }
+  }
+  return boxes;
+}
+
+function parseImage(raw: unknown): PromptImage | null {
+  if (!isRecord(raw) || typeof raw.base64 !== "string" || typeof raw.ext !== "string") return null;
+  const bytes = base64ToBytes(raw.base64);
+  return bytes ? { bytes, ext: raw.ext } : null;
+}
+
+function parseIssuePromptDraft(raw: unknown): IssuePromptDraft | null {
+  if (!isRecord(raw)) return null;
+  const mode = parsePromptMode(raw.mode);
+  if (!mode) return null;
+  const shotMode: ShotMode = raw.shotMode === "crop" ? "crop" : "highlight";
+  return {
+    mode,
+    title: str(raw.title),
+    body: str(raw.body),
+    later: bool(raw.later),
+    createMore: bool(raw.createMore),
+    blockedBySelected: bool(raw.blockedBySelected),
+    image: parseImage(raw.image),
+    boxes: parseBoxes(raw.boxes),
+    shotMode,
+  };
+}
+
+function serializeIssuePromptDraft(draft: IssuePromptDraft, includeImage: boolean): string {
+  return JSON.stringify({
+    mode: draft.mode,
+    title: draft.title,
+    body: draft.body,
+    later: draft.later,
+    createMore: draft.createMore,
+    blockedBySelected: draft.blockedBySelected,
+    image: includeImage && draft.image ? { base64: bytesToBase64(draft.image.bytes), ext: draft.image.ext } : null,
+    boxes: includeImage && draft.image ? draft.boxes : [],
+    shotMode: draft.shotMode,
+  });
+}
+
+export function getIssuePromptDraft(): IssuePromptDraft | null {
+  if (issuePromptCache !== undefined) return issuePromptCache;
+  issuePromptCache = parseIssuePromptDraft(parseJson(readStorage(ISSUE_PROMPT_KEY)));
+  return issuePromptCache;
+}
+
+export function setIssuePromptDraft(draft: IssuePromptDraft | null): void {
+  issuePromptCache = draft;
+  if (draft === null) {
+    removeStorage(ISSUE_PROMPT_KEY);
+    return;
+  }
+  if (!writeStorage(ISSUE_PROMPT_KEY, serializeIssuePromptDraft(draft, true)) && draft.image) {
+    // Image exceeded storage quota: keep full draft in memory and persist all text/options.
+    writeStorage(ISSUE_PROMPT_KEY, serializeIssuePromptDraft(draft, false));
+  }
+}
+
+export function hasIssuePromptContent(draft: {
+  readonly title: string;
+  readonly body: string;
+  readonly image: PromptImage | null;
+}): boolean {
+  return draft.title.trim() !== "" || draft.body.trim() !== "" || draft.image !== null;
+}
+
+/** Resets in-memory caches so tests can simulate a fresh page reload. */
+export function resetDraftCachesForTest(): void {
+  composerCache = null;
+  issuePromptCache = undefined;
+}
