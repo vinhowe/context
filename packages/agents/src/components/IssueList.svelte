@@ -2,6 +2,7 @@
   import { nav } from "../keys/nav.svelte";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
+  import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
   import { cn } from "../lib/utils";
 
   const {
@@ -62,6 +63,7 @@
   {:else}
     {#each issueRows as item (item.id)}
       {@const warned = issuesStore.upstreamFor(item.id).length > 0}
+      {@const verifyStatus = item.status === "verify" ? issuesStore.verifyStatusFor(item.id) : null}
       {@const hasMeta = Boolean(item.claimedBy) || item.attachments.length > 0 || (item.threads?.length ?? 0) > 0}
       <button
         type="button"
@@ -82,7 +84,15 @@
           {#if warned}
             <span class="text-[0.625rem] font-medium text-amber-600 uppercase dark:text-amber-400">warn</span>
           {/if}
-          <span class="ml-auto text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
+          {#if verifyStatus && verifyStatus.state !== "unknown"}
+            <span
+              class={cn("ml-auto size-1.5 shrink-0 rounded-full", verifyDotTone(verifyStatus.state))}
+              title={verifyStatusTitle(verifyStatus)}
+            ></span>
+            <span class="text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
+          {:else}
+            <span class="ml-auto text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
+          {/if}
         </div>
         <span class="truncate font-medium text-foreground">{item.title}</span>
         {#if hasMeta}

@@ -217,6 +217,7 @@ final class ReviewStore {
     defer { syncing = false }
 
     do {
+      await reportDeployment(baseURL: trimmedBase)
       try await flushUnsentAssets(baseURL: trimmedBase)
       if !ops.isEmpty {
         try await pushOps(baseURL: trimmedBase, batch: ops)
@@ -279,6 +280,26 @@ final class ReviewStore {
     }
     unsentAssets = remaining
     Self.writeJSON(unsentAssets, to: unsentAssetsURL)
+  }
+
+  private struct DeploymentBody: Encodable {
+    let app: String
+    let device: String
+    let runningSha: String
+  }
+
+  private func reportDeployment(baseURL: String) async {
+    guard let sha = buildCommit, !sha.isEmpty,
+      let url = URL(string: "\(baseURL)/issues/deployments")
+    else { return }
+    var req = URLRequest(url: url)
+    req.httpMethod = "POST"
+    req.setValue("application/json", forHTTPHeaderField: "content-type")
+    req.timeoutInterval = 5
+    guard let body = try? JSONEncoder().encode(DeploymentBody(app: "canvas-ipad", device: deviceName, runningSha: sha))
+    else { return }
+    req.httpBody = body
+    _ = try? await URLSession.shared.data(for: req)
   }
 
   private struct PushBody: Encodable {

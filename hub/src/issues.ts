@@ -8,6 +8,12 @@
 import { createReadStream, statSync, watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
+import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.js";
+
+export interface IssuesHttpContext {
+  store: IssueStore;
+  deployments: DeploymentTracker;
+}
 
 const ASSET_TYPES: Partial<Record<string, string>> = {
   png: "image/png",
@@ -72,6 +78,16 @@ class IssueStreamHub {
       if (next.ops.length === 0) continue;
       client.cursor = next.cursor;
       client.res.write(`event: ops\ndata: ${JSON.stringify(next)}\n\n`);
+    }
+    if (this.clients.size === 0) this.stopWatching();
+  }
+
+  notifyDeployments(deployments: readonly DeploymentRecord[]): void {
+    if (this.clients.size === 0) return;
+    const frame = `event: deployments\ndata: ${JSON.stringify({ deployments })}\n\n`;
+    for (const client of [...this.clients]) {
+      if (client.res.writableEnded) this.clients.delete(client);
+      else client.res.write(frame);
     }
     if (this.clients.size === 0) this.stopWatching();
   }
@@ -208,9 +224,61 @@ function getStream(store: IssueStore, url: URL, req: IncomingMessage, res: Serve
   streamFor(store).subscribe(req, res, after);
 }
 
+function viewerHintFromUrl(url: URL): ViewerBuildHint | undefined {
+  const hint: ViewerBuildHint = {};
+  const app = url.searchParams.get("app");
+  const runningSha = url.searchParams.get("runningSha");
+  const rawStaged = url.searchParams.get("stagedSha");
+  if (app) hint.app = app;
+  if (runningSha) hint.runningSha = runningSha;
+  if (rawStaged !== null) hint.stagedSha = rawStaged || null;
+  return Object.keys(hint).length > 0 ? hint : undefined;
+}
+
+async function postDeployment(
+  ctx: IssuesHttpContext,
+  res: ServerResponse,
+  readBody: () => Promise<Buffer>,
+): Promise<void> {
+  const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
+  const deployment = ctx.deployments.upsert(parsed);
+  if (!deployment) {
+    sendJson(res, 400, { error: "expected { app, runningSha, stagedSha?, device? }" });
+    return;
+  }
+  streamFor(ctx.store).notifyDeployments(ctx.deployments.list());
+  sendJson(res, 200, { ok: true, deployment });
+}
+
+function getVerifyStatus(ctx: IssuesHttpContext, url: URL, res: ServerResponse): void {
+  const viewer = viewerHintFromUrl(url);
+  sendJson(res, 200, {
+    deployments: ctx.deployments.list(),
+    statuses: ctx.deployments.verifyStatuses(ctx.store.project(), viewer),
+  });
+}
+
+async function dispatchIssuesRoute(
+  ctx: IssuesHttpContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  readBody: () => Promise<Buffer>,
+): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://hub");
+  const key = `${req.method ?? "GET"} ${url.pathname}`;
+  if (key === "GET /issues/ops") getOps(ctx.store, url, res);
+  else if (key === "POST /issues/ops") await postOps(ctx.store, res, readBody);
+  else if (key === "GET /issues/state") getState(ctx.store, res);
+  else if (key === "GET /issues/stream") getStream(ctx.store, url, req, res);
+  else if (key === "GET /issues/deployments") sendJson(res, 200, { deployments: ctx.deployments.list() });
+  else if (key === "POST /issues/deployments") await postDeployment(ctx, res, readBody);
+  else if (key === "GET /issues/verify-status") getVerifyStatus(ctx, url, res);
+  else sendJson(res, 404, { error: "not found" });
+}
+
 /** Handle `/issues/*` requests; returns true if handled, false otherwise. */
 export async function handleIssuesHttp(
-  store: IssueStore,
+  ctx: IssuesHttpContext,
   req: IncomingMessage,
   res: ServerResponse,
   readBody: () => Promise<Buffer>,
@@ -223,14 +291,9 @@ export async function handleIssuesHttp(
     return true;
   }
   if (url.pathname.startsWith("/issues/assets/")) {
-    await handleIssueAsset(store, req, res, readBody);
+    await handleIssueAsset(ctx.store, req, res, readBody);
     return true;
   }
-  const key = `${req.method ?? "GET"} ${url.pathname}`;
-  if (key === "GET /issues/ops") getOps(store, url, res);
-  else if (key === "POST /issues/ops") await postOps(store, res, readBody);
-  else if (key === "GET /issues/state") getState(store, res);
-  else if (key === "GET /issues/stream") getStream(store, url, req, res);
-  else sendJson(res, 404, { error: "not found" });
+  await dispatchIssuesRoute(ctx, req, res, readBody);
   return true;
 }

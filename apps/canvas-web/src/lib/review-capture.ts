@@ -104,6 +104,24 @@ function openIssuesTracker(issueId?: string): void {
   window.open(`${base}/${hash}`, "context-issues");
 }
 
+declare const __BUILD_COMMIT__: string | undefined;
+
+/** Build-time git commit SHA injected by Vite, if available. */
+export function canvasBuildCommit(): string | undefined {
+  return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
+}
+
+/** Report the running Canvas Web build SHA to note-hub (best-effort, fails silently if unreachable). */
+export function reportCanvasDeployment(commit: string): void {
+  const clean = commit.trim();
+  if (!clean) return;
+  void fetch("/issues/deployments", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ app: "canvas-web", runningSha: clean }),
+  }).catch(() => undefined);
+}
+
 /** ReviewTransport for Canvas Web with live tab screenshot capture and Issues tracker deep-link. */
 export function createCanvasReviewTransport(): ReviewTransport {
   const base = createHttpReviewTransport("/__dev/feedback", "/__copy/review");

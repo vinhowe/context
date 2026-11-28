@@ -18,17 +18,26 @@ export interface AgentIssuesTarget {
   readonly issueId?: string | undefined;
 }
 
+export interface AgentBuildInfo {
+  readonly runningSha: string | null;
+  readonly stagedSha: string | null;
+  readonly subject?: string | undefined;
+  readonly builtAt?: string | undefined;
+}
+
 export interface AgentsViewProps {
   embedded?: boolean | undefined;
   copyStore?: CopyStore | undefined;
   defaultSshPeers?: readonly string[] | undefined;
   issuesUrl?: string | undefined;
   buildCommit?: string | undefined;
+  buildInfo?: AgentBuildInfo | null | undefined;
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
   initialIssues?: AgentIssuesTarget | null | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
+  onRestartToUpdate?: (() => void) | undefined;
   onExit?: (() => void) | undefined;
 }
 

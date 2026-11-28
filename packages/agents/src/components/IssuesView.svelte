@@ -22,12 +22,14 @@
     onSpawn,
     onOpenThread,
     onCapture,
+    onRestartToUpdate,
   }: {
     tab: IssueTab;
     initialIssueId?: string | undefined;
     onSpawn: (issue: Issue) => void;
     onOpenThread: (ref: IssueThreadRef) => void;
     onCapture?: (() => Promise<PromptImage | null>) | undefined;
+    onRestartToUpdate?: (() => void) | undefined;
   } = $props();
 
   let promptMode = $state<IssuePromptMode | null>(null);
@@ -302,5 +304,6 @@
     onEdit={(i: Issue) => (promptMode = { kind: "edit", issueId: i.id, title: i.title, body: i.body ?? "" })}
     onNote={(i: Issue) => (promptMode = { kind: "note", issueId: i.id, title: i.title })}
     onApproveCopy={(c: CopyDecision) => void approveSelected(null, c)}
+    {onRestartToUpdate}
   />
 </div>

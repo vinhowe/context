@@ -27,6 +27,7 @@
     onEdit,
     onNote,
     onApproveCopy,
+    onRestartToUpdate,
   }: {
     issue: Issue | null;
     copyItem: CopyDecision | null;
@@ -40,10 +41,12 @@
     onEdit: (issue: Issue) => void;
     onNote: (issue: Issue) => void;
     onApproveCopy: (decision: CopyDecision) => void;
+    onRestartToUpdate?: (() => void) | undefined;
   } = $props();
 
   const problems = $derived(issue ? issuesStore.upstreamFor(issue.id) : []);
   const dependents = $derived(issue ? issuesStore.dependentsOf(issue.id) : []);
+  const verifyStatus = $derived(issue?.status === "verify" ? issuesStore.verifyStatusFor(issue.id) : null);
   const lightboxItems = $derived<LightboxItem[]>(
     (issue?.attachments ?? []).map((att) => ({
       src: issuesStore.assetUrl(att),
@@ -179,7 +182,7 @@
         <div class="rounded-panel border bg-card p-3 whitespace-pre-wrap text-foreground">{issue.body}</div>
       {/if}
 
-      <IssueProvenance {issue} />
+      <IssueProvenance {issue} {verifyStatus} {onRestartToUpdate} />
 
       {#if issue.attachments.length > 0}
         <section class="flex flex-col gap-2">

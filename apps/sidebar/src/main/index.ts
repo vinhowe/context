@@ -224,11 +224,10 @@ function start(): void {
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
   );
+  const hubHttp = place.hub ? httpOf(place.hub) : null;
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
-  registerUpdateIpc(here, () => prepareShutdown());
-  registerReviewIpc(
-    new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device, readRunningCommit(here)),
-  );
+  registerUpdateIpc({ mainDir: here, hub: hubHttp, device, beforeRestart: () => prepareShutdown() });
+  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
   if (!agents.restore() && !place.test) {

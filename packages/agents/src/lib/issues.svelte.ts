@@ -33,6 +33,7 @@ import {
   type CreateIssueInput,
   type IssueTab,
 } from "./issues-helpers";
+import { fetchVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
 
 type IssuesConnection = "idle" | "connecting" | "live" | "offline";
 
@@ -40,8 +41,11 @@ class IssuesClient {
   ops = $state<IssueOp[]>([]);
   connection = $state<IssuesConnection>("idle");
   baseUrl = $state("");
+  verifyStatuses = $state<Record<string, VerifyBuildStatus>>({});
   buildCommit: string | undefined = defaultBuildCommit();
 
+  #buildInfo: BuildInfo | null = null;
+  #verifyTimer: ReturnType<typeof setTimeout> | null = null;
   #cursor = 0;
   #seen = new SvelteSet<string>();
   #source: EventSource | null = null;
@@ -78,6 +82,16 @@ class IssuesClient {
     return [...this.byId.values()].filter((i) => i.blockedBy.includes(id));
   }
 
+  verifyStatusFor(id: string): VerifyBuildStatus | null {
+    return this.verifyStatuses[id] ?? null;
+  }
+
+  setBuildInfo(info: BuildInfo | null): void {
+    this.#buildInfo = info;
+    if (info?.runningSha) this.buildCommit = info.runningSha;
+    this.#scheduleVerifyRefresh();
+  }
+
   assetUrl(att: Pick<IssueAttachment, "sha" | "ext">): string {
     return `${this.baseUrl}/issues/assets/${attachmentName(att)}`;
   }
@@ -91,7 +105,9 @@ class IssuesClient {
     const source = new EventSource(`${clean}/issues/stream?after=${String(this.#cursor)}`);
     this.#source = source;
     source.addEventListener("open", () => {
-      if (this.#source === source) this.connection = "live";
+      if (this.#source !== source) return;
+      this.connection = "live";
+      this.#scheduleVerifyRefresh();
     });
     source.addEventListener("ops", (event: MessageEvent<string>) => {
       const parsed = parseStreamOps(event.data);
@@ -99,6 +115,10 @@ class IssuesClient {
       this.#mergeOps(parsed.ops);
       if (parsed.cursor > this.#cursor) this.#cursor = parsed.cursor;
       this.connection = "live";
+      this.#scheduleVerifyRefresh();
+    });
+    source.addEventListener("deployments", () => {
+      this.#scheduleVerifyRefresh();
     });
     source.addEventListener("error", () => {
       if (this.#source === source) this.connection = "offline";
@@ -246,6 +266,24 @@ class IssuesClient {
   #closeStream(): void {
     this.#source?.close();
     this.#source = null;
+    if (this.#verifyTimer) {
+      clearTimeout(this.#verifyTimer);
+      this.#verifyTimer = null;
+    }
+  }
+
+  #scheduleVerifyRefresh(): void {
+    if (this.#verifyTimer) clearTimeout(this.#verifyTimer);
+    this.#verifyTimer = setTimeout(() => {
+      this.#verifyTimer = null;
+      void this.#refreshVerifyStatuses();
+    }, 60);
+  }
+
+  async #refreshVerifyStatuses(): Promise<void> {
+    if (typeof fetch === "undefined" || this.verify.length === 0) return;
+    const next = await fetchVerifyStatuses(this.baseUrl, this.#buildInfo);
+    if (next) this.verifyStatuses = next;
   }
 
   #mergeOps(incoming: readonly IssueOp[]): void {
@@ -275,4 +313,4 @@ class IssuesClient {
 
 export const issuesStore = new IssuesClient();
 export { formatIssueDraft, ISSUE_TABS, type IssueTab };
-export type { CopyDecision, Issue, IssueThreadRef };
+export type { BuildInfo, CopyDecision, Issue, IssueThreadRef, VerifyBuildStatus };

@@ -3,6 +3,7 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { IssueStore } from "@context/issues";
+import type { DeploymentTracker } from "./deployments.js";
 import { handleIssuesHttp } from "./issues.js";
 import { ASSET_NAME, olderEnvelope } from "./protocol.js";
 import type { Previews, Said } from "./previews.js";
@@ -24,6 +25,8 @@ export interface HttpContext {
   assets: AssetStore;
   /** Isolated repo-backed issue store (issues.ts); never touches hub.db. */
   issues: IssueStore;
+  /** Reported app deployments + git ancestry cache (deployments.ts). */
+  deployments: DeploymentTracker;
   /** Store pushed events and tell connected devices; returns the ids taken. */
   accept: (incoming: unknown[], from: string) => string[];
   devices: () => string[];
@@ -142,7 +145,7 @@ const ROUTES: Partial<Record<string, Route>> = {
 
 async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
-  if (await handleIssuesHttp(ctx.issues, req, res, () => body(req))) return;
+  if (await handleIssuesHttp({ store: ctx.issues, deployments: ctx.deployments }, req, res, () => body(req))) return;
   if (url.pathname.startsWith("/assets/")) {
     const name = url.pathname.slice("/assets/".length);
     if (!ASSET_NAME.test(name)) {

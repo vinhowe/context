@@ -25,6 +25,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { IssueStore } from "@context/issues";
+import { DeploymentTracker } from "./deployments.js";
 import { handler, MAX_BODY, type HttpContext } from "./http.js";
 import type { Fetcher } from "./pagefetch.js";
 import { Previews } from "./previews.js";
@@ -37,6 +38,8 @@ export interface HubOptions {
   dir: string;
   /** Separate directory for the repo-backed issue store (defaults to `<dir>/issues`). */
   issuesDir?: string;
+  /** Optional explicit `.git` directory for build-ancestry verification checks. */
+  gitDir?: string;
   port?: number;
   host?: string;
   log?: (line: string) => void;
@@ -140,10 +143,12 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const relay = new Relay(events, say);
   const assets = new AssetStore(join(opts.dir, "assets"));
   const issues = new IssueStore(opts.issuesDir ?? join(opts.dir, "issues"));
+  const deployments = new DeploymentTracker(issues.dir, opts.gitDir);
   const ctx: HttpContext = {
     events,
     assets,
     issues,
+    deployments,
     previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),
