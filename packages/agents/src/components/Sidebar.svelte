@@ -21,10 +21,13 @@
     type SidebarMachineSection,
     type SidebarThreadEntry,
   } from "../lib/sidebarSections";
-  import { archiveThread, shellView, unarchiveThread, type EnvironmentId } from "../lib/t3";
+  import { shellView, type EnvironmentId } from "../lib/t3";
+  import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
+  import type { ThreadMenuActionId } from "../lib/threadContextMenu";
   import { cn } from "../lib/utils";
   import SidebarProject from "./SidebarProject.svelte";
   import Text from "./Text.svelte";
+  import ThreadContextMenu from "./ThreadContextMenu.svelte";
 
   /** This app's own machine, where an old link without a machine points. */
   const {
@@ -39,6 +42,9 @@
 
   /** Collapsed by default; tracks expanded per-project Archived sections by `archiveKey`. */
   const expandedArchives = new SvelteSet<string>();
+
+  let contextMenu = $state<{ readonly entry: SidebarThreadEntry; readonly x: number; readonly y: number } | null>(null);
+  let renamingKey = $state<string | null>(null);
 
   const opened = $derived.by(() => {
     if (route.current.view !== "thread") return null;
@@ -81,40 +87,41 @@
     if (entry) openEntry(entry);
   }
 
-  function archive(id: string | null) {
+  function archiveWithConfirm(id: string | null) {
     const entry = id ? navIndex.threadsByKey.get(id) : undefined;
     if (!entry || entry.archived) return;
-    const thread = entry.thread;
-    nav.ask(copy("agents.sidebar.archive_ask", { title: thread.title }), () => {
-      archiveThread(entry.environmentId, thread.id).then(
-        () => {
-          if (opened === entry.key) route.openNew();
-          nav.message = copy("agents.sidebar.archived", { title: thread.title });
-        },
-        (cause: unknown) => {
-          const error = cause instanceof Error ? cause.message : String(cause);
-          nav.message = copy("agents.sidebar.archive_failed", { error });
-        },
-      );
-    });
-  }
-
-  function unarchiveEntry(entry: SidebarThreadEntry) {
-    const thread = entry.thread;
-    unarchiveThread(entry.environmentId, thread.id).then(
-      () => {
-        nav.message = copy("agents.sidebar.unarchived", { title: thread.title });
-      },
-      (cause: unknown) => {
-        const error = cause instanceof Error ? cause.message : String(cause);
-        nav.message = copy("agents.sidebar.unarchive_failed", { error });
-      },
-    );
+    nav.ask(copy("agents.sidebar.archive_ask", { title: entry.thread.title }), () => performArchive(entry, opened));
   }
 
   function unarchiveById(id: string | null) {
     const entry = id ? navIndex.threadsByKey.get(id) : undefined;
-    if (entry?.archived) unarchiveEntry(entry);
+    if (entry?.archived) performUnarchive(entry);
+  }
+
+  function startRenameById(id: string | null) {
+    const entry = id ? navIndex.threadsByKey.get(id) : undefined;
+    if (!entry) return;
+    contextMenu = null;
+    renamingKey = entry.key;
+  }
+
+  function openContextMenu(entry: SidebarThreadEntry, event: MouseEvent) {
+    event.preventDefault();
+    renamingKey = null;
+    nav.point("sidebar", entry.key);
+    contextMenu = { entry, x: event.clientX, y: event.clientY };
+  }
+
+  function handleMenuAction(action: ThreadMenuActionId) {
+    if (!contextMenu) return;
+    runThreadMenuAction(action, contextMenu.entry, opened, (key) => {
+      renamingKey = key;
+    });
+  }
+
+  function commitRename(entry: SidebarThreadEntry, nextTitle: string) {
+    renamingKey = null;
+    performRename(entry, nextTitle);
   }
 
   /** Opens the visible thread `delta` places from the open one; from no open thread, starts at the end. */
@@ -135,19 +142,19 @@
       actions: {
         open: (id) => {
           if (id === null) return;
-          if (isArchiveSectionKey(id)) {
-            toggleArchiveSection(id);
-            return;
+          if (isArchiveSectionKey(id)) toggleArchiveSection(id);
+          else {
+            openById(id);
+            nav.focus("transcript");
           }
-          openById(id);
-          nav.focus("transcript");
         },
         preview: (id) => {
           if (id === null) return;
           if (isArchiveSectionKey(id)) toggleArchiveSection(id);
           else openById(id);
         },
-        archive,
+        rename: startRenameById,
+        archive: archiveWithConfirm,
         unarchive: unarchiveById,
       },
     }),
@@ -160,6 +167,12 @@
     if (opened === null) return;
     const archiveKey = navIndex.archiveKeyByThread.get(opened);
     if (archiveKey && !expandedArchives.has(archiveKey)) expandedArchives.add(archiveKey);
+  });
+
+  // Close transient menu or inline rename if its target thread disappears.
+  $effect(() => {
+    if (contextMenu && !navIndex.threadsByKey.has(contextMenu.entry.key)) contextMenu = null;
+    if (renamingKey && !navIndex.threadsByKey.has(renamingKey)) renamingKey = null;
   });
 
   // The cursor starts on the open thread and moves to each thread that opens, once it is listed.
@@ -271,6 +284,8 @@
             {cursor}
             {active}
             archiveExpanded={expandedArchives.has(group.archiveKey)}
+            {renamingKey}
+            menuTargetKey={contextMenu?.entry.key ?? null}
             onOpenThread={(entry: SidebarThreadEntry) => {
               nav.point("sidebar", entry.key);
               openEntry(entry);
@@ -279,7 +294,10 @@
               nav.point("sidebar", archiveKey);
               toggleArchiveSection(archiveKey);
             }}
-            onUnarchive={unarchiveEntry}
+            onUnarchive={performUnarchive}
+            onContextMenu={openContextMenu}
+            onCommitRename={commitRename}
+            onCancelRename={() => (renamingKey = null)}
           />
         {:else}
           <p class="px-3 py-2 text-muted-foreground">
@@ -293,4 +311,13 @@
       </p>
     {/each}
   </div>
+  {#if contextMenu}
+    <ThreadContextMenu
+      entry={contextMenu.entry}
+      x={contextMenu.x}
+      y={contextMenu.y}
+      onSelect={handleMenuAction}
+      onClose={() => (contextMenu = null)}
+    />
+  {/if}
 </nav>

@@ -773,6 +773,10 @@ template = "Next region"
 status = "draft"
 template = "Previous region"
 
+[entries."agents.keys.rename"]
+status = "draft"
+template = "Rename thread"
+
 [entries."agents.keys.stop"]
 status = "draft"
 template = "Stop the running turn"
@@ -1032,6 +1036,66 @@ template = "No projects"
 [entries."agents.sidebar.no_threads"]
 status = "draft"
 template = "No threads"
+
+[entries."agents.sidebar.copied_branch"]
+status = "draft"
+template = "Copied branch"
+
+[entries."agents.sidebar.copied_id"]
+status = "draft"
+template = "Copied thread ID"
+
+[entries."agents.sidebar.delete_failed"]
+status = "draft"
+template = "Delete failed: {error}"
+
+[entries."agents.sidebar.deleted"]
+status = "draft"
+template = "Deleted “{title}”"
+
+[entries."agents.sidebar.menu_archive"]
+status = "draft"
+template = "Archive"
+
+[entries."agents.sidebar.menu_copy_branch"]
+status = "draft"
+template = "Copy branch"
+
+[entries."agents.sidebar.menu_copy_id"]
+status = "draft"
+template = "Copy thread ID"
+
+[entries."agents.sidebar.menu_delete"]
+status = "draft"
+template = "Delete"
+
+[entries."agents.sidebar.menu_delete_confirm"]
+status = "draft"
+template = "Confirm delete"
+
+[entries."agents.sidebar.menu_label"]
+status = "draft"
+template = "Thread actions"
+
+[entries."agents.sidebar.menu_rename"]
+status = "draft"
+template = "Rename"
+
+[entries."agents.sidebar.menu_restore"]
+status = "draft"
+template = "Restore"
+
+[entries."agents.sidebar.rename_failed"]
+status = "draft"
+template = "Rename failed: {error}"
+
+[entries."agents.sidebar.rename_label"]
+status = "draft"
+template = "Rename thread"
+
+[entries."agents.sidebar.renamed"]
+status = "draft"
+template = "Renamed to “{title}”"
 
 [entries."agents.ssh.connect_failed"]
 status = "draft"

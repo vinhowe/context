@@ -8,6 +8,7 @@
   import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
+  import ThreadRenameInput from "./ThreadRenameInput.svelte";
 
   const {
     group,
@@ -15,18 +16,28 @@
     cursor,
     active,
     archiveExpanded,
+    renamingKey,
+    menuTargetKey,
     onOpenThread,
     onToggleArchive,
     onUnarchive,
+    onContextMenu,
+    onCommitRename,
+    onCancelRename,
   }: {
     group: SidebarProjectGroup;
     opened: string | null;
     cursor: string | null;
     active: boolean;
     archiveExpanded: boolean;
+    renamingKey: string | null;
+    menuTargetKey: string | null;
     onOpenThread: (entry: SidebarThreadEntry) => void;
     onToggleArchive: (archiveKey: string) => void;
     onUnarchive: (entry: SidebarThreadEntry) => void;
+    onContextMenu: (entry: SidebarThreadEntry, event: MouseEvent) => void;
+    onCommitRename: (entry: SidebarThreadEntry, nextTitle: string) => void;
+    onCancelRename: () => void;
   } = $props();
 
   const cursorBorder = (id: string) => id === cursor && (active ? "border-primary" : "border-muted-foreground/40");
@@ -41,20 +52,41 @@
   </h3>
 
   {#each group.entries as entry (entry.key)}
-    <button
-      class={cn(
-        "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs hover:bg-sidebar-accent/60",
-        entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
-        cursorBorder(entry.key),
-      )}
-      data-nav-id={entry.key}
-      data-cursor={entry.key === cursor || undefined}
-      tabindex="-1"
-      onclick={() => onOpenThread(entry)}
-    >
-      <StatusDot status={entry.thread.status} />
-      <span class="truncate">{entry.thread.title}</span>
-    </button>
+    {#if entry.key === renamingKey}
+      <div
+        class={cn(
+          "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs",
+          entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
+          cursorBorder(entry.key),
+        )}
+        data-nav-id={entry.key}
+        data-cursor={entry.key === cursor || undefined}
+      >
+        <StatusDot status={entry.thread.status} />
+        <ThreadRenameInput
+          title={entry.thread.title}
+          onCommit={(nextTitle: string) => onCommitRename(entry, nextTitle)}
+          onCancel={onCancelRename}
+        />
+      </div>
+    {:else}
+      <button
+        class={cn(
+          "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs hover:bg-sidebar-accent/60",
+          entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
+          entry.key === menuTargetKey && entry.key !== opened && "bg-sidebar-accent/70",
+          cursorBorder(entry.key),
+        )}
+        data-nav-id={entry.key}
+        data-cursor={entry.key === cursor || undefined}
+        tabindex="-1"
+        onclick={() => onOpenThread(entry)}
+        oncontextmenu={(event) => onContextMenu(entry, event)}
+      >
+        <StatusDot status={entry.thread.status} />
+        <span class="truncate">{entry.thread.title}</span>
+      </button>
+    {/if}
   {/each}
 
   {#if group.entries.length === 0 && group.archivedEntries.length === 0}
@@ -87,32 +119,45 @@
             class={cn(
               "group/archived flex h-7 w-full items-center gap-1 border-l-2 border-transparent pr-1.5 hover:bg-sidebar-accent/60",
               entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
+              entry.key === menuTargetKey && entry.key !== opened && "bg-sidebar-accent/70",
               cursorBorder(entry.key),
             )}
             data-nav-id={entry.key}
             data-cursor={entry.key === cursor || undefined}
           >
-            <button
-              class={cn(
-                "flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left text-xs",
-                entry.key === opened ? "text-sidebar-accent-foreground" : "text-muted-foreground",
-              )}
-              tabindex="-1"
-              onclick={() => onOpenThread(entry)}
-            >
-              <StatusDot status={entry.thread.status} />
-              <span class="truncate">{entry.thread.title}</span>
-            </button>
-            <button
-              class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
-              tabindex="-1"
-              title={plain(copy("agents.sidebar.unarchive"))}
-              aria-label={plain(copy("agents.sidebar.unarchive"))}
-              data-action="unarchive-thread"
-              onclick={() => onUnarchive(entry)}
-            >
-              <ArchiveRestore class="size-3" />
-            </button>
+            {#if entry.key === renamingKey}
+              <div class="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-xs">
+                <StatusDot status={entry.thread.status} />
+                <ThreadRenameInput
+                  title={entry.thread.title}
+                  onCommit={(nextTitle: string) => onCommitRename(entry, nextTitle)}
+                  onCancel={onCancelRename}
+                />
+              </div>
+            {:else}
+              <button
+                class={cn(
+                  "flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left text-xs",
+                  entry.key === opened ? "text-sidebar-accent-foreground" : "text-muted-foreground",
+                )}
+                tabindex="-1"
+                onclick={() => onOpenThread(entry)}
+                oncontextmenu={(event) => onContextMenu(entry, event)}
+              >
+                <StatusDot status={entry.thread.status} />
+                <span class="truncate">{entry.thread.title}</span>
+              </button>
+              <button
+                class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
+                tabindex="-1"
+                title={plain(copy("agents.sidebar.unarchive"))}
+                aria-label={plain(copy("agents.sidebar.unarchive"))}
+                data-action="unarchive-thread"
+                onclick={() => onUnarchive(entry)}
+              >
+                <ArchiveRestore class="size-3" />
+              </button>
+            {/if}
           </div>
         {/each}
       </div>
