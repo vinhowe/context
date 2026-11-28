@@ -66,6 +66,10 @@ export class AgentsWindow {
     return Boolean(this.win && !this.win.isDestroyed() && this.win.isVisible());
   }
 
+  isMinimized(): boolean {
+    return Boolean(this.win && !this.win.isDestroyed() && this.win.isMinimized());
+  }
+
   send(channel: string, payload: unknown): void {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
@@ -145,6 +149,7 @@ export class AgentsWindow {
     if (win.isDestroyed()) return;
     win.webContents.setBackgroundThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
+    if (win.isMinimized()) win.restore();
     win.show();
     if (process.platform === "darwin") app.focus({ steal: true });
     win.focus();

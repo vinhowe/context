@@ -22,6 +22,7 @@ import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
 import { AgentsBackend } from "./agents-backend.js";
 import { AgentsWindow } from "./agents-window.js";
+import { handleAppActivate, type ActivateTargets } from "./activate.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
@@ -178,6 +179,14 @@ function startCompanionWindows(
   return { writing, agents };
 }
 
+function watchActivate(targets: ActivateTargets): void {
+  const onActivate = () => {
+    handleAppActivate(targets);
+  };
+  app.on("activate", onActivate);
+  app.on("second-instance", onActivate);
+}
+
 function start(): void {
   startReached("ready");
   watchMainStalls();
@@ -208,6 +217,7 @@ function start(): void {
   cycle = new Cycle(sidebar, native);
   const { writing, agents } = startCompanionWindows(sidebar, place.test);
   const popouts = startPopOuts(here, app.getPath("userData"));
+  watchActivate({ agents, writing, popouts, sidebar });
   watchReminders(
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
