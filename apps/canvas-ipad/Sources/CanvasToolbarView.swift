@@ -308,6 +308,10 @@ struct CanvasToolDockView: View {
       .gesture(dockDragGesture(minimumDistance: 4))
 
       toolsContainer
+        .simultaneousGesture(
+          dockDragGesture(minimumDistance: 14),
+          isEnabled: !needsScroll || dock.isDragging
+        )
     }
     .onChange(of: isGestureActive) { _, active in
       if !active && dock.isDragging {
@@ -334,7 +338,6 @@ struct CanvasToolDockView: View {
       }
     } else {
       toolsContent
-        .simultaneousGesture(dockDragGesture(minimumDistance: 14))
     }
   }
 

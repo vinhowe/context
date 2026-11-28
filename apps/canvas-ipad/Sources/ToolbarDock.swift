@@ -40,51 +40,95 @@ enum ToolbarDockGeometry {
   static let topBarClearance: CGFloat = 64
   static let bottomUtilityClearance: CGFloat = 68
   static let sideDockClearance: CGFloat = 68
+  static let minimumSwitchTravel: CGFloat = 20
+  static let maxRubberBandOffset: CGFloat = 20
+  static let rubberBandResistance: CGFloat = 72
 
-  /// Pick the closest viewport edge using aspect-normalized distance so portrait,
-  /// landscape, and Split View widths all snap symmetrically.
-  static func nearestEdge(for point: CGPoint, in viewport: CGSize) -> ToolbarDockEdge {
+  /// Aspect-normalized distance from `point` to a viewport edge in `[0, 1]`.
+  static func normalizedEdgeDistance(
+    from point: CGPoint,
+    to edge: ToolbarDockEdge,
+    in viewport: CGSize
+  ) -> CGFloat {
     let width = max(viewport.width, 1)
     let height = max(viewport.height, 1)
     let nx = min(max(point.x / width, 0), 1)
     let ny = min(max(point.y / height, 0), 1)
 
-    let candidates: [(ToolbarDockEdge, CGFloat)] = [
-      (.bottom, 1 - ny),
-      (.left, nx),
-      (.right, 1 - nx),
-      (.top, ny),
-    ]
-    return candidates.min(by: { $0.1 < $1.1 })?.0 ?? .bottom
+    switch edge {
+    case .bottom: return 1 - ny
+    case .left: return nx
+    case .right: return 1 - nx
+    case .top: return ny
+    }
   }
 
-  /// Resolve final snap edge on release, honoring intentional flicks while keeping slow
-  /// drags aligned with the live ghost preview.
-  static func targetEdge(
-    forDropCenter dropCenter: CGPoint,
+  /// Pick the closest viewport edge using aspect-normalized distance so portrait,
+  /// landscape, and Split View widths all snap symmetrically.
+  static func nearestEdge(for point: CGPoint, in viewport: CGSize) -> ToolbarDockEdge {
+    ToolbarDockEdge.allCases.min(by: {
+      normalizedEdgeDistance(from: point, to: $0, in: viewport)
+        < normalizedEdgeDistance(from: point, to: $1, in: viewport)
+    }) ?? .bottom
+  }
+
+  /// Live magnetic edge selection with hysteresis so hovering near a diagonal or
+  /// center boundary never flickers between edges.
+  static func liveSnapEdge(
+    for pointer: CGPoint,
+    currentEdge: ToolbarDockEdge,
+    in viewport: CGSize
+  ) -> ToolbarDockEdge {
+    let candidate = nearestEdge(for: pointer, in: viewport)
+    guard candidate != currentEdge else { return currentEdge }
+
+    let minDimension = max(min(viewport.width, viewport.height), 1)
+    let hysteresis = min(0.10, max(0.045, 40 / minDimension))
+    let candidateDistance = normalizedEdgeDistance(from: pointer, to: candidate, in: viewport)
+    let currentDistance = normalizedEdgeDistance(from: pointer, to: currentEdge, in: viewport)
+
+    return (candidateDistance + hysteresis < currentDistance) ? candidate : currentEdge
+  }
+
+  /// Resolve final edge on release: normal drags always stay on the live snapped edge
+  /// the user is already seeing; brisk flicks honor the throw direction.
+  static func releaseEdge(
+    for pointer: CGPoint,
     velocity: CGSize,
+    currentEdge: ToolbarDockEdge,
     in viewport: CGSize
   ) -> ToolbarDockEdge {
     let speed = hypot(velocity.width, velocity.height)
-    guard speed > 320 else {
-      return nearestEdge(for: dropCenter, in: viewport)
+    guard speed > 450 else {
+      return currentEdge
     }
+    let maxThrow = max(viewport.width, viewport.height) * 0.55
     let projected = CGPoint(
-      x: dropCenter.x + max(-260, min(260, velocity.width * 0.18)),
-      y: dropCenter.y + max(-260, min(260, velocity.height * 0.18))
+      x: pointer.x + max(-maxThrow, min(maxThrow, velocity.width * 0.35)),
+      y: pointer.y + max(-maxThrow, min(maxThrow, velocity.height * 0.35))
     )
-    return nearestEdge(for: projected, in: viewport)
+    return liveSnapEdge(for: projected, currentEdge: currentEdge, in: viewport)
   }
 
-  /// Keep the live dragged dock center comfortably inside the viewport.
-  static func clampDragCenter(_ point: CGPoint, in viewport: CGSize) -> CGPoint {
-    let margin: CGFloat = 24
-    let maxX = max(margin, viewport.width - margin)
-    let maxY = max(margin, viewport.height - margin)
-    return CGPoint(
-      x: min(max(point.x, margin), maxX),
-      y: min(max(point.y, margin), maxY)
-    )
+  /// Smooth, radially damped rubber-band tug toward the pointer while holding the
+  /// toolbar at its currently-snapped magnetic edge, with extra bezel resistance so
+  /// the dock never clips off-screen.
+  static func rubberBandOffset(for delta: CGSize, dockedAt edge: ToolbarDockEdge) -> CGSize {
+    let distance = hypot(delta.width, delta.height)
+    guard distance > 0.001 else { return .zero }
+    let damped = maxRubberBandOffset * (distance / (distance + rubberBandResistance))
+    let scale = damped / distance
+    var dx = delta.width * scale
+    var dy = delta.height * scale
+    let bezelDamping: CGFloat = 0.25
+    switch edge {
+    case .bottom where dy > 0: dy *= bezelDamping
+    case .top where dy < 0: dy *= bezelDamping
+    case .left where dx < 0: dx *= bezelDamping
+    case .right where dx > 0: dx *= bezelDamping
+    default: break
+    }
+    return CGSize(width: dx, height: dy)
   }
 
   /// Maximum width/height available to the dock at a given edge before falling back to scroll.
@@ -207,27 +251,5 @@ struct DockGrabHandle: View {
       .accessibilityAction(named: "Dock to left") { onSelectEdge(.left) }
       .accessibilityAction(named: "Dock to right") { onSelectEdge(.right) }
       .accessibilityAction(named: "Dock to top") { onSelectEdge(.top) }
-  }
-}
-
-/// Translucent achromatic snap target outline shown while dragging the tool dock.
-struct ToolbarDockGhostView: View {
-  let center: CGPoint
-  let size: CGSize
-
-  var body: some View {
-    RoundedRectangle(cornerRadius: 12, style: .continuous)
-      .fill(Color.primary.opacity(0.06))
-      .overlay(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .strokeBorder(
-            Color.primary.opacity(0.28),
-            style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
-          )
-      )
-      .frame(width: size.width, height: size.height)
-      .position(center)
-      .allowsHitTesting(false)
-      .transition(.opacity.combined(with: .scale(scale: 0.98)))
   }
 }
