@@ -5,7 +5,7 @@
 import * as DateTime from "effect/DateTime";
 
 import type { PickerItem } from "../keys/picker";
-import { copy, type CopyRef, type Text } from "./copy";
+import { copy, type CopyRef } from "./copy";
 import type { Project, ServerProvider, ShellView, VcsRef } from "./t3";
 import type { Machine } from "./machines";
 import { branchItems, workspaceModeItems, type WorkspaceMode } from "./worktreeForm";
@@ -123,13 +123,16 @@ export const ACCESS: readonly PickerItem[] = [
   { value: "approval-required", label: copy("agents.access.ask_everything") },
 ];
 
-/** Where a machine is: this one, or its address. */
-export const machineNote = (machine: Machine): Text =>
-  machine.kind === "local" ? copy("agents.machine.this_machine") : (machine.address ?? machine.kind);
+/** Where a remote machine is: its address, or its kind. Local machines need no note. */
+export const machineNote = (machine: Machine): string | undefined =>
+  machine.kind === "local" ? undefined : (machine.address ?? machine.kind);
 
 function machineItems(machines: readonly Machine[], canConnect: boolean): PickerItem[] {
   return [
-    ...machines.map((machine) => ({ value: machine.id, label: machine.label, detail: machineNote(machine) })),
+    ...machines.map((machine) => {
+      const detail = machineNote(machine);
+      return { value: machine.id, label: machine.label, ...(detail ? { detail } : {}) };
+    }),
     ...(canConnect
       ? [{ value: CONNECT, label: copy("agents.form.connect_ssh"), detail: copy("agents.form.ssh_config") }]
       : []),
