@@ -6,6 +6,7 @@ import {
   formatIssueDraft,
   ISSUE_TABS,
   isIssueBlocked,
+  issueStatusLabel,
   TAB_LABELS,
   tabForIssue,
   tabForStatus,
@@ -31,6 +32,17 @@ describe("ISSUE_TABS", () => {
   it("lists blocked between active and later with a label", () => {
     expect(ISSUE_TABS).toEqual(["verify", "ready", "active", "blocked", "later", "copy", "all"]);
     expect(TAB_LABELS.blocked).toBe("Blocked");
+  });
+});
+
+describe("issueStatusLabel", () => {
+  it("maps every issue status to consistent user-facing wording with Active for in_progress", () => {
+    expect(issueStatusLabel("in_progress")).toBe("Active");
+    expect(issueStatusLabel("open")).toBe("Open");
+    expect(issueStatusLabel("verify")).toBe("Verify");
+    expect(issueStatusLabel("later")).toBe("Later");
+    expect(issueStatusLabel("closed")).toBe("Closed");
+    expect(issueStatusLabel("dismissed")).toBe("Dismissed");
   });
 });
 

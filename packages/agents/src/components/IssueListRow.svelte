@@ -1,5 +1,6 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
+  import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type Issue } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
@@ -57,10 +58,10 @@
         class={cn("ml-auto size-1.5 shrink-0 rounded-full", verifyDotTone(verifyStatus.state))}
         title={verifyStatusTitle(verifyStatus)}
       ></span>
-      <span class="shrink-0 text-[0.625rem] text-muted-foreground uppercase">{item.status.replace("_", " ")}</span>
+      <span class="shrink-0 text-[0.625rem] text-muted-foreground uppercase">{issueStatusLabel(item.status)}</span>
     {:else}
       <span class="ml-auto shrink-0 text-[0.625rem] text-muted-foreground uppercase">
-        {item.status.replace("_", " ")}
+        {issueStatusLabel(item.status)}
       </span>
     {/if}
   </div>

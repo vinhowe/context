@@ -3,7 +3,7 @@
  */
 import { nav } from "../keys/nav.svelte";
 import { countIssuesByApp, ISSUE_APPS, normalizeIssueApp, type IssueAppId } from "./issueApps";
-import { TAB_LABELS } from "./issues-helpers";
+import { issueStatusLabel, TAB_LABELS } from "./issues-helpers";
 import { ISSUE_TABS, issuesStore, type Issue, type IssueTab } from "./issues.svelte";
 import { issueUndoStack } from "./issueUndo";
 
@@ -19,7 +19,7 @@ export function openIssueBlockersPicker(issue: Issue | null): void {
     items: candidates.map((c) => ({
       value: c.id,
       label: `${issue.blockedBy.includes(c.id) ? "[x] " : ""}${c.id} ${c.title}`,
-      detail: c.status,
+      detail: issueStatusLabel(c.status),
     })),
     onPick: (blockerId) => {
       void issuesStore.toggleBlocker(issue.id, blockerId).then((res) => {
@@ -81,7 +81,7 @@ export function openIssueFilterPicker(opts: IssueFilterPickerOptions): void {
   const issueItems = issuesStore.all.map((i) => ({
     value: `issue:${i.id}`,
     label: `${i.id} ${i.title}`,
-    detail: i.status,
+    detail: issueStatusLabel(i.status),
   }));
   nav.openPicker({
     title: "Filter by app, tab, or issue",

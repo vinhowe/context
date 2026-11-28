@@ -9,6 +9,7 @@
   import { nav } from "../keys/nav.svelte";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
+  import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import IssueActions from "./IssueActions.svelte";
@@ -95,7 +96,7 @@
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="flex flex-wrap items-center gap-2">
             <span class={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase", statusTone(issue.status))}>
-              {issue.status.replace("_", " ")}
+              {issueStatusLabel(issue.status)}
             </span>
             <span class="font-mono text-muted-foreground">{issue.id}</span>
             {#if issue.app}<span class="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{issue.app}</span>{/if}
@@ -146,7 +147,7 @@
                   class="text-left wrap-break-word underline-offset-2 hover:underline"
                   onclick={() => onSelectIssue(p.blockerId)}
                 >
-                  {p.blockerId} ({p.status}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
+                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
                 </button>
               {/each}
             </div>
@@ -208,7 +209,7 @@
                 <span class="shrink-0 font-mono text-foreground">{blockerId}</span>
                 {#if blocker}
                   <span class="truncate text-foreground">{blocker.title}</span>
-                  <span class="ml-auto shrink-0 text-muted-foreground">{blocker.status}</span>
+                  <span class="ml-auto shrink-0 text-muted-foreground">{issueStatusLabel(blocker.status)}</span>
                 {/if}
               </button>
             {/each}
@@ -222,7 +223,7 @@
                 <span class="shrink-0 text-muted-foreground">blocks</span>
                 <span class="shrink-0 font-mono text-foreground">{dep.id}</span>
                 <span class="truncate text-foreground">{dep.title}</span>
-                <span class="ml-auto shrink-0 text-muted-foreground">{dep.status}</span>
+                <span class="ml-auto shrink-0 text-muted-foreground">{issueStatusLabel(dep.status)}</span>
               </button>
             {/each}
           </section>
