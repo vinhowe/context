@@ -15,6 +15,8 @@
       "Bash(pnpm issue *)",
       "Bash(pnpm shot)",
       "Bash(pnpm shot *)",
+      "Bash(bash scripts/redeploy-sidebar.sh)",
+      "Bash(scripts/redeploy-sidebar.sh)",
       "Bash(pnpm --filter * test)",
       "Bash(pnpm --filter * typecheck)",
       "Bash(npx vitest run *)",

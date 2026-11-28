@@ -59,7 +59,7 @@ Geometry Law (uniform container padding + derived outer radii), and UI Copy Prov
   to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).
-- `pnpm format`; `scripts/redeploy-sidebar.sh` and `scripts/redeploy.sh` deploy to photon.
+- `pnpm format`; `scripts/redeploy-sidebar.sh` stages a desktop update into `out.next` on photon (non-disruptive — shows a **Restart to update** pill; only pass `--now` to force-restart when explicitly asked); `scripts/redeploy.sh` deploys the legacy overlay.
 - `T3_SERVER_URL=<server> pnpm -C packages/agents dev`: Agents client dev server against a T3 server.
 - On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.
 
@@ -69,5 +69,5 @@ Shared across all worktrees (`packages/issues`, `.git/issues/ops.jsonl`; `pnpm i
 
 - **Orient & claim:** `pnpm issue ready [--app X]`, `show <id>` (includes local screenshot paths), and `claim <id>` before starting so parallel worktrees don't collide.
 - **File discoveries & blockers:** log side bugs or follow-ups without derailing the current task via `pnpm issue add "<title>" [--app X] [--later] [--blocked-by ID] [--from ID]`, and wire prerequisites with `block <id> <blocker-id>`.
-- **Finish into `verify` with proof:** make one clean commit per issue (never push unless asked), then run `pnpm issue done <id> --note "..." --commit <sha> [--attach <file> --caption "after"]` (for UI fixes, snap an after screenshot with `pnpm shot agents --hash ... --out /tmp/after.png` and attach it; for non-UI fixes, summarize verification in `--note`); only `close` when the user explicitly asks.
+- **Finish into `verify` with proof:** make one clean commit per issue (never push unless asked), then run `pnpm issue done <id> --note "..." --commit <sha> [--attach <file> --caption "after"]` (for UI fixes, snap an after screenshot with `pnpm shot agents --hash ... --out /tmp/after.png` and attach it; for desktop `sidebar`/`agents`/`dev-review` fixes, run `bash scripts/redeploy-sidebar.sh` — never `--now` unless asked — to stage the update so the user's **Restart to update** pill appears; for non-UI fixes, summarize verification in `--note`); only `close` when the user explicitly asks.
 - **Respect upstream warnings & copy guardrails:** if `show`/`ready` flags `WARN: upstream reopened`, inspect that blocker before building further on it; never record `copy` approvals or run `apply-copy` unless asked.

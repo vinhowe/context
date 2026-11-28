@@ -104,7 +104,7 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   }
   lines.push(
     "",
-    `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`) and run \`pnpm issue done ${issue.id} --note "..." --attach /tmp/after.png --caption "after"\`.`,
+    `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, commit cleanly (never push), attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`), run \`pnpm issue done ${issue.id} --note "..." --commit <sha> --attach /tmp/after.png --caption "after"\`, and for desktop fixes (\`sidebar\`/\`agents\`/\`dev-review\`) run \`bash scripts/redeploy-sidebar.sh\` (without \`--now\`) to stage the update.`,
   );
   return { text: lines.join("\n"), entryTitle: `${issue.id} ${issue.title}` };
 }
