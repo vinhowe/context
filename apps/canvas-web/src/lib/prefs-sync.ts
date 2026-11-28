@@ -2,9 +2,16 @@ import type { ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 const OWNER_KEY = "canvas:user-prefs";
 const GUEST_KEY = "canvas:guest-prefs";
+let runtimeGuestMode = false;
 
-/** Share-link visitors (`?share=...` or `?guest=1`) never inherit owner Vim/tool preferences. */
+/** Mark the active session as a Cloudflare Worker guest even if `?guest=1` was stripped. */
+export function setGuestSessionMode(active: boolean): void {
+  runtimeGuestMode = active;
+}
+
+/** Share-link visitors (`?share=...`, `?guest=1`, or `/api/session` guest) never inherit owner preferences. */
 function isShareGuest(): boolean {
+  if (runtimeGuestMode) return true;
   const params = new URLSearchParams(window.location.search);
   return params.has("share") || params.has("guest");
 }

@@ -55,6 +55,10 @@ build-wasm:
     RUSTFLAGS="" cargo build --target wasm32-unknown-unknown -p canvas-wasm
     wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/debug/canvas_wasm.wasm
 
+build-wasm-release:
+    RUSTFLAGS="" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
+    wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/release/canvas_wasm.wasm
+
 build-ipad-sim:
     bash scripts/build-ipad.sh sim
 

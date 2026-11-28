@@ -1,8 +1,11 @@
 import { oklchToLinearRgba } from "#lib/color";
-import type { HoverReticle } from "#lib/gpu/types";
+import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
+import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
+import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
 import { CanvasInputController, type RawKeyEvent, type ToolMode } from "#lib/input";
+import { loadUserPrefsJson } from "#lib/prefs-sync";
 import type { CanvasSyncTransport } from "#lib/sync";
-import { type CanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export interface InputBindings {
   getBridge: () => CanvasBridge | null;
@@ -95,7 +98,7 @@ interface ReticleContext {
 }
 
 /** Compute the active hover reticle geometry & linear color from current tool state. */
-export function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
+function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
   if (ctx.hidden || !ctx.hoverPos || !ctx.bridge || ctx.toolMode === "select") return null;
   const col = ctx.toolPrefs.color_presets[ctx.toolPrefs.active_color_index] ?? DEFAULT_TOOL_PREFS.color_presets[0];
   const lin = col ? oklchToLinearRgba(col) : { r: 0.25, g: 0.45, b: 0.95, a: 1 };
@@ -104,6 +107,82 @@ export function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
     ? Math.max(ctx.bridge.canvas.activePenWidth() * 0.45 * ctx.bridge.canvas.cameraZoom(), 2)
     : Math.max(ctx.bridge.canvas.activeEraserRadius(), 4);
   return { x: ctx.hoverPos.x, y: ctx.hoverPos.y, radius, kind: isPen ? "pen" : "eraser", ...lin };
+}
+
+export interface FrameRenderContext extends ReticleContext {
+  el: HTMLCanvasElement;
+  renderer: SurfaceRenderer | null;
+  isDark: boolean;
+}
+
+/** Render one frame of the WASM canvas scene and optional hover reticle. */
+export function renderCanvasFrame(ctx: FrameRenderContext): void {
+  if (!ctx.bridge || !ctx.renderer) return;
+  const reticle = computeHoverReticle(ctx);
+  ctx.renderer.render(
+    ctx.bridge.readFrameView({
+      viewportW: ctx.el.clientWidth,
+      viewportH: ctx.el.clientHeight,
+      dpr: window.devicePixelRatio || 1,
+      isDark: ctx.isDark,
+      reticle,
+    }),
+  );
+}
+
+export interface LoopHooks {
+  el: HTMLCanvasElement;
+  signal: AbortSignal;
+  input: CanvasInputController;
+  onDirty: () => void;
+  onStep: (dtSecs: number, isDark: boolean) => void;
+}
+
+/** Initialize WASM bridge, WebGPU/2D renderer, and user preferences in parallel. */
+export async function loadCanvasRuntime(
+  el: HTMLCanvasElement,
+  boardId: string,
+  signal: AbortSignal,
+): Promise<{ bridge: CanvasBridge; renderer: SurfaceRenderer } | null> {
+  const [bridge, gpuRenderer, savedPrefs] = await Promise.all([
+    createCanvasBridge(boardId),
+    tryCreateWebGpuRenderer(el),
+    loadUserPrefsJson(),
+  ]);
+  if (signal.aborted) {
+    bridge.dispose();
+    gpuRenderer?.dispose();
+    return null;
+  }
+  if (savedPrefs) bridge.canvas.applyToolPrefsJson(savedPrefs);
+  return { bridge, renderer: gpuRenderer ?? createCanvas2dRenderer(el) };
+}
+
+/** Drive the canvas animation frame loop, dark-mode listener, and resize listener. */
+export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
+  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  mediaDark.addEventListener("change", hooks.onDirty);
+  window.addEventListener("resize", hooks.onDirty);
+  let rafId = 0;
+  let lastTickMs = performance.now();
+  const tick = (nowMs: number): void => {
+    if (hooks.signal.aborted) return;
+    const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
+    lastTickMs = nowMs;
+    if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
+    hooks.onStep(dtSecs, mediaDark.matches);
+    rafId = requestAnimationFrame(tick);
+  };
+  return {
+    start: () => {
+      rafId = requestAnimationFrame(tick);
+    },
+    stop: () => {
+      cancelAnimationFrame(rafId);
+      mediaDark.removeEventListener("change", hooks.onDirty);
+      window.removeEventListener("resize", hooks.onDirty);
+    },
+  };
 }
 
 /** Trigger a browser download of the Flight Recorder JSON trace. */
@@ -121,11 +200,14 @@ export function downloadFlightTrace(bridge: CanvasBridge | null): void {
 
 export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
+  isReadOnly?: () => boolean;
   togglePalette: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
   markDirty: () => void;
 }
+
+const READ_ONLY_SAFE_KEYS = new Set(["Space", "Equal", "Minus", "Digit0", "KeyK", "Slash", "KeyV"]);
 
 /** Route normalized key-down / key-up events through Rust's unified keymap. */
 export function createKeyHandlers(cb: KeyActionCallbacks): {
@@ -136,6 +218,7 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
     onKeyDown: (ev) => {
       const bridge = cb.getBridge();
       if (!bridge) return false;
+      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) return false;
       const out = bridge.handleKeyDown(ev);
       if (out.effect === "open_palette") {
         cb.togglePalette();

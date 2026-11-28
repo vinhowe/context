@@ -2,24 +2,29 @@
   import { onMount } from "svelte";
   import {
     buildInputController,
-    computeHoverReticle,
+    createCanvasRafLoop,
     createKeyHandlers,
     downloadFlightTrace,
+    loadCanvasRuntime,
+    renderCanvasFrame,
   } from "#lib/canvas-helpers";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
   import CardLayer from "#lib/components/CardLayer.svelte";
   import PeerCursors from "#lib/components/PeerCursors.svelte";
-  import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
   import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
-  import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
+  import {
+    DEFAULT_BOOT_SESSION,
+    isActionAllowedInReadOnly,
+    type ResolvedBootSession,
+    resolveBootSession,
+  } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
-  import { loadUserPrefsJson, saveUserPrefs } from "#lib/prefs-sync";
+  import { saveUserPrefs, setGuestSessionMode } from "#lib/prefs-sync";
   import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
   import {
     type ActionDescriptor,
     type CanvasBridge,
-    createCanvasBridge,
     DEFAULT_TOOL_PREFS,
     type EditSessionView,
     type EraserMode,
@@ -47,6 +52,8 @@
   let visibleCards = $state<RenderedCard[]>([]);
   let editSession = $state<EditSessionView | null>(null);
   let semanticNodes = $state<SemanticNode[]>([]);
+  let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
+  let shareOpen = $state(false);
 
   let bridge: CanvasBridge | null = null;
   let renderer: SurfaceRenderer | null = null;
@@ -82,7 +89,7 @@
   }
 
   function runAction(actionId: string): void {
-    if (!bridge || !canvasEl) return;
+    if (!bridge || !canvasEl || (bootSession.readOnly && !isActionAllowedInReadOnly(actionId))) return;
     const effect = bridge.canvas.runAction(actionId, canvasEl.clientWidth, canvasEl.clientHeight);
     if (effect === "open_palette") {
       paletteOpen = !paletteOpen;
@@ -101,7 +108,9 @@
   }
 
   function searchPaletteActions(query: string): ActionDescriptor[] {
-    return bridge ? bridge.searchActions(query, isApple) : [];
+    if (!bridge) return [];
+    const list = bridge.searchActions(query, isApple);
+    return bootSession.readOnly ? list.filter((item) => isActionAllowedInReadOnly(item.id)) : list;
   }
 
   function updatePrefs(fn: (c: CanvasBridge["canvas"]) => void): void {
@@ -113,7 +122,7 @@
   }
 
   function handleCanvasDblClick(e: MouseEvent): void {
-    if (!bridge || !canvasEl || toolMode !== "select") return;
+    if (bootSession.readOnly || !bridge || !canvasEl || toolMode !== "select") return;
     const rect = canvasEl.getBoundingClientRect();
     const session = bridge.beginEditingAt(e.clientX - rect.left, e.clientY - rect.top);
     if (!session) return;
@@ -122,7 +131,7 @@
   }
 
   function handleEditorSplice(splice: TextSpliceInput): void {
-    if (!bridge) return;
+    if (bootSession.readOnly || !bridge) return;
     bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
     syncUiSlice();
     dirty = true;
@@ -138,58 +147,59 @@
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
+    isReadOnly: () => bootSession.readOnly,
     togglePalette: () => (paletteOpen = !paletteOpen),
     setSpacePanning: (active) => (spacePanning = active),
     syncUiSlice,
     markDirty,
   });
 
-  function renderFrame(el: HTMLCanvasElement, isDark: boolean): void {
-    if (!bridge || !renderer) return;
-    const reticle = computeHoverReticle({
+  function stepFrame(el: HTMLCanvasElement, dtSecs: number, isDark: boolean): void {
+    if (!bridge) return;
+    const step = bridge.canvas.stepPresence(dtSecs);
+    if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
+    if ((step & 2) !== 0) dirty = true;
+    if (!dirty || !renderer) return;
+    dirty = false;
+    renderCanvasFrame({
+      el,
       bridge,
+      renderer,
       hoverPos,
       toolMode,
       toolPrefs,
+      isDark,
       hidden: spacePanning || isDrawingInk || paletteOpen || editSession !== null,
     });
-    const view = bridge.readFrameView({
-      viewportW: el.clientWidth,
-      viewportH: el.clientHeight,
-      dpr: window.devicePixelRatio || 1,
-      isDark,
-      reticle,
-    });
-    renderer.render(view);
   }
 
   async function bootCanvas(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): Promise<void> {
-    const boardId = new URLSearchParams(window.location.search).get("board") ?? "home";
-    const [loadedBridge, gpuRenderer, savedPrefs] = await Promise.all([
-      createCanvasBridge(boardId),
-      tryCreateWebGpuRenderer(el),
-      loadUserPrefsJson(),
-    ]);
-    if (signal.aborted) {
-      loadedBridge.dispose();
-      gpuRenderer?.dispose();
-      return;
-    }
-    bridge = loadedBridge;
-    if (savedPrefs) loadedBridge.canvas.applyToolPrefsJson(savedPrefs);
-    renderer = gpuRenderer ?? createCanvas2dRenderer(el);
+    const session = await resolveBootSession();
+    bootSession = session;
+    setGuestSessionMode(session.isGuest);
+    if (session.guestError) return;
+    const runtime = await loadCanvasRuntime(el, session.boardId, signal);
+    if (!runtime) return;
+    bridge = runtime.bridge;
+    renderer = runtime.renderer;
     backend = renderer.backend;
-    bridge.canvas.setToolMode(toolMode);
-    syncTransport = new CanvasSyncTransport(loadedBridge, boardId, {
-      onStatusChange: (status, pending) => {
-        syncStatus = status;
-        syncPending = pending;
+    bridge.canvas.setToolMode(session.readOnly ? "select" : toolMode);
+    syncTransport = new CanvasSyncTransport(
+      bridge,
+      session.boardId,
+      {
+        onStatusChange: (status, pending) => {
+          syncStatus = status;
+          syncPending = pending;
+        },
+        onRemoteUpdate: () => {
+          syncUiSlice();
+          markDirty();
+        },
+        onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
       },
-      onRemoteUpdate: () => {
-        syncUiSlice();
-        markDirty();
-      },
-    });
+      { isGuest: session.isGuest, displayName: session.nickname },
+    );
     syncTransport.start();
     syncUiSlice();
     markDirty();
@@ -224,55 +234,28 @@
     return input;
   }
 
-  function stepPresenceFrame(dtSecs: number): void {
-    if (!bridge) return;
-    const step = bridge.canvas.stepPresence(dtSecs);
-    if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
-    if ((step & 2) !== 0) dirty = true;
-  }
-
   onMount(() => {
     if (!canvasEl) return;
     const el = canvasEl;
     isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const abort = new AbortController();
-    let rafId = 0;
-
     const input = attachInput(el);
-    const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
-    mediaDark.addEventListener("change", markDirty);
-    window.addEventListener("resize", markDirty);
-
-    let lastTickMs = performance.now();
-    const tick = (nowMs: number): void => {
-      if (abort.signal.aborted) return;
-      const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
-      lastTickMs = nowMs;
-      if (input.flushFrame(nowMs)) dirty = true;
-      stepPresenceFrame(dtSecs);
-      if (dirty && bridge && renderer) {
-        dirty = false;
-        renderFrame(el, mediaDark.matches);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    void bootCanvas(el, abort.signal, () => {
-      rafId = requestAnimationFrame(tick);
+    const loop = createCanvasRafLoop({
+      el,
+      signal: abort.signal,
+      input,
+      onDirty: markDirty,
+      onStep: (dtSecs, isDark) => stepFrame(el, dtSecs, isDark),
     });
-
+    void bootCanvas(el, abort.signal, loop.start);
     return () => {
       abort.abort();
-      cancelAnimationFrame(rafId);
+      loop.stop();
       input.detach();
-      mediaDark.removeEventListener("change", markDirty);
-      window.removeEventListener("resize", markDirty);
       syncTransport?.dispose();
       renderer?.dispose();
       bridge?.dispose();
-      syncTransport = null;
-      renderer = null;
-      bridge = null;
+      syncTransport = renderer = bridge = null;
     };
   });
 
@@ -296,6 +279,7 @@
   {/if}
   <PeerCursors peers={remotePeers} />
   <CanvasChrome
+    boardId={bootSession.boardId}
     {backend}
     {toolMode}
     {toolPrefs}
@@ -307,10 +291,15 @@
     {syncStatus}
     {syncPending}
     peerCount={remotePeers.length}
+    isGuest={bootSession.isGuest}
+    readOnly={bootSession.readOnly}
+    guestError={bootSession.guestError}
+    {shareOpen}
     {paletteOpen}
     {semanticNodes}
     {searchPaletteActions}
     onTogglePalette={(open: boolean) => (paletteOpen = open)}
+    onToggleShare={(open: boolean) => (shareOpen = open)}
     onRunAction={runAction}
     onSelectPenPreset={(i: number) => updatePrefs((c) => c.selectPenPreset(i))}
     onSetPenPresetWidth={(i: number, w: number) => updatePrefs((c) => c.setPenPresetWidth(i, w))}

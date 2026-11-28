@@ -12,6 +12,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::{Mutex, broadcast};
 
 const ROOM_BROADCAST_CAPACITY: usize = 256;
+const REVOKE_BROADCAST_CAPACITY: usize = 64;
+
+/// Instant revocation signal pushed to live guest `WebSockets`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RevokeEvent {
+    Jti(String),
+    Board(BoardId),
+}
 
 /// Live state and pub/sub channel for a single collaborative board.
 #[derive(Debug)]
@@ -52,16 +60,30 @@ pub struct BoardHub {
     store: Arc<BoardStore>,
     rooms: Mutex<BTreeMap<BoardId, Arc<BoardRoom>>>,
     agent_op_seq: AtomicU64,
+    revoke_tx: broadcast::Sender<RevokeEvent>,
 }
 
 impl BoardHub {
     #[must_use]
     pub fn new(store: Arc<BoardStore>) -> Self {
+        let (revoke_tx, _rx) = broadcast::channel(REVOKE_BROADCAST_CAPACITY);
         Self {
             store,
             rooms: Mutex::new(BTreeMap::new()),
             agent_op_seq: AtomicU64::new(1),
+            revoke_tx,
         }
+    }
+
+    /// Subscribe to live share-link revocation events so guest sockets close immediately.
+    #[must_use]
+    pub fn subscribe_revocations(&self) -> broadcast::Receiver<RevokeEvent> {
+        self.revoke_tx.subscribe()
+    }
+
+    /// Broadcast a revocation event to all connected guest WebSocket sessions.
+    pub fn broadcast_revoke(&self, event: RevokeEvent) {
+        let _ = self.revoke_tx.send(event);
     }
 
     /// Retrieve or lazily load a board room from `SQLite`.

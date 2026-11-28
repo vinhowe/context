@@ -4,6 +4,7 @@
 
 mod hub;
 mod mcp;
+mod share;
 mod store;
 mod ws;
 
@@ -14,6 +15,7 @@ use axum::{Json, Router};
 use canvas_schema::{BoardId, ToolPreferences};
 use hub::BoardHub;
 use serde::Serialize;
+use share::{MIN_SECRET_LEN, ShareConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,8 +32,11 @@ pub enum AppEnv {
 pub struct ServerConfig {
     pub env: AppEnv,
     pub addr: SocketAddr,
+    pub guest_addr: Option<SocketAddr>,
+    pub origin_secret: Option<String>,
     pub data_dir: PathBuf,
     pub agent_token: Option<String>,
+    pub share: ShareConfig,
 }
 
 #[derive(Debug)]
@@ -40,6 +45,7 @@ pub struct AppState {
     pub default_board_id: BoardId,
     pub store: Arc<BoardStore>,
     pub hub: BoardHub,
+    pub http_client: reqwest::Client,
 }
 
 #[derive(Debug, Serialize)]
@@ -57,7 +63,14 @@ struct BoardsResponse {
     boards: Vec<BoardSummary>,
 }
 
-fn load_config() -> ServerConfig {
+fn env_non_empty(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+}
+
+fn load_config() -> Result<ServerConfig, String> {
     let env = match std::env::var("CANVAS_ENV").as_deref() {
         Ok("prod") => AppEnv::Prod,
         _ => AppEnv::Dev,
@@ -67,22 +80,47 @@ fn load_config() -> ServerConfig {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(default_port);
+    let guest_port: Option<u16> = env_non_empty("CANVAS_GUEST_PORT").and_then(|v| v.parse().ok());
+    let origin_secret = env_non_empty("CANVAS_ORIGIN_SECRET");
+    if guest_port.is_some()
+        && origin_secret
+            .as_deref()
+            .is_none_or(|s| s.len() < MIN_SECRET_LEN)
+    {
+        return Err(
+            "CANVAS_GUEST_PORT requires CANVAS_ORIGIN_SECRET (>= 32 bytes); refusing to start"
+                .to_owned(),
+        );
+    }
     let data_dir = PathBuf::from(
         std::env::var("CANVAS_DATA_DIR").unwrap_or_else(|_| match env {
             AppEnv::Prod => "/var/lib/canvas-prod".to_owned(),
             AppEnv::Dev => ".local/canvas-dev".to_owned(),
         }),
     );
-    let agent_token = std::env::var("CANVAS_AGENT_TOKEN")
-        .ok()
-        .filter(|s| !s.trim().is_empty());
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    ServerConfig {
+    let agent_token = env_non_empty("CANVAS_AGENT_TOKEN");
+    let default_share_origin = match env {
+        AppEnv::Prod => "https://share.example.test",
+        AppEnv::Dev => "https://share-dev.example.test",
+    };
+    let share = ShareConfig {
+        share_origin: env_non_empty("CANVAS_SHARE_ORIGIN")
+            .unwrap_or_else(|| default_share_origin.to_owned()),
+        active_kid: env_non_empty("CANVAS_SHARE_KID").unwrap_or_else(|| "k1".to_owned()),
+        signing_key_b64: env_non_empty("CANVAS_SHARE_SIGNING_KEY"),
+        kv_account_id: env_non_empty("CANVAS_CF_ACCOUNT_ID"),
+        kv_namespace_id: env_non_empty("CANVAS_CF_KV_NAMESPACE_ID"),
+        kv_api_token: env_non_empty("CANVAS_CF_KV_TOKEN"),
+    };
+    Ok(ServerConfig {
         env,
-        addr,
+        addr: SocketAddr::from(([127, 0, 0, 1], port)),
+        guest_addr: guest_port.map(|p| SocketAddr::from(([127, 0, 0, 1], p))),
+        origin_secret,
         data_dir,
         agent_token,
-    }
+        share,
+    })
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
@@ -146,19 +184,32 @@ async fn put_user_prefs(
     (StatusCode::OK, Json(prefs))
 }
 
+/// Owner-only router (Tailscale loopback): full board/prefs/share/MCP APIs.
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/api/boards", get(list_boards))
         .route("/api/prefs", get(get_user_prefs).put(put_user_prefs))
+        .route(
+            "/api/share",
+            get(share::list_shares_handler).post(share::create_share_handler),
+        )
+        .route("/api/share/revoke", post(share::revoke_share_handler))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))
         .with_state(state)
 }
 
+/// Fail-closed guest router (Cloudflare Tunnel loopback): ONLY authenticated board `WebSockets`.
+pub fn build_guest_router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/ws/board/{id}", get(ws::guest_ws_handler))
+        .with_state(state)
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let config = load_config();
+    let config = load_config()?;
     std::fs::create_dir_all(&config.data_dir)?;
     let db_path = config.data_dir.join("canvas.sqlite");
     let store = Arc::new(BoardStore::open(&db_path)?);
@@ -166,22 +217,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let default_board_id = BoardId("home".to_owned());
     let _ = hub.room(&default_board_id).await;
 
+    let http_client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()?;
     let state = Arc::new(AppState {
         config: config.clone(),
         default_board_id,
         store,
         hub,
+        http_client,
     });
-    let app = build_router(state);
-
-    let listener = tokio::net::TcpListener::bind(config.addr).await?;
+    let owner_app = build_router(Arc::clone(&state));
+    let owner_listener = tokio::net::TcpListener::bind(config.addr).await?;
     println!(
-        "[canvas-server] env={:?} listening on http://{} db={}",
+        "[canvas-server] env={:?} owner=http://{} db={}",
         config.env,
         config.addr,
         db_path.display()
     );
-    axum::serve(listener, app).await?;
+
+    if let Some(guest_addr) = config.guest_addr {
+        let guest_app = build_guest_router(Arc::clone(&state));
+        let guest_listener = tokio::net::TcpListener::bind(guest_addr).await?;
+        println!("[canvas-server] guest_ws=http://{guest_addr} (fail-closed tunnel origin)");
+        let (owner_res, guest_res) = tokio::join!(
+            axum::serve(owner_listener, owner_app),
+            axum::serve(guest_listener, guest_app),
+        );
+        owner_res?;
+        guest_res?;
+    } else {
+        axum::serve(owner_listener, owner_app).await?;
+    }
     Ok(())
 }
 
@@ -264,5 +331,245 @@ mod tests {
             resolve_prefs_user(&ts_headers).as_deref(),
             Some("vin@example.com")
         );
+    }
+
+    #[test]
+    fn ed25519_share_token_roundtrip_and_tamper_rejection() {
+        let seed_b64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+        let signing_key = share::parse_signing_key(seed_b64).unwrap();
+        let verifying_key = signing_key.verifying_key();
+        let other_key = share::parse_signing_key("f359f359f359f359f359f359f359f359f359f359f34")
+            .unwrap()
+            .verifying_key();
+        let claims = share::ShareClaims {
+            v: 1,
+            b: "home".to_owned(),
+            r: share::ShareRole::View,
+            iat: 1_700_000_000,
+            exp: 1_700_604_800,
+            jti: "abc123jti".to_owned(),
+            kid: "k1".to_owned(),
+            n: Some("Alice".to_owned()),
+        };
+        let token = share::mint_token(&claims, &signing_key).unwrap();
+        let verified = share::verify_token(&token, &verifying_key, 1_700_000_100).unwrap();
+        assert_eq!(verified, claims);
+
+        // Expired token rejected.
+        assert!(share::verify_token(&token, &verifying_key, 1_700_604_800).is_err());
+        // Wrong public key rejected.
+        assert!(share::verify_token(&token, &other_key, 1_700_000_100).is_err());
+        // Tampered token rejected.
+        let mut tampered = token.clone();
+        tampered.push('x');
+        assert!(share::verify_token(&tampered, &verifying_key, 1_700_000_100).is_err());
+    }
+
+    #[test]
+    fn guest_ws_header_validation_fails_closed() {
+        let secret = "super-secret-origin-key-at-least-32-bytes";
+        let now = 1_700_000_000;
+        let base_headers = || {
+            let mut h = HeaderMap::new();
+            h.insert("x-canvas-origin-secret", secret.parse().unwrap());
+            h.insert("x-canvas-guest", "1".parse().unwrap());
+            h.insert("x-canvas-board-id", "home".parse().unwrap());
+            h.insert("x-canvas-role", "view".parse().unwrap());
+            h.insert("x-canvas-share-exp", "1700604800".parse().unwrap());
+            h.insert("x-canvas-share-jti", "jti_123".parse().unwrap());
+            h.insert("x-canvas-nickname", "  Ada Lovelace  ".parse().unwrap());
+            h
+        };
+
+        assert_eq!(
+            share::sanitize_nickname(Some("  Ada \n Lovelace \t ")).as_deref(),
+            Some("Ada  Lovelace")
+        );
+
+        let policy =
+            ws::validate_guest_headers(&base_headers(), "home", Some(secret), now, |_| false)
+                .unwrap();
+        assert!(policy.is_guest);
+        assert!(!policy.can_write);
+        assert_eq!(policy.nickname.as_deref(), Some("Ada Lovelace"));
+
+        // Wrong board -> 403.
+        assert_eq!(
+            ws::validate_guest_headers(&base_headers(), "other-board", Some(secret), now, |_| {
+                false
+            })
+            .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
+        // Wrong secret -> 401.
+        let mut bad_sec = base_headers();
+        bad_sec.insert("x-canvas-origin-secret", "wrong-secret".parse().unwrap());
+        assert_eq!(
+            ws::validate_guest_headers(&bad_sec, "home", Some(secret), now, |_| false).unwrap_err(),
+            StatusCode::UNAUTHORIZED
+        );
+        // Expired -> 401.
+        assert_eq!(
+            ws::validate_guest_headers(
+                &base_headers(),
+                "home",
+                Some(secret),
+                1_700_604_800,
+                |_| false
+            )
+            .unwrap_err(),
+            StatusCode::UNAUTHORIZED
+        );
+        // Locally revoked JTI -> 403.
+        assert_eq!(
+            ws::validate_guest_headers(&base_headers(), "home", Some(secret), now, |j| j
+                == "jti_123")
+            .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
+        // Unknown role -> 403.
+        let mut bad_role = base_headers();
+        bad_role.insert("x-canvas-role", "admin".parse().unwrap());
+        assert_eq!(
+            ws::validate_guest_headers(&bad_role, "home", Some(secret), now, |_| false)
+                .unwrap_err(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[test]
+    fn mcp_fails_closed_in_prod_without_token() {
+        let empty = HeaderMap::new();
+        assert!(mcp::is_authorized(&empty, None, AppEnv::Dev));
+        assert!(!mcp::is_authorized(&empty, None, AppEnv::Prod));
+        let mut authed = HeaderMap::new();
+        authed.insert("authorization", "Bearer tok-123".parse().unwrap());
+        assert!(mcp::is_authorized(&authed, Some("tok-123"), AppEnv::Prod));
+        assert!(!mcp::is_authorized(&authed, Some("tok-999"), AppEnv::Prod));
+    }
+
+    #[tokio::test]
+    async fn share_api_mint_list_and_revoke_broadcasts_live_event() {
+        let store = Arc::new(BoardStore::open_in_memory().unwrap());
+        let hub = BoardHub::new(Arc::clone(&store));
+        let mut revoke_rx = hub.subscribe_revocations();
+        let state = Arc::new(AppState {
+            config: ServerConfig {
+                env: AppEnv::Dev,
+                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+                guest_addr: None,
+                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
+                data_dir: PathBuf::from(".local/test"),
+                agent_token: None,
+                share: ShareConfig {
+                    share_origin: "https://share.example.test".to_owned(),
+                    active_kid: "k1".to_owned(),
+                    signing_key_b64: Some("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8".to_owned()),
+                    kv_account_id: None,
+                    kv_namespace_id: None,
+                    kv_api_token: None,
+                },
+            },
+            default_board_id: BoardId("home".to_owned()),
+            store: Arc::clone(&store),
+            hub,
+            http_client: reqwest::Client::new(),
+        });
+
+        let (status, Json(created)) = share::create_share_handler(
+            State(Arc::clone(&state)),
+            Json(share::CreateShareRequest {
+                board_id: "home".to_owned(),
+                role: share::ShareRole::View,
+                ttl_secs: Some(3600),
+                nickname: Some("Reviewer".to_owned()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(status, StatusCode::CREATED);
+        assert!(created.url.starts_with("https://share.example.test/s/"));
+        assert_eq!(created.nickname.as_deref(), Some("Reviewer"));
+
+        let Json(listed) = share::list_shares_handler(
+            axum::extract::Query(share::ListSharesQuery {
+                board_id: "home".to_owned(),
+            }),
+            State(Arc::clone(&state)),
+        )
+        .await
+        .unwrap();
+        assert!(listed.configured);
+        assert_eq!(listed.links.len(), 1);
+        assert_eq!(listed.links[0].jti, created.jti);
+
+        let Json(revoked) = share::revoke_share_handler(
+            State(Arc::clone(&state)),
+            Json(share::RevokeShareRequest {
+                jti: Some(created.jti.clone()),
+                board_id: None,
+                revoke_all: false,
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(revoked.ok);
+        assert_eq!(revoked.revoked_count, 1);
+        assert!(store.is_share_revoked(&created.jti));
+        assert_eq!(
+            revoke_rx.try_recv().unwrap(),
+            hub::RevokeEvent::Jti(created.jti)
+        );
+    }
+
+    #[tokio::test]
+    async fn guest_router_only_exposes_ws_board_route() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let store = Arc::new(BoardStore::open_in_memory().unwrap());
+        let hub = BoardHub::new(Arc::clone(&store));
+        let state = Arc::new(AppState {
+            config: ServerConfig {
+                env: AppEnv::Dev,
+                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+                guest_addr: None,
+                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
+                data_dir: PathBuf::from(".local/test"),
+                agent_token: None,
+                share: ShareConfig {
+                    share_origin: "https://share.example.test".to_owned(),
+                    active_kid: "k1".to_owned(),
+                    signing_key_b64: None,
+                    kv_account_id: None,
+                    kv_namespace_id: None,
+                    kv_api_token: None,
+                },
+            },
+            default_board_id: BoardId("home".to_owned()),
+            store,
+            hub,
+            http_client: reqwest::Client::new(),
+        });
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_task = tokio::spawn(async move {
+            let _ = axum::serve(listener, build_guest_router(state)).await;
+        });
+
+        for path in ["/health", "/mcp", "/api/boards", "/api/prefs", "/api/share"] {
+            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let req =
+                format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+            stream.write_all(req.as_bytes()).await.unwrap();
+            let mut buf = Vec::new();
+            stream.read_to_end(&mut buf).await.unwrap();
+            let resp = String::from_utf8_lossy(&buf);
+            assert!(
+                resp.starts_with("HTTP/1.1 404"),
+                "expected 404 on guest router for {path}, got: {resp}"
+            );
+        }
+
+        server_task.abort();
     }
 }
