@@ -21,14 +21,16 @@ import {
 } from "@context/issues/core";
 import { SvelteSet } from "svelte/reactivity";
 import {
+  buildCreateIssueOp,
+  defaultBuildCommit,
   formatIssueDraft,
   ISSUE_TABS,
-  newIssueId,
   newOpId,
   normalizeHubBase,
   nowIso,
   parseStreamOps,
   sha256Hex,
+  type CreateIssueInput,
   type IssueTab,
 } from "./issues-helpers";
 
@@ -38,6 +40,7 @@ class IssuesClient {
   ops = $state<IssueOp[]>([]);
   connection = $state<IssuesConnection>("idle");
   baseUrl = $state("");
+  buildCommit: string | undefined = defaultBuildCommit();
 
   #cursor = 0;
   #seen = new SvelteSet<string>();
@@ -135,33 +138,11 @@ class IssuesClient {
     });
   }
 
-  async create(input: {
-    title: string;
-    body?: string;
-    status?: "open" | "later";
-    app?: string;
-    blockedBy?: string[];
-    attachments?: IssueAttachment[];
-  }): Promise<string | null> {
-    const title = input.title.trim();
-    if (!title) return null;
-    const issueId = newIssueId();
-    const op: IssueOp = {
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId,
-      type: "create",
-      title,
-      ...(input.body?.trim() ? { body: input.body.trim() } : {}),
-      status: input.status ?? "open",
-      ...(input.app ? { app: input.app } : {}),
-      ...(input.blockedBy?.length ? { blockedBy: input.blockedBy } : {}),
-      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
-    };
+  async create(input: CreateIssueInput): Promise<string | null> {
+    const op = buildCreateIssueOp(input, { actor: this.#actor, device: this.#device, commit: this.buildCommit });
+    if (!op) return null;
     await this.#emit(op);
-    return issueId;
+    return op.issueId;
   }
 
   async setStatus(id: string, status: IssueStatus, note?: string): Promise<void> {

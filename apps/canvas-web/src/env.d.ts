@@ -1,5 +1,7 @@
 /// <reference types="@sveltejs/kit" />
 
+declare const __BUILD_COMMIT__: string;
+
 declare module "virtual:copy-catalog" {
   export const initialCatalog: Record<
     string,

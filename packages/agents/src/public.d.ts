@@ -23,6 +23,7 @@ export interface AgentsViewProps {
   copyStore?: CopyStore | undefined;
   defaultSshPeers?: readonly string[] | undefined;
   issuesUrl?: string | undefined;
+  buildCommit?: string | undefined;
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
   initialIssues?: AgentIssuesTarget | null | undefined;

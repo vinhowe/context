@@ -5,8 +5,11 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { PendingUpdate } from "$shared/ipc";
+import { currentGitCommit } from "@context/issues";
+import type { BuildInfo, PendingUpdate } from "$shared/ipc";
 import { markRestarting } from "./restart.js";
+
+declare const __BUILD_COMMIT__: string | undefined;
 
 const POLL_MS = 2500;
 const RESTART_EXIT_CODE = 75;
@@ -16,7 +19,8 @@ function parsePendingUpdate(raw: unknown): PendingUpdate | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.sha !== "string" || typeof r.subject !== "string" || typeof r.builtAt !== "string") return null;
-  return { sha: r.sha, subject: r.subject, builtAt: r.builtAt };
+  const commit = typeof r.commit === "string" && r.commit.length > 0 ? r.commit : undefined;
+  return { sha: r.sha, ...(commit ? { commit } : {}), subject: r.subject, builtAt: r.builtAt };
 }
 
 function readPending(markerPath: string): PendingUpdate | null {
@@ -27,10 +31,26 @@ function readPending(markerPath: string): PendingUpdate | null {
   }
 }
 
+function commitOf(update: PendingUpdate | null): string | null {
+  if (!update) return null;
+  const candidate = update.commit ?? update.sha;
+  return candidate && candidate !== "unknown" ? candidate : null;
+}
+
+function buildTimeCommit(): string | null {
+  return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : null;
+}
+
+/** Running build commit SHA: `out/update.json` (deployed), else Vite `__BUILD_COMMIT__`, else git HEAD. */
+export function readRunningCommit(mainDir: string): string | null {
+  const runningMarker = readPending(join(resolve(mainDir, ".."), "update.json"));
+  return commitOf(runningMarker) ?? buildTimeCommit() ?? currentGitCommit(mainDir) ?? null;
+}
+
 function sameUpdate(a: PendingUpdate | null, b: PendingUpdate | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return a.sha === b.sha && a.builtAt === b.builtAt;
+  return a.sha === b.sha && a.commit === b.commit && a.builtAt === b.builtAt;
 }
 
 function broadcast(pending: PendingUpdate | null): void {
@@ -41,8 +61,15 @@ function broadcast(pending: PendingUpdate | null): void {
 
 export function registerUpdateIpc(mainDir: string, beforeRestart: () => Promise<void>): void {
   const markerPath = join(resolve(mainDir, "../.."), "out.next", "update.json");
+  const runningSha = readRunningCommit(mainDir);
   let current = readPending(markerPath);
   let restartingNow = false;
+
+  const buildInfoOf = (pending: PendingUpdate | null): BuildInfo => ({
+    runningSha,
+    stagedSha: commitOf(pending),
+    ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
+  });
 
   const refresh = (): PendingUpdate | null => {
     const next = readPending(markerPath);
@@ -57,6 +84,7 @@ export function registerUpdateIpc(mainDir: string, beforeRestart: () => Promise<
   timer.unref();
 
   ipcMain.handle("update:pending", () => refresh());
+  ipcMain.handle("update:build-info", () => buildInfoOf(refresh()));
   ipcMain.on("update:restart", () => {
     if (restartingNow) return;
     restartingNow = true;

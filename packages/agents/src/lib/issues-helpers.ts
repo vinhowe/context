@@ -1,5 +1,12 @@
 // Pure non-reactive helpers for the Agents issues view (kept out of .svelte.ts to avoid Svelte reactivity lint rules).
-import { attachmentName, parseIssueOp, type Issue, type IssueOp } from "@context/issues/core";
+import {
+  attachmentName,
+  parseIssueOp,
+  type CreateIssueOp,
+  type Issue,
+  type IssueAttachment,
+  type IssueOp,
+} from "@context/issues/core";
 
 export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
@@ -41,6 +48,50 @@ export const newIssueId = (): string => `i-${randHex(3)}`;
 export const newOpId = (): string => `op-${Date.now().toString(36)}-${randHex(4)}`;
 export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");
+
+declare const __BUILD_COMMIT__: string | undefined;
+
+export function defaultBuildCommit(): string | undefined {
+  return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
+}
+
+export interface CreateIssueInput {
+  title: string;
+  body?: string;
+  status?: "open" | "later";
+  app?: string;
+  blockedBy?: string[];
+  attachments?: IssueAttachment[];
+}
+
+function applyCreateOptionals(op: CreateIssueOp, input: CreateIssueInput, commit?: string): void {
+  const body = input.body?.trim();
+  if (body) op.body = body;
+  if (input.app) op.app = input.app;
+  if (commit) op.context = { commit };
+  if (input.blockedBy?.length) op.blockedBy = input.blockedBy;
+  if (input.attachments?.length) op.attachments = input.attachments;
+}
+
+export function buildCreateIssueOp(
+  input: CreateIssueInput,
+  meta: { actor: string; device: string; commit?: string | undefined },
+): CreateIssueOp | null {
+  const title = input.title.trim();
+  if (!title) return null;
+  const op: CreateIssueOp = {
+    opId: newOpId(),
+    at: nowIso(),
+    actor: meta.actor,
+    device: meta.device,
+    issueId: newIssueId(),
+    type: "create",
+    title,
+    status: input.status ?? "open",
+  };
+  applyCreateOptionals(op, input, meta.commit);
+  return op;
+}
 
 export interface PromptImage {
   readonly bytes: Uint8Array;
@@ -89,6 +140,8 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   const ctx = issue.context;
   const metaPairs: readonly [string, string | undefined][] = [
     ["app", issue.app],
+    ["branch", ctx?.branch],
+    ["commit", ctx?.commit],
     ["location", ctx?.svelteLoc],
     ["selector", ctx?.selector],
     ["copy", ctx?.copyId],

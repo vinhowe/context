@@ -96,6 +96,7 @@ export interface ReviewPin {
   status: ReviewStatus;
   app?: string;
   branch?: string;
+  commit?: string;
   intent: ReviewIntent;
   note: string;
   copyId: string | null;
@@ -108,6 +109,7 @@ export interface ReviewPin {
 export interface ReviewPinCreate {
   app?: string;
   branch?: string;
+  commit?: string;
   intent: ReviewIntent;
   note: string;
   status?: "open" | "later";
@@ -128,13 +130,22 @@ interface ReviewCaptureRect {
 export interface ReviewLoadResult {
   pins: ReviewPin[];
   copy: Record<string, ReviewCopyEntry>;
+  commit?: string;
   label?: string;
 }
 
 export interface PendingUpdate {
   sha: string;
+  commit?: string;
   subject: string;
   builtAt: string;
+}
+
+export interface BuildInfo {
+  runningSha: string | null;
+  stagedSha: string | null;
+  subject?: string;
+  builtAt?: string;
 }
 
 /** Renderer asks, main answers. */
@@ -162,6 +173,8 @@ export interface Requests {
   "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
   /** Staged build waiting in `out.next/update.json` (main/update.ts). */
   "update:pending": { args: []; result: PendingUpdate | null };
+  /** Running and staged build commit SHAs for provenance and verify checks (main/update.ts). */
+  "update:build-info": { args: []; result: BuildInfo };
 }
 
 /** Renderer tells main. */

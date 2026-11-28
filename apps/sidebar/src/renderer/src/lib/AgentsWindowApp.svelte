@@ -21,6 +21,7 @@
   let targetIssues = $state<AgentIssuesTarget | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
   let issuesUrl = $state("");
+  let buildCommit = $state<string | undefined>(undefined);
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
@@ -52,6 +53,9 @@
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
     });
+    void window.sidebar.buildInfo().then((info) => {
+      buildCommit = info.runningSha ?? undefined;
+    });
     window.sidebar.onAgentsNavigate((target) => {
       if (target.kind === "thread") {
         draftFor = null;
@@ -80,6 +84,7 @@
     {copyStore}
     defaultSshPeers={["neutron"]}
     {issuesUrl}
+    {buildCommit}
     initialThread={targetThread}
     {initialDraft}
     initialIssues={targetIssues}

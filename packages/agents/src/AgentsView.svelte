@@ -27,6 +27,7 @@
     copyStore: externalCopyStore,
     defaultSshPeers = [],
     issuesUrl = "",
+    buildCommit,
     initialThread = null,
     initialDraft = null,
     initialIssues = null,
@@ -38,6 +39,7 @@
     copyStore?: CopyStore | undefined;
     defaultSshPeers?: readonly string[] | undefined;
     issuesUrl?: string | undefined;
+    buildCommit?: string | undefined;
     initialThread?: AgentThreadRef | null | undefined;
     initialDraft?: AgentDraftSeed | null | undefined;
     initialIssues?: AgentIssuesTarget | null | undefined;
@@ -82,6 +84,10 @@
   $effect(() => {
     setHashRouting(!embedded);
     return () => setHashRouting(true);
+  });
+
+  $effect(() => {
+    if (buildCommit) issuesStore.buildCommit = buildCommit;
   });
 
   $effect(() => {

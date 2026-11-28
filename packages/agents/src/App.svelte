@@ -3,9 +3,16 @@
 
   import AgentsView from "./AgentsView.svelte";
   import { copyStore } from "./lib/copy";
+  import { defaultBuildCommit } from "./lib/issues-helpers";
 
   setCopyStore(copyStore);
+  const buildCommit = defaultBuildCommit();
 </script>
 
-<AgentsView {copyStore} />
-{#if import.meta.env.DEV}<DevOverlay app="agents" anchor="bottom-right" offset={{ x: 16, y: 56 }} />{/if}
+<AgentsView {copyStore} {buildCommit} />
+{#if import.meta.env.DEV}<DevOverlay
+    app="agents"
+    commit={buildCommit}
+    anchor="bottom-right"
+    offset={{ x: 16, y: 56 }}
+  />{/if}

@@ -38,6 +38,7 @@ interface TestHooks {
     | "reviewCopy"
     | "reviewCapture"
     | "pendingUpdate"
+    | "buildInfo"
     | "onUpdateChanged"
     | "restartToUpdate"
   >;
@@ -210,6 +211,7 @@ function installReviewApi(): void {
     reviewCopy: () => Promise.resolve(null),
     reviewCapture: () => Promise.resolve(null),
     pendingUpdate: () => Promise.resolve(null),
+    buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
     onUpdateChanged: window.__test.on("update:changed"),
     restartToUpdate: () => {
       window.__test.record("restartToUpdate", null);

@@ -59,6 +59,11 @@ final class ReviewStore {
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
+  let buildCommit: String? = {
+    guard let raw = Bundle.main.object(forInfoDictionaryKey: "BuildCommit") as? String else { return nil }
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty || trimmed.hasPrefix("$(") ? nil : trimmed
+  }()
 
   init() {
     let savedHub = UserDefaults.standard.string(forKey: Self.hubDefaultsKey)
@@ -126,6 +131,7 @@ final class ReviewStore {
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
     let ctx = IssueContext(
       device: deviceName,
+      commit: buildCommit,
       copyId: copyId,
       viewport: vp
     )

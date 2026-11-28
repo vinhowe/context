@@ -1,33 +1,46 @@
 // Renderer-side ReviewTransport bridging @context/dev-review over window.sidebar IPC (plain values only).
-import type { ReviewTransport } from "@context/dev-review";
+import type { ReviewPinInput, ReviewTransport } from "@context/dev-review";
+import type { ReviewPinCreate } from "$shared/ipc";
+
+function cloneReviewImage(image: ReviewPinInput["image"]): ReviewPinCreate["image"] {
+  if (!image) return undefined;
+  return {
+    bytes: new Uint8Array(image.bytes),
+    ext: image.ext,
+    ...(image.caption ? { caption: image.caption } : {}),
+  };
+}
+
+type PinStringKey = "app" | "branch" | "commit" | "selector" | "text";
+
+function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
+  const out: ReviewPinCreate = { intent: input.intent, note: input.note };
+  const textKeys: readonly PinStringKey[] = ["app", "branch", "commit", "selector", "text"];
+  for (const k of textKeys) {
+    const v = input[k];
+    if (v) out[k] = v;
+  }
+  if (input.status) out.status = input.status;
+  if (input.copyId !== undefined) out.copyId = input.copyId;
+  if (input.svelteLoc !== undefined) out.svelteLoc = input.svelteLoc;
+  const image = cloneReviewImage(input.image);
+  if (image) out.image = image;
+  return out;
+}
 
 export function createSidebarReviewTransport(): ReviewTransport {
   return {
     async load() {
       const res = await window.sidebar.reviewLoad();
-      return { pins: res.pins, copy: res.copy, ...(res.label ? { label: res.label } : {}) };
+      return {
+        pins: res.pins,
+        copy: res.copy,
+        ...(res.commit ? { commit: res.commit } : {}),
+        ...(res.label ? { label: res.label } : {}),
+      };
     },
     createPin(input) {
-      return window.sidebar.reviewCreate({
-        intent: input.intent,
-        note: input.note,
-        ...(input.app ? { app: input.app } : {}),
-        ...(input.branch ? { branch: input.branch } : {}),
-        ...(input.status ? { status: input.status } : {}),
-        ...(input.copyId !== undefined ? { copyId: input.copyId } : {}),
-        ...(input.svelteLoc !== undefined ? { svelteLoc: input.svelteLoc } : {}),
-        ...(input.selector ? { selector: input.selector } : {}),
-        ...(input.text ? { text: input.text } : {}),
-        ...(input.image
-          ? {
-              image: {
-                bytes: new Uint8Array(input.image.bytes),
-                ext: input.image.ext,
-                ...(input.image.caption ? { caption: input.image.caption } : {}),
-              },
-            }
-          : {}),
-      });
+      return window.sidebar.reviewCreate(toPinPayload(input));
     },
     dismissPin(id) {
       return window.sidebar.reviewDismiss(id);

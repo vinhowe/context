@@ -14,5 +14,5 @@
 {@render children()}
 
 {#if import.meta.env.DEV}
-  <DevOverlay app="canvas" transport={reviewTransport} />
+  <DevOverlay app="canvas" commit={__BUILD_COMMIT__ || undefined} transport={reviewTransport} />
 {/if}

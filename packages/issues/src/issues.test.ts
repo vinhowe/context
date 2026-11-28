@@ -362,10 +362,11 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
     expect(run("add", "Bounce test", "--actor", "vin")).toBe(0);
     const id = outputs.at(-1)!.split(/\s+/)[0]!;
+    const store = new IssueStore(dir);
+    expect(store.project().get(id)?.context?.commit).toBe(sha1);
 
     // First verify with --commit HEAD and no --note.
     expect(run("verify", id, "--commit", "HEAD", "--actor", "agent:1")).toBe(0);
-    const store = new IssueStore(dir);
     let projected = store.project().get(id)!;
     expect(projected.verifiedCommit).toBe(sha1);
     expect(projected.verifications).toHaveLength(1);

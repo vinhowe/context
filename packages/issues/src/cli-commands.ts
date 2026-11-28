@@ -16,6 +16,7 @@ import {
 } from "./graph.ts";
 import {
   currentGitBranch,
+  currentGitCommit,
   defaultDevice,
   newIssueId,
   newOpId,
@@ -23,7 +24,7 @@ import {
   resolveGitCommonDir,
   type IssueStore,
 } from "./store.ts";
-import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.ts";
+import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueContext, type IssueStatus } from "./types.ts";
 
 export interface CliEnv {
   store: IssueStore;
@@ -132,6 +133,13 @@ function resolveOptionalOne(
   return resolved ? resolved.id : null;
 }
 
+function buildCreateContext(args: ParsedArgs, cwd: string): IssueContext | undefined {
+  const branch = currentGitBranch(cwd);
+  const commit = commitFlag(args, cwd) ?? currentGitCommit(cwd);
+  if (!branch && !commit) return undefined;
+  return { ...(branch ? { branch } : {}), ...(commit ? { commit } : {}) };
+}
+
 function buildCreateOp(
   env: CliEnv,
   args: ParsedArgs,
@@ -147,7 +155,7 @@ function buildCreateOp(
   const body = flagOne(args, "body");
   const app = flagOne(args, "app");
   const tags = flagAll(args, "tag");
-  const branch = currentGitBranch(env.cwd);
+  const context = buildCreateContext(args, env.cwd);
   const attachments = flagAll(args, "attach").map((p) => env.store.assets.storeFile(p));
   if (body) op.body = body;
   if (app) op.app = app;
@@ -155,7 +163,7 @@ function buildCreateOp(
   if (links.blockedBy.length) op.blockedBy = links.blockedBy;
   if (links.parent) op.parent = links.parent;
   if (links.from) op.from = links.from;
-  if (branch) op.context = { branch };
+  if (context) op.context = context;
   if (attachments.length) op.attachments = attachments;
   return op;
 }
