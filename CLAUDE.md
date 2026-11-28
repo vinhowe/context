@@ -69,5 +69,5 @@ Shared across all worktrees (`packages/issues`, `.git/issues/ops.jsonl`; `pnpm i
 
 - **Orient & claim:** `pnpm issue ready [--app X]`, `show <id>` (includes local screenshot paths), and `claim <id>` before starting so parallel worktrees don't collide.
 - **File discoveries & blockers:** log side bugs or follow-ups without derailing the current task via `pnpm issue add "<title>" [--app X] [--later] [--blocked-by ID] [--from ID]`, and wire prerequisites with `block <id> <blocker-id>`.
-- **Finish into `verify`:** default to `pnpm issue done <id> --note "..." --commit <sha>` (moves to `verify` for the user to check where it runs); only `close` when the user explicitly asks.
+- **Finish into `verify` with proof:** default to `pnpm issue done <id> --note "..." --commit <sha> [--attach <file> --caption "after"]` (for UI fixes, snap an after screenshot with `pnpm shot agents --hash ... --out /tmp/after.png` and attach it; for non-UI fixes, summarize verification in `--note`); only `close` when the user explicitly asks.
 - **Respect upstream warnings & copy guardrails:** if `show`/`ready` flags `WARN: upstream reopened`, inspect that blocker before building further on it; never record `copy` approvals or run `apply-copy` unless asked.

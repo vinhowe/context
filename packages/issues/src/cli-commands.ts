@@ -175,9 +175,17 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   if (!issue) return 1;
   const note = flagOne(args, "note");
   const commit = flagOne(args, "commit");
+  const caption = flagOne(args, "caption");
+  const files = flagAll(args, "attach");
   const branch = flagOne(args, "branch") ?? currentGitBranch(env.cwd);
   const claim = status === "in_progress" ? { ...(branch ? { branch } : {}), worktree: basename(env.cwd) } : undefined;
+  const attachOps = files.map((file) => ({
+    ...baseOp(issue.id),
+    type: "attach" as const,
+    attachment: env.store.assets.storeFile(file, caption),
+  }));
   env.store.append([
+    ...attachOps,
     {
       ...baseOp(issue.id),
       type: "update",
@@ -190,7 +198,7 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   const msg =
     kind === "reject"
       ? formatRejectImpact(issue.id, affectedDependents(issue.id, env.store.project()))
-      : `${issue.id} -> ${status}`;
+      : `${issue.id} -> ${status}${attachOps.length ? ` (+${String(attachOps.length)} attached)` : ""}`;
   env.out(msg);
   return 0;
 }

@@ -99,7 +99,7 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   }
   lines.push(
     "",
-    `Run \`pnpm issue claim ${issue.id}\` when starting and \`pnpm issue done ${issue.id}\` when ready to verify.`,
+    `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`) and run \`pnpm issue done ${issue.id} --note "..." --attach /tmp/after.png --caption "after"\`.`,
   );
   return { text: lines.join("\n"), entryTitle: `${issue.id} ${issue.title}` };
 }

@@ -25,7 +25,8 @@ const HELP = `Usage: pnpm issue <command> [args]
   add "<title>" [--body ...] [--app X] [--tag T]...      Create an issue (--later parks ideas)
                 [--later] [--blocked-by ID]... [--parent ID] [--from ID] [--attach FILE]...
   claim <id> [--branch B] [--note "..."]                 Mark in_progress for this worktree
-  verify | done <id> [--note "..."] [--commit SHA]       Agent default: mark ready to verify
+  verify | done <id> [--note "..."] [--commit SHA] [--attach FILE]... [--caption "..."]
+                                                         Agent default: mark ready to verify with proof
   reject <id> [--note "..."]                             Fail verification (verify -> open)
   close <id> [--note "..."] [--commit SHA]               Mark closed (verified / user-approved)
   dismiss <id> [--note "..."]                            Mark dismissed (won't-do)
