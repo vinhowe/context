@@ -19,6 +19,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: Resources/Fonts
+        buildPhase: resources
       - path: ../../copy/catalog.toml
         buildPhase: resources
     settings:

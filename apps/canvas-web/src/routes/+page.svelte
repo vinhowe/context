@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { createPrefsActions, createSelectionStyleActions, executeCanvasAction } from "#lib/canvas-actions";
   import {
     bootCanvasSession,
     buildInputController,
     createKeyHandlers,
-    downloadFlightTrace,
     parseToolMode,
     renderCanvasFrame,
     resolveCanvasCursor,
@@ -21,16 +21,14 @@
   import {
     type ActionDescriptor,
     type CanvasBridge,
+    type CanvasContextMenuState,
     DEFAULT_TOOL_PREFS,
     type EditSessionView,
     EMPTY_SELECTION_OVERLAY,
-    type EraserMode,
     type PeerCursor,
     type RenderedCard,
     type SelectionOverlayView,
     type SemanticNode,
-    type TextAlign,
-    type TextFont,
     type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
@@ -41,6 +39,7 @@
   let toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   let spacePanning = $state(false);
   let paletteOpen = $state(false);
+  let contextMenu = $state<CanvasContextMenuState | null>(null);
   let isApple = $state(false);
   let zoomPercent = $state(100);
   let nodeCount = $state(0);
@@ -90,40 +89,35 @@
 
   function runAction(actionId: string): void {
     if (!bridge || !canvasEl) return;
-    const effect = bridge.canvas.runAction(actionId, canvasEl.clientWidth, canvasEl.clientHeight);
-    if (effect === "open_palette") {
-      paletteOpen = !paletteOpen;
-      return;
-    }
-    if (effect === "export_trace") {
-      downloadFlightTrace(bridge);
-      return;
-    }
-    const prevVim = toolPrefs.vim_mode;
-    syncUiSlice();
-    if (toolPrefs.vim_mode !== prevVim || actionId.startsWith("eraser.") || actionId.startsWith("pen.")) {
-      saveUserPrefs(toolPrefs);
-    }
-    markDirty();
+    contextMenu = null;
+    executeCanvasAction(actionId, {
+      bridge,
+      viewportW: canvasEl.clientWidth,
+      viewportH: canvasEl.clientHeight,
+      getPrefs: () => toolPrefs,
+      togglePalette: () => (paletteOpen = !paletteOpen),
+      syncUiSlice,
+      markDirty,
+    });
   }
 
   const searchPaletteActions = (query: string): ActionDescriptor[] =>
     bridge ? bridge.searchActions(query, isApple) : [];
 
-  function updatePrefs(fn: (c: CanvasBridge["canvas"]) => void): void {
+  const prefsActions = createPrefsActions((fn) => {
     if (!bridge) return;
     fn(bridge.canvas);
     toolPrefs = bridge.readToolPrefs();
     saveUserPrefs(toolPrefs);
     markDirty();
-  }
+  });
 
-  function updateTextStyle(fn: (c: CanvasBridge["canvas"]) => void): void {
+  const styleActions = createSelectionStyleActions((fn) => {
     if (!bridge) return;
     fn(bridge.canvas);
     syncUiSlice();
     markDirty();
-  }
+  });
 
   function handleCanvasDblClick(e: MouseEvent): void {
     if (!bridge || !canvasEl || toolMode !== "select") return;
@@ -132,6 +126,15 @@
     if (!session) return;
     editSession = session;
     refreshOverlayProjection();
+  }
+
+  function handleCanvasContextMenu(e: MouseEvent): void {
+    if (!bridge || !canvasEl) return;
+    e.preventDefault();
+    const rect = canvasEl.getBoundingClientRect();
+    const actions = bridge.prepareContextMenuAt(e.clientX - rect.left, e.clientY - rect.top, isApple);
+    refreshOverlayProjection();
+    contextMenu = actions.length > 0 ? { x: e.clientX, y: e.clientY, actions } : null;
   }
 
   function handleEditorSplice(splice: TextSpliceInput): void {
@@ -173,6 +176,7 @@
       setSpacePanning: (active) => (spacePanning = active),
       setHoverPos: (pos) => (hoverPos = pos),
       setDrawingInk: (drawing) => (isDrawingInk = drawing),
+      onDismissMenu: () => (contextMenu = null),
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
       onCameraMoved: () => {
@@ -182,7 +186,7 @@
         }
         dirty = true;
       },
-      onSelectChanged: refreshOverlayProjection,
+      onOverlayChanged: refreshOverlayProjection,
       onCommitUi: () => {
         syncUiSlice();
         dirty = true;
@@ -274,6 +278,7 @@
     class="block h-full w-full touch-none"
     style:cursor={canvasCursor}
     ondblclick={handleCanvasDblClick}
+    oncontextmenu={handleCanvasContextMenu}
   ></canvas>
   <CardLayer cards={visibleCards} />
   <SelectionLayer overlay={selectionOverlay} editing={editSession !== null} />
@@ -291,7 +296,11 @@
     {backend}
     {toolMode}
     {toolPrefs}
+    hasSelection={selectionOverlay.selected_ids.length > 0}
+    isEditing={editSession !== null}
     activeTextStyle={editSession?.style ?? selectionOverlay.active_text_style}
+    activeInkStyle={selectionOverlay.active_ink_style}
+    {contextMenu}
     {isApple}
     {zoomPercent}
     {nodeCount}
@@ -304,17 +313,9 @@
     {semanticNodes}
     {searchPaletteActions}
     onTogglePalette={(open: boolean) => (paletteOpen = open)}
+    onCloseContextMenu={() => (contextMenu = null)}
     onRunAction={runAction}
-    onSelectPenPreset={(i: number) => updatePrefs((c) => c.selectPenPreset(i))}
-    onSetPenPresetWidth={(i: number, w: number) => updatePrefs((c) => c.setPenPresetWidth(i, w))}
-    onSelectEraserPreset={(i: number) => updatePrefs((c) => c.selectEraserPreset(i))}
-    onSetEraserPresetRadius={(i: number, r: number) => updatePrefs((c) => c.setEraserPresetRadius(i, r))}
-    onSetEraserMode={(m: EraserMode) => updatePrefs((c) => c.setEraserMode(m))}
-    onSelectColor={(i: number) => updatePrefs((c) => c.selectColor(i))}
-    onAddColorOklch={(l: number, ch: number, h: number) => updatePrefs((c) => c.addColorOklch(l, ch, h))}
-    onSetTextFont={(f: TextFont) => updateTextStyle((c) => c.setSelectionFont(f))}
-    onSetTextAlign={(a: TextAlign) => updateTextStyle((c) => c.setSelectionAlign(a))}
-    onAdjustTextSize={(d: number) => updateTextStyle((c) => c.adjustSelectionFontSize(d))}
-    onToggleTextChrome={() => updateTextStyle((c) => c.toggleSelectionChrome())}
+    {prefsActions}
+    {styleActions}
   />
 </main>

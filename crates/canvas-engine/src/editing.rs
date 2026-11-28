@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::select::{hit_test_node, world_to_node_local};
+use crate::select::{effective_node_bounds, hit_test_node, rotated_rect_aabb, world_to_node_local};
 use crate::state::ToolState;
 use canvas_layout::{CardLayout, layout_card_styled};
 use canvas_math::{Camera, Rect, Vec2};
@@ -47,12 +47,18 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
         return None;
     }
     let world = engine.camera.screen_to_world(screen_pos);
-    let hit_id = hit_test_node(&engine.sync.view_doc, world, engine.camera.zoom)?;
+    let hit_id = hit_test_node(
+        &engine.sync.view_doc,
+        &engine.sync.text,
+        world,
+        engine.camera.zoom,
+    )?;
     let target = engine.sync.view_doc.nodes.get(&hit_id)?.clone();
     let (text_key, style) = card_text_and_style(&target)?;
     let text = engine.sync.text.get_text(text_key);
     let layout = layout_card_styled(&text, target.bounds.width, &style);
-    let local = world_to_node_local(world, target.bounds, target.rotation_rad);
+    let eff_bounds = effective_node_bounds(&engine.sync.text, &target);
+    let local = world_to_node_local(world, eff_bounds, target.rotation_rad);
     let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
     engine.selection.clear();
     engine.selection.insert(target.id.clone());
@@ -115,16 +121,15 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
     let text = engine.sync.text.get_text(text_key);
+    let eff = effective_node_bounds(&engine.sync.text, node);
     let z = Camera::clamped_zoom(engine.camera.zoom);
-    let top_left = engine
-        .camera
-        .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+    let top_left = engine.camera.world_to_screen(Vec2::new(eff.x, eff.y));
     Some(EditSessionView {
         node_id: node.id.0.clone(),
         screen_x: top_left.x,
         screen_y: top_left.y,
-        screen_width: node.bounds.width * z,
-        screen_height: node.bounds.height * z,
+        screen_width: eff.width * z,
+        screen_height: eff.height * z,
         rotation_rad: node.rotation_rad,
         use_upright_lens: node.rotation_rad.abs() > UPRIGHT_LENS_THRESHOLD_RAD,
         zoom: z,
@@ -185,7 +190,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         .view_doc
         .nodes
         .values()
-        .filter(|n| matches!(n.kind, NodeKind::Card { .. }) && n.bounds.intersects(view_world))
+        .filter(|n| matches!(n.kind, NodeKind::Card { .. }))
         .collect();
     cards.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
 
@@ -195,19 +200,23 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
             let (text_key, style) = card_text_and_style(node)?;
             let text = engine.sync.text.get_text(text_key);
             let layout = layout_card_styled(&text, node.bounds.width, &style);
-            let top_left = engine
-                .camera
-                .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
-            let world_w = if style.sizing == TextSizing::AutoWidth {
-                layout.size_width.max(node.bounds.width)
-            } else {
+            let world_w = if style.sizing == TextSizing::Fixed {
                 node.bounds.width
+            } else {
+                node.bounds.width.max(layout.size_width)
             };
             let world_h = if style.sizing == TextSizing::Fixed {
                 node.bounds.height
             } else {
                 node.bounds.height.max(layout.size_height)
             };
+            let eff_bounds = Rect::new(node.bounds.x, node.bounds.y, world_w, world_h);
+            if !rotated_rect_aabb(eff_bounds, node.rotation_rad).intersects(view_world) {
+                return None;
+            }
+            let top_left = engine
+                .camera
+                .world_to_screen(Vec2::new(eff_bounds.x, eff_bounds.y));
             Some(RenderedCard {
                 node_id: node.id.0.clone(),
                 screen_x: top_left.x,
@@ -260,7 +269,7 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
     let needed_w = if style.sizing == TextSizing::AutoWidth {
         layout.size_width.max(24.0)
     } else {
-        existing.bounds.width
+        existing.bounds.width.max(layout.size_width)
     };
     let dw = needed_w - existing.bounds.width;
     let dh = needed_h - existing.bounds.height;

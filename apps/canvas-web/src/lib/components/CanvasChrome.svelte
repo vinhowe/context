@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
+  import type { PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
+  import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
-  import TextInspectorBar from "#lib/components/TextInspectorBar.svelte";
+  import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
@@ -11,11 +13,10 @@
   import type { SyncStatus } from "#lib/sync";
   import type {
     ActionDescriptor,
+    CanvasContextMenuState,
     CardStyle,
-    EraserMode,
+    InkStyleView,
     SemanticNode,
-    TextAlign,
-    TextFont,
     ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
 
@@ -23,7 +24,11 @@
     backend: RendererBackend;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
+    hasSelection: boolean;
+    isEditing: boolean;
     activeTextStyle: CardStyle | null;
+    activeInkStyle: InkStyleView | null;
+    contextMenu: CanvasContextMenuState | null;
     isApple: boolean;
     zoomPercent: number;
     nodeCount: number;
@@ -36,18 +41,10 @@
     semanticNodes: SemanticNode[];
     searchPaletteActions: (query: string) => ActionDescriptor[];
     onTogglePalette: (open: boolean) => void;
+    onCloseContextMenu: () => void;
     onRunAction: (actionId: string) => void;
-    onSelectPenPreset: (index: number) => void;
-    onSetPenPresetWidth: (index: number, width: number) => void;
-    onSelectEraserPreset: (index: number) => void;
-    onSetEraserPresetRadius: (index: number, radius: number) => void;
-    onSetEraserMode: (mode: EraserMode) => void;
-    onSelectColor: (index: number) => void;
-    onAddColorOklch: (l: number, c: number, h: number) => void;
-    onSetTextFont: (font: TextFont) => void;
-    onSetTextAlign: (align: TextAlign) => void;
-    onAdjustTextSize: (deltaPx: number) => void;
-    onToggleTextChrome: () => void;
+    prefsActions: PrefsActions;
+    styleActions: SelectionStyleActions;
   }
 
   const p: Props = $props();
@@ -72,13 +69,13 @@
       <ToolConfigBar
         toolMode={p.toolMode}
         prefs={p.toolPrefs}
-        onSelectPenPreset={p.onSelectPenPreset}
-        onSetPenPresetWidth={p.onSetPenPresetWidth}
-        onSelectEraserPreset={p.onSelectEraserPreset}
-        onSetEraserPresetRadius={p.onSetEraserPresetRadius}
-        onSetEraserMode={p.onSetEraserMode}
-        onSelectColor={p.onSelectColor}
-        onAddColorOklch={p.onAddColorOklch}
+        onSelectPenPreset={p.prefsActions.selectPenPreset}
+        onSetPenPresetWidth={p.prefsActions.setPenPresetWidth}
+        onSelectEraserPreset={p.prefsActions.selectEraserPreset}
+        onSetEraserPresetRadius={p.prefsActions.setEraserPresetRadius}
+        onSetEraserMode={p.prefsActions.setEraserMode}
+        onSelectColor={p.prefsActions.selectColor}
+        onAddColorOklch={p.prefsActions.addColorOklch}
       />
     </div>
   {/if}
@@ -96,13 +93,20 @@
   </FloatingBar>
 </div>
 
-{#if p.activeTextStyle}
-  <TextInspectorBar
-    style={p.activeTextStyle}
-    onSetFont={p.onSetTextFont}
-    onSetAlign={p.onSetTextAlign}
-    onAdjustSize={p.onAdjustTextSize}
-    onToggleChrome={p.onToggleTextChrome}
+{#if p.hasSelection || p.activeTextStyle}
+  <SelectionBar
+    hasSelection={p.hasSelection}
+    isEditing={p.isEditing}
+    textStyle={p.activeTextStyle}
+    inkStyle={p.activeInkStyle}
+    colorPresets={p.toolPrefs.color_presets}
+    onSetFont={p.styleActions.setFont}
+    onSetAlign={p.styleActions.setAlign}
+    onAdjustSize={p.styleActions.adjustSize}
+    onToggleChrome={p.styleActions.toggleChrome}
+    onSetInkColor={p.styleActions.setInkColor}
+    onAdjustInkWidth={p.styleActions.adjustInkWidth}
+    onRunAction={p.onRunAction}
   />
 {:else if p.nodeCount === 0}
   <div
@@ -113,6 +117,8 @@
     </div>
   </div>
 {/if}
+
+<CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />
 
 <CommandPalette
   open={p.paletteOpen}

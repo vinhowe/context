@@ -1,7 +1,8 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg,
+    BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign,
+    TextFont,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -624,6 +625,244 @@ pub extern "C" fn canvas_visible_cards_json(
             .unwrap_or_else(|_| "[]".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_update_hover_screen(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) {
+    with_handle(handle, |eng| {
+        eng.update_hover_screen(Vec2::new(screen_x, screen_y));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_pointer_down(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+    shift: bool,
+) {
+    with_handle(handle, |eng| {
+        eng.select_pointer_down(Vec2::new(screen_x, screen_y), shift);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_pointer_move(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+    shift: bool,
+) {
+    with_handle(handle, |eng| {
+        eng.select_pointer_move(Vec2::new(screen_x, screen_y), shift);
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_select_pointer_up(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) {
+    with_handle(handle, |eng| {
+        eng.select_pointer_up(Vec2::new(screen_x, screen_y));
+    });
+}
+
+/// Return current selection box, handles, hover outline, marquee, & snap guides as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_selection_overlay_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.selection_overlay()).unwrap_or_else(|_| "{}".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Set the typography voice (`"serif" | "sans" | "rounded" | "sketch" | "mono"`) on selected cards/loose text.
+///
+/// # Safety
+/// `font` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selection_font(handle: *mut CanvasHandle, font: *const c_char) {
+    if font.is_null() {
+        return;
+    }
+    let raw = unsafe { CStr::from_ptr(font) }.to_str().unwrap_or("serif");
+    let parsed = match raw {
+        "sans" => TextFont::Sans,
+        "rounded" => TextFont::Rounded,
+        "sketch" => TextFont::Sketch,
+        "mono" => TextFont::Mono,
+        _ => TextFont::Serif,
+    };
+    with_handle(handle, |eng| eng.set_selection_font(parsed));
+}
+
+/// Set the horizontal alignment (`"left" | "center" | "right"`) on selected cards/loose text.
+///
+/// # Safety
+/// `align` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selection_align(
+    handle: *mut CanvasHandle,
+    align: *const c_char,
+) {
+    if align.is_null() {
+        return;
+    }
+    let raw = unsafe { CStr::from_ptr(align) }.to_str().unwrap_or("left");
+    let parsed = match raw {
+        "center" => TextAlign::Center,
+        "right" => TextAlign::Right,
+        _ => TextAlign::Left,
+    };
+    with_handle(handle, |eng| eng.set_selection_align(parsed));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, delta_px: f64) {
+    with_handle(handle, |eng| eng.adjust_selection_font_size(delta_px));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_toggle_selection_chrome(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::toggle_selection_chrome);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_selection_ink_color(
+    handle: *mut CanvasHandle,
+    l: f32,
+    c: f32,
+    h: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.set_selection_ink_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_adjust_selection_ink_width(handle: *mut CanvasHandle, delta: f32) {
+    with_handle(handle, |eng| eng.adjust_selection_ink_width(delta));
+}
+
+/// Prepare selection at `(screen_x, screen_y)` and return canonical context-menu actions as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_prepare_context_menu_at_json(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+    is_apple: bool,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.prepare_context_menu_at(Vec2::new(screen_x, screen_y), is_apple))
+            .unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+#[allow(clippy::too_many_arguments)]
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_down_unified(
+    handle: *mut CanvasHandle,
+    x: f64,
+    y: f64,
+    ts_ms: f64,
+    pressure: f32,
+    shift: bool,
+    force_pan: bool,
+) {
+    with_handle(handle, |eng| {
+        eng.pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+    });
+}
+
+/// Feed a flat batch of coalesced samples `[x, y, ts_ms, pressure, ...]` into unified pointer routing.
+///
+/// # Safety
+/// If `len > 0`, `packed_xy_ts_p` must point to `len` readable `f64` elements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
+    handle: *mut CanvasHandle,
+    packed_xy_ts_p: *const f64,
+    len: usize,
+    shift: bool,
+) {
+    if packed_xy_ts_p.is_null() || len < 4 {
+        return;
+    }
+    with_handle(handle, |eng| {
+        let slice = unsafe { core::slice::from_raw_parts(packed_xy_ts_p, len) };
+        let mut samples = Vec::with_capacity(len / 4);
+        for chunk in slice.chunks_exact(4) {
+            if let [x, y, ts_ms, pressure] = *chunk {
+                #[allow(clippy::cast_possible_truncation)]
+                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+            }
+        }
+        if !samples.is_empty() {
+            eng.pointer_move_unified(&samples, shift);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_up_unified(
+    handle: *mut CanvasHandle,
+    x: f64,
+    y: f64,
+    ts_ms: f64,
+    pressure: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.pointer_up_unified(make_sample(x, y, ts_ms, pressure));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pointer_hover_unified(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) {
+    with_handle(handle, |eng| {
+        eng.pointer_hover_unified(Vec2::new(screen_x, screen_y));
+    });
+}
+
+/// Return current syncable `ToolPreferences` as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_tool_prefs_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.prefs).unwrap_or_else(|_| "{}".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Hydrate per-user `ToolPreferences` from synced JSON (returns `true` on valid payload).
+///
+/// # Safety
+/// `prefs_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_apply_tool_prefs_json(
+    handle: *mut CanvasHandle,
+    prefs_json: *const c_char,
+) -> bool {
+    if prefs_json.is_null() {
+        return false;
+    }
+    let raw = unsafe { CStr::from_ptr(prefs_json) }.to_str().unwrap_or("");
+    let Ok(prefs) = serde_json::from_str::<canvas_schema::ToolPreferences>(raw) else {
+        return false;
+    };
+    with_handle(handle, |eng| {
+        eng.prefs = prefs;
+        true
+    })
 }
 
 /// Prepare flat 48-byte aligned GPU buffers and return a borrowed zero-copy view.

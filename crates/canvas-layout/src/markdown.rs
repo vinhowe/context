@@ -145,6 +145,13 @@ pub fn layout_card_with_math(
     layout_card_styled_with_math(markdown, max_width, &CardStyle::default(), math)
 }
 
+const fn min_chrome_width(chrome: CardChrome) -> f64 {
+    match chrome {
+        CardChrome::Card => 120.0,
+        CardChrome::Loose => 24.0,
+    }
+}
+
 /// Lay out a styled Card or Loose Text node with any [`MathLayouter`] implementation.
 #[must_use]
 pub fn layout_card_styled_with_math(
@@ -157,10 +164,11 @@ pub fn layout_card_styled_with_math(
         CardChrome::Card => (CARD_PAD_X, CARD_PAD_Y),
         CardChrome::Loose => (LOOSE_PAD_X, LOOSE_PAD_Y),
     };
+    let effective_max_w = max_width.max(min_chrome_width(style.chrome));
     let inner_w = if style.sizing == TextSizing::AutoWidth {
         10_000.0
     } else {
-        (max_width - pad_x * 2.0).max(40.0)
+        (effective_max_w - pad_x * 2.0).max(40.0)
     };
     let mut ctx = LayoutBuilder::new(inner_w, pad_x, pad_y, *style, math);
     let parser = Parser::new_ext(
@@ -171,7 +179,7 @@ pub fn layout_card_styled_with_math(
     for (event, range) in parser.into_offset_iter() {
         ctx.handle_event(&event, range.start, range.end);
     }
-    ctx.finish(max_width)
+    ctx.finish(effective_max_w)
 }
 
 #[derive(Default)]
@@ -718,24 +726,30 @@ impl<'a> LayoutBuilder<'a> {
             .runs
             .iter()
             .map(|r| r.y + r.height)
+            .chain(self.pills.iter().map(|p| p.rect.y + p.rect.height))
             .fold(self.cursor_y, f64::max);
+        let max_x = self
+            .runs
+            .iter()
+            .map(|r| r.x + r.width)
+            .chain(self.pills.iter().map(|p| p.rect.x + p.rect.width))
+            .chain(self.rules.iter().map(|r| r.x + r.width))
+            .fold(self.pad_x, f64::max);
         let math_ml = if self.math_mls.is_empty() {
             None
         } else {
             Some(self.math_mls.join(" "))
         };
-        let min_w = match self.style.chrome {
-            CardChrome::Card => 120.0,
-            CardChrome::Loose => 24.0,
-        };
+        let min_w = min_chrome_width(self.style.chrome);
         let min_h = match self.style.chrome {
             CardChrome::Card => 52.0,
             CardChrome::Loose => (self.body_size() * 1.45 + self.pad_y * 2.0).max(24.0),
         };
-        let size_width = if self.style.sizing == TextSizing::AutoWidth {
-            (self.max_content_x + self.pad_x).max(min_w)
-        } else {
-            max_width.max(min_w)
+        let content_width = (max_x + self.pad_x).max(min_w);
+        let size_width = match self.style.sizing {
+            TextSizing::AutoWidth => (self.max_content_x + self.pad_x).max(content_width),
+            TextSizing::AutoHeight => max_width.max(content_width),
+            TextSizing::Fixed => max_width.max(min_w),
         };
         CardLayout {
             size_width,

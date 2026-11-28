@@ -650,6 +650,76 @@ impl WasmCanvas {
     pub fn toggle_selection_chrome(&mut self) {
         self.engine.toggle_selection_chrome();
     }
+
+    #[wasm_bindgen(js_name = setSelectionInkColor)]
+    pub fn set_selection_ink_color(&mut self, l: f32, c: f32, h: f32) {
+        self.engine
+            .set_selection_ink_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0));
+    }
+
+    #[wasm_bindgen(js_name = adjustSelectionInkWidth)]
+    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
+        self.engine.adjust_selection_ink_width(delta);
+    }
+
+    /// Prepare selection at `(screen_x, screen_y)` and return canonical Rust context-menu actions as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = prepareContextMenuAtJson)]
+    pub fn prepare_context_menu_at_json(
+        &mut self,
+        screen_x: f64,
+        screen_y: f64,
+        is_apple: bool,
+    ) -> Result<String, JsValue> {
+        let actions = self
+            .engine
+            .prepare_context_menu_at(Vec2::new(screen_x, screen_y), is_apple);
+        serde_json::to_string(&actions)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = pointerDownUnified)]
+    pub fn pointer_down_unified(
+        &mut self,
+        x: f64,
+        y: f64,
+        ts_ms: f64,
+        pressure: f32,
+        shift: bool,
+        force_pan: bool,
+    ) {
+        self.engine
+            .pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+    }
+
+    #[wasm_bindgen(js_name = pointerMoveUnifiedBatch)]
+    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], shift: bool) {
+        let mut samples = Vec::with_capacity(packed.len() / 4);
+        for chunk in packed.chunks_exact(4) {
+            if let [x, y, ts_ms, pressure] = *chunk {
+                #[allow(clippy::cast_possible_truncation)]
+                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+            }
+        }
+        if !samples.is_empty() {
+            self.engine.pointer_move_unified(&samples, shift);
+        }
+    }
+
+    #[wasm_bindgen(js_name = pointerUpUnified)]
+    pub fn pointer_up_unified(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
+        self.engine
+            .pointer_up_unified(make_sample(x, y, ts_ms, pressure));
+    }
+
+    #[wasm_bindgen(js_name = pointerHoverUnified)]
+    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine
+            .pointer_hover_unified(Vec2::new(screen_x, screen_y));
+    }
 }
 
 #[allow(clippy::cast_possible_truncation)]

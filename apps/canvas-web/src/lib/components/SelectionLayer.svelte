@@ -64,7 +64,7 @@
     {#if overlay.rotate_handle}
       <div
         data-selection-rotate
-        class="absolute top-0 left-0 size-2.5 rounded-full border border-foreground bg-surface shadow-xs"
+        class="absolute top-0 left-0 size-4 rounded-full border-[1.5px] border-foreground bg-surface shadow-xs"
         style:transform="translate3d({overlay.rotate_handle.x}px, {overlay.rotate_handle.y}px, 0) translate(-50%, -50%)"
       ></div>
     {/if}

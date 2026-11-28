@@ -1,8 +1,7 @@
 // Figma-grade Web platform input adapter:
-// - Direct 1:1 trackpad pinch zoom (responsive gain, zero lag)
-// - Short smooth exponential zoom spring for discrete mouse-wheel ticks
+// - Direct 1:1 trackpad pinch zoom + smooth exponential zoom spring for mouse-wheel ticks
 // - Safari native gesturestart/gesturechange pinch handling
-// - Per-frame rAF coalescing for pan/zoom + getCoalescedEvents() for high-Hz vector ink
+// - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
 export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser";
@@ -14,18 +13,22 @@ export interface RawKeyEvent {
   nowMs: number;
 }
 
+export interface PointerDownArgs {
+  x: number;
+  y: number;
+  ts: number;
+  pressure: number;
+  shift: boolean;
+  forcePan: boolean;
+}
+
 interface InputCallbacks {
-  getToolMode: () => ToolMode;
-  isSpacePanning: () => boolean;
   onPan: (dx: number, dy: number) => void;
   onZoom: (anchorX: number, anchorY: number, factor: number) => void;
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
-  onSelectPointerDown: (x: number, y: number, shift: boolean) => void;
-  onSelectPointerMove: (x: number, y: number, shift: boolean) => void;
-  onSelectPointerUp: (x: number, y: number) => void;
-  onPointerDown: (x: number, y: number, ts: number, pressure: number) => void;
-  onPointerMoveBatch: (packed: Float64Array) => void;
+  onPointerDown: (ev: PointerDownArgs) => void;
+  onPointerMoveBatch: (packed: Float64Array, shift: boolean) => void;
   onPointerUp: (x: number, y: number, ts: number, pressure: number) => void;
   onPointerCancel: () => void;
   onResetModifiers: () => void;
@@ -70,7 +73,7 @@ function encodeMods(e: KeyboardEvent): number {
   return (e.metaKey || e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
 
-/** Owns platform gesture arbitration and per-frame spring/coalescing state. */
+/** Thin platform gesture adapter routing all pointer gestures straight to Rust. */
 export class CanvasInputController {
   private pendingPanX = 0;
   private pendingPanY = 0;
@@ -78,11 +81,7 @@ export class CanvasInputController {
   private springLogZoom = 0;
   private zoomAnchorX = 0;
   private zoomAnchorY = 0;
-  private handPanPointerId: number | null = null;
-  private selectPointerId: number | null = null;
-  private inkPointerId: number | null = null;
-  private lastPanX = 0;
-  private lastPanY = 0;
+  private activePointerId: number | null = null;
   private lastGestureScale = 1;
   private lastTickMs = 0;
   private sampleScratch = new Float64Array(64);
@@ -138,7 +137,7 @@ export class CanvasInputController {
     this.cleanup = null;
   }
 
-  /** Step coalesced pan + direct/spring zoom once per animation frame; returns true if camera moved. */
+  /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
   flushFrame(nowMs: number): boolean {
     const dt = this.lastTickMs > 0 ? Math.min(48, Math.max(1, nowMs - this.lastTickMs)) : 16;
     this.lastTickMs = nowMs;
@@ -218,54 +217,27 @@ export class CanvasInputController {
     this.pendingDirectLogZoom += Math.log(ratio);
   }
 
-  private wantsHandPan(e: PointerEvent, mode: ToolMode): boolean {
-    return e.button === 1 || (e.button === 0 && (this.cb.isSpacePanning() || mode === "hand"));
-  }
-
   private handlePointerDown(e: PointerEvent): void {
+    if (e.button !== 0 && e.button !== 1) return;
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    const mode = this.cb.getToolMode();
-    if (this.wantsHandPan(e, mode)) {
-      this.handPanPointerId = e.pointerId;
-      this.lastPanX = pt.x;
-      this.lastPanY = pt.y;
-      this.canvas.setPointerCapture(e.pointerId);
-      return;
-    }
-    if (e.button !== 0) return;
-
-    if (mode === "select" || mode === "text") {
-      this.selectPointerId = e.pointerId;
-      this.canvas.setPointerCapture(e.pointerId);
-      this.cb.onSelectPointerDown(pt.x, pt.y, e.shiftKey);
-      return;
-    }
-
-    this.inkPointerId = e.pointerId;
+    this.activePointerId = e.pointerId;
     this.canvas.setPointerCapture(e.pointerId);
-    this.cb.onPointerDown(pt.x, pt.y, e.timeStamp, e.pressure);
+    this.cb.onPointerDown({
+      x: pt.x,
+      y: pt.y,
+      ts: e.timeStamp,
+      pressure: e.pressure,
+      shift: e.shiftKey,
+      forcePan: e.button === 1,
+    });
   }
 
   private handlePointerMove(e: PointerEvent): void {
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    if (this.handPanPointerId === e.pointerId) {
-      this.pendingPanX += pt.x - this.lastPanX;
-      this.pendingPanY += pt.y - this.lastPanY;
-      this.lastPanX = pt.x;
-      this.lastPanY = pt.y;
-      return;
-    }
-
-    if (this.selectPointerId === e.pointerId) {
-      this.cb.onSelectPointerMove(pt.x, pt.y, e.shiftKey);
-      return;
-    }
-
-    if (this.inkPointerId !== e.pointerId) {
+    if (this.activePointerId !== e.pointerId) {
       this.cb.onHover(pt.x, pt.y);
       return;
     }
-    if (this.cb.getToolMode() === "eraser") this.cb.onHover(pt.x, pt.y);
     const events = e.getCoalescedEvents();
     const list = events.length > 0 ? events : [e];
     const needed = list.length * 4;
@@ -282,41 +254,20 @@ export class CanvasInputController {
       this.sampleScratch[base + 2] = ev.timeStamp;
       this.sampleScratch[base + 3] = ev.pressure;
     }
-    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed));
+    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed), e.shiftKey);
   }
 
   private handlePointerUp(e: PointerEvent): void {
-    if (this.handPanPointerId === e.pointerId) {
-      this.handPanPointerId = null;
-      return;
-    }
-    if (this.selectPointerId === e.pointerId) {
-      this.selectPointerId = null;
-      const pt = this.canvasPoint(e.clientX, e.clientY);
-      this.cb.onSelectPointerUp(pt.x, pt.y);
-      return;
-    }
-    if (this.inkPointerId === e.pointerId) {
-      this.inkPointerId = null;
-      const pt = this.canvasPoint(e.clientX, e.clientY);
-      this.cb.onPointerUp(pt.x, pt.y, e.timeStamp, e.pressure);
-    }
+    if (this.activePointerId !== e.pointerId) return;
+    this.activePointerId = null;
+    const pt = this.canvasPoint(e.clientX, e.clientY);
+    this.cb.onPointerUp(pt.x, pt.y, e.timeStamp, e.pressure);
   }
 
   private handlePointerCancel(e: PointerEvent): void {
-    if (this.handPanPointerId === e.pointerId) {
-      this.handPanPointerId = null;
-      return;
-    }
-    if (this.selectPointerId === e.pointerId) {
-      this.selectPointerId = null;
-      this.cb.onPointerCancel();
-      return;
-    }
-    if (this.inkPointerId === e.pointerId) {
-      this.inkPointerId = null;
-      this.cb.onPointerCancel();
-    }
+    if (this.activePointerId !== e.pointerId) return;
+    this.activePointerId = null;
+    this.cb.onPointerCancel();
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
@@ -334,10 +285,8 @@ export class CanvasInputController {
   }
 
   private resetModifiers(): void {
-    this.handPanPointerId = null;
-    if (this.selectPointerId !== null || this.inkPointerId !== null) {
-      this.selectPointerId = null;
-      this.inkPointerId = null;
+    if (this.activePointerId !== null) {
+      this.activePointerId = null;
       this.cb.onPointerCancel();
     }
     this.cb.onResetModifiers();

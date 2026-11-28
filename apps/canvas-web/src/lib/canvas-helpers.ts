@@ -2,7 +2,7 @@ import { oklchToLinearRgba } from "#lib/color";
 import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
 import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
-import { CanvasInputController, type RawKeyEvent, type ToolMode } from "#lib/input";
+import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson } from "#lib/prefs-sync";
 import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
 import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
@@ -15,56 +15,63 @@ export interface InputBindings {
   setSpacePanning: (active: boolean) => void;
   setHoverPos: (pos: { x: number; y: number } | null) => void;
   setDrawingInk: (drawing: boolean) => void;
+  onDismissMenu: () => void;
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
   onCameraMoved: () => void;
-  onSelectChanged: () => void;
+  onOverlayChanged: () => void;
   onCommitUi: () => void;
   markDirty: () => void;
 }
 
-function sendInkMovePresence(b: InputBindings, packed: Float64Array): void {
-  if (b.getToolMode() !== "ink" || packed.length < 4) return;
+function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
+  if (packed.length < 4) return;
   const x = packed[packed.length - 4];
   const y = packed[packed.length - 3];
-  if (x !== undefined && y !== undefined) b.getSync()?.sendPresence(x, y, true);
+  if (x === undefined || y === undefined) return;
+  const mode = b.getToolMode();
+  if (mode === "eraser") b.setHoverPos({ x, y });
+  if (mode === "ink") b.getSync()?.sendPresence(x, y, true);
 }
 
-function buildInkCallbacks(b: InputBindings) {
+function buildPointerCallbacks(b: InputBindings) {
   return {
-    onPointerDown: (x: number, y: number, ts: number, p: number) => {
-      const drawing = b.getToolMode() === "ink";
+    onPointerDown: (ev: PointerDownArgs) => {
+      b.onDismissMenu();
+      const mode = b.getToolMode();
+      const drawing = !ev.forcePan && !b.getSpacePanning() && mode === "ink";
       b.setDrawingInk(drawing);
-      if (b.getToolMode() === "eraser") b.setHoverPos({ x, y });
-      b.getBridge()?.canvas.pointerDown(x, y, ts, p);
-      if (drawing) b.getSync()?.sendPresence(x, y, true, true);
+      if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
+      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.shift, ev.forcePan);
+      if (drawing) b.getSync()?.sendPresence(ev.x, ev.y, true, true);
+      b.onOverlayChanged();
       b.markDirty();
     },
-    onPointerMoveBatch: (packed: Float64Array) => {
-      b.getBridge()?.canvas.pointerMoveBatch(packed);
-      sendInkMovePresence(b, packed);
+    onPointerMoveBatch: (packed: Float64Array, shift: boolean) => {
+      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, shift);
+      updateMoveSideEffects(b, packed);
+      b.onOverlayChanged();
       b.markDirty();
     },
     onPointerUp: (x: number, y: number, ts: number, p: number) => {
       b.setDrawingInk(false);
       b.setHoverPos({ x, y });
-      b.getBridge()?.canvas.pointerUp(x, y, ts, p);
+      b.getBridge()?.canvas.pointerUpUnified(x, y, ts, p);
       b.onCommitUi();
     },
     onPointerCancel: () => {
       b.setDrawingInk(false);
       b.getBridge()?.canvas.pointerCancel();
       b.getSync()?.flushOutbox();
+      b.onOverlayChanged();
       b.markDirty();
     },
   };
 }
 
-/** Build the platform input controller bound to the WASM engine and sync transport. */
+/** Build the platform input controller forwarding unified pointers straight into Rust. */
 export function buildInputController(el: HTMLCanvasElement, b: InputBindings): CanvasInputController {
   return new CanvasInputController(el, {
-    getToolMode: b.getToolMode,
-    isSpacePanning: b.getSpacePanning,
     onPan: (dx, dy) => {
       b.getBridge()?.canvas.pan(dx, dy);
       b.onCameraMoved();
@@ -75,38 +82,22 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onKeyDown: b.onKeyDown,
     onKeyUp: b.onKeyUp,
-    onSelectPointerDown: (x, y, shift) => {
-      b.getBridge()?.canvas.selectPointerDown(x, y, shift);
-      b.onSelectChanged();
-      b.markDirty();
-    },
-    onSelectPointerMove: (x, y, shift) => {
-      b.getBridge()?.canvas.selectPointerMove(x, y, shift);
-      b.onSelectChanged();
-      b.markDirty();
-    },
-    onSelectPointerUp: (x, y) => {
-      b.getBridge()?.canvas.selectPointerUp(x, y);
-      b.onCommitUi();
-    },
-    ...buildInkCallbacks(b),
+    ...buildPointerCallbacks(b),
     onResetModifiers: () => {
       if (b.getSpacePanning()) {
         b.setSpacePanning(false);
         b.getBridge()?.handleKeyUp("Space", performance.now());
+        b.onOverlayChanged();
         b.markDirty();
       }
     },
     onHover: (x, y) => {
       b.setHoverPos({ x, y });
       b.getSync()?.sendPresence(x, y, true);
+      b.getBridge()?.canvas.pointerHoverUnified(x, y);
+      b.onOverlayChanged();
       const mode = b.getToolMode();
-      if (mode === "select" || mode === "text") {
-        b.getBridge()?.canvas.updateHoverScreen(x, y);
-        b.onSelectChanged();
-      } else if (mode === "ink" || mode === "eraser") {
-        b.markDirty();
-      }
+      if (mode === "ink" || mode === "eraser") b.markDirty();
     },
     onHoverEnd: () => {
       b.setHoverPos(null);
@@ -124,7 +115,6 @@ interface ReticleContext {
   hidden: boolean;
 }
 
-/** Compute the active hover reticle geometry & linear color from current tool state. */
 function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
   if (ctx.hidden || !ctx.hoverPos || !ctx.bridge) return null;
   if (ctx.toolMode !== "ink" && ctx.toolMode !== "eraser") return null;
@@ -144,11 +134,9 @@ export function parseToolMode(raw: string): ToolMode | null {
   return VALID_TOOL_MODES.has(raw as ToolMode) ? (raw as ToolMode) : null;
 }
 
-/** Map active tool & Rust-projected selection hover cursor to a Tailwind/CSS cursor value. */
+/** Map active tool & Rust-projected selection hover cursor to a CSS cursor value. */
 export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, hoverCursor: string): string {
-  if (spacePanning || toolMode === "hand") return "grab";
-  if (toolMode === "ink" || toolMode === "eraser") return "none";
-  if (toolMode === "text") return "text";
+  if (!spacePanning && (toolMode === "ink" || toolMode === "eraser")) return "none";
   return hoverCursor || "default";
 }
 
@@ -261,6 +249,7 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
       }
       if (out.space_pan !== null) {
         cb.setSpacePanning(out.space_pan);
+        cb.syncUiSlice();
         cb.markDirty();
         return true;
       }
@@ -276,6 +265,7 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
       const out = bridge.handleKeyUp(code, nowMs);
       if (out.space_pan !== null) {
         cb.setSpacePanning(out.space_pan);
+        cb.syncUiSlice();
         cb.markDirty();
       } else if (out.handled) {
         cb.syncUiSlice();

@@ -19,7 +19,8 @@ enum CanvasSyncStatus: Equatable, Sendable {
   case online
 }
 
-/// Thin native `URLSessionWebSocketTask` transport driving Rust's sans-IO `SyncClient`.
+/// Thin native `URLSessionWebSocketTask` transport driving Rust's sans-IO `SyncClient`
+/// plus HTTP `/api/prefs` preference synchronization with `canvas-server`.
 @MainActor
 final class CanvasSyncClient {
   private weak var bridge: CanvasEngineBridge?
@@ -34,6 +35,48 @@ final class CanvasSyncClient {
     self.bridge = bridge
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(clientId: clientId, displayName: UIDevice.current.name)
+  }
+
+  static func serverBaseString() -> String {
+    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")
+    let base = custom ?? "wss://neutron.tailnet.ts.net:6175"
+    return base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+  }
+
+  static func prefsURL() -> URL? {
+    let base = serverBaseString()
+    let httpBase: String
+    if base.hasPrefix("wss://") {
+      httpBase = "https://" + base.dropFirst("wss://".count)
+    } else if base.hasPrefix("ws://") {
+      httpBase = "http://" + base.dropFirst("ws://".count)
+    } else {
+      httpBase = base
+    }
+    return URL(string: "\(httpBase)/api/prefs")
+  }
+
+  func loadToolPrefsJson() async -> String? {
+    guard let url = Self.prefsURL() else { return nil }
+    var req = URLRequest(url: url)
+    req.timeoutInterval = 3.0
+    do {
+      let (data, resp) = try await session.data(for: req)
+      guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return nil }
+      return String(data: data, encoding: .utf8)
+    } catch {
+      return nil
+    }
+  }
+
+  func saveToolPrefsJson(_ json: String) async {
+    guard let url = Self.prefsURL(), let body = json.data(using: .utf8) else { return }
+    var req = URLRequest(url: url)
+    req.httpMethod = "PUT"
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    req.httpBody = body
+    req.timeoutInterval = 3.0
+    _ = try? await session.data(for: req)
   }
 
   func start() {
@@ -57,9 +100,7 @@ final class CanvasSyncClient {
   }
 
   private func socketURL(boardId: String) -> URL? {
-    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")
-    let base = custom ?? "wss://neutron.tailnet.ts.net:6175"
-    let trimmed = base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    let trimmed = Self.serverBaseString()
     let encoded = boardId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? boardId
     return URL(string: "\(trimmed)/ws/board/\(encoded)")
   }

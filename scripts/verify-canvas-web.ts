@@ -221,6 +221,15 @@ async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: num
   const handles = await cdp.evalJson<number>(`document.querySelectorAll("[data-selection-handle]").length`);
   if (handles !== 8) throw new Error(`Expected 8 resize handles, got ${handles}`);
 
+  await waitForSelector(cdp, '[data-selection-bar] [data-selection-action="delete"]');
+
+  await cdp.evalJson(
+    `document.querySelector("canvas").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: ${center.x}, clientY: ${center.y} }))`,
+  );
+  await waitForSelector(cdp, '[data-canvas-context-menu] [data-context-action="edit.delete_selection"]');
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await delay(100);
+
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT", text: "t" });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT" });
   await delay(100);

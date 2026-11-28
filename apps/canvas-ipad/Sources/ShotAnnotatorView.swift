@@ -201,12 +201,20 @@ struct RegionCaptureOverlay: View {
           .buttonStyle(ConcentricBarButtonStyle(active: false))
 
           Button {
-            finishCapture()
+            finishCapture(openSheet: true, viewport: size)
+          } label: {
+            Text("Add Note")
+              .font(.body.weight(.medium))
+          }
+          .buttonStyle(ConcentricBarButtonStyle(active: false))
+
+          Button {
+            finishCapture(openSheet: false, viewport: size)
           } label: {
             HStack(spacing: 6) {
-              Image(systemName: "checkmark")
-                .font(.body.weight(.semibold))
-              Text("File Issue")
+              Image(systemName: "paperplane.fill")
+                .font(.subheadline.weight(.semibold))
+              Text("Send Shot")
                 .font(.body.weight(.semibold))
             }
           }
@@ -228,12 +236,29 @@ struct RegionCaptureOverlay: View {
     )
   }
 
-  private func finishCapture() {
+  private func finishCapture(openSheet: Bool, viewport: CGSize) {
+    let finalShot: Data?
     if let raw = review.pendingScreenshot, !boxes.isEmpty {
-      review.pendingScreenshot = ShotAnnotatorRenderer.render(pngData: raw, boxes: boxes, mode: mode) ?? raw
+      finalShot = ShotAnnotatorRenderer.render(pngData: raw, boxes: boxes, mode: mode) ?? raw
+    } else {
+      finalShot = review.pendingScreenshot
     }
     review.isCapturingRegion = false
-    review.autoAttachPendingShot = true
-    review.isSheetOpen = true
+    if openSheet {
+      review.pendingScreenshot = finalShot
+      review.autoAttachPendingShot = true
+      review.isSheetOpen = true
+    } else {
+      let label = boxes.isEmpty ? "Visual issue (canvas screenshot)" : "Visual issue (highlighted region)"
+      review.createIssue(
+        title: label,
+        intent: .style,
+        later: false,
+        imageData: finalShot,
+        imageExt: "png",
+        viewport: viewport
+      )
+      review.pendingScreenshot = nil
+    }
   }
 }

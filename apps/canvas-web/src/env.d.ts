@@ -98,6 +98,13 @@ declare module "$canvas-wasm" {
     setSelectionAlign(align: string): void;
     adjustSelectionFontSize(deltaPx: number): void;
     toggleSelectionChrome(): void;
+    setSelectionInkColor(l: number, c: number, h: number): void;
+    adjustSelectionInkWidth(delta: number): void;
+    prepareContextMenuAtJson(screenX: number, screenY: number, isApple: boolean): string;
+    pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, shift: boolean, forcePan: boolean): void;
+    pointerMoveUnifiedBatch(packed: Float64Array, shift: boolean): void;
+    pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
+    pointerHoverUnified(screenX: number, screenY: number): void;
   }
 
   export default function init(): Promise<InitOutput>;

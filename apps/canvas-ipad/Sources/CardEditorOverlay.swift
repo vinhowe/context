@@ -13,6 +13,7 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
   let zoom: Double
   let text: String
   let caret_utf16: Int
+  let style: CanvasCardStyle
 }
 
 struct CanvasLayoutRun: Codable, Equatable, Sendable {
@@ -64,6 +65,7 @@ struct CanvasRenderedCard: Codable, Identifiable, Equatable, Sendable {
   let rotation_rad: Double
   let zoom: Double
   let is_editing: Bool
+  let style: CanvasCardStyle
   let layout: CanvasCardLayout
 
   var id: String { node_id }
@@ -80,13 +82,29 @@ struct NativeCardTextView: UIViewRepresentable {
     Coordinator(parent: self)
   }
 
+  private func applyStyle(to tv: UITextView, style: CanvasCardStyle, zoom: Double) {
+    let base = style.base_font_size > 0 ? style.base_font_size : 14.0
+    let fontSize = CGFloat(max(11.0, min(72.0, base * zoom)))
+    tv.font = CanvasFonts.uiFont(voice: style.font, size: fontSize)
+    tv.textAlignment = switch style.align {
+    case "center": .center
+    case "right": .right
+    default: .left
+    }
+    let z = CGFloat(max(zoom, 0.2))
+    if style.chrome == "loose" {
+      tv.textContainerInset = UIEdgeInsets(top: 4 * z, left: 6 * z, bottom: 4 * z, right: 6 * z)
+    } else {
+      tv.textContainerInset = UIEdgeInsets(top: 14 * z, left: 12 * z, bottom: 14 * z, right: 12 * z)
+    }
+  }
+
   func makeUIView(context: Context) -> UITextView {
     let tv = UITextView()
     tv.delegate = context.coordinator
     tv.backgroundColor = .clear
-    tv.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
-    tv.font = .preferredFont(forTextStyle: .body)
-    tv.adjustsFontForContentSizeCategory = true
+    tv.textContainer.lineFragmentPadding = 0
+    applyStyle(to: tv, style: session.style, zoom: session.zoom)
     tv.text = session.text
     let caret = min(session.caret_utf16, (session.text as NSString).length)
     tv.selectedRange = NSRange(location: caret, length: 0)
@@ -98,8 +116,7 @@ struct NativeCardTextView: UIViewRepresentable {
 
   func updateUIView(_ tv: UITextView, context: Context) {
     context.coordinator.parent = self
-    let fontSize = max(12.0, min(28.0, 14.0 * session.zoom))
-    tv.font = .systemFont(ofSize: fontSize)
+    applyStyle(to: tv, style: session.style, zoom: session.zoom)
     if context.coordinator.nodeId != session.node_id {
       context.coordinator.nodeId = session.node_id
       context.coordinator.lastSyncedText = session.text
@@ -165,17 +182,20 @@ struct CardLayoutOverlay: View {
       ForEach(cards) { card in
         if !card.is_editing {
           let z = max(card.zoom, 0.01)
-          let cardW = card.layout.size_width * z
+          let isLoose = card.style.chrome == "loose"
+          let cardW = max(card.screen_width, card.layout.size_width * z)
           let cardH = max(card.screen_height, card.layout.size_height * z)
-          let cornerR = 12.0 * z
+          let cornerR = isLoose ? 0.0 : 12.0 * z
           ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-              .fill(Color(uiColor: .secondarySystemBackground))
-              .overlay(
-                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                  .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-              )
-              .shadow(color: .black.opacity(0.08), radius: 4 * z, y: 1 * z)
+            if !isLoose {
+              RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                .fill(Color(uiColor: .secondarySystemBackground))
+                .overlay(
+                  RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.08), radius: 4 * z, y: 1 * z)
+            }
 
             ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
               RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
@@ -193,14 +213,14 @@ struct CardLayoutOverlay: View {
 
             ForEach(Array(card.layout.runs.enumerated()), id: \.offset) { _, run in
               Text(run.text)
-                .font(runFont(run, zoom: z))
+                .font(runFont(run, voice: card.style.font, zoom: z))
                 .foregroundStyle(run.kind == "math_fallback" ? Color.red : Color.primary)
                 .fixedSize()
                 .offset(x: run.x * z, y: run.y * z)
             }
           }
           .frame(width: cardW, height: cardH, alignment: .topLeading)
-          .rotationEffect(.radians(card.rotation_rad), anchor: .topLeading)
+          .rotationEffect(.radians(card.rotation_rad), anchor: .center)
           .offset(x: card.screen_x, y: card.screen_y)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(card.layout.spoken_text)
@@ -212,13 +232,17 @@ struct CardLayoutOverlay: View {
     .allowsHitTesting(false)
   }
 
-  private func runFont(_ run: CanvasLayoutRun, zoom: Double) -> Font {
-    let weight: Font.Weight = run.bold ? .semibold : .regular
-    let design: Font.Design =
-      (run.kind == "code" || run.kind == "math_fallback")
-      ? .monospaced
-      : (run.kind == "heading" ? .default : .serif)
-    let base = Font.system(size: max(1.0, run.font_size * zoom), weight: weight, design: design)
-    return run.italic ? base.italic() : base
+  private func runFont(_ run: CanvasLayoutRun, voice: String, zoom: Double) -> Font {
+    let resolvedVoice: String = switch run.kind {
+    case "code", "math_fallback": "mono"
+    case "heading": voice == "serif" ? "sans" : voice
+    default: voice
+    }
+    return CanvasFonts.swiftUIFont(
+      voice: resolvedVoice,
+      size: CGFloat(max(1.0, run.font_size * zoom)),
+      bold: run.bold,
+      italic: run.italic
+    )
   }
 }

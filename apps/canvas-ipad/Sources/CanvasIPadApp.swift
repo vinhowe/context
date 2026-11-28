@@ -69,6 +69,10 @@ struct CanvasIPadApp: App {
   @State private var bridge = CanvasEngineBridge(boardId: "home")
   @State private var review = ReviewStore()
 
+  init() {
+    CanvasFonts.registerAll()
+  }
+
   var body: some Scene {
     WindowGroup {
       GeometryReader { geo in
@@ -77,10 +81,15 @@ struct CanvasIPadApp: App {
             .ignoresSafeArea()
 
           CardLayoutOverlay(cards: bridge.renderedCards)
+          SelectionOverlayView(overlay: bridge.selectionOverlay, isEditing: bridge.editSession != nil)
 
           if let session = bridge.editSession {
-            let editW = max(session.screen_width, 240)
-            let editH = max(session.screen_height, 130)
+            let isLoose = session.style.chrome == "loose"
+            let z = max(session.zoom, 0.2)
+            let extraW = session.style.sizing == "auto_width" ? 28.0 * z : 0.0
+            let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
+            let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
+            let cornerR = isLoose ? 4.0 * z : 12.0 * z
             ZStack(alignment: .topLeading) {
               NativeCardTextView(
                 session: session,
@@ -97,13 +106,16 @@ struct CanvasIPadApp: App {
               )
               .frame(width: editW, height: editH)
               .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                  .fill(Color(uiColor: .secondarySystemBackground))
+                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                  .fill(isLoose ? Color.clear : Color(uiColor: .secondarySystemBackground))
                   .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                      .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                      .strokeBorder(
+                        Color.primary.opacity(isLoose ? 0.30 : 0.32),
+                        lineWidth: isLoose ? 1.0 : 1.5
+                      )
                   )
-                  .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                  .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
               )
               .offset(x: session.screen_x, y: session.screen_y)
             }
@@ -181,12 +193,30 @@ struct CanvasIPadApp: App {
 
               FloatingBar {
                 BarButton(
-                  systemImage: "hand.raised",
+                  systemImage: "cursorarrow",
                   copyId: "toolbar.tool_select",
-                  fallback: "Pan",
+                  fallback: "Select",
                   active: bridge.toolMode == .select
                 ) {
                   bridge.setToolMode(.select)
+                }
+
+                BarButton(
+                  systemImage: "hand.raised",
+                  copyId: "toolbar.tool_hand",
+                  fallback: "Hand",
+                  active: bridge.toolMode == .hand
+                ) {
+                  bridge.setToolMode(.hand)
+                }
+
+                BarButton(
+                  systemImage: "textformat",
+                  copyId: "toolbar.tool_text",
+                  fallback: "Text",
+                  active: bridge.toolMode == .text
+                ) {
+                  bridge.setToolMode(.text)
                 }
 
                 BarButton(
@@ -250,6 +280,30 @@ struct CanvasIPadApp: App {
             }
 
             Spacer()
+
+            if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
+              SelectionBarView(
+                hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
+                isEditing: bridge.editSession != nil,
+                textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
+                inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
+                colors: bridge.colors,
+                onSetFont: { bridge.setSelectionFont($0) },
+                onSetAlign: { bridge.setSelectionAlign($0) },
+                onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+                onToggleChrome: { bridge.toggleSelectionChrome() },
+                onSetInkColor: { bridge.setSelectionInkColor($0) },
+                onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
+                onRunAction: { actionId in
+                  bridge.runAction(
+                    id: actionId,
+                    viewportW: geo.size.width,
+                    viewportH: geo.size.height
+                  )
+                }
+              )
+              .padding(.horizontal, 16)
+            }
 
             HStack {
               FloatingBar {

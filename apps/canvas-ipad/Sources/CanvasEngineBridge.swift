@@ -8,6 +8,8 @@ enum CanvasToolMode: UInt8, Sendable {
   case select = 0
   case ink = 1
   case eraser = 2
+  case hand = 3
+  case text = 4
 }
 
 enum CanvasEraserMode: UInt8, Sendable {
@@ -29,10 +31,30 @@ struct CanvasActionDescriptor: Codable, Identifiable, Equatable, Sendable {
 }
 
 /// Perceptual OKLCH color matching `canvas_math::Oklch` and `Shaders.metal`.
-struct OklchColor: Equatable, Hashable, Sendable {
+struct OklchColor: Codable, Equatable, Hashable, Sendable {
   var l: Float
   var c: Float
   var h: Float
+  var a: Float
+
+  init(l: Float, c: Float, h: Float, a: Float = 1.0) {
+    self.l = l
+    self.c = c
+    self.h = h
+    self.a = a
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case l, c, h, a
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    l = try container.decode(Float.self, forKey: .l)
+    c = try container.decode(Float.self, forKey: .c)
+    h = try container.decode(Float.self, forKey: .h)
+    a = try container.decodeIfPresent(Float.self, forKey: .a) ?? 1.0
+  }
 
   var swiftUIColor: Color {
     let rad = h * 0.01745329252
@@ -88,6 +110,17 @@ struct OklchColor: Equatable, Hashable, Sendable {
   }
 }
 
+/// Mirror of Rust `canvas_schema::ToolPreferences` synced via `/api/prefs`.
+struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
+  let pen_presets: [Float]
+  let active_pen_preset: Int
+  let eraser_presets: [Float]
+  let active_eraser_preset: Int
+  let eraser_mode: String
+  let color_presets: [OklchColor]
+  let active_color_index: Int
+}
+
 /// Safe Swift wrapper around the headless Rust `CanvasHandle` (`crates/canvas-ffi`).
 @MainActor
 @Observable
@@ -96,6 +129,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored var onNeedsRedraw: (@MainActor () -> Void)?
   @ObservationIgnored private var kbObservers: [NSObjectProtocol] = []
   @ObservationIgnored private var syncClient: CanvasSyncClient?
+  @ObservationIgnored private var prefsSaveTask: Task<Void, Never>?
   @ObservationIgnored private var lastPresenceStepTime: CFTimeInterval = CACurrentMediaTime()
   @ObservationIgnored private var lastPresenceSendTime: CFTimeInterval = 0
   let boardId: String
@@ -104,19 +138,14 @@ final class CanvasEngineBridge {
   var syncStatus: CanvasSyncStatus = .offline
   var remotePeers: [ScreenPeerPresence] = []
   var renderedCards: [CanvasRenderedCard] = []
+  var selectionOverlay: CanvasSelectionOverlay = .empty
   var editSession: CanvasEditSession? = nil
   var eraserMode: CanvasEraserMode = .vectorSplit
   var penPresets: [Float] = [2.0, 4.0, 8.0]
   var activePenPreset: Int = 1
   var eraserPresets: [Float] = [8.0, 16.0, 32.0]
   var activeEraserPreset: Int = 1
-  var colors: [OklchColor] = [
-    OklchColor(l: 0.62, c: 0.19, h: 255.0),
-    OklchColor(l: 0.54, c: 0.0, h: 0.0),
-    OklchColor(l: 0.62, c: 0.21, h: 25.0),
-    OklchColor(l: 0.64, c: 0.17, h: 155.0),
-    OklchColor(l: 0.74, c: 0.16, h: 78.0),
-  ]
+  var colors: [OklchColor] = []
   var activeColorIndex: Int = 0
 
   var isPaletteOpen: Bool = false
@@ -134,6 +163,7 @@ final class CanvasEngineBridge {
   init(boardId: String = "home") {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
+    hydratePrefsFromRust()
     let nc = NotificationCenter.default
     kbObservers.append(
       nc.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in
@@ -148,6 +178,50 @@ final class CanvasEngineBridge {
     let client = CanvasSyncClient(bridge: self)
     syncClient = client
     client.start()
+    Task { [weak self] in
+      await self?.loadRemotePrefs()
+    }
+  }
+
+  private func readToolPrefsJson() -> String? {
+    guard let h = handle, let ptr = canvas_tool_prefs_json(h) else { return nil }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
+  private func hydratePrefsFromRust() {
+    guard let json = readToolPrefsJson(),
+      let data = json.data(using: .utf8),
+      let snap = try? JSONDecoder().decode(CanvasToolPrefsSnapshot.self, from: data)
+    else { return }
+    if snap.pen_presets.count >= 3 { penPresets = Array(snap.pen_presets.prefix(3)) }
+    activePenPreset = max(0, min(2, snap.active_pen_preset))
+    if snap.eraser_presets.count >= 3 { eraserPresets = Array(snap.eraser_presets.prefix(3)) }
+    activeEraserPreset = max(0, min(2, snap.active_eraser_preset))
+    eraserMode = snap.eraser_mode == "whole_stroke" ? .wholeStroke : .vectorSplit
+    if !snap.color_presets.isEmpty { colors = snap.color_presets }
+    activeColorIndex = max(0, min(max(colors.count - 1, 0), snap.active_color_index))
+  }
+
+  private func loadRemotePrefs() async {
+    guard let client = syncClient, let json = await client.loadToolPrefsJson(), let h = handle else {
+      return
+    }
+    let applied = json.withCString { canvas_apply_tool_prefs_json(h, $0) }
+    if applied {
+      hydratePrefsFromRust()
+      onNeedsRedraw?()
+    }
+  }
+
+  private func scheduleSavePrefs() {
+    guard let json = readToolPrefsJson() else { return }
+    prefsSaveTask?.cancel()
+    prefsSaveTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(250))
+      guard !Task.isCancelled else { return }
+      await self?.syncClient?.saveToolPrefsJson(json)
+    }
   }
 
   // MARK: - Authoritative Sync & Presence
@@ -258,6 +332,173 @@ final class CanvasEngineBridge {
     }
   }
 
+  // MARK: - Slice 3A Selection, Transforms & Loose Text Style Controls
+
+  func refreshSelectionOverlay() {
+    guard let h = handle, let ptr = canvas_selection_overlay_json(h) else {
+      selectionOverlay = .empty
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8),
+      let decoded = try? JSONDecoder().decode(CanvasSelectionOverlay.self, from: data)
+    {
+      if decoded != selectionOverlay { selectionOverlay = decoded }
+    }
+  }
+
+  func updateHoverScreen(x: Double, y: Double) {
+    guard let h = handle else { return }
+    canvas_update_hover_screen(h, x, y)
+    refreshSelectionOverlay()
+  }
+
+  func selectPointerDown(x: Double, y: Double, shift: Bool = false) {
+    guard let h = handle else { return }
+    canvas_select_pointer_down(h, x, y, shift)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    onNeedsRedraw?()
+  }
+
+  func selectPointerMove(x: Double, y: Double, shift: Bool = false) {
+    guard let h = handle else { return }
+    canvas_select_pointer_move(h, x, y, shift)
+    refreshSelectionOverlay()
+    onNeedsRedraw?()
+  }
+
+  func selectPointerUp(x: Double, y: Double) {
+    guard let h = handle else { return }
+    canvas_select_pointer_up(h, x, y)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionFont(_ font: String) {
+    guard let h = handle else { return }
+    font.withCString { canvas_set_selection_font(h, $0) }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionAlign(_ align: String) {
+    guard let h = handle else { return }
+    align.withCString { canvas_set_selection_align(h, $0) }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func adjustSelectionFontSize(_ deltaPx: Double) {
+    guard let h = handle else { return }
+    canvas_adjust_selection_font_size(h, deltaPx)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func toggleSelectionChrome() {
+    guard let h = handle else { return }
+    canvas_toggle_selection_chrome(h)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionInkColor(_ color: OklchColor) {
+    guard let h = handle else { return }
+    canvas_set_selection_ink_color(h, color.l, color.c, color.h)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func adjustSelectionInkWidth(_ delta: Float) {
+    guard let h = handle else { return }
+    canvas_adjust_selection_ink_width(h, delta)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func prepareContextMenu(atX x: Double, y: Double) -> [CanvasContextAction] {
+    guard let h = handle, let ptr = canvas_prepare_context_menu_at_json(h, x, y, true) else {
+      return []
+    }
+    defer { canvas_free_string(ptr) }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    onNeedsRedraw?()
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8) else { return [] }
+    return (try? JSONDecoder().decode([CanvasContextAction].self, from: data)) ?? []
+  }
+
+  func pointerHoverUnified(x: Double, y: Double) {
+    guard let h = handle else { return }
+    canvas_pointer_hover_unified(h, x, y)
+    refreshSelectionOverlay()
+  }
+
+  func pointerDownUnified(
+    x: Double,
+    y: Double,
+    tsMs: Double,
+    pressure: Float,
+    shift: Bool = false,
+    forcePan: Bool = false
+  ) {
+    guard let h = handle else { return }
+    canvas_pointer_down_unified(h, x, y, tsMs, pressure, shift, forcePan)
+    if !forcePan && !isSpacePanning && toolMode == .ink {
+      canvas_queue_presence(h, x, y, true)
+      lastPresenceSendTime = CACurrentMediaTime()
+      flushSyncOutbox()
+    }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    onNeedsRedraw?()
+  }
+
+  func pointerMoveUnifiedBatch(_ packed: [Double], shift: Bool = false) {
+    guard let h = handle, packed.count >= 4 else { return }
+    packed.withUnsafeBufferPointer { buf in
+      if let base = buf.baseAddress {
+        canvas_pointer_move_unified_batch(h, base, buf.count, shift)
+      }
+    }
+    if toolMode == .ink {
+      let now = CACurrentMediaTime()
+      if now - lastPresenceSendTime >= 0.033 {
+        lastPresenceSendTime = now
+        let lastX = packed[packed.count - 4]
+        let lastY = packed[packed.count - 3]
+        canvas_queue_presence(h, lastX, lastY, true)
+        flushSyncOutbox()
+      }
+    }
+    refreshSelectionOverlay()
+    onNeedsRedraw?()
+  }
+
+  func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
+    guard let h = handle else { return }
+    canvas_pointer_up_unified(h, x, y, tsMs, pressure)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
   deinit {
     if let h = handle {
       canvas_destroy(h)
@@ -337,10 +578,9 @@ final class CanvasEngineBridge {
   }
 
   private func syncAfterAction(id: String) {
-    if id.hasPrefix("pen.preset_"), let last = id.last, let idx = Int(String(last)) {
-      activePenPreset = max(0, min(2, idx - 1))
-    } else if id.hasPrefix("eraser.preset_"), let last = id.last, let idx = Int(String(last)) {
-      activeEraserPreset = max(0, min(2, idx - 1))
+    hydratePrefsFromRust()
+    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") {
+      scheduleSavePrefs()
     }
   }
 
@@ -375,67 +615,67 @@ final class CanvasEngineBridge {
   }
 
   func selectPenPreset(_ index: Int) {
-    let clamped = max(0, min(2, index))
-    activePenPreset = clamped
     if let h = handle {
-      canvas_select_pen_preset(h, UInt8(clamped))
+      canvas_select_pen_preset(h, UInt8(max(0, min(2, index))))
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func setPenPresetWidth(_ index: Int, width: Float) {
-    let clampedIdx = max(0, min(2, index))
-    let clampedW = max(1.0, min(24.0, width))
-    penPresets[clampedIdx] = clampedW
     if let h = handle {
-      canvas_set_pen_preset_width(h, UInt8(clampedIdx), clampedW)
+      canvas_set_pen_preset_width(h, UInt8(max(0, min(2, index))), max(1.0, min(24.0, width)))
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func selectEraserPreset(_ index: Int) {
-    let clamped = max(0, min(2, index))
-    activeEraserPreset = clamped
     if let h = handle {
-      canvas_select_eraser_preset(h, UInt8(clamped))
+      canvas_select_eraser_preset(h, UInt8(max(0, min(2, index))))
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func setEraserPresetRadius(_ index: Int, radius: Float) {
-    let clampedIdx = max(0, min(2, index))
-    let clampedR = max(4.0, min(64.0, radius))
-    eraserPresets[clampedIdx] = clampedR
     if let h = handle {
-      canvas_set_eraser_preset_radius(h, UInt8(clampedIdx), clampedR)
+      canvas_set_eraser_preset_radius(h, UInt8(max(0, min(2, index))), max(4.0, min(64.0, radius)))
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func setEraserMode(_ mode: CanvasEraserMode) {
-    eraserMode = mode
     if let h = handle {
       canvas_set_eraser_mode(h, mode.rawValue)
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func selectColor(_ index: Int) {
     guard index >= 0, index < colors.count else { return }
-    activeColorIndex = index
     if let h = handle {
       canvas_select_color(h, index)
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
   func addColor(_ color: Color) {
     let oklch = OklchColor.fromUIColor(UIColor(color))
-    colors.append(oklch)
-    activeColorIndex = colors.count - 1
     if let h = handle {
       _ = canvas_add_color_oklch(h, oklch.l, oklch.c, oklch.h)
     }
+    hydratePrefsFromRust()
+    scheduleSavePrefs()
     onNeedsRedraw?()
   }
 
@@ -578,6 +818,7 @@ final class CanvasEngineBridge {
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
     refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
+    refreshSelectionOverlay()
     refreshEditSession()
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)

@@ -747,6 +747,33 @@ fn fuzzy_score(haystack: &str, needle: &str) -> Option<i32> {
     Some(score)
 }
 
+/// Project one registered action into a context-menu entry if currently enabled.
+#[must_use]
+pub(crate) fn context_action_for(
+    engine: &CanvasEngine,
+    id: ActionId,
+    is_apple: bool,
+    destructive: bool,
+) -> Option<crate::select::ContextAction> {
+    if !matches!(action_availability(engine, id), ActionAvailability::Enabled) {
+        return None;
+    }
+    let meta = ALL_ACTIONS.iter().find(|m| m.id == id)?;
+    let chord = engine
+        .prefs
+        .keybind_overrides
+        .get(meta.key)
+        .map(String::as_str)
+        .or(meta.default_chord);
+    Some(crate::select::ContextAction {
+        id: meta.key.to_owned(),
+        copy_id: meta.copy_id.to_owned(),
+        fallback_title: meta.fallback_title.to_owned(),
+        shortcut: chord.map(|c| format_chord(c, is_apple)),
+        destructive,
+    })
+}
+
 /// Format canonical chord strings (`Mod+Shift+Z`) for macOS/iPadOS (`⌘⇧Z`) or Linux/Win (`Ctrl+Shift+Z`).
 #[must_use]
 pub fn format_chord(chord: &str, is_apple: bool) -> String {

@@ -1,6 +1,5 @@
-use canvas_math::{Rect, Vec2};
 use canvas_schema::{
-    AtomicPatch, Command, InkStroke, Node, NodeId, NodeKind, NodeOp, NodeTransform, Rejection,
+    AtomicPatch, Command, Node, NodeId, NodeKind, NodeOp, NodeTransform, Rejection,
 };
 use canvas_sync::BoardDoc;
 
@@ -98,15 +97,7 @@ fn resolve_translate(
             return Err(Rejection::MissingNode(id.clone()));
         };
         let mut moved = existing.clone();
-        moved.bounds = Rect::new(
-            existing.bounds.x + delta.x,
-            existing.bounds.y + delta.y,
-            existing.bounds.width,
-            existing.bounds.height,
-        );
-        if let NodeKind::Ink(stroke) = &mut moved.kind {
-            stroke.origin = Vec2::new(stroke.origin.x + delta.x, stroke.origin.y + delta.y);
-        }
+        crate::geometry::translate_node(&mut moved, delta);
         if !moved.bounds.is_valid() {
             return Err(Rejection::NonFiniteGeometry);
         }
@@ -136,7 +127,7 @@ fn resolve_transform(
         };
         let mut next = existing.clone();
         if let NodeKind::Ink(stroke) = &mut next.kind {
-            transform_ink_stroke(stroke, existing.bounds, u.bounds);
+            crate::geometry::scale_ink_in_bounds(stroke, existing.bounds, u.bounds);
         }
         next.bounds = u.bounds;
         next.rotation_rad = u.rotation_rad;
@@ -148,30 +139,6 @@ fn resolve_transform(
         inverse,
         agent_turn,
     })
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn transform_ink_stroke(stroke: &mut InkStroke, old_bounds: Rect, new_bounds: Rect) {
-    let sx = if old_bounds.width > 1e-4 {
-        new_bounds.width / old_bounds.width
-    } else {
-        1.0
-    };
-    let sy = if old_bounds.height > 1e-4 {
-        new_bounds.height / old_bounds.height
-    } else {
-        1.0
-    };
-    stroke.origin = Vec2::new(
-        new_bounds.x + (stroke.origin.x - old_bounds.x) * sx,
-        new_bounds.y + (stroke.origin.y - old_bounds.y) * sy,
-    );
-    let horiz_scale = sx as f32;
-    let vert_scale = sy as f32;
-    for pt in &mut stroke.points {
-        pt.dx *= horiz_scale;
-        pt.dy *= vert_scale;
-    }
 }
 
 fn resolve_update_nodes(

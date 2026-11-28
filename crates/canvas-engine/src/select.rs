@@ -1,20 +1,28 @@
 use crate::CanvasEngine;
+use crate::actions::{ActionId, context_action_for};
+pub(crate) use crate::geometry::{
+    effective_node_bounds, effective_node_rotation, hit_test_node, node_local_to_world,
+    node_world_aabb, rect_center, rotate_node_around, rotate_vec, rotated_rect_aabb,
+    scale_ink_in_bounds, translate_node, union_node_aabbs, world_to_node_local,
+};
 use crate::state::{
     DraggingState, ResizeHandle, ResizingState, RotatingState, SnapGuide, ToolMode, ToolState,
 };
-use canvas_math::{Camera, Rect, Vec2};
+use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    CardChrome, CardStyle, Command, InkStroke, Node, NodeId, NodeKind, NodeTransform, TextAlign,
-    TextFont, TextSizing,
+    CardChrome, CardStyle, Command, Node, NodeId, NodeKind, NodeTransform, TextAlign, TextFont,
+    TextSizing,
 };
 use canvas_sync::{BoardDoc, TextCrdt};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-const HANDLE_HIT_PX: f64 = 11.0;
-const ROTATE_OFFSET_PX: f64 = 24.0;
+const HANDLE_HIT_PX: f64 = 16.0;
+const ROTATE_HIT_PX: f64 = 22.0;
+const ROTATE_OFFSET_PX: f64 = 36.0;
 const SNAP_THRESHOLD_PX: f64 = 6.0;
 const MIN_NODE_SIZE: f64 = 24.0;
+const MIN_CARD_WIDTH: f64 = 120.0;
 
 /// Screen-space oriented bounding box for selection & hover outlines.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -44,7 +52,24 @@ pub struct ScreenSnapGuide {
     pub is_gap: bool,
 }
 
-/// Complete Rust-projected overlay state for `SelectionLayer.svelte` & `TextInspectorBar.svelte`.
+/// Representative ink style projected when the selection includes one or more ink strokes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct InkStyleView {
+    pub color: Oklch,
+    pub base_width: f32,
+}
+
+/// Single contextual action projected from `ActionRegistry` for selection bars & context menus.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ContextAction {
+    pub id: String,
+    pub copy_id: String,
+    pub fallback_title: String,
+    pub shortcut: Option<String>,
+    pub destructive: bool,
+}
+
+/// Complete Rust-projected overlay & contextual capability state for Web & iPad selection surfaces.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SelectionOverlayView {
     pub selected_ids: Vec<String>,
@@ -56,97 +81,9 @@ pub struct SelectionOverlayView {
     pub creating_text: Option<Rect>,
     pub snap_guides: Vec<ScreenSnapGuide>,
     pub active_text_style: Option<CardStyle>,
+    pub active_ink_style: Option<InkStyleView>,
+    pub context_actions: Vec<ContextAction>,
     pub hover_cursor: &'static str,
-}
-
-/// Compute rotated local-space coordinates of `world` relative to `bounds` center.
-#[must_use]
-pub fn world_to_node_local(world: Vec2, bounds: Rect, rotation_rad: f64) -> Vec2 {
-    let center = rect_center(bounds);
-    let rel = world - center;
-    let rotated = rotate_vec(rel, -rotation_rad);
-    Vec2::new(
-        rotated.x + bounds.width * 0.5,
-        rotated.y + bounds.height * 0.5,
-    )
-}
-
-/// Transform a point from a node's local box `(0..w, 0..h)` into world space.
-#[must_use]
-pub fn node_local_to_world(local: Vec2, bounds: Rect, rotation_rad: f64) -> Vec2 {
-    let center = rect_center(bounds);
-    let rel = Vec2::new(local.x - bounds.width * 0.5, local.y - bounds.height * 0.5);
-    center + rotate_vec(rel, rotation_rad)
-}
-
-#[must_use]
-pub fn rect_center(r: Rect) -> Vec2 {
-    Vec2::new(r.x + r.width * 0.5, r.y + r.height * 0.5)
-}
-
-#[must_use]
-pub fn rotate_vec(v: Vec2, rad: f64) -> Vec2 {
-    if rad.abs() < 1e-9 {
-        return v;
-    }
-    let (s, c) = rad.sin_cos();
-    Vec2::new(v.x * c - v.y * s, v.x * s + v.y * c)
-}
-
-/// Hit-test top-most node under `world` (rotated box for cards/media; polyline distance for ink).
-#[must_use]
-pub fn hit_test_node(doc: &BoardDoc, world: Vec2, zoom: f64) -> Option<NodeId> {
-    let tol = 7.0 / Camera::clamped_zoom(zoom);
-    let mut nodes: Vec<&Node> = doc.nodes.values().collect();
-    nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    for node in nodes.into_iter().rev() {
-        if node_contains_world(node, world, tol) {
-            return Some(node.id.clone());
-        }
-    }
-    None
-}
-
-fn node_contains_world(node: &Node, world: Vec2, tol: f64) -> bool {
-    match &node.kind {
-        NodeKind::Ink(stroke) => ink_near_point(stroke, world, tol),
-        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
-            let local = world_to_node_local(world, node.bounds, node.rotation_rad);
-            let pad = tol.min(6.0);
-            local.x >= -pad
-                && local.x <= node.bounds.width + pad
-                && local.y >= -pad
-                && local.y <= node.bounds.height + pad
-        }
-    }
-}
-
-fn ink_near_point(stroke: &InkStroke, target: Vec2, tol: f64) -> bool {
-    let r = (f64::from(stroke.base_width) * 0.5 + tol).max(tol);
-    let r2 = r * r;
-    let mut prev = stroke.origin;
-    if (target - prev).length_sq() <= r2 {
-        return true;
-    }
-    for pt in &stroke.points {
-        let next = Vec2::new(prev.x + f64::from(pt.dx), prev.y + f64::from(pt.dy));
-        if seg_dist_sq(target, prev, next) <= r2 {
-            return true;
-        }
-        prev = next;
-    }
-    false
-}
-
-fn seg_dist_sq(p: Vec2, a: Vec2, b: Vec2) -> f64 {
-    let ab = b - a;
-    let len_sq = ab.length_sq();
-    if len_sq < 1e-9 {
-        return (p - a).length_sq();
-    }
-    let t = ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len_sq;
-    let proj = a + ab.scale(t.clamp(0.0, 1.0));
-    (p - proj).length_sq()
 }
 
 /// Update hovered node & cursor hint when moving pointer in `Select` or `Text` mode.
@@ -156,7 +93,12 @@ pub fn update_hover(engine: &mut CanvasEngine, screen: Vec2) {
     }
     if engine.tool_mode == ToolMode::Select {
         let world = engine.camera.screen_to_world(screen);
-        engine.hovered_node = hit_test_node(&engine.sync.view_doc, world, engine.camera.zoom);
+        engine.hovered_node = hit_test_node(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            engine.camera.zoom,
+        );
         engine.hover_screen = Some(screen);
     } else {
         engine.hovered_node = None;
@@ -199,7 +141,12 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
     }
 
     // 2. Hit-test top-most node.
-    if let Some(hit_id) = hit_test_node(&engine.sync.view_doc, world, engine.camera.zoom) {
+    if let Some(hit_id) = hit_test_node(
+        &engine.sync.view_doc,
+        &engine.sync.text,
+        world,
+        engine.camera.zoom,
+    ) {
         if shift {
             if !engine.selection.remove(&hit_id) {
                 engine.selection.insert(hit_id);
@@ -248,7 +195,7 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
             let rect = rect_from_points(start, world);
             let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
             for node in engine.sync.view_doc.nodes.values() {
-                if node_world_aabb(node).intersects(rect) {
+                if node_world_aabb(node, &engine.sync.text).intersects(rect) {
                     next_sel.insert(node.id.clone());
                 }
             }
@@ -275,7 +222,13 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
         }
         ToolState::Resizing(res) => {
             let state = res.clone();
-            apply_resize_preview(&mut engine.sync.view_doc, &state, world, shift);
+            apply_resize_preview(
+                &mut engine.sync.view_doc,
+                &engine.sync.text,
+                &state,
+                world,
+                shift,
+            );
         }
         ToolState::Rotating(rot) => {
             let angle = (world.y - rot.pivot_world.y).atan2(world.x - rot.pivot_world.x);
@@ -286,7 +239,13 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
             }
             let pivot = rot.pivot_world;
             let originals = rot.originals.clone();
-            apply_rotate_preview(&mut engine.sync.view_doc, &originals, pivot, delta);
+            apply_rotate_preview(
+                &mut engine.sync.view_doc,
+                &engine.sync.text,
+                &originals,
+                pivot,
+                delta,
+            );
             if let ToolState::Rotating(r) = &mut engine.tool {
                 r.delta_rad = delta;
             }
@@ -429,20 +388,12 @@ fn commit_transform_from_originals(
     let mut updated_nodes = Vec::new();
     let mut transforms = Vec::new();
     let mut changed = false;
+    let mut any_kind_changed = false;
 
     for (id, orig) in originals {
         let Some(cur) = engine.sync.view_doc.nodes.get(id).cloned() else {
             continue;
         };
-        let moved = (cur.bounds.x - orig.bounds.x).abs() > 1e-4
-            || (cur.bounds.y - orig.bounds.y).abs() > 1e-4
-            || (cur.bounds.width - orig.bounds.width).abs() > 1e-4
-            || (cur.bounds.height - orig.bounds.height).abs() > 1e-4
-            || (cur.rotation_rad - orig.rotation_rad).abs() > 1e-5;
-        if !moved {
-            continue;
-        }
-        changed = true;
         let mut next = cur.clone();
         if convert_auto_width
             && let NodeKind::Card { style, .. } = &mut next.kind
@@ -450,6 +401,17 @@ fn commit_transform_from_originals(
         {
             style.sizing = TextSizing::AutoHeight;
         }
+        let kind_changed = next.kind != orig.kind;
+        let moved = (next.bounds.x - orig.bounds.x).abs() > 1e-4
+            || (next.bounds.y - orig.bounds.y).abs() > 1e-4
+            || (next.bounds.width - orig.bounds.width).abs() > 1e-4
+            || (next.bounds.height - orig.bounds.height).abs() > 1e-4
+            || (next.rotation_rad - orig.rotation_rad).abs() > 1e-5;
+        if !(moved || kind_changed) {
+            continue;
+        }
+        changed = true;
+        any_kind_changed |= kind_changed;
         transforms.push(NodeTransform {
             id: id.clone(),
             bounds: next.bounds,
@@ -463,11 +425,7 @@ fn commit_transform_from_originals(
         return;
     }
 
-    if convert_auto_width
-        && updated_nodes.iter().any(|n| {
-            matches!(n.kind, NodeKind::Card { style, .. } if style.sizing == TextSizing::AutoHeight)
-        })
-    {
+    if any_kind_changed {
         let _ = engine.dispatch(&Command::UpdateNodes {
             nodes: updated_nodes,
             agent_turn: None,
@@ -506,34 +464,56 @@ fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_wo
 fn apply_drag_preview(doc: &mut BoardDoc, originals: &BTreeMap<NodeId, Node>, delta: Vec2) {
     for (id, orig) in originals {
         let mut next = orig.clone();
-        next.bounds = Rect::new(
-            orig.bounds.x + delta.x,
-            orig.bounds.y + delta.y,
-            orig.bounds.width,
-            orig.bounds.height,
-        );
-        if let NodeKind::Ink(stroke) = &mut next.kind {
-            stroke.origin = Vec2::new(stroke.origin.x + delta.x, stroke.origin.y + delta.y);
-        }
+        translate_node(&mut next, delta);
         doc.nodes.insert(id.clone(), next);
     }
 }
 
-fn apply_resize_preview(doc: &mut BoardDoc, res: &ResizingState, world: Vec2, aspect_lock: bool) {
+fn apply_resize_preview(
+    doc: &mut BoardDoc,
+    text: &impl TextCrdt,
+    res: &ResizingState,
+    world: Vec2,
+    aspect_lock: bool,
+) {
+    let width_dragged = is_width_handle(res.handle);
     if res.originals.len() == 1
         && let Some((id, orig)) = res.originals.iter().next()
     {
-        let next_bounds = resize_single_rotated(
-            orig.bounds,
-            orig.rotation_rad,
-            res.handle,
-            world,
-            aspect_lock,
-        );
         let mut next = orig.clone();
-        if let NodeKind::Ink(stroke) = &mut next.kind {
-            scale_ink_in_bounds(stroke, orig.bounds, next_bounds);
-        }
+        let next_bounds = match &mut next.kind {
+            NodeKind::Card {
+                text_key, style, ..
+            } => {
+                if width_dragged && style.sizing == TextSizing::AutoWidth {
+                    style.sizing = TextSizing::AutoHeight;
+                }
+                let body = text.get_text(text_key);
+                resize_card_single_rotated(
+                    (res.initial_box, orig.rotation_rad),
+                    (res.handle, world, aspect_lock),
+                    (&body, *style),
+                )
+            }
+            NodeKind::Ink(stroke) => {
+                let b = resize_single_rotated(
+                    orig.bounds,
+                    orig.rotation_rad,
+                    res.handle,
+                    world,
+                    aspect_lock,
+                );
+                scale_ink_in_bounds(stroke, orig.bounds, b);
+                b
+            }
+            NodeKind::Media { .. } | NodeKind::Widget { .. } => resize_single_rotated(
+                orig.bounds,
+                orig.rotation_rad,
+                res.handle,
+                world,
+                aspect_lock,
+            ),
+        };
         next.bounds = next_bounds;
         doc.nodes.insert(id.clone(), next);
         return;
@@ -551,19 +531,144 @@ fn apply_resize_preview(doc: &mut BoardDoc, res: &ResizingState, world: Vec2, as
         1.0
     };
     for (id, orig) in &res.originals {
-        let b = Rect::new(
-            next_group.x + (orig.bounds.x - res.initial_box.x) * sx,
-            next_group.y + (orig.bounds.y - res.initial_box.y) * sy,
-            (orig.bounds.width * sx).max(MIN_NODE_SIZE),
-            (orig.bounds.height * sy).max(MIN_NODE_SIZE),
+        let orig_eff = effective_node_bounds(text, orig);
+        let mut b = Rect::new(
+            next_group.x + (orig_eff.x - res.initial_box.x) * sx,
+            next_group.y + (orig_eff.y - res.initial_box.y) * sy,
+            (orig_eff.width * sx).max(MIN_NODE_SIZE),
+            (orig_eff.height * sy).max(MIN_NODE_SIZE),
         );
         let mut next = orig.clone();
-        if let NodeKind::Ink(stroke) = &mut next.kind {
-            scale_ink_in_bounds(stroke, orig.bounds, b);
+        match &mut next.kind {
+            NodeKind::Ink(stroke) => scale_ink_in_bounds(stroke, orig.bounds, b),
+            NodeKind::Card {
+                text_key, style, ..
+            } => {
+                if width_dragged && style.sizing == TextSizing::AutoWidth {
+                    style.sizing = TextSizing::AutoHeight;
+                }
+                if style.sizing != TextSizing::Fixed {
+                    let body = text.get_text(text_key);
+                    b = clamp_card_rect_to_layout(b, &body, style);
+                }
+            }
+            NodeKind::Media { .. } | NodeKind::Widget { .. } => {}
         }
         next.bounds = b;
         doc.nodes.insert(id.clone(), next);
     }
+}
+
+const fn is_width_handle(h: ResizeHandle) -> bool {
+    matches!(
+        h,
+        ResizeHandle::E
+            | ResizeHandle::W
+            | ResizeHandle::Ne
+            | ResizeHandle::Nw
+            | ResizeHandle::Se
+            | ResizeHandle::Sw
+    )
+}
+
+const fn card_min_width(style: CardStyle) -> f64 {
+    match style.chrome {
+        CardChrome::Card => MIN_CARD_WIDTH,
+        CardChrome::Loose => MIN_NODE_SIZE,
+    }
+}
+
+fn clamp_card_rect_to_layout(mut rect: Rect, text: &str, style: &CardStyle) -> Rect {
+    let min_w = card_min_width(*style);
+    let cand_w = rect.width.max(min_w);
+    let mut laid = canvas_layout::layout_card_styled(text, cand_w, style);
+    let actual_w = cand_w.max(laid.size_width);
+    if actual_w > cand_w + 0.5 {
+        laid = canvas_layout::layout_card_styled(text, actual_w, style);
+    }
+    rect.width = actual_w;
+    rect.height = rect.height.max(laid.size_height).max(MIN_NODE_SIZE);
+    rect
+}
+
+fn resize_card_single_rotated(
+    box_pose: (Rect, f64),
+    drag: (ResizeHandle, Vec2, bool),
+    card: (&str, CardStyle),
+) -> Rect {
+    let (orig, rot) = box_pose;
+    let (handle, world_pt, aspect_lock) = drag;
+    let (text, style) = card;
+    if style.sizing == TextSizing::Fixed {
+        return resize_single_rotated(orig, rot, handle, world_pt, aspect_lock);
+    }
+    let min_w = card_min_width(style);
+    let local = world_to_node_local(world_pt, orig, rot);
+    let (mut l, mut t, mut r, mut b) = (0.0_f64, 0.0_f64, orig.width, orig.height);
+
+    match handle {
+        ResizeHandle::Nw | ResizeHandle::Sw | ResizeHandle::W => {
+            l = local.x.min(r - min_w);
+        }
+        ResizeHandle::Ne | ResizeHandle::Se | ResizeHandle::E => {
+            r = local.x.max(l + min_w);
+        }
+        ResizeHandle::N | ResizeHandle::S => {}
+    }
+
+    let cand_w = (r - l).max(min_w);
+    let mut laid = canvas_layout::layout_card_styled(text, cand_w, &style);
+    let actual_min_w = laid.size_width.max(min_w);
+    if r - l < actual_min_w {
+        if matches!(
+            handle,
+            ResizeHandle::Nw | ResizeHandle::Sw | ResizeHandle::W
+        ) {
+            l = r - actual_min_w;
+        } else {
+            r = l + actual_min_w;
+        }
+        if actual_min_w > cand_w + 0.5 {
+            laid = canvas_layout::layout_card_styled(text, actual_min_w, &style);
+        }
+    }
+
+    let actual_min_h = laid.size_height.max(MIN_NODE_SIZE);
+    match handle {
+        ResizeHandle::Nw | ResizeHandle::N | ResizeHandle::Ne => {
+            t = local.y.min(b - actual_min_h);
+        }
+        ResizeHandle::Sw | ResizeHandle::S | ResizeHandle::Se => {
+            b = local.y.max(t + actual_min_h);
+        }
+        ResizeHandle::E | ResizeHandle::W => {
+            if b - t < actual_min_h {
+                b = t + actual_min_h;
+            }
+        }
+    }
+
+    if aspect_lock && orig.height > 1e-4 && is_corner_handle(handle) {
+        let ratio = orig.width / orig.height;
+        let next_w = (r - l).max(actual_min_w);
+        let target_h = (next_w / ratio).max(actual_min_h);
+        if matches!(handle, ResizeHandle::Nw | ResizeHandle::Ne) {
+            t = b - target_h;
+        } else {
+            b = t + target_h;
+        }
+    }
+
+    let next_w = (r - l).max(actual_min_w);
+    let next_h = (b - t).max(actual_min_h);
+    let local_center = Vec2::new((l + r) * 0.5, (t + b) * 0.5);
+    let world_center = node_local_to_world(local_center, orig, rot);
+    Rect::new(
+        world_center.x - next_w * 0.5,
+        world_center.y - next_h * 0.5,
+        next_w,
+        next_h,
+    )
 }
 
 fn resize_single_rotated(
@@ -639,45 +744,15 @@ const fn is_corner_handle(h: ResizeHandle) -> bool {
 
 fn apply_rotate_preview(
     doc: &mut BoardDoc,
+    text: &impl TextCrdt,
     originals: &BTreeMap<NodeId, Node>,
     pivot: Vec2,
     delta_rad: f64,
 ) {
     for (id, orig) in originals {
         let mut next = orig.clone();
-        let center = rect_center(orig.bounds);
-        let next_center = pivot + rotate_vec(center - pivot, delta_rad);
-        next.bounds = Rect::new(
-            next_center.x - orig.bounds.width * 0.5,
-            next_center.y - orig.bounds.height * 0.5,
-            orig.bounds.width,
-            orig.bounds.height,
-        );
-        next.rotation_rad = orig.rotation_rad + delta_rad;
+        rotate_node_around(&mut next, orig, text, pivot, delta_rad);
         doc.nodes.insert(id.clone(), next);
-    }
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn scale_ink_in_bounds(stroke: &mut InkStroke, old: Rect, new: Rect) {
-    let sx = if old.width > 1e-4 {
-        new.width / old.width
-    } else {
-        1.0
-    };
-    let sy = if old.height > 1e-4 {
-        new.height / old.height
-    } else {
-        1.0
-    };
-    stroke.origin = Vec2::new(
-        new.x + (stroke.origin.x - old.x) * sx,
-        new.y + (stroke.origin.y - old.y) * sy,
-    );
-    let (horiz_scale, vert_scale) = (sx as f32, sy as f32);
-    for pt in &mut stroke.points {
-        pt.dx *= horiz_scale;
-        pt.dy *= vert_scale;
     }
 }
 
@@ -686,7 +761,7 @@ fn compute_snap(
     originals: &BTreeMap<NodeId, Node>,
     raw_delta: Vec2,
 ) -> (Vec2, Vec<SnapGuide>) {
-    let Some(base_aabb) = union_node_aabbs(originals.values()) else {
+    let Some(base_aabb) = union_node_aabbs(originals.values(), &engine.sync.text) else {
         return (raw_delta, Vec::new());
     };
     let moving = Rect::new(
@@ -702,7 +777,7 @@ fn compute_snap(
         .nodes
         .values()
         .filter(|n| !originals.contains_key(&n.id))
-        .map(node_world_aabb)
+        .map(|n| node_world_aabb(n, &engine.sync.text))
         .collect();
 
     let (dx, x_guide) = snap_axis_x(moving, &others, threshold);
@@ -851,13 +926,14 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         .filter(|id| !engine.selection.contains(*id))
         .and_then(|id| engine.sync.view_doc.nodes.get(id))
         .map(|node| {
-            let tl = cam.world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+            let eff = effective_node_bounds(&engine.sync.text, node);
+            let tl = cam.world_to_screen(Vec2::new(eff.x, eff.y));
             ScreenBox {
                 x: tl.x,
                 y: tl.y,
-                width: node.bounds.width * z,
-                height: node.bounds.height * z,
-                rotation_rad: node.rotation_rad,
+                width: eff.width * z,
+                height: eff.height * z,
+                rotation_rad: effective_node_rotation(node),
             }
         });
 
@@ -886,6 +962,8 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
 
     let snap_guides = project_snap_guides(engine, cam);
     let active_text_style = selected_card_style(engine);
+    let active_ink_style = selected_ink_style(engine);
+    let context_actions = selection_context_actions(engine, false);
     let hover_cursor = resolve_hover_cursor(engine, &handles, rotate_handle);
 
     SelectionOverlayView {
@@ -898,6 +976,8 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         creating_text,
         snap_guides,
         active_text_style,
+        active_ink_style,
+        context_actions,
         hover_cursor,
     }
 }
@@ -927,6 +1007,9 @@ fn resolve_hover_cursor(
     handles: &[ScreenHandle],
     rotate_handle: Option<Vec2>,
 ) -> &'static str {
+    if matches!(engine.tool, ToolState::Panning { .. }) {
+        return "grabbing";
+    }
     if engine.space_pan_active || engine.tool_mode == ToolMode::Hand {
         return "grab";
     }
@@ -942,7 +1025,7 @@ fn resolve_hover_cursor(
     if let Some(pos) = engine.hover_screen
         && engine.tool_mode == ToolMode::Select
     {
-        if rotate_handle.is_some_and(|rh| (pos - rh).length_sq() <= HANDLE_HIT_PX * HANDLE_HIT_PX) {
+        if rotate_handle.is_some_and(|rh| (pos - rh).length_sq() <= ROTATE_HIT_PX * ROTATE_HIT_PX) {
             return "grab";
         }
         for h in handles {
@@ -967,19 +1050,97 @@ fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyle> {
     if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
         return None;
     }
-    let mut found: Option<CardStyle> = None;
     for id in &engine.selection {
-        let node = engine.sync.view_doc.nodes.get(id)?;
-        match &node.kind {
-            NodeKind::Card { style, .. } => {
-                if found.is_none() {
-                    found = Some(*style);
-                }
-            }
-            _ => return None,
+        if let Some(Node {
+            kind: NodeKind::Card { style, .. },
+            ..
+        }) = engine.sync.view_doc.nodes.get(id)
+        {
+            return Some(*style);
         }
     }
-    found
+    None
+}
+
+fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
+    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+        return None;
+    }
+    for id in &engine.selection {
+        if let Some(Node {
+            kind: NodeKind::Ink(stroke),
+            ..
+        }) = engine.sync.view_doc.nodes.get(id)
+        {
+            return Some(InkStyleView {
+                color: stroke.color,
+                base_width: stroke.base_width,
+            });
+        }
+    }
+    None
+}
+
+/// Project contextual actions from `ActionRegistry` for the current selection (or empty canvas).
+#[must_use]
+pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<ContextAction> {
+    let mut out = Vec::new();
+    let specs: &[(ActionId, bool)] = if engine.selection.is_empty() {
+        &[
+            (ActionId::CreateCard, false),
+            (ActionId::SelectAll, false),
+            (ActionId::Undo, false),
+            (ActionId::Redo, false),
+            (ActionId::ZoomReset, false),
+        ]
+    } else {
+        &[
+            (ActionId::EditSelectedCard, false),
+            (ActionId::ToggleCardChrome, false),
+            (ActionId::DuplicateSelection, false),
+            (ActionId::BringForward, false),
+            (ActionId::SendBackward, false),
+            (ActionId::DeleteSelection, true),
+        ]
+    };
+    for &(id, destructive) in specs {
+        if let Some(action) = context_action_for(engine, id, is_apple, destructive) {
+            out.push(action);
+        }
+    }
+    out
+}
+
+/// Prepare selection & return the canonical Rust context menu at `screen` (Web right-click & iPad long-press).
+pub fn prepare_context_menu_at(
+    engine: &mut CanvasEngine,
+    screen: Vec2,
+    is_apple: bool,
+) -> Vec<ContextAction> {
+    if screen.is_finite() {
+        if matches!(engine.tool, ToolState::EditingText { .. }) {
+            engine.end_editing();
+        }
+        let world = engine.camera.screen_to_world(screen);
+        let in_selection_box = selection_world_box(engine).is_some_and(|(b, rot)| {
+            let local = world_to_node_local(world, b, rot);
+            local.x >= 0.0 && local.x <= b.width && local.y >= 0.0 && local.y <= b.height
+        });
+        if let Some(hit_id) = hit_test_node(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            engine.camera.zoom,
+        ) {
+            if !engine.selection.contains(&hit_id) {
+                engine.selection.clear();
+                engine.selection.insert(hit_id);
+            }
+        } else if !in_selection_box {
+            engine.selection.clear();
+        }
+    }
+    selection_context_actions(engine, is_apple)
 }
 
 fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
@@ -990,14 +1151,17 @@ fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
         && let Some(id) = engine.selection.iter().next()
         && let Some(node) = engine.sync.view_doc.nodes.get(id)
     {
-        return Some((node.bounds, node.rotation_rad));
+        return Some((
+            effective_node_bounds(&engine.sync.text, node),
+            effective_node_rotation(node),
+        ));
     }
     let nodes: Vec<&Node> = engine
         .selection
         .iter()
         .filter_map(|id| engine.sync.view_doc.nodes.get(id))
         .collect();
-    union_node_aabbs(nodes.into_iter()).map(|r| (r, 0.0))
+    union_node_aabbs(nodes.into_iter(), &engine.sync.text).map(|r| (r, 0.0))
 }
 
 fn compute_screen_handles(cam: Camera, b: Rect, rot: f64) -> Vec<ScreenHandle> {
@@ -1043,7 +1207,7 @@ fn hit_resize_handle(cam: Camera, b: Rect, rot: f64, screen: Vec2) -> Option<Res
 
 fn hit_rotate_handle(cam: Camera, b: Rect, rot: f64, screen: Vec2) -> bool {
     let rh = compute_rotate_handle(cam, b, rot);
-    (screen - rh).length_sq() <= HANDLE_HIT_PX * HANDLE_HIT_PX
+    (screen - rh).length_sq() <= ROTATE_HIT_PX * ROTATE_HIT_PX
 }
 
 fn world_rect_to_screen(cam: Camera, r: Rect) -> Rect {
@@ -1059,59 +1223,6 @@ fn rect_from_points(a: Vec2, b: Vec2) -> Rect {
         (b.x - a.x).abs(),
         (b.y - a.y).abs(),
     )
-}
-
-fn node_world_aabb(node: &Node) -> Rect {
-    if node.rotation_rad.abs() < 1e-6 {
-        return node.bounds;
-    }
-    let b = node.bounds;
-    let corners = [
-        node_local_to_world(Vec2::new(0.0, 0.0), b, node.rotation_rad),
-        node_local_to_world(Vec2::new(b.width, 0.0), b, node.rotation_rad),
-        node_local_to_world(Vec2::new(b.width, b.height), b, node.rotation_rad),
-        node_local_to_world(Vec2::new(0.0, b.height), b, node.rotation_rad),
-    ];
-    let min_x = corners.iter().map(|c| c.x).fold(f64::INFINITY, f64::min);
-    let min_y = corners.iter().map(|c| c.y).fold(f64::INFINITY, f64::min);
-    let max_x = corners
-        .iter()
-        .map(|c| c.x)
-        .fold(f64::NEG_INFINITY, f64::max);
-    let max_y = corners
-        .iter()
-        .map(|c| c.y)
-        .fold(f64::NEG_INFINITY, f64::max);
-    Rect::new(
-        min_x,
-        min_y,
-        (max_x - min_x).max(1.0),
-        (max_y - min_y).max(1.0),
-    )
-}
-
-fn union_node_aabbs<'a>(nodes: impl Iterator<Item = &'a Node>) -> Option<Rect> {
-    let mut min_x = f64::INFINITY;
-    let mut min_y = f64::INFINITY;
-    let mut max_x = f64::NEG_INFINITY;
-    let mut max_y = f64::NEG_INFINITY;
-    let mut any = false;
-    for node in nodes {
-        let r = node_world_aabb(node);
-        min_x = min_x.min(r.x);
-        min_y = min_y.min(r.y);
-        max_x = max_x.max(r.x + r.width);
-        max_y = max_y.max(r.y + r.height);
-        any = true;
-    }
-    any.then(|| {
-        Rect::new(
-            min_x,
-            min_y,
-            (max_x - min_x).max(1.0),
-            (max_y - min_y).max(1.0),
-        )
-    })
 }
 
 /// Apply a style mutation across all currently selected Card/Loose-Text nodes atomically.
@@ -1130,10 +1241,17 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                 f(style);
                 let text = engine.sync.text.get_text(text_key);
                 let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
-                if style.sizing == TextSizing::AutoWidth {
-                    next.bounds.width = laid.size_width;
+                match style.sizing {
+                    TextSizing::AutoWidth => {
+                        next.bounds.width = laid.size_width;
+                        next.bounds.height = laid.size_height;
+                    }
+                    TextSizing::AutoHeight => {
+                        next.bounds.width = next.bounds.width.max(laid.size_width);
+                        next.bounds.height = laid.size_height;
+                    }
+                    TextSizing::Fixed => {}
                 }
-                next.bounds.height = laid.size_height;
             }
             updated.push(next);
         }
@@ -1170,6 +1288,44 @@ pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
 pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
     mutate_selected_card_style(engine, |style| {
         style.base_font_size = (style.base_font_size + delta_px).clamp(10.0, 128.0);
+    });
+}
+
+fn mutate_selected_ink(
+    engine: &mut CanvasEngine,
+    mut f: impl FnMut(&mut canvas_schema::InkStroke),
+) {
+    let mut updated = Vec::new();
+    for id in &engine.selection {
+        let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
+            continue;
+        };
+        if matches!(existing.kind, NodeKind::Ink(_)) {
+            let mut next = existing.clone();
+            if let NodeKind::Ink(stroke) = &mut next.kind {
+                f(stroke);
+                next.bounds = crate::ink::stroke_bounds(stroke);
+            }
+            updated.push(next);
+        }
+    }
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
+}
+
+/// Recolor all currently selected ink strokes atomically.
+pub fn set_selected_ink_color(engine: &mut CanvasEngine, color: Oklch) {
+    mutate_selected_ink(engine, |stroke| stroke.color = color);
+}
+
+/// Adjust stroke base width across all currently selected ink strokes (`delta` clamped to `1..=24`).
+pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
+    mutate_selected_ink(engine, |stroke| {
+        stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
     });
 }
 

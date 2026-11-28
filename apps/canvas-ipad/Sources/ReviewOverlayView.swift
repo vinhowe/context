@@ -102,6 +102,14 @@ private struct ReviewDrawerSheet: View {
     customImageData ?? (attachScreenshot ? review.pendingScreenshot : nil)
   }
 
+  private var hasDraftTitle: Bool {
+    !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  private var canSubmitIssue: Bool {
+    hasDraftTitle || activeImageData != nil
+  }
+
   private var visibleIssues: [ProjectedIssue] {
     review.openIssues.filter { !filterToIpadOnly || $0.app == "canvas-ipad" }
   }
@@ -129,23 +137,40 @@ private struct ReviewDrawerSheet: View {
           syncTab
         }
       }
-      .navigationTitle("Context Review")
+      .navigationTitle(tab == .issues && canSubmitIssue ? "New Issue" : "Context Review")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button {
-            Task { await review.sync() }
-          } label: {
-            Label(review.syncState.label, systemImage: syncIcon)
-              .font(.system(size: 13, weight: .medium))
+        ToolbarItem(placement: .cancellationAction) {
+          if tab == .issues && canSubmitIssue {
+            Button("Cancel", role: .cancel) {
+              dismiss()
+            }
+          } else {
+            Button {
+              Task { await review.sync() }
+            } label: {
+              Label(review.syncState.label, systemImage: syncIcon)
+                .font(.subheadline.weight(.medium))
+            }
           }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("Done") { dismiss() }
+        ToolbarItem(placement: .confirmationAction) {
+          if tab == .issues && canSubmitIssue {
+            Button(later ? "Park Idea" : "File Issue") {
+              submitIssue()
+            }
+            .fontWeight(.semibold)
+            .buttonStyle(.borderedProminent)
+          } else {
+            Button("Close") {
+              dismiss()
+            }
+          }
         }
       }
     }
-    .presentationDetents([.medium, .large])
+    .interactiveDismissDisabled(tab == .issues && hasDraftTitle)
+    .presentationDetents([.large])
     .onAppear {
       if review.autoAttachPendingShot && review.pendingScreenshot != nil {
         attachScreenshot = true
@@ -271,17 +296,6 @@ private struct ReviewDrawerSheet: View {
             .buttonStyle(.bordered)
           }
         }
-
-        Button {
-          submitIssue()
-        } label: {
-          Text(later ? "Park Idea" : "File Issue")
-            .font(.system(size: 15, weight: .semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-        }
-        .buttonStyle(.borderedProminent)
-        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
 
       Section {
@@ -413,8 +427,10 @@ private struct ReviewDrawerSheet: View {
   }
 
   private func submitIssue() {
+    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? "Visual issue (canvas screenshot)" : cleanTitle
     review.createIssue(
-      title: title,
+      title: resolvedTitle,
       intent: intent,
       later: later,
       imageData: activeImageData,
@@ -426,6 +442,7 @@ private struct ReviewDrawerSheet: View {
     attachScreenshot = false
     customImageData = nil
     pickedPhoto = nil
+    dismiss()
   }
 }
 

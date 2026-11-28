@@ -173,4 +173,23 @@ mod tests {
                 .is_some_and(|m| m.contains("<mtable>") && m.contains("<mtr>"))
         );
     }
+
+    #[test]
+    fn narrow_card_wraps_to_min_card_width_and_expands_for_unbreakable_words() {
+        let md = "# Card 18\n\nWrite Markdown or $E = mc^2$";
+        let at_70 = layout_card_markdown(md, 70.0);
+        let at_120 = layout_card_markdown(md, 120.0);
+        // Requests narrower than Card min width (120) must lay out using the full 120px interior.
+        assert!((at_70.size_width - 120.0).abs() < 1e-6);
+        assert!((at_70.size_height - at_120.size_height).abs() < 1e-6);
+
+        // Unbreakable long word expands `size_width` so content never overflows the card border.
+        let wide = layout_card_markdown("Supercalifragilisticexpialidocious", 120.0);
+        let max_run_right = wide
+            .runs
+            .iter()
+            .map(|r| r.x + r.width)
+            .fold(0.0_f64, f64::max);
+        assert!(wide.size_width >= max_run_right + 16.0 - 1e-6);
+    }
 }

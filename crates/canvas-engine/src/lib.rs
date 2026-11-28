@@ -6,6 +6,7 @@ mod actions;
 mod editing;
 mod eraser;
 mod frame;
+mod geometry;
 mod ink;
 mod keymap;
 mod presence;
@@ -34,7 +35,9 @@ pub use frame::{
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
 pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
-pub use select::{ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView};
+pub use select::{
+    ContextAction, InkStyleView, ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView,
+};
 pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
@@ -219,6 +222,102 @@ impl CanvasEngine {
 
     pub fn toggle_selection_chrome(&mut self) {
         select::toggle_selected_chrome(self);
+    }
+
+    pub fn set_selection_ink_color(&mut self, color: Oklch) {
+        select::set_selected_ink_color(self, color);
+    }
+
+    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
+        select::adjust_selected_ink_width(self, delta);
+    }
+
+    /// Prepare selection at `screen` and return canonical context-menu actions from `ActionRegistry`.
+    pub fn prepare_context_menu_at(&mut self, screen: Vec2, is_apple: bool) -> Vec<ContextAction> {
+        select::prepare_context_menu_at(self, screen, is_apple)
+    }
+
+    /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Ink`, `Eraser`).
+    pub fn pointer_down_unified(&mut self, sample: StylusSample, shift: bool, force_pan: bool) {
+        if !sample.screen.is_finite() {
+            return;
+        }
+        if matches!(self.tool, ToolState::EditingText { .. }) {
+            self.end_editing();
+        }
+        if force_pan || self.space_pan_active || self.tool_mode == ToolMode::Hand {
+            self.tool = ToolState::Panning {
+                last_screen: sample.screen,
+            };
+            return;
+        }
+        match self.tool_mode {
+            ToolMode::Select | ToolMode::Text => select::pointer_down(self, sample.screen, shift),
+            ToolMode::Ink | ToolMode::Eraser => self.handle_input(&InputEvent::PointerDown(sample)),
+            ToolMode::Hand => {}
+        }
+    }
+
+    /// Unified pointer move routing across all active tool states (pan, select/drag/resize/rotate, ink, erase, hover).
+    pub fn pointer_move_unified(&mut self, samples: &[StylusSample], shift: bool) {
+        if samples.is_empty() {
+            return;
+        }
+        match &mut self.tool {
+            ToolState::Panning { last_screen } => {
+                if let Some(last) = samples.iter().rev().find(|s| s.screen.is_finite()) {
+                    let delta = last.screen - *last_screen;
+                    *last_screen = last.screen;
+                    self.apply_pan(delta);
+                }
+            }
+            ToolState::DrawingInk(_) | ToolState::Erasing(_) => {
+                self.handle_input(&InputEvent::PointerMove(samples.to_vec()));
+            }
+            ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. } => {
+                if let Some(last) = samples.last() {
+                    select::pointer_move(self, last.screen, shift);
+                }
+            }
+            ToolState::Idle
+            | ToolState::EditingText { .. }
+            | ToolState::InteractingWidget { .. } => {
+                if let Some(last) = samples.last() {
+                    select::update_hover(self, last.screen);
+                }
+            }
+        }
+    }
+
+    /// Unified pointer up routing across all active tool states.
+    pub fn pointer_up_unified(&mut self, sample: StylusSample) {
+        match &self.tool {
+            ToolState::Panning { .. } => {
+                self.tool = ToolState::Idle;
+            }
+            ToolState::DrawingInk(_) | ToolState::Erasing(_) => {
+                self.handle_input(&InputEvent::PointerUp(sample));
+            }
+            ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. } => {
+                select::pointer_up(self, sample.screen);
+            }
+            ToolState::Idle
+            | ToolState::EditingText { .. }
+            | ToolState::InteractingWidget { .. } => {}
+        }
+    }
+
+    /// Unified hover routing when no pointer button/touch is pressed.
+    pub fn pointer_hover_unified(&mut self, screen: Vec2) {
+        select::update_hover(self, screen);
     }
 
     /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
@@ -606,6 +705,7 @@ impl CanvasEngine {
                 }
             }
             ToolState::Idle
+            | ToolState::Panning { .. }
             | ToolState::Marquee { .. }
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
@@ -646,6 +746,7 @@ impl CanvasEngine {
                 }
             }
             ToolState::Idle
+            | ToolState::Panning { .. }
             | ToolState::Marquee { .. }
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
@@ -657,16 +758,10 @@ impl CanvasEngine {
     }
 
     fn project_semantic_node(&self, n: &Node) -> SemanticNode {
-        let top_left = self
-            .camera
-            .world_to_screen(Vec2::new(n.bounds.x, n.bounds.y));
+        let eff = select::effective_node_bounds(&self.sync.text, n);
+        let top_left = self.camera.world_to_screen(Vec2::new(eff.x, eff.y));
         let z = Camera::clamped_zoom(self.camera.zoom);
-        let screen_rect = Rect::new(
-            top_left.x,
-            top_left.y,
-            n.bounds.width * z,
-            n.bounds.height * z,
-        );
+        let screen_rect = Rect::new(top_left.x, top_left.y, eff.width * z, eff.height * z);
         let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
             NodeKind::Card {
                 text_key, style, ..
@@ -1277,5 +1372,196 @@ mod tests {
         assert_eq!(style.align, TextAlign::Center);
         assert!((style.base_font_size - 20.0).abs() < 1e-6);
         assert_eq!(style.chrome, CardChrome::Card);
+    }
+
+    fn assert_selection_matches_card(
+        engine: &CanvasEngine,
+        node_id: &NodeId,
+        viewport: Vec2,
+    ) -> (ScreenBox, RenderedCard) {
+        let overlay = engine.selection_overlay();
+        let sb = overlay.selection_box.unwrap();
+        let card = engine
+            .visible_rendered_cards(viewport)
+            .into_iter()
+            .find(|c| c.node_id == node_id.0)
+            .unwrap();
+        assert!((sb.width - card.screen_width).abs() < 1e-4);
+        assert!((sb.height - card.screen_height).abs() < 1e-4);
+        (sb, card)
+    }
+
+    fn stroke_endpoint(stroke: &canvas_schema::InkStroke) -> Vec2 {
+        let mut cur = stroke.origin;
+        for pt in &stroke.points {
+            cur = Vec2::new(cur.x + f64::from(pt.dx), cur.y + f64::from(pt.dy));
+        }
+        cur
+    }
+
+    #[test]
+    fn auto_height_card_resize_clamps_to_rendered_content() {
+        let mut engine = CanvasEngine::new(BoardId("card-resize-clamp".to_owned()));
+        let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
+        let vp = Vec2::new(1200.0, 800.0);
+        let id = engine
+            .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), text)
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(id.clone());
+
+        // Drag SE handle inward trying to shrink card to 60x60.
+        let before = engine.selection_overlay();
+        let se = before
+            .handles
+            .iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap();
+        engine.select_pointer_down(Vec2::new(se.x, se.y), false);
+        engine.select_pointer_move(Vec2::new(160.0, 160.0), false);
+
+        let (mid_box, mid_card) = assert_selection_matches_card(&engine, &id, vp);
+        assert!(mid_box.width >= 120.0 - 1e-4);
+        assert!((mid_box.height - mid_card.layout.size_height).abs() < 1e-4);
+
+        engine.select_pointer_up(Vec2::new(160.0, 160.0));
+        let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
+        let (_, final_card) = assert_selection_matches_card(&engine, &id, vp);
+        assert!((persisted.width - final_card.screen_width).abs() < 1e-4);
+        assert!((persisted.height - final_card.screen_height).abs() < 1e-4);
+    }
+
+    #[test]
+    fn legacy_undersized_card_selection_and_hit_test_match_rendered_card() {
+        let mut engine = CanvasEngine::new(BoardId("legacy-card".to_owned()));
+        let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
+        let vp = Vec2::new(1200.0, 800.0);
+        let legacy_id = engine
+            .create_card(Rect::new(400.0, 100.0, 70.0, 80.0), text)
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(legacy_id.clone());
+        let (leg_box, _) = assert_selection_matches_card(&engine, &legacy_id, vp);
+        assert!(leg_box.width >= 120.0 - 1e-4);
+        assert!(leg_box.height > 80.0);
+
+        engine.selection.clear();
+        let bottom_pt = Vec2::new(450.0, 100.0 + leg_box.height - 10.0);
+        engine.select_pointer_down(bottom_pt, false);
+        engine.select_pointer_up(bottom_pt);
+        assert!(engine.selection.contains(&legacy_id));
+    }
+
+    #[test]
+    fn group_rotation_rotates_ink_rigidly_with_cards_and_undoes_cleanly() {
+        let mut engine = CanvasEngine::new(BoardId("ink-rotate".to_owned()));
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(sample(100.0, 100.0, 10)));
+        engine.handle_input(&InputEvent::PointerMove(vec![
+            sample(150.0, 100.0, 20),
+            sample(200.0, 100.0, 30),
+        ]));
+        engine.handle_input(&InputEvent::PointerUp(sample(200.0, 100.0, 40)));
+        let ink_id = engine.doc().nodes.keys().next().unwrap().clone();
+        let card_id = engine
+            .create_card(Rect::new(260.0, 80.0, 140.0, 120.0), "Note")
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(ink_id.clone());
+        engine.selection.insert(card_id.clone());
+
+        let orig_ink = engine.doc().nodes.get(&ink_id).unwrap().clone();
+        let overlay = engine.selection_overlay();
+        let rot_handle = overlay.rotate_handle.unwrap();
+        let sb = overlay.selection_box.as_ref().unwrap();
+        let pivot = Vec2::new(sb.x + sb.width * 0.5, sb.y + sb.height * 0.5);
+
+        // Generous rotate touch target: grabbing 18px off-center starts rotation.
+        let grab_pt = Vec2::new(rot_handle.x + 18.0, rot_handle.y);
+        engine.select_pointer_down(grab_pt, false);
+        assert!(matches!(engine.tool, ToolState::Rotating(_)));
+
+        let start_vec = grab_pt - pivot;
+        let target_pt = Vec2::new(pivot.x - start_vec.y, pivot.y + start_vec.x);
+        engine.select_pointer_move(target_pt, false);
+        engine.select_pointer_up(target_pt);
+
+        let rotated_card = engine.doc().nodes.get(&card_id).unwrap();
+        assert!((rotated_card.rotation_rad - core::f64::consts::FRAC_PI_2).abs() < 0.02);
+
+        let rotated_ink = engine.doc().nodes.get(&ink_id).unwrap();
+        assert!(rotated_ink.rotation_rad.abs() < 1e-9);
+        if let (NodeKind::Ink(rot_stroke), NodeKind::Ink(orig_stroke)) =
+            (&rotated_ink.kind, &orig_ink.kind)
+        {
+            let rot_vec = stroke_endpoint(rot_stroke) - rot_stroke.origin;
+            assert!(rot_vec.x.abs() < 1.0 && (rot_vec.y - 100.0).abs() < 1.0);
+            let exp = Vec2::new(
+                pivot.x - (orig_stroke.origin.y - pivot.y),
+                pivot.y + (orig_stroke.origin.x - pivot.x),
+            );
+            assert!((rot_stroke.origin - exp).length_sq() < 1.0);
+        } else {
+            panic!("expected ink nodes");
+        }
+
+        assert!(engine.undo());
+        assert_eq!(engine.doc().nodes.get(&ink_id).unwrap(), &orig_ink);
+    }
+
+    #[test]
+    fn unified_pointer_routes_hand_pan_and_ink() {
+        let mut engine = CanvasEngine::new(BoardId("unified-pointer".to_owned()));
+
+        engine.set_tool_mode(ToolMode::Hand);
+        engine.pointer_down_unified(sample(100.0, 100.0, 10), false, false);
+        engine.pointer_move_unified(&[sample(140.0, 120.0, 18)], false);
+        assert_eq!(engine.selection_overlay().hover_cursor, "grabbing");
+        engine.pointer_up_unified(sample(140.0, 120.0, 24));
+        assert!((engine.camera.origin.x + 40.0).abs() < 1e-6);
+        assert!((engine.camera.origin.y + 20.0).abs() < 1e-6);
+        engine.reset_camera();
+
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_up_unified(sample(200.0, 100.0, 46));
+        assert_eq!(engine.doc().nodes.len(), 1);
+    }
+
+    #[test]
+    fn ink_selection_style_and_context_menu_project_from_rust() {
+        let mut engine = CanvasEngine::new(BoardId("unified-context".to_owned()));
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_up_unified(sample(200.0, 100.0, 46));
+        let ink_id = engine.doc().nodes.keys().next().unwrap().clone();
+
+        let ink_menu = engine.prepare_context_menu_at(Vec2::new(150.0, 100.0), true);
+        assert!(engine.selection.contains(&ink_id));
+        assert!(
+            ink_menu
+                .iter()
+                .any(|a| a.id == "edit.delete_selection" && a.destructive)
+        );
+        assert!(ink_menu.iter().any(|a| a.id == "edit.duplicate_selection"));
+
+        let ink_style = engine.selection_overlay().active_ink_style.unwrap();
+        engine.set_selection_ink_color(Oklch::new(0.62, 0.21, 25.0, 1.0));
+        engine.adjust_selection_ink_width(3.0);
+        let updated = engine.selection_overlay().active_ink_style.unwrap();
+        assert!((updated.color.h - 25.0).abs() < 1e-4);
+        assert!((updated.base_width - (ink_style.base_width + 3.0)).abs() < 1e-4);
+        assert!(engine.undo());
+        let reverted = engine.selection_overlay().active_ink_style.unwrap();
+        assert!((reverted.base_width - ink_style.base_width).abs() < 1e-4);
+
+        let empty_menu = engine.prepare_context_menu_at(Vec2::new(700.0, 500.0), false);
+        assert!(engine.selection.is_empty());
+        assert!(empty_menu.iter().any(|a| a.id == "board.create_card"));
     }
 }

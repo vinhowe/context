@@ -124,6 +124,25 @@ interface ScreenSnapGuide {
   is_gap: boolean;
 }
 
+export interface InkStyleView {
+  color: OklchColor;
+  base_width: number;
+}
+
+export interface ContextAction {
+  id: string;
+  copy_id: string;
+  fallback_title: string;
+  shortcut: string | null;
+  destructive: boolean;
+}
+
+export interface CanvasContextMenuState {
+  x: number;
+  y: number;
+  actions: ContextAction[];
+}
+
 export interface SelectionOverlayView {
   selected_ids: string[];
   selection_box: ScreenBox | null;
@@ -134,6 +153,8 @@ export interface SelectionOverlayView {
   creating_text: { x: number; y: number; width: number; height: number } | null;
   snap_guides: ScreenSnapGuide[];
   active_text_style: CardStyle | null;
+  active_ink_style: InkStyleView | null;
+  context_actions: ContextAction[];
   hover_cursor: string;
 }
 
@@ -147,6 +168,8 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   creating_text: null,
   snap_guides: [],
   active_text_style: null,
+  active_ink_style: null,
+  context_actions: [],
   hover_cursor: "default",
 };
 

@@ -2,6 +2,7 @@ import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
 import {
   type ActionDescriptor,
+  type ContextAction,
   type EditSessionView,
   EMPTY_SELECTION_OVERLAY,
   type MathLayout,
@@ -14,9 +15,11 @@ import {
 
 export type {
   ActionDescriptor,
+  CanvasContextMenuState,
   CardStyle,
   EditSessionView,
   EraserMode,
+  InkStyleView,
   MathLayout,
   PeerCursor,
   RenderedCard,
@@ -84,6 +87,7 @@ export interface CanvasBridge {
   readRemotePeers(): PeerCursor[];
   readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
   readSelectionOverlay(): SelectionOverlayView;
+  prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
   beginEditingAt(screenX: number, screenY: number): EditSessionView | null;
   layoutMath(latex: string, displayMode: boolean): MathLayout | null;
@@ -141,6 +145,8 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
     readVisibleCards: (viewportW, viewportH) =>
       parseJson<RenderedCard[]>(canvas.visibleCardsJson(viewportW, viewportH), []),
     readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
+    prepareContextMenuAt: (screenX, screenY, isApple) =>
+      parseJson<ContextAction[]>(canvas.prepareContextMenuAtJson(screenX, screenY, isApple), []),
     readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
     beginEditingAt: (screenX, screenY) =>
       parseJson<EditSessionView | null>(canvas.beginEditingAt(screenX, screenY), null),

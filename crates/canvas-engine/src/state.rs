@@ -134,6 +134,9 @@ pub struct RotatingState {
 pub enum ToolState {
     #[default]
     Idle,
+    Panning {
+        last_screen: Vec2,
+    },
     DrawingInk(WetInkStroke),
     Erasing(ActiveErase),
     Marquee {
