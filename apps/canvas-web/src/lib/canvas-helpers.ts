@@ -2,8 +2,9 @@ import { oklchToLinearRgba } from "#lib/color";
 import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
 import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
+import { type GuestAuthError, type ResolvedBootSession, resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
-import { loadUserPrefsJson } from "#lib/prefs-sync";
+import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
 import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
@@ -170,25 +171,31 @@ export function renderCanvasFrame(args: RenderFrameArgs): void {
   args.renderer.render(view);
 }
 
-interface BootedSession {
+export interface BootedSession {
   bridge: CanvasBridge;
   renderer: SurfaceRenderer;
   sync: CanvasSyncTransport;
+  boot: ResolvedBootSession;
 }
 
 interface BootOptions {
   el: HTMLCanvasElement;
   toolMode: ToolMode;
   signal: AbortSignal;
+  onSessionResolved: (boot: ResolvedBootSession) => void;
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onRemoteUpdate: () => void;
+  onAuthError: (reason: GuestAuthError) => void;
 }
 
-/** Boot WASM engine, WebGPU/Canvas2D renderer, user prefs, and WebSocket sync transport. */
+/** Resolve guest/owner session, then boot WASM engine, renderer, prefs, and WebSocket sync. */
 export async function bootCanvasSession(opts: BootOptions): Promise<BootedSession | null> {
-  const boardId = new URLSearchParams(window.location.search).get("board") ?? "home";
+  const boot = await resolveBootSession();
+  opts.onSessionResolved(boot);
+  setGuestSessionMode(boot.isGuest);
+  if (boot.guestError) return null;
   const [bridge, gpuRenderer, savedPrefs] = await Promise.all([
-    createCanvasBridge(boardId),
+    createCanvasBridge(boot.boardId),
     tryCreateWebGpuRenderer(opts.el),
     loadUserPrefsJson(),
   ]);
@@ -199,13 +206,53 @@ export async function bootCanvasSession(opts: BootOptions): Promise<BootedSessio
   }
   if (savedPrefs) bridge.canvas.applyToolPrefsJson(savedPrefs);
   const renderer = gpuRenderer ?? createCanvas2dRenderer(opts.el);
-  bridge.canvas.setToolMode(opts.toolMode);
-  const sync = new CanvasSyncTransport(bridge, boardId, {
-    onStatusChange: opts.onStatusChange,
-    onRemoteUpdate: opts.onRemoteUpdate,
-  });
+  bridge.canvas.setToolMode(boot.readOnly ? "hand" : opts.toolMode);
+  const sync = new CanvasSyncTransport(
+    bridge,
+    boot.boardId,
+    {
+      onStatusChange: opts.onStatusChange,
+      onRemoteUpdate: opts.onRemoteUpdate,
+      onAuthError: opts.onAuthError,
+    },
+    { isGuest: boot.isGuest, displayName: boot.nickname },
+  );
   sync.start();
-  return { bridge, renderer, sync };
+  return { bridge, renderer, sync, boot };
+}
+
+interface LoopHooks {
+  signal: AbortSignal;
+  input: CanvasInputController;
+  onDirty: () => void;
+  onStep: (dtSecs: number, isDark: boolean) => void;
+}
+
+/** Drive the canvas animation frame loop, dark-mode listener, and resize listener. */
+export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
+  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  mediaDark.addEventListener("change", hooks.onDirty);
+  window.addEventListener("resize", hooks.onDirty);
+  let rafId = 0;
+  let lastTickMs = performance.now();
+  const tick = (nowMs: number): void => {
+    if (hooks.signal.aborted) return;
+    const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
+    lastTickMs = nowMs;
+    if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
+    hooks.onStep(dtSecs, mediaDark.matches);
+    rafId = requestAnimationFrame(tick);
+  };
+  return {
+    start: () => {
+      rafId = requestAnimationFrame(tick);
+    },
+    stop: () => {
+      cancelAnimationFrame(rafId);
+      mediaDark.removeEventListener("change", hooks.onDirty);
+      window.removeEventListener("resize", hooks.onDirty);
+    },
+  };
 }
 
 /** Trigger a browser download of the Flight Recorder JSON trace. */
@@ -223,11 +270,14 @@ export function downloadFlightTrace(bridge: CanvasBridge | null): void {
 
 export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
+  isReadOnly?: () => boolean;
   togglePalette: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
   markDirty: () => void;
 }
+
+const READ_ONLY_SAFE_KEYS = new Set(["Space", "Equal", "Minus", "Digit0", "KeyK", "Slash", "KeyH"]);
 
 /** Route normalized key-down / key-up events through Rust's unified keymap. */
 export function createKeyHandlers(cb: KeyActionCallbacks): {
@@ -238,6 +288,7 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
     onKeyDown: (ev) => {
       const bridge = cb.getBridge();
       if (!bridge) return false;
+      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) return false;
       const out = bridge.handleKeyDown(ev);
       if (out.effect === "open_palette") {
         cb.togglePalette();

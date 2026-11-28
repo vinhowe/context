@@ -1,15 +1,49 @@
 use crate::AppState;
-use crate::hub::BoardRoom;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use crate::hub::{BoardRoom, RevokeEvent};
+use crate::share::{
+    MIN_SECRET_LEN, ShareRole, constant_time_eq, is_valid_board_id, now_unix_secs,
+    sanitize_nickname,
+};
+use axum::body::Bytes;
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
-use axum::response::IntoResponse;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use canvas_schema::{BoardId, ClientId, SyncClientMsg, SyncServerMsg};
 use canvas_sync::PushOutcome;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
+use tokio::time::{Instant, Interval, MissedTickBehavior, Sleep};
 
 const DIRECT_CHANNEL_CAPACITY: usize = 64;
+const PING_INTERVAL_SECS: u64 = 30;
+const CLOSE_CODE_EXPIRED: u16 = 4001;
+const CLOSE_CODE_REVOKED: u16 = 4003;
+
+/// Per-connection authorization & lifecycle policy (owner vs Cloudflare Worker guest).
+#[derive(Debug, Clone)]
+pub struct SocketPolicy {
+    pub is_guest: bool,
+    pub can_write: bool,
+    pub expires_at_unix: Option<u64>,
+    pub share_jti: Option<String>,
+    pub nickname: Option<String>,
+}
+
+impl SocketPolicy {
+    #[must_use]
+    pub const fn owner() -> Self {
+        Self {
+            is_guest: false,
+            can_write: true,
+            expires_at_unix: None,
+            share_jti: None,
+            nickname: None,
+        }
+    }
+}
 
 struct SocketSession {
     board_id: BoardId,
@@ -17,6 +51,7 @@ struct SocketSession {
     room: Arc<BoardRoom>,
     direct_tx: mpsc::Sender<String>,
     client_id: Option<ClientId>,
+    policy: SocketPolicy,
 }
 
 impl SocketSession {
@@ -64,6 +99,9 @@ impl SocketSession {
                 update_b64,
                 agent_turn,
             } => {
+                if !self.policy.can_write {
+                    return;
+                }
                 let cid = self
                     .client_id
                     .clone()
@@ -84,17 +122,34 @@ impl SocketSession {
         is_agent: bool,
     ) {
         self.client_id = Some(client_id.clone());
+        let effective_agent = if self.policy.is_guest {
+            false
+        } else {
+            is_agent
+        };
+        let effective_name = resolve_display_name(&self.policy, display_name);
         let replies = { self.room.state.lock().await.handle_hello(last_seen_seq) };
         for reply in &replies {
             send_direct(&self.direct_tx, reply).await;
         }
         self.state
             .hub
-            .register_peer(&self.room, client_id, display_name, is_agent)
+            .register_peer(&self.room, client_id, effective_name, effective_agent)
             .await;
     }
 
     async fn on_push_patch(&self, op_id: canvas_schema::OpId, patch: canvas_schema::AtomicPatch) {
+        if !self.policy.can_write {
+            send_direct(
+                &self.direct_tx,
+                &SyncServerMsg::Rejected {
+                    op_id,
+                    reason: "read_only".to_owned(),
+                },
+            )
+            .await;
+            return;
+        }
         match self
             .state
             .hub
@@ -135,15 +190,31 @@ impl SocketSession {
         let Some(cid) = self.client_id.as_ref() else {
             return;
         };
+        let allowed_wet_ink = if self.policy.can_write { wet_ink } else { None };
+        let allowed_tool = if self.policy.can_write {
+            tool
+        } else {
+            "select".to_owned()
+        };
         {
             let mut peers = self.room.peers.lock().await;
             if let Some(entry) = peers.get_mut(cid) {
                 entry.cursor = cursor;
-                entry.tool = tool;
-                entry.wet_ink = wet_ink;
+                entry.tool = allowed_tool;
+                entry.wet_ink = allowed_wet_ink;
             }
         }
         self.room.broadcast_presence().await;
+    }
+
+    fn matches_revoke(&self, event: &RevokeEvent) -> bool {
+        if !self.policy.is_guest {
+            return false;
+        }
+        match event {
+            RevokeEvent::Jti(jti) => self.policy.share_jti.as_deref() == Some(jti.as_str()),
+            RevokeEvent::Board(board_id) => board_id == &self.board_id,
+        }
     }
 
     async fn cleanup(self) {
@@ -154,45 +225,247 @@ impl SocketSession {
     }
 }
 
-/// Upgrade `/ws/board/{id}` to a live bidirectional `SyncClientMsg` / `SyncServerMsg` socket.
+fn resolve_display_name(policy: &SocketPolicy, incoming: String) -> String {
+    if !policy.is_guest {
+        return incoming;
+    }
+    if let Some(nick) = &policy.nickname {
+        return nick.clone();
+    }
+    let trimmed = incoming.trim();
+    if trimmed.is_empty() || trimmed == "Web" {
+        "Guest".to_owned()
+    } else {
+        trimmed.chars().take(48).collect()
+    }
+}
+
+/// Validate all Layer-4 Worker-injected headers on the dedicated guest listener.
+///
+/// # Errors
+/// Returns an HTTP error status code if any required header is missing, mismatched, or expired.
+pub fn validate_guest_headers(
+    headers: &HeaderMap,
+    board_id: &str,
+    expected_secret: Option<&str>,
+    now_secs: u64,
+    is_revoked: impl Fn(&str) -> bool,
+) -> Result<SocketPolicy, StatusCode> {
+    if !is_valid_board_id(board_id) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let provided_secret =
+        header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
+    if !constant_time_eq(provided_secret.as_bytes(), secret.as_bytes()) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if header_str(headers, "x-canvas-guest") != Some("1") {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if header_str(headers, "x-canvas-board-id") != Some(board_id) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let role = header_str(headers, "x-canvas-role")
+        .and_then(ShareRole::parse)
+        .ok_or(StatusCode::FORBIDDEN)?;
+    let exp: u64 = header_str(headers, "x-canvas-share-exp")
+        .and_then(|s| s.parse().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if exp <= now_secs {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let jti = header_str(headers, "x-canvas-share-jti")
+        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if is_revoked(jti) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let nickname = sanitize_nickname(header_str(headers, "x-canvas-nickname"));
+    Ok(SocketPolicy {
+        is_guest: true,
+        can_write: role == ShareRole::Edit,
+        expires_at_unix: Some(exp),
+        share_jti: Some(jti.to_owned()),
+        nickname,
+    })
+}
+
+fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+}
+
+/// Upgrade owner `/ws/board/{id}` to a live bidirectional `SyncClientMsg` / `SyncServerMsg` socket.
 pub async fn board_ws_handler(
     Path(board_id): Path<String>,
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
     let board = BoardId(board_id);
-    ws.on_upgrade(move |socket| handle_socket(socket, board, state))
+    ws.on_upgrade(move |socket| handle_socket(socket, board, state, SocketPolicy::owner()))
 }
 
-async fn handle_socket(mut socket: WebSocket, board_id: BoardId, state: Arc<AppState>) {
+/// Upgrade Cloudflare-Worker-verified guest `/ws/board/{id}` on the dedicated guest loopback port.
+pub async fn guest_ws_handler(
+    Path(board_id): Path<String>,
+    headers: HeaderMap,
+    ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+) -> Response {
+    let policy = match validate_guest_headers(
+        &headers,
+        &board_id,
+        state.config.origin_secret.as_deref(),
+        now_unix_secs(),
+        |jti| state.store.is_share_revoked(jti),
+    ) {
+        Ok(p) => p,
+        Err(status) => return status.into_response(),
+    };
+    let board = BoardId(board_id);
+    ws.on_upgrade(move |socket| handle_socket(socket, board, state, policy))
+}
+
+async fn handle_socket(
+    mut socket: WebSocket,
+    board_id: BoardId,
+    state: Arc<AppState>,
+    policy: SocketPolicy,
+) {
     let room = state.hub.room(&board_id).await;
     let mut bcast_rx = room.tx.subscribe();
+    let mut revoke_rx = state.hub.subscribe_revocations();
     let (direct_tx, mut direct_rx) = mpsc::channel::<String>(DIRECT_CHANNEL_CAPACITY);
+    let mut ping_interval = tokio::time::interval(Duration::from_secs(PING_INTERVAL_SECS));
+    ping_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    // Skip immediate first tick at t=0.
+    ping_interval.tick().await;
+
+    let expiry_sleep = build_expiry_sleep(policy.expires_at_unix);
+    tokio::pin!(expiry_sleep);
+
     let mut session = SocketSession {
         board_id,
         state,
         room: Arc::clone(&room),
         direct_tx: direct_tx.clone(),
         client_id: None,
+        policy,
     };
 
-    while pump_once(&mut socket, &mut session, &mut direct_rx, &mut bcast_rx).await {}
+    let mut channels = SocketChannels {
+        direct_rx: &mut direct_rx,
+        bcast_rx: &mut bcast_rx,
+        revoke_rx: &mut revoke_rx,
+        ping_interval: &mut ping_interval,
+    };
+    while pump_once(
+        &mut socket,
+        &mut session,
+        &mut channels,
+        expiry_sleep.as_mut(),
+    )
+    .await
+    {}
     session.cleanup().await;
+}
+
+fn build_expiry_sleep(expires_at_unix: Option<u64>) -> Option<Sleep> {
+    let exp = expires_at_unix?;
+    let remaining = exp.saturating_sub(now_unix_secs());
+    Some(tokio::time::sleep_until(
+        Instant::now() + Duration::from_secs(remaining),
+    ))
+}
+
+struct SocketChannels<'a> {
+    direct_rx: &'a mut mpsc::Receiver<String>,
+    bcast_rx: &'a mut broadcast::Receiver<String>,
+    revoke_rx: &'a mut broadcast::Receiver<RevokeEvent>,
+    ping_interval: &'a mut Interval,
+}
+
+enum SocketEvent {
+    Direct(Option<String>),
+    Broadcast(Result<String, RecvError>),
+    Revoke(Result<RevokeEvent, RecvError>),
+    Ping,
+    Expired,
+    Incoming(Option<Result<Message, axum::Error>>),
+}
+
+async fn next_socket_event(
+    socket: &mut WebSocket,
+    ch: &mut SocketChannels<'_>,
+    expiry_sleep: std::pin::Pin<&mut Option<Sleep>>,
+) -> SocketEvent {
+    tokio::select! {
+        msg = ch.direct_rx.recv() => SocketEvent::Direct(msg),
+        res = ch.bcast_rx.recv() => SocketEvent::Broadcast(res),
+        res = ch.revoke_rx.recv() => SocketEvent::Revoke(res),
+        _ = ch.ping_interval.tick() => SocketEvent::Ping,
+        () = await_optional_sleep(expiry_sleep) => SocketEvent::Expired,
+        msg = socket.recv() => SocketEvent::Incoming(msg),
+    }
 }
 
 async fn pump_once(
     socket: &mut WebSocket,
     session: &mut SocketSession,
-    direct_rx: &mut mpsc::Receiver<String>,
-    bcast_rx: &mut tokio::sync::broadcast::Receiver<String>,
+    ch: &mut SocketChannels<'_>,
+    expiry_sleep: std::pin::Pin<&mut Option<Sleep>>,
 ) -> bool {
-    tokio::select! {
-        maybe_direct = direct_rx.recv() => forward_text(socket, maybe_direct).await,
-        bcast_res = bcast_rx.recv() => {
-            forward_broadcast(socket, bcast_res, &session.room, &session.direct_tx).await
+    match next_socket_event(socket, ch, expiry_sleep).await {
+        SocketEvent::Direct(maybe_direct) => forward_text(socket, maybe_direct).await,
+        SocketEvent::Broadcast(res) => {
+            forward_broadcast(socket, res, &session.room, &session.direct_tx).await
         }
-        incoming = socket.recv() => handle_socket_reply(socket, session.handle_incoming(incoming).await).await,
+        SocketEvent::Revoke(res) => handle_revoke(socket, session, res).await,
+        SocketEvent::Ping => socket.send(Message::Ping(Bytes::new())).await.is_ok(),
+        SocketEvent::Expired => {
+            send_close_frame(socket, CLOSE_CODE_EXPIRED, "share link expired").await;
+            false
+        }
+        SocketEvent::Incoming(incoming) => {
+            handle_socket_reply(socket, session.handle_incoming(incoming).await).await
+        }
     }
+}
+
+async fn await_optional_sleep(sleep: std::pin::Pin<&mut Option<Sleep>>) {
+    match sleep.as_pin_mut() {
+        Some(s) => s.await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn handle_revoke(
+    socket: &mut WebSocket,
+    session: &SocketSession,
+    res: Result<RevokeEvent, RecvError>,
+) -> bool {
+    match res {
+        Ok(event) if session.matches_revoke(&event) => {
+            send_close_frame(socket, CLOSE_CODE_REVOKED, "share link revoked").await;
+            false
+        }
+        Ok(_) | Err(RecvError::Lagged(_)) => true,
+        Err(RecvError::Closed) => false,
+    }
+}
+
+async fn send_close_frame(socket: &mut WebSocket, code: u16, reason: &'static str) {
+    let _ = socket
+        .send(Message::Close(Some(CloseFrame {
+            code,
+            reason: reason.into(),
+        })))
+        .await;
 }
 
 async fn handle_socket_reply(socket: &mut WebSocket, reply: Option<Message>) -> bool {

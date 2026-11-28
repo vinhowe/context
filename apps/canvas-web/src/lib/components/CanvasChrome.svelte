@@ -5,10 +5,12 @@
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
+  import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { RendererBackend } from "#lib/gpu/types";
+  import type { GuestAuthError } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
   import type {
@@ -21,6 +23,7 @@
   } from "#lib/wasm/bridge";
 
   interface Props {
+    boardId: string;
     backend: RendererBackend;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
@@ -37,11 +40,16 @@
     syncStatus: SyncStatus;
     syncPending: number;
     peerCount: number;
+    isGuest: boolean;
+    readOnly: boolean;
+    guestError: GuestAuthError | null;
+    shareOpen: boolean;
     paletteOpen: boolean;
     semanticNodes: SemanticNode[];
     searchPaletteActions: (query: string) => ActionDescriptor[];
     onTogglePalette: (open: boolean) => void;
     onCloseContextMenu: () => void;
+    onToggleShare: (open: boolean) => void;
     onRunAction: (actionId: string) => void;
     prefsActions: PrefsActions;
     styleActions: SelectionStyleActions;
@@ -60,11 +68,14 @@
     syncStatus={p.syncStatus}
     syncPending={p.syncPending}
     peerCount={p.peerCount}
+    isGuest={p.isGuest}
+    readOnly={p.readOnly}
     onOpenPalette={() => p.onTogglePalette(true)}
+    onOpenShare={() => p.onToggleShare(true)}
     onRunAction={p.onRunAction}
   />
 
-  {#if p.toolMode === "ink" || p.toolMode === "eraser"}
+  {#if !p.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
     <div class="flex justify-end">
       <ToolConfigBar
         toolMode={p.toolMode}
@@ -93,7 +104,7 @@
   </FloatingBar>
 </div>
 
-{#if p.hasSelection || p.activeTextStyle}
+{#if !p.readOnly && (p.hasSelection || p.activeTextStyle)}
   <SelectionBar
     hasSelection={p.hasSelection}
     isEditing={p.isEditing}
@@ -118,7 +129,9 @@
   </div>
 {/if}
 
-<CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />
+{#if !p.readOnly}
+  <CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />
+{/if}
 
 <CommandPalette
   open={p.paletteOpen}
@@ -126,6 +139,27 @@
   onRun={p.onRunAction}
   onClose={() => p.onTogglePalette(false)}
 />
+
+{#if !p.isGuest}
+  <ShareDialog open={p.shareOpen} boardId={p.boardId} onClose={() => p.onToggleShare(false)} />
+{/if}
+
+{#if p.guestError}
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm">
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      class="w-full max-w-sm rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-xl"
+    >
+      <h1 class="text-sm font-semibold text-foreground">
+        <Copy id={p.guestError === "expired" ? "guest.expired_title" : "guest.revoked_title"} />
+      </h1>
+      <p class="mt-1.5 text-xs text-muted-foreground">
+        <Copy id={p.guestError === "expired" ? "guest.expired_body" : "guest.revoked_body"} />
+      </p>
+    </div>
+  </div>
+{/if}
 
 <div class="sr-only" role="application" aria-label="Infinite canvas">
   {#each p.semanticNodes as node (node.id)}

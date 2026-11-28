@@ -1,3 +1,4 @@
+import type { GuestAuthError } from "#lib/guest";
 import type { CanvasBridge } from "#lib/wasm/bridge";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
@@ -5,12 +6,20 @@ export type SyncStatus = "idle" | "online" | "syncing" | "offline";
 export interface SyncTransportCallbacks {
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onRemoteUpdate: () => void;
+  onAuthError?: (reason: GuestAuthError) => void;
+}
+
+export interface SyncTransportOptions {
+  isGuest?: boolean;
+  displayName?: string | null;
 }
 
 const PRESENCE_THROTTLE_MS = 33;
 const PRESENCE_DEADBAND_PX = 1.5;
 const INITIAL_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 8_000;
+const CLOSE_CODE_EXPIRED = 4001;
+const CLOSE_CODE_REVOKED = 4003;
 
 function createSessionClientId(): string {
   try {
@@ -20,12 +29,14 @@ function createSessionClientId(): string {
   }
 }
 
-function buildSocketUrl(boardId: string): string {
-  const params = new URLSearchParams(window.location.search);
-  const override = params.get("server");
-  if (override) {
-    const base = override.replace(/\/+$/, "");
-    return `${base}/ws/board/${encodeURIComponent(boardId)}`;
+function buildSocketUrl(boardId: string, isGuest: boolean): string {
+  if (!isGuest) {
+    const params = new URLSearchParams(window.location.search);
+    const override = params.get("server");
+    if (override) {
+      const base = override.replace(/\/+$/, "");
+      return `${base}/ws/board/${encodeURIComponent(boardId)}`;
+    }
   }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws/board/${encodeURIComponent(boardId)}`;
@@ -36,6 +47,7 @@ export class CanvasSyncTransport {
   private readonly bridge: CanvasBridge;
   private readonly boardId: string;
   private readonly callbacks: SyncTransportCallbacks;
+  private readonly isGuest: boolean;
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
   private backoffMs = INITIAL_BACKOFF_MS;
@@ -43,12 +55,19 @@ export class CanvasSyncTransport {
   private lastPresencePos: { x: number; y: number } | null = null;
   private disposed = false;
 
-  constructor(bridge: CanvasBridge, boardId: string, callbacks: SyncTransportCallbacks) {
+  constructor(
+    bridge: CanvasBridge,
+    boardId: string,
+    callbacks: SyncTransportCallbacks,
+    options?: SyncTransportOptions,
+  ) {
     this.bridge = bridge;
     this.boardId = boardId;
     this.callbacks = callbacks;
+    this.isGuest = options?.isGuest ?? false;
     const clientId = createSessionClientId();
-    bridge.canvas.setClientIdentity(clientId, "Web");
+    const label = options?.displayName?.trim() ?? (this.isGuest ? "Guest" : "Web");
+    bridge.canvas.setClientIdentity(clientId, label);
   }
 
   start(): void {
@@ -102,7 +121,7 @@ export class CanvasSyncTransport {
   private connect(): void {
     if (this.disposed) return;
     this.emitStatus(false);
-    const ws = new WebSocket(buildSocketUrl(this.boardId));
+    const ws = new WebSocket(buildSocketUrl(this.boardId, this.isGuest));
     this.socket = ws;
 
     ws.addEventListener("open", () => {
@@ -121,18 +140,45 @@ export class CanvasSyncTransport {
       }
     });
 
-    ws.addEventListener("close", () => {
+    ws.addEventListener("close", (event) => {
       if (this.socket === ws) this.socket = null;
       if (this.disposed) return;
       this.bridge.canvas.syncDisconnected();
       this.emitStatus(false);
       this.callbacks.onRemoteUpdate();
-      this.scheduleReconnect();
+      this.handleCloseCode(event.code);
     });
 
     ws.addEventListener("error", () => {
       ws.close();
     });
+  }
+
+  private handleCloseCode(code: number): void {
+    if (code === CLOSE_CODE_EXPIRED || code === CLOSE_CODE_REVOKED) {
+      this.disposed = true;
+      this.callbacks.onAuthError?.(code === CLOSE_CODE_EXPIRED ? "expired" : "revoked");
+      return;
+    }
+    if (this.isGuest && code === 1006) {
+      void this.probeGuestAuthBeforeReconnect();
+      return;
+    }
+    this.scheduleReconnect();
+  }
+
+  private async probeGuestAuthBeforeReconnect(): Promise<void> {
+    try {
+      const res = await fetch("/api/session", { cache: "no-store" });
+      if (res.status === 401 || res.status === 403) {
+        this.disposed = true;
+        this.callbacks.onAuthError?.("revoked");
+        return;
+      }
+    } catch {
+      // Transient network hiccup; retry with normal backoff.
+    }
+    this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {

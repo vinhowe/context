@@ -1,4 +1,5 @@
-use crate::AppState;
+use crate::share::constant_time_eq;
+use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -39,7 +40,11 @@ pub async fn mcp_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<JsonRpcRequest>,
 ) -> (StatusCode, Json<JsonRpcResponse>) {
-    if !is_authorized(&headers, state.config.agent_token.as_deref()) {
+    if !is_authorized(
+        &headers,
+        state.config.agent_token.as_deref(),
+        state.config.env,
+    ) {
         return (
             StatusCode::UNAUTHORIZED,
             Json(err_response(req.id, -32001, "unauthorized")),
@@ -64,14 +69,17 @@ pub async fn mcp_handler(
     (StatusCode::OK, Json(resp))
 }
 
-fn is_authorized(headers: &HeaderMap, expected: Option<&str>) -> bool {
+pub(crate) fn is_authorized(headers: &HeaderMap, expected: Option<&str>, env: AppEnv) -> bool {
     let Some(token) = expected else {
-        return true;
+        return env == AppEnv::Dev;
     };
     let Some(raw) = headers.get("authorization").and_then(|v| v.to_str().ok()) else {
         return false;
     };
-    raw.strip_prefix("Bearer ") == Some(token)
+    let Some(provided) = raw.strip_prefix("Bearer ") else {
+        return false;
+    };
+    constant_time_eq(provided.as_bytes(), token.as_bytes())
 }
 
 async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> JsonRpcResponse {

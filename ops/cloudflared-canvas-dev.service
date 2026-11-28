@@ -1,0 +1,16 @@
+[Unit]
+Description=Cloudflare Tunnel for Canvas Dev Guest WebSockets (canvas-neutron-dev)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Contains TUNNEL_TOKEN=... (chmod 600, never passed on argv).
+EnvironmentFile=%h/.config/canvas/tunnel-dev.env
+# Force HTTP/2 to avoid QUIC WebSocket upgrade issues; ingress & Access JWT checks are remotely managed.
+ExecStart=%h/.local/bin/cloudflared tunnel --no-autoupdate --protocol http2 run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

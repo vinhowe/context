@@ -48,6 +48,102 @@ template = "Redo"
 status = "draft"
 template = "Trace"
 
+[entries."toolbar.share"]
+status = "draft"
+template = "Share"
+
+[entries."toolbar.view_only"]
+status = "draft"
+template = "View only"
+
+[entries."share.title"]
+status = "draft"
+template = "Share board"
+
+[entries."share.subtitle"]
+status = "draft"
+template = "Create an expiring link with access scoped to this board."
+
+[entries."share.role_label"]
+status = "draft"
+template = "Access"
+
+[entries."share.role_view"]
+status = "draft"
+template = "Can view"
+
+[entries."share.role_edit"]
+status = "draft"
+template = "Can edit"
+
+[entries."share.ttl_label"]
+status = "draft"
+template = "Expires after"
+
+[entries."share.nickname_label"]
+status = "draft"
+template = "Guest name (optional)"
+
+[entries."share.nickname_placeholder"]
+status = "draft"
+template = "Optional label, e.g. Alex"
+
+[entries."share.create_copy"]
+status = "draft"
+template = "Create and copy link"
+
+[entries."share.creating"]
+status = "draft"
+template = "Creating..."
+
+[entries."share.copied"]
+status = "draft"
+template = "Link copied to clipboard"
+
+[entries."share.active_links"]
+status = "draft"
+template = "Active links"
+
+[entries."share.no_links"]
+status = "draft"
+template = "No active share links for this board."
+
+[entries."share.revoke"]
+status = "draft"
+template = "Revoke"
+
+[entries."share.revoke_all"]
+status = "draft"
+template = "Revoke all"
+
+[entries."share.copy"]
+status = "draft"
+template = "Copy"
+
+[entries."share.untitled"]
+status = "draft"
+template = "Unnamed guest"
+
+[entries."share.not_configured"]
+status = "draft"
+template = "Share links require CANVAS_SHARE_SIGNING_KEY on the local server."
+
+[entries."guest.expired_title"]
+status = "draft"
+template = "Share link expired"
+
+[entries."guest.expired_body"]
+status = "draft"
+template = "This board link has expired. Ask the owner for a new link."
+
+[entries."guest.revoked_title"]
+status = "draft"
+template = "Share access revoked"
+
+[entries."guest.revoked_body"]
+status = "draft"
+template = "The board owner revoked access for this link."
+
 [entries."status.sync"]
 status = "draft"
 [entries."status.sync".variants]

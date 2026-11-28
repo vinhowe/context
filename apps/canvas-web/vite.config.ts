@@ -28,7 +28,7 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: [".ts.net"],
+    allowedHosts: [".ts.net", ".example.test"],
     fs: {
       allow: [REPO_ROOT],
     },

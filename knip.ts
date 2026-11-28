@@ -8,7 +8,7 @@ const config: KnipConfig = {
     "**/components/ui/**",
     "apps/sidebar/src/renderer/src/lib/utils.ts",
   ],
-  ignoreBinaries: ["codex"], // the Codex CLI, installed on neutron
+  ignoreBinaries: ["codex", "wrangler"], // CLIs installed out-of-band or run via dlx
   workspaces: {
     ".": {
       // Run by path: by hand, from hooks, and on photon (cdp.ts).

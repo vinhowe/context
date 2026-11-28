@@ -1,0 +1,15 @@
+[Unit]
+Description=Context Canvas Dev Vite Server (127.0.0.1:5175 -> canvas-dev.example.test)
+After=network-online.target canvas-server-dev.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/note-agent/apps/canvas-web
+Environment=PATH=%h/.local/share/pnpm/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CANVAS_SERVER_URL=http://127.0.0.1:4511
+ExecStart=%h/.local/share/pnpm/bin/pnpm exec vite dev --host 127.0.0.1 --port 5175
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
