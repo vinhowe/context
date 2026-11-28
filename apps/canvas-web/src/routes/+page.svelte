@@ -1,25 +1,29 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { createPrefsActions, createSelectionStyleActions, executeCanvasAction } from "#lib/canvas-actions";
+  import {
+    type CanvasHudState,
+    createKeyHandlers,
+    createPrefsActions,
+    createSelectionStyleActions,
+    DEFAULT_HUD_STATE,
+    executeCanvasAction,
+    findSectionHeaderAt,
+  } from "#lib/canvas-actions";
   import {
     bootCanvasSession,
     buildInputController,
     createCanvasRafLoop,
-    createKeyHandlers,
     parseToolMode,
     renderCanvasFrame,
     resolveCanvasCursor,
   } from "#lib/canvas-helpers";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
-  import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
-  import CardLayer from "#lib/components/CardLayer.svelte";
-  import PeerCursors from "#lib/components/PeerCursors.svelte";
-  import SelectionLayer from "#lib/components/SelectionLayer.svelte";
+  import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
   import { saveUserPrefs } from "#lib/prefs-sync";
-  import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
+  import type { CanvasSyncTransport } from "#lib/sync";
   import {
     type ActionDescriptor,
     type CanvasBridge,
@@ -33,6 +37,7 @@
     type SemanticNode,
     type TextSpliceInput,
     type ToolPrefsSnapshot,
+    type VisibleSection,
   } from "#lib/wasm/bridge";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
@@ -42,14 +47,11 @@
   let paletteOpen = $state(false);
   let contextMenu = $state<CanvasContextMenuState | null>(null);
   let isApple = $state(false);
-  let zoomPercent = $state(100);
-  let nodeCount = $state(0);
-  let canUndo = $state(false);
-  let canRedo = $state(false);
-  let syncStatus = $state<SyncStatus>("idle");
-  let syncPending = $state(0);
+  let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let remotePeers = $state<PeerCursor[]>([]);
   let visibleCards = $state<RenderedCard[]>([]);
+  let visibleSections = $state<VisibleSection[]>([]);
+  let editingSectionId = $state<string | null>(null);
   let selectionOverlay = $state<SelectionOverlayView>(EMPTY_SELECTION_OVERLAY);
   let editSession = $state<EditSessionView | null>(null);
   let semanticNodes = $state<SemanticNode[]>([]);
@@ -66,11 +68,16 @@
   const markDirty = (): void => {
     dirty = true;
   };
+  const commitAndDirty = (): void => {
+    syncUiSlice();
+    dirty = true;
+  };
 
   function refreshOverlayProjection(): void {
     if (!bridge || !canvasEl) return;
     remotePeers = bridge.readRemotePeers();
     visibleCards = bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight);
+    visibleSections = bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight);
     selectionOverlay = bridge.readSelectionOverlay();
     editSession = bridge.readActiveEditSession();
   }
@@ -80,10 +87,13 @@
     const c = bridge.canvas;
     const mode = parseToolMode(c.toolMode());
     if (mode) toolMode = mode;
-    zoomPercent = Math.round(c.cameraZoom() * 100);
-    nodeCount = c.nodeCount();
-    canUndo = c.canUndo();
-    canRedo = c.canRedo();
+    hud = {
+      ...hud,
+      zoomPercent: Math.round(c.cameraZoom() * 100),
+      nodeCount: c.nodeCount(),
+      canUndo: c.canUndo(),
+      canRedo: c.canRedo(),
+    };
     toolPrefs = bridge.readToolPrefs();
     refreshOverlayProjection();
     semanticNodes = bridge.readSemanticTree().reading_order;
@@ -128,9 +138,15 @@
   function handleCanvasDblClick(e: MouseEvent): void {
     if (bootSession.readOnly || !bridge || !canvasEl || toolMode !== "select") return;
     const rect = canvasEl.getBoundingClientRect();
-    const session = bridge.beginEditingAt(e.clientX - rect.left, e.clientY - rect.top);
-    if (!session) return;
-    editSession = session;
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const hitSection = findSectionHeaderAt(visibleSections, sx, sy);
+    if (hitSection) {
+      editingSectionId = hitSection.node_id;
+      return;
+    }
+    const session = bridge.beginEditingAt(sx, sy);
+    if (session) editSession = session;
     refreshOverlayProjection();
   }
 
@@ -146,16 +162,14 @@
   function handleEditorSplice(splice: TextSpliceInput): void {
     if (bootSession.readOnly || !bridge) return;
     bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
-    syncUiSlice();
-    dirty = true;
+    commitAndDirty();
   }
 
   function closeEditor(): void {
     if (!bridge || !editSession) return;
     bridge.canvas.endEditing();
     editSession = null;
-    syncUiSlice();
-    dirty = true;
+    commitAndDirty();
   }
 
   function stepFrame(el: HTMLCanvasElement, dtSecs: number, isDark: boolean): void {
@@ -191,17 +205,12 @@
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
       onCameraMoved: () => {
-        if (bridge) {
-          zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
-          refreshOverlayProjection();
-        }
+        if (bridge) hud = { ...hud, zoomPercent: Math.round(bridge.canvas.cameraZoom() * 100) };
+        refreshOverlayProjection();
         dirty = true;
       },
       onOverlayChanged: refreshOverlayProjection,
-      onCommitUi: () => {
-        syncUiSlice();
-        dirty = true;
-      },
+      onCommitUi: commitAndDirty,
       markDirty,
     });
     input.attach();
@@ -214,20 +223,13 @@
       toolMode,
       signal,
       onSessionResolved: (boot) => (bootSession = boot),
-      onStatusChange: (status, pending) => {
-        syncStatus = status;
-        syncPending = pending;
-      },
-      onRemoteUpdate: () => {
-        syncUiSlice();
-        markDirty();
-      },
+      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
+      onRemoteUpdate: commitAndDirty,
       onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
     }).then((session) => {
       if (!session) return;
       ({ bridge, renderer, sync: syncTransport } = session);
-      syncUiSlice();
-      markDirty();
+      commitAndDirty();
       startLoop();
     });
   }
@@ -267,39 +269,34 @@
     ondblclick={handleCanvasDblClick}
     oncontextmenu={handleCanvasContextMenu}
   ></canvas>
-  <CardLayer cards={visibleCards} />
-  {#if !bootSession.readOnly}
-    <SelectionLayer overlay={selectionOverlay} editing={editSession !== null} />
-  {/if}
-  {#if editSession}
-    <CardEditorOverlay
-      session={editSession}
-      layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
-      vimMode={toolPrefs.vim_mode}
-      onSplice={handleEditorSplice}
-      onClose={closeEditor}
-    />
-  {/if}
-  <PeerCursors peers={remotePeers} />
+  <CanvasViewportLayers
+    readOnly={bootSession.readOnly}
+    {visibleSections}
+    {editingSectionId}
+    {visibleCards}
+    {selectionOverlay}
+    {editSession}
+    {remotePeers}
+    vimMode={toolPrefs.vim_mode}
+    layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
+    onCommitSectionTitle={(id: string, title: string) => {
+      editingSectionId = null;
+      styleActions.setSectionTitle(id, title);
+    }}
+    onCancelSectionEdit={() => (editingSectionId = null)}
+    onSplice={handleEditorSplice}
+    onCloseEditor={closeEditor}
+  />
   <CanvasChrome
-    boardId={bootSession.boardId}
+    {bootSession}
     {toolMode}
     {toolPrefs}
-    hasSelection={selectionOverlay.selected_ids.length > 0}
+    {selectionOverlay}
     isEditing={editSession !== null}
-    activeTextStyle={editSession?.style ?? selectionOverlay.active_text_style}
-    activeInkStyle={selectionOverlay.active_ink_style}
+    editingTextStyle={editSession?.style ?? null}
     {contextMenu}
     {isApple}
-    {zoomPercent}
-    {nodeCount}
-    {canUndo}
-    {canRedo}
-    {syncStatus}
-    {syncPending}
-    isGuest={bootSession.isGuest}
-    readOnly={bootSession.readOnly}
-    guestError={bootSession.guestError}
+    {hud}
     {shareOpen}
     {paletteOpen}
     {semanticNodes}

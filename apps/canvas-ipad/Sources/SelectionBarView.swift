@@ -5,8 +5,12 @@ import SwiftUI
 struct SelectionBarView: View {
   let hasSelection: Bool
   let isEditing: Bool
+  let canGroup: Bool
+  let canUngroup: Bool
   let textStyle: CanvasCardStyle?
   let inkStyle: CanvasInkStyle?
+  let sectionStyle: CanvasSectionStyle?
+  let connectorStyle: CanvasConnectorStyle?
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
@@ -14,6 +18,10 @@ struct SelectionBarView: View {
   let onToggleChrome: () -> Void
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
+  let onSetSectionFill: (OklchColor) -> Void
+  let onSetConnectorColor: (OklchColor) -> Void
+  let onAdjustConnectorWidth: (Float) -> Void
+  let onCycleConnectorCaps: () -> Void
   let onRunAction: (String) -> Void
 
   private let voices: [(id: String, label: String)] = [
@@ -46,8 +54,22 @@ struct SelectionBarView: View {
         inkSection(ink: ink)
       }
 
-      if !isEditing && hasSelection {
+      if let sec = sectionStyle {
         if textStyle != nil || inkStyle != nil {
+          Divider().frame(height: 18)
+        }
+        sectionFillSection(section: sec)
+      }
+
+      if let conn = connectorStyle {
+        if textStyle != nil || inkStyle != nil || sectionStyle != nil {
+          Divider().frame(height: 18)
+        }
+        connectorSection(connector: conn)
+      }
+
+      if !isEditing && hasSelection {
+        if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil {
           Divider().frame(height: 18)
         }
         universalActionsSection
@@ -157,7 +179,111 @@ struct SelectionBarView: View {
   }
 
   @ViewBuilder
+  private func sectionFillSection(section: CanvasSectionStyle) -> some View {
+    HStack(spacing: 6) {
+      ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
+        let isMatch = sameColor(swatch, section.fill)
+        Button {
+          onSetSectionFill(swatch)
+        } label: {
+          Circle()
+            .fill(swatch.swiftUIColor)
+            .frame(width: 22, height: 22)
+            .overlay(
+              Circle()
+                .strokeBorder(Color.primary.opacity(isMatch ? 0.9 : 0.18), lineWidth: isMatch ? 2 : 1)
+            )
+            .padding(4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Change section tint")
+      }
+    }
+    .padding(.horizontal, 4)
+  }
+
+  @ViewBuilder
+  private func connectorSection(connector: CanvasConnectorStyle) -> some View {
+    HStack(spacing: 6) {
+      ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
+        let isMatch = sameColor(swatch, connector.color)
+        Button {
+          onSetConnectorColor(swatch)
+        } label: {
+          Circle()
+            .fill(swatch.swiftUIColor)
+            .frame(width: 22, height: 22)
+            .overlay(
+              Circle()
+                .strokeBorder(Color.primary.opacity(isMatch ? 0.9 : 0.18), lineWidth: isMatch ? 2 : 1)
+            )
+            .padding(4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Recolor connector")
+      }
+    }
+    .padding(.horizontal, 4)
+
+    Button {
+      onAdjustConnectorWidth(-1.0)
+    } label: {
+      Image(systemName: "minus")
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: false))
+
+    Text("\(Int(connector.width.rounded()))")
+      .font(.subheadline.weight(.medium).monospacedDigit())
+      .foregroundStyle(.secondary)
+      .frame(minWidth: 24)
+
+    Button {
+      onAdjustConnectorWidth(1.0)
+    } label: {
+      Image(systemName: "plus")
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: false))
+
+    Button {
+      onCycleConnectorCaps()
+    } label: {
+      let icon =
+        connector.start_cap == "arrow" && connector.end_cap == "arrow"
+        ? "arrow.left.and.right"
+        : (connector.end_cap == "arrow" ? "arrow.right" : "minus")
+      Image(systemName: icon)
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Toggle connector arrows")
+  }
+
+  @ViewBuilder
   private var universalActionsSection: some View {
+    if canGroup {
+      Button {
+        onRunAction("arrange.group")
+      } label: {
+        Image(systemName: "square.on.square.dashed")
+          .font(.body.weight(.medium))
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: false))
+      .accessibilityLabel("Group Selection")
+    }
+
+    if canUngroup {
+      Button {
+        onRunAction("arrange.ungroup")
+      } label: {
+        Image(systemName: "rectangle.on.rectangle.slash")
+          .font(.body.weight(.medium))
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: false))
+      .accessibilityLabel("Ungroup Selection")
+    }
+
     Button {
       onRunAction("edit.duplicate_selection")
     } label: {
@@ -168,7 +294,7 @@ struct SelectionBarView: View {
     .accessibilityLabel("Duplicate")
 
     Button {
-      onRunAction("edit.bring_forward")
+      onRunAction("arrange.bring_forward")
     } label: {
       Image(systemName: "square.2.layers.3d.top.filled")
         .font(.body.weight(.medium))
@@ -177,7 +303,7 @@ struct SelectionBarView: View {
     .accessibilityLabel("Bring to Front")
 
     Button {
-      onRunAction("edit.send_backward")
+      onRunAction("arrange.send_backward")
     } label: {
       Image(systemName: "square.2.layers.3d.bottom.filled")
         .font(.body.weight(.medium))

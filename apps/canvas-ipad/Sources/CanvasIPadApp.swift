@@ -80,6 +80,7 @@ struct CanvasIPadApp: App {
           MetalCanvasRepresentable(bridge: bridge)
             .ignoresSafeArea()
 
+          SectionOverlayView(bridge: bridge)
           CardLayoutOverlay(cards: bridge.renderedCards)
           SelectionOverlayView(overlay: bridge.selectionOverlay, isEditing: bridge.editSession != nil)
 
@@ -195,83 +196,13 @@ struct CanvasIPadApp: App {
                 .frame(height: 36)
               }
 
-              Spacer()
+              Spacer(minLength: 8)
 
-              FloatingBar {
-                BarButton(
-                  systemImage: "cursorarrow",
-                  copyId: "toolbar.tool_select",
-                  fallback: "Select",
-                  active: bridge.toolMode == .select
-                ) {
-                  bridge.setToolMode(.select)
+              ViewThatFits(in: .horizontal) {
+                toolBarContent(viewportSize: geo.size)
+                ScrollView(.horizontal, showsIndicators: false) {
+                  toolBarContent(viewportSize: geo.size)
                 }
-
-                BarButton(
-                  systemImage: "hand.raised",
-                  copyId: "toolbar.tool_hand",
-                  fallback: "Hand",
-                  active: bridge.toolMode == .hand
-                ) {
-                  bridge.setToolMode(.hand)
-                }
-
-                BarButton(
-                  systemImage: "textformat",
-                  copyId: "toolbar.tool_text",
-                  fallback: "Text",
-                  active: bridge.toolMode == .text
-                ) {
-                  bridge.setToolMode(.text)
-                }
-
-                BarButton(
-                  systemImage: "pencil.tip",
-                  copyId: "toolbar.tool_ink",
-                  fallback: "Ink",
-                  active: bridge.toolMode == .ink
-                ) {
-                  bridge.setToolMode(.ink)
-                }
-
-                BarButton(
-                  systemImage: "eraser",
-                  copyId: "toolbar.tool_eraser",
-                  fallback: "Erase",
-                  active: bridge.toolMode == .eraser
-                ) {
-                  bridge.setToolMode(.eraser)
-                }
-
-                Divider().frame(height: 18)
-
-                BarButton(systemImage: "plus", copyId: "toolbar.add_card", fallback: "New Card") {
-                  bridge.runAction(
-                    id: "board.create_card",
-                    viewportW: geo.size.width,
-                    viewportH: geo.size.height
-                  )
-                }
-
-                BarButton(
-                  systemImage: "arrow.uturn.backward",
-                  copyId: "toolbar.undo",
-                  fallback: "Undo",
-                  disabled: !bridge.canUndo
-                ) {
-                  bridge.undo()
-                }
-                .keyboardShortcut("z", modifiers: .command)
-
-                BarButton(
-                  systemImage: "arrow.uturn.forward",
-                  copyId: "toolbar.redo",
-                  fallback: "Redo",
-                  disabled: !bridge.canRedo
-                ) {
-                  bridge.redo()
-                }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
               }
             }
             .padding(.horizontal, 16)
@@ -291,8 +222,12 @@ struct CanvasIPadApp: App {
               SelectionBarView(
                 hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
                 isEditing: bridge.editSession != nil,
+                canGroup: bridge.selectionOverlay.can_group,
+                canUngroup: bridge.selectionOverlay.can_ungroup,
                 textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
                 inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
+                sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
+                connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
                 colors: bridge.colors,
                 onSetFont: { bridge.setSelectionFont($0) },
                 onSetAlign: { bridge.setSelectionAlign($0) },
@@ -300,6 +235,10 @@ struct CanvasIPadApp: App {
                 onToggleChrome: { bridge.toggleSelectionChrome() },
                 onSetInkColor: { bridge.setSelectionInkColor($0) },
                 onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
+                onSetSectionFill: { bridge.setSelectionSectionFill($0) },
+                onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
+                onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
+                onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
                 onRunAction: { actionId in
                   bridge.runAction(
                     id: actionId,
@@ -372,6 +311,113 @@ struct CanvasIPadApp: App {
           Task { await review.sync() }
         }
       }
+    }
+  }
+
+  @ViewBuilder
+  private func toolBarContent(viewportSize: CGSize) -> some View {
+    FloatingBar {
+      BarButton(
+        systemImage: "cursorarrow",
+        copyId: "toolbar.tool_select",
+        fallback: "Select",
+        active: bridge.toolMode == .select
+      ) {
+        bridge.setToolMode(.select)
+      }
+
+      BarButton(
+        systemImage: "lasso",
+        copyId: "toolbar.tool_lasso",
+        fallback: "Lasso",
+        active: bridge.toolMode == .lasso
+      ) {
+        bridge.setToolMode(.lasso)
+      }
+
+      BarButton(
+        systemImage: "hand.raised",
+        copyId: "toolbar.tool_hand",
+        fallback: "Hand",
+        active: bridge.toolMode == .hand
+      ) {
+        bridge.setToolMode(.hand)
+      }
+
+      BarButton(
+        systemImage: "textformat",
+        copyId: "toolbar.tool_text",
+        fallback: "Text",
+        active: bridge.toolMode == .text
+      ) {
+        bridge.setToolMode(.text)
+      }
+
+      BarButton(
+        systemImage: "rectangle.dashed",
+        copyId: "toolbar.tool_section",
+        fallback: "Section",
+        active: bridge.toolMode == .section
+      ) {
+        bridge.setToolMode(.section)
+      }
+
+      BarButton(
+        systemImage: "arrow.turn.down.right",
+        copyId: "toolbar.tool_connector",
+        fallback: "Connect",
+        active: bridge.toolMode == .connector
+      ) {
+        bridge.setToolMode(.connector)
+      }
+
+      BarButton(
+        systemImage: "pencil.tip",
+        copyId: "toolbar.tool_ink",
+        fallback: "Ink",
+        active: bridge.toolMode == .ink
+      ) {
+        bridge.setToolMode(.ink)
+      }
+
+      BarButton(
+        systemImage: "eraser",
+        copyId: "toolbar.tool_eraser",
+        fallback: "Erase",
+        active: bridge.toolMode == .eraser
+      ) {
+        bridge.setToolMode(.eraser)
+      }
+
+      Divider().frame(height: 18)
+
+      BarButton(systemImage: "plus", copyId: "toolbar.add_card", fallback: "New Card") {
+        bridge.runAction(
+          id: "board.create_card",
+          viewportW: viewportSize.width,
+          viewportH: viewportSize.height
+        )
+      }
+
+      BarButton(
+        systemImage: "arrow.uturn.backward",
+        copyId: "toolbar.undo",
+        fallback: "Undo",
+        disabled: !bridge.canUndo
+      ) {
+        bridge.undo()
+      }
+      .keyboardShortcut("z", modifiers: .command)
+
+      BarButton(
+        systemImage: "arrow.uturn.forward",
+        copyId: "toolbar.redo",
+        fallback: "Redo",
+        disabled: !bridge.canRedo
+      ) {
+        bridge.redo()
+      }
+      .keyboardShortcut("z", modifiers: [.command, .shift])
     }
   }
 }

@@ -1,9 +1,8 @@
 use crate::store::{BoardStore, BoardSummary};
-use canvas_engine::resolve_command;
-use canvas_layout::layout_card_markdown;
+use canvas_engine::{project_semantic_tree, resolve_command};
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, ClientId, Command, NodeKind, OpId, PeerPresence,
-    SemanticNode, SemanticRole, SemanticTree, SyncServerMsg, deterministic_peer_hue,
+    SemanticTree, SyncServerMsg, deterministic_peer_hue,
 };
 use canvas_sync::{PushOutcome, SyncServerState, TextCrdt, Utf16Splice};
 use std::collections::BTreeMap;
@@ -269,24 +268,8 @@ impl BoardHub {
     pub async fn semantic_tree(&self, board_id: &BoardId) -> (u64, SemanticTree) {
         let room = self.room(board_id).await;
         let state = room.state.lock().await;
-        let mut nodes: Vec<SemanticNode> = state
-            .doc
-            .nodes
-            .values()
-            .map(|n| project_server_semantic_node(n, &state.text))
-            .collect();
-        nodes.sort_by(|a, b| {
-            a.screen_rect
-                .y
-                .total_cmp(&b.screen_rect.y)
-                .then_with(|| a.screen_rect.x.total_cmp(&b.screen_rect.x))
-        });
-        (
-            state.server_seq,
-            SemanticTree {
-                reading_order: nodes,
-            },
-        )
+        let tree = project_semantic_tree(&state.doc, &state.text, None);
+        (state.server_seq, tree)
     }
 
     /// List all boards combining persisted `SQLite` rows and any live in-memory rooms.
@@ -359,65 +342,5 @@ impl BoardHub {
             client: ClientId("mcp-agent".to_owned()),
             seq,
         }
-    }
-}
-
-fn project_server_semantic_node(
-    n: &canvas_schema::Node,
-    text_crdt: &canvas_sync::LoroTextCrdt,
-) -> SemanticNode {
-    let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
-        NodeKind::Card { text_key, .. } => {
-            let source = text_crdt.get_text(text_key);
-            let layout = layout_card_markdown(&source, n.bounds.width);
-            let label = if layout.spoken_text.is_empty() {
-                text_key.clone()
-            } else {
-                layout.spoken_text.clone()
-            };
-            (
-                SemanticRole::Card,
-                label,
-                layout.heading_level,
-                layout.math_ml.as_ref().map(|_| layout.spoken_text),
-                layout.math_ml,
-                Some(source),
-            )
-        }
-        NodeKind::Ink(_) => (
-            SemanticRole::InkStroke,
-            "Ink stroke".to_owned(),
-            None,
-            None,
-            None,
-            None,
-        ),
-        NodeKind::Media { .. } => (
-            SemanticRole::Media,
-            "Media".to_owned(),
-            None,
-            None,
-            None,
-            None,
-        ),
-        NodeKind::Widget { bundle_id, .. } => (
-            SemanticRole::Widget,
-            format!("Widget {bundle_id}"),
-            None,
-            None,
-            None,
-            None,
-        ),
-    };
-    SemanticNode {
-        id: n.id.clone(),
-        role,
-        label,
-        screen_rect: n.bounds,
-        children: Vec::new(),
-        heading_level,
-        spoken_math,
-        math_ml,
-        markdown_source,
     }
 }

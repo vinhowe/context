@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { verifySlice3B, waitForCanvasBoot } from "./verify-canvas-3b.ts";
 
 interface CdpSession {
   send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -252,11 +253,12 @@ async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: num
 async function runVerification(cdp: CdpSession): Promise<void> {
   await cdp.send("Runtime.enable");
   await cdp.send("Page.enable");
-  await waitForSelector(cdp, "canvas");
-  await delay(1200);
+  await waitForCanvasBoot(cdp);
+  await delay(300);
 
   const { liveMathWidgets, report } = await verifyLivePreviewAndOverlap(cdp);
   const selectReport = await verifySelectAndLooseText(cdp);
+  const slice3b = await verifySlice3B(cdp);
   const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
   if (typeof shot.data === "string") {
     writeFileSync(SHOT_PATH, Buffer.from(shot.data, "base64"));
@@ -266,6 +268,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
 
   await cdp.send("Page.reload");
   await waitForSelector(cdp, "[data-card-id]", 8000);
+  await waitForSelector(cdp, '[data-section-title="Architecture"]', 8000);
   await delay(500);
   const afterReload = await checkRenderedCardDom(cdp);
   if (afterReload.cardCount < 2 || afterReload.runCount < 6) {
@@ -281,6 +284,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
       board: BOARD_ID,
       liveMathWidgets,
       ...selectReport,
+      ...slice3b,
       vimFlow,
       cardRuns: report.runCount,
       overlaps: report.overlaps.length,

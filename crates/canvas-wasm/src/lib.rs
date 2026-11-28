@@ -39,6 +39,9 @@ impl WasmCanvas {
             "eraser" => ToolMode::Eraser,
             "hand" => ToolMode::Hand,
             "text" => ToolMode::Text,
+            "lasso" => ToolMode::Lasso,
+            "section" => ToolMode::Section,
+            "connector" => ToolMode::Connector,
             _ => ToolMode::Select,
         };
         self.engine.set_tool_mode(next);
@@ -660,6 +663,55 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = adjustSelectionInkWidth)]
     pub fn adjust_selection_ink_width(&mut self, delta: f32) {
         self.engine.adjust_selection_ink_width(delta);
+    }
+
+    /// Return all visible `FigJam` Sections with screen-space header geometry as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = visibleSectionsJson)]
+    pub fn visible_sections_json(
+        &self,
+        viewport_w: f64,
+        viewport_h: f64,
+    ) -> Result<String, JsValue> {
+        let sections = self
+            .engine
+            .visible_sections(Vec2::new(viewport_w, viewport_h));
+        serde_json::to_string(&sections)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = setSectionTitle)]
+    pub fn set_section_title(&mut self, node_id: &str, title: &str) -> bool {
+        self.engine
+            .set_section_title(&NodeId(node_id.to_owned()), title)
+    }
+
+    #[wasm_bindgen(js_name = setSelectionSectionFill)]
+    pub fn set_selection_section_fill(&mut self, l: f32, c: f32, h: f32) {
+        self.engine
+            .set_selection_section_fill(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 0.16));
+    }
+
+    #[wasm_bindgen(js_name = setSelectionConnectorColor)]
+    pub fn set_selection_connector_color(&mut self, l: f32, c: f32, h: f32) {
+        self.engine.set_selection_connector_color(Oklch::new(
+            l.clamp(0.0, 1.0),
+            c.max(0.0),
+            h,
+            1.0,
+        ));
+    }
+
+    #[wasm_bindgen(js_name = adjustSelectionConnectorWidth)]
+    pub fn adjust_selection_connector_width(&mut self, delta: f32) {
+        self.engine.adjust_selection_connector_width(delta);
+    }
+
+    #[wasm_bindgen(js_name = cycleSelectionConnectorCaps)]
+    pub fn cycle_selection_connector_caps(&mut self) {
+        self.engine.cycle_selection_connector_caps();
     }
 
     /// Prepare selection at `(screen_x, screen_y)` and return canonical Rust context-menu actions as JSON.

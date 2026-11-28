@@ -14,6 +14,10 @@
     if (!n || !r) return null;
     return { x1: n.x, y1: n.y, x2: r.x, y2: r.y };
   });
+
+  const lassoPoints = $derived(
+    overlay.lasso_polygon.length >= 2 ? overlay.lasso_polygon.map((pt) => `${pt.x},${pt.y}`).join(" ") : "",
+  );
 </script>
 
 <div class="pointer-events-none fixed inset-0 z-[8] overflow-hidden" aria-hidden="true">
@@ -91,6 +95,62 @@
       style:top="{ct.y}px"
       style:width="{ct.width}px"
       style:height="{ct.height}px"
+    ></div>
+  {/if}
+
+  {#if overlay.creating_section}
+    {@const cs = overlay.creating_section}
+    <div
+      data-creating-section-box
+      class="absolute top-0 left-0 rounded-[12px] border border-dashed border-foreground/60 bg-foreground/6"
+      style:left="{cs.x}px"
+      style:top="{cs.y}px"
+      style:width="{cs.width}px"
+      style:height="{cs.height}px"
+    ></div>
+  {/if}
+
+  {#if lassoPoints}
+    <svg class="fixed inset-0 h-full w-full overflow-visible" data-selection-lasso>
+      <polygon
+        points={lassoPoints}
+        fill="currentColor"
+        fill-opacity="0.06"
+        stroke="currentColor"
+        stroke-opacity="0.72"
+        stroke-width="1.25"
+        stroke-dasharray="4 3"
+        class="text-foreground"
+      />
+    </svg>
+  {/if}
+
+  {#if !editing && overlay.connector_handles}
+    {@const ch = overlay.connector_handles}
+    <div
+      data-connector-handle="start"
+      data-bound={ch.start_bound}
+      class="absolute top-0 left-0 size-3 rounded-full border-[1.5px] border-foreground shadow-xs {ch.start_bound
+        ? 'bg-foreground'
+        : 'bg-surface'}"
+      style:transform="translate3d({ch.start.x}px, {ch.start.y}px, 0) translate(-50%, -50%)"
+    ></div>
+    <div
+      data-connector-handle="end"
+      data-bound={ch.end_bound}
+      class="absolute top-0 left-0 size-3 rounded-full border-[1.5px] border-foreground shadow-xs {ch.end_bound
+        ? 'bg-foreground'
+        : 'bg-surface'}"
+      style:transform="translate3d({ch.end.x}px, {ch.end.y}px, 0) translate(-50%, -50%)"
+    ></div>
+  {/if}
+
+  {#if overlay.connector_snap_point}
+    {@const sp = overlay.connector_snap_point}
+    <div
+      data-connector-snap-point
+      class="absolute top-0 left-0 size-3.5 rounded-full border-2 border-[oklch(0.62_0.19_255)] bg-[oklch(0.62_0.19_255)]/25"
+      style:transform="translate3d({sp.x}px, {sp.y}px, 0) translate(-50%, -50%)"
     ></div>
   {/if}
 

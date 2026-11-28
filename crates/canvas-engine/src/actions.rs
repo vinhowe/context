@@ -1,8 +1,12 @@
+use crate::hierarchy::{
+    can_group_selection, can_ungroup_selection, cycle_selection_connector_caps, group_selection,
+    ungroup_selection,
+};
 use crate::select::{
     delete_selection, duplicate_selection, nudge_selection, reorder_selection,
     toggle_selected_chrome,
 };
-use crate::{CanvasEngine, ToolMode, ToolState};
+use crate::{CanvasEngine, ToolMode};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::EraserMode;
 use serde::Serialize;
@@ -16,6 +20,9 @@ pub enum ActionId {
     ToolText,
     ToolInk,
     ToolEraser,
+    ToolLasso,
+    ToolSection,
+    ToolConnector,
     ToggleEraserMode,
     SetEraserModePixel,
     SetEraserModeStroke,
@@ -28,6 +35,9 @@ pub enum ActionId {
     ClearSelection,
     DeleteSelection,
     DuplicateSelection,
+    GroupSelection,
+    UngroupSelection,
+    CycleConnectorCaps,
     NudgeLeft,
     NudgeRight,
     NudgeUp,
@@ -171,6 +181,39 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         category: "Tools",
         keywords: &["erase", "rub", "delete", "clear", "remove"],
         default_chord: Some("E"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolLasso,
+        key: "tool.lasso",
+        copy_id: "action.tool_lasso",
+        fallback_title: "Lasso Select Tool",
+        category: "Tools",
+        keywords: &["lasso", "freehand", "loop", "select", "circle"],
+        default_chord: Some("L"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolSection,
+        key: "tool.section",
+        copy_id: "action.tool_section",
+        fallback_title: "Section Tool",
+        category: "Tools",
+        keywords: &["section", "frame", "region", "container", "figjam"],
+        default_chord: Some("Shift+S"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolConnector,
+        key: "tool.connector",
+        copy_id: "action.tool_connector",
+        fallback_title: "Elbow Connector Tool",
+        category: "Tools",
+        keywords: &["connector", "arrow", "elbow", "line", "link", "edge"],
+        default_chord: Some("A"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -355,6 +398,39 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 1,
     },
     ActionMeta {
+        id: ActionId::GroupSelection,
+        key: "arrange.group",
+        copy_id: "action.group_selection",
+        fallback_title: "Group Selection",
+        category: "Arrange",
+        keywords: &["group", "combine", "bundle", "nest"],
+        default_chord: Some("Mod+G"),
+        ui_key_input: Some("g"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::UngroupSelection,
+        key: "arrange.ungroup",
+        copy_id: "action.ungroup_selection",
+        fallback_title: "Ungroup Selection",
+        category: "Arrange",
+        keywords: &["ungroup", "split", "dissolve", "unparent"],
+        default_chord: Some("Mod+Shift+G"),
+        ui_key_input: Some("g"),
+        ui_key_mods: 3,
+    },
+    ActionMeta {
+        id: ActionId::CycleConnectorCaps,
+        key: "connector.cycle_caps",
+        copy_id: "action.cycle_connector_caps",
+        fallback_title: "Toggle Connector Arrows",
+        category: "Arrange",
+        keywords: &["arrow", "arrowhead", "connector", "cap", "direction"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::BringForward,
         key: "arrange.bring_forward",
         copy_id: "action.bring_forward",
@@ -492,13 +568,20 @@ impl ActionId {
     }
 }
 
+fn has_selected_connector(engine: &CanvasEngine) -> bool {
+    engine.selection.iter().any(|id| {
+        engine
+            .sync
+            .view_doc
+            .nodes
+            .get(id)
+            .is_some_and(|n| matches!(n.kind, canvas_schema::NodeKind::Connector { .. }))
+    })
+}
+
 /// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
 #[must_use]
 pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailability {
-    let editing = matches!(
-        engine.tool,
-        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
-    );
     match id {
         ActionId::Undo if !engine.undo.can_undo() => {
             ActionAvailability::Disabled("action.reason_nothing_to_undo")
@@ -517,6 +600,15 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
         ActionId::SelectEraserPreset(_) if engine.tool_mode != ToolMode::Eraser => {
             ActionAvailability::Hidden
         }
+        ActionId::GroupSelection if !can_group_selection(engine) => {
+            ActionAvailability::Disabled("action.reason_requires_multi_selection")
+        }
+        ActionId::UngroupSelection if !can_ungroup_selection(engine) => {
+            ActionAvailability::Disabled("action.reason_requires_group")
+        }
+        ActionId::CycleConnectorCaps if !has_selected_connector(engine) => {
+            ActionAvailability::Hidden
+        }
         ActionId::DeleteSelection
         | ActionId::DuplicateSelection
         | ActionId::BringForward
@@ -527,7 +619,6 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
         {
             ActionAvailability::Disabled("action.reason_requires_selection")
         }
-        ActionId::OpenCommandPalette if editing => ActionAvailability::Enabled,
         _ => ActionAvailability::Enabled,
     }
 }
@@ -551,6 +642,9 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolText => engine.set_tool_mode(ToolMode::Text),
         ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
         ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
+        ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
+        ActionId::ToolSection => engine.set_tool_mode(ToolMode::Section),
+        ActionId::ToolConnector => engine.set_tool_mode(ToolMode::Connector),
         ActionId::ToggleEraserMode => {
             engine.prefs.eraser_mode = match engine.prefs.eraser_mode {
                 EraserMode::VectorSplit => EraserMode::WholeStroke,
@@ -576,6 +670,9 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ClearSelection => engine.selection.clear(),
         ActionId::DeleteSelection => delete_selection(engine),
         ActionId::DuplicateSelection => duplicate_selection(engine),
+        ActionId::GroupSelection => group_selection(engine),
+        ActionId::UngroupSelection => ungroup_selection(engine),
+        ActionId::CycleConnectorCaps => cycle_selection_connector_caps(engine),
         ActionId::NudgeLeft => nudge_selection(engine, -1.0, 0.0),
         ActionId::NudgeRight => nudge_selection(engine, 1.0, 0.0),
         ActionId::NudgeUp => nudge_selection(engine, 0.0, -1.0),
@@ -624,7 +721,12 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
             let next = engine.prefs.active_eraser_radius() + dir * 4.0;
             engine.prefs.set_eraser_preset_radius(slot, next);
         }
-        ToolMode::Select | ToolMode::Hand | ToolMode::Text => {}
+        ToolMode::Select
+        | ToolMode::Hand
+        | ToolMode::Text
+        | ToolMode::Lasso
+        | ToolMode::Section
+        | ToolMode::Connector => {}
     }
 }
 

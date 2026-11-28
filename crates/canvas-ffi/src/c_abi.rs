@@ -750,6 +750,74 @@ pub extern "C" fn canvas_adjust_selection_ink_width(handle: *mut CanvasHandle, d
     with_handle(handle, |eng| eng.adjust_selection_ink_width(delta));
 }
 
+/// Return all visible `FigJam` Sections with screen-space header geometry as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_visible_sections_json(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.visible_sections(Vec2::new(viewport_w, viewport_h)))
+            .unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Rename a Section node by ID.
+///
+/// # Safety
+/// `node_id` and `title` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_section_title(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    title: *const c_char,
+) -> bool {
+    if node_id.is_null() || title.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let title_s = unsafe { CStr::from_ptr(title) }.to_str().unwrap_or("");
+    with_handle(handle, |eng| {
+        eng.set_section_title(&NodeId(id.to_owned()), title_s)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_selection_section_fill(
+    handle: *mut CanvasHandle,
+    l: f32,
+    c: f32,
+    h: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.set_selection_section_fill(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 0.16));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_selection_connector_color(
+    handle: *mut CanvasHandle,
+    l: f32,
+    c: f32,
+    h: f32,
+) {
+    with_handle(handle, |eng| {
+        eng.set_selection_connector_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_adjust_selection_connector_width(handle: *mut CanvasHandle, delta: f32) {
+    with_handle(handle, |eng| eng.adjust_selection_connector_width(delta));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_cycle_selection_connector_caps(handle: *mut CanvasHandle) {
+    with_handle(handle, CanvasEngine::cycle_selection_connector_caps);
+}
+
 /// Prepare selection at `(screen_x, screen_y)` and return canonical context-menu actions as JSON; caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_prepare_context_menu_at_json(

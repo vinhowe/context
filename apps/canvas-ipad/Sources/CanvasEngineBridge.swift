@@ -10,6 +10,9 @@ enum CanvasToolMode: UInt8, Sendable {
   case eraser = 2
   case hand = 3
   case text = 4
+  case lasso = 5
+  case section = 6
+  case connector = 7
 }
 
 enum CanvasEraserMode: UInt8, Sendable {
@@ -138,6 +141,8 @@ final class CanvasEngineBridge {
   var syncStatus: CanvasSyncStatus = .offline
   var remotePeers: [ScreenPeerPresence] = []
   var renderedCards: [CanvasRenderedCard] = []
+  var renderedSections: [CanvasVisibleSection] = []
+  var editingSectionId: String? = nil
   var selectionOverlay: CanvasSelectionOverlay = .empty
   var editSession: CanvasEditSession? = nil
   var eraserMode: CanvasEraserMode = .vectorSplit
@@ -282,6 +287,13 @@ final class CanvasEngineBridge {
 
   @discardableResult
   func beginEditing(atX x: Double, y: Double) -> Bool {
+    if let hitSection = renderedSections.first(where: { s in
+      x >= s.header_x && x <= s.header_x + s.header_width
+        && y >= s.header_y && y <= s.header_y + s.header_height
+    }) {
+      editingSectionId = hitSection.node_id
+      return true
+    }
     guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return false }
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
@@ -337,6 +349,19 @@ final class CanvasEngineBridge {
     if let data = json.data(using: .utf8) {
       let decoded = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
       if decoded != renderedCards { renderedCards = decoded }
+    }
+  }
+
+  func refreshRenderedSections(viewportW: Double, viewportH: Double) {
+    guard let h = handle, let ptr = canvas_visible_sections_json(h, viewportW, viewportH) else {
+      renderedSections = []
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8) {
+      let decoded = (try? JSONDecoder().decode([CanvasVisibleSection].self, from: data)) ?? []
+      if decoded != renderedSections { renderedSections = decoded }
     }
   }
 
@@ -433,6 +458,51 @@ final class CanvasEngineBridge {
   func adjustSelectionInkWidth(_ delta: Float) {
     guard let h = handle else { return }
     canvas_adjust_selection_ink_width(h, delta)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSectionTitle(nodeId: String, title: String) {
+    editingSectionId = nil
+    guard let h = handle else { return }
+    nodeId.withCString { nid in
+      title.withCString { t in
+        canvas_set_section_title(h, nid, t)
+      }
+    }
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionSectionFill(_ color: OklchColor) {
+    guard let h = handle else { return }
+    canvas_set_selection_section_fill(h, color.l, color.c, color.h)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionConnectorColor(_ color: OklchColor) {
+    guard let h = handle else { return }
+    canvas_set_selection_connector_color(h, color.l, color.c, color.h)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func adjustSelectionConnectorWidth(_ delta: Float) {
+    guard let h = handle else { return }
+    canvas_adjust_selection_connector_width(h, delta)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func cycleSelectionConnectorCaps() {
+    guard let h = handle else { return }
+    canvas_cycle_selection_connector_caps(h)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
@@ -834,6 +904,7 @@ final class CanvasEngineBridge {
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
     refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
+    refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
     refreshSelectionOverlay()
     refreshEditSession()
     let now = CACurrentMediaTime()

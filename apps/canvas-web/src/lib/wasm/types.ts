@@ -8,6 +8,9 @@ export interface SemanticNode {
   spoken_math?: string | null;
   math_ml?: string | null;
   markdown_source?: string | null;
+  source_id?: string | null;
+  target_id?: string | null;
+  children?: SemanticNode[];
 }
 
 export type RunKind = "prose" | "heading" | "code" | "math" | "math_fallback";
@@ -129,6 +132,44 @@ export interface InkStyleView {
   base_width: number;
 }
 
+export type ConnectorCap = "none" | "arrow";
+
+export interface ConnectorHandlesView {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  start_bound: boolean;
+  end_bound: boolean;
+}
+
+export interface SectionStyleView {
+  node_id: string;
+  title: string;
+  fill: OklchColor;
+}
+
+export interface ConnectorStyleView {
+  color: OklchColor;
+  width: number;
+  start_cap: ConnectorCap;
+  end_cap: ConnectorCap;
+}
+
+export interface VisibleSection {
+  node_id: string;
+  title: string;
+  fill: OklchColor;
+  header_x: number;
+  header_y: number;
+  header_width: number;
+  header_height: number;
+  screen_x: number;
+  screen_y: number;
+  screen_width: number;
+  screen_height: number;
+  zoom: number;
+  is_selected: boolean;
+}
+
 export interface ContextAction {
   id: string;
   copy_id: string;
@@ -150,10 +191,18 @@ export interface SelectionOverlayView {
   rotate_handle: { x: number; y: number } | null;
   hover_box: ScreenBox | null;
   marquee: { x: number; y: number; width: number; height: number } | null;
+  lasso_polygon: { x: number; y: number }[];
   creating_text: { x: number; y: number; width: number; height: number } | null;
+  creating_section: { x: number; y: number; width: number; height: number } | null;
+  connector_handles: ConnectorHandlesView | null;
+  connector_snap_point: { x: number; y: number } | null;
   snap_guides: ScreenSnapGuide[];
   active_text_style: CardStyle | null;
   active_ink_style: InkStyleView | null;
+  active_section_style: SectionStyleView | null;
+  active_connector_style: ConnectorStyleView | null;
+  can_group: boolean;
+  can_ungroup: boolean;
   context_actions: ContextAction[];
   hover_cursor: string;
 }
@@ -165,10 +214,18 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   rotate_handle: null,
   hover_box: null,
   marquee: null,
+  lasso_polygon: [],
   creating_text: null,
+  creating_section: null,
+  connector_handles: null,
+  connector_snap_point: null,
   snap_guides: [],
   active_text_style: null,
   active_ink_style: null,
+  active_section_style: null,
+  active_connector_style: null,
+  can_group: false,
+  can_ungroup: false,
   context_actions: [],
   hover_cursor: "default",
 };

@@ -90,6 +90,7 @@ declare module "$canvas-wasm" {
       nextCaret: number,
     ): boolean;
     visibleCardsJson(viewportW: number, viewportH: number): string;
+    visibleSectionsJson(viewportW: number, viewportH: number): string;
     layoutMathJson(latex: string, displayMode: boolean): string;
     updateHoverScreen(screenX: number, screenY: number): void;
     selectPointerDown(screenX: number, screenY: number, shift: boolean): void;
@@ -102,6 +103,11 @@ declare module "$canvas-wasm" {
     toggleSelectionChrome(): void;
     setSelectionInkColor(l: number, c: number, h: number): void;
     adjustSelectionInkWidth(delta: number): void;
+    setSectionTitle(nodeId: string, title: string): void;
+    setSelectionSectionFill(l: number, c: number, h: number): void;
+    setSelectionConnectorColor(l: number, c: number, h: number): void;
+    adjustSelectionConnectorWidth(delta: number): void;
+    cycleSelectionConnectorCaps(): void;
     prepareContextMenuAtJson(screenX: number, screenY: number, isApple: boolean): string;
     pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, shift: boolean, forcePan: boolean): void;
     pointerMoveUnifiedBatch(packed: Float64Array, shift: boolean): void;

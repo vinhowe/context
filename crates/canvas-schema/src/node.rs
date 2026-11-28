@@ -141,6 +141,49 @@ impl CardStyle {
     }
 }
 
+/// Endpoint cap style for `FigJam` elbow connectors.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorCap {
+    #[default]
+    None,
+    Arrow,
+}
+
+const fn default_connector_end_cap() -> ConnectorCap {
+    ConnectorCap::Arrow
+}
+
+const fn default_connector_width() -> f32 {
+    2.5
+}
+
+/// Connector endpoint: either free world coordinates or magnetically bound to a node's normalized `0..1` bounds anchor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ConnectorEndpoint {
+    Free { pos: Vec2 },
+    Bound { node_id: NodeId, anchor: Vec2 },
+}
+
+impl ConnectorEndpoint {
+    #[must_use]
+    pub fn is_finite(&self) -> bool {
+        match self {
+            Self::Free { pos } => pos.is_finite(),
+            Self::Bound { anchor, .. } => anchor.is_finite(),
+        }
+    }
+
+    #[must_use]
+    pub fn bound_node_id(&self) -> Option<&NodeId> {
+        match self {
+            Self::Free { .. } => None,
+            Self::Bound { node_id, .. } => Some(node_id),
+        }
+    }
+}
+
 /// Canonical canvas node variants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -151,6 +194,25 @@ pub enum NodeKind {
         fill: Oklch,
         #[serde(default)]
         style: CardStyle,
+    },
+    /// Invisible structural grouping (`⌘G` / `⇧⌘G`). Bounds project dynamically from descendants.
+    Group,
+    /// Visible titled `FigJam` region (`⇧S`) with drag-in/drag-out child reparenting.
+    Section {
+        title: String,
+        fill: Oklch,
+    },
+    /// `FigJam` elbow connector (`A`) routed deterministically at render, hit-test, and semantic-tree time.
+    Connector {
+        start: ConnectorEndpoint,
+        end: ConnectorEndpoint,
+        color: Oklch,
+        #[serde(default = "default_connector_width")]
+        width: f32,
+        #[serde(default)]
+        start_cap: ConnectorCap,
+        #[serde(default = "default_connector_end_cap")]
+        end_cap: ConnectorCap,
     },
     Media {
         source: MediaSource,
@@ -173,4 +235,20 @@ pub struct Node {
     pub kind: NodeKind,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+impl Node {
+    /// Validate that bounds, rotation, and any variant-specific coordinates are finite.
+    #[must_use]
+    pub fn has_valid_geometry(&self) -> bool {
+        if !self.bounds.is_valid() || !self.rotation_rad.is_finite() {
+            return false;
+        }
+        match &self.kind {
+            NodeKind::Connector {
+                start, end, width, ..
+            } => start.is_finite() && end.is_finite() && width.is_finite() && *width > 0.0,
+            _ => true,
+        }
+    }
 }

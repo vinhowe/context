@@ -114,6 +114,12 @@ void canvas_adjust_selection_font_size(CanvasHandle *handle, double delta_px);
 void canvas_toggle_selection_chrome(CanvasHandle *handle);
 void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
+char *canvas_visible_sections_json(CanvasHandle *handle, double viewport_w, double viewport_h);
+bool canvas_set_section_title(CanvasHandle *handle, const char *node_id, const char *title);
+void canvas_set_selection_section_fill(CanvasHandle *handle, float l, float c, float h);
+void canvas_set_selection_connector_color(CanvasHandle *handle, float l, float c, float h);
+void canvas_adjust_selection_connector_width(CanvasHandle *handle, float delta);
+void canvas_cycle_selection_connector_caps(CanvasHandle *handle);
 char *canvas_prepare_context_menu_at_json(
     CanvasHandle *handle,
     double screen_x,

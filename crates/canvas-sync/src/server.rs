@@ -63,7 +63,7 @@ impl SyncServerState {
     ) -> Self {
         let mut doc = BoardDoc::new(board_id);
         for node in nodes {
-            if node.bounds.is_valid() && node.rotation_rad.is_finite() {
+            if node.has_valid_geometry() {
                 doc.nodes.insert(node.id.clone(), node);
             }
         }
@@ -257,7 +257,7 @@ impl SyncServerState {
 fn validate_patch_geometry(patch: &AtomicPatch) -> Result<(), String> {
     for op in &patch.ops {
         if let NodeOp::Upsert(node) = op
-            && (!node.bounds.is_valid() || !node.rotation_rad.is_finite())
+            && !node.has_valid_geometry()
         {
             return Err(format!("non-finite geometry on node {}", node.id.0));
         }

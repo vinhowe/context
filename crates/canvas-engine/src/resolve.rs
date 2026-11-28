@@ -1,7 +1,12 @@
+use crate::connector::resolve_endpoint_static;
+use crate::geometry::descendants_of;
+use canvas_math::Vec2;
 use canvas_schema::{
-    AtomicPatch, Command, Node, NodeId, NodeKind, NodeOp, NodeTransform, Rejection,
+    AtomicPatch, Command, ConnectorEndpoint, Node, NodeId, NodeKind, NodeOp, NodeTransform,
+    Rejection,
 };
 use canvas_sync::BoardDoc;
+use std::collections::BTreeSet;
 
 /// Pure command resolver: computes validated forward + inverse ops with zero re-entrant callbacks.
 ///
@@ -49,7 +54,7 @@ pub fn resolve_command(doc: &BoardDoc, cmd: &Command) -> Result<AtomicPatch, Rej
 }
 
 fn validate_node(doc: &BoardDoc, node: &Node) -> Result<(), Rejection> {
-    if !node.bounds.is_valid() || !node.rotation_rad.is_finite() {
+    if !node.has_valid_geometry() {
         return Err(Rejection::NonFiniteGeometry);
     }
     if doc.nodes.contains_key(&node.id) {
@@ -60,6 +65,15 @@ fn validate_node(doc: &BoardDoc, node: &Node) -> Result<(), Rejection> {
     {
         return Err(Rejection::MissingNode(parent.clone()));
     }
+    if let NodeKind::Connector { start, end, .. } = &node.kind {
+        for ep in [start, end] {
+            if let ConnectorEndpoint::Bound { node_id, .. } = ep
+                && (node_id == &node.id || !doc.nodes.contains_key(node_id))
+            {
+                return Err(Rejection::MissingNode(node_id.clone()));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -68,15 +82,42 @@ fn resolve_delete(
     ids: &[NodeId],
     agent_turn: Option<canvas_schema::AgentTurnId>,
 ) -> Result<AtomicPatch, Rejection> {
-    let mut ops = Vec::with_capacity(ids.len());
-    let mut inverse = Vec::with_capacity(ids.len());
+    let mut to_delete = BTreeSet::new();
     for id in ids {
         let Some(existing) = doc.nodes.get(id) else {
             return Err(Rejection::MissingNode(id.clone()));
         };
-        ops.push(NodeOp::Remove(id.clone()));
-        inverse.push(NodeOp::Upsert(existing.clone()));
+        to_delete.insert(id.clone());
+        if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
+            to_delete.extend(descendants_of(doc, id));
+        }
     }
+
+    let mut ops = Vec::with_capacity(to_delete.len());
+    let mut inverse = Vec::with_capacity(to_delete.len());
+
+    // Detach surviving connectors bound to any deleted target atomically so undo restores bindings.
+    let mut detached_connectors = Vec::new();
+    for (cid, node) in &doc.nodes {
+        if to_delete.contains(cid) {
+            continue;
+        }
+        if let Some(detached) = detach_connector_from_deleted(doc, node, &to_delete) {
+            detached_connectors.push((detached, node.clone()));
+        }
+    }
+
+    for id in &to_delete {
+        if let Some(existing) = doc.nodes.get(id) {
+            ops.push(NodeOp::Remove(id.clone()));
+            inverse.push(NodeOp::Upsert(existing.clone()));
+        }
+    }
+    for (detached, original) in detached_connectors {
+        ops.push(NodeOp::Upsert(detached));
+        inverse.push(NodeOp::Upsert(original));
+    }
+
     Ok(AtomicPatch {
         ops,
         inverse,
@@ -84,21 +125,70 @@ fn resolve_delete(
     })
 }
 
+fn detach_connector_from_deleted(
+    doc: &BoardDoc,
+    node: &Node,
+    deleted: &BTreeSet<NodeId>,
+) -> Option<Node> {
+    let NodeKind::Connector { start, end, .. } = &node.kind else {
+        return None;
+    };
+    let s_hit = start
+        .bound_node_id()
+        .is_some_and(|tid| deleted.contains(tid));
+    let e_hit = end.bound_node_id().is_some_and(|tid| deleted.contains(tid));
+    if !s_hit && !e_hit {
+        return None;
+    }
+    let fb_s = Vec2::new(node.bounds.x, node.bounds.y);
+    let fb_e = Vec2::new(
+        node.bounds.x + node.bounds.width,
+        node.bounds.y + node.bounds.height,
+    );
+    let mut updated = node.clone();
+    if let NodeKind::Connector {
+        start: ref mut s,
+        end: ref mut e,
+        ..
+    } = updated.kind
+    {
+        if s_hit {
+            let pos = resolve_endpoint_static(doc, s, fb_s);
+            *s = ConnectorEndpoint::Free { pos };
+        }
+        if e_hit {
+            let pos = resolve_endpoint_static(doc, e, fb_e);
+            *e = ConnectorEndpoint::Free { pos };
+        }
+    }
+    Some(updated)
+}
+
 fn resolve_translate(
     doc: &BoardDoc,
     ids: &[NodeId],
-    delta: canvas_math::Vec2,
+    delta: Vec2,
     agent_turn: Option<canvas_schema::AgentTurnId>,
 ) -> Result<AtomicPatch, Rejection> {
-    let mut ops = Vec::with_capacity(ids.len());
-    let mut inverse = Vec::with_capacity(ids.len());
+    let mut moving = BTreeSet::new();
     for id in ids {
         let Some(existing) = doc.nodes.get(id) else {
             return Err(Rejection::MissingNode(id.clone()));
         };
+        moving.insert(id.clone());
+        if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
+            moving.extend(descendants_of(doc, id));
+        }
+    }
+    let mut ops = Vec::with_capacity(moving.len());
+    let mut inverse = Vec::with_capacity(moving.len());
+    for id in &moving {
+        let Some(existing) = doc.nodes.get(id) else {
+            continue;
+        };
         let mut moved = existing.clone();
         crate::geometry::translate_node(&mut moved, delta);
-        if !moved.bounds.is_valid() {
+        if !moved.has_valid_geometry() {
             return Err(Rejection::NonFiniteGeometry);
         }
         ops.push(NodeOp::Upsert(moved));
@@ -149,7 +239,7 @@ fn resolve_update_nodes(
     let mut ops = Vec::with_capacity(nodes.len());
     let mut inverse = Vec::with_capacity(nodes.len());
     for node in nodes {
-        if !node.bounds.is_valid() || !node.rotation_rad.is_finite() {
+        if !node.has_valid_geometry() {
             return Err(Rejection::NonFiniteGeometry);
         }
         let Some(existing) = doc.nodes.get(&node.id) else {
@@ -206,6 +296,8 @@ fn resolve_replace(
 ) -> Result<AtomicPatch, Rejection> {
     let mut ops = Vec::with_capacity(remove.len() + insert.len());
     let mut inverse = Vec::with_capacity(remove.len() + insert.len());
+    let remove_set: BTreeSet<NodeId> = remove.iter().cloned().collect();
+    let insert_ids: BTreeSet<NodeId> = insert.iter().map(|n| n.id.clone()).collect();
 
     for id in remove {
         let Some(existing) = doc.nodes.get(id) else {
@@ -215,12 +307,31 @@ fn resolve_replace(
         inverse.push(NodeOp::Upsert(existing.clone()));
     }
     for node in insert {
-        if !node.bounds.is_valid() || !node.rotation_rad.is_finite() {
+        if !node.has_valid_geometry() {
             return Err(Rejection::NonFiniteGeometry);
         }
-        ops.push(NodeOp::Upsert(node.clone()));
-        inverse.push(NodeOp::Remove(node.id.clone()));
+        if let Some(existing) = doc.nodes.get(&node.id) {
+            ops.push(NodeOp::Upsert(node.clone()));
+            inverse.push(NodeOp::Upsert(existing.clone()));
+        } else {
+            ops.push(NodeOp::Upsert(node.clone()));
+            inverse.push(NodeOp::Remove(node.id.clone()));
+        }
     }
+    // Detach surviving connectors bound to any removed node not re-inserted.
+    let truly_removed: BTreeSet<NodeId> = remove_set.difference(&insert_ids).cloned().collect();
+    if !truly_removed.is_empty() {
+        for (cid, node) in &doc.nodes {
+            if remove_set.contains(cid) || insert_ids.contains(cid) {
+                continue;
+            }
+            if let Some(detached) = detach_connector_from_deleted(doc, node, &truly_removed) {
+                ops.push(NodeOp::Upsert(detached));
+                inverse.push(NodeOp::Upsert(node.clone()));
+            }
+        }
+    }
+
     Ok(AtomicPatch {
         ops,
         inverse,

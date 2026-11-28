@@ -10,6 +10,9 @@ pub enum SemanticRole {
     Card,
     InkStroke,
     Equation,
+    Group,
+    Section,
+    Connector,
     Media,
     Widget,
 }
@@ -22,6 +25,10 @@ pub struct SemanticNode {
     pub label: String,
     pub screen_rect: Rect,
     pub children: Vec<NodeId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<NodeId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_id: Option<NodeId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading_level: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

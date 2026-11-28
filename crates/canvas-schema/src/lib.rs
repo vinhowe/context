@@ -11,8 +11,9 @@ mod sync;
 pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
 pub use input::{InputEvent, StylusSample};
 pub use node::{
-    AgentTurnId, BlobHash, BoardId, CardChrome, CardStyle, FolderId, InkPointDelta, InkStroke,
-    MediaSource, Node, NodeId, NodeKind, TextAlign, TextFont, TextSizing,
+    AgentTurnId, BlobHash, BoardId, CardChrome, CardStyle, ConnectorCap, ConnectorEndpoint,
+    FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId, NodeKind, TextAlign, TextFont,
+    TextSizing,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};

@@ -1,8 +1,11 @@
 use crate::CanvasEngine;
-use crate::select::{effective_node_bounds, hit_test_node, rotated_rect_aabb, world_to_node_local};
+use crate::geometry::{
+    effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb, section_header_rect,
+    selectable_unit_for, world_to_node_local,
+};
 use crate::state::ToolState;
 use canvas_layout::{CardLayout, layout_card_styled};
-use canvas_math::{Camera, Rect, Vec2};
+use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardStyle, Node, NodeId, NodeKind, TextAlign, TextSizing};
 use canvas_sync::{TextCrdt, Utf16Splice};
 use serde::Serialize;
@@ -40,24 +43,69 @@ pub struct RenderedCard {
     pub layout: CardLayout,
 }
 
-/// Hit-test the top-most card/loose-text containing `screen_pos` and enter `ToolState::EditingText`
-/// with the caret positioned on the clicked character via `CardLayout::hit_test_utf16`.
+/// Visible `FigJam` Section header pill projected to screen coords for thin Web/iPad label overlays.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VisibleSection {
+    pub node_id: String,
+    pub title: String,
+    pub fill: Oklch,
+    pub header_x: f64,
+    pub header_y: f64,
+    pub header_width: f64,
+    pub header_height: f64,
+    pub screen_x: f64,
+    pub screen_y: f64,
+    pub screen_width: f64,
+    pub screen_height: f64,
+    pub zoom: f64,
+    pub is_selected: bool,
+}
+
+/// Double-click / double-tap handler at `screen_pos`:
+/// - If clicking inside a collapsed `NodeKind::Group`, drills into the group and selects the child (returns `None`).
+/// - Otherwise enters Focus-Swap editing on a `Card` / loose text node with exact caret placement.
 pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<EditSessionView> {
     if !screen_pos.is_finite() {
         return None;
     }
     let world = engine.camera.screen_to_world(screen_pos);
-    let hit_id = hit_test_node(
+    let leaf_id = hit_test_leaf_node(
         &engine.sync.view_doc,
         &engine.sync.text,
         world,
         engine.camera.zoom,
     )?;
-    let target = engine.sync.view_doc.nodes.get(&hit_id)?.clone();
+
+    // Figma-style Group drill-in: double-click enters one group nesting level instead of jumping straight into text.
+    let outer = selectable_unit_for(
+        &engine.sync.view_doc,
+        &leaf_id,
+        engine.entered_group.as_ref(),
+    );
+    if outer != leaf_id
+        && engine
+            .sync
+            .view_doc
+            .nodes
+            .get(&outer)
+            .is_some_and(|n| matches!(n.kind, NodeKind::Group))
+    {
+        engine.entered_group = Some(outer);
+        let next_unit = selectable_unit_for(
+            &engine.sync.view_doc,
+            &leaf_id,
+            engine.entered_group.as_ref(),
+        );
+        engine.selection.clear();
+        engine.selection.insert(next_unit);
+        return None;
+    }
+
+    let target = engine.sync.view_doc.nodes.get(&leaf_id)?.clone();
     let (text_key, style) = card_text_and_style(&target)?;
     let text = engine.sync.text.get_text(text_key);
     let layout = layout_card_styled(&text, target.bounds.width, &style);
-    let eff_bounds = effective_node_bounds(&engine.sync.text, &target);
+    let eff_bounds = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, &target);
     let local = world_to_node_local(world, eff_bounds, target.rotation_rad);
     let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
     engine.selection.clear();
@@ -121,7 +169,7 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
     let text = engine.sync.text.get_text(text_key);
-    let eff = effective_node_bounds(&engine.sync.text, node);
+    let eff = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node);
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let top_left = engine.camera.world_to_screen(Vec2::new(eff.x, eff.y));
     Some(EditSessionView {
@@ -233,6 +281,58 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         .collect()
 }
 
+/// Project all visible `FigJam` Sections with screen-space header pill geometry.
+#[must_use]
+pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSection> {
+    let z = Camera::clamped_zoom(engine.camera.zoom);
+    let view_world = Rect::new(
+        engine.camera.origin.x,
+        engine.camera.origin.y,
+        (viewport.x / z).max(0.0),
+        (viewport.y / z).max(0.0),
+    );
+    let mut sections: Vec<&Node> = engine
+        .sync
+        .view_doc
+        .nodes
+        .values()
+        .filter(|n| matches!(n.kind, NodeKind::Section { .. }))
+        .collect();
+    sections.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+    sections
+        .into_iter()
+        .filter_map(|node| {
+            let NodeKind::Section { title, fill } = &node.kind else {
+                return None;
+            };
+            let hdr = section_header_rect(node);
+            if !node.bounds.intersects(view_world) && !hdr.intersects(view_world) {
+                return None;
+            }
+            let tl = engine
+                .camera
+                .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+            let htl = engine.camera.world_to_screen(Vec2::new(hdr.x, hdr.y));
+            Some(VisibleSection {
+                node_id: node.id.0.clone(),
+                title: title.clone(),
+                fill: *fill,
+                header_x: htl.x,
+                header_y: htl.y,
+                header_width: hdr.width * z,
+                header_height: hdr.height * z,
+                screen_x: tl.x,
+                screen_y: tl.y,
+                screen_width: node.bounds.width * z,
+                screen_height: node.bounds.height * z,
+                zoom: z,
+                is_selected: engine.selection.contains(&node.id),
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn card_text_key(node: &Node) -> Option<&str> {
     match &node.kind {
         NodeKind::Card { text_key, .. } => Some(text_key.as_str()),
@@ -279,7 +379,6 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
     let mut resized = existing.clone();
     resized.bounds.width = needed_w;
     resized.bounds.height = needed_h;
-    // Figma AutoWidth growth anchor: expand right (Left), outward (Center), or left (Right).
     if style.sizing == TextSizing::AutoWidth && dw.abs() >= 2.0 {
         match style.align {
             TextAlign::Left => {}

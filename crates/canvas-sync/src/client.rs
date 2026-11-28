@@ -221,7 +221,7 @@ impl SyncClient {
         }
         self.server_doc.nodes.clear();
         for node in nodes {
-            if node.bounds.is_valid() && node.rotation_rad.is_finite() {
+            if node.has_valid_geometry() {
                 self.server_doc.nodes.insert(node.id.clone(), node);
             }
         }

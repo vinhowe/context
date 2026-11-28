@@ -1,8 +1,8 @@
 use crate::{PushOutcome, SyncClient, SyncServerState, TextCrdt, UndoStack};
-use canvas_math::{Oklch, Rect};
+use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, AtomicPatch, BoardId, ClientId, Node, NodeId, NodeKind, NodeOp, SyncClientMsg,
-    SyncServerMsg,
+    AgentTurnId, AtomicPatch, BoardId, ClientId, ConnectorCap, ConnectorEndpoint, Node, NodeId,
+    NodeKind, NodeOp, SyncClientMsg, SyncServerMsg,
 };
 use std::collections::BTreeMap;
 
@@ -86,6 +86,76 @@ impl SimPeer {
         }
     }
 
+    fn make_group_or_section(&mut self, rng: &mut Rng, is_section: bool) -> Node {
+        let id = self.alloc_id();
+        let x = f64::from(u32::try_from(rng.next_u64() % 900).unwrap_or(0));
+        let y = f64::from(u32::try_from(rng.next_u64() % 900).unwrap_or(0));
+        Node {
+            id,
+            parent: None,
+            bounds: Rect::new(x, y, 320.0, 240.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: if is_section {
+                NodeKind::Section {
+                    title: format!("Section {}", self.local_node_seq),
+                    fill: Oklch::new(0.92, 0.02, 250.0, 0.25),
+                }
+            } else {
+                NodeKind::Group
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
+    fn make_connector(&mut self, rng: &mut Rng, ids: &[NodeId]) -> Node {
+        let id = self.alloc_id();
+        let pick_ep = |r: &mut Rng| -> ConnectorEndpoint {
+            if !ids.is_empty()
+                && r.range(2) == 0
+                && let Some(target) = ids.get(r.range(ids.len())).cloned()
+            {
+                let anchors = [
+                    Vec2::new(0.5, 0.0),
+                    Vec2::new(1.0, 0.5),
+                    Vec2::new(0.5, 1.0),
+                    Vec2::new(0.0, 0.5),
+                ];
+                let anchor = anchors
+                    .get(r.range(anchors.len()))
+                    .copied()
+                    .unwrap_or(Vec2::new(0.5, 0.5));
+                return ConnectorEndpoint::Bound {
+                    node_id: target,
+                    anchor,
+                };
+            }
+            let x = f64::from(u32::try_from(r.next_u64() % 1000).unwrap_or(0));
+            let y = f64::from(u32::try_from(r.next_u64() % 1000).unwrap_or(0));
+            ConnectorEndpoint::Free {
+                pos: Vec2::new(x, y),
+            }
+        };
+        let start = pick_ep(rng);
+        let end = pick_ep(rng);
+        Node {
+            id,
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 100.0, 100.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: NodeKind::Connector {
+                start,
+                end,
+                color: Oklch::new(0.54, 0.0, 0.0, 1.0),
+                width: 2.5,
+                start_cap: ConnectorCap::None,
+                end_cap: ConnectorCap::Arrow,
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
     fn submit(&mut self, patch: AtomicPatch, record_undo: bool) {
         if record_undo {
             self.undo.record(&patch);
@@ -111,12 +181,19 @@ impl SimPeer {
 }
 
 fn edit_create(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng, turn_counter: &mut u64) {
-    let parent = if !ids.is_empty() && rng.range(3) == 0 {
-        ids.get(rng.range(ids.len())).cloned()
-    } else {
-        None
+    let node = match rng.range(5) {
+        0 => peer.make_group_or_section(rng, false),
+        1 => peer.make_group_or_section(rng, true),
+        2 => peer.make_connector(rng, ids),
+        _ => {
+            let parent = if !ids.is_empty() && rng.range(3) == 0 {
+                ids.get(rng.range(ids.len())).cloned()
+            } else {
+                None
+            };
+            peer.make_card(rng, parent)
+        }
     };
-    let node = peer.make_card(rng, parent);
     let id = node.id.clone();
     let turn = if peer.client.is_agent {
         *turn_counter += 1;

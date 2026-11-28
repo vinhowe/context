@@ -4,7 +4,7 @@
 // - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
-export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser";
+export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser" | "lasso" | "section" | "connector";
 
 export interface RawKeyEvent {
   key: string;

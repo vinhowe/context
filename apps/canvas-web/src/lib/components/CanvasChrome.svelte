@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import type { PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
+  import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
@@ -9,37 +9,27 @@
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import type { GuestAuthError } from "#lib/guest";
+  import type { ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
-  import type { SyncStatus } from "#lib/sync";
   import type {
     ActionDescriptor,
     CanvasContextMenuState,
     CardStyle,
-    InkStyleView,
+    SelectionOverlayView,
     SemanticNode,
     ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
 
   interface Props {
-    boardId: string;
+    bootSession: ResolvedBootSession;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
-    hasSelection: boolean;
+    selectionOverlay: SelectionOverlayView;
     isEditing: boolean;
-    activeTextStyle: CardStyle | null;
-    activeInkStyle: InkStyleView | null;
+    editingTextStyle: CardStyle | null;
     contextMenu: CanvasContextMenuState | null;
     isApple: boolean;
-    zoomPercent: number;
-    nodeCount: number;
-    canUndo: boolean;
-    canRedo: boolean;
-    syncStatus: SyncStatus;
-    syncPending: number;
-    isGuest: boolean;
-    readOnly: boolean;
-    guestError: GuestAuthError | null;
+    hud: CanvasHudState;
     shareOpen: boolean;
     paletteOpen: boolean;
     semanticNodes: SemanticNode[];
@@ -59,18 +49,18 @@
   <CanvasToolbar
     toolMode={p.toolMode}
     isApple={p.isApple}
-    canUndo={p.canUndo}
-    canRedo={p.canRedo}
-    syncStatus={p.syncStatus}
-    syncPending={p.syncPending}
-    isGuest={p.isGuest}
-    readOnly={p.readOnly}
+    canUndo={p.hud.canUndo}
+    canRedo={p.hud.canRedo}
+    syncStatus={p.hud.syncStatus}
+    syncPending={p.hud.syncPending}
+    isGuest={p.bootSession.isGuest}
+    readOnly={p.bootSession.readOnly}
     onOpenPalette={() => p.onTogglePalette(true)}
     onOpenShare={() => p.onToggleShare(true)}
     onRunAction={p.onRunAction}
   />
 
-  {#if !p.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
+  {#if !p.bootSession.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
     <div class="flex justify-end">
       <ToolConfigBar
         toolMode={p.toolMode}
@@ -94,27 +84,26 @@
       class="w-14 px-0 tabular-nums text-muted-foreground hover:text-foreground"
       onclick={() => p.onRunAction("view.zoom_reset")}
     >
-      <Copy id="toolbar.zoom_label" params={{ percent: p.zoomPercent }} />
+      <Copy id="toolbar.zoom_label" params={{ percent: p.hud.zoomPercent }} />
     </Button>
   </FloatingBar>
 </div>
 
-{#if !p.readOnly && (p.hasSelection || p.activeTextStyle)}
+{#if !p.bootSession.readOnly && (p.selectionOverlay.selected_ids.length > 0 || (p.editingTextStyle ?? p.selectionOverlay.active_text_style) !== null)}
   <SelectionBar
-    hasSelection={p.hasSelection}
+    hasSelection={p.selectionOverlay.selected_ids.length > 0}
     isEditing={p.isEditing}
-    textStyle={p.activeTextStyle}
-    inkStyle={p.activeInkStyle}
+    canGroup={p.selectionOverlay.can_group}
+    canUngroup={p.selectionOverlay.can_ungroup}
+    textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
+    inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}
+    sectionStyle={p.isEditing ? null : p.selectionOverlay.active_section_style}
+    connectorStyle={p.isEditing ? null : p.selectionOverlay.active_connector_style}
     colorPresets={p.toolPrefs.color_presets}
-    onSetFont={p.styleActions.setFont}
-    onSetAlign={p.styleActions.setAlign}
-    onAdjustSize={p.styleActions.adjustSize}
-    onToggleChrome={p.styleActions.toggleChrome}
-    onSetInkColor={p.styleActions.setInkColor}
-    onAdjustInkWidth={p.styleActions.adjustInkWidth}
+    styleActions={p.styleActions}
     onRunAction={p.onRunAction}
   />
-{:else if p.nodeCount === 0}
+{:else if p.hud.nodeCount === 0}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-5 z-10 flex justify-center px-4 text-center text-xs text-muted-foreground"
   >
@@ -124,7 +113,7 @@
   </div>
 {/if}
 
-{#if !p.readOnly}
+{#if !p.bootSession.readOnly}
   <CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />
 {/if}
 
@@ -135,11 +124,11 @@
   onClose={() => p.onTogglePalette(false)}
 />
 
-{#if !p.isGuest}
-  <ShareDialog open={p.shareOpen} boardId={p.boardId} onClose={() => p.onToggleShare(false)} />
+{#if !p.bootSession.isGuest}
+  <ShareDialog open={p.shareOpen} boardId={p.bootSession.boardId} onClose={() => p.onToggleShare(false)} />
 {/if}
 
-{#if p.guestError}
+{#if p.bootSession.guestError}
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm">
     <div
       role="alertdialog"
@@ -147,10 +136,10 @@
       class="w-full max-w-sm rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-xl"
     >
       <h1 class="text-sm font-semibold text-foreground">
-        <Copy id={p.guestError === "expired" ? "guest.expired_title" : "guest.revoked_title"} />
+        <Copy id={p.bootSession.guestError === "expired" ? "guest.expired_title" : "guest.revoked_title"} />
       </h1>
       <p class="mt-1.5 text-xs text-muted-foreground">
-        <Copy id={p.guestError === "expired" ? "guest.expired_body" : "guest.revoked_body"} />
+        <Copy id={p.bootSession.guestError === "expired" ? "guest.expired_body" : "guest.revoked_body"} />
       </p>
     </div>
   </div>

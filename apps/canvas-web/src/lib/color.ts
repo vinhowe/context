@@ -40,9 +40,10 @@ export function oklchToLinearRgba(col: OklchColor): LinearRgba {
   };
 }
 
-/** Format an OKLCH color directly for CSS swatch rendering. */
+/** Format an OKLCH color directly for CSS swatch rendering (preserving alpha when translucent). */
 export function oklchToCss(col: OklchColor): string {
-  return `oklch(${col.l.toFixed(3)} ${col.c.toFixed(3)} ${col.h.toFixed(1)})`;
+  const base = `${col.l.toFixed(3)} ${col.c.toFixed(3)} ${col.h.toFixed(1)}`;
+  return col.a < 0.999 ? `oklch(${base} / ${clamp01(col.a).toFixed(3)})` : `oklch(${base})`;
 }
 
 /** Convert an `#rrggbb` color-picker hex string into perceptual OKLCH. */

@@ -50,6 +50,7 @@ pub enum Command {
 /// Atomic low-level mutation produced by pure command resolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", content = "data", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
 pub enum NodeOp {
     Upsert(Node),
     Remove(NodeId),

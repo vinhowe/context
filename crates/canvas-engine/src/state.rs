@@ -1,5 +1,5 @@
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{EraserMode, InkPointDelta, Node, NodeId};
+use canvas_schema::{ConnectorEndpoint, EraserMode, InkPointDelta, Node, NodeId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,6 +13,9 @@ pub enum ToolMode {
     Eraser,
     Hand,
     Text,
+    Lasso,
+    Section,
+    Connector,
 }
 
 impl ToolMode {
@@ -24,6 +27,9 @@ impl ToolMode {
             Self::Eraser => 2,
             Self::Hand => 3,
             Self::Text => 4,
+            Self::Lasso => 5,
+            Self::Section => 6,
+            Self::Connector => 7,
         }
     }
 
@@ -34,6 +40,9 @@ impl ToolMode {
             2 => Self::Eraser,
             3 => Self::Hand,
             4 => Self::Text,
+            5 => Self::Lasso,
+            6 => Self::Section,
+            7 => Self::Connector,
             _ => Self::Select,
         }
     }
@@ -46,6 +55,9 @@ impl ToolMode {
             Self::Eraser => "eraser",
             Self::Hand => "hand",
             Self::Text => "text",
+            Self::Lasso => "lasso",
+            Self::Section => "section",
+            Self::Connector => "connector",
         }
     }
 }
@@ -129,6 +141,23 @@ pub struct RotatingState {
     pub originals: BTreeMap<NodeId, Node>,
 }
 
+/// Active connector creation gesture (`A` tool).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CreatingConnectorState {
+    pub start: ConnectorEndpoint,
+    pub current_world: Vec2,
+    pub hover_target: Option<(ConnectorEndpoint, Vec2)>,
+}
+
+/// Active endpoint re-binding drag on a selected connector.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DraggingConnectorEndState {
+    pub node_id: NodeId,
+    pub is_start: bool,
+    pub original: Node,
+    pub hover_target: Option<(ConnectorEndpoint, Vec2)>,
+}
+
 /// Exhaustive interaction state machine (zero boolean soup).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub enum ToolState {
@@ -145,6 +174,11 @@ pub enum ToolState {
         additive: bool,
         initial_selection: BTreeSet<NodeId>,
     },
+    Lasso {
+        polygon_world: Vec<Vec2>,
+        additive: bool,
+        initial_selection: BTreeSet<NodeId>,
+    },
     Dragging(DraggingState),
     Resizing(ResizingState),
     Rotating(RotatingState),
@@ -152,6 +186,12 @@ pub enum ToolState {
         start_world: Vec2,
         current_world: Vec2,
     },
+    CreatingSection {
+        start_world: Vec2,
+        current_world: Vec2,
+    },
+    CreatingConnector(CreatingConnectorState),
+    DraggingConnectorEnd(Box<DraggingConnectorEndState>),
     EditingText {
         node_id: NodeId,
         caret_utf16: usize,

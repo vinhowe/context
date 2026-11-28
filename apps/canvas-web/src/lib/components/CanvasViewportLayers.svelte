@@ -1,0 +1,55 @@
+<script lang="ts">
+  import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
+  import CardLayer from "#lib/components/CardLayer.svelte";
+  import PeerCursors from "#lib/components/PeerCursors.svelte";
+  import SectionLayer from "#lib/components/SectionLayer.svelte";
+  import SelectionLayer from "#lib/components/SelectionLayer.svelte";
+  import type {
+    EditSessionView,
+    MathLayout,
+    PeerCursor,
+    RenderedCard,
+    SelectionOverlayView,
+    TextSpliceInput,
+    VisibleSection,
+  } from "#lib/wasm/bridge";
+
+  interface Props {
+    readOnly: boolean;
+    visibleSections: VisibleSection[];
+    editingSectionId: string | null;
+    visibleCards: RenderedCard[];
+    selectionOverlay: SelectionOverlayView;
+    editSession: EditSessionView | null;
+    remotePeers: PeerCursor[];
+    vimMode: boolean;
+    layoutMath: (latex: string, display: boolean) => MathLayout | null;
+    onCommitSectionTitle: (nodeId: string, title: string) => void;
+    onCancelSectionEdit: () => void;
+    onSplice: (splice: TextSpliceInput) => void;
+    onCloseEditor: () => void;
+  }
+
+  const p: Props = $props();
+</script>
+
+<SectionLayer
+  sections={p.visibleSections}
+  editingSectionId={p.editingSectionId}
+  onCommitTitle={p.onCommitSectionTitle}
+  onCancelEdit={p.onCancelSectionEdit}
+/>
+<CardLayer cards={p.visibleCards} />
+{#if !p.readOnly}
+  <SelectionLayer overlay={p.selectionOverlay} editing={p.editSession !== null} />
+{/if}
+{#if p.editSession}
+  <CardEditorOverlay
+    session={p.editSession}
+    layoutMath={p.layoutMath}
+    vimMode={p.vimMode}
+    onSplice={p.onSplice}
+    onClose={p.onCloseEditor}
+  />
+{/if}
+<PeerCursors peers={p.remotePeers} />

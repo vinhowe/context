@@ -128,7 +128,16 @@ function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
   return { x: ctx.hoverPos.x, y: ctx.hoverPos.y, radius, kind: isPen ? "pen" : "eraser", ...lin };
 }
 
-const VALID_TOOL_MODES = new Set<ToolMode>(["select", "hand", "text", "ink", "eraser"]);
+const VALID_TOOL_MODES = new Set<ToolMode>([
+  "select",
+  "hand",
+  "text",
+  "ink",
+  "eraser",
+  "lasso",
+  "section",
+  "connector",
+]);
 
 /** Validate a WASM tool mode string against the known `ToolMode` union. */
 export function parseToolMode(raw: string): ToolMode | null {
@@ -251,77 +260,6 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
       cancelAnimationFrame(rafId);
       mediaDark.removeEventListener("change", hooks.onDirty);
       window.removeEventListener("resize", hooks.onDirty);
-    },
-  };
-}
-
-/** Trigger a browser download of the Flight Recorder JSON trace. */
-export function downloadFlightTrace(bridge: CanvasBridge | null): void {
-  if (!bridge) return;
-  const json = bridge.canvas.exportFlightTraceJson();
-  const blob = new Blob([json], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `flight-trace-${Date.now()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-export interface KeyActionCallbacks {
-  getBridge: () => CanvasBridge | null;
-  isReadOnly?: () => boolean;
-  togglePalette: () => void;
-  setSpacePanning: (active: boolean) => void;
-  syncUiSlice: () => void;
-  markDirty: () => void;
-}
-
-const READ_ONLY_SAFE_KEYS = new Set(["Space", "Equal", "Minus", "Digit0", "KeyK", "Slash", "KeyH"]);
-
-/** Route normalized key-down / key-up events through Rust's unified keymap. */
-export function createKeyHandlers(cb: KeyActionCallbacks): {
-  onKeyDown: (ev: RawKeyEvent) => boolean;
-  onKeyUp: (code: string, nowMs: number) => void;
-} {
-  return {
-    onKeyDown: (ev) => {
-      const bridge = cb.getBridge();
-      if (!bridge) return false;
-      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) return false;
-      const out = bridge.handleKeyDown(ev);
-      if (out.effect === "open_palette") {
-        cb.togglePalette();
-        return true;
-      }
-      if (out.effect === "export_trace") {
-        downloadFlightTrace(bridge);
-        return true;
-      }
-      if (out.space_pan !== null) {
-        cb.setSpacePanning(out.space_pan);
-        cb.syncUiSlice();
-        cb.markDirty();
-        return true;
-      }
-      if (out.handled) {
-        cb.syncUiSlice();
-        cb.markDirty();
-      }
-      return out.handled;
-    },
-    onKeyUp: (code, nowMs) => {
-      const bridge = cb.getBridge();
-      if (!bridge) return;
-      const out = bridge.handleKeyUp(code, nowMs);
-      if (out.space_pan !== null) {
-        cb.setSpacePanning(out.space_pan);
-        cb.syncUiSlice();
-        cb.markDirty();
-      } else if (out.handled) {
-        cb.syncUiSlice();
-        cb.markDirty();
-      }
     },
   };
 }

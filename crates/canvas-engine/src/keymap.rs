@@ -206,6 +206,8 @@ fn resolve_primary_key(key: &str, shift: bool) -> Option<ActionId> {
         ("z", true) | ("y", false) => Some(ActionId::Redo),
         ("a", false) => Some(ActionId::SelectAll),
         ("d", false) => Some(ActionId::DuplicateSelection),
+        ("g", false) => Some(ActionId::GroupSelection),
+        ("g", true) => Some(ActionId::UngroupSelection),
         ("]", false) => Some(ActionId::BringForward),
         ("[", false) => Some(ActionId::SendBackward),
         ("0", false) => Some(ActionId::ZoomReset),
@@ -222,6 +224,7 @@ fn resolve_shift_key(key: &str) -> Option<ActionId> {
         "ArrowUp" => Some(ActionId::NudgeUpFast),
         "ArrowDown" => Some(ActionId::NudgeDownFast),
         "e" | "E" => Some(ActionId::ToggleEraserMode),
+        "s" | "S" => Some(ActionId::ToolSection),
         "0" | ")" => Some(ActionId::ZoomReset),
         _ => None,
     }
@@ -263,6 +266,8 @@ fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
         "t" => Some(ActionId::ToolText),
         "p" => Some(ActionId::ToolInk),
         "e" => Some(ActionId::ToolEraser),
+        "l" => Some(ActionId::ToolLasso),
+        "a" | "x" => Some(ActionId::ToolConnector),
         "s" => Some(ActionId::CreateCard),
         "=" | "+" => Some(ActionId::ZoomIn),
         "-" => Some(ActionId::ZoomOut),
@@ -279,6 +284,11 @@ const fn preset_for_tool(mode: ToolMode, slot: u8) -> Option<ActionId> {
     match mode {
         ToolMode::Ink => Some(ActionId::SelectPenPreset(slot)),
         ToolMode::Eraser => Some(ActionId::SelectEraserPreset(slot)),
-        ToolMode::Select | ToolMode::Hand | ToolMode::Text => None,
+        ToolMode::Select
+        | ToolMode::Hand
+        | ToolMode::Text
+        | ToolMode::Lasso
+        | ToolMode::Section
+        | ToolMode::Connector => None,
     }
 }

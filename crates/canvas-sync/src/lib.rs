@@ -8,7 +8,8 @@ mod dst;
 mod server;
 mod undo;
 
-use canvas_schema::{AtomicPatch, BoardId, Node, NodeId, NodeOp};
+use canvas_math::{Rect, Vec2};
+use canvas_schema::{AtomicPatch, BoardId, ConnectorEndpoint, Node, NodeId, NodeKind, NodeOp};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,11 +31,17 @@ pub struct BoardDoc {
 pub enum InvariantViolation {
     NonFiniteNodeBounds(NodeId),
     NonFiniteRotation(NodeId),
+    NonFiniteConnectorGeometry(NodeId),
     DanglingParent {
         node: NodeId,
         missing_parent: NodeId,
     },
     ParentCycle(NodeId),
+    DanglingConnectorEndpoint {
+        connector: NodeId,
+        missing_target: NodeId,
+    },
+    SelfBoundConnector(NodeId),
 }
 
 impl BoardDoc {
@@ -47,27 +54,31 @@ impl BoardDoc {
         }
     }
 
-    /// Apply a pre-validated `AtomicPatch` atomically and sanitize any dangling/cyclic parents.
+    /// Apply a pre-validated `AtomicPatch` atomically and sanitize any dangling/cyclic parents or connector bindings.
     pub fn apply_patch(&mut self, patch: &AtomicPatch) {
         self.apply_ops_sanitized(&patch.ops);
     }
 
-    /// Apply raw node operations and deterministically detach any dangling or cyclic parent refs.
-    /// Returns any extra `NodeOp::Upsert` repairs applied to keep the tree invariant-clean.
+    /// Apply raw node operations and deterministically repair dangling/cyclic parents and connector bindings.
+    /// Returns any extra `NodeOp::Upsert` repairs applied to keep the graph invariant-clean.
     pub fn apply_ops_sanitized(&mut self, ops: &[NodeOp]) -> Vec<NodeOp> {
+        let mut removed_bounds: BTreeMap<NodeId, Rect> = BTreeMap::new();
         for op in ops {
             match op {
                 NodeOp::Upsert(node) => {
-                    if node.bounds.is_valid() && node.rotation_rad.is_finite() {
+                    if node.has_valid_geometry() {
                         self.nodes.insert(node.id.clone(), node.clone());
                     }
                 }
                 NodeOp::Remove(id) => {
-                    self.nodes.remove(id);
+                    if let Some(prev) = self.nodes.remove(id) {
+                        removed_bounds.insert(id.clone(), prev.bounds);
+                    }
                 }
             }
         }
-        let repairs = self.repair_parent_links();
+        let mut repairs = self.repair_parent_links();
+        repairs.extend(self.repair_connector_links(&removed_bounds));
         self.revision = self.revision.saturating_add(1);
         repairs
     }
@@ -98,7 +109,11 @@ impl BoardDoc {
             if !node.rotation_rad.is_finite() {
                 return Err(InvariantViolation::NonFiniteRotation(id.clone()));
             }
+            if !node.has_valid_geometry() {
+                return Err(InvariantViolation::NonFiniteConnectorGeometry(id.clone()));
+            }
             self.check_parent_chain(id)?;
+            self.check_connector_endpoints(id, node)?;
         }
         Ok(())
     }
@@ -115,6 +130,47 @@ impl BoardDoc {
             }
         }
         repairs
+    }
+
+    fn repair_connector_links(&mut self, removed_bounds: &BTreeMap<NodeId, Rect>) -> Vec<NodeOp> {
+        let present: BTreeSet<NodeId> = self.nodes.keys().cloned().collect();
+        let mut repairs = Vec::new();
+        for (id, node) in &mut self.nodes {
+            let fallback = node.bounds;
+            let NodeKind::Connector { start, end, .. } = &mut node.kind else {
+                continue;
+            };
+            let s_fixed = detach_if_invalid(id, start, &present, removed_bounds, fallback);
+            let e_fixed = detach_if_invalid(id, end, &present, removed_bounds, fallback);
+            if s_fixed || e_fixed {
+                repairs.push(NodeOp::Upsert(node.clone()));
+            }
+        }
+        repairs
+    }
+
+    fn check_connector_endpoints(
+        &self,
+        id: &NodeId,
+        node: &Node,
+    ) -> Result<(), InvariantViolation> {
+        let NodeKind::Connector { start, end, .. } = &node.kind else {
+            return Ok(());
+        };
+        for ep in [start, end] {
+            if let ConnectorEndpoint::Bound { node_id, .. } = ep {
+                if node_id == id {
+                    return Err(InvariantViolation::SelfBoundConnector(id.clone()));
+                }
+                if !self.nodes.contains_key(node_id) {
+                    return Err(InvariantViolation::DanglingConnectorEndpoint {
+                        connector: id.clone(),
+                        missing_target: node_id.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     fn check_parent_chain(&self, start: &NodeId) -> Result<(), InvariantViolation> {
@@ -134,6 +190,31 @@ impl BoardDoc {
         }
         Ok(())
     }
+}
+
+fn detach_if_invalid(
+    connector_id: &NodeId,
+    endpoint: &mut ConnectorEndpoint,
+    present: &BTreeSet<NodeId>,
+    removed_bounds: &BTreeMap<NodeId, Rect>,
+    fallback_bounds: Rect,
+) -> bool {
+    let ConnectorEndpoint::Bound { node_id, anchor } = endpoint else {
+        return false;
+    };
+    if node_id != connector_id && present.contains(node_id) {
+        return false;
+    }
+    let rect = removed_bounds
+        .get(node_id)
+        .copied()
+        .unwrap_or(fallback_bounds);
+    let ax = anchor.x.clamp(0.0, 1.0);
+    let ay = anchor.y.clamp(0.0, 1.0);
+    *endpoint = ConnectorEndpoint::Free {
+        pos: Vec2::new(rect.x + rect.width * ax, rect.y + rect.height * ay),
+    };
+    true
 }
 
 fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
@@ -197,5 +278,52 @@ mod tests {
         ]);
         assert!(!repairs.is_empty());
         assert!(doc.check_invariants().is_ok());
+    }
+
+    #[test]
+    fn detects_and_repairs_dangling_and_self_bound_connectors() {
+        let mut doc = BoardDoc::new(BoardId("b3".to_owned()));
+        let card = sample_card("c1", None);
+        let conn = Node {
+            id: NodeId("conn1".to_owned()),
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 120.0, 80.0),
+            rotation_rad: 0.0,
+            z_order: "a1".to_owned(),
+            kind: NodeKind::Connector {
+                start: ConnectorEndpoint::Bound {
+                    node_id: NodeId("c1".to_owned()),
+                    anchor: Vec2::new(1.0, 0.5),
+                },
+                end: ConnectorEndpoint::Bound {
+                    node_id: NodeId("conn1".to_owned()),
+                    anchor: Vec2::new(0.0, 0.5),
+                },
+                color: Oklch::new(0.54, 0.0, 0.0, 1.0),
+                width: 2.5,
+                start_cap: canvas_schema::ConnectorCap::None,
+                end_cap: canvas_schema::ConnectorCap::Arrow,
+            },
+            extra: BTreeMap::new(),
+        };
+        doc.nodes.insert(card.id.clone(), card);
+        doc.nodes.insert(conn.id.clone(), conn);
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::SelfBoundConnector(_))
+        ));
+
+        let repairs = doc.apply_ops_sanitized(&[NodeOp::Remove(NodeId("c1".to_owned()))]);
+        assert!(!repairs.is_empty());
+        assert!(doc.check_invariants().is_ok());
+        let fixed = doc.nodes.get(&NodeId("conn1".to_owned())).unwrap();
+        if let NodeKind::Connector { start, end, .. } = &fixed.kind {
+            assert!(
+                matches!(start, ConnectorEndpoint::Free { pos } if (pos.x - 120.0).abs() < 1e-6 && (pos.y - 40.0).abs() < 1e-6)
+            );
+            assert!(matches!(end, ConnectorEndpoint::Free { .. }));
+        } else {
+            panic!("expected connector");
+        }
     }
 }

@@ -36,6 +36,18 @@ template = "Ink"
 status = "draft"
 template = "Erase"
 
+[entries."toolbar.tool_lasso"]
+status = "draft"
+template = "Lasso"
+
+[entries."toolbar.tool_section"]
+status = "draft"
+template = "Section"
+
+[entries."toolbar.tool_connector"]
+status = "draft"
+template = "Connect"
+
 [entries."toolbar.undo"]
 status = "draft"
 template = "Undo"
@@ -212,6 +224,18 @@ template = "Ink Pen Tool"
 status = "draft"
 template = "Eraser Tool"
 
+[entries."action.tool_lasso"]
+status = "draft"
+template = "Lasso Select Tool"
+
+[entries."action.tool_section"]
+status = "draft"
+template = "Section Tool"
+
+[entries."action.tool_connector"]
+status = "draft"
+template = "Elbow Connector Tool"
+
 [entries."action.toggle_eraser_mode"]
 status = "draft"
 template = "Toggle Pixel / Stroke Eraser"
@@ -276,6 +300,18 @@ template = "Delete Selected"
 status = "draft"
 template = "Duplicate Selected"
 
+[entries."action.group_selection"]
+status = "draft"
+template = "Group Selection"
+
+[entries."action.ungroup_selection"]
+status = "draft"
+template = "Ungroup Selection"
+
+[entries."action.cycle_connector_caps"]
+status = "draft"
+template = "Toggle Connector Arrows"
+
 [entries."action.bring_forward"]
 status = "draft"
 template = "Bring to Front"
@@ -331,6 +367,14 @@ template = "Nothing to redo"
 [entries."action.reason_requires_draw_tool"]
 status = "draft"
 template = "Switch to Ink or Eraser"
+
+[entries."action.reason_requires_multi_selection"]
+status = "draft"
+template = "Select two or more items to group"
+
+[entries."action.reason_requires_group"]
+status = "draft"
+template = "Select a group to ungroup"
 
 [entries."agents.access.ask_commands"]
 status = "draft"

@@ -1,12 +1,18 @@
-//! Canonical single-source-of-truth geometry, hit-testing, and rigid/affine transforms for every `NodeKind`.
+//! Canonical single-source-of-truth geometry, hierarchy, hit-testing, lasso intersection,
+//! and rigid/affine transforms for every `NodeKind`.
 //!
-//! All subsystems (`resolve.rs`, `select.rs`, `editing.rs`, `lib.rs`) delegate to this module so
-//! node kinds (Card, Loose Text, Ink, and future Frames/Connectors) never diverge on bounds,
-//! hit-testing, translation, scaling, or rigid rotation.
+//! All subsystems (`resolve.rs`, `select.rs`, `editing.rs`, `connector.rs`, `lib.rs`) delegate
+//! here so Card, Loose Text, Ink, Group, Section, and Connector never diverge.
 
+use crate::connector::{connector_bounds, connector_near_point, route_connector};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{InkStroke, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{ConnectorEndpoint, InkStroke, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
+use std::collections::BTreeSet;
+
+const MAX_HIERARCHY_DEPTH: usize = 32;
+pub const SECTION_HEADER_HEIGHT: f64 = 28.0;
+pub const SECTION_HEADER_GAP: f64 = 6.0;
 
 #[must_use]
 pub fn rect_center(r: Rect) -> Vec2 {
@@ -42,33 +48,159 @@ pub fn node_local_to_world(local: Vec2, bounds: Rect, rotation_rad: f64) -> Vec2
     center + rotate_vec(rel, rotation_rad)
 }
 
-/// Effective visual world bounds of `node`, matching rendered `AutoHeight` / `AutoWidth` cards.
+/// World-space bounding rect of a `FigJam` Section's title pill sitting directly above its top-left edge.
 #[must_use]
-pub fn effective_node_bounds(text: &impl TextCrdt, node: &Node) -> Rect {
-    let NodeKind::Card {
-        text_key, style, ..
-    } = &node.kind
-    else {
-        return node.bounds;
+pub fn section_header_rect(node: &Node) -> Rect {
+    let title_len = match &node.kind {
+        NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
+        _ => 7,
     };
-    if style.sizing == TextSizing::Fixed {
-        return node.bounds;
-    }
-    let body = text.get_text(text_key);
-    let layout = canvas_layout::layout_card_styled(&body, node.bounds.width, style);
+    #[allow(clippy::cast_precision_loss)]
+    let est_w = (title_len as f64 * 8.2 + 24.0).min(node.bounds.width.max(120.0));
     Rect::new(
         node.bounds.x,
-        node.bounds.y,
-        node.bounds.width.max(layout.size_width),
-        node.bounds.height.max(layout.size_height),
+        node.bounds.y - SECTION_HEADER_HEIGHT - SECTION_HEADER_GAP,
+        est_w,
+        SECTION_HEADER_HEIGHT,
     )
 }
 
-/// Effective visual rotation of `node` (ink bakes rotation rigidly into vertices, so its box rotation is 0).
+/// Collect all transitive descendant node IDs of `root_id` (cycle-safe).
+#[must_use]
+pub fn descendants_of(doc: &BoardDoc, root_id: &NodeId) -> BTreeSet<NodeId> {
+    let mut found = BTreeSet::new();
+    let mut frontier = vec![root_id.clone()];
+    for _ in 0..MAX_HIERARCHY_DEPTH {
+        if frontier.is_empty() {
+            break;
+        }
+        let current_level: BTreeSet<NodeId> = frontier.drain(..).collect();
+        for node in doc.nodes.values() {
+            if let Some(parent) = &node.parent
+                && current_level.contains(parent)
+                && found.insert(node.id.clone())
+            {
+                frontier.push(node.id.clone());
+            }
+        }
+    }
+    found
+}
+
+/// Return `true` if `candidate` is a descendant of `ancestor` (or equals `ancestor`).
+#[must_use]
+pub fn is_descendant_or_self(doc: &BoardDoc, candidate: &NodeId, ancestor: &NodeId) -> bool {
+    let mut cur = Some(candidate);
+    for _ in 0..MAX_HIERARCHY_DEPTH {
+        let Some(id) = cur else {
+            return false;
+        };
+        if id == ancestor {
+            return true;
+        }
+        cur = doc.nodes.get(id).and_then(|n| n.parent.as_ref());
+    }
+    false
+}
+
+/// Walk up `NodeKind::Group` parents until hitting `entered_group` or a non-Group parent (e.g. Section / root).
+#[must_use]
+pub fn selectable_unit_for(doc: &BoardDoc, id: &NodeId, entered_group: Option<&NodeId>) -> NodeId {
+    let mut current = id.clone();
+    for _ in 0..MAX_HIERARCHY_DEPTH {
+        let Some(parent_id) = doc.nodes.get(&current).and_then(|n| n.parent.as_ref()) else {
+            break;
+        };
+        if entered_group == Some(parent_id) {
+            break;
+        }
+        let is_group = doc
+            .nodes
+            .get(parent_id)
+            .is_some_and(|p| matches!(p.kind, NodeKind::Group));
+        if !is_group {
+            break;
+        }
+        current = parent_id.clone();
+    }
+    current
+}
+
+/// Effective visual world bounds of `node` (Card auto-layout, Group dynamic descendant union, Connector route AABB).
+#[must_use]
+pub fn effective_node_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
+    effective_node_bounds_depth(doc, text, node, 0)
+}
+
+fn effective_node_bounds_depth(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    node: &Node,
+    depth: usize,
+) -> Rect {
+    if depth >= MAX_HIERARCHY_DEPTH {
+        return node.bounds;
+    }
+    match &node.kind {
+        NodeKind::Card {
+            text_key, style, ..
+        } => {
+            if style.sizing == TextSizing::Fixed {
+                return node.bounds;
+            }
+            let body = text.get_text(text_key);
+            let layout = canvas_layout::layout_card_styled(&body, node.bounds.width, style);
+            Rect::new(
+                node.bounds.x,
+                node.bounds.y,
+                node.bounds.width.max(layout.size_width),
+                node.bounds.height.max(layout.size_height),
+            )
+        }
+        NodeKind::Group => {
+            let children: Vec<&Node> = doc
+                .nodes
+                .values()
+                .filter(|n| n.parent.as_ref() == Some(&node.id))
+                .collect();
+            if children.is_empty() {
+                return node.bounds;
+            }
+            let mut min_x = f64::INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            for child in children {
+                let b = effective_node_bounds_depth(doc, text, child, depth + 1);
+                let r = rotated_rect_aabb(b, effective_node_rotation(child));
+                min_x = min_x.min(r.x);
+                min_y = min_y.min(r.y);
+                max_x = max_x.max(r.x + r.width);
+                max_y = max_y.max(r.y + r.height);
+            }
+            Rect::new(
+                min_x,
+                min_y,
+                (max_x - min_x).max(1.0),
+                (max_y - min_y).max(1.0),
+            )
+        }
+        NodeKind::Connector { .. } => connector_bounds(doc, text, node),
+        NodeKind::Ink(_)
+        | NodeKind::Section { .. }
+        | NodeKind::Media { .. }
+        | NodeKind::Widget { .. } => node.bounds,
+    }
+}
+
+/// Effective visual rotation of `node` (Ink, Group, Section, and Connector boxes stay axis-aligned).
 #[must_use]
 pub const fn effective_node_rotation(node: &Node) -> f64 {
     match node.kind {
-        NodeKind::Ink(_) => 0.0,
+        NodeKind::Ink(_)
+        | NodeKind::Group
+        | NodeKind::Section { .. }
+        | NodeKind::Connector { .. } => 0.0,
         NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
             node.rotation_rad
         }
@@ -106,15 +238,16 @@ pub fn rotated_rect_aabb(b: Rect, rotation_rad: f64) -> Rect {
 }
 
 #[must_use]
-pub fn node_world_aabb(node: &Node, text: &impl TextCrdt) -> Rect {
+pub fn node_world_aabb(doc: &BoardDoc, node: &Node, text: &impl TextCrdt) -> Rect {
     rotated_rect_aabb(
-        effective_node_bounds(text, node),
+        effective_node_bounds(doc, text, node),
         effective_node_rotation(node),
     )
 }
 
 #[must_use]
 pub fn union_node_aabbs<'a>(
+    doc: &BoardDoc,
     nodes: impl Iterator<Item = &'a Node>,
     text: &impl TextCrdt,
 ) -> Option<Rect> {
@@ -124,7 +257,7 @@ pub fn union_node_aabbs<'a>(
     let mut max_y = f64::NEG_INFINITY;
     let mut any = false;
     for node in nodes {
-        let r = node_world_aabb(node, text);
+        let r = node_world_aabb(doc, node, text);
         min_x = min_x.min(r.x);
         min_y = min_y.min(r.y);
         max_x = max_x.max(r.x + r.width);
@@ -141,9 +274,82 @@ pub fn union_node_aabbs<'a>(
     })
 }
 
-/// Hit-test top-most node under `world` (rotated box for cards/media; polyline distance for ink).
+/// True if `section_id` currently owns at least one child node.
+#[must_use]
+pub fn section_has_children(doc: &BoardDoc, section_id: &NodeId) -> bool {
+    doc.nodes
+        .values()
+        .any(|n| n.parent.as_ref() == Some(section_id))
+}
+
+/// True if `world` lies within `band` of the 4 border edges of `bounds`.
+#[must_use]
+pub fn point_near_rect_border(bounds: Rect, world: Vec2, band: f64) -> bool {
+    let in_outer = world.x >= bounds.x - band
+        && world.x <= bounds.x + bounds.width + band
+        && world.y >= bounds.y - band
+        && world.y <= bounds.y + bounds.height + band;
+    if !in_outer {
+        return false;
+    }
+    let in_strict_inner = world.x > bounds.x + band
+        && world.x < bounds.x + bounds.width - band
+        && world.y > bounds.y + band
+        && world.y < bounds.y + bounds.height - band;
+    !in_strict_inner
+}
+
+/// Hit-test top-most selectable node under `world`:
+/// 1) Section title pills, 2) Content nodes (resolved to outer `Group` unless drilled in),
+/// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
+///    dragging empty space inside a populated Section starts a marquee selection).
 #[must_use]
 pub fn hit_test_node(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    world: Vec2,
+    zoom: f64,
+    entered_group: Option<&NodeId>,
+) -> Option<NodeId> {
+    let tol = 7.0 / Camera::clamped_zoom(zoom);
+    let mut nodes: Vec<&Node> = doc.nodes.values().collect();
+    nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+    // 1. Section headers take priority so users can always grab/rename a Section cleanly.
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. })
+            && section_header_rect(node).contains_point(world)
+        {
+            return Some(selectable_unit_for(doc, &node.id, entered_group));
+        }
+    }
+
+    // 2. Non-Section, non-Group content nodes (Cards, Ink, Connectors, Media, Widgets).
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+            continue;
+        }
+        if node_contains_world(doc, node, text, world, tol) {
+            return Some(selectable_unit_for(doc, &node.id, entered_group));
+        }
+    }
+
+    // 3. Section border edges always hit; empty Section interior hits so empty sections are easy to select.
+    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. })
+            && (point_near_rect_border(node.bounds, world, border_band)
+                || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
+        {
+            return Some(selectable_unit_for(doc, &node.id, entered_group));
+        }
+    }
+    None
+}
+
+/// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).
+#[must_use]
+pub fn hit_test_leaf_node(
     doc: &BoardDoc,
     text: &impl TextCrdt,
     world: Vec2,
@@ -152,20 +358,63 @@ pub fn hit_test_node(
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let mut nodes: Vec<&Node> = doc.nodes.values().collect();
     nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    for node in nodes.into_iter().rev() {
-        if node_contains_world(node, text, world, tol) {
+
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. })
+            && section_header_rect(node).contains_point(world)
+        {
+            return Some(node.id.clone());
+        }
+    }
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+            continue;
+        }
+        if node_contains_world(doc, node, text, world, tol) {
+            return Some(node.id.clone());
+        }
+    }
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. }) && node.bounds.contains_point(world) {
             return Some(node.id.clone());
         }
     }
     None
 }
 
-fn node_contains_world(node: &Node, text: &impl TextCrdt, world: Vec2, tol: f64) -> bool {
+/// Find top-most `NodeKind::Section` containing `world` (excluding any IDs in `exclude`).
+#[must_use]
+pub fn section_at_point(doc: &BoardDoc, world: Vec2, exclude: &BTreeSet<NodeId>) -> Option<NodeId> {
+    let mut sections: Vec<&Node> = doc
+        .nodes
+        .values()
+        .filter(|n| matches!(n.kind, NodeKind::Section { .. }) && !exclude.contains(&n.id))
+        .collect();
+    sections.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+    sections
+        .into_iter()
+        .rev()
+        .find(|s| s.bounds.contains_point(world))
+        .map(|s| s.id.clone())
+}
+
+fn node_contains_world(
+    doc: &BoardDoc,
+    node: &Node,
+    text: &impl TextCrdt,
+    world: Vec2,
+    tol: f64,
+) -> bool {
     match &node.kind {
         NodeKind::Ink(stroke) => ink_near_point(stroke, world, tol),
-        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
-            let bounds = effective_node_bounds(text, node);
-            let local = world_to_node_local(world, bounds, node.rotation_rad);
+        NodeKind::Connector { .. } => connector_near_point(doc, text, node, world, tol),
+        NodeKind::Group => false,
+        NodeKind::Card { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Media { .. }
+        | NodeKind::Widget { .. } => {
+            let bounds = effective_node_bounds(doc, text, node);
+            let local = world_to_node_local(world, bounds, effective_node_rotation(node));
             let pad = tol.min(6.0);
             local.x >= -pad
                 && local.x <= bounds.width + pad
@@ -173,6 +422,156 @@ fn node_contains_world(node: &Node, text: &impl TextCrdt, world: Vec2, tol: f64)
                 && local.y <= bounds.height + pad
         }
     }
+}
+
+/// Freehand Lasso intersection test against any node kind (sampled ink vertices, routed connector segments,
+/// card boxes, and section headers/borders — skipping pure interior-only lasso inside a Section).
+#[must_use]
+pub fn polygon_intersects_node(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    node: &Node,
+    poly: &[Vec2],
+) -> bool {
+    if poly.len() < 3 {
+        return false;
+    }
+    match &node.kind {
+        NodeKind::Group => false,
+        NodeKind::Ink(stroke) => polygon_hits_ink(stroke, poly),
+        NodeKind::Connector { .. } => route_connector(doc, text, node)
+            .is_some_and(|route| polygon_hits_polyline(&route.points, poly)),
+        NodeKind::Section { .. } => {
+            polygon_hits_rect(section_header_rect(node), 0.0, poly)
+                || polygon_crosses_rect_border(node.bounds, poly)
+        }
+        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
+            let b = effective_node_bounds(doc, text, node);
+            polygon_hits_rect(b, effective_node_rotation(node), poly)
+        }
+    }
+}
+
+fn polygon_hits_ink(stroke: &InkStroke, poly: &[Vec2]) -> bool {
+    let mut prev = stroke.origin;
+    if point_in_polygon(prev, poly) {
+        return true;
+    }
+    for pt in &stroke.points {
+        let next = Vec2::new(prev.x + f64::from(pt.dx), prev.y + f64::from(pt.dy));
+        if point_in_polygon(next, poly) || segment_intersects_polygon(prev, next, poly) {
+            return true;
+        }
+        prev = next;
+    }
+    false
+}
+
+fn polygon_hits_polyline(points: &[Vec2], poly: &[Vec2]) -> bool {
+    for &pt in points {
+        if point_in_polygon(pt, poly) {
+            return true;
+        }
+    }
+    for win in points.windows(2) {
+        if let [a, b] = *win
+            && segment_intersects_polygon(a, b, poly)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn polygon_hits_rect(b: Rect, rot: f64, poly: &[Vec2]) -> bool {
+    let corners = [
+        node_local_to_world(Vec2::new(0.0, 0.0), b, rot),
+        node_local_to_world(Vec2::new(b.width, 0.0), b, rot),
+        node_local_to_world(Vec2::new(b.width, b.height), b, rot),
+        node_local_to_world(Vec2::new(0.0, b.height), b, rot),
+    ];
+    if point_in_polygon(rect_center(b), poly) || corners.iter().any(|&c| point_in_polygon(c, poly))
+    {
+        return true;
+    }
+    for &p in poly {
+        let local = world_to_node_local(p, b, rot);
+        if local.x >= 0.0 && local.x <= b.width && local.y >= 0.0 && local.y <= b.height {
+            return true;
+        }
+    }
+    let [c0, c1, c2, c3] = corners;
+    let edges = [(c0, c1), (c1, c2), (c2, c3), (c3, c0)];
+    edges
+        .into_iter()
+        .any(|(a, c)| segment_intersects_polygon(a, c, poly))
+}
+
+fn polygon_crosses_rect_border(b: Rect, poly: &[Vec2]) -> bool {
+    let corners = [
+        Vec2::new(b.x, b.y),
+        Vec2::new(b.x + b.width, b.y),
+        Vec2::new(b.x + b.width, b.y + b.height),
+        Vec2::new(b.x, b.y + b.height),
+    ];
+    if corners.iter().any(|&c| point_in_polygon(c, poly)) {
+        return true;
+    }
+    let [c0, c1, c2, c3] = corners;
+    let edges = [(c0, c1), (c1, c2), (c2, c3), (c3, c0)];
+    edges
+        .into_iter()
+        .any(|(a, c)| segment_intersects_polygon(a, c, poly))
+}
+
+/// Ray-casting point-in-polygon check (handles concave freehand loops cleanly).
+#[must_use]
+pub fn point_in_polygon(p: Vec2, poly: &[Vec2]) -> bool {
+    let Some(&last_init) = poly.last() else {
+        return false;
+    };
+    let mut inside = false;
+    let mut j_pt = last_init;
+    for &i_pt in poly {
+        let crosses_y = (i_pt.y > p.y) != (j_pt.y > p.y);
+        if crosses_y {
+            let denom = j_pt.y - i_pt.y;
+            if denom.abs() > 1e-9 {
+                let x_hit = (j_pt.x - i_pt.x) * (p.y - i_pt.y) / denom + i_pt.x;
+                if p.x < x_hit {
+                    inside = !inside;
+                }
+            }
+        }
+        j_pt = i_pt;
+    }
+    inside
+}
+
+fn segment_intersects_polygon(a: Vec2, b: Vec2, poly: &[Vec2]) -> bool {
+    let Some(&last_init) = poly.last() else {
+        return false;
+    };
+    let mut prev = last_init;
+    for &cur in poly {
+        if segments_intersect(a, b, prev, cur) {
+            return true;
+        }
+        prev = cur;
+    }
+    false
+}
+
+fn segments_intersect(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
+    let o1 = orient(a, b, c);
+    let o2 = orient(a, b, d);
+    let o3 = orient(c, d, a);
+    let o4 = orient(c, d, b);
+    (o1 * o2 < 0.0) && (o3 * o4 < 0.0)
+}
+
+fn orient(a: Vec2, b: Vec2, c: Vec2) -> f64 {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
 fn ink_near_point(stroke: &InkStroke, target: Vec2, tol: f64) -> bool {
@@ -192,7 +591,8 @@ fn ink_near_point(stroke: &InkStroke, target: Vec2, tol: f64) -> bool {
     false
 }
 
-fn seg_dist_sq(p: Vec2, a: Vec2, b: Vec2) -> f64 {
+#[must_use]
+pub fn seg_dist_sq(p: Vec2, a: Vec2, b: Vec2) -> f64 {
     let ab = b - a;
     let len_sq = ab.length_sq();
     if len_sq < 1e-9 {
@@ -203,7 +603,7 @@ fn seg_dist_sq(p: Vec2, a: Vec2, b: Vec2) -> f64 {
     (p - proj).length_sq()
 }
 
-/// Translate any node cleanly (bounds + ink origin together).
+/// Translate any node cleanly (bounds + ink origin + free connector endpoints together).
 pub fn translate_node(node: &mut Node, delta: Vec2) {
     node.bounds = Rect::new(
         node.bounds.x + delta.x,
@@ -211,8 +611,19 @@ pub fn translate_node(node: &mut Node, delta: Vec2) {
         node.bounds.width,
         node.bounds.height,
     );
-    if let NodeKind::Ink(stroke) = &mut node.kind {
-        stroke.origin = Vec2::new(stroke.origin.x + delta.x, stroke.origin.y + delta.y);
+    match &mut node.kind {
+        NodeKind::Ink(stroke) => {
+            stroke.origin = Vec2::new(stroke.origin.x + delta.x, stroke.origin.y + delta.y);
+        }
+        NodeKind::Connector { start, end, .. } => {
+            if let ConnectorEndpoint::Free { pos } = start {
+                *pos = *pos + delta;
+            }
+            if let ConnectorEndpoint::Free { pos } = end {
+                *pos = *pos + delta;
+            }
+        }
+        _ => {}
     }
 }
 
@@ -257,28 +668,53 @@ pub fn rotate_ink_around_pivot(stroke: &mut InkStroke, pivot: Vec2, delta_rad: f
     }
 }
 
-/// Rotate any node rigidly around `pivot` by `delta_rad` (updating ink vertices directly).
+/// Rotate any node rigidly around `pivot` by `delta_rad` (updating ink/connector free points directly).
 pub fn rotate_node_around(
+    doc: &BoardDoc,
     node: &mut Node,
     orig: &Node,
     text: &impl TextCrdt,
-    pivot: Vec2,
-    delta_rad: f64,
+    rot: (Vec2, f64),
 ) {
-    if let NodeKind::Ink(stroke) = &mut node.kind {
-        rotate_ink_around_pivot(stroke, pivot, delta_rad);
-        node.bounds = crate::ink::stroke_bounds(stroke);
-        node.rotation_rad = 0.0;
-    } else {
-        let eff = effective_node_bounds(text, orig);
-        let center = rect_center(eff);
-        let next_center = pivot + rotate_vec(center - pivot, delta_rad);
-        node.bounds = Rect::new(
-            next_center.x - eff.width * 0.5,
-            next_center.y - eff.height * 0.5,
-            eff.width,
-            eff.height,
-        );
-        node.rotation_rad = orig.rotation_rad + delta_rad;
+    let (pivot, delta_rad) = rot;
+    match &mut node.kind {
+        NodeKind::Ink(stroke) => {
+            rotate_ink_around_pivot(stroke, pivot, delta_rad);
+            node.bounds = crate::ink::stroke_bounds(stroke);
+            node.rotation_rad = 0.0;
+        }
+        NodeKind::Connector { start, end, .. } => {
+            if let ConnectorEndpoint::Free { pos } = start {
+                *pos = pivot + rotate_vec(*pos - pivot, delta_rad);
+            }
+            if let ConnectorEndpoint::Free { pos } = end {
+                *pos = pivot + rotate_vec(*pos - pivot, delta_rad);
+            }
+            node.rotation_rad = 0.0;
+        }
+        NodeKind::Group | NodeKind::Section { .. } => {
+            let eff = effective_node_bounds(doc, text, orig);
+            let center = rect_center(eff);
+            let next_center = pivot + rotate_vec(center - pivot, delta_rad);
+            node.bounds = Rect::new(
+                next_center.x - eff.width * 0.5,
+                next_center.y - eff.height * 0.5,
+                eff.width,
+                eff.height,
+            );
+            node.rotation_rad = 0.0;
+        }
+        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
+            let eff = effective_node_bounds(doc, text, orig);
+            let center = rect_center(eff);
+            let next_center = pivot + rotate_vec(center - pivot, delta_rad);
+            node.bounds = Rect::new(
+                next_center.x - eff.width * 0.5,
+                next_center.y - eff.height * 0.5,
+                eff.width,
+                eff.height,
+            );
+            node.rotation_rad = orig.rotation_rad + delta_rad;
+        }
     }
 }
