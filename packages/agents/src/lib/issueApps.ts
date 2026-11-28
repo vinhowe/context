@@ -6,7 +6,7 @@ import type { Issue } from "@context/issues/core";
 
 import { fuzzyMatch } from "../keys/fuzzy";
 
-export const ISSUE_APP_IDS = ["agents", "sidebar", "canvas", "canvas-ipad", "hub"] as const;
+const ISSUE_APP_IDS = ["agents", "sidebar", "canvas", "canvas-ipad", "hub"] as const;
 export type IssueAppId = (typeof ISSUE_APP_IDS)[number];
 
 export interface IssueAppSpec {
