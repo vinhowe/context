@@ -1,6 +1,13 @@
+import GameController
 import PhotosUI
 import SwiftUI
 import UIKit
+
+private func isSubmitIssueKeyPress(_ press: KeyPress) -> Bool {
+  let isReturn = press.key == .return || press.characters == "\r" || press.characters == "\n"
+  let hasSubmitMod = press.modifiers.contains(.command) || press.modifiers.contains(.control)
+  return isReturn && hasSubmitMod
+}
 
 /// Compact bottom-right trigger for Copy Review Mode & the offline-first Issues / Feedback drawer.
 struct ReviewFloatingTrigger: View {
@@ -97,6 +104,8 @@ private struct ReviewDrawerSheet: View {
   @State private var customImageExt: String = "png"
   @State private var pickedPhoto: PhotosPickerItem?
   @State private var filterToIpadOnly: Bool = true
+  @State private var hasSubmitted: Bool = false
+  @FocusState private var isTitleFocused: Bool
 
   private var activeImageData: Data? {
     customImageData ?? (attachScreenshot ? review.pendingScreenshot : nil)
@@ -161,6 +170,7 @@ private struct ReviewDrawerSheet: View {
             }
             .fontWeight(.semibold)
             .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.return, modifiers: .command)
           } else {
             Button("Close") {
               dismiss()
@@ -168,13 +178,28 @@ private struct ReviewDrawerSheet: View {
           }
         }
       }
+      .background {
+        if tab == .issues && canSubmitIssue {
+          Button("") {
+            submitIssue()
+          }
+          .keyboardShortcut(.return, modifiers: .control)
+          .opacity(0)
+          .frame(width: 0, height: 0)
+          .accessibilityHidden(true)
+        }
+      }
     }
     .interactiveDismissDisabled(tab == .issues && hasDraftTitle)
     .presentationDetents([.large])
     .onAppear {
+      hasSubmitted = false
       if review.autoAttachPendingShot && review.pendingScreenshot != nil {
         attachScreenshot = true
         review.autoAttachPendingShot = false
+      }
+      if tab == .issues && GCKeyboard.coalesced != nil {
+        isTitleFocused = true
       }
     }
     .onChange(of: pickedPhoto) { _, item in
@@ -203,6 +228,12 @@ private struct ReviewDrawerSheet: View {
       Section("New Issue or Idea") {
         TextField("Describe a bug or future idea...", text: $title, axis: .vertical)
           .lineLimit(2...5)
+          .focused($isTitleFocused)
+          .onKeyPress(phases: .down) { press in
+            guard isSubmitIssueKeyPress(press), canSubmitIssue else { return .ignored }
+            submitIssue()
+            return .handled
+          }
 
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 6) {
@@ -427,6 +458,8 @@ private struct ReviewDrawerSheet: View {
   }
 
   private func submitIssue() {
+    guard canSubmitIssue, !hasSubmitted else { return }
+    hasSubmitted = true
     let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? "Visual issue (canvas screenshot)" : cleanTitle
     review.createIssue(
@@ -455,6 +488,11 @@ private struct CopyReviewSheet: View {
 
   @State private var draftTemplate: String = ""
   @State private var issueNote: String = ""
+  @State private var hasPinnedIssue: Bool = false
+
+  private var canPinIssue: Bool {
+    !issueNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
 
   var body: some View {
     NavigationStack {
@@ -483,17 +521,27 @@ private struct CopyReviewSheet: View {
         Section("Pin Issue on This Control") {
           TextField("Optional bug or change note...", text: $issueNote, axis: .vertical)
             .lineLimit(2...4)
+            .onKeyPress(phases: .down) { press in
+              guard isSubmitIssueKeyPress(press), canPinIssue else { return .ignored }
+              pinIssue()
+              return .handled
+            }
           Button("Pin Issue") {
-            review.createIssue(
-              title: issueNote,
-              intent: .change,
-              later: false,
-              copyId: copyId,
-              viewport: viewportSize
-            )
-            dismiss()
+            pinIssue()
           }
-          .disabled(issueNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          .disabled(!canPinIssue)
+          .keyboardShortcut(.return, modifiers: .command)
+        }
+      }
+      .background {
+        if canPinIssue {
+          Button("") {
+            pinIssue()
+          }
+          .keyboardShortcut(.return, modifiers: .control)
+          .opacity(0)
+          .frame(width: 0, height: 0)
+          .accessibilityHidden(true)
         }
       }
       .navigationTitle("Review Copy")
@@ -504,9 +552,23 @@ private struct CopyReviewSheet: View {
         }
       }
       .onAppear {
+        hasPinnedIssue = false
         draftTemplate = review.entry(id: copyId)?.template ?? copyId
       }
     }
     .presentationDetents([.medium])
+  }
+
+  private func pinIssue() {
+    guard canPinIssue, !hasPinnedIssue else { return }
+    hasPinnedIssue = true
+    review.createIssue(
+      title: issueNote,
+      intent: .change,
+      later: false,
+      copyId: copyId,
+      viewport: viewportSize
+    )
+    dismiss()
   }
 }

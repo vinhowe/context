@@ -172,7 +172,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       if uiKey.modifierFlags.contains(.shift) { mods |= 2 }
       if uiKey.modifierFlags.contains(.alternate) { mods |= 4 }
       let code = Self.physicalCode(for: uiKey)
-      let keyStr = uiKey.charactersIgnoringModifiers.isEmpty ? code : uiKey.charactersIgnoringModifiers
+      let keyStr = Self.logicalKey(for: uiKey, fallbackCode: code)
       if bridge.handleKeyDown(
         key: keyStr,
         code: code,
@@ -202,6 +202,22 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
+  private static func logicalKey(for key: UIKey, fallbackCode: String) -> String {
+    switch key.keyCode {
+    case .keyboardReturnOrEnter, .keypadEnter: return "Enter"
+    case .keyboardEscape: return "Escape"
+    case .keyboardDeleteOrBackspace: return "Backspace"
+    case .keyboardDeleteForward: return "Delete"
+    case .keyboardLeftArrow: return "ArrowLeft"
+    case .keyboardRightArrow: return "ArrowRight"
+    case .keyboardUpArrow: return "ArrowUp"
+    case .keyboardDownArrow: return "ArrowDown"
+    case .keyboardSpacebar: return " "
+    default:
+      return key.charactersIgnoringModifiers.isEmpty ? fallbackCode : key.charactersIgnoringModifiers
+    }
+  }
+
   private static func physicalCode(for key: UIKey) -> String {
     switch key.keyCode {
     case .keyboardSpacebar: return "Space"
@@ -219,8 +235,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case .keyboardA: return "KeyA"
     case .keyboardD: return "KeyD"
     case .keyboardDeleteOrBackspace: return "Backspace"
+    case .keyboardDeleteForward: return "Delete"
     case .keyboardEscape: return "Escape"
-    case .keyboardReturnOrEnter: return "Enter"
+    case .keyboardReturnOrEnter, .keypadEnter: return "Enter"
     case .keyboardLeftArrow: return "ArrowLeft"
     case .keyboardRightArrow: return "ArrowRight"
     case .keyboardUpArrow: return "ArrowUp"
@@ -231,6 +248,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
     guard recognizer.state == .ended, bridge.toolMode == .select else { return }
+    cancelActivePointer()
     let pt = recognizer.location(in: self)
     bridge.beginEditing(atX: pt.x, y: pt.y)
   }
@@ -281,6 +299,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     renderer?.markActive()
+    if let active = activePointerTouch,
+      active.phase == .ended || active.phase == .cancelled
+        || !(event?.allTouches?.contains(active) ?? false)
+    {
+      cancelActivePointer()
+    }
     let allCount = event?.allTouches?.count ?? touches.count
     if allCount > 1 {
       if activePointerTouch?.type != .pencil {
@@ -294,6 +318,22 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       super.touchesBegan(touches, with: event)
       return
     }
+
+    // Clicking/tapping anywhere outside the active card editor commits text cleanly (Figma semantics).
+    if bridge.editSession != nil {
+      window?.endEditing(true)
+      if bridge.editSession != nil {
+        bridge.endEditing()
+      }
+      if bridge.toolMode == .text {
+        bridge.setToolMode(.select)
+      }
+    }
+    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && window != nil {
+      becomeFirstResponder()
+    }
+
+    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
 
     if touch.type == .pencil {
       seenApplePencil = true
@@ -310,22 +350,27 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         y: pt.y,
         tsMs: touch.timestamp * 1000.0,
         pressure: pressure(of: touch),
-        shift: false,
+        shift: shiftHeld,
         forcePan: true
       )
       return
     }
 
+    let pt = touch.location(in: self)
+    // Figma Text (`T`) tool: single tap on an existing card/text enters editing immediately.
+    if bridge.toolMode == .text && bridge.beginEditing(atX: pt.x, y: pt.y) {
+      return
+    }
+
     activePointerTouch = touch
     syncInteractionState()
-    let pt = touch.location(in: self)
     renderer?.hoverPoint = bridge.toolMode == .eraser ? pt : nil
     bridge.pointerDownUnified(
       x: pt.x,
       y: pt.y,
       tsMs: touch.timestamp * 1000.0,
       pressure: pressure(of: touch),
-      shift: false,
+      shift: shiftHeld,
       forcePan: false
     )
   }
@@ -347,7 +392,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if bridge.toolMode == .eraser {
       renderer?.hoverPoint = active.location(in: self)
     }
-    bridge.pointerMoveUnifiedBatch(sampleScratch, shift: false)
+    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
+    bridge.pointerMoveUnifiedBatch(sampleScratch, shift: shiftHeld)
     updatePredictedTip(from: active, event: event)
   }
 
@@ -494,7 +540,8 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
-    if !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
+    let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
+    if !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
       uiView.becomeFirstResponder()
     }
   }

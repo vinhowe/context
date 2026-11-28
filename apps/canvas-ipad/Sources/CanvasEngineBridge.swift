@@ -280,19 +280,25 @@ final class CanvasEngineBridge {
 
   // MARK: - Focus-Swap Native Editing & Portable Card Layout
 
-  func beginEditing(atX x: Double, y: Double) {
-    guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return }
+  @discardableResult
+  func beginEditing(atX x: Double, y: Double) -> Bool {
+    guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return false }
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     if let data = json.data(using: .utf8) {
-      editSession = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+      let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+      if decoded != editSession { editSession = decoded }
     }
+    refreshSelectionOverlay()
     onNeedsRedraw?()
+    return editSession != nil
   }
 
   func endEditing() {
     if let h = handle { canvas_end_editing(h) }
-    editSession = nil
+    if editSession != nil { editSession = nil }
+    refreshSelectionOverlay()
+    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -310,25 +316,27 @@ final class CanvasEngineBridge {
 
   func refreshEditSession() {
     guard let h = handle, let ptr = canvas_active_edit_session_json(h) else {
-      editSession = nil
+      if editSession != nil { editSession = nil }
       return
     }
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     if let data = json.data(using: .utf8) {
-      editSession = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+      let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+      if decoded != editSession { editSession = decoded }
     }
   }
 
   func refreshRenderedCards(viewportW: Double, viewportH: Double) {
     guard let h = handle, let ptr = canvas_visible_cards_json(h, viewportW, viewportH) else {
-      renderedCards = []
+      if !renderedCards.isEmpty { renderedCards = [] }
       return
     }
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     if let data = json.data(using: .utf8) {
-      renderedCards = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
+      let decoded = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
+      if decoded != renderedCards { renderedCards = decoded }
     }
   }
 
@@ -526,6 +534,8 @@ final class CanvasEngineBridge {
     }
     if effect != 0 {
       syncAfterAction(id: id)
+      refreshSelectionOverlay()
+      refreshEditSession()
       flushSyncOutbox()
       onNeedsRedraw?()
     }
@@ -554,6 +564,8 @@ final class CanvasEngineBridge {
       onNeedsRedraw?()
       return true
     case 1, 3:
+      refreshSelectionOverlay()
+      refreshEditSession()
       flushSyncOutbox()
       onNeedsRedraw?()
       return true
@@ -587,10 +599,14 @@ final class CanvasEngineBridge {
   // MARK: - Tool & Preference Controls
 
   func setToolMode(_ mode: CanvasToolMode) {
+    if editSession != nil {
+      endEditing()
+    }
     toolMode = mode
     if let h = handle {
       canvas_set_tool_mode(h, mode.rawValue)
     }
+    refreshSelectionOverlay()
     onNeedsRedraw?()
   }
 

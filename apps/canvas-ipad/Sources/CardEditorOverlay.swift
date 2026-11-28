@@ -71,8 +71,62 @@ struct CanvasRenderedCard: Codable, Identifiable, Equatable, Sendable {
   var id: String { node_id }
 }
 
+/// Native `UITextView` subclass adding Figma-style hardware keyboard exit (`Escape`, `⌘Return`, `Ctrl+Return`)
+/// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
+final class CanvasCardTextView: UITextView {
+  var onFinishEditing: (() -> Void)?
+
+  override var keyCommands: [UIKeyCommand]? {
+    let base = super.keyCommands ?? []
+    let esc = UIKeyCommand(
+      title: "Finish Editing",
+      action: #selector(handleFinishEditingCommand),
+      input: UIKeyCommand.inputEscape,
+      modifierFlags: []
+    )
+    esc.wantsPriorityOverSystemBehavior = true
+
+    let cmdReturn = UIKeyCommand(
+      title: "Commit Text",
+      action: #selector(handleFinishEditingCommand),
+      input: "\r",
+      modifierFlags: .command
+    )
+    cmdReturn.wantsPriorityOverSystemBehavior = true
+
+    let ctrlReturn = UIKeyCommand(
+      title: "Commit Text",
+      action: #selector(handleFinishEditingCommand),
+      input: "\r",
+      modifierFlags: .control
+    )
+    ctrlReturn.wantsPriorityOverSystemBehavior = true
+
+    return base + [esc, cmdReturn, ctrlReturn]
+  }
+
+  override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+    for press in presses {
+      guard let key = press.key else { continue }
+      let mods = key.modifierFlags.intersection([.command, .control, .alternate, .shift])
+      let isBareEscape = key.keyCode == .keyboardEscape && mods.isEmpty
+      let isReturn = key.keyCode == .keyboardReturnOrEnter || key.keyCode == .keypadEnter
+      let isCommitReturn = isReturn && (mods.contains(.command) || mods.contains(.control))
+      if isBareEscape || isCommitReturn {
+        handleFinishEditingCommand()
+        return
+      }
+    }
+    super.pressesBegan(presses, with: event)
+  }
+
+  @objc private func handleFinishEditingCommand() {
+    onFinishEditing?()
+  }
+}
+
 /// Native `UITextView` Focus-Swap editor giving Apple Pencil Scribble, iPadOS loupe,
-/// system spellcheck/dictation, and `Loro` UTF-16 splice syncing with preserved caret.
+/// system spellcheck/dictation, Figma keyboard exits (`Esc` / `⌘↩`), and `Loro` UTF-16 splice syncing.
 struct NativeCardTextView: UIViewRepresentable {
   let session: CanvasEditSession
   let onSplice: (String, Int, Int, String, Int) -> Void
@@ -99,8 +153,8 @@ struct NativeCardTextView: UIViewRepresentable {
     }
   }
 
-  func makeUIView(context: Context) -> UITextView {
-    let tv = UITextView()
+  func makeUIView(context: Context) -> CanvasCardTextView {
+    let tv = CanvasCardTextView()
     tv.delegate = context.coordinator
     tv.backgroundColor = .clear
     tv.textContainer.lineFragmentPadding = 0
@@ -110,15 +164,24 @@ struct NativeCardTextView: UIViewRepresentable {
     tv.selectedRange = NSRange(location: caret, length: 0)
     context.coordinator.lastSyncedText = session.text
     context.coordinator.nodeId = session.node_id
+    tv.onFinishEditing = { [weak tv, weak coordinator = context.coordinator] in
+      guard let tv, let coordinator else { return }
+      coordinator.finishEditing(tv)
+    }
     DispatchQueue.main.async { tv.becomeFirstResponder() }
     return tv
   }
 
-  func updateUIView(_ tv: UITextView, context: Context) {
+  func updateUIView(_ tv: CanvasCardTextView, context: Context) {
     context.coordinator.parent = self
+    tv.onFinishEditing = { [weak tv, weak coordinator = context.coordinator] in
+      guard let tv, let coordinator else { return }
+      coordinator.finishEditing(tv)
+    }
     applyStyle(to: tv, style: session.style, zoom: session.zoom)
     if context.coordinator.nodeId != session.node_id {
       context.coordinator.nodeId = session.node_id
+      context.coordinator.isClosing = false
       context.coordinator.lastSyncedText = session.text
       tv.text = session.text
       let caret = min(session.caret_utf16, (session.text as NSString).length)
@@ -133,17 +196,19 @@ struct NativeCardTextView: UIViewRepresentable {
     }
   }
 
+  @MainActor
   final class Coordinator: NSObject, UITextViewDelegate {
     var parent: NativeCardTextView
     var lastSyncedText = ""
     var nodeId = ""
+    var isClosing = false
 
     init(parent: NativeCardTextView) {
       self.parent = parent
     }
 
-    func textViewDidChange(_ textView: UITextView) {
-      guard textView.markedTextRange == nil else { return }
+    func syncTextIfNeeded(_ textView: UITextView, force: Bool) {
+      if !force && textView.markedTextRange != nil { return }
       let next = textView.text ?? ""
       guard next != lastSyncedText else { return }
       let prevNs = lastSyncedText as NSString
@@ -167,7 +232,23 @@ struct NativeCardTextView: UIViewRepresentable {
       parent.onSplice(nodeId, start, prevEnd - start, inserted, caret)
     }
 
+    func finishEditing(_ textView: UITextView) {
+      guard !isClosing else { return }
+      isClosing = true
+      textView.unmarkText()
+      syncTextIfNeeded(textView, force: true)
+      textView.resignFirstResponder()
+      parent.onClose()
+    }
+
+    func textViewDidChange(_ textView: UITextView) {
+      syncTextIfNeeded(textView, force: false)
+    }
+
     func textViewDidEndEditing(_ textView: UITextView) {
+      guard !isClosing else { return }
+      isClosing = true
+      syncTextIfNeeded(textView, force: true)
       parent.onClose()
     }
   }
