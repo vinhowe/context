@@ -22,13 +22,17 @@ struct ConcentricBarButtonStyle: ButtonStyle {
   }
 }
 
-/// Concentric floating bar scaled for iPad touch targets (44pt total height):
+/// Concentric floating bar scaled for iPad touch targets (44pt cross-axis):
 /// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
 struct FloatingBar<Content: View>: View {
+  var axis: Axis = .horizontal
   @ViewBuilder let content: Content
 
   var body: some View {
-    HStack(spacing: 4) {
+    let layout = axis == .vertical
+      ? AnyLayout(VStackLayout(spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 4))
+    layout {
       content
     }
     .padding(4)
@@ -209,121 +213,91 @@ private struct DockToolButton: View {
   }
 }
 
-/// tldraw-style centered floating bottom tool dock with touch/Pencil friendly hit targets
-/// and horizontal scroll fallback so it never clips even in narrow iPad Slide Over.
+private struct DockToolSpec: Identifiable {
+  let id: String
+  let mode: CanvasToolMode
+  let systemImage: String
+  let fallback: String
+  let shortcutHint: String?
+  let tooltip: String
+}
+
+/// Dockable floating tool dock supporting all four screen edges with automatic orientation flip,
+/// touch/Pencil-friendly hit targets, and axis-aware scroll fallback for narrow Split View widths.
 struct CanvasToolDockView: View {
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
+  let dock: DockInteraction
+
+  @GestureState private var isGestureActive = false
+
+  private static let toolSpecs: [DockToolSpec] = [
+    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcutHint: "V", tooltip: "Select (V)"),
+    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcutHint: "L", tooltip: "Lasso (L)"),
+    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcutHint: "H", tooltip: "Hand / Pan (H)"),
+    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcutHint: "T", tooltip: "Text (T)"),
+    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcutHint: nil, tooltip: "Section (Shift+S)"),
+    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcutHint: "A", tooltip: "Connector (A)"),
+    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcutHint: "P", tooltip: "Ink (P)"),
+    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcutHint: "E", tooltip: "Erase (E)"),
+  ]
+
+  private var isVertical: Bool {
+    dock.edge.isVertical
+  }
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      dockContent
-      ScrollView(.horizontal, showsIndicators: false) {
-        dockContent
+    FloatingBar(axis: dock.edge.axis) {
+      DockGrabHandle(
+        edge: dock.edge,
+        isDragging: dock.isDragging,
+        onSelectEdge: { dock.onEvent(.selectEdge($0)) }
+      )
+      .gesture(dockDragGesture(minimumDistance: 4))
+
+      ViewThatFits(in: isVertical ? .vertical : .horizontal) {
+        toolsContent
+          .simultaneousGesture(dockDragGesture(minimumDistance: 14))
+        ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
+          toolsContent
+        }
+      }
+    }
+    .onChange(of: isGestureActive) { _, active in
+      if !active && dock.isDragging {
+        dock.onEvent(.cancelled)
       }
     }
   }
 
-  private var dockContent: some View {
+  private var toolsContent: some View {
+    let layout = isVertical
+      ? AnyLayout(VStackLayout(spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 4))
     let showKeys = bridge.hasHardwareKeyboard
-    return FloatingBar {
-      DockToolButton(
-        systemImage: "cursorarrow",
-        copyId: "toolbar.tool_select",
-        fallback: "Select",
-        shortcutHint: "V",
-        tooltip: "Select (V)",
-        active: bridge.toolMode == .select,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.select)
+
+    return layout {
+      ForEach(Self.toolSpecs) { spec in
+        DockToolButton(
+          systemImage: spec.systemImage,
+          copyId: spec.id,
+          fallback: spec.fallback,
+          shortcutHint: spec.shortcutHint,
+          tooltip: spec.tooltip,
+          active: bridge.toolMode == spec.mode,
+          showKeyHint: showKeys
+        ) {
+          guard !dock.isTapSuppressed() else { return }
+          bridge.setToolMode(spec.mode)
+        }
       }
 
-      DockToolButton(
-        systemImage: "lasso",
-        copyId: "toolbar.tool_lasso",
-        fallback: "Lasso",
-        shortcutHint: "L",
-        tooltip: "Lasso (L)",
-        active: bridge.toolMode == .lasso,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.lasso)
-      }
-
-      DockToolButton(
-        systemImage: "hand.raised",
-        copyId: "toolbar.tool_hand",
-        fallback: "Hand",
-        shortcutHint: "H",
-        tooltip: "Hand / Pan (H)",
-        active: bridge.toolMode == .hand,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.hand)
-      }
-
-      DockToolButton(
-        systemImage: "textformat",
-        copyId: "toolbar.tool_text",
-        fallback: "Text",
-        shortcutHint: "T",
-        tooltip: "Text (T)",
-        active: bridge.toolMode == .text,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.text)
-      }
-
-      DockToolButton(
-        systemImage: "rectangle.dashed",
-        copyId: "toolbar.tool_section",
-        fallback: "Section",
-        shortcutHint: nil,
-        tooltip: "Section (Shift+S)",
-        active: bridge.toolMode == .section,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.section)
-      }
-
-      DockToolButton(
-        systemImage: "arrow.turn.down.right",
-        copyId: "toolbar.tool_connector",
-        fallback: "Connect",
-        shortcutHint: "A",
-        tooltip: "Connector (A)",
-        active: bridge.toolMode == .connector,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.connector)
-      }
-
-      DockToolButton(
-        systemImage: "pencil.tip",
-        copyId: "toolbar.tool_ink",
-        fallback: "Ink",
-        shortcutHint: "P",
-        tooltip: "Ink (P)",
-        active: bridge.toolMode == .ink,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.ink)
-      }
-
-      DockToolButton(
-        systemImage: "eraser",
-        copyId: "toolbar.tool_eraser",
-        fallback: "Erase",
-        shortcutHint: "E",
-        tooltip: "Erase (E)",
-        active: bridge.toolMode == .eraser,
-        showKeyHint: showKeys
-      ) {
-        bridge.setToolMode(.eraser)
-      }
-
-      Divider().frame(height: 18)
+      Rectangle()
+        .fill(Color.primary.opacity(0.14))
+        .frame(width: isVertical ? 18 : 1, height: isVertical ? 1 : 18)
+        .padding(.horizontal, isVertical ? 0 : 2)
+        .padding(.vertical, isVertical ? 2 : 0)
+        .accessibilityHidden(true)
 
       DockToolButton(
         systemImage: "plus",
@@ -333,12 +307,29 @@ struct CanvasToolDockView: View {
         tooltip: "New Card (S)",
         showKeyHint: showKeys
       ) {
+        guard !dock.isTapSuppressed() else { return }
         bridge.runAction(
           id: "board.create_card",
           viewportW: viewportSize.width,
           viewportH: viewportSize.height
         )
       }
+    }
+  }
+
+  private func dockDragGesture(minimumDistance: CGFloat) -> some Gesture {
+    DragGesture(
+      minimumDistance: minimumDistance,
+      coordinateSpace: .named(ToolbarDockGeometry.coordinateSpaceName)
+    )
+    .updating($isGestureActive) { _, active, _ in
+      active = true
+    }
+    .onChanged { value in
+      dock.onEvent(.changed(value))
+    }
+    .onEnded { value in
+      dock.onEvent(.ended(value))
     }
   }
 }

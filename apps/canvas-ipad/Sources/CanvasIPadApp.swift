@@ -92,81 +92,7 @@ struct CanvasIPadApp: App {
           .ignoresSafeArea()
           .allowsHitTesting(false)
 
-          VStack(spacing: 8) {
-            CanvasTopBarView(bridge: bridge, viewportWidth: geo.size.width)
-              .padding(.horizontal, 16)
-              .padding(.top, 12)
-
-            Spacer()
-
-            VStack(spacing: 8) {
-              if bridge.toolMode == .ink || bridge.toolMode == .eraser {
-                ToolConfigBar(bridge: bridge)
-                  .padding(.horizontal, 16)
-              }
-
-              if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
-                SelectionBarView(
-                  hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
-                  isEditing: bridge.editSession != nil,
-                  canGroup: bridge.selectionOverlay.can_group,
-                  canUngroup: bridge.selectionOverlay.can_ungroup,
-                  textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
-                  inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
-                  sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
-                  connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
-                  colors: bridge.colors,
-                  onSetFont: { bridge.setSelectionFont($0) },
-                  onSetAlign: { bridge.setSelectionAlign($0) },
-                  onAdjustSize: { bridge.adjustSelectionFontSize($0) },
-                  onToggleChrome: { bridge.toggleSelectionChrome() },
-                  onSetInkColor: { bridge.setSelectionInkColor($0) },
-                  onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
-                  onSetSectionFill: { bridge.setSelectionSectionFill($0) },
-                  onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
-                  onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
-                  onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
-                  onRunAction: { actionId in
-                    bridge.runAction(
-                      id: actionId,
-                      viewportW: geo.size.width,
-                      viewportH: geo.size.height
-                    )
-                  }
-                )
-                .padding(.horizontal, 16)
-              }
-
-              if geo.size.width >= 760 {
-                ZStack {
-                  #if DEBUG
-                    HStack {
-                      debugPerfPill
-                      Spacer()
-                    }
-                  #endif
-
-                  CanvasToolDockView(bridge: bridge, viewportSize: geo.size)
-
-                  HStack {
-                    Spacer()
-                    ReviewFloatingTrigger(viewportSize: geo.size, compact: geo.size.width < 980)
-                  }
-                }
-                .padding(.horizontal, 16)
-              } else {
-                VStack(spacing: 8) {
-                  HStack {
-                    Spacer()
-                    ReviewFloatingTrigger(viewportSize: geo.size, compact: true)
-                  }
-                  CanvasToolDockView(bridge: bridge, viewportSize: geo.size)
-                }
-                .padding(.horizontal, 12)
-              }
-            }
-            .padding(.bottom, 12)
-          }
+          CanvasChromeOverlay(bridge: bridge, viewportSize: geo.size)
 
           if bridge.isPaletteOpen {
             CommandPaletteView(bridge: bridge, viewportSize: geo.size)
@@ -188,24 +114,4 @@ struct CanvasIPadApp: App {
       }
     }
   }
-
-  #if DEBUG
-    private var debugPerfPill: some View {
-      FloatingBar {
-        HStack(spacing: 8) {
-          if bridge.isIdle {
-            Text("idle")
-              .foregroundStyle(.secondary)
-          } else {
-            Text("\(bridge.fps) fps")
-            Text(String(format: "%.2f ms", bridge.rustPrepMs))
-              .foregroundStyle(.secondary)
-          }
-        }
-        .font(.footnote.weight(.medium).monospacedDigit())
-        .padding(.horizontal, 10)
-        .frame(height: 36)
-      }
-    }
-  #endif
 }
