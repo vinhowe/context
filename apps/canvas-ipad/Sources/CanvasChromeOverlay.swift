@@ -8,13 +8,46 @@ struct CanvasChromeOverlay: View {
 
   @AppStorage("canvas.toolbarDockEdge") private var dockEdge: ToolbarDockEdge = .bottom
   @State private var isDragging = false
-  @State private var dragOffset: CGSize = .zero
+  @State private var dragStartCenter: CGPoint?
+  @State private var liveDragCenter: CGPoint?
   @State private var previewEdge: ToolbarDockEdge?
-  @State private var measuredDockSize: CGSize = .zero
+  @State private var measuredHorizontalSize = CGSize(width: 432, height: 44)
+  @State private var measuredVerticalSize = CGSize(width: 48, height: 412)
+  @State private var topLeadingWidth: CGFloat = 210
+  @State private var topTrailingWidth: CGFloat = 170
   @State private var suppressTapsUntil: Date = .distantPast
+  @State private var tooltipCoordinator = CanvasTooltipCoordinator()
 
   private var isWideBottomRow: Bool {
     viewportSize.width >= 760
+  }
+
+  private var topFitsInline: Bool {
+    ToolbarDockGeometry.topDockFitsInline(
+      viewportWidth: viewportSize.width,
+      dockWidth: measuredHorizontalSize.width,
+      leadingBarWidth: topLeadingWidth,
+      trailingBarWidth: topTrailingWidth
+    )
+  }
+
+  private func cachedDockSize(for edge: ToolbarDockEdge) -> CGSize {
+    let raw = edge.isVertical ? measuredVerticalSize : measuredHorizontalSize
+    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: edge, in: viewportSize)
+    return CGSize(width: min(raw.width, maxSpan.width), height: min(raw.height, maxSpan.height))
+  }
+
+  private func restCenter(for edge: ToolbarDockEdge) -> CGPoint {
+    ToolbarDockGeometry.restCenter(
+      for: edge,
+      dockSize: cachedDockSize(for: edge),
+      viewport: viewportSize,
+      topFitsInline: topFitsInline
+    )
+  }
+
+  private var displayedDockCenter: CGPoint {
+    liveDragCenter ?? restCenter(for: dockEdge)
   }
 
   var body: some View {
@@ -22,30 +55,32 @@ struct CanvasChromeOverlay: View {
       staticChromeLayer
 
       if isDragging, let target = previewEdge {
-        ToolbarDockGhostView(
-          edge: target,
-          size: ToolbarDockGeometry.ghostSize(
-            for: target,
-            currentEdge: dockEdge,
-            measuredDock: measuredDockSize,
-            viewport: viewportSize
-          )
-        )
-        .animation(.spring(response: 0.24, dampingFraction: 0.84), value: target)
+        let targetSize = cachedDockSize(for: target)
+        let targetCenter = restCenter(for: target)
+        ToolbarDockGhostView(center: targetCenter, size: targetSize)
+          .animation(.spring(response: 0.24, dampingFraction: 0.84), value: target)
       }
 
       dockLayer
     }
+    .frame(width: viewportSize.width, height: viewportSize.height)
     .coordinateSpace(name: ToolbarDockGeometry.coordinateSpaceName)
+    .environment(tooltipCoordinator)
     .sensoryFeedback(.selection, trigger: previewEdge)
     .sensoryFeedback(.impact(weight: .light), trigger: dockEdge)
   }
 
   private var staticChromeLayer: some View {
     VStack(spacing: 8) {
-      CanvasTopBarView(bridge: bridge, viewportWidth: viewportSize.width)
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+      CanvasTopBarView(
+        bridge: bridge,
+        viewportWidth: viewportSize.width,
+        isTopDocked: dockEdge == .top || previewEdge == .top,
+        onMeasureLeading: { topLeadingWidth = $0 },
+        onMeasureTrailing: { topTrailingWidth = $0 }
+      )
+      .padding(.horizontal, 16)
+      .padding(.top, 12)
 
       Spacer(minLength: 0)
 
@@ -109,70 +144,90 @@ struct CanvasChromeOverlay: View {
   }
 
   private var dockLayer: some View {
-    ZStack(alignment: dockEdge.alignment) {
-      Color.clear
-        .allowsHitTesting(false)
-
-      CanvasToolDockView(
-        bridge: bridge,
-        viewportSize: viewportSize,
-        dock: DockInteraction(
-          edge: dockEdge,
-          isDragging: isDragging,
-          isTapSuppressed: { Date() < suppressTapsUntil },
-          onEvent: { handleDockEvent($0) }
-        )
+    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: dockEdge, in: viewportSize)
+    return CanvasToolDockView(
+      bridge: bridge,
+      viewportSize: viewportSize,
+      dock: DockInteraction(
+        edge: dockEdge,
+        isDragging: isDragging,
+        isTapSuppressed: { Date() < suppressTapsUntil },
+        onEvent: { handleDockEvent($0) }
       )
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
-        if !isDragging {
-          measuredDockSize = newSize
-        }
+    )
+    .frame(maxWidth: maxSpan.width, maxHeight: maxSpan.height)
+    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+      guard !isDragging, newSize.width > 20, newSize.height > 20 else { return }
+      if dockEdge.isVertical {
+        measuredVerticalSize = newSize
+      } else {
+        measuredHorizontalSize = newSize
       }
-      .padding(ToolbarDockGeometry.dockInsets(for: dockEdge))
-      .offset(dragOffset)
-      .scaleEffect(isDragging ? 1.03 : 1.0)
-      .shadow(
-        color: .black.opacity(isDragging ? 0.16 : 0),
-        radius: isDragging ? 14 : 0,
-        y: isDragging ? 6 : 0
-      )
-      .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isDragging)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .scaleEffect(isDragging ? 1.03 : 1.0)
+    .shadow(
+      color: .black.opacity(isDragging ? 0.16 : 0),
+      radius: isDragging ? 14 : 0,
+      y: isDragging ? 6 : 0
+    )
+    .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
+    .position(displayedDockCenter)
   }
 
   private func handleDockEvent(_ event: DockDragEvent) {
     switch event {
     case .changed(let value):
+      let start = dragStartCenter ?? restCenter(for: dockEdge)
+      if dragStartCenter == nil {
+        dragStartCenter = start
+      }
       if !isDragging {
+        tooltipCoordinator.dismiss()
         isDragging = true
       }
-      dragOffset = value.translation
-      let nearest = ToolbarDockGeometry.nearestEdge(for: value.location, in: viewportSize)
+      let nextCenter = ToolbarDockGeometry.clampDragCenter(
+        CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height),
+        in: viewportSize
+      )
+      liveDragCenter = nextCenter
+      let nearest = ToolbarDockGeometry.nearestEdge(for: nextCenter, in: viewportSize)
       if previewEdge != nearest {
         withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
           previewEdge = nearest
         }
       }
     case .ended(let value):
-      let target = previewEdge ?? ToolbarDockGeometry.nearestEdge(for: value.location, in: viewportSize)
+      let start = dragStartCenter ?? restCenter(for: dockEdge)
+      let dropCenter = ToolbarDockGeometry.clampDragCenter(
+        CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height),
+        in: viewportSize
+      )
+      let target = ToolbarDockGeometry.targetEdge(
+        forDropCenter: dropCenter,
+        velocity: value.velocity,
+        in: viewportSize
+      )
       suppressTapsUntil = Date().addingTimeInterval(0.15)
+      dragStartCenter = nil
+      liveDragCenter = dropCenter
       snapTo(target)
     case .cancelled:
-      withAnimation(.spring(response: 0.3, dampingFraction: 0.84)) {
-        dragOffset = .zero
+      dragStartCenter = nil
+      withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+        liveDragCenter = nil
         isDragging = false
         previewEdge = nil
       }
     case .selectEdge(let edge):
+      dragStartCenter = nil
       snapTo(edge)
     }
   }
 
   private func snapTo(_ edge: ToolbarDockEdge) {
-    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+    withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
       dockEdge = edge
-      dragOffset = .zero
+      liveDragCenter = nil
       isDragging = false
       previewEdge = nil
     }

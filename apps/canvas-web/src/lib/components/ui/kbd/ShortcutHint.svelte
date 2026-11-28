@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ArrowBigUp, Command, Option } from "@lucide/svelte";
   import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
+  import { parseShortcutKeys } from "#lib/shortcut-keys";
   import { cn } from "#lib/utils";
 
   interface Props {
@@ -9,27 +10,6 @@
   }
 
   const { shortcut, class: className }: Props = $props();
-
-  const APPLE_MODS = new Set(["⌘", "⇧", "⌥"]);
-
-  function parseShortcutKeys(raw: string): string[] {
-    const keys: string[] = [];
-    let rest = raw.trim();
-    while (rest.length > 0 && APPLE_MODS.has(rest[0] ?? "")) {
-      const mod = rest[0];
-      if (mod) keys.push(mod);
-      rest = rest.slice(1);
-    }
-    if (!rest) return keys;
-    if (rest === "+") {
-      keys.push("+");
-      return keys;
-    }
-    for (const part of rest.split("+")) {
-      keys.push(part || "+");
-    }
-    return keys.filter((k, i, arr) => !(k === "+" && i > 0 && arr[i - 1] === "+"));
-  }
 
   const keys = $derived(parseShortcutKeys(shortcut));
 </script>

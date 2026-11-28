@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Download, Eye, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import type { SyncStatus } from "#lib/sync";
 
@@ -53,33 +53,37 @@
   <FloatingBar>
     <span class="inline-flex h-8 items-center gap-2 px-2 text-xs font-semibold md:h-7 md:px-2.5">
       <Copy id="app.title" />
-      <span
-        role="status"
-        aria-label={syncLabel.text}
-        title={syncLabel.text}
-        data-sync-status={syncStatus}
-        class="size-2 shrink-0 rounded-full {syncDotClass}"
-      ></span>
+      <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
+        <span
+          role="status"
+          aria-label={syncLabel.text}
+          data-sync-status={syncStatus}
+          class="size-2 shrink-0 rounded-full {syncDotClass}"
+        ></span>
+      </CanvasTooltip>
     </span>
     <Separator />
-    <Button
-      title="Command Palette ({isApple ? '⌘K' : 'Ctrl+K'})"
-      class="size-8 gap-2 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:pl-2 md:pr-1"
-      onclick={onOpenPalette}
-    >
-      <Search class="size-4 md:size-3.5" />
-      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} class="hidden md:inline-flex" />
-    </Button>
+    <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
+      <Button
+        aria-label="Command Palette"
+        class="size-8 p-0 text-muted-foreground hover:text-foreground md:size-7"
+        onclick={onOpenPalette}
+      >
+        <Search class="size-4 md:size-3.5" />
+      </Button>
+    </CanvasTooltip>
   </FloatingBar>
 
   <FloatingBar>
-    <Button
-      title="Reset zoom to 100%"
-      class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:h-7 md:w-14 md:px-0"
-      onclick={() => onRunAction("view.zoom_reset")}
-    >
-      <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
-    </Button>
+    <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
+      <Button
+        aria-label="Reset zoom to 100%"
+        class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:h-7 md:w-14 md:px-0"
+        onclick={() => onRunAction("view.zoom_reset")}
+      >
+        <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
+      </Button>
+    </CanvasTooltip>
 
     <Separator />
 
@@ -91,36 +95,50 @@
         <Copy id="toolbar.view_only" />
       </span>
     {:else}
-      <Button
-        disabled={!canUndo}
-        title="Undo ({isApple ? '⌘Z' : 'Ctrl+Z'})"
-        class="size-8 p-0 md:size-7"
-        onclick={() => onRunAction("edit.undo")}
-      >
-        <Undo2 class="size-4 md:size-3.5" />
-      </Button>
+      <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
+        <Button
+          disabled={!canUndo}
+          aria-label="Undo"
+          class="size-8 p-0 md:size-7"
+          onclick={() => onRunAction("edit.undo")}
+        >
+          <Undo2 class="size-4 md:size-3.5" />
+        </Button>
+      </CanvasTooltip>
 
-      <Button
+      <CanvasTooltip
+        label="Redo"
+        shortcut={isApple ? "⇧⌘Z" : "Ctrl+Shift+Z"}
+        side="bottom"
+        align={isGuest ? "end" : "center"}
         disabled={!canRedo}
-        title="Redo ({isApple ? '⇧⌘Z' : 'Ctrl+Shift+Z'})"
-        class="size-8 p-0 md:size-7"
-        onclick={() => onRunAction("edit.redo")}
       >
-        <Redo2 class="size-4 md:size-3.5" />
-      </Button>
+        <Button
+          disabled={!canRedo}
+          aria-label="Redo"
+          class="size-8 p-0 md:size-7"
+          onclick={() => onRunAction("edit.redo")}
+        >
+          <Redo2 class="size-4 md:size-3.5" />
+        </Button>
+      </CanvasTooltip>
 
       {#if !isGuest}
         <Separator />
 
-        <Button title="Export Trace" class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
-          <Download class="size-3.5" />
-          <Copy id="toolbar.export_trace" />
-        </Button>
+        <CanvasTooltip label="Export trace" side="bottom">
+          <Button class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
+            <Download class="size-3.5" />
+            <Copy id="toolbar.export_trace" />
+          </Button>
+        </CanvasTooltip>
 
-        <Button variant="outline" title="Share board" class="size-8 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
-          <Share2 class="size-4 md:size-3.5" />
-          <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
-        </Button>
+        <CanvasTooltip label="Share board" side="bottom" align="end">
+          <Button variant="outline" class="size-8 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
+            <Share2 class="size-4 md:size-3.5" />
+            <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
+          </Button>
+        </CanvasTooltip>
       {/if}
     {/if}
   </FloatingBar>

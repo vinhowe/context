@@ -15,15 +15,6 @@ enum ToolbarDockEdge: String, CaseIterable, Sendable, Equatable {
     isVertical ? .vertical : .horizontal
   }
 
-  var alignment: Alignment {
-    switch self {
-    case .bottom: .bottom
-    case .left: .leading
-    case .right: .trailing
-    case .top: .top
-    }
-  }
-
   var label: String {
     switch self {
     case .bottom: "Bottom"
@@ -67,13 +58,94 @@ enum ToolbarDockGeometry {
     return candidates.min(by: { $0.1 < $1.1 })?.0 ?? .bottom
   }
 
-  /// Safe edge insets that keep the dock clear of `CanvasTopBarView` and corner utility pills.
-  static func dockInsets(for edge: ToolbarDockEdge) -> EdgeInsets {
+  /// Resolve final snap edge on release, honoring intentional flicks while keeping slow
+  /// drags aligned with the live ghost preview.
+  static func targetEdge(
+    forDropCenter dropCenter: CGPoint,
+    velocity: CGSize,
+    in viewport: CGSize
+  ) -> ToolbarDockEdge {
+    let speed = hypot(velocity.width, velocity.height)
+    guard speed > 320 else {
+      return nearestEdge(for: dropCenter, in: viewport)
+    }
+    let projected = CGPoint(
+      x: dropCenter.x + max(-260, min(260, velocity.width * 0.18)),
+      y: dropCenter.y + max(-260, min(260, velocity.height * 0.18))
+    )
+    return nearestEdge(for: projected, in: viewport)
+  }
+
+  /// Keep the live dragged dock center comfortably inside the viewport.
+  static func clampDragCenter(_ point: CGPoint, in viewport: CGSize) -> CGPoint {
+    let margin: CGFloat = 24
+    let maxX = max(margin, viewport.width - margin)
+    let maxY = max(margin, viewport.height - margin)
+    return CGPoint(
+      x: min(max(point.x, margin), maxX),
+      y: min(max(point.y, margin), maxY)
+    )
+  }
+
+  /// Maximum width/height available to the dock at a given edge before falling back to scroll.
+  static func maxDockSpan(for edge: ToolbarDockEdge, in viewport: CGSize) -> CGSize {
+    if edge.isVertical {
+      return CGSize(
+        width: max(48, viewport.width - 24),
+        height: max(120, viewport.height - topBarClearance - bottomUtilityClearance)
+      )
+    }
+    return CGSize(
+      width: max(160, viewport.width - 24),
+      height: max(44, viewport.height - 24)
+    )
+  }
+
+  /// True when a horizontally centered top-docked toolbar fits cleanly between the
+  /// split leading/trailing pills of `CanvasTopBarView` on a single top row.
+  static func topDockFitsInline(
+    viewportWidth: CGFloat,
+    dockWidth: CGFloat,
+    leadingBarWidth: CGFloat,
+    trailingBarWidth: CGFloat
+  ) -> Bool {
+    let edgeMargin: CGFloat = 16
+    let gap: CGFloat = 12
+    let maxSide = max(leadingBarWidth, trailingBarWidth)
+    let halfAvailable = viewportWidth * 0.5 - edgeMargin - maxSide - gap
+    return dockWidth * 0.5 <= halfAvailable
+  }
+
+  /// Deterministic resting center in `"canvasChrome"` coordinates for any edge and dock size.
+  /// Using one unified coordinate space eliminates alignment/offset jumps during edge switches.
+  static func restCenter(
+    for edge: ToolbarDockEdge,
+    dockSize: CGSize,
+    viewport: CGSize,
+    topFitsInline: Bool
+  ) -> CGPoint {
+    let halfW = dockSize.width * 0.5
+    let halfH = dockSize.height * 0.5
+    let edgeMargin: CGFloat = 12
+    let topMargin = topFitsInline ? edgeMargin : topBarClearance
+    let minX = min(viewport.width * 0.5, edgeMargin + halfW)
+    let maxX = max(viewport.width * 0.5, viewport.width - edgeMargin - halfW)
+    let minY = min(viewport.height * 0.5, topMargin + halfH)
+    let maxY = max(viewport.height * 0.5, viewport.height - edgeMargin - halfH)
+
+    let sideMinY = topBarClearance + halfH
+    let sideMaxY = max(sideMinY, viewport.height - bottomUtilityClearance - halfH)
+    let sideCenterY = min(max((topBarClearance + viewport.height - bottomUtilityClearance) * 0.5, sideMinY), sideMaxY)
+
     switch edge {
-    case .bottom, .top:
-      EdgeInsets(top: topBarClearance, leading: 12, bottom: 12, trailing: 12)
-    case .left, .right:
-      EdgeInsets(top: topBarClearance, leading: 12, bottom: bottomUtilityClearance, trailing: 12)
+    case .bottom:
+      return CGPoint(x: viewport.width * 0.5, y: maxY)
+    case .top:
+      return CGPoint(x: viewport.width * 0.5, y: minY)
+    case .left:
+      return CGPoint(x: minX, y: sideCenterY)
+    case .right:
+      return CGPoint(x: maxX, y: sideCenterY)
     }
   }
 
@@ -86,28 +158,6 @@ enum ToolbarDockGeometry {
       bottom: 0,
       trailing: edge == .right ? sideDockClearance : 16
     )
-  }
-
-  /// Target ghost pill dimensions for the given snap edge, adapting smoothly on orientation flip.
-  static func ghostSize(
-    for targetEdge: ToolbarDockEdge,
-    currentEdge: ToolbarDockEdge,
-    measuredDock: CGSize,
-    viewport: CGSize
-  ) -> CGSize {
-    let longSpan = max(measuredDock.width, measuredDock.height)
-    let fallbackLong: CGFloat = targetEdge.isVertical ? 392 : 428
-    let targetLong = longSpan > 60 ? longSpan : fallbackLong
-
-    if targetEdge.isVertical {
-      let maxH = max(120, viewport.height - topBarClearance - bottomUtilityClearance)
-      let width = currentEdge.isVertical && measuredDock.width > 36 ? measuredDock.width : 48
-      return CGSize(width: width, height: min(targetLong, maxH))
-    } else {
-      let maxW = max(160, viewport.width - 32)
-      let height = !currentEdge.isVertical && measuredDock.height > 36 ? measuredDock.height : 44
-      return CGSize(width: min(targetLong, maxW), height: height)
-    }
   }
 }
 
@@ -162,26 +212,22 @@ struct DockGrabHandle: View {
 
 /// Translucent achromatic snap target outline shown while dragging the tool dock.
 struct ToolbarDockGhostView: View {
-  let edge: ToolbarDockEdge
+  let center: CGPoint
   let size: CGSize
 
   var body: some View {
-    ZStack(alignment: edge.alignment) {
-      Color.clear
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .fill(Color.primary.opacity(0.06))
-        .overlay(
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(
-              Color.primary.opacity(0.28),
-              style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
-            )
-        )
-        .frame(width: size.width, height: size.height)
-        .padding(ToolbarDockGeometry.dockInsets(for: edge))
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .allowsHitTesting(false)
-    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+    RoundedRectangle(cornerRadius: 12, style: .continuous)
+      .fill(Color.primary.opacity(0.06))
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .strokeBorder(
+            Color.primary.opacity(0.28),
+            style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
+          )
+      )
+      .frame(width: size.width, height: size.height)
+      .position(center)
+      .allowsHitTesting(false)
+      .transition(.opacity.combined(with: .scale(scale: 0.98)))
   }
 }
