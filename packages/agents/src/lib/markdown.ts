@@ -3,6 +3,8 @@ import { classifyMarkdownImageSource, markdownImageSourceFragment } from "@t3too
 import DOMPurify from "dompurify";
 import { Marked, type Token } from "marked";
 
+import { ASSET_URI_RE } from "./issueAttachments";
+
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 /** Web and mail links, and relative ones; any other scheme (`javascript:`, `data:`) stays text. */
@@ -10,6 +12,8 @@ const linkable = (href: string) => !/^\s*[a-z][a-z0-9+.-]*:/i.test(href) || /^\s
 
 /** Direct image URIs allowed without server signing (never `javascript:` or `data:image/svg+xml`). */
 const SAFE_DIRECT_IMAGE = /^(?:https?:\/\/|blob:|data:image\/(?:png|jpe?g|gif|webp|avif);base64,)/i;
+/** Safe resolved targets for content-addressed `asset:<sha>.<ext>` citations. */
+const SAFE_ASSET_IMAGE = /^(?:https?:\/\/|\/issues\/assets\/|blob:)/i;
 
 export interface WorkspaceImageRef {
   readonly key: string;
@@ -23,6 +27,7 @@ export type ResolvedMarkdownImage =
 export interface RenderMarkdownOptions {
   readonly workspaceRoot?: string | null | undefined;
   readonly resolveImage?: ((key: string) => ResolvedMarkdownImage | undefined) | undefined;
+  readonly resolveAssetUrl?: ((address: string) => string | undefined) | undefined;
   readonly isFailedUrl?: ((url: string) => boolean) | undefined;
   readonly labels?: { readonly loading: string; readonly unavailable: string } | undefined;
 }
@@ -89,7 +94,17 @@ function renderWorkspaceImage(
   return renderImgTag(url, token.text, token.title);
 }
 
+function renderAssetImage(token: ImageToken, options: RenderMarkdownOptions): string {
+  const labels = options.labels ?? DEFAULT_LABELS;
+  const resolved = options.resolveAssetUrl?.(token.href);
+  if (!resolved || !SAFE_ASSET_IMAGE.test(resolved) || options.isFailedUrl?.(resolved)) {
+    return unavailableSpan(token.text, token.href, labels.unavailable);
+  }
+  return renderImgTag(resolved, token.text, token.title);
+}
+
 function renderMarkdownImage(token: ImageToken, options: RenderMarkdownOptions = {}): string {
+  if (ASSET_URI_RE.test(token.href.trim())) return renderAssetImage(token, options);
   const source = classifyMarkdownImageSource(token.href, options.workspaceRoot);
   if (source._tag === "Direct") return renderDirectImage(token, source.uri, options);
   if (source._tag === "WorkspaceFile") return renderWorkspaceImage(token, source, options);

@@ -5,6 +5,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import type { Issue } from "../lib/issues.svelte";
+  import Markdown from "./Markdown.svelte";
 
   const {
     notes,
@@ -88,7 +89,7 @@
           {/if}
           <span class="ml-auto">{shortTime(note.at)}</span>
         </div>
-        <p class="wrap-break-word whitespace-pre-wrap text-foreground">{note.text}</p>
+        <Markdown source={note.text} class="min-w-0 text-xs wrap-break-word" />
       </div>
     {/each}
   </section>

@@ -36,6 +36,7 @@
     onAlternateSubmit,
     onPasteImage,
     onLeave,
+    resolveImageUrl,
     extraExtensions,
     onViewReady,
     onready,
@@ -56,6 +57,8 @@
     onPasteImage?: ((file: File) => void | Promise<void>) | undefined;
     /** Custom Escape-in-idle-normal handler (defaults to `nav.leaveEditor()`). */
     onLeave?: (() => void) | undefined;
+    /** Resolve markdown image URLs (e.g. `asset:<sha>.<ext>`) for inline CM6 live preview. */
+    resolveImageUrl?: ((address: string) => string | undefined) | undefined;
     /** Additional CodeMirror extensions (e.g., commit-title styling or mention watchers). */
     extraExtensions?: readonly Extension[] | undefined;
     /** Called once the underlying CodeMirror EditorView is mounted. */
@@ -217,7 +220,7 @@
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ "aria-label": plain(placeholder) }),
       EditorView.domEventHandlers({ paste: handlePaste, drop: handleDrop }),
-      ...(md ? [createMarkdownExtensions({ fetchLinkIcon, math: true })] : []),
+      ...(md ? [createMarkdownExtensions({ fetchLinkIcon, math: true, resolveImageUrl })] : []),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChange?.(update.state.doc.toString());
       }),

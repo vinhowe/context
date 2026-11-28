@@ -155,5 +155,8 @@ describe("drafts persistence", () => {
     expect(hasIssuePromptContent({ text: "  \n  ", image: null })).toBe(false);
     expect(hasIssuePromptContent({ text: "x", image: null })).toBe(true);
     expect(hasIssuePromptContent({ text: "", image: { bytes: new Uint8Array([1]), ext: "png" } })).toBe(true);
+    expect(hasIssuePromptContent({ text: "", image: null, attachments: [{ sha: "a".repeat(64), ext: "png" }] })).toBe(
+      true,
+    );
   });
 });

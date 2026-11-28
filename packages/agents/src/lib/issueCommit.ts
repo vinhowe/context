@@ -167,8 +167,8 @@ export function promptHeading(mode: IssuePromptMode, blockedBySelected: boolean)
 }
 
 export function promptPlaceholder(mode: IssuePromptMode): string {
-  if (mode.kind === "reject") return "Reason for reopening (shown on downstream work)";
-  if (mode.kind === "note") return "Add a note (Markdown supported, paste image to attach)";
+  if (mode.kind === "reject") return "Reason for reopening (type ![ to cite an image, ⌘V to paste)";
+  if (mode.kind === "note") return "Add a note (Markdown, ![ to cite an image, ⌘V to paste)";
   return "Issue title (or @canvas title), blank line for Markdown details";
 }
 

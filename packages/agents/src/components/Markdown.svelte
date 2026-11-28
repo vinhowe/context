@@ -2,6 +2,8 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
   import { copy, plain } from "../lib/copy";
+  import { issueAssetUrl } from "../lib/issueAttachments";
+  import { issuesStore } from "../lib/issues.svelte";
   import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
   import { assetUrlState, type EnvironmentId, type ThreadId } from "../lib/t3";
@@ -48,10 +50,12 @@
     unavailable: plain(copy("agents.item.image_unavailable")),
   });
 
+  const assetBaseUrl = $derived(issuesStore.baseUrl);
   const html = $derived(
     renderMarkdown(source, {
       workspaceRoot,
       resolveImage: (key) => resolvedImages.get(key),
+      resolveAssetUrl: (address) => issueAssetUrl(address, assetBaseUrl),
       isFailedUrl: (url) => failedUrls.has(url),
       labels,
     }),
