@@ -2,7 +2,7 @@
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
-  import { tabForStatus, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
+  import { tabForIssue, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
   import { openIssueBlockersPicker, openIssueFilterPicker } from "../lib/issues-pickers";
   import {
     ISSUE_TABS,
@@ -66,7 +66,9 @@
   function selectIssueById(id: string): void {
     const target = issuesStore.byId.get(id);
     if (!target) return;
-    if (tab === "copy" || !issueRows.some((i) => i.id === id)) route.openIssues(tabForStatus(target.status), id);
+    if (tab === "copy" || !issueRows.some((i) => i.id === id)) {
+      route.openIssues(tabForIssue(target, issuesStore.byId), id);
+    }
     nav.point("issues", id);
   }
 

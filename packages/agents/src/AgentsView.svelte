@@ -5,8 +5,10 @@
 
   import Help from "./components/Help.svelte";
   import IssuesView from "./components/IssuesView.svelte";
+  import MruSwitcher from "./components/MruSwitcher.svelte";
   import NewThread from "./components/NewThread.svelte";
   import Picker from "./components/Picker.svelte";
+  import QuickSwitcher from "./components/QuickSwitcher.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Text from "./components/Text.svelte";
@@ -17,8 +19,19 @@
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
   import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
+  import { mruStore } from "./lib/mru.svelte";
   import { route, setHashRouting } from "./lib/route.svelte";
   import { startSshPrompts } from "./lib/sshPrompts";
+  import {
+    buildIssueTargets,
+    buildThreadTargets,
+    orderMruTargets,
+    routeSwitchKey,
+    type QuickActionId,
+    type SwitchTarget,
+  } from "./lib/switcher";
+  import { startSwitcherKeys } from "./lib/switcherKeys";
+  import { shellView } from "./lib/t3";
   import type { AgentDraftSeed, AgentIssuesTarget, AgentThreadRef } from "./lib/types";
   import { cn } from "./lib/utils";
 
@@ -54,6 +67,11 @@
   const id = $derived(environmentId());
   const phase = $derived(id === null ? "registering" : connectionPhase(id));
   const knownMachines = $derived(machines());
+  const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
+  const switchTargets = $derived.by<SwitchTarget[]>(() => {
+    const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
+    return [...buildThreadTargets(knownMachines, shells), ...buildIssueTargets(issuesStore.byId)];
+  });
 
   /** An issue currently being spawned into a NewThread; cleared once the thread is created. */
   let spawningIssue = $state<Issue | null>(null);
@@ -138,13 +156,38 @@
     onThreadCreated?.(envId, threadId);
   }
 
+  function handleSwitchTarget(target: SwitchTarget): void {
+    spawningIssue = null;
+    draftSeed = null;
+    if (target.kind === "thread") {
+      route.openThread(target.environmentId, target.threadId);
+      nav.focus("transcript");
+    } else {
+      route.openIssues(target.tab, target.issueId);
+      nav.focus("issues");
+    }
+  }
+
+  function handleQuickAction(action: QuickActionId): void {
+    nav.run(action, 1);
+  }
+
   let root: HTMLDivElement;
 
+  $effect(() => {
+    if (currentSwitchKey) mruStore.record(currentSwitchKey);
+  });
   $effect(() => {
     const cleanup = startKeyboard(root);
     if (embedded) root.focus({ preventScroll: true });
     return cleanup;
   });
+  $effect(() =>
+    startSwitcherKeys({
+      getMruTargets: () => orderMruTargets(switchTargets, mruStore.entries, currentSwitchKey),
+      onCommitMru: handleSwitchTarget,
+    }),
+  );
   $effect(() => startSshPrompts());
   $effect(() =>
     nav.registerGlobal("newThread", () => {
@@ -211,3 +254,13 @@
 </div>
 {#if nav.help}<Help />{/if}
 {#if nav.picker}<Picker picker={nav.picker} />{/if}
+{#if mruStore.mode === "quick"}
+  <QuickSwitcher
+    targets={switchTargets}
+    currentKey={currentSwitchKey}
+    onSelectTarget={handleSwitchTarget}
+    onSelectAction={handleQuickAction}
+  />
+{:else if mruStore.mode === "mru"}
+  <MruSwitcher currentKey={currentSwitchKey} onCommit={handleSwitchTarget} />
+{/if}
