@@ -61,8 +61,8 @@
 </script>
 
 {#if toolMode === "ink"}
-  <div class="pointer-events-auto flex flex-col items-end gap-2">
-    <FloatingBar>
+  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
       {#each prefs.pen_presets as width, idx (idx)}
         {@const active = prefs.active_pen_preset === idx}
         {@const diameter = Math.max(4, Math.min(16, width * 1.15 + 2.5))}
@@ -130,8 +130,8 @@
     {/if}
   </div>
 {:else if toolMode === "eraser"}
-  <div class="pointer-events-auto flex flex-col items-end gap-2">
-    <FloatingBar>
+  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
       {#each prefs.eraser_presets as radius, idx (idx)}
         {@const active = prefs.active_eraser_preset === idx}
         {@const diameter = Math.max(7, Math.min(18, radius * 0.28 + 5))}

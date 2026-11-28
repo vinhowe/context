@@ -1,8 +1,11 @@
 // Figma-grade Web platform input adapter:
 // - Direct 1:1 trackpad pinch zoom + smooth exponential zoom spring for mouse-wheel ticks
-// - Safari native gesturestart/gesturechange pinch handling
+// - Unified multi-touch 2-finger pan + midpoint pinch-zoom (iOS Safari / touchscreens)
+// - Safari native gesturestart/gesturechange pinch handling for desktop trackpads
 // - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
+
+import { MultiTouchTracker } from "#lib/touch-gesture";
 
 export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser" | "lasso" | "section" | "connector";
 
@@ -82,10 +85,11 @@ export class CanvasInputController {
   private zoomAnchorX = 0;
   private zoomAnchorY = 0;
   private activePointerId: number | null = null;
+  private touch = new MultiTouchTracker();
   private lastGestureScale = 1;
   private lastTickMs = 0;
   private sampleScratch = new Float64Array(64);
-  private cleanup: (() => void) | null = null;
+  private ac: AbortController | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -93,48 +97,32 @@ export class CanvasInputController {
   ) {}
 
   attach(): void {
-    const onWheel = (e: WheelEvent): void => this.handleWheel(e);
-    const onPointerDown = (e: PointerEvent): void => this.handlePointerDown(e);
-    const onPointerMove = (e: PointerEvent): void => this.handlePointerMove(e);
-    const onPointerUp = (e: PointerEvent): void => this.handlePointerUp(e);
-    const onPointerCancel = (e: PointerEvent): void => this.handlePointerCancel(e);
-    const onPointerLeave = (): void => this.cb.onHoverEnd();
-    const onKeyDown = (e: KeyboardEvent): void => this.handleKeyDown(e);
-    const onKeyUp = (e: KeyboardEvent): void => this.handleKeyUp(e);
-    const onBlur = (): void => this.resetModifiers();
-    const onGestureStart = (e: Event): void => this.handleGestureStart(e as SafariGestureEvent);
-    const onGestureChange = (e: Event): void => this.handleGestureChange(e as SafariGestureEvent);
+    this.detach();
+    const ac = new AbortController();
+    this.ac = ac;
+    const { signal } = ac;
+    const nonPassive = { passive: false, signal };
 
-    this.canvas.addEventListener("wheel", onWheel, { passive: false });
-    this.canvas.addEventListener("pointerdown", onPointerDown);
-    this.canvas.addEventListener("pointermove", onPointerMove);
-    this.canvas.addEventListener("pointerup", onPointerUp);
-    this.canvas.addEventListener("pointercancel", onPointerCancel);
-    this.canvas.addEventListener("pointerleave", onPointerLeave);
-    this.canvas.addEventListener("gesturestart", onGestureStart, { passive: false });
-    this.canvas.addEventListener("gesturechange", onGestureChange, { passive: false });
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", onBlur);
-
-    this.cleanup = () => {
-      this.canvas.removeEventListener("wheel", onWheel);
-      this.canvas.removeEventListener("pointerdown", onPointerDown);
-      this.canvas.removeEventListener("pointermove", onPointerMove);
-      this.canvas.removeEventListener("pointerup", onPointerUp);
-      this.canvas.removeEventListener("pointercancel", onPointerCancel);
-      this.canvas.removeEventListener("pointerleave", onPointerLeave);
-      this.canvas.removeEventListener("gesturestart", onGestureStart);
-      this.canvas.removeEventListener("gesturechange", onGestureChange);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
-    };
+    this.canvas.addEventListener("wheel", (e) => this.handleWheel(e), nonPassive);
+    this.canvas.addEventListener("pointerdown", (e) => this.handlePointerDown(e), { signal });
+    this.canvas.addEventListener("pointermove", (e) => this.handlePointerMove(e), { signal });
+    this.canvas.addEventListener("pointerup", (e) => this.handlePointerUp(e), { signal });
+    this.canvas.addEventListener("pointercancel", (e) => this.handlePointerCancel(e), { signal });
+    this.canvas.addEventListener("pointerleave", () => this.cb.onHoverEnd(), { signal });
+    this.canvas.addEventListener("touchstart", (e) => this.handleTouchStart(e), nonPassive);
+    this.canvas.addEventListener("touchmove", (e) => e.preventDefault(), nonPassive);
+    this.canvas.addEventListener("gesturestart", (e) => this.handleGestureStart(e as SafariGestureEvent), nonPassive);
+    this.canvas.addEventListener("gesturechange", (e) => this.handleGestureChange(e as SafariGestureEvent), nonPassive);
+    this.canvas.addEventListener("gestureend", (e) => e.preventDefault(), nonPassive);
+    window.addEventListener("keydown", (e) => this.handleKeyDown(e), { signal });
+    window.addEventListener("keyup", (e) => this.handleKeyUp(e), { signal });
+    window.addEventListener("blur", () => this.resetModifiers(), { signal });
   }
 
   detach(): void {
-    this.cleanup?.();
-    this.cleanup = null;
+    this.ac?.abort();
+    this.ac = null;
+    this.touch.reset();
   }
 
   /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
@@ -201,6 +189,12 @@ export class CanvasInputController {
     }
   }
 
+  private handleTouchStart(e: TouchEvent): void {
+    // Only prevent default on multi-touch so iOS Safari never hijacks 2-finger pan/pinch,
+    // while keeping single-tap click/dblclick semantics intact.
+    if (e.touches.length >= 2) e.preventDefault();
+  }
+
   private handleGestureStart(e: SafariGestureEvent): void {
     e.preventDefault();
     this.lastGestureScale = e.scale || 1;
@@ -208,6 +202,8 @@ export class CanvasInputController {
 
   private handleGestureChange(e: SafariGestureEvent): void {
     e.preventDefault();
+    // On iOS/iPadOS touch screens, MultiTouchTracker already drives 1:1 pan + midpoint pinch.
+    if (this.touch.hasActiveTouch()) return;
     const scale = e.scale || 1;
     const ratio = scale / Math.max(this.lastGestureScale, 0.001);
     this.lastGestureScale = scale;
@@ -217,11 +213,22 @@ export class CanvasInputController {
     this.pendingDirectLogZoom += Math.log(ratio);
   }
 
-  private handlePointerDown(e: PointerEvent): void {
-    if (e.button !== 0 && e.button !== 1) return;
-    const pt = this.canvasPoint(e.clientX, e.clientY);
+  private capturePointer(pointerId: number): void {
+    try {
+      this.canvas.setPointerCapture(pointerId);
+    } catch {
+      // Synthetic or already-ended pointers cannot be captured.
+    }
+  }
+
+  private cancelActivePointer(): void {
+    if (this.activePointerId === null) return;
+    this.activePointerId = null;
+    this.cb.onPointerCancel();
+  }
+
+  private startSinglePointer(e: PointerEvent, pt: { x: number; y: number }): void {
     this.activePointerId = e.pointerId;
-    this.canvas.setPointerCapture(e.pointerId);
     this.cb.onPointerDown({
       x: pt.x,
       y: pt.y,
@@ -232,13 +239,48 @@ export class CanvasInputController {
     });
   }
 
-  private handlePointerMove(e: PointerEvent): void {
+  private handlePointerDown(e: PointerEvent): void {
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    if (this.activePointerId !== e.pointerId) {
-      this.cb.onHover(pt.x, pt.y);
+    if (e.pointerType === "touch") {
+      this.capturePointer(e.pointerId);
+      const outcome = this.touch.pointerDown(e.pointerId, pt.x, pt.y);
+      if (outcome === "enter_multi") {
+        this.cancelActivePointer();
+        this.cb.onHoverEnd();
+      } else if (outcome === "single" && this.activePointerId === null) {
+        this.startSinglePointer(e, pt);
+      }
       return;
     }
-    const events = e.getCoalescedEvents();
+    if (e.button !== 0 && e.button !== 1) return;
+    this.capturePointer(e.pointerId);
+    this.startSinglePointer(e, pt);
+  }
+
+  private handleTouchMove(e: PointerEvent, pt: { x: number; y: number }): boolean {
+    const outcome = this.touch.pointerMove(e.pointerId, pt.x, pt.y);
+    if (outcome.kind === "single") return false;
+    if (outcome.kind === "transform") {
+      const { dx, dy, anchorX, anchorY, scale } = outcome.delta;
+      this.pendingPanX += dx;
+      this.pendingPanY += dy;
+      if (scale !== 1) {
+        this.zoomAnchorX = anchorX;
+        this.zoomAnchorY = anchorY;
+        this.pendingDirectLogZoom += Math.log(scale);
+      }
+    }
+    return true;
+  }
+
+  private handlePointerMove(e: PointerEvent): void {
+    const pt = this.canvasPoint(e.clientX, e.clientY);
+    if (e.pointerType === "touch" && this.handleTouchMove(e, pt)) return;
+    if (this.activePointerId !== e.pointerId) {
+      if (e.pointerType !== "touch") this.cb.onHover(pt.x, pt.y);
+      return;
+    }
+    const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     const list = events.length > 0 ? events : [e];
     const needed = list.length * 4;
     if (this.sampleScratch.length < needed) {
@@ -258,16 +300,18 @@ export class CanvasInputController {
   }
 
   private handlePointerUp(e: PointerEvent): void {
+    if (e.pointerType === "touch" && this.touch.pointerEnd(e.pointerId) === "ignore") return;
     if (this.activePointerId !== e.pointerId) return;
     this.activePointerId = null;
     const pt = this.canvasPoint(e.clientX, e.clientY);
     this.cb.onPointerUp(pt.x, pt.y, e.timeStamp, e.pressure);
+    if (e.pointerType === "touch") this.cb.onHoverEnd();
   }
 
   private handlePointerCancel(e: PointerEvent): void {
+    if (e.pointerType === "touch" && this.touch.pointerEnd(e.pointerId) === "ignore") return;
     if (this.activePointerId !== e.pointerId) return;
-    this.activePointerId = null;
-    this.cb.onPointerCancel();
+    this.cancelActivePointer();
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
@@ -285,10 +329,8 @@ export class CanvasInputController {
   }
 
   private resetModifiers(): void {
-    if (this.activePointerId !== null) {
-      this.activePointerId = null;
-      this.cb.onPointerCancel();
-    }
+    this.touch.reset();
+    this.cancelActivePointer();
     this.cb.onResetModifiers();
   }
 }

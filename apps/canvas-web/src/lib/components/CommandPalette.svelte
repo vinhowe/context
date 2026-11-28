@@ -65,7 +65,7 @@
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center bg-foreground/15 px-4 pt-[14vh] backdrop-blur-[2px]"
+    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/15 px-4 pt-[max(3rem,14vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
     onpointerdown={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}

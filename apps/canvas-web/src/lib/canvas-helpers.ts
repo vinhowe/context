@@ -240,8 +240,10 @@ interface LoopHooks {
 /** Drive the canvas animation frame loop, dark-mode listener, and resize listener. */
 export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
   const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const visualViewport = window.visualViewport;
   mediaDark.addEventListener("change", hooks.onDirty);
   window.addEventListener("resize", hooks.onDirty);
+  visualViewport?.addEventListener("resize", hooks.onDirty);
   let rafId = 0;
   let lastTickMs = performance.now();
   const tick = (nowMs: number): void => {
@@ -260,6 +262,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
       cancelAnimationFrame(rafId);
       mediaDark.removeEventListener("change", hooks.onDirty);
       window.removeEventListener("resize", hooks.onDirty);
+      visualViewport?.removeEventListener("resize", hooks.onDirty);
     },
   };
 }
