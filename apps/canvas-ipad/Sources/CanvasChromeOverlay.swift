@@ -67,6 +67,8 @@ struct CanvasChromeOverlay: View {
         }
 
         dockLayer
+
+        CanvasHoverTooltipOverlay(viewportSize: viewportSize)
       }
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
@@ -225,6 +227,7 @@ struct CanvasChromeOverlay: View {
         previewEdge = nil
       }
     case .selectEdge(let edge):
+      tooltipCoordinator.dismiss()
       dragStartCenter = nil
       snapTo(edge)
     }

@@ -49,6 +49,8 @@ struct FloatingBar<Content: View>: View {
 /// Slim split top bar: brand/search/sync on top-left, undo/redo/zoom on top-right.
 /// Stays compact and overflow-free across landscape, portrait, and Split View widths.
 struct CanvasTopBarView: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
   let bridge: CanvasEngineBridge
   let viewportWidth: CGFloat
   var isTopDocked: Bool = false
@@ -74,6 +76,7 @@ struct CanvasTopBarView: View {
         Divider().frame(height: 18)
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.isPaletteOpen = true
         } label: {
           Image(systemName: "magnifyingglass")
@@ -125,6 +128,7 @@ struct CanvasTopBarView: View {
 
       FloatingBar {
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.undo()
         } label: {
           Image(systemName: "arrow.uturn.backward")
@@ -144,6 +148,7 @@ struct CanvasTopBarView: View {
         )
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.redo()
         } label: {
           Image(systemName: "arrow.uturn.forward")
@@ -165,6 +170,7 @@ struct CanvasTopBarView: View {
         Divider().frame(height: 18)
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.resetCamera()
         } label: {
           Text("\(bridge.zoomPercent)%")
@@ -193,6 +199,7 @@ struct CanvasTopBarView: View {
 
 private struct DockToolButton: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
   let systemImage: String
   let copyId: String
@@ -212,7 +219,10 @@ private struct DockToolButton: View {
   }
 
   var body: some View {
-    Button(action: action) {
+    Button {
+      tooltipCoordinator?.dismiss()
+      action()
+    } label: {
       HStack(spacing: 6) {
         Image(systemName: systemImage)
           .font(.body.weight(.medium))
