@@ -134,6 +134,7 @@ function answerAt(sidebar: SidebarWindow, entry: Id): void {
 /** Which features get used, on this device (usage.ts); dev and test data keep their own. */
 let usage: UsageLog | null = null;
 let agentsBackend: AgentsBackend | null = null;
+let sidebarWin: SidebarWindow | null = null;
 
 function startUsage(dir: string, device: string): UsageLog {
   const u = new UsageLog(dir, device);
@@ -214,6 +215,7 @@ function start(): void {
     page: pageUrl(),
     holdOpen: () => cycle?.active ?? false,
   });
+  sidebarWin = sidebar;
   cycle = new Cycle(sidebar, native);
   const { writing, agents } = startCompanionWindows(sidebar, place.test);
   const popouts = startPopOuts(here, app.getPath("userData"));
@@ -267,7 +269,8 @@ async function prepareShutdown(): Promise<void> {
   flushAllSessions();
   usage?.flush();
   globalShortcut.unregisterAll();
-  native?.unpin(!restarting(), true); // give windows back their space (skipped on restart)
+  if (sidebarWin) sidebarWin.unpin(!restarting(), true);
+  else native?.unpin(!restarting(), true); // give windows back their space (skipped on restart)
   await agentsBackend?.stop();
 }
 

@@ -9,6 +9,7 @@ import { report } from "./diag.js";
 export interface NativeWM {
   trusted(prompt?: boolean): boolean;
   modifierFlags(): number;
+  mouseDown?(): boolean;
   pin(layout: { strip: Rectangle; usable: Rectangle }): void;
   /** Stop keeping the strip clear, putting windows back (`restore`); returns at once, unless
    *  `quitting` (then it waits until they're back). */
