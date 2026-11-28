@@ -63,7 +63,7 @@ function randHex(bytes: number): string {
   return [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export const newIssueId = (): string => `i-${randHex(3)}`;
+const newIssueId = (): string => `i-${randHex(3)}`;
 export const newOpId = (): string => `op-${Date.now().toString(36)}-${randHex(4)}`;
 export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");

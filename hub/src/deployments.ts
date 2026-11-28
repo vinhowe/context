@@ -42,7 +42,7 @@ const validSha = (v: unknown): string | undefined => {
 };
 
 /** Normalize app identifiers to deployment buckets (`sidebar`, `canvas-web`, `canvas-ipad`). */
-export function normalizeDeploymentApp(app: string): string {
+function normalizeDeploymentApp(app: string): string {
   const clean = app.trim().toLowerCase();
   if (clean === "canvas-ipad") return "canvas-ipad";
   if (clean === "canvas" || clean === "canvas-web") return "canvas-web";
@@ -51,7 +51,7 @@ export function normalizeDeploymentApp(app: string): string {
 }
 
 /** Infer which deployed app should be checked for an issue based on its app and tags. */
-export function targetAppForIssue(issue: Pick<Issue, "app" | "tags">): string {
+function targetAppForIssue(issue: Pick<Issue, "app" | "tags">): string {
   if (issue.app) return normalizeDeploymentApp(issue.app);
   const tags = issue.tags.map((t) => t.toLowerCase());
   if (tags.includes("canvas-ipad")) return "canvas-ipad";
@@ -74,7 +74,7 @@ function commitFromLatestNote(notes: readonly { text: string }[]): string | null
 }
 
 /** Extract the latest fix commit SHA recorded on an issue (verifiedCommit -> verifications -> notes). */
-export function fixCommitForIssue(issue: Pick<Issue, "verifiedCommit" | "verifications" | "notes">): string | null {
+function fixCommitForIssue(issue: Pick<Issue, "verifiedCommit" | "verifications" | "notes">): string | null {
   return (
     validSha(issue.verifiedCommit) ??
     latestCommitIn(issue.verifications ?? []) ??
@@ -83,7 +83,7 @@ export function fixCommitForIssue(issue: Pick<Issue, "verifiedCommit" | "verific
   );
 }
 
-export function parseDeploymentInput(raw: unknown): DeploymentRecord | null {
+function parseDeploymentInput(raw: unknown): DeploymentRecord | null {
   if (!isRecord(raw)) return null;
   const rawApp = nonEmptyStr(raw.app, 64);
   const runningSha = validSha(raw.runningSha);

@@ -73,6 +73,7 @@ export const panelApi: SidebarApi = {
   copy: (text) => void navigator.clipboard.writeText(text),
   recordUsage: nothing,
   pendingUpdate: () => Promise.resolve(null),
+  buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
   onUpdateChanged: on("update:changed"),
   restartToUpdate: nothing,
 };
