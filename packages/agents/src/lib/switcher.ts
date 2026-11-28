@@ -231,7 +231,14 @@ function browseQuickItems(input: QuickRankInput): RankedQuickItem[] {
 
 function searchMetadata(item: QuickItem): string {
   if (item.kind === "issue") {
-    return [item.issueId, item.title, item.status, issueStatusLabel(item.status), item.app ?? ""].join(" ");
+    return [
+      item.issueId,
+      item.title,
+      item.status,
+      issueStatusLabel(item.status),
+      item.blocked ? "blocked" : "",
+      item.app ?? "",
+    ].join(" ");
   }
   if (item.kind === "thread") {
     return [item.title, item.projectTitle, item.machineLabel ?? "", item.status].join(" ");

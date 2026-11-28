@@ -235,7 +235,7 @@ export type AgentsOpenTarget =
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
       kind: "issues";
-      tab?: "verify" | "ready" | "active" | "later" | "copy" | "all";
+      tab?: "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
       issueId?: string;
     };
 

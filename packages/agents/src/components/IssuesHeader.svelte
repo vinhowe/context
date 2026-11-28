@@ -31,6 +31,8 @@
   } = $props();
 
   const verifyTooltip = $derived(verifyTabTooltip(groupVerifyIssues(issuesStore.verify, issuesStore.verifyStatuses)));
+  const appFilterTooltip = "Filter by app ({ / } to switch)";
+  const appFilterKeys = ["{", "}"] as const;
 </script>
 
 <MainTopbar class="justify-between">
@@ -91,6 +93,7 @@
   <div
     role="toolbar"
     aria-label="Filter by sub-service"
+    title={appFilterTooltip}
     data-app-filter-bar="true"
     class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 px-3 py-1 sm:px-4"
   >
@@ -146,5 +149,11 @@
         </span>
       </button>
     {/each}
+    <span
+      class="ml-auto hidden items-center gap-1 text-[0.625rem] text-muted-foreground @[28rem]:inline-flex"
+      title={appFilterTooltip}
+    >
+      {#each appFilterKeys as key (key)}<Kbd>{key}</Kbd>{/each}
+    </span>
   </div>
 {/if}

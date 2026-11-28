@@ -5,6 +5,7 @@ import { nav } from "../keys/nav.svelte";
 import { countIssuesByApp, ISSUE_APPS, normalizeIssueApp, type IssueAppId } from "./issueApps";
 import { TAB_LABELS } from "./issues-helpers";
 import { ISSUE_TABS, issuesStore, type Issue, type IssueTab } from "./issues.svelte";
+import { issueUndoStack } from "./issueUndo";
 
 export function openIssueBlockersPicker(issue: Issue | null): void {
   if (!issue) return;
@@ -22,6 +23,23 @@ export function openIssueBlockersPicker(issue: Issue | null): void {
     })),
     onPick: (blockerId) => {
       void issuesStore.toggleBlocker(issue.id, blockerId).then((res) => {
+        if (res === "added") {
+          issueUndoStack.push({
+            kind: "blocker",
+            issueId: issue.id,
+            blockerId,
+            action: "remove",
+            label: `blocking ${issue.id}`,
+          });
+        } else if (res === "removed") {
+          issueUndoStack.push({
+            kind: "blocker",
+            issueId: issue.id,
+            blockerId,
+            action: "add",
+            label: `unblocking ${issue.id}`,
+          });
+        }
         nav.message =
           res === "cycle"
             ? "Skipped: would create a cycle"

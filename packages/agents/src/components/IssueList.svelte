@@ -13,6 +13,8 @@
   import {
     hasNonLiveVerify,
     hasRestartableStaged,
+    VERIFY_NOT_DEPLOYED_HEADER_ID,
+    VERIFY_STAGED_HEADER_ID,
     type VerifyBucketExpanded,
     type VerifyGroups,
   } from "../lib/verify-groups";
@@ -140,12 +142,23 @@
 
     {#if verifyGroups.staged.length > 0}
       <div data-verify-section="staged">
-        <div class="flex items-center gap-1 border-b bg-amber-500/10 pr-2">
+        <div
+          data-nav-id={VERIFY_STAGED_HEADER_ID}
+          data-cursor={VERIFY_STAGED_HEADER_ID === cursor || undefined}
+          class={cn(
+            "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-amber-500/10 pr-2",
+            VERIFY_STAGED_HEADER_ID === cursor &&
+              (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
+          )}
+        >
           <button
             type="button"
             tabindex={-1}
             aria-expanded={verifyExpanded.staged}
-            onclick={() => onToggleVerifyBucket?.("staged")}
+            onclick={() => {
+              nav.point("issues", VERIFY_STAGED_HEADER_ID);
+              onToggleVerifyBucket?.("staged");
+            }}
             class="flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
           >
             <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")} />
@@ -158,6 +171,7 @@
               type="button"
               tabindex={-1}
               disabled={restarting}
+              title="Restart to apply staged update (R)"
               onclick={triggerRestart}
               class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-800 transition hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
             >
@@ -179,9 +193,18 @@
         <button
           type="button"
           tabindex={-1}
+          data-nav-id={VERIFY_NOT_DEPLOYED_HEADER_ID}
+          data-cursor={VERIFY_NOT_DEPLOYED_HEADER_ID === cursor || undefined}
           aria-expanded={verifyExpanded.notDeployed}
-          onclick={() => onToggleVerifyBucket?.("notDeployed")}
-          class="flex w-full items-center gap-1.5 border-b bg-muted/35 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60"
+          onclick={() => {
+            nav.point("issues", VERIFY_NOT_DEPLOYED_HEADER_ID);
+            onToggleVerifyBucket?.("notDeployed");
+          }}
+          class={cn(
+            "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60",
+            VERIFY_NOT_DEPLOYED_HEADER_ID === cursor &&
+              (active ? "border-l-primary bg-accent/80 text-foreground" : "border-l-muted-foreground/40 bg-accent/40"),
+          )}
         >
           <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.notDeployed && "rotate-90")} />
           <Clock class="size-3 shrink-0" />

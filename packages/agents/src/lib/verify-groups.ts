@@ -4,6 +4,16 @@ import type { IssueAppId } from "./issueApps";
 import type { VerifyBuildState, VerifyBuildStatus } from "./verify-status";
 
 export type VerifyBucket = "live" | "unchecked" | "staged" | "not_deployed";
+export type VerifyCollapsibleBucket = "staged" | "notDeployed";
+
+export const VERIFY_STAGED_HEADER_ID = "verify:staged";
+export const VERIFY_NOT_DEPLOYED_HEADER_ID = "verify:not-deployed";
+
+export function verifyBucketForNavId(id: string | null): VerifyCollapsibleBucket | null {
+  if (id === VERIFY_STAGED_HEADER_ID) return "staged";
+  if (id === VERIFY_NOT_DEPLOYED_HEADER_ID) return "notDeployed";
+  return null;
+}
 
 export interface VerifyGroups {
   readonly live: readonly Issue[];
@@ -97,6 +107,23 @@ export function visibleVerifyIssues(groups: VerifyGroups, expanded: VerifyBucket
   if (expanded.staged) out.push(...groups.staged);
   if (expanded.notDeployed) out.push(...groups.notDeployed);
   return out;
+}
+
+/** Navigable row ids in screen order for the Verify tab, including collapsible section headers. */
+export function visibleVerifyNavIds(groups: VerifyGroups, expanded: VerifyBucketExpanded): string[] {
+  if (!hasNonLiveVerify(groups)) {
+    return [...groups.live, ...groups.unchecked].map((issue) => issue.id);
+  }
+  const ids: string[] = [...groups.live.map((issue) => issue.id), ...groups.unchecked.map((issue) => issue.id)];
+  if (groups.staged.length > 0) {
+    ids.push(VERIFY_STAGED_HEADER_ID);
+    if (expanded.staged) ids.push(...groups.staged.map((issue) => issue.id));
+  }
+  if (groups.notDeployed.length > 0) {
+    ids.push(VERIFY_NOT_DEPLOYED_HEADER_ID);
+    if (expanded.notDeployed) ids.push(...groups.notDeployed.map((issue) => issue.id));
+  }
+  return ids;
 }
 
 export function verifyTabTooltip(groups: VerifyGroups): string | undefined {

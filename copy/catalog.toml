@@ -853,6 +853,14 @@ template = "Restore the archived thread"
 status = "draft"
 template = "Up"
 
+[entries."agents.keys.appNext"]
+status = "draft"
+template = "Next app filter"
+
+[entries."agents.keys.appPrev"]
+status = "draft"
+template = "Previous app filter"
+
 [entries."agents.keys.approveIssue"]
 status = "draft"
 template = "Approve and close issue (or approve copy)"
@@ -899,7 +907,15 @@ template = "Add a note to the issue"
 
 [entries."agents.keys.openIssue"]
 status = "draft"
-template = "Open linked thread"
+template = "Open linked thread or toggle section"
+
+[entries."agents.keys.toggleSection"]
+status = "draft"
+template = "Expand or collapse verify section"
+
+[entries."agents.keys.restartBuild"]
+status = "draft"
+template = "Restart app to test staged update"
 
 [entries."agents.keys.parkIssue"]
 status = "draft"
@@ -920,6 +936,10 @@ template = "Next issues tab"
 [entries."agents.keys.tabPrev"]
 status = "draft"
 template = "Previous issues tab"
+
+[entries."agents.keys.undoIssue"]
+status = "draft"
+template = "Undo last issue action"
 
 [entries."agents.keys.yank"]
 status = "draft"

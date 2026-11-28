@@ -9,11 +9,34 @@ import {
   type IssueOp,
 } from "@context/issues/core";
 
-import type { IssueAppId } from "./issueApps";
+import { issueAppOf, type IssueAppId } from "./issueApps";
 import { extractAssetRefs } from "./issueAttachments";
 
-export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
-export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
+export type IssueTab = "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
+export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "blocked", "later", "copy", "all"];
+
+export function stepIssueTab(tab: IssueTab, delta: number): IssueTab {
+  const idx = ISSUE_TABS.indexOf(tab);
+  return ISSUE_TABS[(idx + delta + ISSUE_TABS.length) % ISSUE_TABS.length] ?? tab;
+}
+
+export function editPromptModeFor(issue: Issue): IssuePromptMode {
+  return { kind: "edit", issueId: issue.id, title: issue.title, body: issue.body ?? "", app: issueAppOf(issue) };
+}
+
+export function newPromptModeFor(
+  tab: IssueTab,
+  appFilter: IssueAppId | null,
+  selected: Issue | null,
+  defaultBlocked: boolean,
+): IssuePromptMode {
+  return {
+    kind: "new",
+    defaultLater: tab === "later",
+    ...(appFilter ? { defaultApp: appFilter } : {}),
+    ...(selected ? { blocker: { id: selected.id, title: selected.title }, defaultBlocked } : {}),
+  };
+}
 
 export type IssuePromptMode =
   | {
@@ -48,6 +71,7 @@ export const TAB_LABELS: Record<IssueTab, string> = {
   verify: "Verify",
   ready: "Ready",
   active: "Active",
+  blocked: "Blocked",
   later: "Later",
   copy: "Copy",
   all: "All",
@@ -63,11 +87,19 @@ export function isIssueBlocked(
   });
 }
 
+export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
+  const out: Issue[] = [];
+  for (const issue of byId.values()) {
+    if (issue.status === "open" && isIssueBlocked(issue, byId)) out.push(issue);
+  }
+  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
 export function tabForStatus(status: Issue["status"], blocked = false): IssueTab {
   if (status === "verify") return "verify";
   if (status === "in_progress") return "active";
   if (status === "later") return "later";
-  if (status === "open" && !blocked) return "ready";
+  if (status === "open") return blocked ? "blocked" : "ready";
   return "all";
 }
 
