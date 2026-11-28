@@ -3,6 +3,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveGitCommonDir, type Issue } from "@context/issues";
+import {
+  deriveTargetApps,
+  normalizeDeploymentApp,
+  overallVerifyState,
+  pickPrimaryTarget,
+  readCommitApps,
+  type VerifyBuildState,
+} from "./verify-targets.js";
+
+export type { VerifyBuildState };
 
 export interface DeploymentRecord {
   app: string;
@@ -12,16 +22,24 @@ export interface DeploymentRecord {
   updatedAt: string;
 }
 
-export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
+export interface VerifyTargetStatus {
+  readonly app: string;
+  readonly state: VerifyBuildState;
+  readonly runningSha?: string | undefined;
+  readonly stagedSha?: string | null | undefined;
+  readonly device?: string | undefined;
+  readonly updatedAt?: string | undefined;
+}
 
 export interface VerifyBuildStatus {
   state: VerifyBuildState;
   targetApp: string;
-  fixSha?: string;
-  runningSha?: string;
-  stagedSha?: string | null;
-  device?: string;
-  updatedAt?: string;
+  fixSha?: string | undefined;
+  runningSha?: string | undefined;
+  stagedSha?: string | null | undefined;
+  device?: string | undefined;
+  updatedAt?: string | undefined;
+  readonly targets?: readonly VerifyTargetStatus[] | undefined;
 }
 
 export interface ViewerBuildHint {
@@ -40,24 +58,6 @@ const validSha = (v: unknown): string | undefined => {
   const s = nonEmptyStr(v, 40);
   return s && HEX_SHA.test(s) ? s.toLowerCase() : undefined;
 };
-
-/** Normalize app identifiers to deployment buckets (`sidebar`, `canvas-web`, `canvas-ipad`). */
-function normalizeDeploymentApp(app: string): string {
-  const clean = app.trim().toLowerCase();
-  if (clean === "canvas-ipad") return "canvas-ipad";
-  if (clean === "canvas" || clean === "canvas-web") return "canvas-web";
-  if (clean === "sidebar" || clean === "agents" || clean === "sidebar-writing") return "sidebar";
-  return clean;
-}
-
-/** Infer which deployed app should be checked for an issue based on its app and tags. */
-function targetAppForIssue(issue: Pick<Issue, "app" | "tags">): string {
-  if (issue.app) return normalizeDeploymentApp(issue.app);
-  const tags = issue.tags.map((t) => t.toLowerCase());
-  if (tags.includes("canvas-ipad")) return "canvas-ipad";
-  if (tags.includes("canvas") || tags.includes("canvas-web")) return "canvas-web";
-  return "sidebar";
-}
 
 function latestCommitIn(items: readonly { commit?: string }[]): string | null {
   for (let i = items.length - 1; i >= 0; i -= 1) {
@@ -81,6 +81,19 @@ function fixCommitForIssue(issue: Pick<Issue, "verifiedCommit" | "verifications"
     latestCommitIn(issue.notes) ??
     commitFromLatestNote(issue.notes)
   );
+}
+
+function collectIssueCommits(
+  issue: Pick<Issue, "verifiedCommit" | "verifications" | "notes">,
+  fixSha: string | null,
+): string[] {
+  const seen = new Set<string>();
+  if (fixSha) seen.add(fixSha);
+  for (const v of issue.verifications ?? []) {
+    const sha = validSha(v.commit);
+    if (sha) seen.add(sha);
+  }
+  return [...seen];
 }
 
 function parseDeploymentInput(raw: unknown): DeploymentRecord | null {
@@ -146,13 +159,15 @@ function mergeViewerBuild(
   return merged;
 }
 
-function buildStatusMeta(
-  targetApp: string,
-  fixSha: string | null,
-  dep: DeploymentRecord | null,
-): Omit<VerifyBuildStatus, "state"> {
-  const out: Omit<VerifyBuildStatus, "state"> = { targetApp };
-  if (fixSha) out.fixSha = fixSha;
+function buildTargetStatus(app: string, state: VerifyBuildState, dep: DeploymentRecord | null): VerifyTargetStatus {
+  const out: {
+    app: string;
+    state: VerifyBuildState;
+    runningSha?: string;
+    stagedSha?: string | null;
+    device?: string;
+    updatedAt?: string;
+  } = { app, state };
   if (dep) {
     out.runningSha = dep.runningSha;
     out.stagedSha = dep.stagedSha ?? null;
@@ -162,11 +177,32 @@ function buildStatusMeta(
   return out;
 }
 
+function copyPrimaryMeta(out: VerifyBuildStatus, primary: VerifyTargetStatus | undefined): void {
+  if (!primary) return;
+  if (primary.runningSha) out.runningSha = primary.runningSha;
+  if (primary.stagedSha !== undefined) out.stagedSha = primary.stagedSha;
+  if (primary.device) out.device = primary.device;
+  if (primary.updatedAt) out.updatedAt = primary.updatedAt;
+}
+
+function assembleVerifyStatus(
+  state: VerifyBuildState,
+  primary: VerifyTargetStatus | undefined,
+  fixSha: string | null,
+  targets: readonly VerifyTargetStatus[],
+): VerifyBuildStatus {
+  const out: VerifyBuildStatus = { state, targetApp: primary?.app ?? "sidebar", targets };
+  if (fixSha) out.fixSha = fixSha;
+  copyPrimaryMeta(out, primary);
+  return out;
+}
+
 export class DeploymentTracker {
   private readonly filePath: string;
   private readonly gitDir: string | null;
   private readonly records = new Map<string, DeploymentRecord>();
   private readonly ancestryCache = new Map<string, boolean>();
+  private readonly commitAppsCache = new Map<string, readonly string[]>();
 
   constructor(storeDir: string, gitDir?: string) {
     mkdirSync(storeDir, { recursive: true });
@@ -226,6 +262,16 @@ export class DeploymentTracker {
     return res;
   }
 
+  private commitAppsFor(sha: string): readonly string[] | null {
+    const key = sha.toLowerCase();
+    const cached = this.commitAppsCache.get(key);
+    if (cached !== undefined) return cached;
+    if (!this.gitDir) return null;
+    const apps = readCommitApps(this.gitDir, key);
+    if (apps !== null) this.commitAppsCache.set(key, apps);
+    return apps;
+  }
+
   private resolveTargetBuild(targetApp: string, viewer?: ViewerBuildHint): DeploymentRecord | null {
     const stored = this.latestForApp(targetApp);
     if (!viewer) return stored;
@@ -242,13 +288,35 @@ export class DeploymentTracker {
     return inRunning === false ? "not_deployed" : "unknown";
   }
 
+  private classifyTarget(
+    fixSha: string | null,
+    fixResolvable: boolean,
+    dep: DeploymentRecord | null,
+  ): VerifyBuildState {
+    if (!fixSha) return "unknown";
+    if (dep) return this.classifyBuild(fixSha, dep);
+    return fixResolvable ? "not_deployed" : "unknown";
+  }
+
   statusForIssue(issue: Issue, viewer?: ViewerBuildHint): VerifyBuildStatus {
-    const targetApp = targetAppForIssue(issue);
     const fixSha = fixCommitForIssue(issue);
-    const dep = this.resolveTargetBuild(targetApp, viewer);
-    const meta = buildStatusMeta(targetApp, fixSha, dep);
-    const state: VerifyBuildState = fixSha && dep ? this.classifyBuild(fixSha, dep) : "unknown";
-    return { state, ...meta };
+    const fixCommitApps = fixSha ? this.commitAppsFor(fixSha) : null;
+    const fixResolvable = fixCommitApps !== null;
+    const commitApps: string[] = [...(fixCommitApps ?? [])];
+    for (const sha of collectIssueCommits(issue, fixSha)) {
+      if (sha === fixSha) continue;
+      const apps = this.commitAppsFor(sha);
+      if (apps) commitApps.push(...apps);
+    }
+    const targetApps = deriveTargetApps(issue, commitApps);
+    const targets = targetApps.map((app) => {
+      const dep = this.resolveTargetBuild(app, viewer);
+      return buildTargetStatus(app, this.classifyTarget(fixSha, fixResolvable, dep), dep);
+    });
+    const state = overallVerifyState(targets);
+    const preferred = issue.app ? normalizeDeploymentApp(issue.app) : null;
+    const primary = pickPrimaryTarget(targets, state, preferred);
+    return assembleVerifyStatus(state, primary, fixSha, targets);
   }
 
   verifyStatuses(issues: ReadonlyMap<string, Issue>, viewer?: ViewerBuildHint): Record<string, VerifyBuildStatus> {
