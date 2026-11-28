@@ -5,10 +5,8 @@
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
   import type { Id } from "$shared/model";
-  import { linkAgent } from "./actions";
   import { copyStore } from "./copy";
   import { createSidebarReviewTransport } from "./review";
-  import { store } from "./store.svelte";
 
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
@@ -40,11 +38,16 @@
     targetThread = { environmentId, threadId };
     if (!pending) return;
     draftFor = null;
-    void linkAgent(pending.entryId, { environmentId, threadId });
+    // LiveStore is only needed when linking a newly spawned thread back to a Sidebar entry.
+    void Promise.all([import("./store.svelte"), import("./actions")])
+      .then(async ([{ store }, { linkAgent }]) => {
+        await store.init();
+        await linkAgent(pending.entryId, { environmentId, threadId });
+      })
+      .catch(() => undefined);
   }
 
   onMount(() => {
-    void store.init().catch(() => undefined);
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
     });
@@ -66,6 +69,7 @@
         };
       }
     });
+    window.sidebar.agentsReady();
   });
 </script>
 

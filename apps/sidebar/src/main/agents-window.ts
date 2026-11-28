@@ -1,7 +1,8 @@
 // The dedicated Agents window: a real, resizable macOS window (like WritingWindows) hosting
-// `@context/agents` on the same Electron process and LiveStore as the Sidebar edge strip.
-// Summoned via `ga`, `gA`, `:agents`, `:agent`, or the top-right Header button. Closing hides it
-// so running sessions stay warm; bounds persist in `agents-window.json`.
+// `@context/agents` on the same Electron process as the Sidebar edge strip.
+// Summoned via `ga`, `gA`, `gi`, `gv`, `:agents`, `:issues`, or the top-right Header button.
+// Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
+// sessions and the live issues stream stay warm; bounds persist in `agents-window.json`.
 import { app, BrowserWindow, ipcMain, nativeTheme, type Rectangle } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,6 +31,9 @@ export class AgentsWindow {
   /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Agents behaves like a normal macOS window. */
   private pinned = false;
   private pending: AgentsOpenTarget | null = null;
+  private readyToShow = false;
+  private rendererReady = false;
+  private showWhenReady = false;
   private quitting = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly file: string;
@@ -50,6 +54,11 @@ export class AgentsWindow {
     ipcMain.on("agents:open", (_e, target: unknown) => {
       this.show(isAgentsOpenTarget(target) ? target : { kind: "focus" });
     });
+    ipcMain.on("agents:ready", (e) => {
+      if (this.win && !this.win.isDestroyed() && e.sender === this.win.webContents) {
+        this.onRendererReady(this.win);
+      }
+    });
   }
 
   isVisible(): boolean {
@@ -60,27 +69,71 @@ export class AgentsWindow {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 
+  /** Pre-create the hidden window in the background so the first `gi` / `ga` opens immediately. */
+  warm(): void {
+    if (this.win && !this.win.isDestroyed()) return;
+    this.window();
+  }
+
   show(target: AgentsOpenTarget = { kind: "focus" }): void {
     const win = this.window();
-    if (win.webContents.isLoading()) {
-      this.pending = target;
-      win.once("ready-to-show", () => this.raise(win));
-    } else {
+    win.webContents.setBackgroundThrottling(false);
+    if (this.rendererReady) this.navigate(win, target);
+    else if (target.kind !== "focus") this.pending = target;
+    if (this.readyToShow) this.raise(win);
+    else this.showWhenReady = true;
+  }
+
+  private navigate(win: BrowserWindow, target: AgentsOpenTarget): void {
+    if (target.kind !== "focus") win.webContents.send("agents:navigate", target);
+  }
+
+  private onReadyToShow(win: BrowserWindow): void {
+    this.readyToShow = true;
+    if (this.showWhenReady) {
+      this.showWhenReady = false;
       this.raise(win);
-      if (target.kind !== "focus") win.webContents.send("agents:navigate", target);
+    } else {
+      this.maybeThrottleHidden(win);
     }
+  }
+
+  private onRendererReady(win: BrowserWindow): void {
+    this.rendererReady = true;
+    if (this.pending) this.navigate(win, this.pending);
+    this.pending = null;
+    this.maybeThrottleHidden(win);
+  }
+
+  private maybeThrottleHidden(win: BrowserWindow): void {
+    if (this.readyToShow && this.rendererReady && !this.showWhenReady && !win.isVisible() && !win.isDestroyed()) {
+      win.webContents.setBackgroundThrottling(true);
+    }
+  }
+
+  private resetWindow(): void {
+    this.win = null;
+    this.readyToShow = false;
+    this.rendererReady = false;
+    this.showWhenReady = false;
+    this.pending = null;
   }
 
   private raise(win: BrowserWindow): void {
     if (win.isDestroyed()) return;
+    win.webContents.setBackgroundThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
     win.show();
+    if (process.platform === "darwin") app.focus({ steal: true });
     win.focus();
     win.webContents.focus();
   }
 
   private window(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
+    this.readyToShow = false;
+    this.rendererReady = false;
+    this.showWhenReady = false;
     const win = new BrowserWindow({
       ...(this.bounds ?? { width: WIDTH, height: HEIGHT }),
       minWidth: 680,
@@ -92,7 +145,8 @@ export class AgentsWindow {
       alwaysOnTop: this.pinned,
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 14, y: 18 },
-      webPreferences: { preload: this.o.preload, sandbox: false },
+      // Keep unthrottled while loading hidden so pre-warm finishes at full speed; re-throttled once idle.
+      webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });
     if (this.pinned) win.setAlwaysOnTop(true, "floating");
     nativeTheme.on("updated", () => {
@@ -101,14 +155,14 @@ export class AgentsWindow {
     win.webContents.on("will-navigate", (e) => {
       e.preventDefault();
     });
+    win.webContents.on("did-start-navigation", (_e, _url, isInPlace) => {
+      if (!isInPlace && this.win === win) this.rendererReady = false;
+    });
+    win.once("ready-to-show", () => {
+      if (!win.isDestroyed() && this.win === win) this.onReadyToShow(win);
+    });
     this.watch(win);
     void win.loadURL(`${this.o.page}#agents`);
-    win.webContents.on("did-finish-load", () => {
-      if (this.pending && this.pending.kind !== "focus") {
-        win.webContents.send("agents:navigate", this.pending);
-      }
-      this.pending = null;
-    });
     this.win = win;
     return win;
   }
@@ -126,8 +180,14 @@ export class AgentsWindow {
       e.preventDefault();
       win.hide();
     });
+    win.on("closed", () => {
+      if (this.win === win) this.resetWindow();
+    });
     win.on("show", () => this.o.onVisibilityChange());
-    win.on("hide", () => this.o.onVisibilityChange());
+    win.on("hide", () => {
+      if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
+      this.o.onVisibilityChange();
+    });
     win.on("moved", () => this.keepSoon());
     win.on("resized", () => this.keepSoon());
   }
