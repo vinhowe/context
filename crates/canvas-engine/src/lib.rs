@@ -1899,4 +1899,83 @@ mod tests {
         engine.selection.insert(conn_id);
         assert!(!engine.selection_overlay().can_group);
     }
+
+    fn find_action(engine: &CanvasEngine, query: &str, id: &str) -> ActionDescriptor {
+        engine
+            .search_actions(query, true)
+            .into_iter()
+            .find(|a| a.id == id)
+            .unwrap()
+    }
+
+    #[test]
+    fn command_palette_toggle_actions_report_live_checked_state() {
+        let mut engine = CanvasEngine::new(BoardId("palette-toggles".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        let vim_before = find_action(&engine, "vim", "editor.toggle_vim_mode");
+        assert_eq!(vim_before.fallback_title, "Vim mode");
+        assert_eq!(vim_before.checked, Some(false));
+        assert!(
+            engine
+                .search_actions("toggle", true)
+                .iter()
+                .any(|a| a.id == "editor.toggle_vim_mode")
+        );
+
+        let _ = engine.run_action(ActionId::ToggleVimMode, vp);
+        assert_eq!(
+            find_action(&engine, "vim", "editor.toggle_vim_mode").checked,
+            Some(true)
+        );
+
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").checked,
+            Some(true)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").checked,
+            Some(false)
+        );
+        let _ = engine.run_action(ActionId::ToggleEraserMode, vp);
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").checked,
+            Some(false)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").checked,
+            Some(true)
+        );
+        assert_eq!(find_action(&engine, "undo", "edit.undo").checked, None);
+    }
+
+    #[test]
+    fn command_palette_card_frame_checked_state_and_clean_wording() {
+        for meta in actions::ALL_ACTIONS {
+            assert!(
+                !meta.fallback_title.contains("Toggle "),
+                "action {} still uses 'Toggle ' wording: {}",
+                meta.key,
+                meta.fallback_title
+            );
+        }
+
+        let mut engine = CanvasEngine::new(BoardId("palette-card-frame".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let card_id = engine
+            .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Hello")
+            .unwrap();
+        engine.selection.clear();
+        engine.selection.insert(card_id);
+
+        let frame_before = find_action(&engine, "card frame", "editor.toggle_card_chrome");
+        assert_eq!(frame_before.fallback_title, "Card frame");
+        assert_eq!(frame_before.checked, Some(true));
+
+        let _ = engine.run_action(ActionId::ToggleCardChrome, vp);
+        assert_eq!(
+            find_action(&engine, "card frame", "editor.toggle_card_chrome").checked,
+            Some(false)
+        );
+    }
 }

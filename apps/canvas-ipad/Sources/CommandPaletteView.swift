@@ -121,6 +121,24 @@ struct CommandPaletteView: View {
       execute(item)
     } label: {
       HStack(spacing: 10) {
+        if let checked = item.checked {
+          ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+              .fill(checked ? Color.primary : Color.clear)
+              .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                  .strokeBorder(Color.primary.opacity(checked ? 1.0 : 0.32), lineWidth: 1)
+              )
+            if checked {
+              Image(systemName: "checkmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Color(uiColor: .systemBackground))
+            }
+          }
+          .frame(width: 15, height: 15)
+          .accessibilityHidden(true)
+        }
+
         CopyText(id: item.copy_id, fallback: item.fallback_title)
           .fontWeight(.medium)
           .lineLimit(1)
@@ -154,6 +172,7 @@ struct CommandPaletteView: View {
     }
     .buttonStyle(.plain)
     .disabled(!item.enabled)
+    .accessibilityValue(item.checked.map { $0 ? "On" : "Off" } ?? "")
   }
 
   private func runSelected() {

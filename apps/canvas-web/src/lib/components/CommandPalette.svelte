@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Search } from "@lucide/svelte";
+  import { Check, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
   import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
@@ -89,7 +89,7 @@
         <Kbd>Esc</Kbd>
       </div>
 
-      <div class="max-h-72 overflow-y-auto pt-1" role="listbox">
+      <div class="max-h-72 overflow-y-auto pt-1" role="menu">
         {#if results.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id="palette.empty" />
@@ -97,11 +97,15 @@
         {:else}
           {#each results as item, idx (item.id)}
             {@const highlighted = idx === selectedIndex}
+            {@const isToggle = item.checked !== null && item.checked !== undefined}
+            {@const isChecked = item.checked === true}
             <button
               type="button"
-              role="option"
-              aria-selected={highlighted}
+              role={isToggle ? "menuitemcheckbox" : "menuitem"}
+              aria-checked={isToggle ? isChecked : undefined}
               aria-disabled={!item.enabled}
+              data-palette-action={item.id}
+              data-checked={isToggle ? String(isChecked) : undefined}
               class="flex h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs transition-colors {highlighted
                 ? 'bg-muted text-foreground'
                 : 'text-foreground/90 hover:bg-muted/60'} {!item.enabled
@@ -113,6 +117,19 @@
               onclick={() => execute(item)}
             >
               <span class="flex min-w-0 items-center gap-2 truncate">
+                {#if isToggle}
+                  <span
+                    aria-hidden="true"
+                    data-palette-checkbox={isChecked ? "checked" : "unchecked"}
+                    class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {isChecked
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-foreground/30 bg-transparent'}"
+                  >
+                    {#if isChecked}
+                      <Check class="size-2.5" strokeWidth={2.75} />
+                    {/if}
+                  </span>
+                {/if}
                 <span class="truncate font-medium">
                   <Copy id={item.copy_id} />
                 </span>

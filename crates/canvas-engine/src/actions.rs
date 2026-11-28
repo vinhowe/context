@@ -109,6 +109,8 @@ pub struct ActionDescriptor {
     pub shortcut: Option<String>,
     pub enabled: bool,
     pub disabled_reason_copy_id: Option<String>,
+    /// Live on/off state for inline checkbox items (`None` for one-shot commands).
+    pub checked: Option<bool>,
     /// For modifier-chord actions: single-char key for iPadOS `UIKeyCommand`.
     pub ui_key_input: Option<String>,
     /// Bitmask for `UIKeyCommand`: `1 = Mod(⌘)`, `2 = Shift`, `4 = Alt`.
@@ -221,10 +223,10 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToggleEraserMode,
         key: "eraser.toggle_mode",
         copy_id: "action.toggle_eraser_mode",
-        fallback_title: "Toggle Pixel / Stroke Eraser",
+        fallback_title: "Switch Eraser Mode",
         category: "Eraser",
         keywords: &[
-            "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
+            "toggle", "switch", "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
         ],
         default_chord: Some("Shift+E"),
         ui_key_input: None,
@@ -234,9 +236,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::SetEraserModePixel,
         key: "eraser.mode_pixel",
         copy_id: "action.eraser_pixel",
-        fallback_title: "Eraser: Pixel Split Mode",
+        fallback_title: "Pixel eraser",
         category: "Eraser",
-        keywords: &["vector", "split", "precision", "partial", "pixel"],
+        keywords: &[
+            "eraser",
+            "vector",
+            "split",
+            "precision",
+            "partial",
+            "pixel",
+            "mode",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -245,9 +255,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::SetEraserModeStroke,
         key: "eraser.mode_stroke",
         copy_id: "action.eraser_stroke",
-        fallback_title: "Eraser: Whole Stroke Mode",
+        fallback_title: "Stroke eraser",
         category: "Eraser",
-        keywords: &["whole", "object", "continuous", "stroke", "full"],
+        keywords: &[
+            "eraser",
+            "whole",
+            "object",
+            "continuous",
+            "stroke",
+            "full",
+            "mode",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -423,9 +441,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::CycleConnectorCaps,
         key: "connector.cycle_caps",
         copy_id: "action.cycle_connector_caps",
-        fallback_title: "Toggle Connector Arrows",
+        fallback_title: "Cycle Connector Arrows",
         category: "Arrange",
-        keywords: &["arrow", "arrowhead", "connector", "cap", "direction"],
+        keywords: &[
+            "cycle",
+            "toggle",
+            "arrow",
+            "arrowhead",
+            "connector",
+            "cap",
+            "direction",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -456,9 +482,19 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToggleCardChrome,
         key: "editor.toggle_card_chrome",
         copy_id: "action.toggle_card_chrome",
-        fallback_title: "Convert Card / Loose Text",
+        fallback_title: "Card frame",
         category: "Editor",
-        keywords: &["card", "loose", "text", "borderless", "convert", "chrome"],
+        keywords: &[
+            "toggle",
+            "card",
+            "border",
+            "frame",
+            "chrome",
+            "loose",
+            "text",
+            "borderless",
+            "convert",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -522,9 +558,11 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToggleVimMode,
         key: "editor.toggle_vim_mode",
         copy_id: "action.toggle_vim_mode",
-        fallback_title: "Toggle Vim Mode",
+        fallback_title: "Vim mode",
         category: "Editor",
-        keywords: &["vim", "modal", "normal", "insert", "keybinds", "keyboard"],
+        keywords: &[
+            "toggle", "vim", "modal", "normal", "insert", "keybinds", "keyboard",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -577,6 +615,34 @@ fn has_selected_connector(engine: &CanvasEngine) -> bool {
             .get(id)
             .is_some_and(|n| matches!(n.kind, canvas_schema::NodeKind::Connector { .. }))
     })
+}
+
+fn selection_has_card_chrome(engine: &CanvasEngine) -> bool {
+    let mut saw_card = false;
+    let mut all_card = true;
+    for id in &engine.selection {
+        if let Some(node) = engine.sync.view_doc.nodes.get(id)
+            && let canvas_schema::NodeKind::Card { style, .. } = &node.kind
+        {
+            saw_card = true;
+            if style.chrome != canvas_schema::CardChrome::Card {
+                all_card = false;
+            }
+        }
+    }
+    saw_card && all_card
+}
+
+/// Evaluate live on/off toggle state for inline checkbox Command Palette actions.
+#[must_use]
+pub fn action_checked(engine: &CanvasEngine, id: ActionId) -> Option<bool> {
+    match id {
+        ActionId::ToggleVimMode => Some(engine.prefs.vim_mode),
+        ActionId::SetEraserModePixel => Some(engine.prefs.eraser_mode == EraserMode::VectorSplit),
+        ActionId::SetEraserModeStroke => Some(engine.prefs.eraser_mode == EraserMode::WholeStroke),
+        ActionId::ToggleCardChrome => Some(selection_has_card_chrome(engine)),
+        _ => None,
+    }
 }
 
 /// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
@@ -791,6 +857,7 @@ pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec
                 shortcut,
                 enabled,
                 disabled_reason_copy_id: disabled_reason,
+                checked: action_checked(engine, meta.id),
                 ui_key_input: meta.ui_key_input.map(str::to_owned),
                 ui_key_mods: meta.ui_key_mods,
             },
