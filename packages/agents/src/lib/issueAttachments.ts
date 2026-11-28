@@ -34,7 +34,7 @@ export interface ActiveImageCiteQuery {
   readonly query: string;
 }
 
-export type AttachmentCandidateSource = "pending" | "current" | "other";
+type AttachmentCandidateSource = "pending" | "current" | "other";
 
 export interface AttachmentCandidate {
   readonly sha: string;

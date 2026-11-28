@@ -48,7 +48,7 @@ export function promptIssueId(mode: IssuePromptMode): string | null {
   return mode.kind === "new" ? null : mode.issueId;
 }
 
-export function createObjectPreviewUrl(bytes: Uint8Array, ext: string): string | undefined {
+function createObjectPreviewUrl(bytes: Uint8Array, ext: string): string | undefined {
   if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return undefined;
   const mime = MIME_BY_EXT[ext.toLowerCase()] ?? "image/png";
   return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
@@ -62,7 +62,7 @@ export function revokePreviewUrls(items: readonly TrackedPendingAttachment[]): v
 }
 
 /** Hash and immediately upload a pasted/captured image so it can be cited inline right away. */
-export async function uploadPromptImage(img: PromptImage, caption: string): Promise<TrackedPendingAttachment> {
+async function uploadPromptImage(img: PromptImage, caption: string): Promise<TrackedPendingAttachment> {
   const sha = await sha256Hex(img.bytes);
   const previewUrl = createObjectPreviewUrl(img.bytes, img.ext);
   const uploaded = await issuesStore.uploadAsset(img.bytes, img.ext);
@@ -77,7 +77,7 @@ export async function uploadPromptImage(img: PromptImage, caption: string): Prom
 }
 
 /** Bake annotations on the active shot if needed, uploading the baked bytes and rewriting text refs. */
-export async function bakeActiveShot(
+async function bakeActiveShot(
   rawText: string,
   pending: readonly TrackedPendingAttachment[],
   activeShot: ActiveShotState | null,
@@ -99,7 +99,7 @@ export async function bakeActiveShot(
 }
 
 /** Ensure every pending attachment is uploaded and return deduplicated `IssueAttachment` records. */
-export async function finalizePromptAttachments(
+async function finalizePromptAttachments(
   rawText: string,
   pending: readonly TrackedPendingAttachment[],
   activeShot: ActiveShotState | null,
