@@ -1,38 +1,37 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
-import type { OklchColor } from "#lib/color";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
+import {
+  type ActionDescriptor,
+  type ContextAction,
+  type EditSessionView,
+  EMPTY_SELECTION_OVERLAY,
+  type MathLayout,
+  type PeerCursor,
+  type RenderedCard,
+  type SelectionOverlayView,
+  type SemanticTree,
+  type ToolPrefsSnapshot,
+} from "#lib/wasm/types";
 
-export interface SemanticNode {
-  id: string;
-  role: string;
-  label: string;
-}
-
-interface SemanticTree {
-  reading_order: SemanticNode[];
-}
-
-export type EraserMode = "vector_split" | "whole_stroke";
-
-export interface ToolPrefsSnapshot {
-  pen_presets: [number, number, number];
-  active_pen_preset: number;
-  eraser_presets: [number, number, number];
-  active_eraser_preset: number;
-  eraser_mode: EraserMode;
-  color_presets: OklchColor[];
-  active_color_index: number;
-}
-
-export interface ActionDescriptor {
-  id: string;
-  copy_id: string;
-  fallback_title: string;
-  category: string;
-  shortcut: string | null;
-  enabled: boolean;
-  disabled_reason_copy_id: string | null;
-}
+export type {
+  ActionDescriptor,
+  CanvasContextMenuState,
+  CardStyle,
+  EditSessionView,
+  EraserMode,
+  InkStyleView,
+  MathLayout,
+  PeerCursor,
+  RenderedCard,
+  RunKind,
+  SelectionOverlayView,
+  SemanticNode,
+  TextAlign,
+  TextFont,
+  TextSpliceInput,
+  ToolPrefsSnapshot,
+} from "#lib/wasm/types";
+export { EMPTY_SELECTION_OVERLAY } from "#lib/wasm/types";
 
 interface KeyOutcome {
   handled: boolean;
@@ -70,6 +69,7 @@ export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
     { l: 0.74, c: 0.16, h: 78, a: 1 },
   ],
   active_color_index: 0,
+  vim_mode: false,
 };
 
 const IGNORED_KEY: KeyOutcome = {
@@ -84,6 +84,15 @@ export interface CanvasBridge {
   readFrameView(query: FrameQuery): FrameView;
   readSemanticTree(): SemanticTree;
   readToolPrefs(): ToolPrefsSnapshot;
+  readRemotePeers(): PeerCursor[];
+  readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
+  readSelectionOverlay(): SelectionOverlayView;
+  prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
+  readActiveEditSession(): EditSessionView | null;
+  beginEditingAt(screenX: number, screenY: number): EditSessionView | null;
+  layoutMath(latex: string, displayMode: boolean): MathLayout | null;
+  drainSyncOutbox(): string[];
+  receiveSyncMsg(rawJson: string): boolean;
   searchActions(query: string, isApple: boolean): ActionDescriptor[];
   handleKeyDown(input: KeyDownInput): KeyOutcome;
   handleKeyUp(code: string, nowMs: number): KeyOutcome;
@@ -132,6 +141,27 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
     readFrameView: (query) => buildFrameView(canvas, wasm.memory, query),
     readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
+    readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
+    readVisibleCards: (viewportW, viewportH) =>
+      parseJson<RenderedCard[]>(canvas.visibleCardsJson(viewportW, viewportH), []),
+    readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
+    prepareContextMenuAt: (screenX, screenY, isApple) =>
+      parseJson<ContextAction[]>(canvas.prepareContextMenuAtJson(screenX, screenY, isApple), []),
+    readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
+    beginEditingAt: (screenX, screenY) =>
+      parseJson<EditSessionView | null>(canvas.beginEditingAt(screenX, screenY), null),
+    layoutMath: (latex, displayMode) => parseJson<MathLayout | null>(canvas.layoutMathJson(latex, displayMode), null),
+    drainSyncOutbox: () => {
+      const msgs = parseJson<unknown[]>(canvas.drainSyncOutboxJson(), []);
+      return msgs.map((m) => JSON.stringify(m));
+    },
+    receiveSyncMsg: (rawJson) => {
+      try {
+        return canvas.receiveSyncMsgJson(rawJson);
+      } catch {
+        return false;
+      }
+    },
     searchActions: (query, isApple) => parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
     handleKeyDown: (input) =>
       parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),

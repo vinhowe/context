@@ -30,6 +30,8 @@ declare module "$canvas-wasm" {
     setEraserMode(mode: string): void;
     selectColor(index: number): void;
     addColorOklch(l: number, c: number, h: number): number;
+    setVimMode(enabled: boolean): void;
+    applyToolPrefsJson(prefsJson: string): boolean;
     toolPrefsJson(): string;
     activePenWidth(): number;
     activeEraserRadius(): number;
@@ -64,6 +66,45 @@ declare module "$canvas-wasm" {
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
+    setClientIdentity(clientId: string, displayName: string): void;
+    syncConnected(): void;
+    syncDisconnected(): void;
+    drainSyncOutboxJson(): string;
+    receiveSyncMsgJson(msgJson: string): boolean;
+    queuePresence(screenX: number, screenY: number, visible: boolean): void;
+    stepPresence(dtSecs: number): number;
+    remotePeersScreenJson(): string;
+    syncPendingCount(): number;
+    undoAgentTurn(turnId: string): boolean;
+    beginEditingAt(screenX: number, screenY: number): string;
+    beginEditingNode(nodeId: string): string;
+    endEditing(): void;
+    activeEditSessionJson(): string;
+    applyTextSplice(
+      nodeId: string,
+      utf16Start: number,
+      utf16DeleteLen: number,
+      insertText: string,
+      nextCaret: number,
+    ): boolean;
+    visibleCardsJson(viewportW: number, viewportH: number): string;
+    layoutMathJson(latex: string, displayMode: boolean): string;
+    updateHoverScreen(screenX: number, screenY: number): void;
+    selectPointerDown(screenX: number, screenY: number, shift: boolean): void;
+    selectPointerMove(screenX: number, screenY: number, shift: boolean): void;
+    selectPointerUp(screenX: number, screenY: number): void;
+    selectionOverlayJson(): string;
+    setSelectionFont(font: string): void;
+    setSelectionAlign(align: string): void;
+    adjustSelectionFontSize(deltaPx: number): void;
+    toggleSelectionChrome(): void;
+    setSelectionInkColor(l: number, c: number, h: number): void;
+    adjustSelectionInkWidth(delta: number): void;
+    prepareContextMenuAtJson(screenX: number, screenY: number, isApple: boolean): string;
+    pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, shift: boolean, forcePan: boolean): void;
+    pointerMoveUnifiedBatch(packed: Float64Array, shift: boolean): void;
+    pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
+    pointerHoverUnified(screenX: number, screenY: number): void;
   }
 
   export default function init(): Promise<InitOutput>;

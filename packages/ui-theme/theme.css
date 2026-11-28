@@ -1,12 +1,17 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource/comic-relief/400.css";
 @import "@fontsource/comic-relief/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/400-italic.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/ibm-plex-mono/600-italic.css";
 @import "@fontsource/source-serif-pro/400.css";
 @import "@fontsource/source-serif-pro/400-italic.css";
 @import "@fontsource/source-serif-pro/600.css";
 @import "@fontsource/source-serif-pro/600-italic.css";
 @import "@fontsource/source-serif-pro/700.css";
 @import "@fontsource/source-serif-pro/700-italic.css";
+@import "allo-font/friendly";
 
 /* Metric-matched Comic Relief alias for AI-authored draft UI copy */
 @font-face {
@@ -28,6 +33,9 @@
 @theme {
   --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-prose: "Source Serif Pro", Georgia, serif;
+  --font-rounded: "Allo", "DM Sans Variable", ui-sans-serif, sans-serif;
+  --font-sketch: "Comic Relief", "DM Sans Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-draft: "Comic Relief Matched", "Comic Relief", "DM Sans Variable", sans-serif;
 
   /* Pure achromatic OKLCH grayscale ladder (C = 0) */
@@ -79,6 +87,14 @@
 @utility font-prose {
   font-family: var(--font-prose);
   font-size-adjust: 0.504;
+}
+
+@utility font-rounded {
+  font-family: var(--font-rounded);
+}
+
+@utility font-sketch {
+  font-family: var(--font-sketch);
 }
 
 .copy-draft {

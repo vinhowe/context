@@ -1,11 +1,10 @@
 // Figma-grade Web platform input adapter:
-// - Direct 1:1 trackpad pinch zoom (responsive gain, zero lag)
-// - Short smooth exponential zoom spring for discrete mouse-wheel ticks
+// - Direct 1:1 trackpad pinch zoom + smooth exponential zoom spring for mouse-wheel ticks
 // - Safari native gesturestart/gesturechange pinch handling
-// - Per-frame rAF coalescing for pan/zoom + getCoalescedEvents() for high-Hz vector ink
+// - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
-export type ToolMode = "select" | "ink" | "eraser";
+export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser";
 
 export interface RawKeyEvent {
   key: string;
@@ -14,15 +13,22 @@ export interface RawKeyEvent {
   nowMs: number;
 }
 
+export interface PointerDownArgs {
+  x: number;
+  y: number;
+  ts: number;
+  pressure: number;
+  shift: boolean;
+  forcePan: boolean;
+}
+
 interface InputCallbacks {
-  getToolMode: () => ToolMode;
-  isSpacePanning: () => boolean;
   onPan: (dx: number, dy: number) => void;
   onZoom: (anchorX: number, anchorY: number, factor: number) => void;
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
-  onPointerDown: (x: number, y: number, ts: number, pressure: number) => void;
-  onPointerMoveBatch: (packed: Float64Array) => void;
+  onPointerDown: (ev: PointerDownArgs) => void;
+  onPointerMoveBatch: (packed: Float64Array, shift: boolean) => void;
   onPointerUp: (x: number, y: number, ts: number, pressure: number) => void;
   onPointerCancel: () => void;
   onResetModifiers: () => void;
@@ -47,26 +53,27 @@ function normalizeWheelDelta(e: WheelEvent): { dx: number; dy: number } {
 }
 
 function isDiscreteMouseWheel(e: WheelEvent, dy: number): boolean {
-  if (e.deltaMode !== 0) return true;
-  const absY = Math.abs(dy);
-  return absY >= 48 && Number.isInteger(dy);
+  return e.deltaMode !== 0 || (Math.abs(dy) >= 48 && Number.isInteger(dy));
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+  );
+}
+
+function shouldIgnoreKeyDown(e: KeyboardEvent, mods: number): boolean {
+  const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
+  if (isTypingTarget(e.target) && !isPaletteToggle) return true;
+  return e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight";
 }
 
 function encodeMods(e: KeyboardEvent): number {
-  let mods = 0;
-  if (e.metaKey || e.ctrlKey) mods |= 1;
-  if (e.shiftKey) mods |= 2;
-  if (e.altKey) mods |= 4;
-  return mods;
+  return (e.metaKey || e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
 
-/** Owns platform gesture arbitration and per-frame spring/coalescing state. */
+/** Thin platform gesture adapter routing all pointer gestures straight to Rust. */
 export class CanvasInputController {
   private pendingPanX = 0;
   private pendingPanY = 0;
@@ -74,10 +81,7 @@ export class CanvasInputController {
   private springLogZoom = 0;
   private zoomAnchorX = 0;
   private zoomAnchorY = 0;
-  private handPanPointerId: number | null = null;
-  private inkPointerId: number | null = null;
-  private lastPanX = 0;
-  private lastPanY = 0;
+  private activePointerId: number | null = null;
   private lastGestureScale = 1;
   private lastTickMs = 0;
   private sampleScratch = new Float64Array(64);
@@ -133,7 +137,7 @@ export class CanvasInputController {
     this.cleanup = null;
   }
 
-  /** Step coalesced pan + direct/spring zoom once per animation frame; returns true if camera moved. */
+  /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
   flushFrame(nowMs: number): boolean {
     const dt = this.lastTickMs > 0 ? Math.min(48, Math.max(1, nowMs - this.lastTickMs)) : 16;
     this.lastTickMs = nowMs;
@@ -214,39 +218,26 @@ export class CanvasInputController {
   }
 
   private handlePointerDown(e: PointerEvent): void {
+    if (e.button !== 0 && e.button !== 1) return;
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    const wantsHandPan = e.button === 1 || (e.button === 0 && this.cb.isSpacePanning());
-    if (wantsHandPan) {
-      this.handPanPointerId = e.pointerId;
-      this.lastPanX = pt.x;
-      this.lastPanY = pt.y;
-      this.canvas.setPointerCapture(e.pointerId);
-      return;
-    }
-
-    const mode = this.cb.getToolMode();
-    if (e.button === 0 && (mode === "ink" || mode === "eraser")) {
-      this.inkPointerId = e.pointerId;
-      this.canvas.setPointerCapture(e.pointerId);
-      this.cb.onPointerDown(pt.x, pt.y, e.timeStamp, e.pressure);
-    }
+    this.activePointerId = e.pointerId;
+    this.canvas.setPointerCapture(e.pointerId);
+    this.cb.onPointerDown({
+      x: pt.x,
+      y: pt.y,
+      ts: e.timeStamp,
+      pressure: e.pressure,
+      shift: e.shiftKey,
+      forcePan: e.button === 1,
+    });
   }
 
   private handlePointerMove(e: PointerEvent): void {
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    if (this.handPanPointerId === e.pointerId) {
-      this.pendingPanX += pt.x - this.lastPanX;
-      this.pendingPanY += pt.y - this.lastPanY;
-      this.lastPanX = pt.x;
-      this.lastPanY = pt.y;
-      return;
-    }
-
-    if (this.inkPointerId !== e.pointerId) {
+    if (this.activePointerId !== e.pointerId) {
       this.cb.onHover(pt.x, pt.y);
       return;
     }
-    if (this.cb.getToolMode() === "eraser") this.cb.onHover(pt.x, pt.y);
     const events = e.getCoalescedEvents();
     const list = events.length > 0 ? events : [e];
     const needed = list.length * 4;
@@ -263,39 +254,26 @@ export class CanvasInputController {
       this.sampleScratch[base + 2] = ev.timeStamp;
       this.sampleScratch[base + 3] = ev.pressure;
     }
-    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed));
+    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed), e.shiftKey);
   }
 
   private handlePointerUp(e: PointerEvent): void {
-    if (this.handPanPointerId === e.pointerId) {
-      this.handPanPointerId = null;
-      return;
-    }
-    if (this.inkPointerId === e.pointerId) {
-      this.inkPointerId = null;
-      const pt = this.canvasPoint(e.clientX, e.clientY);
-      this.cb.onPointerUp(pt.x, pt.y, e.timeStamp, e.pressure);
-    }
+    if (this.activePointerId !== e.pointerId) return;
+    this.activePointerId = null;
+    const pt = this.canvasPoint(e.clientX, e.clientY);
+    this.cb.onPointerUp(pt.x, pt.y, e.timeStamp, e.pressure);
   }
 
   private handlePointerCancel(e: PointerEvent): void {
-    if (this.handPanPointerId === e.pointerId) {
-      this.handPanPointerId = null;
-      return;
-    }
-    if (this.inkPointerId === e.pointerId) {
-      this.inkPointerId = null;
-      this.cb.onPointerCancel();
-    }
+    if (this.activePointerId !== e.pointerId) return;
+    this.activePointerId = null;
+    this.cb.onPointerCancel();
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
+    if (e.defaultPrevented) return;
     const mods = encodeMods(e);
-    const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
-    if (isTypingTarget(e.target) && !isPaletteToggle) return;
-    if (e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight") {
-      return;
-    }
+    if (shouldIgnoreKeyDown(e, mods)) return;
     if (this.cb.onKeyDown({ key: e.key, code: e.code, mods, nowMs: e.timeStamp })) {
       e.preventDefault();
     }
@@ -307,9 +285,8 @@ export class CanvasInputController {
   }
 
   private resetModifiers(): void {
-    this.handPanPointerId = null;
-    if (this.inkPointerId !== null) {
-      this.inkPointerId = null;
+    if (this.activePointerId !== null) {
+      this.activePointerId = null;
       this.cb.onPointerCancel();
     }
     this.cb.onResetModifiers();

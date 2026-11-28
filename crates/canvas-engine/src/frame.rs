@@ -1,7 +1,8 @@
 use crate::ink::{InkSlice, pack_ink_segments};
+use crate::presence::PeerTracker;
 use crate::state::ToolState;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind};
+use canvas_schema::{InkStroke, Node, NodeId, NodeKind};
 use canvas_sync::BoardDoc;
 use std::collections::BTreeSet;
 
@@ -48,6 +49,7 @@ pub struct FrameScratch {
     rect_floats: Vec<f32>,
     ink_floats: Vec<f32>,
     ink_batches: Vec<f32>,
+    remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -74,15 +76,26 @@ struct PackCtx<'a> {
     viewport: Vec2,
 }
 
+/// Borrowed scene inputs for one zero-allocation GPU frame pack.
+#[derive(Debug, Clone, Copy)]
+pub struct FrameInput<'a> {
+    pub doc: &'a BoardDoc,
+    pub tool: &'a ToolState,
+    pub peers: &'a PeerTracker,
+    pub camera: Camera,
+    pub viewport: Vec2,
+}
+
 impl FrameScratch {
     #[allow(clippy::cast_possible_truncation)]
-    pub fn build(
-        &mut self,
-        doc: &BoardDoc,
-        tool: &ToolState,
-        camera: Camera,
-        viewport: Vec2,
-    ) -> GpuFrame<'_> {
+    pub fn build(&mut self, input: FrameInput<'_>) -> GpuFrame<'_> {
+        let FrameInput {
+            doc,
+            tool,
+            peers,
+            camera,
+            viewport,
+        } = input;
         self.rect_floats.clear();
         self.ink_floats.clear();
         self.ink_batches.clear();
@@ -112,35 +125,24 @@ impl FrameScratch {
             self.pack_node(node, ctx, &mut isolated_passes);
         }
 
-        if let ToolState::DrawingInk(wet) = tool {
-            let start_seg = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-            let mut color = wet.color.to_linear_srgb();
-            let opacity = color.a;
-            if opacity < 0.999 {
-                color.a = 1.0;
-            }
-            pack_ink_segments(
-                InkSlice {
-                    origin: wet.origin,
-                    color,
-                    base_width: wet.base_width,
-                    points: &wet.points,
-                },
+        for (remote_stroke, revealed_f) in peers.remote_wet_strokes() {
+            self.pack_ephemeral_stroke(
+                remote_stroke,
+                revealed_f,
                 camera,
-                &mut self.ink_floats,
+                viewport,
+                &mut isolated_passes,
             );
-            let seg_count = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-            let bounds = ScreenRect {
-                min_x: 0.0,
-                min_y: 0.0,
-                max_x: viewport.x as f32,
-                max_y: viewport.y as f32,
-            };
-            push_ink_batch(
-                &mut self.ink_batches,
-                (start_seg, seg_count),
-                opacity,
-                bounds,
+        }
+
+        if let ToolState::DrawingInk(wet) = tool {
+            self.pack_wet_slice(
+                wet.origin,
+                wet.color,
+                wet.base_width,
+                &wet.points,
+                camera,
+                viewport,
                 &mut isolated_passes,
             );
         }
@@ -151,6 +153,107 @@ impl FrameScratch {
             ink_floats: &self.ink_floats,
             ink_batches: &self.ink_batches,
         }
+    }
+
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss,
+        clippy::too_many_arguments
+    )]
+    fn pack_ephemeral_stroke(
+        &mut self,
+        stroke: &InkStroke,
+        revealed_f: f64,
+        camera: Camera,
+        viewport: Vec2,
+        isolated_passes: &mut usize,
+    ) {
+        if stroke.points.is_empty() {
+            return;
+        }
+        let full = (revealed_f.floor() as usize).clamp(1, stroke.points.len());
+        let frac = (revealed_f - full as f64).clamp(0.0, 1.0) as f32;
+        if let (Some(prefix), Some(next)) = (stroke.points.get(..full), stroke.points.get(full))
+            && frac > 1e-4
+        {
+            let prev_pressure = prefix.last().map_or(next.pressure, |p| p.pressure);
+            self.remote_ink_scratch.clear();
+            self.remote_ink_scratch.extend_from_slice(prefix);
+            self.remote_ink_scratch.push(canvas_schema::InkPointDelta {
+                dx: next.dx * frac,
+                dy: next.dy * frac,
+                dt_ms: next.dt_ms,
+                pressure: prev_pressure + (next.pressure - prev_pressure) * frac,
+                tilt_x: next.tilt_x,
+                tilt_y: next.tilt_y,
+            });
+            let mut pts = core::mem::take(&mut self.remote_ink_scratch);
+            self.pack_wet_slice(
+                stroke.origin,
+                stroke.color,
+                stroke.base_width,
+                &pts,
+                camera,
+                viewport,
+                isolated_passes,
+            );
+            pts.clear();
+            self.remote_ink_scratch = pts;
+        } else if let Some(prefix) = stroke.points.get(..full) {
+            self.pack_wet_slice(
+                stroke.origin,
+                stroke.color,
+                stroke.base_width,
+                prefix,
+                camera,
+                viewport,
+                isolated_passes,
+            );
+        }
+    }
+
+    #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
+    fn pack_wet_slice(
+        &mut self,
+        origin: Vec2,
+        oklch: Oklch,
+        base_width: f32,
+        points: &[canvas_schema::InkPointDelta],
+        camera: Camera,
+        viewport: Vec2,
+        isolated_passes: &mut usize,
+    ) {
+        let start_seg = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
+        let mut color = oklch.to_linear_srgb();
+        let opacity = color.a;
+        if opacity < 0.999 {
+            color.a = 1.0;
+        }
+        pack_ink_segments(
+            InkSlice {
+                origin,
+                color,
+                base_width,
+                points,
+            },
+            camera,
+            &mut self.ink_floats,
+        );
+        let seg_count = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
+        let bounds = ScreenRect {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: viewport.x as f32,
+            max_y: viewport.y as f32,
+        };
+        push_ink_batch(
+            &mut self.ink_batches,
+            (start_seg, seg_count),
+            opacity,
+            bounds,
+            isolated_passes,
+        );
     }
 
     fn pack_node(&mut self, node: &Node, ctx: PackCtx<'_>, isolated_passes: &mut usize) {
@@ -193,14 +296,10 @@ impl FrameScratch {
                     isolated_passes,
                 );
             }
-            NodeKind::Card { fill, .. } => {
-                push_rect(
-                    &mut self.rect_floats,
-                    node.bounds,
-                    node.rotation_rad,
-                    *fill,
-                    ctx.camera,
-                );
+            NodeKind::Card { .. } => {
+                // Card surfaces and portable Markdown/LaTeX typography are composited by the
+                // theme-aware card layer (`CardLayer.svelte` / `CardLayoutOverlay`), avoiding
+                // double-bordered GPU rect halos behind cards.
             }
             NodeKind::Media { .. } => {
                 let fill = Oklch::new(0.85, 0.01, 240.0, 1.0);

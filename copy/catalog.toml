@@ -18,7 +18,15 @@ template = "New Card"
 
 [entries."toolbar.tool_select"]
 status = "draft"
-template = "Pan"
+template = "Select"
+
+[entries."toolbar.tool_hand"]
+status = "draft"
+template = "Hand"
+
+[entries."toolbar.tool_text"]
+status = "draft"
+template = "Text"
 
 [entries."toolbar.tool_ink"]
 status = "draft"
@@ -42,22 +50,23 @@ template = "Trace"
 
 [entries."status.sync"]
 status = "draft"
-[entries."status.sync.variants"]
+[entries."status.sync".variants]
 idle = "Rust WASM"
+online = "Synced"
 syncing = "Syncing {pending} changes..."
 offline = "Offline — queued locally"
 error = "Sync paused"
 
 [entries."status.renderer"]
 status = "draft"
-[entries."status.renderer.variants"]
+[entries."status.renderer".variants]
 webgpu = "WebGPU"
 fallback = "Canvas 2D"
 booting = "Starting renderer..."
 
 [entries."empty.board_hint"]
 status = "draft"
-template = "Pinch or Cmd+scroll to zoom, scroll or Space+drag to pan, P to ink, E to erase, V to pan."
+template = "V to select, H or Space+drag to pan, T for text, S for card, P to ink, E to erase."
 
 [entries."eraser.mode_pixel"]
 status = "draft"
@@ -89,7 +98,15 @@ template = "No matching commands"
 
 [entries."action.tool_select"]
 status = "draft"
-template = "Select / Pan Tool"
+template = "Select Tool"
+
+[entries."action.tool_hand"]
+status = "draft"
+template = "Hand / Pan Tool"
+
+[entries."action.tool_text"]
+status = "draft"
+template = "Loose Text Tool"
 
 [entries."action.tool_ink"]
 status = "draft"
@@ -146,6 +163,38 @@ template = "Increase Pen / Eraser Size"
 [entries."action.create_card"]
 status = "draft"
 template = "New Card"
+
+[entries."action.select_all"]
+status = "draft"
+template = "Select All"
+
+[entries."action.clear_selection"]
+status = "draft"
+template = "Clear Selection"
+
+[entries."action.delete_selection"]
+status = "draft"
+template = "Delete Selected"
+
+[entries."action.duplicate_selection"]
+status = "draft"
+template = "Duplicate Selected"
+
+[entries."action.bring_forward"]
+status = "draft"
+template = "Bring to Front"
+
+[entries."action.send_backward"]
+status = "draft"
+template = "Send to Back"
+
+[entries."action.toggle_card_chrome"]
+status = "draft"
+template = "Convert Card / Loose Text"
+
+[entries."action.toggle_vim_mode"]
+status = "draft"
+template = "Toggle Vim Mode"
 
 [entries."action.undo"]
 status = "draft"

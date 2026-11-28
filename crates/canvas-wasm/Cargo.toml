@@ -10,8 +10,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 canvas-engine = { workspace = true }
+canvas-layout = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
+canvas-sync = { workspace = true }
 serde_json = { workspace = true }
 wasm-bindgen = { workspace = true }
 

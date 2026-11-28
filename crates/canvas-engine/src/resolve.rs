@@ -1,5 +1,6 @@
-use canvas_math::Rect;
-use canvas_schema::{AtomicPatch, Command, Node, NodeId, NodeOp, Rejection};
+use canvas_schema::{
+    AtomicPatch, Command, Node, NodeId, NodeKind, NodeOp, NodeTransform, Rejection,
+};
 use canvas_sync::BoardDoc;
 
 /// Pure command resolver: computes validated forward + inverse ops with zero re-entrant callbacks.
@@ -26,6 +27,13 @@ pub fn resolve_command(doc: &BoardDoc, cmd: &Command) -> Result<AtomicPatch, Rej
                 return Err(Rejection::NonFiniteGeometry);
             }
             resolve_translate(doc, ids, *delta, agent_turn.clone())
+        }
+        Command::TransformNodes {
+            updates,
+            agent_turn,
+        } => resolve_transform(doc, updates, agent_turn.clone()),
+        Command::UpdateNodes { nodes, agent_turn } => {
+            resolve_update_nodes(doc, nodes, agent_turn.clone())
         }
         Command::ReparentNode {
             id,
@@ -89,16 +97,65 @@ fn resolve_translate(
             return Err(Rejection::MissingNode(id.clone()));
         };
         let mut moved = existing.clone();
-        moved.bounds = Rect::new(
-            existing.bounds.x + delta.x,
-            existing.bounds.y + delta.y,
-            existing.bounds.width,
-            existing.bounds.height,
-        );
+        crate::geometry::translate_node(&mut moved, delta);
         if !moved.bounds.is_valid() {
             return Err(Rejection::NonFiniteGeometry);
         }
         ops.push(NodeOp::Upsert(moved));
+        inverse.push(NodeOp::Upsert(existing.clone()));
+    }
+    Ok(AtomicPatch {
+        ops,
+        inverse,
+        agent_turn,
+    })
+}
+
+fn resolve_transform(
+    doc: &BoardDoc,
+    updates: &[NodeTransform],
+    agent_turn: Option<canvas_schema::AgentTurnId>,
+) -> Result<AtomicPatch, Rejection> {
+    let mut ops = Vec::with_capacity(updates.len());
+    let mut inverse = Vec::with_capacity(updates.len());
+    for u in updates {
+        if !u.bounds.is_valid() || !u.rotation_rad.is_finite() {
+            return Err(Rejection::NonFiniteGeometry);
+        }
+        let Some(existing) = doc.nodes.get(&u.id) else {
+            return Err(Rejection::MissingNode(u.id.clone()));
+        };
+        let mut next = existing.clone();
+        if let NodeKind::Ink(stroke) = &mut next.kind {
+            crate::geometry::scale_ink_in_bounds(stroke, existing.bounds, u.bounds);
+        }
+        next.bounds = u.bounds;
+        next.rotation_rad = u.rotation_rad;
+        ops.push(NodeOp::Upsert(next));
+        inverse.push(NodeOp::Upsert(existing.clone()));
+    }
+    Ok(AtomicPatch {
+        ops,
+        inverse,
+        agent_turn,
+    })
+}
+
+fn resolve_update_nodes(
+    doc: &BoardDoc,
+    nodes: &[Node],
+    agent_turn: Option<canvas_schema::AgentTurnId>,
+) -> Result<AtomicPatch, Rejection> {
+    let mut ops = Vec::with_capacity(nodes.len());
+    let mut inverse = Vec::with_capacity(nodes.len());
+    for node in nodes {
+        if !node.bounds.is_valid() || !node.rotation_rad.is_finite() {
+            return Err(Rejection::NonFiniteGeometry);
+        }
+        let Some(existing) = doc.nodes.get(&node.id) else {
+            return Err(Rejection::MissingNode(node.id.clone()));
+        };
+        ops.push(NodeOp::Upsert(node.clone()));
         inverse.push(NodeOp::Upsert(existing.clone()));
     }
     Ok(AtomicPatch {

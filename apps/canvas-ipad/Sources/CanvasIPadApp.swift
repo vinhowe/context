@@ -52,7 +52,7 @@ private struct BarButton: View {
     Button(action: action) {
       HStack(spacing: 6) {
         Image(systemName: systemImage)
-          .font(.system(size: 14, weight: .medium))
+          .font(.body.weight(.medium))
         CopyText(id: copyId, fallback: fallback)
       }
     }
@@ -69,12 +69,83 @@ struct CanvasIPadApp: App {
   @State private var bridge = CanvasEngineBridge(boardId: "home")
   @State private var review = ReviewStore()
 
+  init() {
+    CanvasFonts.registerAll()
+  }
+
   var body: some Scene {
     WindowGroup {
       GeometryReader { geo in
         ZStack {
           MetalCanvasRepresentable(bridge: bridge)
             .ignoresSafeArea()
+
+          CardLayoutOverlay(cards: bridge.renderedCards)
+          SelectionOverlayView(overlay: bridge.selectionOverlay, isEditing: bridge.editSession != nil)
+
+          if let session = bridge.editSession {
+            let isLoose = session.style.chrome == "loose"
+            let z = max(session.zoom, 0.2)
+            let extraW = session.style.sizing == "auto_width" ? 28.0 * z : 0.0
+            let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
+            let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
+            let cornerR = isLoose ? 4.0 * z : 12.0 * z
+            ZStack(alignment: .topLeading) {
+              NativeCardTextView(
+                session: session,
+                onSplice: { nid, start, del, ins, caret in
+                  bridge.applyTextSplice(
+                    nodeId: nid,
+                    start: start,
+                    delLen: del,
+                    insert: ins,
+                    nextCaret: caret
+                  )
+                },
+                onClose: { bridge.endEditing() }
+              )
+              .frame(width: editW, height: editH)
+              .background(
+                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                  .fill(isLoose ? Color.clear : Color(uiColor: .secondarySystemBackground))
+                  .overlay(
+                    RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                      .strokeBorder(
+                        Color.primary.opacity(isLoose ? 0.30 : 0.32),
+                        lineWidth: isLoose ? 1.0 : 1.5
+                      )
+                  )
+                  .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
+              )
+              .offset(x: session.screen_x, y: session.screen_y)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+          }
+
+          ZStack(alignment: .topLeading) {
+            ForEach(bridge.remotePeers) { peer in
+              if let x = peer.screen_x, let y = peer.screen_y {
+                let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
+                HStack(spacing: 4) {
+                  Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
+                  Text(peer.display_name)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(accent, in: Capsule())
+                }
+                .offset(x: x, y: y)
+                .allowsHitTesting(false)
+              }
+            }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
 
           VStack(spacing: 8) {
             HStack {
@@ -89,33 +160,63 @@ struct CanvasIPadApp: App {
                 } label: {
                   HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                      .font(.system(size: 14, weight: .medium))
+                      .font(.body.weight(.medium))
                     if bridge.hasHardwareKeyboard {
                       Text("⌘K")
-                        .font(.system(size: 12, weight: .medium).monospaced())
+                        .font(.footnote.weight(.medium).monospaced())
                         .foregroundStyle(.secondary)
                     }
                   }
                 }
                 .buttonStyle(ConcentricBarButtonStyle(active: bridge.isPaletteOpen))
                 Divider().frame(height: 18)
-                Text("Metal 120Hz")
-                  .font(.system(size: 13))
-                  .foregroundStyle(.secondary)
-                  .padding(.horizontal, 10)
-                  .frame(height: 36)
+                HStack(spacing: 6) {
+                  Circle()
+                    .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
+                    .frame(width: 7, height: 7)
+                  Text(bridge.syncStatus == .online ? "Synced" : "Offline")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                  if !bridge.remotePeers.isEmpty {
+                    Text("+\(bridge.remotePeers.count)")
+                      .font(.caption.weight(.medium).monospacedDigit())
+                      .padding(.horizontal, 6)
+                      .padding(.vertical, 2)
+                      .background(Color.primary.opacity(0.08), in: Capsule())
+                  }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 36)
               }
 
               Spacer()
 
               FloatingBar {
                 BarButton(
-                  systemImage: "hand.raised",
+                  systemImage: "cursorarrow",
                   copyId: "toolbar.tool_select",
-                  fallback: "Pan",
+                  fallback: "Select",
                   active: bridge.toolMode == .select
                 ) {
                   bridge.setToolMode(.select)
+                }
+
+                BarButton(
+                  systemImage: "hand.raised",
+                  copyId: "toolbar.tool_hand",
+                  fallback: "Hand",
+                  active: bridge.toolMode == .hand
+                ) {
+                  bridge.setToolMode(.hand)
+                }
+
+                BarButton(
+                  systemImage: "textformat",
+                  copyId: "toolbar.tool_text",
+                  fallback: "Text",
+                  active: bridge.toolMode == .text
+                ) {
+                  bridge.setToolMode(.text)
                 }
 
                 BarButton(
@@ -139,7 +240,11 @@ struct CanvasIPadApp: App {
                 Divider().frame(height: 18)
 
                 BarButton(systemImage: "plus", copyId: "toolbar.add_card", fallback: "New Card") {
-                  bridge.createCardCentered(viewportW: geo.size.width, viewportH: geo.size.height)
+                  bridge.runAction(
+                    id: "board.create_card",
+                    viewportW: geo.size.width,
+                    viewportH: geo.size.height
+                  )
                 }
 
                 BarButton(
@@ -176,15 +281,40 @@ struct CanvasIPadApp: App {
 
             Spacer()
 
+            if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
+              SelectionBarView(
+                hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
+                isEditing: bridge.editSession != nil,
+                textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
+                inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
+                colors: bridge.colors,
+                onSetFont: { bridge.setSelectionFont($0) },
+                onSetAlign: { bridge.setSelectionAlign($0) },
+                onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+                onToggleChrome: { bridge.toggleSelectionChrome() },
+                onSetInkColor: { bridge.setSelectionInkColor($0) },
+                onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
+                onRunAction: { actionId in
+                  bridge.runAction(
+                    id: actionId,
+                    viewportW: geo.size.width,
+                    viewportH: geo.size.height
+                  )
+                }
+              )
+              .padding(.horizontal, 16)
+            }
+
             HStack {
               FloatingBar {
                 Button {
                   bridge.resetCamera()
                 } label: {
                   Text("\(bridge.zoomPercent)%")
-                    .font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .font(.subheadline.weight(.medium).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .frame(width: 64, height: 36)
+                    .frame(minWidth: 68, minHeight: 36)
+                    .padding(.horizontal, 6)
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -205,7 +335,7 @@ struct CanvasIPadApp: App {
                           .foregroundStyle(.secondary)
                       }
                     }
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .font(.footnote.weight(.medium).monospacedDigit())
                     .padding(.horizontal, 10)
                     .frame(height: 36)
                   }
@@ -220,6 +350,10 @@ struct CanvasIPadApp: App {
 
           if bridge.isPaletteOpen {
             CommandPaletteView(bridge: bridge, viewportSize: geo.size)
+          }
+
+          if review.isCapturingRegion {
+            RegionCaptureOverlay()
           }
         }
       }

@@ -1,3 +1,7 @@
+use crate::select::{
+    delete_selection, duplicate_selection, nudge_selection, reorder_selection,
+    toggle_selected_chrome,
+};
 use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::EraserMode;
@@ -8,6 +12,8 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ActionId {
     ToolSelect,
+    ToolHand,
+    ToolText,
     ToolInk,
     ToolEraser,
     ToggleEraserMode,
@@ -18,11 +24,28 @@ pub enum ActionId {
     ToolSizeDecrease,
     ToolSizeIncrease,
     CreateCard,
+    SelectAll,
+    ClearSelection,
+    DeleteSelection,
+    DuplicateSelection,
+    NudgeLeft,
+    NudgeRight,
+    NudgeUp,
+    NudgeDown,
+    NudgeLeftFast,
+    NudgeRightFast,
+    NudgeUpFast,
+    NudgeDownFast,
+    BringForward,
+    SendBackward,
+    ToggleCardChrome,
+    EditSelectedCard,
     Undo,
     Redo,
     ZoomReset,
     ZoomIn,
     ZoomOut,
+    ToggleVimMode,
     OpenCommandPalette,
     ExportFlightTrace,
 }
@@ -100,10 +123,32 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToolSelect,
         key: "tool.select",
         copy_id: "action.tool_select",
-        fallback_title: "Select / Pan Tool",
+        fallback_title: "Select Tool",
         category: "Tools",
-        keywords: &["hand", "pan", "move", "select", "pointer", "cursor"],
+        keywords: &["select", "pointer", "move", "cursor", "resize"],
         default_chord: Some("V"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolHand,
+        key: "tool.hand",
+        copy_id: "action.tool_hand",
+        fallback_title: "Hand / Pan Tool",
+        category: "Tools",
+        keywords: &["hand", "pan", "grab", "scroll"],
+        default_chord: Some("H"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolText,
+        key: "tool.text",
+        copy_id: "action.tool_text",
+        fallback_title: "Loose Text Tool",
+        category: "Tools",
+        keywords: &["text", "type", "label", "loose", "typography"],
+        default_chord: Some("T"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -266,6 +311,83 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 0,
     },
     ActionMeta {
+        id: ActionId::SelectAll,
+        key: "edit.select_all",
+        copy_id: "action.select_all",
+        fallback_title: "Select All",
+        category: "Edit",
+        keywords: &["all", "select", "every"],
+        default_chord: Some("Mod+A"),
+        ui_key_input: Some("a"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ClearSelection,
+        key: "edit.clear_selection",
+        copy_id: "action.clear_selection",
+        fallback_title: "Clear Selection",
+        category: "Edit",
+        keywords: &["deselect", "clear", "none", "escape"],
+        default_chord: Some("Escape"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::DeleteSelection,
+        key: "edit.delete_selection",
+        copy_id: "action.delete_selection",
+        fallback_title: "Delete Selected",
+        category: "Edit",
+        keywords: &["delete", "remove", "trash", "backspace"],
+        default_chord: Some("Backspace"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::DuplicateSelection,
+        key: "edit.duplicate_selection",
+        copy_id: "action.duplicate_selection",
+        fallback_title: "Duplicate Selected",
+        category: "Edit",
+        keywords: &["duplicate", "clone", "copy"],
+        default_chord: Some("Mod+D"),
+        ui_key_input: Some("d"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::BringForward,
+        key: "arrange.bring_forward",
+        copy_id: "action.bring_forward",
+        fallback_title: "Bring to Front",
+        category: "Arrange",
+        keywords: &["front", "forward", "top", "layer", "z"],
+        default_chord: Some("Mod+]"),
+        ui_key_input: Some("]"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::SendBackward,
+        key: "arrange.send_backward",
+        copy_id: "action.send_backward",
+        fallback_title: "Send to Back",
+        category: "Arrange",
+        keywords: &["back", "backward", "bottom", "layer", "z"],
+        default_chord: Some("Mod+["),
+        ui_key_input: Some("["),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ToggleCardChrome,
+        key: "editor.toggle_card_chrome",
+        copy_id: "action.toggle_card_chrome",
+        fallback_title: "Convert Card / Loose Text",
+        category: "Editor",
+        keywords: &["card", "loose", "text", "borderless", "convert", "chrome"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::Undo,
         key: "edit.undo",
         copy_id: "action.undo",
@@ -319,6 +441,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         default_chord: Some("Mod+-"),
         ui_key_input: Some("-"),
         ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::ToggleVimMode,
+        key: "editor.toggle_vim_mode",
+        copy_id: "action.toggle_vim_mode",
+        fallback_title: "Toggle Vim Mode",
+        category: "Editor",
+        keywords: &["vim", "modal", "normal", "insert", "keybinds", "keyboard"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
     },
     ActionMeta {
         id: ActionId::OpenCommandPalette,
@@ -384,6 +517,16 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
         ActionId::SelectEraserPreset(_) if engine.tool_mode != ToolMode::Eraser => {
             ActionAvailability::Hidden
         }
+        ActionId::DeleteSelection
+        | ActionId::DuplicateSelection
+        | ActionId::BringForward
+        | ActionId::SendBackward
+        | ActionId::ClearSelection
+        | ActionId::ToggleCardChrome
+            if engine.selection.is_empty() =>
+        {
+            ActionAvailability::Disabled("action.reason_requires_selection")
+        }
         ActionId::OpenCommandPalette if editing => ActionAvailability::Enabled,
         _ => ActionAvailability::Enabled,
     }
@@ -404,6 +547,8 @@ pub fn run_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Ac
 fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
     match id {
         ActionId::ToolSelect => engine.set_tool_mode(ToolMode::Select),
+        ActionId::ToolHand => engine.set_tool_mode(ToolMode::Hand),
+        ActionId::ToolText => engine.set_tool_mode(ToolMode::Text),
         ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
         ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
         ActionId::ToggleEraserMode => {
@@ -425,6 +570,30 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolSizeDecrease => adjust_active_tool_size(engine, -1.0),
         ActionId::ToolSizeIncrease => adjust_active_tool_size(engine, 1.0),
         ActionId::CreateCard => create_centered_card(engine, viewport),
+        ActionId::SelectAll => {
+            engine.selection = engine.sync.view_doc.nodes.keys().cloned().collect();
+        }
+        ActionId::ClearSelection => engine.selection.clear(),
+        ActionId::DeleteSelection => delete_selection(engine),
+        ActionId::DuplicateSelection => duplicate_selection(engine),
+        ActionId::NudgeLeft => nudge_selection(engine, -1.0, 0.0),
+        ActionId::NudgeRight => nudge_selection(engine, 1.0, 0.0),
+        ActionId::NudgeUp => nudge_selection(engine, 0.0, -1.0),
+        ActionId::NudgeDown => nudge_selection(engine, 0.0, 1.0),
+        ActionId::NudgeLeftFast => nudge_selection(engine, -10.0, 0.0),
+        ActionId::NudgeRightFast => nudge_selection(engine, 10.0, 0.0),
+        ActionId::NudgeUpFast => nudge_selection(engine, 0.0, -10.0),
+        ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
+        ActionId::BringForward => reorder_selection(engine, true),
+        ActionId::SendBackward => reorder_selection(engine, false),
+        ActionId::ToggleCardChrome => toggle_selected_chrome(engine),
+        ActionId::EditSelectedCard => {
+            if engine.selection.len() == 1
+                && let Some(id) = engine.selection.iter().next().cloned()
+            {
+                let _ = engine.begin_editing_node(&id);
+            }
+        }
         ActionId::Undo => {
             let _ = engine.undo();
         }
@@ -434,6 +603,9 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ZoomReset => engine.reset_camera(),
         ActionId::ZoomIn => zoom_center(engine, viewport, 1.28),
         ActionId::ZoomOut => zoom_center(engine, viewport, 1.0 / 1.28),
+        ActionId::ToggleVimMode => {
+            engine.prefs.vim_mode = !engine.prefs.vim_mode;
+        }
         ActionId::OpenCommandPalette => return ActionEffect::OpenPalette,
         ActionId::ExportFlightTrace => return ActionEffect::ExportTrace,
     }
@@ -452,24 +624,27 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
             let next = engine.prefs.active_eraser_radius() + dir * 4.0;
             engine.prefs.set_eraser_preset_radius(slot, next);
         }
-        ToolMode::Select => {}
+        ToolMode::Select | ToolMode::Hand | ToolMode::Text => {}
     }
 }
 
 fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
-    let count = engine.doc.nodes.len();
+    let count = engine.doc().nodes.len();
     #[allow(clippy::cast_precision_loss)]
     let stagger = ((count % 5) as f64) * 24.0;
     let center = engine
         .camera
         .screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
     let bounds = Rect::new(
-        center.x - 120.0 + stagger,
-        center.y - 65.0 + stagger,
-        240.0,
-        130.0,
+        center.x - 150.0 + stagger,
+        center.y - 75.0 + stagger,
+        300.0,
+        150.0,
     );
-    let _ = engine.create_card(bounds, &format!("Card {}", count + 1));
+    let starter = format!("# Card {}\n\nWrite Markdown or $E = mc^2$", count + 1);
+    if let Ok(id) = engine.create_card(bounds, &starter) {
+        let _ = engine.begin_editing_node(&id);
+    }
 }
 
 fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {
@@ -570,6 +745,33 @@ fn fuzzy_score(haystack: &str, needle: &str) -> Option<i32> {
         }
     }
     Some(score)
+}
+
+/// Project one registered action into a context-menu entry if currently enabled.
+#[must_use]
+pub(crate) fn context_action_for(
+    engine: &CanvasEngine,
+    id: ActionId,
+    is_apple: bool,
+    destructive: bool,
+) -> Option<crate::select::ContextAction> {
+    if !matches!(action_availability(engine, id), ActionAvailability::Enabled) {
+        return None;
+    }
+    let meta = ALL_ACTIONS.iter().find(|m| m.id == id)?;
+    let chord = engine
+        .prefs
+        .keybind_overrides
+        .get(meta.key)
+        .map(String::as_str)
+        .or(meta.default_chord);
+    Some(crate::select::ContextAction {
+        id: meta.key.to_owned(),
+        copy_id: meta.copy_id.to_owned(),
+        fallback_title: meta.fallback_title.to_owned(),
+        shortcut: chord.map(|c| format_chord(c, is_apple)),
+        destructive,
+    })
 }
 
 /// Format canonical chord strings (`Mod+Shift+Z`) for macOS/iPadOS (`⌘⇧Z`) or Linux/Win (`Ctrl+Shift+Z`).

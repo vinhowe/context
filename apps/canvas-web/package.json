@@ -13,9 +13,13 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.0",
+    "@codemirror/state": "^6.7.1",
+    "@codemirror/view": "^6.43.9",
     "@context/dev-review": "workspace:*",
     "@context/ui-theme": "workspace:*",
     "@lucide/svelte": "^1.81.0",
+    "@replit/codemirror-vim": "^6.4.0",
     "bits-ui": "^1.3.12",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.2.0",

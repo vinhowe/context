@@ -3,8 +3,13 @@
 //! with outer-boundary `catch_unwind` containment.
 
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BoardId, Command, EraserMode, InputEvent, StylusSample};
+use canvas_schema::{
+    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
+    SyncServerMsg, TextAlign, TextFont,
+};
+use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use wasm_bindgen::prelude::*;
 
@@ -32,6 +37,8 @@ impl WasmCanvas {
         let next = match mode {
             "ink" => ToolMode::Ink,
             "eraser" => ToolMode::Eraser,
+            "hand" => ToolMode::Hand,
+            "text" => ToolMode::Text,
             _ => ToolMode::Select,
         };
         self.engine.set_tool_mode(next);
@@ -40,11 +47,7 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = toolMode)]
     #[must_use]
     pub fn tool_mode(&self) -> String {
-        match self.engine.tool_mode {
-            ToolMode::Select => "select".to_owned(),
-            ToolMode::Ink => "ink".to_owned(),
-            ToolMode::Eraser => "eraser".to_owned(),
-        }
+        self.engine.tool_mode.as_str().to_owned()
     }
 
     #[wasm_bindgen(js_name = toggleEraser)]
@@ -98,6 +101,21 @@ impl WasmCanvas {
         self.engine
             .prefs
             .add_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0))
+    }
+
+    #[wasm_bindgen(js_name = setVimMode)]
+    pub fn set_vim_mode(&mut self, enabled: bool) {
+        self.engine.prefs.vim_mode = enabled;
+    }
+
+    /// Hydrate per-user `ToolPreferences` from synced JSON (returns `true` on valid payload).
+    #[wasm_bindgen(js_name = applyToolPrefsJson)]
+    pub fn apply_tool_prefs_json(&mut self, prefs_json: &str) -> bool {
+        let Ok(prefs) = serde_json::from_str::<canvas_schema::ToolPreferences>(prefs_json) else {
+            return false;
+        };
+        self.engine.prefs = prefs;
+        true
     }
 
     /// Return current syncable `ToolPreferences` as JSON.
@@ -185,7 +203,7 @@ impl WasmCanvas {
         viewport_h: f64,
         label: &str,
     ) -> Result<String, JsValue> {
-        let count = self.engine.doc.nodes.len();
+        let count = self.engine.doc().nodes.len();
         #[allow(clippy::cast_precision_loss)]
         let stagger = ((count % 5) as f64) * 24.0;
         let center = self
@@ -229,7 +247,7 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = nodeCount)]
     #[must_use]
     pub fn node_count(&self) -> usize {
-        self.engine.doc.nodes.len()
+        self.engine.doc().nodes.len()
     }
 
     /// Rebuild flat GPU instance buffers for the current viewport (zero heap allocs once warm).
@@ -403,6 +421,304 @@ impl WasmCanvas {
                 .keybind_overrides
                 .insert(action_id.to_owned(), chord.trim().to_owned());
         }
+    }
+
+    #[wasm_bindgen(js_name = setClientIdentity)]
+    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str) {
+        self.engine
+            .set_client_identity(ClientId(client_id.to_owned()), display_name.to_owned());
+    }
+
+    #[wasm_bindgen(js_name = syncConnected)]
+    pub fn sync_connected(&mut self) {
+        self.engine.sync_connected();
+    }
+
+    #[wasm_bindgen(js_name = syncDisconnected)]
+    pub fn sync_disconnected(&mut self) {
+        self.engine.sync_disconnected();
+    }
+
+    /// Drain queued outbound sync protocol messages as a JSON array.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = drainSyncOutboxJson)]
+    pub fn drain_sync_outbox_json(&mut self) -> Result<String, JsValue> {
+        let msgs = self.engine.drain_sync_outbox();
+        serde_json::to_string(&msgs)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Feed a JSON-encoded `SyncServerMsg`; returns `true` if the view or peer presence changed.
+    ///
+    /// # Errors
+    /// Returns a JS string error if the server message is invalid JSON.
+    #[wasm_bindgen(js_name = receiveSyncMsgJson)]
+    pub fn receive_sync_msg_json(&mut self, msg_json: &str) -> Result<bool, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let msg: SyncServerMsg = serde_json::from_str(msg_json)
+                .map_err(|e| JsValue::from_str(&format!("invalid sync msg JSON: {e}")))?;
+            Ok(self.engine.receive_sync_msg(msg))
+        }))
+        .unwrap_or_else(|_| Err(JsValue::from_str("internal sync panic contained")))
+    }
+
+    #[wasm_bindgen(js_name = queuePresence)]
+    pub fn queue_presence(&mut self, screen_x: f64, screen_y: f64, visible: bool) {
+        let pos = if visible {
+            Some(Vec2::new(screen_x, screen_y))
+        } else {
+            None
+        };
+        self.engine.queue_presence_screen(pos);
+    }
+
+    /// Advance remote cursor springs and smooth wet-ink playout (`bit 1 = cursors`, `bit 2 = wet ink`).
+    #[wasm_bindgen(js_name = stepPresence)]
+    pub fn step_presence(&mut self, dt_secs: f64) -> u8 {
+        self.engine.step_presence(dt_secs).to_bits()
+    }
+
+    /// Return remote peers projected into screen coordinates as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = remotePeersScreenJson)]
+    pub fn remote_peers_screen_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.remote_peers_screen())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = syncPendingCount)]
+    #[must_use]
+    pub fn sync_pending_count(&self) -> usize {
+        self.engine.sync.pending_count()
+    }
+
+    #[wasm_bindgen(js_name = undoAgentTurn)]
+    pub fn undo_agent_turn(&mut self, turn_id: &str) -> bool {
+        self.engine
+            .undo_agent_turn(&AgentTurnId(turn_id.to_owned()))
+    }
+
+    /// Hit-test a card at `(screen_x, screen_y)` and enter Focus-Swap editing; returns JSON `EditSessionView | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = beginEditingAt)]
+    pub fn begin_editing_at(&mut self, screen_x: f64, screen_y: f64) -> Result<String, JsValue> {
+        let session = self.engine.begin_editing_at(Vec2::new(screen_x, screen_y));
+        serde_json::to_string(&session)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Enter Focus-Swap editing on a specific card node ID; returns JSON `EditSessionView | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = beginEditingNode)]
+    pub fn begin_editing_node(&mut self, node_id: &str) -> Result<String, JsValue> {
+        let session = self.engine.begin_editing_node(&NodeId(node_id.to_owned()));
+        serde_json::to_string(&session)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = endEditing)]
+    pub fn end_editing(&mut self) {
+        self.engine.end_editing();
+    }
+
+    /// Return the current Focus-Swap editing session as JSON (`EditSessionView | null`).
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = activeEditSessionJson)]
+    pub fn active_edit_session_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.active_edit_session())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Apply a native UTF-16 splice from DOM `<textarea>` into `Loro` CRDT and queue sync delta.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = applyTextSplice)]
+    pub fn apply_text_splice(
+        &mut self,
+        node_id: &str,
+        utf16_start: usize,
+        utf16_delete_len: usize,
+        insert_text: &str,
+        next_caret: usize,
+    ) -> bool {
+        self.engine.apply_text_splice(
+            &NodeId(node_id.to_owned()),
+            &Utf16Splice {
+                utf16_start,
+                utf16_delete_len,
+                insert_text: insert_text.to_owned(),
+            },
+            next_caret,
+        )
+    }
+
+    /// Return all visible cards with deterministic Rust Markdown + LaTeX layout runs as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = visibleCardsJson)]
+    pub fn visible_cards_json(&self, viewport_w: f64, viewport_h: f64) -> Result<String, JsValue> {
+        let cards = self
+            .engine
+            .visible_rendered_cards(Vec2::new(viewport_w, viewport_h));
+        serde_json::to_string(&cards)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    /// Lay out a single LaTeX expression deterministically via Rust `BuiltInMathLayouter` as JSON.
+    /// Used by Obsidian-style Live Preview widgets so edit-mode math matches at-rest math identically.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = layoutMathJson)]
+    pub fn layout_math_json(&self, latex: &str, display_mode: bool) -> Result<String, JsValue> {
+        let laid = BuiltInMathLayouter.layout_math(latex, display_mode);
+        serde_json::to_string(&laid)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = updateHoverScreen)]
+    pub fn update_hover_screen(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine
+            .update_hover_screen(Vec2::new(screen_x, screen_y));
+    }
+
+    #[wasm_bindgen(js_name = selectPointerDown)]
+    pub fn select_pointer_down(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
+        self.engine
+            .select_pointer_down(Vec2::new(screen_x, screen_y), shift);
+    }
+
+    #[wasm_bindgen(js_name = selectPointerMove)]
+    pub fn select_pointer_move(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
+        self.engine
+            .select_pointer_move(Vec2::new(screen_x, screen_y), shift);
+    }
+
+    #[wasm_bindgen(js_name = selectPointerUp)]
+    pub fn select_pointer_up(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine.select_pointer_up(Vec2::new(screen_x, screen_y));
+    }
+
+    /// Return current Rust-projected selection box, handles, hover outline, marquee, & snap guides.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = selectionOverlayJson)]
+    pub fn selection_overlay_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.selection_overlay())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = setSelectionFont)]
+    pub fn set_selection_font(&mut self, font: &str) {
+        let parsed = match font {
+            "sans" => TextFont::Sans,
+            "rounded" => TextFont::Rounded,
+            "sketch" => TextFont::Sketch,
+            "mono" => TextFont::Mono,
+            _ => TextFont::Serif,
+        };
+        self.engine.set_selection_font(parsed);
+    }
+
+    #[wasm_bindgen(js_name = setSelectionAlign)]
+    pub fn set_selection_align(&mut self, align: &str) {
+        let parsed = match align {
+            "center" => TextAlign::Center,
+            "right" => TextAlign::Right,
+            _ => TextAlign::Left,
+        };
+        self.engine.set_selection_align(parsed);
+    }
+
+    #[wasm_bindgen(js_name = adjustSelectionFontSize)]
+    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
+        self.engine.adjust_selection_font_size(delta_px);
+    }
+
+    #[wasm_bindgen(js_name = toggleSelectionChrome)]
+    pub fn toggle_selection_chrome(&mut self) {
+        self.engine.toggle_selection_chrome();
+    }
+
+    #[wasm_bindgen(js_name = setSelectionInkColor)]
+    pub fn set_selection_ink_color(&mut self, l: f32, c: f32, h: f32) {
+        self.engine
+            .set_selection_ink_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0));
+    }
+
+    #[wasm_bindgen(js_name = adjustSelectionInkWidth)]
+    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
+        self.engine.adjust_selection_ink_width(delta);
+    }
+
+    /// Prepare selection at `(screen_x, screen_y)` and return canonical Rust context-menu actions as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = prepareContextMenuAtJson)]
+    pub fn prepare_context_menu_at_json(
+        &mut self,
+        screen_x: f64,
+        screen_y: f64,
+        is_apple: bool,
+    ) -> Result<String, JsValue> {
+        let actions = self
+            .engine
+            .prepare_context_menu_at(Vec2::new(screen_x, screen_y), is_apple);
+        serde_json::to_string(&actions)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = pointerDownUnified)]
+    pub fn pointer_down_unified(
+        &mut self,
+        x: f64,
+        y: f64,
+        ts_ms: f64,
+        pressure: f32,
+        shift: bool,
+        force_pan: bool,
+    ) {
+        self.engine
+            .pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+    }
+
+    #[wasm_bindgen(js_name = pointerMoveUnifiedBatch)]
+    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], shift: bool) {
+        let mut samples = Vec::with_capacity(packed.len() / 4);
+        for chunk in packed.chunks_exact(4) {
+            if let [x, y, ts_ms, pressure] = *chunk {
+                #[allow(clippy::cast_possible_truncation)]
+                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+            }
+        }
+        if !samples.is_empty() {
+            self.engine.pointer_move_unified(&samples, shift);
+        }
+    }
+
+    #[wasm_bindgen(js_name = pointerUpUnified)]
+    pub fn pointer_up_unified(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
+        self.engine
+            .pointer_up_unified(make_sample(x, y, ts_ms, pressure));
+    }
+
+    #[wasm_bindgen(js_name = pointerHoverUnified)]
+    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine
+            .pointer_hover_unified(Vec2::new(screen_x, screen_y));
     }
 }
 

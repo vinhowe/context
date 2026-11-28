@@ -6,12 +6,16 @@ mod input;
 mod node;
 mod prefs;
 mod semantic;
+mod sync;
 
-pub use command::{AtomicPatch, Command, NodeOp, Rejection};
+pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
 pub use input::{InputEvent, StylusSample};
 pub use node::{
-    AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId,
-    NodeKind,
+    AgentTurnId, BlobHash, BoardId, CardChrome, CardStyle, FolderId, InkPointDelta, InkStroke,
+    MediaSource, Node, NodeId, NodeKind, TextAlign, TextFont, TextSizing,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};
+pub use sync::{
+    ClientId, OpId, PeerPresence, SyncClientMsg, SyncServerMsg, deterministic_peer_hue,
+};

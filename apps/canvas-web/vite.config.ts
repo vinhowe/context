@@ -9,6 +9,7 @@ import { defineConfig } from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(here, "../..");
+const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
 
 export default defineConfig({
   plugins: [
@@ -30,6 +31,12 @@ export default defineConfig({
     allowedHosts: [".ts.net"],
     fs: {
       allow: [REPO_ROOT],
+    },
+    proxy: {
+      "/ws": { target: CANVAS_SERVER, ws: true },
+      "/api": { target: CANVAS_SERVER },
+      "/mcp": { target: CANVAS_SERVER },
+      "/health": { target: CANVAS_SERVER },
     },
   },
 });

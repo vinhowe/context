@@ -25,12 +25,12 @@ struct CommandPaletteView: View {
       VStack(spacing: 0) {
         HStack(spacing: 10) {
           Image(systemName: "magnifyingglass")
-            .font(.system(size: 14, weight: .medium))
+            .font(.body.weight(.medium))
             .foregroundStyle(.secondary)
 
           TextField("Search commands...", text: $query)
             .textFieldStyle(.plain)
-            .font(.system(size: 15))
+            .font(.body)
             .focused($searchFocused)
             .onSubmit {
               runSelected()
@@ -50,7 +50,7 @@ struct CommandPaletteView: View {
             bridge.isPaletteOpen = false
           } label: {
             Text(bridge.hasHardwareKeyboard ? "Esc" : "Done")
-              .font(.system(size: 12, weight: .medium))
+              .font(.footnote.weight(.medium))
               .foregroundStyle(.secondary)
               .padding(.horizontal, 8)
               .frame(height: 28)
@@ -67,7 +67,7 @@ struct CommandPaletteView: View {
           LazyVStack(spacing: 2) {
             if results.isEmpty {
               Text("No matching commands")
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 24)
             } else {
@@ -122,18 +122,18 @@ struct CommandPaletteView: View {
     } label: {
       HStack(spacing: 10) {
         CopyText(id: item.copy_id, fallback: item.fallback_title)
-          .font(.system(size: 14, weight: .medium))
+          .fontWeight(.medium)
           .lineLimit(1)
 
         Spacer()
 
         Text(item.category)
-          .font(.system(size: 12))
+          .font(.footnote)
           .foregroundStyle(.secondary)
 
         if bridge.hasHardwareKeyboard, let shortcut = item.shortcut {
           Text(shortcut)
-            .font(.system(size: 12, weight: .medium).monospaced())
+            .font(.footnote.weight(.medium).monospaced())
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)

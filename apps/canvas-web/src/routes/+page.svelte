@@ -1,23 +1,35 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
   import { onMount } from "svelte";
-  import { computeHoverReticle, downloadFlightTrace } from "#lib/canvas-helpers";
-  import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
-  import CommandPalette from "#lib/components/CommandPalette.svelte";
-  import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
+  import { createPrefsActions, createSelectionStyleActions, executeCanvasAction } from "#lib/canvas-actions";
+  import {
+    bootCanvasSession,
+    buildInputController,
+    createKeyHandlers,
+    parseToolMode,
+    renderCanvasFrame,
+    resolveCanvasCursor,
+  } from "#lib/canvas-helpers";
+  import CanvasChrome from "#lib/components/CanvasChrome.svelte";
+  import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
+  import CardLayer from "#lib/components/CardLayer.svelte";
+  import PeerCursors from "#lib/components/PeerCursors.svelte";
+  import SelectionLayer from "#lib/components/SelectionLayer.svelte";
   import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
-  import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
-  import { CanvasInputController, type RawKeyEvent, type ToolMode } from "#lib/input";
+  import type { ToolMode } from "#lib/input";
+  import { saveUserPrefs } from "#lib/prefs-sync";
+  import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
   import {
     type ActionDescriptor,
     type CanvasBridge,
-    createCanvasBridge,
+    type CanvasContextMenuState,
     DEFAULT_TOOL_PREFS,
-    type EraserMode,
+    type EditSessionView,
+    EMPTY_SELECTION_OVERLAY,
+    type PeerCursor,
+    type RenderedCard,
+    type SelectionOverlayView,
     type SemanticNode,
+    type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
 
@@ -27,169 +39,185 @@
   let toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   let spacePanning = $state(false);
   let paletteOpen = $state(false);
+  let contextMenu = $state<CanvasContextMenuState | null>(null);
   let isApple = $state(false);
   let zoomPercent = $state(100);
   let nodeCount = $state(0);
   let canUndo = $state(false);
   let canRedo = $state(false);
+  let syncStatus = $state<SyncStatus>("idle");
+  let syncPending = $state(0);
+  let remotePeers = $state<PeerCursor[]>([]);
+  let visibleCards = $state<RenderedCard[]>([]);
+  let selectionOverlay = $state<SelectionOverlayView>(EMPTY_SELECTION_OVERLAY);
+  let editSession = $state<EditSessionView | null>(null);
   let semanticNodes = $state<SemanticNode[]>([]);
 
   let bridge: CanvasBridge | null = null;
   let renderer: SurfaceRenderer | null = null;
+  let syncTransport: CanvasSyncTransport | null = null;
   let hoverPos: { x: number; y: number } | null = null;
   let isDrawingInk = false;
   let dirty = true;
 
-  function markDirty(): void {
+  const markDirty = (): void => {
     dirty = true;
+  };
+
+  function refreshOverlayProjection(): void {
+    if (!bridge || !canvasEl) return;
+    remotePeers = bridge.readRemotePeers();
+    visibleCards = bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight);
+    selectionOverlay = bridge.readSelectionOverlay();
+    editSession = bridge.readActiveEditSession();
   }
 
   function syncUiSlice(): void {
     if (!bridge) return;
     const c = bridge.canvas;
-    const mode = c.toolMode();
-    if (mode === "select" || mode === "ink" || mode === "eraser") toolMode = mode;
+    const mode = parseToolMode(c.toolMode());
+    if (mode) toolMode = mode;
     zoomPercent = Math.round(c.cameraZoom() * 100);
     nodeCount = c.nodeCount();
     canUndo = c.canUndo();
     canRedo = c.canRedo();
     toolPrefs = bridge.readToolPrefs();
+    refreshOverlayProjection();
     semanticNodes = bridge.readSemanticTree().reading_order;
+    syncTransport?.flushOutbox();
   }
 
   function runAction(actionId: string): void {
     if (!bridge || !canvasEl) return;
-    const effect = bridge.canvas.runAction(actionId, canvasEl.clientWidth, canvasEl.clientHeight);
-    if (effect === "open_palette") {
-      paletteOpen = !paletteOpen;
-      return;
-    }
-    if (effect === "export_trace") {
-      downloadFlightTrace(bridge);
-      return;
-    }
-    syncUiSlice();
-    markDirty();
+    contextMenu = null;
+    executeCanvasAction(actionId, {
+      bridge,
+      viewportW: canvasEl.clientWidth,
+      viewportH: canvasEl.clientHeight,
+      getPrefs: () => toolPrefs,
+      togglePalette: () => (paletteOpen = !paletteOpen),
+      syncUiSlice,
+      markDirty,
+    });
   }
 
-  function searchPaletteActions(query: string): ActionDescriptor[] {
-    return bridge ? bridge.searchActions(query, isApple) : [];
-  }
+  const searchPaletteActions = (query: string): ActionDescriptor[] =>
+    bridge ? bridge.searchActions(query, isApple) : [];
 
-  function updatePrefs(fn: (c: CanvasBridge["canvas"]) => void): void {
+  const prefsActions = createPrefsActions((fn) => {
     if (!bridge) return;
     fn(bridge.canvas);
     toolPrefs = bridge.readToolPrefs();
+    saveUserPrefs(toolPrefs);
     markDirty();
-  }
+  });
 
-  function handleKeyDown(ev: RawKeyEvent): boolean {
-    if (!bridge) return false;
-    const out = bridge.handleKeyDown(ev);
-    if (out.effect === "open_palette") {
-      paletteOpen = !paletteOpen;
-      return true;
-    }
-    if (out.effect === "export_trace") {
-      downloadFlightTrace(bridge);
-      return true;
-    }
-    if (out.space_pan !== null) {
-      spacePanning = out.space_pan;
-      markDirty();
-      return true;
-    }
-    if (out.handled) {
-      syncUiSlice();
-      markDirty();
-    }
-    return out.handled;
-  }
-
-  function handleKeyUp(code: string, nowMs: number): void {
+  const styleActions = createSelectionStyleActions((fn) => {
     if (!bridge) return;
-    const out = bridge.handleKeyUp(code, nowMs);
-    if (out.space_pan !== null) {
-      spacePanning = out.space_pan;
-      markDirty();
-    } else if (out.handled) {
-      syncUiSlice();
-      markDirty();
-    }
+    fn(bridge.canvas);
+    syncUiSlice();
+    markDirty();
+  });
+
+  function handleCanvasDblClick(e: MouseEvent): void {
+    if (!bridge || !canvasEl || toolMode !== "select") return;
+    const rect = canvasEl.getBoundingClientRect();
+    const session = bridge.beginEditingAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (!session) return;
+    editSession = session;
+    refreshOverlayProjection();
   }
 
-  function createInputController(el: HTMLCanvasElement): CanvasInputController {
-    return new CanvasInputController(el, {
+  function handleCanvasContextMenu(e: MouseEvent): void {
+    if (!bridge || !canvasEl) return;
+    e.preventDefault();
+    const rect = canvasEl.getBoundingClientRect();
+    const actions = bridge.prepareContextMenuAt(e.clientX - rect.left, e.clientY - rect.top, isApple);
+    refreshOverlayProjection();
+    contextMenu = actions.length > 0 ? { x: e.clientX, y: e.clientY, actions } : null;
+  }
+
+  function handleEditorSplice(splice: TextSpliceInput): void {
+    if (!bridge) return;
+    bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
+    syncUiSlice();
+    dirty = true;
+  }
+
+  function closeEditor(): void {
+    if (!bridge || !editSession) return;
+    bridge.canvas.endEditing();
+    editSession = null;
+    syncUiSlice();
+    dirty = true;
+  }
+
+  function stepPresenceFrame(dtSecs: number): void {
+    if (!bridge) return;
+    const step = bridge.canvas.stepPresence(dtSecs);
+    if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
+    if ((step & 2) !== 0) dirty = true;
+  }
+
+  const keyHandlers = createKeyHandlers({
+    getBridge: () => bridge,
+    togglePalette: () => (paletteOpen = !paletteOpen),
+    setSpacePanning: (active) => (spacePanning = active),
+    syncUiSlice,
+    markDirty,
+  });
+
+  function attachInput(el: HTMLCanvasElement): ReturnType<typeof buildInputController> {
+    const input = buildInputController(el, {
+      getBridge: () => bridge,
+      getSync: () => syncTransport,
       getToolMode: () => toolMode,
-      isSpacePanning: () => spacePanning,
-      onPan: (dx, dy) => {
-        bridge?.canvas.pan(dx, dy);
-        markDirty();
+      getSpacePanning: () => spacePanning,
+      setSpacePanning: (active) => (spacePanning = active),
+      setHoverPos: (pos) => (hoverPos = pos),
+      setDrawingInk: (drawing) => (isDrawingInk = drawing),
+      onDismissMenu: () => (contextMenu = null),
+      onKeyDown: keyHandlers.onKeyDown,
+      onKeyUp: keyHandlers.onKeyUp,
+      onCameraMoved: () => {
+        if (bridge) {
+          zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
+          refreshOverlayProjection();
+        }
+        dirty = true;
       },
-      onZoom: (ax, ay, factor) => {
-        bridge?.canvas.zoom(ax, ay, factor);
-        if (bridge) zoomPercent = Math.round(bridge.canvas.cameraZoom() * 100);
-        markDirty();
+      onOverlayChanged: refreshOverlayProjection,
+      onCommitUi: () => {
+        syncUiSlice();
+        dirty = true;
       },
-      onKeyDown: handleKeyDown,
-      onKeyUp: handleKeyUp,
-      onPointerDown: (x, y, ts, p) => {
-        isDrawingInk = toolMode === "ink";
-        if (toolMode === "eraser") hoverPos = { x, y };
-        bridge?.canvas.pointerDown(x, y, ts, p);
-        markDirty();
+      markDirty,
+    });
+    input.attach();
+    return input;
+  }
+
+  function startBoot(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): void {
+    void bootCanvasSession({
+      el,
+      toolMode,
+      signal,
+      onStatusChange: (status, pending) => {
+        syncStatus = status;
+        syncPending = pending;
       },
-      onPointerMoveBatch: (packed) => {
-        bridge?.canvas.pointerMoveBatch(packed);
-        markDirty();
-      },
-      onPointerUp: (x, y, ts, p) => {
-        isDrawingInk = false;
-        hoverPos = { x, y };
-        bridge?.canvas.pointerUp(x, y, ts, p);
+      onRemoteUpdate: () => {
         syncUiSlice();
         markDirty();
       },
-      onPointerCancel: () => {
-        isDrawingInk = false;
-        bridge?.canvas.pointerCancel();
-        markDirty();
-      },
-      onResetModifiers: () => {
-        if (spacePanning) {
-          spacePanning = false;
-          bridge?.handleKeyUp("Space", performance.now());
-          markDirty();
-        }
-      },
-      onHover: (x, y) => {
-        hoverPos = { x, y };
-        if (toolMode === "ink" || toolMode === "eraser") markDirty();
-      },
-      onHoverEnd: () => {
-        hoverPos = null;
-        markDirty();
-      },
+    }).then((session) => {
+      if (!session) return;
+      ({ bridge, renderer, sync: syncTransport } = session);
+      backend = renderer.backend;
+      syncUiSlice();
+      markDirty();
+      startLoop();
     });
-  }
-
-  function renderFrame(el: HTMLCanvasElement, isDark: boolean): void {
-    if (!bridge || !renderer) return;
-    const reticle = computeHoverReticle({
-      bridge,
-      hoverPos,
-      toolMode,
-      toolPrefs,
-      hidden: spacePanning || isDrawingInk || paletteOpen,
-    });
-    const view = bridge.readFrameView({
-      viewportW: el.clientWidth,
-      viewportH: el.clientHeight,
-      dpr: window.devicePixelRatio || 1,
-      isDark,
-      reticle,
-    });
-    renderer.render(view);
   }
 
   onMount(() => {
@@ -198,125 +226,96 @@
     isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const abort = new AbortController();
     let rafId = 0;
-
-    const input = createInputController(el);
-    input.attach();
-
+    const input = attachInput(el);
     const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
     mediaDark.addEventListener("change", markDirty);
     window.addEventListener("resize", markDirty);
 
+    let lastTickMs = performance.now();
     const tick = (nowMs: number): void => {
       if (abort.signal.aborted) return;
+      const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
+      lastTickMs = nowMs;
       if (input.flushFrame(nowMs)) dirty = true;
+      stepPresenceFrame(dtSecs);
       if (dirty && bridge && renderer) {
         dirty = false;
-        renderFrame(el, mediaDark.matches);
+        const hideReticle = spacePanning || isDrawingInk || paletteOpen || editSession !== null;
+        renderCanvasFrame({
+          el,
+          bridge,
+          renderer,
+          isDark: mediaDark.matches,
+          hoverPos,
+          toolMode,
+          toolPrefs,
+          hideReticle,
+        });
       }
       rafId = requestAnimationFrame(tick);
     };
 
-    void (async () => {
-      const [loadedBridge, gpuRenderer] = await Promise.all([createCanvasBridge("home"), tryCreateWebGpuRenderer(el)]);
-      if (abort.signal.aborted) {
-        loadedBridge.dispose();
-        gpuRenderer?.dispose();
-        return;
-      }
-      bridge = loadedBridge;
-      renderer = gpuRenderer ?? createCanvas2dRenderer(el);
-      backend = renderer.backend;
-      bridge.canvas.setToolMode(toolMode);
-      syncUiSlice();
-      markDirty();
-      rafId = requestAnimationFrame(tick);
-    })();
-
+    startBoot(el, abort.signal, () => (rafId = requestAnimationFrame(tick)));
     return () => {
       abort.abort();
       cancelAnimationFrame(rafId);
       input.detach();
       mediaDark.removeEventListener("change", markDirty);
       window.removeEventListener("resize", markDirty);
+      syncTransport?.dispose();
       renderer?.dispose();
       bridge?.dispose();
-      renderer = null;
-      bridge = null;
+      syncTransport = renderer = bridge = null;
     };
   });
 
-  const cursorClass = $derived(
-    spacePanning ? "cursor-grab" : toolMode === "ink" || toolMode === "eraser" ? "cursor-none" : "cursor-default",
-  );
+  const canvasCursor = $derived(resolveCanvasCursor(spacePanning, toolMode, selectionOverlay.hover_cursor));
 </script>
 
 <main class="relative h-screen w-screen overflow-hidden bg-background text-foreground">
-  <canvas bind:this={canvasEl} class="block h-full w-full touch-none {cursorClass}"></canvas>
-
-  <header class="pointer-events-none fixed inset-x-0 top-4 z-20 flex flex-col gap-2 px-4">
-    <CanvasToolbar
-      {backend}
-      {toolMode}
-      {isApple}
-      {canUndo}
-      {canRedo}
-      onOpenPalette={() => {
-        paletteOpen = true;
-      }}
-      onRunAction={runAction}
+  <canvas
+    bind:this={canvasEl}
+    class="block h-full w-full touch-none"
+    style:cursor={canvasCursor}
+    ondblclick={handleCanvasDblClick}
+    oncontextmenu={handleCanvasContextMenu}
+  ></canvas>
+  <CardLayer cards={visibleCards} />
+  <SelectionLayer overlay={selectionOverlay} editing={editSession !== null} />
+  {#if editSession}
+    <CardEditorOverlay
+      session={editSession}
+      layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
+      vimMode={toolPrefs.vim_mode}
+      onSplice={handleEditorSplice}
+      onClose={closeEditor}
     />
-
-    {#if toolMode === "ink" || toolMode === "eraser"}
-      <div class="flex justify-end">
-        <ToolConfigBar
-          {toolMode}
-          prefs={toolPrefs}
-          onSelectPenPreset={(i: number) => updatePrefs((c) => c.selectPenPreset(i))}
-          onSetPenPresetWidth={(i: number, w: number) => updatePrefs((c) => c.setPenPresetWidth(i, w))}
-          onSelectEraserPreset={(i: number) => updatePrefs((c) => c.selectEraserPreset(i))}
-          onSetEraserPresetRadius={(i: number, r: number) => updatePrefs((c) => c.setEraserPresetRadius(i, r))}
-          onSetEraserMode={(m: EraserMode) => updatePrefs((c) => c.setEraserMode(m))}
-          onSelectColor={(i: number) => updatePrefs((c) => c.selectColor(i))}
-          onAddColorOklch={(l: number, ch: number, h: number) => updatePrefs((c) => c.addColorOklch(l, ch, h))}
-        />
-      </div>
-    {/if}
-  </header>
-
-  <div class="pointer-events-none fixed bottom-4 left-4 z-20">
-    <FloatingBar>
-      <Button
-        title="Reset zoom to 100%"
-        class="w-14 px-0 tabular-nums text-muted-foreground hover:text-foreground"
-        onclick={() => runAction("view.zoom_reset")}
-      >
-        <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
-      </Button>
-    </FloatingBar>
-  </div>
-
-  {#if nodeCount === 0}
-    <div
-      class="pointer-events-none fixed inset-x-0 bottom-5 z-10 flex justify-center px-4 text-center text-xs text-muted-foreground"
-    >
-      <div class="inline-flex h-7 items-center rounded-full border border-border bg-surface/90 px-3">
-        <Copy id="empty.board_hint" />
-      </div>
-    </div>
   {/if}
-
-  <CommandPalette
-    open={paletteOpen}
-    search={searchPaletteActions}
-    onRun={runAction}
-    onClose={() => {
-      paletteOpen = false;
-    }}
+  <PeerCursors peers={remotePeers} />
+  <CanvasChrome
+    {backend}
+    {toolMode}
+    {toolPrefs}
+    hasSelection={selectionOverlay.selected_ids.length > 0}
+    isEditing={editSession !== null}
+    activeTextStyle={editSession?.style ?? selectionOverlay.active_text_style}
+    activeInkStyle={selectionOverlay.active_ink_style}
+    {contextMenu}
+    {isApple}
+    {zoomPercent}
+    {nodeCount}
+    {canUndo}
+    {canRedo}
+    {syncStatus}
+    {syncPending}
+    peerCount={remotePeers.length}
+    {paletteOpen}
+    {semanticNodes}
+    {searchPaletteActions}
+    onTogglePalette={(open: boolean) => (paletteOpen = open)}
+    onCloseContextMenu={() => (contextMenu = null)}
+    onRunAction={runAction}
+    {prefsActions}
+    {styleActions}
   />
-
-  <div class="sr-only" role="application" aria-label="Infinite canvas">
-    {#each semanticNodes as node (node.id)}
-      <div role="article" aria-label={node.label}>{node.label}</div>
-    {/each}
-  </div>
 </main>

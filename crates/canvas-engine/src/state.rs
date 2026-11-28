@@ -1,4 +1,4 @@
-use canvas_math::{Oklch, Vec2};
+use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{EraserMode, InkPointDelta, Node, NodeId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,8 @@ pub enum ToolMode {
     Select,
     Ink,
     Eraser,
+    Hand,
+    Text,
 }
 
 impl ToolMode {
@@ -20,6 +22,8 @@ impl ToolMode {
             Self::Select => 0,
             Self::Ink => 1,
             Self::Eraser => 2,
+            Self::Hand => 3,
+            Self::Text => 4,
         }
     }
 
@@ -28,9 +32,46 @@ impl ToolMode {
         match v {
             1 => Self::Ink,
             2 => Self::Eraser,
+            3 => Self::Hand,
+            4 => Self::Text,
             _ => Self::Select,
         }
     }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Select => "select",
+            Self::Ink => "ink",
+            Self::Eraser => "eraser",
+            Self::Hand => "hand",
+            Self::Text => "text",
+        }
+    }
+}
+
+/// Eight resize handle anchors around a selection bounding box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResizeHandle {
+    Nw,
+    N,
+    Ne,
+    E,
+    Se,
+    S,
+    Sw,
+    W,
+}
+
+/// Visual smart-snap alignment or equal-gap guide emitted in world coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SnapGuide {
+    pub x1: f64,
+    pub y1: f64,
+    pub x2: f64,
+    pub y2: f64,
+    pub is_gap: bool,
 }
 
 /// Active wet-ink stroke held in local state until `PointerUp` commits it (`PointerCancel` safe).
@@ -60,20 +101,60 @@ pub struct ActiveErase {
     pub pending_removals: BTreeSet<NodeId>,
 }
 
+/// Active drag-move gesture over selected nodes (committed atomically on `PointerUp`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DraggingState {
+    pub anchor_world: Vec2,
+    pub current_delta: Vec2,
+    pub originals: BTreeMap<NodeId, Node>,
+    pub snap_guides: Vec<SnapGuide>,
+}
+
+/// Active 8-handle resize gesture (supports rotated single-node & multi-select AABB).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResizingState {
+    pub handle: ResizeHandle,
+    pub start_world: Vec2,
+    pub initial_box: Rect,
+    pub group_rotation: f64,
+    pub originals: BTreeMap<NodeId, Node>,
+}
+
+/// Active rotation gesture around `pivot_world` (supports 15-degree `Shift` snapping).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RotatingState {
+    pub pivot_world: Vec2,
+    pub start_angle: f64,
+    pub delta_rad: f64,
+    pub originals: BTreeMap<NodeId, Node>,
+}
+
 /// Exhaustive interaction state machine (zero boolean soup).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub enum ToolState {
     #[default]
     Idle,
+    Panning {
+        last_screen: Vec2,
+    },
     DrawingInk(WetInkStroke),
     Erasing(ActiveErase),
-    Translating {
-        origin: Vec2,
-        selected: Vec<NodeId>,
-        alt_cloned: bool,
+    Marquee {
+        start_world: Vec2,
+        current_world: Vec2,
+        additive: bool,
+        initial_selection: BTreeSet<NodeId>,
+    },
+    Dragging(DraggingState),
+    Resizing(ResizingState),
+    Rotating(RotatingState),
+    CreatingText {
+        start_world: Vec2,
+        current_world: Vec2,
     },
     EditingText {
         node_id: NodeId,
+        caret_utf16: usize,
     },
     InteractingWidget {
         node_id: NodeId,

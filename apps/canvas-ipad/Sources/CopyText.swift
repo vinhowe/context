@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// UI copy provenance wrapper mirroring Web `<Copy>`:
-/// - `.approved` -> DM Sans (system sans fallback if font isn't registered)
-/// - `.draft`    -> Comic Relief (AI-authored copy awaiting explicit user approval)
-///
+/// UI copy provenance wrapper mirroring Web `<Copy>` using native iPadOS Dynamic Type sizing.
 /// Reads live status/text from `ReviewStore` via SwiftUI `@Environment`. When `review.reviewMode`
 /// is active, tapping any `CopyText` opens the inline copy approval & feedback sheet.
 struct CopyText: View {
@@ -11,6 +8,7 @@ struct CopyText: View {
 
   let id: String
   let fallback: String
+  var textStyle: Font.TextStyle = .body
 
   private var resolvedEntry: CopyEntry? {
     review?.entry(id: id)
@@ -30,7 +28,7 @@ struct CopyText: View {
 
   var body: some View {
     Text(shownText)
-      .font(status == .approved ? .custom("DMSans-Regular", size: 15) : .custom("ComicRelief-Regular", size: 14))
+      .font(.system(textStyle))
       .underline(inReviewMode && status == .draft, pattern: .dot, color: .orange)
       .accessibilityIdentifier("copy:\(id)")
       .highPriorityGesture(

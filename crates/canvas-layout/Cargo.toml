@@ -7,6 +7,8 @@ publish.workspace = true
 
 [dependencies]
 canvas-math = { workspace = true }
+canvas-schema = { workspace = true }
+pulldown-cmark = { workspace = true }
 serde = { workspace = true }
 
 [lints]

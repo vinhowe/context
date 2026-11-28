@@ -81,6 +81,71 @@ uint8_t canvas_handle_key_down(
 uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
 void canvas_free_string(char *ptr);
 
+void canvas_set_client_identity(CanvasHandle *handle, const char *client_id, const char *display_name);
+void canvas_sync_connected(CanvasHandle *handle);
+void canvas_sync_disconnected(CanvasHandle *handle);
+char *canvas_drain_sync_outbox_json(CanvasHandle *handle);
+bool canvas_receive_sync_msg_json(CanvasHandle *handle, const char *msg_json);
+void canvas_queue_presence(CanvasHandle *handle, double screen_x, double screen_y, bool visible);
+uint8_t canvas_step_presence(CanvasHandle *handle, double dt_secs);
+char *canvas_remote_peers_screen_json(CanvasHandle *handle);
+
+char *canvas_begin_editing_at(CanvasHandle *handle, double screen_x, double screen_y);
+void canvas_end_editing(CanvasHandle *handle);
+char *canvas_active_edit_session_json(CanvasHandle *handle);
+bool canvas_apply_text_splice(
+    CanvasHandle *handle,
+    const char *node_id,
+    size_t utf16_start,
+    size_t utf16_delete_len,
+    const char *insert_text,
+    size_t next_caret
+);
+char *canvas_visible_cards_json(CanvasHandle *handle, double viewport_w, double viewport_h);
+
+void canvas_update_hover_screen(CanvasHandle *handle, double screen_x, double screen_y);
+void canvas_select_pointer_down(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
+void canvas_select_pointer_move(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
+void canvas_select_pointer_up(CanvasHandle *handle, double screen_x, double screen_y);
+char *canvas_selection_overlay_json(CanvasHandle *handle);
+void canvas_set_selection_font(CanvasHandle *handle, const char *font);
+void canvas_set_selection_align(CanvasHandle *handle, const char *align);
+void canvas_adjust_selection_font_size(CanvasHandle *handle, double delta_px);
+void canvas_toggle_selection_chrome(CanvasHandle *handle);
+void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, float h);
+void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
+char *canvas_prepare_context_menu_at_json(
+    CanvasHandle *handle,
+    double screen_x,
+    double screen_y,
+    bool is_apple
+);
+void canvas_pointer_down_unified(
+    CanvasHandle *handle,
+    double x,
+    double y,
+    double ts_ms,
+    float pressure,
+    bool shift,
+    bool force_pan
+);
+void canvas_pointer_move_unified_batch(
+    CanvasHandle *handle,
+    const double *packed_xy_ts_p,
+    size_t len,
+    bool shift
+);
+void canvas_pointer_up_unified(
+    CanvasHandle *handle,
+    double x,
+    double y,
+    double ts_ms,
+    float pressure
+);
+void canvas_pointer_hover_unified(CanvasHandle *handle, double screen_x, double screen_y);
+char *canvas_tool_prefs_json(CanvasHandle *handle);
+bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
+
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
 
 #ifdef __cplusplus

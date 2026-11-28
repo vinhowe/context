@@ -32,7 +32,7 @@ struct ToolConfigBar: View {
         showAddColor = true
       } label: {
         Image(systemName: "plus")
-          .font(.system(size: 13, weight: .semibold))
+          .font(.body.weight(.semibold))
           .frame(width: 36, height: 36)
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
@@ -40,13 +40,13 @@ struct ToolConfigBar: View {
       .popover(isPresented: $showAddColor) {
         VStack(spacing: 12) {
           ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
-            .font(.system(size: 14, weight: .medium))
+            .font(.body.weight(.medium))
           Button {
             bridge.addColor(draftColor)
             showAddColor = false
           } label: {
             Text("Add Swatch")
-              .font(.system(size: 14, weight: .semibold))
+              .font(.body.weight(.semibold))
               .frame(maxWidth: .infinity, minHeight: 36)
               .foregroundStyle(Color(uiColor: .systemBackground))
               .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -92,10 +92,10 @@ struct ToolConfigBar: View {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
           Text("Pen Size")
-            .font(.system(size: 13, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
           Spacer()
           Text(String(format: "%.1f pt", bridge.penPresets[idx]))
-            .font(.system(size: 13).monospacedDigit())
+            .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         }
         Slider(
@@ -194,10 +194,10 @@ struct ToolConfigBar: View {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
           Text("Eraser Radius")
-            .font(.system(size: 13, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
           Spacer()
           Text("\(Int(bridge.eraserPresets[idx].rounded())) pt")
-            .font(.system(size: 13).monospacedDigit())
+            .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         }
         Slider(

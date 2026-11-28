@@ -52,6 +52,42 @@ impl UndoStack {
         Some(patch)
     }
 
+    /// Invert every recorded entry belonging to `turn` in reverse chronological order (1-click AI-turn undo).
+    #[must_use]
+    pub fn pop_agent_turn(&mut self, turn: &AgentTurnId) -> Option<AtomicPatch> {
+        let mut matched = Vec::new();
+        let mut kept = Vec::with_capacity(self.undo.len());
+        for entry in self.undo.drain(..) {
+            if entry.agent_turn.as_ref() == Some(turn) {
+                matched.push(entry);
+            } else {
+                kept.push(entry);
+            }
+        }
+        self.undo = kept;
+        if matched.is_empty() {
+            return None;
+        }
+        let mut ops = Vec::new();
+        let mut inverse = Vec::new();
+        for entry in matched.iter().rev() {
+            ops.extend(entry.inverse.iter().cloned());
+        }
+        for entry in &matched {
+            inverse.extend(entry.forward.iter().cloned());
+        }
+        self.redo.push(UndoEntry {
+            forward: inverse.clone(),
+            inverse: ops.clone(),
+            agent_turn: Some(turn.clone()),
+        });
+        Some(AtomicPatch {
+            ops,
+            inverse,
+            agent_turn: Some(turn.clone()),
+        })
+    }
+
     #[must_use]
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()

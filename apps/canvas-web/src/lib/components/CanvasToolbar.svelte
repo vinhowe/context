@@ -1,11 +1,12 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Download, Eraser, Hand, PenTool, Plus, Redo2, Search, Undo2 } from "@lucide/svelte";
+  import { Download, Eraser, Hand, MousePointer2, PenTool, Plus, Redo2, Search, Type, Undo2 } from "@lucide/svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import type { RendererBackend } from "#lib/gpu/types";
   import type { ToolMode } from "#lib/input";
+  import type { SyncStatus } from "#lib/sync";
 
   interface Props {
     backend: RendererBackend;
@@ -13,11 +14,33 @@
     isApple: boolean;
     canUndo: boolean;
     canRedo: boolean;
+    syncStatus: SyncStatus;
+    syncPending: number;
+    peerCount: number;
     onOpenPalette: () => void;
     onRunAction: (actionId: string) => void;
   }
 
-  const { backend, toolMode, isApple, canUndo, canRedo, onOpenPalette, onRunAction }: Props = $props();
+  const {
+    backend,
+    toolMode,
+    isApple,
+    canUndo,
+    canRedo,
+    syncStatus,
+    syncPending,
+    peerCount,
+    onOpenPalette,
+    onRunAction,
+  }: Props = $props();
+
+  const syncDotClass = $derived(
+    syncStatus === "online"
+      ? "bg-emerald-500"
+      : syncStatus === "syncing"
+        ? "bg-amber-400 animate-pulse"
+        : "bg-muted-foreground/40",
+  );
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -38,8 +61,14 @@
     <span class="inline-flex h-7 items-center px-2 text-xs text-muted-foreground">
       <Copy id="status.renderer" variant={backend} />
     </span>
-    <span class="inline-flex h-7 items-center pr-2.5 text-xs text-muted-foreground">
-      <Copy id="status.sync" variant="idle" />
+    <span class="inline-flex h-7 items-center gap-1.5 pr-2.5 text-xs text-muted-foreground">
+      <span class="size-1.5 rounded-full {syncDotClass}" aria-hidden="true"></span>
+      <Copy id="status.sync" variant={syncStatus} params={{ pending: syncPending }} />
+      {#if peerCount > 0}
+        <span class="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-foreground">
+          +{peerCount}
+        </span>
+      {/if}
     </span>
   </FloatingBar>
 
@@ -47,11 +76,31 @@
     <Button
       variant={toolMode === "select" ? "default" : "ghost"}
       aria-pressed={toolMode === "select"}
-      title="Pan / Select (V)"
+      title="Select (V)"
       onclick={() => onRunAction("tool.select")}
     >
-      <Hand class="size-3.5" />
+      <MousePointer2 class="size-3.5" />
       <Copy id="toolbar.tool_select" />
+    </Button>
+
+    <Button
+      variant={toolMode === "hand" ? "default" : "ghost"}
+      aria-pressed={toolMode === "hand"}
+      title="Hand / Pan (H)"
+      onclick={() => onRunAction("tool.hand")}
+    >
+      <Hand class="size-3.5" />
+      <Copy id="toolbar.tool_hand" />
+    </Button>
+
+    <Button
+      variant={toolMode === "text" ? "default" : "ghost"}
+      aria-pressed={toolMode === "text"}
+      title="Text (T)"
+      onclick={() => onRunAction("tool.text")}
+    >
+      <Type class="size-3.5" />
+      <Copy id="toolbar.tool_text" />
     </Button>
 
     <Button

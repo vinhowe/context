@@ -1,48 +1,64 @@
 //! Headless sans-IO canvas engine: pure command resolution, exhaustive tool state machine,
-//! zero-copy GPU draw buffer preparation, Flight Recorder, and Semantic Tree projection.
+//! zero-copy GPU draw buffer preparation, Flight Recorder, authoritative sync client,
+//! and Semantic Tree projection.
 
 mod actions;
+mod editing;
 mod eraser;
 mod frame;
+mod geometry;
 mod ink;
 mod keymap;
+mod presence;
 mod resolve;
+mod select;
 mod state;
 
+use canvas_layout::layout_card_styled;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, Command, InputEvent, Node, NodeId, NodeKind, Rejection, SemanticNode, SemanticRole,
-    SemanticTree, StylusSample, ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, Command, InputEvent, Node, NodeId, NodeKind,
+    Rejection, SemanticNode, SemanticRole, SemanticTree, StylusSample, SyncClientMsg,
+    SyncServerMsg, TextAlign, TextFont, ToolPreferences,
 };
-use canvas_sync::{BoardDoc, InvariantViolation, PlainTextCrdt, TextCrdt, UndoStack};
+use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, TextCrdt, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
 use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
-use std::collections::{BTreeMap, VecDeque};
+use presence::PeerTracker;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub use actions::{ActionDescriptor, ActionEffect, ActionId};
+pub use editing::{EditSessionView, RenderedCard};
 pub use frame::{
     FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
+pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
-pub use state::{ActiveErase, ToolMode, ToolState, WetInkStroke};
+pub use select::{
+    ContextAction, InkStyleView, ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView,
+};
+pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
 const MAX_ACTION_MRU: usize = 32;
 
-/// Headless, deterministic canvas session owning truth, camera, undo, and frame scratch buffers.
+/// Headless, deterministic canvas session owning truth, sync state, camera, undo, and GPU scratch buffers.
 #[derive(Debug)]
 pub struct CanvasEngine {
-    pub doc: BoardDoc,
+    pub sync: SyncClient,
     pub camera: Camera,
     pub tool_mode: ToolMode,
     pub previous_tool: ToolMode,
     pub tool: ToolState,
+    pub selection: BTreeSet<NodeId>,
+    pub(crate) hovered_node: Option<NodeId>,
+    pub(crate) hover_screen: Option<Vec2>,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
-    pub text: PlainTextCrdt,
     pub(crate) space_pan_active: bool,
     pub(crate) spring_hold: Option<SpringHold>,
+    peers: PeerTracker,
     action_mru: Vec<ActionId>,
     next_id_seq: u64,
     flight_recorder: VecDeque<InputEvent>,
@@ -52,22 +68,318 @@ pub struct CanvasEngine {
 impl CanvasEngine {
     #[must_use]
     pub fn new(board_id: BoardId) -> Self {
+        Self::with_client(
+            board_id,
+            ClientId("local".to_owned()),
+            "Local".to_owned(),
+            false,
+        )
+    }
+
+    #[must_use]
+    pub fn with_client(
+        board_id: BoardId,
+        client_id: ClientId,
+        display_name: String,
+        is_agent: bool,
+    ) -> Self {
         Self {
-            doc: BoardDoc::new(board_id),
+            sync: SyncClient::new(board_id, client_id, display_name, is_agent),
             camera: Camera::default(),
             tool_mode: ToolMode::Select,
             previous_tool: ToolMode::Eraser,
             tool: ToolState::Idle,
+            selection: BTreeSet::new(),
+            hovered_node: None,
+            hover_screen: None,
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
-            text: PlainTextCrdt::default(),
             space_pan_active: false,
             spring_hold: None,
+            peers: PeerTracker::default(),
             action_mru: Vec::with_capacity(MAX_ACTION_MRU),
             next_id_seq: 1,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
             scratch: FrameScratch::default(),
         }
+    }
+
+    /// Borrow the current optimistic board document (`SyncClient::view_doc`).
+    #[must_use]
+    pub const fn doc(&self) -> &BoardDoc {
+        &self.sync.view_doc
+    }
+
+    /// Update client identity before opening a sync connection so generated node/op IDs are unique.
+    pub fn set_client_identity(&mut self, client_id: ClientId, display_name: String) {
+        self.sync.text.set_client_id(&client_id);
+        self.sync.client_id = client_id;
+        self.sync.display_name = display_name;
+    }
+
+    /// Notify the sync engine that the WebSocket transport connected (queues `Hello` + pending ops).
+    pub fn sync_connected(&mut self) {
+        self.sync.on_connected();
+    }
+
+    /// Notify the sync engine that the WebSocket transport disconnected (retains offline queue).
+    pub fn sync_disconnected(&mut self) {
+        self.sync.on_disconnected();
+        self.peers.clear();
+    }
+
+    /// Drain outbound sync protocol messages ready for transport transmission.
+    pub fn drain_sync_outbox(&mut self) -> Vec<SyncClientMsg> {
+        self.sync.drain_outbox()
+    }
+
+    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges.
+    pub fn receive_sync_msg(&mut self, msg: SyncServerMsg) -> bool {
+        match msg {
+            SyncServerMsg::PeerPresence { peers } => {
+                self.peers.apply_peers(peers, &self.sync.client_id);
+                true
+            }
+            SyncServerMsg::TextUpdate { update_b64, .. } => {
+                if let ToolState::EditingText {
+                    node_id,
+                    caret_utf16,
+                } = &mut self.tool
+                    && let Some(text_key) = self
+                        .sync
+                        .view_doc
+                        .nodes
+                        .get(node_id)
+                        .and_then(editing::card_text_key)
+                        .map(str::to_owned)
+                    && let Ok((changed, next_caret)) = self.sync.text.import_b64_preserving_caret(
+                        &update_b64,
+                        &text_key,
+                        *caret_utf16,
+                    )
+                {
+                    *caret_utf16 = next_caret;
+                    return changed;
+                }
+                self.sync.text.import_b64(&update_b64).unwrap_or(false)
+            }
+            other => self.sync.receive_server_msg(other),
+        }
+    }
+
+    /// Hit-test a card at `screen_pos` and enter Focus-Swap editing with exact caret placement.
+    pub fn begin_editing_at(&mut self, screen_pos: Vec2) -> Option<EditSessionView> {
+        editing::begin_editing_at(self, screen_pos)
+    }
+
+    /// Enter Focus-Swap editing on `node_id` directly (e.g. immediately after creating a card).
+    pub fn begin_editing_node(&mut self, node_id: &NodeId) -> Option<EditSessionView> {
+        editing::begin_editing_node(self, node_id)
+    }
+
+    /// Exit Focus-Swap editing back to `ToolState::Idle` (auto-deleting empty loose text).
+    pub fn end_editing(&mut self) {
+        editing::end_editing(self);
+    }
+
+    /// Update pointer hover hit-test for selection handles & loose-text outlines.
+    pub fn update_hover_screen(&mut self, screen: Vec2) {
+        select::update_hover(self, screen);
+    }
+
+    /// Pointer down in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
+    pub fn select_pointer_down(&mut self, screen: Vec2, shift: bool) {
+        select::pointer_down(self, screen, shift);
+    }
+
+    /// Pointer move in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
+    pub fn select_pointer_move(&mut self, screen: Vec2, shift: bool) {
+        select::pointer_move(self, screen, shift);
+    }
+
+    /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
+    pub fn select_pointer_up(&mut self, screen: Vec2) {
+        select::pointer_up(self, screen);
+    }
+
+    /// Project selection box, 8 resize handles, rotation handle, hover outline, marquee, & snap guides.
+    #[must_use]
+    pub fn selection_overlay(&self) -> SelectionOverlayView {
+        select::project_selection_overlay(self)
+    }
+
+    pub fn set_selection_font(&mut self, font: TextFont) {
+        select::set_selected_font(self, font);
+    }
+
+    pub fn set_selection_align(&mut self, align: TextAlign) {
+        select::set_selected_align(self, align);
+    }
+
+    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
+        select::adjust_selected_font_size(self, delta_px);
+    }
+
+    pub fn toggle_selection_chrome(&mut self) {
+        select::toggle_selected_chrome(self);
+    }
+
+    pub fn set_selection_ink_color(&mut self, color: Oklch) {
+        select::set_selected_ink_color(self, color);
+    }
+
+    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
+        select::adjust_selected_ink_width(self, delta);
+    }
+
+    /// Prepare selection at `screen` and return canonical context-menu actions from `ActionRegistry`.
+    pub fn prepare_context_menu_at(&mut self, screen: Vec2, is_apple: bool) -> Vec<ContextAction> {
+        select::prepare_context_menu_at(self, screen, is_apple)
+    }
+
+    /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Ink`, `Eraser`).
+    pub fn pointer_down_unified(&mut self, sample: StylusSample, shift: bool, force_pan: bool) {
+        if !sample.screen.is_finite() {
+            return;
+        }
+        if matches!(self.tool, ToolState::EditingText { .. }) {
+            self.end_editing();
+        }
+        if force_pan || self.space_pan_active || self.tool_mode == ToolMode::Hand {
+            self.tool = ToolState::Panning {
+                last_screen: sample.screen,
+            };
+            return;
+        }
+        match self.tool_mode {
+            ToolMode::Select | ToolMode::Text => select::pointer_down(self, sample.screen, shift),
+            ToolMode::Ink | ToolMode::Eraser => self.handle_input(&InputEvent::PointerDown(sample)),
+            ToolMode::Hand => {}
+        }
+    }
+
+    /// Unified pointer move routing across all active tool states (pan, select/drag/resize/rotate, ink, erase, hover).
+    pub fn pointer_move_unified(&mut self, samples: &[StylusSample], shift: bool) {
+        if samples.is_empty() {
+            return;
+        }
+        match &mut self.tool {
+            ToolState::Panning { last_screen } => {
+                if let Some(last) = samples.iter().rev().find(|s| s.screen.is_finite()) {
+                    let delta = last.screen - *last_screen;
+                    *last_screen = last.screen;
+                    self.apply_pan(delta);
+                }
+            }
+            ToolState::DrawingInk(_) | ToolState::Erasing(_) => {
+                self.handle_input(&InputEvent::PointerMove(samples.to_vec()));
+            }
+            ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. } => {
+                if let Some(last) = samples.last() {
+                    select::pointer_move(self, last.screen, shift);
+                }
+            }
+            ToolState::Idle
+            | ToolState::EditingText { .. }
+            | ToolState::InteractingWidget { .. } => {
+                if let Some(last) = samples.last() {
+                    select::update_hover(self, last.screen);
+                }
+            }
+        }
+    }
+
+    /// Unified pointer up routing across all active tool states.
+    pub fn pointer_up_unified(&mut self, sample: StylusSample) {
+        match &self.tool {
+            ToolState::Panning { .. } => {
+                self.tool = ToolState::Idle;
+            }
+            ToolState::DrawingInk(_) | ToolState::Erasing(_) => {
+                self.handle_input(&InputEvent::PointerUp(sample));
+            }
+            ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. } => {
+                select::pointer_up(self, sample.screen);
+            }
+            ToolState::Idle
+            | ToolState::EditingText { .. }
+            | ToolState::InteractingWidget { .. } => {}
+        }
+    }
+
+    /// Unified hover routing when no pointer button/touch is pressed.
+    pub fn pointer_hover_unified(&mut self, screen: Vec2) {
+        select::update_hover(self, screen);
+    }
+
+    /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
+    #[must_use]
+    pub fn active_edit_session(&self) -> Option<EditSessionView> {
+        editing::active_edit_session(self)
+    }
+
+    /// Apply a native UTF-16 splice into the card's `Loro` text CRDT and queue sync delta.
+    pub fn apply_text_splice(
+        &mut self,
+        node_id: &NodeId,
+        splice: &Utf16Splice,
+        next_caret: usize,
+    ) -> bool {
+        editing::apply_text_splice(self, node_id, splice, next_caret)
+    }
+
+    /// Project all visible cards with their deterministic Rust Markdown + LaTeX layouts.
+    #[must_use]
+    pub fn visible_rendered_cards(&self, viewport: Vec2) -> Vec<RenderedCard> {
+        editing::visible_rendered_cards(self, viewport)
+    }
+
+    /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.
+    pub fn step_presence(&mut self, dt_secs: f64) -> PresenceStep {
+        self.peers.step(dt_secs)
+    }
+
+    /// Queue an ephemeral presence update (cursor + active wet ink if drawing) from screen coords.
+    pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
+        let cursor_world = screen_pos
+            .filter(|p| p.is_finite())
+            .map(|p| self.camera.screen_to_world(p));
+        let tool = self.tool_mode.as_str();
+        let wet_ink = match &self.tool {
+            ToolState::DrawingInk(wet) => Some(canvas_schema::InkStroke {
+                origin: wet.origin,
+                created_at_ms: wet.created_at_ms,
+                color: wet.color,
+                base_width: wet.base_width,
+                points: wet.points.clone(),
+            }),
+            _ => None,
+        };
+        self.sync
+            .queue_presence(cursor_world, tool.to_owned(), wet_ink);
+    }
+
+    /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.
+    #[must_use]
+    pub fn remote_peers_screen(&self) -> Vec<ScreenPeerPresence> {
+        self.peers.project_screen(self.camera)
+    }
+
+    /// Undo every recorded mutation belonging to `turn` in one atomic forward-op patch.
+    pub fn undo_agent_turn(&mut self, turn: &AgentTurnId) -> bool {
+        let Some(patch) = self.undo.pop_agent_turn(turn) else {
+            return false;
+        };
+        let _ = self.sync.queue_local_patch(patch);
+        true
     }
 
     /// Fuzzy-search all context-appropriate actions for the Command Palette / `UIKeyCommand` HUD.
@@ -155,9 +467,22 @@ impl CanvasEngine {
     /// # Errors
     /// Returns [`Rejection`] if geometry is non-finite.
     pub fn create_card(&mut self, bounds: Rect, label: &str) -> Result<NodeId, Rejection> {
+        self.create_styled_card(bounds, label, CardStyle::default())
+    }
+
+    /// Deterministically create a styled Card or Loose Text node through `Command::CreateNode`.
+    ///
+    /// # Errors
+    /// Returns [`Rejection`] if geometry is non-finite.
+    pub fn create_styled_card(
+        &mut self,
+        bounds: Rect,
+        label: &str,
+        style: CardStyle,
+    ) -> Result<NodeId, Rejection> {
         let id = self.alloc_node_id("card");
         let z_order = format!("a{:06}", self.next_id_seq);
-        let fill = Oklch::new(0.68, 0.12, 255.0, 0.22);
+        let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
         let node = Node {
             id: id.clone(),
             parent: None,
@@ -167,6 +492,7 @@ impl CanvasEngine {
             kind: NodeKind::Card {
                 text_key: id.0.clone(),
                 fill,
+                style,
             },
             extra: BTreeMap::new(),
         };
@@ -174,25 +500,27 @@ impl CanvasEngine {
             node,
             agent_turn: None,
         })?;
-        self.text.apply_utf16_splice(
-            &id.0,
-            &canvas_sync::Utf16Splice {
-                utf16_start: 0,
-                utf16_delete_len: 0,
-                insert_text: label.to_owned(),
-            },
-        );
+        if !label.is_empty() {
+            let _ = self.sync.apply_local_text_splice(
+                &id.0,
+                &Utf16Splice {
+                    utf16_start: 0,
+                    utf16_delete_len: 0,
+                    insert_text: label.to_owned(),
+                },
+            );
+        }
         Ok(id)
     }
 
-    /// Single mutation choke point: validates command, commits atomic patch, and records undo.
+    /// Single mutation choke point: validates command, commits optimistic patch, queues sync, and records undo.
     ///
     /// # Errors
     /// Returns [`Rejection`] without mutating the document if validation fails.
     pub fn dispatch(&mut self, cmd: &Command) -> Result<(), Rejection> {
-        let patch = resolve_command(&self.doc, cmd)?;
-        self.doc.apply_patch(&patch);
+        let patch = resolve_command(&self.sync.view_doc, cmd)?;
         self.undo.record(&patch);
+        let _ = self.sync.queue_local_patch(patch);
         Ok(())
     }
 
@@ -200,7 +528,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_undo() else {
             return false;
         };
-        self.doc.apply_patch(&patch);
+        let _ = self.sync.queue_local_patch(patch);
         true
     }
 
@@ -208,7 +536,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_redo() else {
             return false;
         };
-        self.doc.apply_patch(&patch);
+        let _ = self.sync.queue_local_patch(patch);
         true
     }
 
@@ -241,8 +569,13 @@ impl CanvasEngine {
     /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
     #[must_use]
     pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
-        self.scratch
-            .build(&self.doc, &self.tool, self.camera, viewport)
+        self.scratch.build(frame::FrameInput {
+            doc: &self.sync.view_doc,
+            tool: &self.tool,
+            peers: &self.peers,
+            camera: self.camera,
+            viewport,
+        })
     }
 
     /// Borrow the latest prepared GPU buffers without rebuilding.
@@ -255,7 +588,8 @@ impl CanvasEngine {
     #[must_use]
     pub fn semantic_tree(&self) -> SemanticTree {
         let mut nodes: Vec<SemanticNode> = self
-            .doc
+            .sync
+            .view_doc
             .nodes
             .values()
             .map(|n| self.project_semantic_node(n))
@@ -278,19 +612,26 @@ impl CanvasEngine {
     /// # Errors
     /// Returns an [`InvariantViolation`] if any invariant is broken.
     pub fn check_invariants(&self) -> Result<(), InvariantViolation> {
-        self.doc.check_invariants()
+        self.sync.view_doc.check_invariants()
     }
 
     fn alloc_node_id(&mut self, prefix: &str) -> NodeId {
-        let seq = self.next_id_seq;
-        self.next_id_seq = self.next_id_seq.saturating_add(1);
-        NodeId(format!("{prefix}-{seq}"))
+        loop {
+            let seq = self.next_id_seq;
+            self.next_id_seq = self.next_id_seq.saturating_add(1);
+            let candidate = NodeId(format!("{prefix}-{}-{seq}", self.sync.client_id.0));
+            if !self.sync.view_doc.nodes.contains_key(&candidate) {
+                return candidate;
+            }
+        }
     }
 
     fn cancel_active_tool(&mut self) {
         let prev = core::mem::take(&mut self.tool);
-        if let ToolState::Erasing(erase) = prev {
-            cancel_erase(erase, &mut self.doc);
+        match prev {
+            ToolState::Erasing(erase) => cancel_erase(erase, &mut self.sync.view_doc),
+            ToolState::DrawingInk(_) => self.queue_presence_screen(None),
+            other => select::cancel_select_gesture(self, other),
         }
     }
 
@@ -328,15 +669,16 @@ impl CanvasEngine {
                 let radius = f64::from(self.prefs.active_eraser_radius())
                     / Camera::clamped_zoom(self.camera.zoom);
                 let mut active = begin_erase(world, radius, self.prefs.eraser_mode);
+                let client_tag = self.sync.client_id.0.clone();
                 let seq = &mut self.next_id_seq;
-                sweep_erase(&mut active, &mut self.doc, world, || {
+                sweep_erase(&mut active, &mut self.sync.view_doc, world, || {
                     let id = *seq;
                     *seq = seq.saturating_add(1);
-                    NodeId(format!("ink-{id}"))
+                    NodeId(format!("ink-{client_tag}-{id}"))
                 });
                 self.tool = ToolState::Erasing(active);
             }
-            ToolMode::Select => {}
+            ToolMode::Select | ToolMode::Hand | ToolMode::Text => {}
         }
     }
 
@@ -348,21 +690,27 @@ impl CanvasEngine {
                 }
             }
             ToolState::Erasing(erase) => {
+                let client_tag = self.sync.client_id.0.clone();
                 let seq = &mut self.next_id_seq;
                 for sample in samples {
                     if sample.is_predicted || !sample.screen.is_finite() {
                         continue;
                     }
                     let world = self.camera.screen_to_world(sample.screen);
-                    sweep_erase(erase, &mut self.doc, world, || {
+                    sweep_erase(erase, &mut self.sync.view_doc, world, || {
                         let id = *seq;
                         *seq = seq.saturating_add(1);
-                        NodeId(format!("ink-{id}"))
+                        NodeId(format!("ink-{client_tag}-{id}"))
                     });
                 }
             }
             ToolState::Idle
-            | ToolState::Translating { .. }
+            | ToolState::Panning { .. }
+            | ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. }
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
         }
@@ -379,54 +727,85 @@ impl CanvasEngine {
                     node,
                     agent_turn: None,
                 });
+                self.queue_presence_screen(Some(sample.screen));
             }
             ToolState::Erasing(mut erase) => {
                 if sample.screen.is_finite() {
                     let world = self.camera.screen_to_world(sample.screen);
+                    let client_tag = self.sync.client_id.0.clone();
                     let seq = &mut self.next_id_seq;
-                    sweep_erase(&mut erase, &mut self.doc, world, || {
+                    sweep_erase(&mut erase, &mut self.sync.view_doc, world, || {
                         let id = *seq;
                         *seq = seq.saturating_add(1);
-                        NodeId(format!("ink-{id}"))
+                        NodeId(format!("ink-{client_tag}-{id}"))
                     });
                 }
-                if let Some(patch) = finalize_erase_patch(&erase, &mut self.doc) {
+                if let Some(patch) = finalize_erase_patch(&erase, &mut self.sync.view_doc) {
                     self.undo.record(&patch);
+                    let _ = self.sync.queue_local_patch(patch);
                 }
             }
             ToolState::Idle
-            | ToolState::Translating { .. }
+            | ToolState::Panning { .. }
+            | ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. }
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
         }
     }
 
     fn project_semantic_node(&self, n: &Node) -> SemanticNode {
-        let top_left = self
-            .camera
-            .world_to_screen(Vec2::new(n.bounds.x, n.bounds.y));
+        let eff = select::effective_node_bounds(&self.sync.text, n);
+        let top_left = self.camera.world_to_screen(Vec2::new(eff.x, eff.y));
         let z = Camera::clamped_zoom(self.camera.zoom);
-        let screen_rect = Rect::new(
-            top_left.x,
-            top_left.y,
-            n.bounds.width * z,
-            n.bounds.height * z,
-        );
-        let (role, label) = match &n.kind {
-            NodeKind::Card { text_key, .. } => {
-                let text = self.text.get_text(text_key);
-                let label = if text.is_empty() {
+        let screen_rect = Rect::new(top_left.x, top_left.y, eff.width * z, eff.height * z);
+        let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
+            NodeKind::Card {
+                text_key, style, ..
+            } => {
+                let text = self.sync.text.get_text(text_key);
+                let layout = layout_card_styled(&text, n.bounds.width, style);
+                let label = if layout.spoken_text.is_empty() {
                     "Empty card".to_owned()
                 } else {
-                    text
+                    layout.spoken_text.clone()
                 };
-                (SemanticRole::Card, label)
+                (
+                    SemanticRole::Card,
+                    label,
+                    layout.heading_level,
+                    layout.math_ml.as_ref().map(|_| layout.spoken_text),
+                    layout.math_ml,
+                    Some(text),
+                )
             }
-            NodeKind::Ink(_) => (SemanticRole::InkStroke, "Ink stroke".to_owned()),
-            NodeKind::Media { .. } => (SemanticRole::Media, "Media".to_owned()),
-            NodeKind::Widget { bundle_id, .. } => {
-                (SemanticRole::Widget, format!("Widget {bundle_id}"))
-            }
+            NodeKind::Ink(_) => (
+                SemanticRole::InkStroke,
+                "Ink stroke".to_owned(),
+                None,
+                None,
+                None,
+                None,
+            ),
+            NodeKind::Media { .. } => (
+                SemanticRole::Media,
+                "Media".to_owned(),
+                None,
+                None,
+                None,
+                None,
+            ),
+            NodeKind::Widget { bundle_id, .. } => (
+                SemanticRole::Widget,
+                format!("Widget {bundle_id}"),
+                None,
+                None,
+                None,
+                None,
+            ),
         };
         SemanticNode {
             id: n.id.clone(),
@@ -434,6 +813,10 @@ impl CanvasEngine {
             label,
             screen_rect,
             children: Vec::new(),
+            heading_level,
+            spoken_math,
+            math_ml,
+            markdown_source,
         }
     }
 }
@@ -468,15 +851,17 @@ mod tests {
                 agent_turn: None,
             })
             .unwrap();
-        assert!((engine.doc.nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
+        assert!((engine.doc().nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
 
         assert!(engine.undo());
-        assert!((engine.doc.nodes.get(&id).unwrap().bounds.x - 10.0).abs() < 1e-9);
+        assert!((engine.doc().nodes.get(&id).unwrap().bounds.x - 10.0).abs() < 1e-9);
         assert!(engine.redo());
-        assert!((engine.doc.nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
+        assert!((engine.doc().nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
 
+        let cards = engine.visible_rendered_cards(Vec2::new(1280.0, 720.0));
+        assert_eq!(cards.len(), 1);
         let frame = engine.prepare_frame(Vec2::new(1280.0, 720.0));
-        assert_eq!(frame.rect_count(), 1);
+        assert_eq!(frame.rect_count(), 0);
     }
 
     #[test]
@@ -496,46 +881,42 @@ mod tests {
                 >= 2
         );
         engine.handle_input(&InputEvent::PointerCancel);
-        assert!(engine.doc.nodes.is_empty());
+        assert!(engine.doc().nodes.is_empty());
 
         engine.handle_input(&InputEvent::PointerDown(sample(10.0, 10.0, 200)));
         engine.handle_input(&InputEvent::PointerMove(vec![sample(50.0, 50.0, 208)]));
         engine.handle_input(&InputEvent::PointerUp(sample(80.0, 60.0, 216)));
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
         assert!(engine.check_invariants().is_ok());
         assert!(engine.undo());
-        assert!(engine.doc.nodes.is_empty());
+        assert!(engine.doc().nodes.is_empty());
     }
 
     #[test]
     fn vector_split_eraser_splits_stroke_and_undoes_atomically() {
         let mut engine = CanvasEngine::new(BoardId("erase-test".to_owned()));
         engine.set_tool_mode(ToolMode::Ink);
-        // Horizontal line from x=0 to x=120 along y=50
         engine.handle_input(&InputEvent::PointerDown(sample(0.0, 50.0, 10)));
         let pts: Vec<StylusSample> = (1..=12)
             .map(|i| sample(f64::from(i) * 10.0, 50.0, 10 + i64::from(i) * 8))
             .collect();
         engine.handle_input(&InputEvent::PointerMove(pts));
         engine.handle_input(&InputEvent::PointerUp(sample(120.0, 50.0, 120)));
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
 
-        // Double-tap switches Ink -> Eraser
         assert_eq!(engine.toggle_previous_tool(), ToolMode::Eraser);
 
-        // Swipe vertically through the middle (x=60, y=20..80)
         engine.handle_input(&InputEvent::PointerDown(sample(60.0, 20.0, 200)));
         engine.handle_input(&InputEvent::PointerMove(vec![sample(60.0, 80.0, 216)]));
         engine.handle_input(&InputEvent::PointerUp(sample(60.0, 80.0, 224)));
 
-        assert_eq!(engine.doc.nodes.len(), 2);
+        assert_eq!(engine.doc().nodes.len(), 2);
         assert!(engine.check_invariants().is_ok());
 
-        // One undo restores the single original unsplit stroke
         assert!(engine.undo());
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
         assert!(engine.redo());
-        assert_eq!(engine.doc.nodes.len(), 2);
+        assert_eq!(engine.doc().nodes.len(), 2);
     }
 
     #[test]
@@ -548,43 +929,38 @@ mod tests {
             .collect();
         engine.handle_input(&InputEvent::PointerMove(pts));
         engine.handle_input(&InputEvent::PointerUp(sample(120.0, 50.0, 120)));
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
 
         engine.prefs.eraser_mode = canvas_schema::EraserMode::WholeStroke;
         engine.set_tool_mode(ToolMode::Eraser);
         engine.handle_input(&InputEvent::PointerDown(sample(60.0, 50.0, 200)));
 
-        // Mid-drag: stroke stays in doc, segments pack at full alpha (bead-free isolation),
-        // and its ink batch carries the dimmed opacity.
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
         let preview = engine.prepare_frame(Vec2::new(800.0, 600.0));
         assert!((preview.ink_floats[7] - 1.0).abs() < 0.01);
         assert_eq!(preview.ink_batch_count(), 1);
         assert!(preview.ink_batches[2] < 0.35);
 
         engine.handle_input(&InputEvent::PointerUp(sample(60.0, 50.0, 210)));
-        assert!(engine.doc.nodes.is_empty());
+        assert!(engine.doc().nodes.is_empty());
         assert!(engine.undo());
-        assert_eq!(engine.doc.nodes.len(), 1);
+        assert_eq!(engine.doc().nodes.len(), 1);
     }
 
     #[test]
     fn dimmed_stroke_preserves_z_order_between_opaque_strokes() {
         let mut engine = CanvasEngine::new(BoardId("z-order".to_owned()));
         engine.set_tool_mode(ToolMode::Ink);
-        // Stroke 1 (bottom, y=40), Stroke 2 (middle, y=200), Stroke 3 (top, y=40 crossing Stroke 1)
         for &(y, t) in &[(40.0, 10_i64), (200.0, 100), (40.0, 200)] {
             engine.handle_input(&InputEvent::PointerDown(sample(0.0, y, t)));
             engine.handle_input(&InputEvent::PointerMove(vec![sample(100.0, y, t + 10)]));
             engine.handle_input(&InputEvent::PointerUp(sample(100.0, y, t + 20)));
         }
-        // Erase only Stroke 2 (middle) in whole-stroke mode
         engine.prefs.eraser_mode = canvas_schema::EraserMode::WholeStroke;
         engine.set_tool_mode(ToolMode::Eraser);
         engine.handle_input(&InputEvent::PointerDown(sample(50.0, 200.0, 300)));
 
         let frame = engine.prepare_frame(Vec2::new(800.0, 600.0));
-        // Must split into 3 z-ordered batches: [opaque bottom, dimmed middle, opaque top]
         assert_eq!(frame.ink_batch_count(), 3);
         assert!((frame.ink_batches[2] - 1.0).abs() < 0.01);
         assert!(frame.ink_batches[INK_FLOATS_PER_BATCH + 2] < 0.35);
@@ -597,7 +973,6 @@ mod tests {
         let vp = Vec2::new(1000.0, 700.0);
         engine.set_tool_mode(ToolMode::Ink);
 
-        // Hold `E` for 260ms -> switches to Eraser then snaps back to Ink on key-up
         let down = engine.handle_key_down(
             &KeyPress {
                 key: "e",
@@ -613,7 +988,6 @@ mod tests {
         assert!(up.handled);
         assert_eq!(engine.tool_mode, ToolMode::Ink);
 
-        // Quick tap `E` (50ms) -> stays in Eraser
         let _ = engine.handle_key_down(
             &KeyPress {
                 key: "e",
@@ -627,7 +1001,6 @@ mod tests {
         assert!(!tap_up.handled);
         assert_eq!(engine.tool_mode, ToolMode::Eraser);
 
-        // User keybind override (`tool.ink` -> `M`) takes precedence
         engine
             .prefs
             .keybind_overrides
@@ -644,11 +1017,551 @@ mod tests {
         assert!(remapped.handled);
         assert_eq!(engine.tool_mode, ToolMode::Ink);
 
-        // Fuzzy search finds Eraser by alias "rub" and shows disabled Undo dimmed
         let results = engine.search_actions("rub", true);
         assert_eq!(results.first().map(|a| a.id.as_str()), Some("tool.eraser"));
         let all = engine.search_actions("", true);
         let undo = all.iter().find(|a| a.id == "edit.undo");
         assert!(undo.is_some_and(|a| !a.enabled && a.shortcut.as_deref() == Some("⌘Z")));
+    }
+
+    #[test]
+    fn two_engines_sync_strokes_and_erases_via_server() {
+        let board = BoardId("sync-e2e".to_owned());
+        let mut server = canvas_sync::SyncServerState::new(board.clone());
+        let mut web = CanvasEngine::with_client(
+            board.clone(),
+            ClientId("web-1".to_owned()),
+            "Web".to_owned(),
+            false,
+        );
+        let mut ipad = CanvasEngine::with_client(
+            board,
+            ClientId("ipad-1".to_owned()),
+            "iPad".to_owned(),
+            false,
+        );
+        web.sync_connected();
+        ipad.sync_connected();
+
+        // Both draw strokes concurrently before syncing
+        web.set_tool_mode(ToolMode::Ink);
+        web.handle_input(&InputEvent::PointerDown(sample(0.0, 0.0, 10)));
+        web.handle_input(&InputEvent::PointerUp(sample(50.0, 50.0, 20)));
+
+        ipad.set_tool_mode(ToolMode::Ink);
+        ipad.handle_input(&InputEvent::PointerDown(sample(100.0, 100.0, 10)));
+        ipad.handle_input(&InputEvent::PointerUp(sample(150.0, 150.0, 20)));
+
+        for msg in web.drain_sync_outbox() {
+            match msg {
+                SyncClientMsg::Hello { last_seen_seq, .. } => {
+                    for r in server.handle_hello(last_seen_seq) {
+                        let _ = web.receive_sync_msg(r);
+                    }
+                }
+                SyncClientMsg::PushPatch { op_id, patch } => {
+                    if let canvas_sync::PushOutcome::Broadcast(b) = server.handle_push(op_id, patch)
+                    {
+                        let _ = web.receive_sync_msg(b.clone());
+                        let _ = ipad.receive_sync_msg(b);
+                    }
+                }
+                SyncClientMsg::Presence { .. } | SyncClientMsg::TextUpdate { .. } => {}
+            }
+        }
+        for msg in ipad.drain_sync_outbox() {
+            match msg {
+                SyncClientMsg::Hello { last_seen_seq, .. } => {
+                    for r in server.handle_hello(last_seen_seq) {
+                        let _ = ipad.receive_sync_msg(r);
+                    }
+                }
+                SyncClientMsg::PushPatch { op_id, patch } => {
+                    if let canvas_sync::PushOutcome::Broadcast(b) = server.handle_push(op_id, patch)
+                    {
+                        let _ = web.receive_sync_msg(b.clone());
+                        let _ = ipad.receive_sync_msg(b);
+                    }
+                }
+                SyncClientMsg::Presence { .. } | SyncClientMsg::TextUpdate { .. } => {}
+            }
+        }
+        assert_eq!(web.doc().nodes.len(), 2);
+        assert_eq!(ipad.doc().nodes.len(), 2);
+        assert_eq!(web.doc().canonical_hash(), ipad.doc().canonical_hash());
+    }
+
+    #[test]
+    fn reloaded_client_even_with_same_id_never_collides_or_drops_strokes() {
+        let board = BoardId("reload-test".to_owned());
+        let mut server = canvas_sync::SyncServerState::new(board.clone());
+
+        // Session 1 draws a stroke and syncs it to the server.
+        let mut session1 = CanvasEngine::with_client(
+            board.clone(),
+            ClientId("tab-1".to_owned()),
+            "Web".to_owned(),
+            false,
+        );
+        session1.sync_connected();
+        session1.set_tool_mode(ToolMode::Ink);
+        session1.handle_input(&InputEvent::PointerDown(sample(10.0, 10.0, 10)));
+        session1.handle_input(&InputEvent::PointerUp(sample(60.0, 60.0, 20)));
+        for msg in session1.drain_sync_outbox() {
+            if let SyncClientMsg::PushPatch { op_id, patch } = msg {
+                let _ = server.handle_push(op_id, patch);
+            }
+        }
+        assert_eq!(server.doc.nodes.len(), 1);
+
+        // Session 2 starts fresh after reload (even with the exact same ClientId), receives
+        // snapshot, and draws a second stroke — it must commit cleanly and never disappear.
+        let mut session2 =
+            CanvasEngine::with_client(board, ClientId("tab-1".to_owned()), "Web".to_owned(), false);
+        session2.sync_connected();
+        let _ = session2.receive_sync_msg(server.snapshot_msg());
+        let _ = session2.drain_sync_outbox();
+
+        session2.set_tool_mode(ToolMode::Ink);
+        session2.handle_input(&InputEvent::PointerDown(sample(120.0, 120.0, 30)));
+        session2.handle_input(&InputEvent::PointerUp(sample(180.0, 180.0, 40)));
+        assert_eq!(session2.doc().nodes.len(), 2);
+
+        for msg in session2.drain_sync_outbox() {
+            if let SyncClientMsg::PushPatch { op_id, patch } = msg {
+                match server.handle_push(op_id, patch) {
+                    canvas_sync::PushOutcome::Broadcast(reply)
+                    | canvas_sync::PushOutcome::IdempotentAck(reply)
+                    | canvas_sync::PushOutcome::Rejected(reply) => {
+                        let _ = session2.receive_sync_msg(reply);
+                    }
+                }
+            }
+        }
+        assert_eq!(server.doc.nodes.len(), 2);
+        assert_eq!(session2.doc().nodes.len(), 2);
+    }
+
+    fn extract_presence(engine: &mut CanvasEngine) -> canvas_schema::PeerPresence {
+        engine
+            .drain_sync_outbox()
+            .into_iter()
+            .find_map(|m| match m {
+                SyncClientMsg::Presence {
+                    cursor,
+                    tool,
+                    wet_ink,
+                } => Some(canvas_schema::PeerPresence {
+                    client_id: engine.sync.client_id.clone(),
+                    display_name: engine.sync.display_name.clone(),
+                    is_agent: false,
+                    cursor,
+                    tool,
+                    hue: 200.0,
+                    wet_ink,
+                }),
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn remote_ephemeral_wet_ink_renders_mid_draw_and_clears_on_cancel() {
+        let board = BoardId("wet-ink-live".to_owned());
+        let mut drawer = CanvasEngine::with_client(
+            board.clone(),
+            ClientId("drawer".to_owned()),
+            "Drawer".to_owned(),
+            false,
+        );
+        let mut viewer = CanvasEngine::with_client(
+            board,
+            ClientId("viewer".to_owned()),
+            "Viewer".to_owned(),
+            false,
+        );
+        drawer.sync_connected();
+        let _ = drawer.drain_sync_outbox();
+
+        drawer.set_tool_mode(ToolMode::Ink);
+        drawer.handle_input(&InputEvent::PointerDown(sample(10.0, 10.0, 10)));
+        drawer.handle_input(&InputEvent::PointerMove(vec![
+            sample(30.0, 20.0, 20),
+            sample(55.0, 45.0, 30),
+        ]));
+        drawer.queue_presence_screen(Some(Vec2::new(55.0, 45.0)));
+
+        let wet_msg = extract_presence(&mut drawer);
+        assert!(wet_msg.wet_ink.is_some());
+
+        let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
+            peers: vec![wet_msg],
+        });
+        assert!(viewer.doc().nodes.is_empty());
+        for _ in 0..30 {
+            let _ = viewer.step_presence(1.0 / 60.0);
+        }
+        assert!(
+            viewer
+                .prepare_frame(Vec2::new(800.0, 600.0))
+                .ink_segment_count()
+                >= 2
+        );
+
+        drawer.handle_input(&InputEvent::PointerCancel);
+        let clear_msg = extract_presence(&mut drawer);
+        assert!(clear_msg.wet_ink.is_none());
+        let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
+            peers: vec![clear_msg],
+        });
+        assert_eq!(
+            viewer
+                .prepare_frame(Vec2::new(800.0, 600.0))
+                .ink_segment_count(),
+            0
+        );
+    }
+
+    #[test]
+    fn focus_swap_editing_syncs_loro_text_and_projects_semantic_math() {
+        let board = BoardId("focus-swap".to_owned());
+        let mut server = canvas_sync::SyncServerState::new(board.clone());
+        let mut a = CanvasEngine::with_client(
+            board.clone(),
+            ClientId("peer-a".to_owned()),
+            "A".to_owned(),
+            false,
+        );
+        let mut b =
+            CanvasEngine::with_client(board, ClientId("peer-b".to_owned()), "B".to_owned(), false);
+        a.sync_connected();
+        b.sync_connected();
+
+        let id = a
+            .create_card(Rect::new(20.0, 20.0, 300.0, 140.0), "# Math\n\n$x^2$")
+            .unwrap();
+        let session = a.begin_editing_at(Vec2::new(40.0, 35.0)).unwrap();
+        assert_eq!(session.node_id, id.0);
+        assert!(!session.use_upright_lens);
+
+        // Drain A's node creation + initial Loro text delta into server & Peer B.
+        for msg in a.drain_sync_outbox() {
+            match msg {
+                SyncClientMsg::PushPatch { op_id, patch } => {
+                    if let canvas_sync::PushOutcome::Broadcast(reply) =
+                        server.handle_push(op_id, patch)
+                    {
+                        let _ = a.receive_sync_msg(reply.clone());
+                        let _ = b.receive_sync_msg(reply);
+                    }
+                }
+                SyncClientMsg::TextUpdate {
+                    update_b64,
+                    agent_turn,
+                } => {
+                    if let Ok(Some(reply)) =
+                        server.handle_text_update(a.sync.client_id.clone(), update_b64, agent_turn)
+                    {
+                        let _ = b.receive_sync_msg(reply);
+                    }
+                }
+                SyncClientMsg::Hello { .. } | SyncClientMsg::Presence { .. } => {}
+            }
+        }
+
+        // Peer B renders the exact Markdown heading + spoken math + MathML in its Semantic Tree.
+        let tree = b.semantic_tree();
+        assert_eq!(tree.reading_order.len(), 1);
+        assert_eq!(tree.reading_order[0].heading_level, Some(1));
+        assert!(tree.reading_order[0].label.contains("x squared"));
+        assert!(
+            tree.reading_order[0]
+                .math_ml
+                .as_deref()
+                .is_some_and(|m| m.contains("<msup>"))
+        );
+    }
+
+    #[test]
+    fn select_marquee_drag_snap_and_duplicate_work_atomically() {
+        let mut engine = CanvasEngine::new(BoardId("select-3a".to_owned()));
+        let a = engine
+            .create_card(Rect::new(40.0, 40.0, 120.0, 80.0), "Card A")
+            .unwrap();
+        let b = engine
+            .create_card(Rect::new(240.0, 40.0, 120.0, 80.0), "Card B")
+            .unwrap();
+
+        // Marquee over both cards selects both.
+        engine.set_tool_mode(ToolMode::Select);
+        engine.select_pointer_down(Vec2::new(10.0, 10.0), false);
+        engine.select_pointer_move(Vec2::new(380.0, 140.0), false);
+        engine.select_pointer_up(Vec2::new(380.0, 140.0));
+        assert_eq!(engine.selection.len(), 2);
+
+        // Nudge right shifts both by 1px and undoes atomically.
+        let _ = engine.run_action(ActionId::NudgeRight, Vec2::new(800.0, 600.0));
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.x - 41.0).abs() < 1e-6);
+        assert!((engine.doc().nodes.get(&b).unwrap().bounds.x - 241.0).abs() < 1e-6);
+        assert!(engine.undo());
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.x - 40.0).abs() < 1e-6);
+
+        // Clear selection, then drag Card A so its top aligns with Card B (within 3px -> snaps cleanly to y=40.0).
+        let _ = engine.run_action(ActionId::ClearSelection, Vec2::new(800.0, 600.0));
+        engine.select_pointer_down(Vec2::new(80.0, 70.0), false);
+        engine.select_pointer_move(Vec2::new(80.0, 73.0), false);
+        let overlay = engine.selection_overlay();
+        assert!(!overlay.snap_guides.is_empty());
+        engine.select_pointer_up(Vec2::new(80.0, 73.0));
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.y - 40.0).abs() < 1e-6);
+
+        // Duplicate clones node and Loro text cleanly.
+        let _ = engine.run_action(ActionId::DuplicateSelection, Vec2::new(800.0, 600.0));
+        assert_eq!(engine.doc().nodes.len(), 3);
+        let dup_id = engine.selection.iter().next().unwrap().clone();
+        assert_ne!(dup_id, a);
+        assert_eq!(engine.sync.text.get_text(&dup_id.0), "Card A");
+    }
+
+    #[test]
+    fn loose_text_click_auto_width_drag_auto_height_and_empty_auto_delete() {
+        use canvas_schema::{CardChrome, TextAlign, TextFont, TextSizing};
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("loose-text".to_owned()));
+        // 1. Click with Text tool creates AutoWidth loose text and enters editing.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!(session.style.chrome, CardChrome::Loose);
+        assert_eq!(session.style.sizing, TextSizing::AutoWidth);
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+
+        // Leaving an empty loose text node auto-deletes it on end_editing.
+        engine.end_editing();
+        assert!(engine.doc().nodes.is_empty());
+
+        // 2. Drag with Text tool creates fixed-width AutoHeight loose text.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(50.0, 50.0), false);
+        engine.select_pointer_move(Vec2::new(260.0, 90.0), false);
+        engine.select_pointer_up(Vec2::new(260.0, 90.0));
+        let session2 = engine.active_edit_session().unwrap();
+        assert_eq!(session2.style.sizing, TextSizing::AutoHeight);
+        let node_id = NodeId(session2.node_id);
+        let _ = engine.apply_text_splice(
+            &node_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "IBM Plex Mono note".to_owned(),
+            },
+            18,
+        );
+        engine.end_editing();
+        assert_eq!(engine.doc().nodes.len(), 1);
+
+        // 3. Font voice, align, size, and Card <-> Loose toggle work through selection APIs.
+        engine.set_selection_font(TextFont::Mono);
+        engine.set_selection_align(TextAlign::Center);
+        engine.adjust_selection_font_size(4.0);
+        engine.toggle_selection_chrome();
+        let style = engine.selection_overlay().active_text_style.unwrap();
+        assert_eq!(style.font, TextFont::Mono);
+        assert_eq!(style.align, TextAlign::Center);
+        assert!((style.base_font_size - 20.0).abs() < 1e-6);
+        assert_eq!(style.chrome, CardChrome::Card);
+    }
+
+    fn assert_selection_matches_card(
+        engine: &CanvasEngine,
+        node_id: &NodeId,
+        viewport: Vec2,
+    ) -> (ScreenBox, RenderedCard) {
+        let overlay = engine.selection_overlay();
+        let sb = overlay.selection_box.unwrap();
+        let card = engine
+            .visible_rendered_cards(viewport)
+            .into_iter()
+            .find(|c| c.node_id == node_id.0)
+            .unwrap();
+        assert!((sb.width - card.screen_width).abs() < 1e-4);
+        assert!((sb.height - card.screen_height).abs() < 1e-4);
+        (sb, card)
+    }
+
+    fn stroke_endpoint(stroke: &canvas_schema::InkStroke) -> Vec2 {
+        let mut cur = stroke.origin;
+        for pt in &stroke.points {
+            cur = Vec2::new(cur.x + f64::from(pt.dx), cur.y + f64::from(pt.dy));
+        }
+        cur
+    }
+
+    #[test]
+    fn auto_height_card_resize_clamps_to_rendered_content() {
+        let mut engine = CanvasEngine::new(BoardId("card-resize-clamp".to_owned()));
+        let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
+        let vp = Vec2::new(1200.0, 800.0);
+        let id = engine
+            .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), text)
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(id.clone());
+
+        // Drag SE handle inward trying to shrink card to 60x60.
+        let before = engine.selection_overlay();
+        let se = before
+            .handles
+            .iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap();
+        engine.select_pointer_down(Vec2::new(se.x, se.y), false);
+        engine.select_pointer_move(Vec2::new(160.0, 160.0), false);
+
+        let (mid_box, mid_card) = assert_selection_matches_card(&engine, &id, vp);
+        assert!(mid_box.width >= 120.0 - 1e-4);
+        assert!((mid_box.height - mid_card.layout.size_height).abs() < 1e-4);
+
+        engine.select_pointer_up(Vec2::new(160.0, 160.0));
+        let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
+        let (_, final_card) = assert_selection_matches_card(&engine, &id, vp);
+        assert!((persisted.width - final_card.screen_width).abs() < 1e-4);
+        assert!((persisted.height - final_card.screen_height).abs() < 1e-4);
+    }
+
+    #[test]
+    fn legacy_undersized_card_selection_and_hit_test_match_rendered_card() {
+        let mut engine = CanvasEngine::new(BoardId("legacy-card".to_owned()));
+        let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
+        let vp = Vec2::new(1200.0, 800.0);
+        let legacy_id = engine
+            .create_card(Rect::new(400.0, 100.0, 70.0, 80.0), text)
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(legacy_id.clone());
+        let (leg_box, _) = assert_selection_matches_card(&engine, &legacy_id, vp);
+        assert!(leg_box.width >= 120.0 - 1e-4);
+        assert!(leg_box.height > 80.0);
+
+        engine.selection.clear();
+        let bottom_pt = Vec2::new(450.0, 100.0 + leg_box.height - 10.0);
+        engine.select_pointer_down(bottom_pt, false);
+        engine.select_pointer_up(bottom_pt);
+        assert!(engine.selection.contains(&legacy_id));
+    }
+
+    #[test]
+    fn group_rotation_rotates_ink_rigidly_with_cards_and_undoes_cleanly() {
+        let mut engine = CanvasEngine::new(BoardId("ink-rotate".to_owned()));
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(sample(100.0, 100.0, 10)));
+        engine.handle_input(&InputEvent::PointerMove(vec![
+            sample(150.0, 100.0, 20),
+            sample(200.0, 100.0, 30),
+        ]));
+        engine.handle_input(&InputEvent::PointerUp(sample(200.0, 100.0, 40)));
+        let ink_id = engine.doc().nodes.keys().next().unwrap().clone();
+        let card_id = engine
+            .create_card(Rect::new(260.0, 80.0, 140.0, 120.0), "Note")
+            .unwrap();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.insert(ink_id.clone());
+        engine.selection.insert(card_id.clone());
+
+        let orig_ink = engine.doc().nodes.get(&ink_id).unwrap().clone();
+        let overlay = engine.selection_overlay();
+        let rot_handle = overlay.rotate_handle.unwrap();
+        let sb = overlay.selection_box.as_ref().unwrap();
+        let pivot = Vec2::new(sb.x + sb.width * 0.5, sb.y + sb.height * 0.5);
+
+        // Generous rotate touch target: grabbing 18px off-center starts rotation.
+        let grab_pt = Vec2::new(rot_handle.x + 18.0, rot_handle.y);
+        engine.select_pointer_down(grab_pt, false);
+        assert!(matches!(engine.tool, ToolState::Rotating(_)));
+
+        let start_vec = grab_pt - pivot;
+        let target_pt = Vec2::new(pivot.x - start_vec.y, pivot.y + start_vec.x);
+        engine.select_pointer_move(target_pt, false);
+        engine.select_pointer_up(target_pt);
+
+        let rotated_card = engine.doc().nodes.get(&card_id).unwrap();
+        assert!((rotated_card.rotation_rad - core::f64::consts::FRAC_PI_2).abs() < 0.02);
+
+        let rotated_ink = engine.doc().nodes.get(&ink_id).unwrap();
+        assert!(rotated_ink.rotation_rad.abs() < 1e-9);
+        if let (NodeKind::Ink(rot_stroke), NodeKind::Ink(orig_stroke)) =
+            (&rotated_ink.kind, &orig_ink.kind)
+        {
+            let rot_vec = stroke_endpoint(rot_stroke) - rot_stroke.origin;
+            assert!(rot_vec.x.abs() < 1.0 && (rot_vec.y - 100.0).abs() < 1.0);
+            let exp = Vec2::new(
+                pivot.x - (orig_stroke.origin.y - pivot.y),
+                pivot.y + (orig_stroke.origin.x - pivot.x),
+            );
+            assert!((rot_stroke.origin - exp).length_sq() < 1.0);
+        } else {
+            panic!("expected ink nodes");
+        }
+
+        assert!(engine.undo());
+        assert_eq!(engine.doc().nodes.get(&ink_id).unwrap(), &orig_ink);
+    }
+
+    #[test]
+    fn unified_pointer_routes_hand_pan_and_ink() {
+        let mut engine = CanvasEngine::new(BoardId("unified-pointer".to_owned()));
+
+        engine.set_tool_mode(ToolMode::Hand);
+        engine.pointer_down_unified(sample(100.0, 100.0, 10), false, false);
+        engine.pointer_move_unified(&[sample(140.0, 120.0, 18)], false);
+        assert_eq!(engine.selection_overlay().hover_cursor, "grabbing");
+        engine.pointer_up_unified(sample(140.0, 120.0, 24));
+        assert!((engine.camera.origin.x + 40.0).abs() < 1e-6);
+        assert!((engine.camera.origin.y + 20.0).abs() < 1e-6);
+        engine.reset_camera();
+
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_up_unified(sample(200.0, 100.0, 46));
+        assert_eq!(engine.doc().nodes.len(), 1);
+    }
+
+    #[test]
+    fn ink_selection_style_and_context_menu_project_from_rust() {
+        let mut engine = CanvasEngine::new(BoardId("unified-context".to_owned()));
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_up_unified(sample(200.0, 100.0, 46));
+        let ink_id = engine.doc().nodes.keys().next().unwrap().clone();
+
+        let ink_menu = engine.prepare_context_menu_at(Vec2::new(150.0, 100.0), true);
+        assert!(engine.selection.contains(&ink_id));
+        assert!(
+            ink_menu
+                .iter()
+                .any(|a| a.id == "edit.delete_selection" && a.destructive)
+        );
+        assert!(ink_menu.iter().any(|a| a.id == "edit.duplicate_selection"));
+
+        let ink_style = engine.selection_overlay().active_ink_style.unwrap();
+        engine.set_selection_ink_color(Oklch::new(0.62, 0.21, 25.0, 1.0));
+        engine.adjust_selection_ink_width(3.0);
+        let updated = engine.selection_overlay().active_ink_style.unwrap();
+        assert!((updated.color.h - 25.0).abs() < 1e-4);
+        assert!((updated.base_width - (ink_style.base_width + 3.0)).abs() < 1e-4);
+        assert!(engine.undo());
+        let reverted = engine.selection_overlay().active_ink_style.unwrap();
+        assert!((reverted.base_width - ink_style.base_width).abs() < 1e-4);
+
+        let empty_menu = engine.prepare_context_menu_at(Vec2::new(700.0, 500.0), false);
+        assert!(engine.selection.is_empty());
+        assert!(empty_menu.iter().any(|a| a.id == "board.create_card"));
     }
 }

@@ -43,6 +43,9 @@ pub struct ToolPreferences {
     /// Optional user keybind overrides (`action_id -> chord`, e.g. `"tool.ink" -> "M"`).
     #[serde(default)]
     pub keybind_overrides: BTreeMap<String, String>,
+    /// Per-user modal Vim editing preference (defaults `false` so share-link guests stay in standard mode).
+    #[serde(default)]
+    pub vim_mode: bool,
 }
 
 impl Default for ToolPreferences {
@@ -63,6 +66,7 @@ impl Default for ToolPreferences {
             ],
             active_color_index: 0,
             keybind_overrides: BTreeMap::new(),
+            vim_mode: false,
         }
     }
 }

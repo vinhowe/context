@@ -185,63 +185,92 @@ fn encode_press_chord(press: &KeyPress<'_>) -> String {
 }
 
 fn resolve_default(engine: &CanvasEngine, press: &KeyPress<'_>) -> Option<ActionId> {
-    let primary = (press.mods & MOD_PRIMARY) != 0;
-    let shift = (press.mods & MOD_SHIFT) != 0;
-    let alt = (press.mods & MOD_ALT) != 0;
-    if alt {
+    if (press.mods & MOD_ALT) != 0 {
         return None;
     }
-
-    if primary {
-        return match (press.key.to_ascii_lowercase().as_str(), shift) {
-            ("z", false) => Some(ActionId::Undo),
-            ("z", true) | ("y", false) => Some(ActionId::Redo),
-            ("0", false) => Some(ActionId::ZoomReset),
-            ("=" | "+", _) => Some(ActionId::ZoomIn),
-            ("-", _) => Some(ActionId::ZoomOut),
-            _ => None,
-        };
+    let shift = (press.mods & MOD_SHIFT) != 0;
+    if (press.mods & MOD_PRIMARY) != 0 {
+        return resolve_primary_key(press.key, shift);
     }
-
     if shift {
-        return match press.key.to_ascii_lowercase().as_str() {
-            "e" => Some(ActionId::ToggleEraserMode),
-            "0" | ")" => Some(ActionId::ZoomReset),
-            _ => None,
-        };
+        return resolve_shift_key(press.key);
     }
+    resolve_positional_code(engine.tool_mode, press.code)
+        .or_else(|| resolve_selection_key(engine, press.key))
+        .or_else(|| resolve_single_key(engine.tool_mode, press.key))
+}
 
-    // Positional physical keys (`1..3`, `[`, `]`) context-gated by active tool mode
-    match press.code {
-        "Digit1" => return preset_for_tool(engine.tool_mode, 0),
-        "Digit2" => return preset_for_tool(engine.tool_mode, 1),
-        "Digit3" => return preset_for_tool(engine.tool_mode, 2),
-        "BracketLeft" if matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) => {
-            return Some(ActionId::ToolSizeDecrease);
-        }
-        "BracketRight" if matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) => {
-            return Some(ActionId::ToolSizeIncrease);
-        }
-        _ => {}
+fn resolve_primary_key(key: &str, shift: bool) -> Option<ActionId> {
+    match (key.to_ascii_lowercase().as_str(), shift) {
+        ("z", false) => Some(ActionId::Undo),
+        ("z", true) | ("y", false) => Some(ActionId::Redo),
+        ("a", false) => Some(ActionId::SelectAll),
+        ("d", false) => Some(ActionId::DuplicateSelection),
+        ("]", false) => Some(ActionId::BringForward),
+        ("[", false) => Some(ActionId::SendBackward),
+        ("0", false) => Some(ActionId::ZoomReset),
+        ("=" | "+", _) => Some(ActionId::ZoomIn),
+        ("-", _) => Some(ActionId::ZoomOut),
+        _ => None,
     }
+}
 
-    // Layout-aware single-letter Figma/FigJam bindings
-    match press.key.to_ascii_lowercase().as_str() {
-        "v" | "h" => Some(ActionId::ToolSelect),
+fn resolve_shift_key(key: &str) -> Option<ActionId> {
+    match key {
+        "ArrowLeft" => Some(ActionId::NudgeLeftFast),
+        "ArrowRight" => Some(ActionId::NudgeRightFast),
+        "ArrowUp" => Some(ActionId::NudgeUpFast),
+        "ArrowDown" => Some(ActionId::NudgeDownFast),
+        "e" | "E" => Some(ActionId::ToggleEraserMode),
+        "0" | ")" => Some(ActionId::ZoomReset),
+        _ => None,
+    }
+}
+
+const fn resolve_positional_code(mode: ToolMode, code: &str) -> Option<ActionId> {
+    let sized = matches!(mode, ToolMode::Ink | ToolMode::Eraser);
+    match code.as_bytes() {
+        b"Digit1" => preset_for_tool(mode, 0),
+        b"Digit2" => preset_for_tool(mode, 1),
+        b"Digit3" => preset_for_tool(mode, 2),
+        b"BracketLeft" if sized => Some(ActionId::ToolSizeDecrease),
+        b"BracketRight" if sized => Some(ActionId::ToolSizeIncrease),
+        _ => None,
+    }
+}
+
+fn resolve_selection_key(engine: &CanvasEngine, key: &str) -> Option<ActionId> {
+    if engine.selection.is_empty() {
+        return None;
+    }
+    match key {
+        "Escape" => Some(ActionId::ClearSelection),
+        "Delete" | "Backspace" => Some(ActionId::DeleteSelection),
+        "Enter" if engine.selection.len() == 1 => Some(ActionId::EditSelectedCard),
+        "ArrowLeft" => Some(ActionId::NudgeLeft),
+        "ArrowRight" => Some(ActionId::NudgeRight),
+        "ArrowUp" => Some(ActionId::NudgeUp),
+        "ArrowDown" => Some(ActionId::NudgeDown),
+        _ => None,
+    }
+}
+
+fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
+    let sized = matches!(mode, ToolMode::Ink | ToolMode::Eraser);
+    match key.to_ascii_lowercase().as_str() {
+        "v" => Some(ActionId::ToolSelect),
+        "h" => Some(ActionId::ToolHand),
+        "t" => Some(ActionId::ToolText),
         "p" => Some(ActionId::ToolInk),
         "e" => Some(ActionId::ToolEraser),
         "s" => Some(ActionId::CreateCard),
         "=" | "+" => Some(ActionId::ZoomIn),
         "-" => Some(ActionId::ZoomOut),
-        "[" if matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) => {
-            Some(ActionId::ToolSizeDecrease)
-        }
-        "]" if matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) => {
-            Some(ActionId::ToolSizeIncrease)
-        }
-        "1" => preset_for_tool(engine.tool_mode, 0),
-        "2" => preset_for_tool(engine.tool_mode, 1),
-        "3" => preset_for_tool(engine.tool_mode, 2),
+        "[" if sized => Some(ActionId::ToolSizeDecrease),
+        "]" if sized => Some(ActionId::ToolSizeIncrease),
+        "1" => preset_for_tool(mode, 0),
+        "2" => preset_for_tool(mode, 1),
+        "3" => preset_for_tool(mode, 2),
         _ => None,
     }
 }
@@ -250,6 +279,6 @@ const fn preset_for_tool(mode: ToolMode, slot: u8) -> Option<ActionId> {
     match mode {
         ToolMode::Ink => Some(ActionId::SelectPenPreset(slot)),
         ToolMode::Eraser => Some(ActionId::SelectEraserPreset(slot)),
-        ToolMode::Select => None,
+        ToolMode::Select | ToolMode::Hand | ToolMode::Text => None,
     }
 }
