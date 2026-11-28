@@ -41,6 +41,7 @@ export {
   wouldCreateCycle,
   type IssueFilter,
 } from "./graph.ts";
+export { detectActor, type ActorProvenance } from "./actor.ts";
 export { applyCopyDecisionsToCatalog, type ApplyCopyResult } from "./apply-copy.ts";
 export {
   IssueAssetStore,

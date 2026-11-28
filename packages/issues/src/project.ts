@@ -97,9 +97,17 @@ function appendThread(
   return list;
 }
 
+function provenanceOf(op: { session?: string; transcript?: string }): { session?: string; transcript?: string } {
+  return {
+    ...(op.session ? { session: op.session } : {}),
+    ...(op.transcript ? { transcript: op.transcript } : {}),
+  };
+}
+
 function applyClaimAndThread(issue: Issue, op: UpdateIssueOp): void {
   if (op.claim === null) delete issue.claimedBy;
-  else if (op.claim) issue.claimedBy = { actor: op.actor, device: op.device, at: op.at, ...op.claim };
+  else if (op.claim)
+    issue.claimedBy = { actor: op.actor, device: op.device, at: op.at, ...provenanceOf(op), ...op.claim };
   if (op.thread) issue.threads = appendThread(issue.threads, op.thread, op.at);
 }
 
@@ -112,7 +120,13 @@ function applyUpdate(issue: Issue, op: UpdateIssueOp): void {
   if (op.status !== undefined) applyStatusTransition(issue, op.status, op);
   applyClaimAndThread(issue, op);
   if (op.note) {
-    issue.notes.push({ at: op.at, actor: op.actor, text: op.note, ...(op.commit ? { commit: op.commit } : {}) });
+    issue.notes.push({
+      at: op.at,
+      actor: op.actor,
+      text: op.note,
+      ...(op.commit ? { commit: op.commit } : {}),
+      ...provenanceOf(op),
+    });
   }
   issue.updatedAt = op.at;
 }
@@ -145,7 +159,13 @@ function applyExistingOp(issue: Issue, op: Exclude<IssueOp, CreateIssueOp | Copy
       issue.updatedAt = op.at;
       return;
     case "note":
-      issue.notes.push({ at: op.at, actor: op.actor, text: op.text, ...(op.commit ? { commit: op.commit } : {}) });
+      issue.notes.push({
+        at: op.at,
+        actor: op.actor,
+        text: op.text,
+        ...(op.commit ? { commit: op.commit } : {}),
+        ...provenanceOf(op),
+      });
       issue.updatedAt = op.at;
   }
 }

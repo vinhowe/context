@@ -3,8 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { hostname, userInfo } from "node:os";
+import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
+import { detectActor } from "./actor.ts";
 import { projectCopy, projectIssues } from "./project.ts";
 import {
   ISSUE_ASSET_EXT,
@@ -19,7 +20,7 @@ import { parseIssueOp } from "./validate.ts";
 export const newIssueId = (): string => `i-${randomBytes(3).toString("hex")}`;
 export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
 export const defaultDevice = (): string => hostname().replace(/\.local$/, "");
-export const defaultActor = (): string => process.env.CONTEXT_ACTOR ?? userInfo().username;
+export const defaultActor = (env: NodeJS.ProcessEnv = process.env): string => detectActor(env).actor;
 
 /** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
 export function resolveGitCommonDir(cwd = process.cwd()): string | null {

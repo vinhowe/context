@@ -58,6 +58,8 @@ function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<strin
   if (issue.claimedBy) {
     const loc = [issue.claimedBy.branch, issue.claimedBy.worktree].filter(Boolean).join(" ");
     lines.push(`claimed: ${issue.claimedBy.actor} on ${issue.claimedBy.device}${loc ? ` (${loc})` : ""}`);
+    if (issue.claimedBy.session) lines.push(`  session: ${issue.claimedBy.session}`);
+    if (issue.claimedBy.transcript) lines.push(`  transcript: ${issue.claimedBy.transcript}`);
   }
   if (issue.reopenedAt) {
     lines.push(`reopened: ${issue.reopenedAt}${issue.reopenNote ? ` — ${issue.reopenNote}` : ""}`);
@@ -79,6 +81,8 @@ function pushAttachmentsAndNotes(lines: string[], issue: Issue, assetPath: (name
     lines.push("notes:");
     for (const n of issue.notes) {
       lines.push(`  - ${n.at.slice(0, 16)} ${n.actor}${n.commit ? ` (${n.commit})` : ""}: ${n.text}`);
+      if (n.session) lines.push(`    session: ${n.session}`);
+      if (n.transcript) lines.push(`    transcript: ${n.transcript}`);
     }
   }
 }

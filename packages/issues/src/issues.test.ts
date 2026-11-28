@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { detectActor } from "./actor.ts";
 import { runCli } from "./cli.ts";
 import { syncIssuesWithGit } from "./git-sync.ts";
 import { affectedDependents, readyIssues, upstreamProblems, verifyQueue, wouldCreateCycle } from "./graph.ts";
@@ -279,5 +280,58 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     const written = readFileSync(catalogPath, "utf8");
     expect(written).toContain('status = "approved"');
     expect(written).toContain('template = "Normal"');
+  });
+
+  it("identifies agent/subagent actors uniquely and preserves session + transcript provenance", () => {
+    const ag = detectActor({
+      ANTIGRAVITY_CONVERSATION_ID: "90b98570-c440-4706-a155-8cf0f984a6e5",
+      ANTIGRAVITY_APP_DATA_DIR: "/home/user/.gemini/antigravity",
+    });
+    expect(ag).toEqual({
+      actor: "antigravity:90b98570",
+      session: "90b98570-c440-4706-a155-8cf0f984a6e5",
+      transcript:
+        "/home/user/.gemini/antigravity/brain/90b98570-c440-4706-a155-8cf0f984a6e5/.system_generated/logs/transcript.jsonl",
+    });
+
+    expect(detectActor({ CLAUDE_SESSION_ID: "abcdef12-9999" })).toEqual({
+      actor: "claude:abcdef12",
+      session: "abcdef12-9999",
+    });
+    expect(detectActor({ CODEX_THREAD_ID: "deadbeef-0000" })).toEqual({
+      actor: "codex:deadbeef",
+      session: "deadbeef-0000",
+    });
+    expect(detectActor({ CONTEXT_ACTOR: "agent:custom", CONTEXT_TRANSCRIPT: "/tmp/t.jsonl" })).toEqual({
+      actor: "agent:custom",
+      transcript: "/tmp/t.jsonl",
+    });
+
+    const dir = makeTemp("issues-prov-");
+    const outputs: string[] = [];
+    const run = (...argv: string[]) => runCli(argv, { dir, out: (s) => outputs.push(s), err: () => undefined });
+    expect(run("add", "Provenance test", "--actor", "vin")).toBe(0);
+    const id = outputs.at(-1)!.split(/\s+/)[0]!;
+    expect(
+      run(
+        "done",
+        id,
+        "--actor",
+        "antigravity:90b98570",
+        "--session",
+        "90b98570-c440",
+        "--transcript",
+        "/tmp/transcript.jsonl",
+        "--note",
+        "Fixed cleanly",
+        "--commit",
+        "abc1234",
+      ),
+    ).toBe(0);
+    expect(run("show", id)).toBe(0);
+    const detail = outputs.at(-1)!;
+    expect(detail).toContain("antigravity:90b98570 (abc1234): Fixed cleanly");
+    expect(detail).toContain("session: 90b98570-c440");
+    expect(detail).toContain("transcript: /tmp/transcript.jsonl");
   });
 });

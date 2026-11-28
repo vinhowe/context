@@ -95,7 +95,9 @@ function parseBase(r: Record<string, unknown>) {
   const device = nonEmptyStr(r.device, 64);
   const issueId = nonEmptyStr(r.issueId, MAX_ID);
   if (!opId || !at || !actor || !device || !issueId) return null;
-  return { opId, at, actor, device, issueId };
+  const session = nonEmptyStr(r.session, 128);
+  const transcript = nonEmptyStr(r.transcript, 1024);
+  return { opId, at, actor, device, issueId, ...(session ? { session } : {}), ...(transcript ? { transcript } : {}) };
 }
 
 type DefinedProps<T extends Record<string, unknown>> = { [K in keyof T]?: Exclude<T[K], undefined> };

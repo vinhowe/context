@@ -45,6 +45,8 @@ export interface IssueClaim {
   device: string;
   branch?: string;
   worktree?: string;
+  session?: string;
+  transcript?: string;
   at: string;
 }
 
@@ -53,6 +55,8 @@ export interface IssueNote {
   actor: string;
   text: string;
   commit?: string;
+  session?: string;
+  transcript?: string;
 }
 
 /** Loose link to an agent thread in `@context/agents` (T3 environmentId + threadId). */
@@ -68,6 +72,8 @@ interface IssueOpBase {
   actor: string;
   device: string;
   issueId: string;
+  session?: string;
+  transcript?: string;
 }
 
 export interface CreateIssueOp extends IssueOpBase {

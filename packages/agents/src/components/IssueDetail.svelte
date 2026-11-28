@@ -1,14 +1,17 @@
 <script lang="ts">
   import AlertTriangle from "@lucide/svelte/icons/alert-triangle";
   import Check from "@lucide/svelte/icons/check";
+  import FileText from "@lucide/svelte/icons/file-text";
   import Link2 from "@lucide/svelte/icons/link-2";
 
+  import { nav } from "../keys/nav.svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueActions from "./IssueActions.svelte";
+  import IssueNotes from "./IssueNotes.svelte";
 
   const {
     issue,
@@ -117,10 +120,28 @@
         </div>
         <h2 class="text-sm font-semibold text-foreground">{issue.title}</h2>
         {#if issue.claimedBy}
-          <div class="text-muted-foreground">
-            Claimed by <span class="text-foreground">{issue.claimedBy.actor}</span>
-            {#if issue.claimedBy.branch}
-              on <code class="font-mono text-foreground">{issue.claimedBy.branch}</code>{/if}
+          <div class="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+            <span>
+              Claimed by <span class="font-mono text-foreground">{issue.claimedBy.actor}</span>
+              {#if issue.claimedBy.branch}
+                on <code class="font-mono text-foreground">{issue.claimedBy.branch}</code>{/if}
+            </span>
+            {#if issue.claimedBy.transcript}
+              <button
+                type="button"
+                tabindex={-1}
+                class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+                title={`Copy transcript path: ${issue.claimedBy.transcript}`}
+                onclick={() => {
+                  void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
+                    nav.message = "Copied transcript path";
+                  });
+                }}
+              >
+                <FileText class="size-2.5" />
+                <span>transcript</span>
+              </button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -254,23 +275,7 @@
         </section>
       {/if}
 
-      {#if issue.notes.length > 0}
-        <section class="flex flex-col gap-1.5">
-          <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
-            Notes ({issue.notes.length})
-          </h3>
-          {#each issue.notes as note, idx (idx)}
-            <div class="rounded-control border bg-card px-3 py-2">
-              <div class="mb-0.5 flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
-                <span class="font-medium text-foreground">{note.actor}</span>
-                {#if note.commit}<code class="font-mono">{note.commit.slice(0, 7)}</code>{/if}
-                <span class="ml-auto">{shortTime(note.at)}</span>
-              </div>
-              <p class="whitespace-pre-wrap text-foreground">{note.text}</p>
-            </div>
-          {/each}
-        </section>
-      {/if}
+      <IssueNotes notes={issue.notes} />
     </div>
   {:else}
     <div class="grid h-full place-items-center px-6 text-muted-foreground">

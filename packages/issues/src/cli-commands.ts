@@ -1,5 +1,6 @@
 // Command handlers for the issues CLI.
 import { basename, resolve } from "node:path";
+import { detectActor } from "./actor.ts";
 import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
 import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
 import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.ts";
@@ -13,15 +14,7 @@ import {
   wouldCreateCycle,
   type IssueFilter,
 } from "./graph.ts";
-import {
-  currentGitBranch,
-  defaultActor,
-  defaultDevice,
-  newIssueId,
-  newOpId,
-  resolveGitCommonDir,
-  type IssueStore,
-} from "./store.ts";
+import { currentGitBranch, defaultDevice, newIssueId, newOpId, resolveGitCommonDir, type IssueStore } from "./store.ts";
 import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.ts";
 
 export interface CliEnv {
@@ -31,13 +24,21 @@ export interface CliEnv {
   err: (text: string) => void;
 }
 
-const baseOp = (issueId: string) => ({
-  opId: newOpId(),
-  at: new Date().toISOString(),
-  actor: defaultActor(),
-  device: defaultDevice(),
-  issueId,
-});
+function baseOp(issueId: string, args: ParsedArgs) {
+  const detected = detectActor();
+  const actor = flagOne(args, "actor") ?? detected.actor;
+  const session = flagOne(args, "session") ?? detected.session;
+  const transcript = flagOne(args, "transcript") ?? detected.transcript;
+  return {
+    opId: newOpId(),
+    at: new Date().toISOString(),
+    actor,
+    device: defaultDevice(),
+    issueId,
+    ...(session ? { session } : {}),
+    ...(transcript ? { transcript } : {}),
+  };
+}
 
 function requireIssue(env: CliEnv, issues: ReadonlyMap<string, Issue>, query: string | undefined): Issue | null {
   if (!query) {
@@ -130,7 +131,7 @@ function buildCreateOp(
   links: { blockedBy: string[]; parent?: string; from?: string },
 ): CreateIssueOp {
   const op: CreateIssueOp = {
-    ...baseOp(id),
+    ...baseOp(id, args),
     type: "create",
     title: args.positional.join(" ").trim(),
     status: hasFlag(args, "later") ? "later" : "open",
@@ -180,14 +181,14 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   const branch = flagOne(args, "branch") ?? currentGitBranch(env.cwd);
   const claim = status === "in_progress" ? { ...(branch ? { branch } : {}), worktree: basename(env.cwd) } : undefined;
   const attachOps = files.map((file) => ({
-    ...baseOp(issue.id),
+    ...baseOp(issue.id, args),
     type: "attach" as const,
     attachment: env.store.assets.storeFile(file, caption),
   }));
   env.store.append([
     ...attachOps,
     {
-      ...baseOp(issue.id),
+      ...baseOp(issue.id, args),
       type: "update",
       status,
       ...(claim ? { claim } : {}),
@@ -213,7 +214,7 @@ export function cmdBlock(env: CliEnv, args: ParsedArgs, unlink: boolean): number
     return 1;
   }
   env.store.append([
-    { ...baseOp(issue.id), type: unlink ? "unlink" : "link", kind: "blockedBy", targetId: blocker.id },
+    { ...baseOp(issue.id, args), type: unlink ? "unlink" : "link", kind: "blockedBy", targetId: blocker.id },
   ]);
   env.out(`${issue.id} ${unlink ? "unblocked from" : "blocked by"} ${blocker.id}`);
   return 0;
@@ -228,7 +229,7 @@ export function cmdAttach(env: CliEnv, args: ParsedArgs): number {
     return 1;
   }
   const attachment = env.store.assets.storeFile(file, flagOne(args, "caption"));
-  env.store.append([{ ...baseOp(issue.id), type: "attach", attachment }]);
+  env.store.append([{ ...baseOp(issue.id, args), type: "attach", attachment }]);
   env.out(`${issue.id} attached ${attachment.sha.slice(0, 12)}.${attachment.ext}`);
   return 0;
 }
@@ -242,7 +243,7 @@ export function cmdNote(env: CliEnv, args: ParsedArgs): number {
     return 1;
   }
   const commit = flagOne(args, "commit");
-  env.store.append([{ ...baseOp(issue.id), type: "note", text, ...(commit ? { commit } : {}) }]);
+  env.store.append([{ ...baseOp(issue.id, args), type: "note", text, ...(commit ? { commit } : {}) }]);
   env.out(`${issue.id} noted`);
   return 0;
 }
