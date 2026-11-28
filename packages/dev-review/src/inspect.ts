@@ -94,8 +94,7 @@ function rectContains(r: DOMRect, x: number, y: number): boolean {
 
 /** Pick the most specific visible UI control at `(clientX, clientY)`, even inside `pointer-events-none`. */
 export function pickInspectTarget(clientX: number, clientY: number): InspectedTarget | null {
-  const root = document.querySelector("main") ?? document.body;
-  const candidates = root.querySelectorAll<HTMLElement>("*");
+  const candidates = document.body.querySelectorAll<HTMLElement>("*");
   let bestEl: HTMLElement | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   let bestRect: DOMRect | null = null;
