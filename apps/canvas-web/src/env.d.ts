@@ -113,6 +113,22 @@ declare module "$canvas-wasm" {
     pointerMoveUnifiedBatch(packed: Float64Array, shift: boolean): void;
     pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
     pointerHoverUnified(screenX: number, screenY: number): void;
+    visibleWidgetsJson(viewportW: number, viewportH: number): string;
+    activeWidgetSessionJson(): string;
+    beginWidgetInteraction(nodeId: string): string;
+    beginWidgetInteractionAt(worldX: number, worldY: number): string;
+    endWidgetInteraction(): void;
+    createWidgetJson(specJson: string): string;
+    updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
+    updateWidgetRuntime(nodeId: string, snapshotDataUrl?: string | null, errorMessage?: string | null): boolean;
+    pendingOcrStrokesJson(): string;
+    applyInkOcr(
+      nodeId: string,
+      ocrText: string,
+      confidence: number,
+      lang: string | null | undefined,
+      updatedAtMs: number,
+    ): boolean;
   }
 
   export default function init(): Promise<InitOutput>;

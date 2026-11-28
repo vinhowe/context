@@ -9,14 +9,13 @@
     executeCanvasAction,
     findSectionHeaderAt,
   } from "#lib/canvas-actions";
+  import { mountCanvasRuntime, parseToolMode, renderCanvasFrame, resolveCanvasCursor } from "#lib/canvas-helpers";
   import {
-    bootCanvasSession,
-    buildInputController,
-    createCanvasRafLoop,
-    parseToolMode,
-    renderCanvasFrame,
-    resolveCanvasCursor,
-  } from "#lib/canvas-helpers";
+    bindWidgetController,
+    EMPTY_WIDGET_VIEW,
+    type WidgetLayerActions,
+    type WidgetViewState,
+  } from "#lib/widget-session";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import type { SurfaceRenderer } from "#lib/gpu/types";
@@ -51,6 +50,7 @@
   let remotePeers = $state<PeerCursor[]>([]);
   let visibleCards = $state<RenderedCard[]>([]);
   let visibleSections = $state<VisibleSection[]>([]);
+  let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
   let editingSectionId = $state<string | null>(null);
   let selectionOverlay = $state<SelectionOverlayView>(EMPTY_SELECTION_OVERLAY);
   let editSession = $state<EditSessionView | null>(null);
@@ -73,6 +73,19 @@
     dirty = true;
   };
 
+  const widgetCtrl = bindWidgetController({
+    getBridge: () => bridge,
+    getViewport: () => (canvasEl ? { width: canvasEl.clientWidth, height: canvasEl.clientHeight } : null),
+    onViewChange: (view) => (widgetView = view),
+    onCommitUi: commitAndDirty,
+  });
+
+  const widgetActions: WidgetLayerActions = {
+    onMessage: (id, raw) => widgetCtrl.handleSandboxMessage(id, raw),
+    onTimeout: (id) => widgetCtrl.handleTimeout(id),
+    onDone: () => widgetCtrl.deactivate(),
+  };
+
   function refreshOverlayProjection(): void {
     if (!bridge || !canvasEl) return;
     remotePeers = bridge.readRemotePeers();
@@ -80,6 +93,7 @@
     visibleSections = bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight);
     selectionOverlay = bridge.readSelectionOverlay();
     editSession = bridge.readActiveEditSession();
+    widgetCtrl.refresh();
   }
 
   function syncUiSlice(): void {
@@ -145,6 +159,7 @@
       editingSectionId = hitSection.node_id;
       return;
     }
+    if (widgetCtrl.activateAt(sx, sy)) return;
     const session = bridge.beginEditingAt(sx, sy);
     if (session) editSession = session;
     refreshOverlayProjection();
@@ -179,7 +194,8 @@
     if ((step & 2) !== 0) dirty = true;
     if (!dirty || !renderer) return;
     dirty = false;
-    const hideReticle = spacePanning || isDrawingInk || paletteOpen || editSession !== null;
+    const hideReticle =
+      spacePanning || isDrawingInk || paletteOpen || editSession !== null || widgetView.active !== null;
     renderCanvasFrame({ el, bridge, renderer, isDark, hoverPos, toolMode, toolPrefs, hideReticle });
   }
 
@@ -192,70 +208,51 @@
     markDirty,
   });
 
-  function attachInput(el: HTMLCanvasElement): ReturnType<typeof buildInputController> {
-    const input = buildInputController(el, {
-      getBridge: () => bridge,
-      getSync: () => syncTransport,
-      getToolMode: () => toolMode,
-      getSpacePanning: () => spacePanning,
-      setSpacePanning: (active) => (spacePanning = active),
-      setHoverPos: (pos) => (hoverPos = pos),
-      setDrawingInk: (drawing) => (isDrawingInk = drawing),
-      onDismissMenu: () => (contextMenu = null),
-      onKeyDown: keyHandlers.onKeyDown,
-      onKeyUp: keyHandlers.onKeyUp,
-      onCameraMoved: () => {
-        if (bridge) hud = { ...hud, zoomPercent: Math.round(bridge.canvas.cameraZoom() * 100) };
-        refreshOverlayProjection();
-        dirty = true;
-      },
-      onOverlayChanged: refreshOverlayProjection,
-      onCommitUi: commitAndDirty,
-      markDirty,
-    });
-    input.attach();
-    return input;
-  }
-
-  function startBoot(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): void {
-    void bootCanvasSession({
-      el,
-      toolMode,
-      signal,
-      onSessionResolved: (boot) => (bootSession = boot),
-      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
-      onRemoteUpdate: commitAndDirty,
-      onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
-    }).then((session) => {
-      if (!session) return;
-      ({ bridge, renderer, sync: syncTransport } = session);
-      commitAndDirty();
-      startLoop();
-    });
-  }
-
   onMount(() => {
     if (!canvasEl) return;
     const el = canvasEl;
     isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const abort = new AbortController();
-    const input = attachInput(el);
-    const loop = createCanvasRafLoop({
-      signal: abort.signal,
-      input,
+    return mountCanvasRuntime({
+      el,
+      toolMode,
+      inputBindings: {
+        getBridge: () => bridge,
+        getSync: () => syncTransport,
+        getToolMode: () => toolMode,
+        getSpacePanning: () => spacePanning,
+        setSpacePanning: (active) => (spacePanning = active),
+        setHoverPos: (pos) => (hoverPos = pos),
+        setDrawingInk: (drawing) => (isDrawingInk = drawing),
+        onDismissMenu: () => (contextMenu = null),
+        onKeyDown: keyHandlers.onKeyDown,
+        onKeyUp: keyHandlers.onKeyUp,
+        onCameraMoved: () => {
+          if (bridge) hud = { ...hud, zoomPercent: Math.round(bridge.canvas.cameraZoom() * 100) };
+          refreshOverlayProjection();
+          dirty = true;
+        },
+        onOverlayChanged: refreshOverlayProjection,
+        onCommitUi: commitAndDirty,
+        markDirty,
+      },
+      onSessionResolved: (boot) => (bootSession = boot),
+      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
+      onRemoteUpdate: commitAndDirty,
+      onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
+      onBooted: (session) => {
+        ({ bridge, renderer, sync: syncTransport } = session);
+        commitAndDirty();
+      },
       onDirty: markDirty,
       onStep: (dtSecs, isDark) => stepFrame(el, dtSecs, isDark),
+      onDispose: () => {
+        widgetCtrl.reset();
+        syncTransport?.dispose();
+        renderer?.dispose();
+        bridge?.dispose();
+        syncTransport = renderer = bridge = null;
+      },
     });
-    startBoot(el, abort.signal, loop.start);
-    return () => {
-      abort.abort();
-      loop.stop();
-      input.detach();
-      syncTransport?.dispose();
-      renderer?.dispose();
-      bridge?.dispose();
-      syncTransport = renderer = bridge = null;
-    };
   });
 
   const canvasCursor = $derived(resolveCanvasCursor(spacePanning, toolMode, selectionOverlay.hover_cursor));
@@ -274,6 +271,8 @@
     {visibleSections}
     {editingSectionId}
     {visibleCards}
+    {widgetView}
+    {widgetActions}
     {selectionOverlay}
     {editSession}
     {remotePeers}

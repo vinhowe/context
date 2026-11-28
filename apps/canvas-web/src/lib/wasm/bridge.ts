@@ -13,6 +13,12 @@ import {
   type ToolPrefsSnapshot,
   type VisibleSection,
 } from "#lib/wasm/types";
+import {
+  parseActiveWidgetSession,
+  parseVisibleWidgets,
+  type VisibleWidget,
+  type WidgetRuntimeCommit,
+} from "#lib/wasm/widget-types";
 
 export type {
   ActionDescriptor,
@@ -91,6 +97,14 @@ export interface CanvasBridge {
   readRemotePeers(): PeerCursor[];
   readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
   readVisibleSections(viewportW: number, viewportH: number): VisibleSection[];
+  readVisibleWidgets(viewportW: number, viewportH: number): VisibleWidget[];
+  readActiveWidgetSession(): VisibleWidget | null;
+  beginWidgetInteraction(nodeId: string): VisibleWidget | null;
+  beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
+  endWidgetInteraction(): void;
+  createWidget(specJson: string): string | null;
+  updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
+  updateWidgetRuntime(commit: WidgetRuntimeCommit): boolean;
   readSelectionOverlay(): SelectionOverlayView;
   prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
@@ -109,6 +123,14 @@ function parseJson<T>(raw: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
+  }
+}
+
+function parseJsonCall(read: () => string): unknown {
+  try {
+    return JSON.parse(read()) as unknown;
+  } catch {
+    return null;
   }
 }
 
@@ -135,6 +157,36 @@ function buildFrameView(canvas: WasmCanvas, memory: WebAssembly.Memory, query: F
   };
 }
 
+function buildWidgetMethods(canvas: WasmCanvas) {
+  return {
+    readVisibleWidgets: (viewportW: number, viewportH: number) =>
+      parseVisibleWidgets(parseJsonCall(() => canvas.visibleWidgetsJson(viewportW, viewportH))),
+    readActiveWidgetSession: () => parseActiveWidgetSession(parseJsonCall(() => canvas.activeWidgetSessionJson())),
+    beginWidgetInteraction: (nodeId: string) =>
+      parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteraction(nodeId))),
+    beginWidgetInteractionAt: (screenX: number, screenY: number) => {
+      const z = Math.min(Math.max(canvas.cameraZoom(), 0.02), 32.0);
+      const worldX = canvas.cameraOriginX() + screenX / z;
+      const worldY = canvas.cameraOriginY() + screenY / z;
+      return parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteractionAt(worldX, worldY)));
+    },
+    endWidgetInteraction: () => {
+      canvas.endWidgetInteraction();
+    },
+    createWidget: (specJson: string) => {
+      try {
+        return canvas.createWidgetJson(specJson);
+      } catch {
+        return null;
+      }
+    },
+    updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) =>
+      canvas.updateWidgetState(nodeId, stateJson, summary ?? null),
+    updateWidgetRuntime: (commit: WidgetRuntimeCommit) =>
+      canvas.updateWidgetRuntime(commit.nodeId, commit.snapshotDataUrl ?? null, commit.errorMessage ?? null),
+  };
+}
+
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string): Promise<CanvasBridge> {
   const wasm = await initCanvasWasm();
@@ -143,6 +195,7 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
 
   return {
     canvas,
+    ...buildWidgetMethods(canvas),
     readFrameView: (query) => buildFrameView(canvas, wasm.memory, query),
     readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),

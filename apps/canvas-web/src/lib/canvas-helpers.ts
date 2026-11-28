@@ -8,7 +8,7 @@ import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
 import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
-export interface InputBindings {
+interface InputBindings {
   getBridge: () => CanvasBridge | null;
   getSync: () => CanvasSyncTransport | null;
   getToolMode: () => ToolMode;
@@ -71,7 +71,7 @@ function buildPointerCallbacks(b: InputBindings) {
 }
 
 /** Build the platform input controller forwarding unified pointers straight into Rust. */
-export function buildInputController(el: HTMLCanvasElement, b: InputBindings): CanvasInputController {
+function buildInputController(el: HTMLCanvasElement, b: InputBindings): CanvasInputController {
   return new CanvasInputController(el, {
     onPan: (dx, dy) => {
       b.getBridge()?.canvas.pan(dx, dy);
@@ -180,7 +180,7 @@ export function renderCanvasFrame(args: RenderFrameArgs): void {
   args.renderer.render(view);
 }
 
-export interface BootedSession {
+interface BootedSession {
   bridge: CanvasBridge;
   renderer: SurfaceRenderer;
   sync: CanvasSyncTransport;
@@ -198,7 +198,7 @@ interface BootOptions {
 }
 
 /** Resolve guest/owner session, then boot WASM engine, renderer, prefs, and WebSocket sync. */
-export async function bootCanvasSession(opts: BootOptions): Promise<BootedSession | null> {
+async function bootCanvasSession(opts: BootOptions): Promise<BootedSession | null> {
   const boot = await resolveBootSession();
   opts.onSessionResolved(boot);
   setGuestSessionMode(boot.isGuest);
@@ -238,7 +238,7 @@ interface LoopHooks {
 }
 
 /** Drive the canvas animation frame loop, dark-mode listener, and resize listener. */
-export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
+function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
   const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
   const visualViewport = window.visualViewport;
   mediaDark.addEventListener("change", hooks.onDirty);
@@ -264,5 +264,51 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
       window.removeEventListener("resize", hooks.onDirty);
       visualViewport?.removeEventListener("resize", hooks.onDirty);
     },
+  };
+}
+
+interface MountRuntimeOptions {
+  el: HTMLCanvasElement;
+  toolMode: ToolMode;
+  inputBindings: InputBindings;
+  onSessionResolved: (boot: ResolvedBootSession) => void;
+  onStatusChange: (status: SyncStatus, pending: number) => void;
+  onRemoteUpdate: () => void;
+  onAuthError: (reason: GuestAuthError) => void;
+  onBooted: (session: BootedSession) => void;
+  onDirty: () => void;
+  onStep: (dtSecs: number, isDark: boolean) => void;
+  onDispose: () => void;
+}
+
+/** Attach input, RAF render loop, and async WASM/sync boot, returning a teardown callback. */
+export function mountCanvasRuntime(opts: MountRuntimeOptions): () => void {
+  const abort = new AbortController();
+  const input = buildInputController(opts.el, opts.inputBindings);
+  input.attach();
+  const loop = createCanvasRafLoop({
+    signal: abort.signal,
+    input,
+    onDirty: opts.onDirty,
+    onStep: opts.onStep,
+  });
+  void bootCanvasSession({
+    el: opts.el,
+    toolMode: opts.toolMode,
+    signal: abort.signal,
+    onSessionResolved: opts.onSessionResolved,
+    onStatusChange: opts.onStatusChange,
+    onRemoteUpdate: opts.onRemoteUpdate,
+    onAuthError: opts.onAuthError,
+  }).then((session) => {
+    if (!session) return;
+    opts.onBooted(session);
+    loop.start();
+  });
+  return () => {
+    abort.abort();
+    loop.stop();
+    input.detach();
+    opts.onDispose();
   };
 }
