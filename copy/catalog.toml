@@ -2535,3 +2535,73 @@ template = "page"
 [entries."agents.mru.cancel"]
 status = "draft"
 template = "cancel"
+
+# === Track 1: Slice 3C ===
+
+[entries."align.left"]
+status = "draft"
+template = "Align Left"
+
+[entries."align.center"]
+status = "draft"
+template = "Align Horizontal Centers"
+
+[entries."align.right"]
+status = "draft"
+template = "Align Right"
+
+[entries."align.top"]
+status = "draft"
+template = "Align Top"
+
+[entries."align.middle"]
+status = "draft"
+template = "Align Vertical Centers"
+
+[entries."align.bottom"]
+status = "draft"
+template = "Align Bottom"
+
+[entries."align.reason_requires_two"]
+status = "draft"
+template = "Select 2 or more items"
+
+[entries."distribute.horizontal"]
+status = "draft"
+template = "Distribute Horizontally"
+
+[entries."distribute.vertical"]
+status = "draft"
+template = "Distribute Vertically"
+
+[entries."distribute.reason_requires_three"]
+status = "draft"
+template = "Select 3 or more items"
+
+[entries."clipboard.copy"]
+status = "draft"
+template = "Copy"
+
+[entries."clipboard.cut"]
+status = "draft"
+template = "Cut"
+
+[entries."clipboard.paste"]
+status = "draft"
+template = "Paste"
+
+[entries."clipboard.reason_empty"]
+status = "draft"
+template = "Clipboard is empty"
+
+[entries."connector.edit_label"]
+status = "draft"
+template = "Edit Connector Label"
+
+[entries."connector.label_placeholder"]
+status = "draft"
+template = "Label"
+
+[entries."connector.add_label"]
+status = "draft"
+template = "Add label"
