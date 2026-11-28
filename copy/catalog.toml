@@ -2205,3 +2205,63 @@ template = "Open linked agent session (gA)"
 [entries."sidebar.mode.agents_title"]
 status = "draft"
 template = "Agents (ga)"
+
+[entries."agents.switcher.title"]
+status = "draft"
+template = "Quick switch"
+
+[entries."agents.switcher.placeholder"]
+status = "draft"
+template = "Jump to issue, thread, or action…"
+
+[entries."agents.switcher.section_recent"]
+status = "draft"
+template = "Recent"
+
+[entries."agents.switcher.section_issues"]
+status = "draft"
+template = "Issues"
+
+[entries."agents.switcher.section_threads"]
+status = "draft"
+template = "Threads"
+
+[entries."agents.switcher.section_actions"]
+status = "draft"
+template = "Actions"
+
+[entries."agents.switcher.current"]
+status = "draft"
+template = "Current"
+
+[entries."agents.switcher.no_match"]
+status = "draft"
+template = "No issues or threads match “{query}”"
+
+[entries."agents.switcher.empty"]
+status = "draft"
+template = "No issues or threads yet"
+
+[entries."agents.switcher.move"]
+status = "draft"
+template = "move"
+
+[entries."agents.switcher.open"]
+status = "draft"
+template = "open"
+
+[entries."agents.switcher.close"]
+status = "draft"
+template = "close"
+
+[entries."agents.switcher.action_new_thread"]
+status = "draft"
+template = "New thread"
+
+[entries."agents.switcher.action_issues"]
+status = "draft"
+template = "Issues"
+
+[entries."agents.switcher.action_verify"]
+status = "draft"
+template = "Verify queue"
