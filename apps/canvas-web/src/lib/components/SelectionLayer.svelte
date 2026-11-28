@@ -56,8 +56,8 @@
     {#each overlay.handles as handle (handle.kind)}
       <div
         data-selection-handle={handle.kind}
-        class="absolute top-0 left-0 size-2 -translate-x-1/2 -translate-y-1/2 rounded-[1.5px] border border-foreground bg-surface shadow-xs"
-        style:transform="translate3d({handle.x}px, {handle.y}px, 0) translate(-50%, -50%)"
+        class="absolute top-0 left-0 size-2 rounded-[1.5px] border border-foreground bg-surface shadow-xs"
+        style:transform="translate3d({handle.x}px, {handle.y}px, 0) translate(-50%, -50%) rotate({sb.rotation_rad}rad)"
       ></div>
     {/each}
 
