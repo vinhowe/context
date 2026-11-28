@@ -90,11 +90,12 @@ export interface DblClickArgs {
   visibleConnectors: VisibleConnector[];
   onEditSection: (nodeId: string) => void;
   onEditConnector: (nodeId: string) => void;
+  onActivateWidget?: (sx: number, sy: number) => boolean;
   onEditSession: (session: EditSessionView) => void;
   refreshProjection: () => void;
 }
 
-/** Resolve double-click editing target (Section header -> Connector label -> Card/Group drill-in). */
+/** Resolve double-click editing target (Section header -> Connector label -> Widget -> Connector -> Card/Group). */
 export function runCanvasDoubleClick(args: DblClickArgs): void {
   if (args.readOnly || args.toolMode !== "select") return;
   const rect = args.canvasEl.getBoundingClientRect();
@@ -108,6 +109,9 @@ export function runCanvasDoubleClick(args: DblClickArgs): void {
   const hitLabel = findConnectorLabelAt(args.visibleConnectors, sx, sy);
   if (hitLabel) {
     args.onEditConnector(hitLabel.node_id);
+    return;
+  }
+  if (args.onActivateWidget?.(sx, sy)) {
     return;
   }
   const hitConnectorId = args.bridge.hitTestConnectorAt(sx, sy);

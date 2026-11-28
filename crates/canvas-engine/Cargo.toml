@@ -11,6 +11,7 @@ canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

@@ -200,6 +200,7 @@ dependencies = [
  "canvas-schema",
  "canvas-sync",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

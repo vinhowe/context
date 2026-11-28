@@ -1,12 +1,15 @@
+use crate::hub::{InkOcrWriteback, WidgetUpdateSpec};
 use crate::share::{constant_time_eq, is_valid_board_id};
 use crate::store::BoardListFilter;
 use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use canvas_schema::{AgentTurnId, BoardId, Command};
+use canvas_math::Rect;
+use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[derive(Debug, Deserialize)]
@@ -102,6 +105,10 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
         "canvas_dispatch_command" => call_dispatch_command(&args, state).await,
         "canvas_edit_card_text" => call_edit_card_text(&args, state).await,
         "canvas_undo_agent_turn" => call_undo_agent_turn(&args, state).await,
+        "canvas_create_widget" => call_create_widget(&args, state).await,
+        "canvas_update_widget" => call_update_widget(&args, state).await,
+        "canvas_get_widget_snapshot" => call_get_widget_snapshot(&args, state).await,
+        "canvas_write_ink_ocr" => call_write_ink_ocr(&args, state).await,
         _ => Err(format!("unknown tool: {name}")),
     };
 
@@ -230,22 +237,180 @@ async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Val
     }))
 }
 
+async fn call_create_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+    let board_id = resolve_mcp_board_id(args, state).await?;
+    let bundle_id = args
+        .get("bundle_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| "missing `bundle_id` argument".to_owned())?
+        .to_owned();
+    let node_id = args
+        .get("node_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map_or_else(
+            || state.hub.next_agent_node_id("widget"),
+            |s| NodeId(s.to_owned()),
+        );
+    let bounds = parse_widget_bounds(args)?;
+    let state_json = parse_optional_state_json(args)?.unwrap_or_else(|| "{}".to_owned());
+    let agent_turn = parse_agent_turn(args);
+    let node = Node {
+        id: node_id.clone(),
+        parent: None,
+        bounds,
+        rotation_rad: 0.0,
+        z_order: format!("z{}", node_id.0),
+        kind: NodeKind::Widget {
+            bundle_id,
+            state_json,
+            title: opt_str(args, "title"),
+            html: opt_str(args, "html"),
+            snapshot_data_url: None,
+            summary: opt_str(args, "summary"),
+            error_message: None,
+        },
+        extra: BTreeMap::new(),
+    };
+    let (server_seq, _) = state
+        .hub
+        .dispatch_agent_command(&board_id, &Command::CreateNode { node, agent_turn })
+        .await?;
+    Ok(json!({
+        "board_id": board_id.0,
+        "node_id": node_id.0,
+        "server_seq": server_seq
+    }))
+}
+
+async fn call_update_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+    let board_id = resolve_mcp_board_id(args, state).await?;
+    let node_id = args
+        .get("node_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| "missing `node_id` argument".to_owned())?
+        .to_owned();
+    let spec = WidgetUpdateSpec {
+        node_id: node_id.clone(),
+        title: opt_str(args, "title"),
+        html: opt_str(args, "html"),
+        state_json: parse_optional_state_json(args)?,
+        summary: opt_str(args, "summary"),
+        snapshot_data_url: opt_str(args, "snapshot_data_url"),
+        error_message: opt_str(args, "error_message"),
+        agent_turn: parse_agent_turn(args),
+    };
+    let server_seq = state.hub.update_agent_widget(&board_id, &spec).await?;
+    Ok(json!({
+        "board_id": board_id.0,
+        "node_id": node_id,
+        "server_seq": server_seq
+    }))
+}
+
+async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+    let board_id = resolve_mcp_board_id(args, state).await?;
+    let target_id = args
+        .get("node_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| NodeId(s.to_owned()));
+    let (seq, tree) = state.hub.semantic_tree(&board_id).await;
+    let (snap_seq, widgets) = state
+        .hub
+        .widget_snapshots(&board_id, target_id.as_ref())
+        .await;
+    Ok(json!({
+        "board_id": board_id.0,
+        "server_seq": snap_seq.max(seq),
+        "semantic_tree": tree,
+        "widgets": widgets
+    }))
+}
+
+async fn call_write_ink_ocr(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+    let board_id = resolve_mcp_board_id(args, state).await?;
+    let agent_turn = parse_agent_turn(args);
+    let updates: Vec<InkOcrWriteback> = if let Some(arr) = args.get("updates") {
+        serde_json::from_value(arr.clone()).map_err(|e| format!("invalid `updates`: {e}"))?
+    } else {
+        let single: InkOcrWriteback = serde_json::from_value(args.clone())
+            .map_err(|e| format!("invalid OCR payload: {e}"))?;
+        vec![single]
+    };
+    let (server_seq, updated_count) = state
+        .hub
+        .write_ink_ocr(&board_id, &updates, agent_turn)
+        .await?;
+    Ok(json!({
+        "board_id": board_id.0,
+        "server_seq": server_seq,
+        "updated_count": updated_count
+    }))
+}
+
+fn parse_agent_turn(args: &Value) -> Option<AgentTurnId> {
+    args.get("agent_turn")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(|s| AgentTurnId(s.to_owned()))
+}
+
+fn opt_str(args: &Value, key: &str) -> Option<String> {
+    args.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+fn parse_optional_state_json(args: &Value) -> Result<Option<String>, String> {
+    let Some(val) = args.get("state_json") else {
+        return Ok(None);
+    };
+    match val {
+        Value::String(s) => {
+            if serde_json::from_str::<Value>(s).is_err() {
+                return Err("`state_json` string must be valid JSON".to_owned());
+            }
+            Ok(Some(s.clone()))
+        }
+        other => Ok(Some(other.to_string())),
+    }
+}
+
+fn parse_widget_bounds(args: &Value) -> Result<Rect, String> {
+    if let Some(b) = args.get("bounds") {
+        return serde_json::from_value::<Rect>(b.clone())
+            .map_err(|e| format!("invalid `bounds`: {e}"));
+    }
+    let x = args.get("x").and_then(Value::as_f64).unwrap_or(100.0);
+    let y = args.get("y").and_then(Value::as_f64).unwrap_or(100.0);
+    let width = args.get("width").and_then(Value::as_f64).unwrap_or(320.0);
+    let height = args.get("height").and_then(Value::as_f64).unwrap_or(220.0);
+    Ok(Rect::new(x, y, width, height))
+}
+
 fn tool_definitions() -> Value {
-    json!([
-        {
+    let mut defs = core_tool_definitions();
+    defs.extend(widget_ocr_tool_definitions());
+    Value::Array(defs)
+}
+
+fn core_tool_definitions() -> Vec<Value> {
+    vec![
+        json!({
             "name": "canvas_list_boards",
             "description": "List available infinite canvas boards with their server sequence and node counts.",
             "inputSchema": { "type": "object", "properties": {} }
-        },
-        {
+        }),
+        json!({
             "name": "canvas_get_semantic_tree",
             "description": "Read the canonical Semantic Tree of a canvas board in spatial reading order.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "board_id": { "type": "string", "default": "home" } }
             }
-        },
-        {
+        }),
+        json!({
             "name": "canvas_dispatch_command",
             "description": "Apply a typed canvas Command through the authoritative sync engine and broadcast live to all connected Web and iPad peers.",
             "inputSchema": {
@@ -256,8 +421,8 @@ fn tool_definitions() -> Value {
                     "command": { "type": "object" }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": "canvas_edit_card_text",
             "description": "Collaboratively splice Markdown or LaTeX text inside a card via the board's Loro text CRDT, merging live with active human editors.",
             "inputSchema": {
@@ -272,8 +437,8 @@ fn tool_definitions() -> Value {
                     "agent_turn": { "type": "string" }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": "canvas_undo_agent_turn",
             "description": "Atomically undo every mutation committed under a given agent_turn ID.",
             "inputSchema": {
@@ -284,8 +449,79 @@ fn tool_definitions() -> Value {
                     "agent_turn": { "type": "string" }
                 }
             }
-        }
-    ])
+        }),
+    ]
+}
+
+fn widget_ocr_tool_definitions() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "canvas_create_widget",
+            "description": "Create a sandboxed AI HTML/JS widget node on the canvas board with explicit bounds and initial JSON state.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["bundle_id"],
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "node_id": { "type": "string" },
+                    "bundle_id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "html": { "type": "string" },
+                    "state_json": { "type": ["string", "object"] },
+                    "summary": { "type": "string" },
+                    "bounds": { "type": "object" },
+                    "agent_turn": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "canvas_update_widget",
+            "description": "Update an existing AI widget's title, HTML, JSON state, summary, cached snapshot data URL, or error message.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["node_id"],
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "node_id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "html": { "type": "string" },
+                    "state_json": { "type": ["string", "object"] },
+                    "summary": { "type": "string" },
+                    "snapshot_data_url": { "type": "string" },
+                    "error_message": { "type": "string" },
+                    "agent_turn": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "canvas_get_widget_snapshot",
+            "description": "Read the board's canonical SemanticTree along with cached widget snapshot(s), state, and error status (pure Rust, no browser).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "node_id": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "canvas_write_ink_ocr",
+            "description": "Write recognized handwriting OCR text and metadata back onto one or more ink stroke nodes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "node_id": { "type": "string" },
+                    "ocr_text": { "type": "string" },
+                    "ocr_confidence": { "type": "number" },
+                    "ocr_lang": { "type": "string" },
+                    "ocr_updated_at_ms": { "type": "integer" },
+                    "updates": { "type": "array" },
+                    "agent_turn": { "type": "string" }
+                }
+            }
+        }),
+    ]
 }
 
 fn ok_response(id: Value, result: Value) -> JsonRpcResponse {
@@ -306,5 +542,406 @@ fn err_response(id: Option<Value>, code: i32, message: &str) -> JsonRpcResponse 
             code,
             message: message.to_owned(),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hub::BoardHub;
+    use crate::store::BoardStore;
+    use crate::{ServerConfig, ShareConfig};
+    use canvas_math::{Oklch, Vec2};
+    use canvas_schema::{InkPointDelta, InkStroke};
+    use std::net::SocketAddr;
+    use std::path::PathBuf;
+
+    fn test_state() -> Arc<AppState> {
+        let store = Arc::new(BoardStore::open_in_memory().unwrap());
+        let hub = BoardHub::new(Arc::clone(&store));
+        Arc::new(AppState {
+            config: ServerConfig {
+                env: AppEnv::Dev,
+                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+                guest_addr: None,
+                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
+                data_dir: PathBuf::from(".local/test"),
+                agent_token: None,
+                share: ShareConfig {
+                    share_origin: "https://share.example.test".to_owned(),
+                    active_kid: "k1".to_owned(),
+                    signing_key_b64: None,
+                    kv_account_id: None,
+                    kv_namespace_id: None,
+                    kv_api_token: None,
+                },
+            },
+            default_board_id: BoardId("home".to_owned()),
+            store,
+            hub,
+            http_client: reqwest::Client::new(),
+        })
+    }
+
+    async fn call_tool(state: &Arc<AppState>, name: &str, arguments: Value) -> Value {
+        let (_, Json(resp)) = mcp_handler(
+            HeaderMap::new(),
+            State(Arc::clone(state)),
+            Json(JsonRpcRequest {
+                jsonrpc: Some("2.0".to_owned()),
+                id: Some(json!(1)),
+                method: "tools/call".to_owned(),
+                params: json!({ "name": name, "arguments": arguments }),
+            }),
+        )
+        .await;
+        resp.result.unwrap()
+    }
+
+    #[tokio::test]
+    async fn mcp_tools_list_includes_widget_and_ocr_tools() {
+        let state = test_state();
+        let (_, Json(list_resp)) = mcp_handler(
+            HeaderMap::new(),
+            State(Arc::clone(&state)),
+            Json(JsonRpcRequest {
+                jsonrpc: Some("2.0".to_owned()),
+                id: Some(json!(1)),
+                method: "tools/list".to_owned(),
+                params: Value::Null,
+            }),
+        )
+        .await;
+        let result = list_resp.result.unwrap();
+        let tool_names: Vec<&str> = result["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        assert!(tool_names.contains(&"canvas_create_widget"));
+        assert!(tool_names.contains(&"canvas_update_widget"));
+        assert!(tool_names.contains(&"canvas_get_widget_snapshot"));
+        assert!(tool_names.contains(&"canvas_write_ink_ocr"));
+    }
+
+    #[tokio::test]
+    async fn mcp_widget_create_update_and_snapshot_round_trip() {
+        let state = test_state();
+        let created = call_tool(
+            &state,
+            "canvas_create_widget",
+            json!({
+                "board_id": "home",
+                "bundle_id": "ai.budget",
+                "title": "Q4 Budget",
+                "html": "<div>$10k</div>",
+                "state_json": { "total": 10000 },
+                "summary": "$10k allocated",
+                "bounds": { "x": 10.0, "y": 20.0, "width": 320.0, "height": 220.0 },
+                "agent_turn": "turn-w1"
+            }),
+        )
+        .await;
+        let widget_id = created["structuredContent"]["node_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+        let bad_update = call_tool(
+            &state,
+            "canvas_update_widget",
+            json!({
+                "board_id": "home",
+                "node_id": widget_id,
+                "snapshot_data_url": "data:text/html,<script>evil()</script>"
+            }),
+        )
+        .await;
+        assert_eq!(bad_update["isError"], json!(true));
+
+        let ok_update = call_tool(
+            &state,
+            "canvas_update_widget",
+            json!({
+                "board_id": "home",
+                "node_id": widget_id,
+                "state_json": { "total": 12500 },
+                "summary": "$12.5k allocated",
+                "snapshot_data_url": "data:image/png;base64,iVBORw0KGgo="
+            }),
+        )
+        .await;
+        assert!(ok_update.get("isError").is_none());
+
+        let snap = call_tool(
+            &state,
+            "canvas_get_widget_snapshot",
+            json!({ "board_id": "home", "node_id": widget_id }),
+        )
+        .await;
+        let sc = &snap["structuredContent"];
+        assert_eq!(
+            sc["widgets"][0]["snapshot_data_url"],
+            json!("data:image/png;base64,iVBORw0KGgo=")
+        );
+        let tree_str = serde_json::to_string(&sc["semantic_tree"]).unwrap();
+        assert!(tree_str.contains("Q4 Budget: $12.5k allocated"));
+    }
+
+    #[tokio::test]
+    async fn mcp_write_ink_ocr_projects_into_semantic_tree() {
+        let state = test_state();
+        state
+            .hub
+            .dispatch_agent_command(
+                &BoardId("home".to_owned()),
+                &Command::CreateNode {
+                    node: Node {
+                        id: NodeId("ink-1".to_owned()),
+                        parent: None,
+                        bounds: Rect::new(400.0, 20.0, 120.0, 40.0),
+                        rotation_rad: 0.0,
+                        z_order: "z-ink".to_owned(),
+                        kind: NodeKind::Ink(InkStroke {
+                            origin: Vec2::new(400.0, 20.0),
+                            created_at_ms: 100,
+                            color: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                            base_width: 3.0,
+                            points: vec![InkPointDelta {
+                                dx: 0.0,
+                                dy: 0.0,
+                                dt_ms: 0,
+                                pressure: 0.6,
+                                tilt_x: 0.0,
+                                tilt_y: 0.0,
+                            }],
+                            ocr_text: None,
+                            ocr_confidence: None,
+                            ocr_lang: None,
+                            ocr_updated_at_ms: None,
+                        }),
+                        extra: BTreeMap::new(),
+                    },
+                    agent_turn: None,
+                },
+            )
+            .await
+            .unwrap();
+
+        let ocr_resp = call_tool(
+            &state,
+            "canvas_write_ink_ocr",
+            json!({
+                "board_id": "home",
+                "node_id": "ink-1",
+                "ocr_text": "Approve budget",
+                "ocr_confidence": 0.96,
+                "ocr_lang": "en-US",
+                "ocr_updated_at_ms": 500
+            }),
+        )
+        .await;
+        assert_eq!(ocr_resp["structuredContent"]["updated_count"], json!(1));
+
+        let snap = call_tool(
+            &state,
+            "canvas_get_widget_snapshot",
+            json!({ "board_id": "home" }),
+        )
+        .await;
+        let tree_str = serde_json::to_string(&snap["structuredContent"]["semantic_tree"]).unwrap();
+        assert!(tree_str.contains("Handwriting: Approve budget"));
+    }
+
+    #[tokio::test]
+    async fn mcp_widget_and_ocr_updates_index_into_fts5_and_respect_deleted_boards() {
+        use crate::api::{SearchQuery, search_handler};
+        use crate::store::{CreateBoardInput, FolderFilter};
+        use axum::extract::Query;
+
+        let state = test_state();
+        state
+            .hub
+            .create_board(&CreateBoardInput {
+                board_id: BoardId("b-fts-w".to_owned()),
+                title: "Q4 Planning".to_owned(),
+                parent_folder_id: None,
+                tags: vec!["widgets".to_owned()],
+            })
+            .await
+            .unwrap();
+
+        let created = call_tool(
+            &state,
+            "canvas_create_widget",
+            json!({
+                "board_id": "b-fts-w",
+                "bundle_id": "ai.tracker",
+                "title": "Launch Tracker",
+                "summary": "Milestone Alpha Ready",
+                "state_json": { "phase": "alpha" },
+                "bounds": { "x": 10.0, "y": 20.0, "width": 300.0, "height": 200.0 }
+            }),
+        )
+        .await;
+        let widget_id = created["structuredContent"]["node_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+
+        let hits = state
+            .store
+            .search_boards("Milestone", false, &FolderFilter::All, 10)
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].board_id, "b-fts-w");
+
+        let updated = call_tool(
+            &state,
+            "canvas_update_widget",
+            json!({
+                "board_id": "b-fts-w",
+                "node_id": widget_id,
+                "summary": "Zeta Shipped",
+                "state_json": { "phase": "zeta" }
+            }),
+        )
+        .await;
+        assert!(updated.get("isError").is_none());
+
+        let api_res = search_handler(
+            Query(SearchQuery {
+                q: "Zeta".to_owned(),
+                limit: Some(10),
+                include_archived: false,
+                folder_id: None,
+            }),
+            State(Arc::clone(&state)),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(api_res.results.len(), 1);
+        assert_eq!(api_res.results[0].board_id, "b-fts-w");
+
+        state
+            .hub
+            .dispatch_agent_command(
+                &BoardId("b-fts-w".to_owned()),
+                &Command::CreateNode {
+                    node: Node {
+                        id: NodeId("ink-fts-1".to_owned()),
+                        parent: None,
+                        bounds: Rect::new(360.0, 20.0, 120.0, 40.0),
+                        rotation_rad: 0.0,
+                        z_order: "z-ink-fts".to_owned(),
+                        kind: NodeKind::Ink(InkStroke {
+                            origin: Vec2::new(360.0, 20.0),
+                            created_at_ms: 100,
+                            color: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                            base_width: 3.0,
+                            points: vec![InkPointDelta {
+                                dx: 0.0,
+                                dy: 0.0,
+                                dt_ms: 0,
+                                pressure: 0.6,
+                                tilt_x: 0.0,
+                                tilt_y: 0.0,
+                            }],
+                            ocr_text: None,
+                            ocr_confidence: None,
+                            ocr_lang: None,
+                            ocr_updated_at_ms: None,
+                        }),
+                        extra: BTreeMap::new(),
+                    },
+                    agent_turn: None,
+                },
+            )
+            .await
+            .unwrap();
+
+        let ocr_resp = call_tool(
+            &state,
+            "canvas_write_ink_ocr",
+            json!({
+                "board_id": "b-fts-w",
+                "node_id": "ink-fts-1",
+                "ocr_text": "Quantum Telemetry Note",
+                "ocr_confidence": 0.94,
+                "ocr_lang": "en-US",
+                "ocr_updated_at_ms": 600
+            }),
+        )
+        .await;
+        assert_eq!(ocr_resp["structuredContent"]["updated_count"], json!(1));
+
+        let ocr_hits = search_handler(
+            Query(SearchQuery {
+                q: "Telemetry".to_owned(),
+                limit: Some(10),
+                include_archived: false,
+                folder_id: None,
+            }),
+            State(Arc::clone(&state)),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(ocr_hits.results.len(), 1);
+        assert_eq!(ocr_hits.results[0].board_id, "b-fts-w");
+
+        assert!(state.hub.delete_board(&BoardId("b-fts-w".to_owned())).await.unwrap());
+        let deleted_create = call_tool(
+            &state,
+            "canvas_create_widget",
+            json!({ "board_id": "b-fts-w", "bundle_id": "ai.x" }),
+        )
+        .await;
+        assert_eq!(deleted_create["isError"], json!(true));
+        let deleted_snap = call_tool(
+            &state,
+            "canvas_get_widget_snapshot",
+            json!({ "board_id": "b-fts-w" }),
+        )
+        .await;
+        assert_eq!(deleted_snap["isError"], json!(true));
+        assert!(
+            state
+                .hub
+                .update_agent_widget(
+                    &BoardId("b-fts-w".to_owned()),
+                    &WidgetUpdateSpec {
+                        node_id: widget_id,
+                        title: Some("Ghost".to_owned()),
+                        html: None,
+                        state_json: None,
+                        summary: None,
+                        snapshot_data_url: None,
+                        error_message: None,
+                        agent_turn: None,
+                    },
+                )
+                .await
+                .is_err()
+        );
+        assert!(
+            state
+                .hub
+                .write_ink_ocr(
+                    &BoardId("b-fts-w".to_owned()),
+                    &[InkOcrWriteback {
+                        node_id: "ink-fts-1".to_owned(),
+                        ocr_text: "Ghost".to_owned(),
+                        ocr_confidence: Some(0.5),
+                        ocr_lang: None,
+                        ocr_updated_at_ms: None,
+                    }],
+                    None,
+                )
+                .await
+                .is_err()
+        );
     }
 }

@@ -157,6 +157,28 @@ bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
 
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
 
+char *canvas_semantic_tree_json(CanvasHandle *handle);
+char *canvas_visible_widgets_json(CanvasHandle *handle, double viewport_w, double viewport_h);
+char *canvas_active_widget_session_json(CanvasHandle *handle);
+char *canvas_begin_widget_interaction(CanvasHandle *handle, const char *node_id);
+char *canvas_begin_widget_interaction_at(CanvasHandle *handle, double world_x, double world_y);
+void canvas_end_widget_interaction(CanvasHandle *handle);
+char *canvas_create_widget_json(CanvasHandle *handle, const char *spec_json);
+bool canvas_update_widget_state(
+    CanvasHandle *handle,
+    const char *node_id,
+    const char *state_json,
+    const char *summary
+);
+bool canvas_update_widget_runtime(
+    CanvasHandle *handle,
+    const char *node_id,
+    const char *snapshot_data_url,
+    const char *error_message
+);
+char *canvas_pending_ocr_strokes_json(CanvasHandle *handle);
+bool canvas_apply_ink_ocr_json(CanvasHandle *handle, const char *payload_json);
+
 #ifdef __cplusplus
 }
 #endif

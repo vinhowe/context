@@ -1,0 +1,209 @@
+export interface VisibleWidget {
+  node_id: string;
+  bundle_id: string;
+  title: string | null;
+  html: string | null;
+  state_json: string;
+  snapshot_data_url: string | null;
+  summary: string | null;
+  error_message: string | null;
+  screen_x: number;
+  screen_y: number;
+  screen_width: number;
+  screen_height: number;
+  rotation_rad: number;
+  zoom: number;
+  is_selected: boolean;
+  is_interacting: boolean;
+}
+
+export interface WidgetRuntimeCommit {
+  nodeId: string;
+  snapshotDataUrl?: string | null | undefined;
+  errorMessage?: string | null | undefined;
+}
+
+export type WidgetPostMessage =
+  | { type: "ready" }
+  | { type: "widgetState"; stateJson: string; summary?: string | undefined }
+  | { type: "snapshot"; dataUrl: string }
+  | { type: "error"; message: string };
+
+const MAX_WIDGET_SNAPSHOT_BYTES = 512 * 1024;
+const MAX_WIDGET_STATE_BYTES = 256 * 1024;
+const MAX_WIDGET_ERROR_CHARS = 240;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function asNullableString(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === "string" ? value : undefined;
+}
+
+function asFiniteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Validate that a widget snapshot data URL is a safe, bounded PNG or SVG image payload. */
+export function isSafeImageDataUrl(url: string): boolean {
+  if (url.length === 0 || url.length > MAX_WIDGET_SNAPSHOT_BYTES) {
+    return false;
+  }
+  const isPng = url.startsWith("data:image/png;base64,");
+  const isSvg = url.startsWith("data:image/svg+xml,") || url.startsWith("data:image/svg+xml;");
+  if (!isPng && !isSvg) {
+    return false;
+  }
+  const lower = url.toLowerCase();
+  return !lower.includes("<script") && !lower.includes("javascript:") && !lower.includes("text/html");
+}
+
+function parseStateObjectJson(value: unknown): string | null {
+  if (value === undefined || typeof value === "function" || typeof value === "symbol") return null;
+  try {
+    const encoded = JSON.stringify(value);
+    return typeof encoded === "string" && encoded.length <= MAX_WIDGET_STATE_BYTES ? encoded : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractWidgetStateJson(raw: Record<string, unknown>): string | null {
+  const rawStateJson = asString(raw.stateJson);
+  if (rawStateJson === null) return parseStateObjectJson(raw.state);
+  if (rawStateJson.length > MAX_WIDGET_STATE_BYTES) return null;
+  try {
+    JSON.parse(rawStateJson);
+    return rawStateJson;
+  } catch {
+    return null;
+  }
+}
+
+function parseStatePostMessage(raw: Record<string, unknown>): WidgetPostMessage | null {
+  const stateJson = extractWidgetStateJson(raw);
+  if (stateJson === null) return null;
+  const summaryTrimmed = asString(raw.summary)?.trim() ?? "";
+  const summary = summaryTrimmed.length > 0 ? summaryTrimmed : undefined;
+  return { type: "widgetState", stateJson, summary };
+}
+
+function parseErrorPostMessage(raw: Record<string, unknown>): WidgetPostMessage {
+  const msg = asString(raw.message)?.trim() ?? "";
+  const message = msg.length > 0 ? msg.slice(0, MAX_WIDGET_ERROR_CHARS) : "Widget runtime error";
+  return { type: "error", message };
+}
+
+/** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
+export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
+  if (!isRecord(raw)) return null;
+  const kind = asString(raw.type);
+  if (kind === "ready") return { type: "ready" };
+  if (kind === "widgetState" || kind === "state") return parseStatePostMessage(raw);
+  if (kind === "snapshot") {
+    const dataUrl = asString(raw.dataUrl);
+    return dataUrl !== null && isSafeImageDataUrl(dataUrl) ? { type: "snapshot", dataUrl } : null;
+  }
+  return kind === "error" ? parseErrorPostMessage(raw) : null;
+}
+
+interface WidgetStrings {
+  node_id: string;
+  bundle_id: string;
+  state_json: string;
+  title: string | null;
+  html: string | null;
+  snapshot_data_url: string | null;
+  summary: string | null;
+  error_message: string | null;
+}
+
+interface WidgetMetrics {
+  screen_x: number;
+  screen_y: number;
+  screen_width: number;
+  screen_height: number;
+  rotation_rad: number;
+  zoom: number;
+  is_selected: boolean;
+  is_interacting: boolean;
+}
+
+function parseWidgetDisplayStrings(raw: Record<string, unknown>) {
+  const title = asNullableString(raw.title ?? null);
+  const html = asNullableString(raw.html ?? null);
+  const summary = asNullableString(raw.summary ?? null);
+  return title === undefined || html === undefined || summary === undefined ? null : { title, html, summary };
+}
+
+function parseWidgetRuntimeStrings(raw: Record<string, unknown>) {
+  const snapshotDataUrl = asNullableString(raw.snapshot_data_url ?? null);
+  const errorMessage = asNullableString(raw.error_message ?? null);
+  return snapshotDataUrl === undefined || errorMessage === undefined
+    ? null
+    : { snapshot_data_url: snapshotDataUrl, error_message: errorMessage };
+}
+
+function parseWidgetStrings(raw: Record<string, unknown>): WidgetStrings | null {
+  const nodeId = asString(raw.node_id);
+  const bundleId = asString(raw.bundle_id);
+  const stateJson = asString(raw.state_json);
+  const display = parseWidgetDisplayStrings(raw);
+  const runtime = parseWidgetRuntimeStrings(raw);
+  if (nodeId === null || bundleId === null || stateJson === null || display === null || runtime === null) {
+    return null;
+  }
+  return { node_id: nodeId, bundle_id: bundleId, state_json: stateJson, ...display, ...runtime };
+}
+
+function parseWidgetMetrics(raw: Record<string, unknown>): WidgetMetrics | null {
+  const screenX = asFiniteNumber(raw.screen_x);
+  const screenY = asFiniteNumber(raw.screen_y);
+  const screenWidth = asFiniteNumber(raw.screen_width);
+  const screenHeight = asFiniteNumber(raw.screen_height);
+  const rotationRad = asFiniteNumber(raw.rotation_rad);
+  const zoom = asFiniteNumber(raw.zoom);
+  if (screenX === null || screenY === null || screenWidth === null || screenHeight === null) return null;
+  if (rotationRad === null || zoom === null) return null;
+  if (typeof raw.is_selected !== "boolean" || typeof raw.is_interacting !== "boolean") return null;
+  return {
+    screen_x: screenX,
+    screen_y: screenY,
+    screen_width: screenWidth,
+    screen_height: screenHeight,
+    rotation_rad: rotationRad,
+    zoom,
+    is_selected: raw.is_selected,
+    is_interacting: raw.is_interacting,
+  };
+}
+
+function parseVisibleWidget(raw: unknown): VisibleWidget | null {
+  if (!isRecord(raw)) return null;
+  const strings = parseWidgetStrings(raw);
+  const metrics = parseWidgetMetrics(raw);
+  if (strings === null || metrics === null) return null;
+  return { ...strings, ...metrics };
+}
+
+/** Validate a JSON array returned from WASM `visibleWidgetsJson`. */
+export function parseVisibleWidgets(raw: unknown): VisibleWidget[] {
+  if (!Array.isArray(raw)) return [];
+  const out: VisibleWidget[] = [];
+  for (const item of raw) {
+    const parsed = parseVisibleWidget(item);
+    if (parsed !== null) out.push(parsed);
+  }
+  return out;
+}
+
+/** Validate a JSON object or null returned from WASM `activeWidgetSessionJson` / `beginWidgetInteraction*`. */
+export function parseActiveWidgetSession(raw: unknown): VisibleWidget | null {
+  return raw === null ? null : parseVisibleWidget(raw);
+}

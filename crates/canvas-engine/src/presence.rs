@@ -304,6 +304,10 @@ mod tests {
             created_at_ms: 42,
             color: canvas_math::Oklch::new(0.5, 0.1, 240.0, 1.0),
             base_width: 4.0,
+            ocr_text: None,
+            ocr_confidence: None,
+            ocr_lang: None,
+            ocr_updated_at_ms: None,
             points: vec![
                 canvas_schema::InkPointDelta {
                     dx: 0.0,

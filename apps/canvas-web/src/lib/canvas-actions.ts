@@ -1,7 +1,16 @@
+import { isActionAllowedInReadOnly } from "#lib/guest";
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
-import type { CanvasBridge, EraserMode, TextAlign, TextFont, ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import type {
+  ActionDescriptor,
+  CanvasBridge,
+  EraserMode,
+  TextAlign,
+  TextFont,
+  TextSpliceInput,
+  ToolPrefsSnapshot,
+} from "#lib/wasm/bridge";
 
 export interface CanvasHudState {
   zoomPercent: number;
@@ -190,4 +199,28 @@ export function createSelectionStyleActions(
     cycleConnectorCaps: () => mutate((c) => c.cycleSelectionConnectorCaps()),
     setConnectorLabel: (id, label) => mutate((c) => c.setConnectorLabel(id, label)),
   };
+}
+
+/** Search registered actions and filter out write actions in read-only guest mode. */
+export function filterPaletteActions(
+  bridge: CanvasBridge | null,
+  query: string,
+  isApple: boolean,
+  readOnly: boolean,
+): ActionDescriptor[] {
+  if (!bridge) return [];
+  const list = bridge.searchActions(query, isApple);
+  return readOnly ? list.filter((item) => isActionAllowedInReadOnly(item.id)) : list;
+}
+
+/** Apply a Focus-Swap text splice when editable, then sync and mark dirty. */
+export function applyCardTextSplice(
+  bridge: CanvasBridge | null,
+  readOnly: boolean,
+  splice: TextSpliceInput,
+  onCommitted: () => void,
+): void {
+  if (readOnly || !bridge) return;
+  bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
+  onCommitted();
 }

@@ -218,12 +218,22 @@
 
 <div class="sr-only" role="application" aria-label="Infinite canvas">
   {#each p.semanticNodes as node (node.id)}
-    <article aria-label={node.label}>
-      {#if node.heading_level}
-        <div role="heading" aria-level={node.heading_level}>{node.label}</div>
-      {:else}
+    {#if node.role === "widget"}
+      <article role="region" aria-roledescription="widget" aria-label={node.label}>
         <div>{node.label}</div>
-      {/if}
-    </article>
+      </article>
+    {:else if node.role === "ink_stroke"}
+      <article data-semantic-role="ink_stroke" aria-label={node.label}>
+        <div>{node.label}</div>
+      </article>
+    {:else}
+      <article aria-label={node.label}>
+        {#if node.heading_level}
+          <div role="heading" aria-level={node.heading_level}>{node.label}</div>
+        {:else}
+          <div>{node.label}</div>
+        {/if}
+      </article>
+    {/if}
   {/each}
 </div>

@@ -124,6 +124,72 @@ struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
   let active_color_index: Int
 }
 
+struct CanvasSemanticNode: Codable, Identifiable, Equatable, Sendable {
+  let id: String
+  let role: String
+  let label: String
+  let screen_rect: CanvasScreenRect
+  let children: [String]
+  let source_id: String?
+  let target_id: String?
+  let heading_level: UInt8?
+  let spoken_math: String?
+  let math_ml: String?
+  let markdown_source: String?
+}
+
+struct CanvasSemanticTree: Codable, Equatable, Sendable {
+  let reading_order: [CanvasSemanticNode]
+}
+
+struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
+  let node_id: String
+  let bundle_id: String
+  let title: String?
+  let html: String?
+  let state_json: String
+  let snapshot_data_url: String?
+  let summary: String?
+  let error_message: String?
+  let screen_x: Double
+  let screen_y: Double
+  let screen_width: Double
+  let screen_height: Double
+  let rotation_rad: Double
+  let zoom: Double
+  let is_selected: Bool
+  let is_interacting: Bool
+
+  var id: String { node_id }
+}
+
+struct CanvasPendingOcrStroke: Codable, Identifiable, Equatable, Sendable {
+  let node_id: String
+  let bounds: CanvasScreenRect
+  let origin: CanvasScreenPoint
+  let base_width: Float
+  let abs_points: [CanvasScreenPoint]
+  let created_at_ms: Int64
+  let ocr_updated_at_ms: Int64?
+
+  var id: String { node_id }
+}
+
+struct CanvasInkOcrPayload: Codable, Equatable, Sendable {
+  let node_id: String
+  let ocr_text: String
+  let confidence: Float
+  let lang: String?
+  let updated_at_ms: Int64
+}
+
+private func withOptionalCString<R>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {
+  if let value {
+    return value.withCString { body($0) }
+  }
+  return body(nil)
+}
+
 /// Safe Swift wrapper around the headless Rust `CanvasHandle` (`crates/canvas-ffi`).
 @MainActor
 @Observable
@@ -139,6 +205,15 @@ final class CanvasEngineBridge {
   @ObservationIgnored private var prefsSaveTask: Task<Void, Never>?
   @ObservationIgnored private var lastPresenceStepTime: CFTimeInterval = CACurrentMediaTime()
   @ObservationIgnored private var lastPresenceSendTime: CFTimeInterval = 0
+  @ObservationIgnored private let ocrService = VisionOCRService()
+  @ObservationIgnored private var ocrTask: Task<Void, Never>?
+  @ObservationIgnored private var lastPendingOcrIds: [String] = []
+  @ObservationIgnored private var lastCameraOriginX: Double = 0
+  @ObservationIgnored private var lastCameraOriginY: Double = 0
+  @ObservationIgnored private var lastCameraZoom: Double = 1.0
+  @ObservationIgnored var captureActiveWidgetSnapshot: (@MainActor (@escaping @MainActor @Sendable (String?) -> Void) -> Void)?
+  @ObservationIgnored var captureWidgetSnapshotOwnerId: ObjectIdentifier?
+  @ObservationIgnored private(set) var isCapturingWidgetSnapshot = false
   let boardId: String
 
   var toolMode: CanvasToolMode = .select
@@ -146,6 +221,10 @@ final class CanvasEngineBridge {
   var remotePeers: [ScreenPeerPresence] = []
   var renderedCards: [CanvasRenderedCard] = []
   var renderedSections: [CanvasVisibleSection] = []
+  var renderedWidgets: [CanvasRenderedWidget] = []
+  var activeWidget: CanvasRenderedWidget? = nil
+  var semanticTree: CanvasSemanticTree = CanvasSemanticTree(reading_order: [])
+  var widgetSandboxResetToken: Int = 0
   var editingSectionId: String? = nil
   var renderedConnectors: [CanvasVisibleConnector] = []
   var editingConnectorId: String? = nil
@@ -225,6 +304,12 @@ final class CanvasEngineBridge {
     prefsLoadTask = nil
     prefsSaveTask?.cancel()
     prefsSaveTask = nil
+    ocrTask?.cancel()
+    ocrTask = nil
+    lastPendingOcrIds = []
+    captureActiveWidgetSnapshot = nil
+    captureWidgetSnapshotOwnerId = nil
+    isCapturingWidgetSnapshot = false
     syncClient?.stop()
     syncClient = nil
     let nc = NotificationCenter.default
@@ -243,6 +328,10 @@ final class CanvasEngineBridge {
     renderedCards = []
     renderedSections = []
     renderedConnectors = []
+    renderedWidgets = []
+    activeWidget = nil
+    semanticTree = CanvasSemanticTree(reading_order: [])
+    widgetSandboxResetToken &+= 1
     remotePeers = []
     syncStatus = .offline
     let h = handle
@@ -326,7 +415,12 @@ final class CanvasEngineBridge {
 
   func receiveSyncMsg(_ raw: String) -> Bool {
     guard let h = handle else { return false }
-    return raw.withCString { canvas_receive_sync_msg_json(h, $0) }
+    let changed = raw.withCString { canvas_receive_sync_msg_json(h, $0) }
+    if changed {
+      refreshSemanticTree()
+      scheduleOcrIfNeeded()
+    }
+    return changed
   }
 
   func refreshRemotePeers() {
@@ -348,6 +442,11 @@ final class CanvasEngineBridge {
 
   @discardableResult
   func beginEditing(atX x: Double, y: Double) -> Bool {
+    if activeWidget != nil || isCapturingWidgetSnapshot {
+      widgetSandboxResetToken &+= 1
+      isCapturingWidgetSnapshot = false
+      endWidgetInteraction()
+    }
     if let hitSection = renderedSections.first(where: { s in
       x >= s.header_x && x <= s.header_x + s.header_width
         && y >= s.header_y && y <= s.header_y + s.header_height
@@ -666,6 +765,8 @@ final class CanvasEngineBridge {
     canvas_pointer_up_unified(h, x, y, tsMs, pressure)
     refreshSelectionOverlay()
     refreshEditSession()
+    refreshSemanticTree()
+    scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
@@ -705,6 +806,8 @@ final class CanvasEngineBridge {
       syncAfterAction(id: id)
       refreshSelectionOverlay()
       refreshEditSession()
+      refreshSemanticTree()
+      scheduleOcrIfNeeded()
       flushSyncOutbox()
       onNeedsRedraw?()
     }
@@ -740,6 +843,8 @@ final class CanvasEngineBridge {
     case 1, 3:
       refreshSelectionOverlay()
       refreshEditSession()
+      refreshSemanticTree()
+      scheduleOcrIfNeeded()
       flushSyncOutbox()
       onNeedsRedraw?()
       return true
@@ -927,6 +1032,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_up(h, x, y, tsMs, pressure)
     }
+    refreshSemanticTree()
+    scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
@@ -951,6 +1058,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_undo(h)
     }
+    refreshSemanticTree()
+    scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
@@ -959,8 +1068,225 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_redo(h)
     }
+    refreshSemanticTree()
+    scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()
+  }
+
+  // MARK: - Slice 4 Semantic Tree, Sandboxed Widgets & Background Vision OCR
+
+  func refreshSemanticTree() {
+    guard !isDisposed, let h = handle, let ptr = canvas_semantic_tree_json(h) else {
+      if !semanticTree.reading_order.isEmpty {
+        semanticTree = CanvasSemanticTree(reading_order: [])
+      }
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+          let decoded = try? JSONDecoder().decode(CanvasSemanticTree.self, from: data)
+    else { return }
+    if decoded != semanticTree {
+      semanticTree = decoded
+    }
+  }
+
+  func refreshRenderedWidgets(viewportW: Double, viewportH: Double) {
+    guard !isDisposed, let h = handle else {
+      if !renderedWidgets.isEmpty { renderedWidgets = [] }
+      if activeWidget != nil { activeWidget = nil }
+      return
+    }
+    if let ptr = canvas_visible_widgets_json(h, viewportW, viewportH) {
+      defer { canvas_free_string(ptr) }
+      let json = String(cString: ptr)
+      if let data = json.data(using: .utf8) {
+        let decoded = (try? JSONDecoder().decode([CanvasRenderedWidget].self, from: data)) ?? []
+        if decoded != renderedWidgets { renderedWidgets = decoded }
+      }
+    }
+    if let sPtr = canvas_active_widget_session_json(h) {
+      defer { canvas_free_string(sPtr) }
+      let json = String(cString: sPtr)
+      if let data = json.data(using: .utf8) {
+        let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
+        if decoded != activeWidget { activeWidget = decoded }
+      }
+    }
+  }
+
+  @discardableResult
+  func beginWidgetInteraction(atX x: Double, y: Double) -> Bool {
+    guard !isDisposed, let h = handle else { return false }
+    let z = max(0.02, min(32.0, lastCameraZoom))
+    let worldX = lastCameraOriginX + x / z
+    let worldY = lastCameraOriginY + y / z
+    guard let ptr = canvas_begin_widget_interaction_at(h, worldX, worldY) else { return false }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+          let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
+          let session = decoded
+    else { return false }
+    activeWidget = session
+    widgetSandboxResetToken &+= 1
+    isCapturingWidgetSnapshot = false
+    refreshSelectionOverlay()
+    refreshSemanticTree()
+    onNeedsRedraw?()
+    return true
+  }
+
+  @discardableResult
+  func beginWidgetInteraction(nodeId: String) -> Bool {
+    guard !isDisposed, let h = handle, let ptr = nodeId.withCString({ canvas_begin_widget_interaction(h, $0) }) else {
+      return false
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+          let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
+          let session = decoded
+    else { return false }
+    activeWidget = session
+    widgetSandboxResetToken &+= 1
+    isCapturingWidgetSnapshot = false
+    refreshSelectionOverlay()
+    refreshSemanticTree()
+    onNeedsRedraw?()
+    return true
+  }
+
+  func endWidgetInteraction() {
+    guard !isDisposed else { return }
+    if let h = handle {
+      canvas_end_widget_interaction(h)
+    }
+    if activeWidget != nil { activeWidget = nil }
+    widgetSandboxResetToken &+= 1
+    isCapturingWidgetSnapshot = false
+    refreshSelectionOverlay()
+    refreshSemanticTree()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func requestWidgetDeactivateWithSnapshot() {
+    guard !isDisposed, !isCapturingWidgetSnapshot else { return }
+    guard let active = activeWidget else {
+      endWidgetInteraction()
+      return
+    }
+    guard let capture = captureActiveWidgetSnapshot else {
+      endWidgetInteraction()
+      return
+    }
+    let capturedToken = widgetSandboxResetToken
+    isCapturingWidgetSnapshot = true
+    capture { [weak self] dataUrl in
+      guard let self, !self.isDisposed, self.widgetSandboxResetToken == capturedToken else { return }
+      self.isCapturingWidgetSnapshot = false
+      guard self.activeWidget == nil || self.activeWidget?.node_id == active.node_id else { return }
+      if let dataUrl, !dataUrl.isEmpty {
+        self.updateWidgetRuntime(nodeId: active.node_id, snapshotDataUrl: dataUrl, errorMessage: nil)
+      }
+      if self.activeWidget?.node_id == active.node_id {
+        self.endWidgetInteraction()
+      }
+    }
+  }
+
+  func updateWidgetState(nodeId: String, stateJson: String, summary: String?) {
+    guard !isDisposed, let h = handle else { return }
+    let updated = nodeId.withCString { nid in
+      stateJson.withCString { sJson in
+        withOptionalCString(summary) { sumPtr in
+          canvas_update_widget_state(h, nid, sJson, sumPtr)
+        }
+      }
+    }
+    if updated {
+      refreshSemanticTree()
+      flushSyncOutbox()
+      onNeedsRedraw?()
+    }
+  }
+
+  func updateWidgetRuntime(nodeId: String, snapshotDataUrl: String?, errorMessage: String?) {
+    guard !isDisposed, let h = handle else { return }
+    let updated = nodeId.withCString { nid in
+      withOptionalCString(snapshotDataUrl) { snapPtr in
+        withOptionalCString(errorMessage) { errPtr in
+          canvas_update_widget_runtime(h, nid, snapPtr, errPtr)
+        }
+      }
+    }
+    if updated {
+      refreshSemanticTree()
+      flushSyncOutbox()
+      onNeedsRedraw?()
+    }
+  }
+
+  func failWidget(nodeId: String, message: String) {
+    guard !isDisposed else { return }
+    updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: nil, errorMessage: message)
+    endWidgetInteraction()
+  }
+
+  func pendingOcrStrokes() -> [CanvasPendingOcrStroke] {
+    guard !isDisposed, let h = handle, let ptr = canvas_pending_ocr_strokes_json(h) else { return [] }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8) else { return [] }
+    return (try? JSONDecoder().decode([CanvasPendingOcrStroke].self, from: data)) ?? []
+  }
+
+  @discardableResult
+  func applyInkOcr(_ payload: CanvasInkOcrPayload) -> Bool {
+    guard !isDisposed,
+          let h = handle,
+          let data = try? JSONEncoder().encode(payload),
+          let json = String(data: data, encoding: .utf8)
+    else { return false }
+    return json.withCString { canvas_apply_ink_ocr_json(h, $0) }
+  }
+
+  func scheduleOcrIfNeeded() {
+    guard !isDisposed else { return }
+    let pending = pendingOcrStrokes()
+    guard !pending.isEmpty else {
+      lastPendingOcrIds = []
+      ocrTask?.cancel()
+      ocrTask = nil
+      return
+    }
+    let ids = pending.map(\.node_id)
+    if ids == lastPendingOcrIds, ocrTask != nil {
+      return
+    }
+    lastPendingOcrIds = ids
+    ocrTask?.cancel()
+    ocrTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(450))
+      guard !Task.isCancelled, let self, !self.isDisposed else { return }
+      let results = await self.ocrService.recognize(strokes: pending)
+      guard !Task.isCancelled, !self.isDisposed else { return }
+      var appliedAny = false
+      for item in results {
+        if self.applyInkOcr(item) {
+          appliedAny = true
+        }
+      }
+      self.ocrTask = nil
+      if appliedAny {
+        self.refreshSemanticTree()
+        self.flushSyncOutbox()
+        self.onNeedsRedraw?()
+      }
+    }
   }
 
   func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView {
@@ -989,6 +1315,9 @@ final class CanvasEngineBridge {
       )
     }
     let view = canvas_prepare_frame(h, viewportW, viewportH)
+    lastCameraOriginX = view.origin_x
+    lastCameraOriginY = view.origin_y
+    lastCameraZoom = view.zoom
     let nextZoom = Int((view.zoom * 100.0).rounded())
     if nextZoom != zoomPercent { zoomPercent = nextZoom }
     let nextNodes = Int(view.node_count)
@@ -1010,8 +1339,10 @@ final class CanvasEngineBridge {
     refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
     refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
     refreshRenderedConnectors(viewportW: viewportW, viewportH: viewportH)
+    refreshRenderedWidgets(viewportW: viewportW, viewportH: viewportH)
     refreshSelectionOverlay()
     refreshEditSession()
+    refreshSemanticTree()
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
     lastPresenceStepTime = now

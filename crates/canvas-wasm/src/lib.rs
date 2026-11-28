@@ -2,9 +2,9 @@
 //! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
 //! with outer-boundary `catch_unwind` containment.
 
-use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_engine::{ActionId, CanvasEngine, InkOcrResult, KeyPress, ToolMode, WidgetCreateSpec};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
-use canvas_math::{Oklch, Rect, Vec2};
+use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
     SyncServerMsg, TextAlign, TextFont,
@@ -817,6 +817,258 @@ impl WasmCanvas {
         self.engine
             .pointer_hover_unified(Vec2::new(screen_x, screen_y));
     }
+
+    /// Return all visible AI widgets projected into screen coordinates as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = visibleWidgetsJson)]
+    pub fn visible_widgets_json(
+        &self,
+        viewport_w: f64,
+        viewport_h: f64,
+    ) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let widgets = self
+                .engine
+                .visible_widgets(Vec2::new(viewport_w, viewport_h));
+            serde_json::to_string(&widgets).map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal widget projection panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Return the currently active widget interaction session as JSON (`VisibleWidget | null`).
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = activeWidgetSessionJson)]
+    pub fn active_widget_session_json(&self) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            serde_json::to_string(&self.engine.active_widget_session())
+                .map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal widget session panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Enter `InteractingWidget` mode for `node_id` and return JSON `VisibleWidget | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = beginWidgetInteraction)]
+    pub fn begin_widget_interaction(&mut self, node_id: &str) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let session = self
+                .engine
+                .begin_widget_interaction(&NodeId(node_id.to_owned()));
+            serde_json::to_string(&session).map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal widget interaction panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Hit-test a widget at world coordinates `(world_x, world_y)` and activate it; returns JSON `VisibleWidget | null`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = beginWidgetInteractionAt)]
+    pub fn begin_widget_interaction_at(
+        &mut self,
+        world_x: f64,
+        world_y: f64,
+    ) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let session = self
+                .engine
+                .begin_widget_interaction_at(Vec2::new(world_x, world_y));
+            serde_json::to_string(&session).map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal widget hit-test panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Exit `InteractingWidget` mode while preserving widget selection.
+    #[wasm_bindgen(js_name = endWidgetInteraction)]
+    pub fn end_widget_interaction(&mut self) {
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            self.engine.end_widget_interaction();
+        }));
+    }
+
+    /// Create a widget from JSON (`{ bundle_id, title?, html?, state_json?, summary?, bounds? }`); returns `node_id`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if JSON parsing fails, validation rejects it, or a panic is contained.
+    #[wasm_bindgen(js_name = createWidgetJson)]
+    pub fn create_widget_json(&mut self, spec_json: &str) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| self.create_widget_inner(spec_json)))
+            .unwrap_or_else(|_| Err("internal widget create panic contained".to_owned()))
+            .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Update widget `state_json` (and optional `summary`) via undoable `Command::UpdateNodes`.
+    #[wasm_bindgen(js_name = updateWidgetState)]
+    pub fn update_widget_state(
+        &mut self,
+        node_id: &str,
+        state_json: &str,
+        summary: Option<String>,
+    ) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .update_widget_state(&NodeId(node_id.to_owned()), state_json, summary)
+        }))
+        .unwrap_or(false)
+    }
+
+    /// Update passive widget runtime metadata (`snapshot_data_url` / `error_message`) without polluting undo.
+    #[wasm_bindgen(js_name = updateWidgetRuntime)]
+    pub fn update_widget_runtime(
+        &mut self,
+        node_id: &str,
+        snapshot_data_url: Option<String>,
+        error_message: Option<String>,
+    ) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine.update_widget_runtime(
+                &NodeId(node_id.to_owned()),
+                snapshot_data_url,
+                error_message,
+            )
+        }))
+        .unwrap_or(false)
+    }
+
+    /// Return ink strokes pending background OCR as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = pendingOcrStrokesJson)]
+    pub fn pending_ocr_strokes_json(&self) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            serde_json::to_string(&self.engine.pending_ocr_strokes())
+                .map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal pending OCR panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Write background handwriting OCR text back onto an ink stroke without polluting undo.
+    #[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+    #[wasm_bindgen(js_name = applyInkOcr)]
+    pub fn apply_ink_ocr(
+        &mut self,
+        node_id: &str,
+        ocr_text: &str,
+        confidence: f32,
+        lang: Option<String>,
+        updated_at_ms: f64,
+    ) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            let ts = if updated_at_ms.is_finite() {
+                updated_at_ms as i64
+            } else {
+                0
+            };
+            self.engine.apply_ink_ocr(
+                &NodeId(node_id.to_owned()),
+                InkOcrResult {
+                    ocr_text: ocr_text.to_owned(),
+                    confidence,
+                    lang,
+                    updated_at_ms: ts,
+                },
+            )
+        }))
+        .unwrap_or(false)
+    }
+}
+
+impl WasmCanvas {
+    fn create_widget_inner(&mut self, spec_json: &str) -> Result<String, String> {
+        let (bounds, spec) =
+            parse_widget_create_spec(spec_json, self.last_viewport, self.engine.camera)?;
+        self.engine
+            .create_widget(bounds, spec)
+            .map(|id| id.0)
+            .map_err(|rej| format!("rejected: {rej:?}"))
+    }
+}
+
+fn parse_widget_create_spec(
+    spec_json: &str,
+    viewport: Vec2,
+    camera: Camera,
+) -> Result<(Rect, WidgetCreateSpec), String> {
+    let val: serde_json::Value =
+        serde_json::from_str(spec_json).map_err(|e| format!("invalid widget spec JSON: {e}"))?;
+    let bundle_id = val
+        .get("bundle_id")
+        .and_then(serde_json::Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| "missing `bundle_id`".to_owned())?
+        .to_owned();
+    let title = val
+        .get("title")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let html = val
+        .get("html")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let summary = val
+        .get("summary")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let state_json = match val.get("state_json") {
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+        None => "{}".to_owned(),
+    };
+    let bounds = resolve_widget_bounds(&val, viewport, camera)?;
+    Ok((
+        bounds,
+        WidgetCreateSpec {
+            bundle_id,
+            title,
+            html,
+            state_json,
+            summary,
+        },
+    ))
+}
+
+fn resolve_widget_bounds(
+    val: &serde_json::Value,
+    viewport: Vec2,
+    camera: Camera,
+) -> Result<Rect, String> {
+    if let Some(b) = val.get("bounds") {
+        return serde_json::from_value::<Rect>(b.clone())
+            .map_err(|e| format!("invalid widget bounds: {e}"));
+    }
+    let width = val
+        .get("width")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(320.0);
+    let height = val
+        .get("height")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(220.0);
+    if let (Some(x), Some(y)) = (
+        val.get("x").and_then(serde_json::Value::as_f64),
+        val.get("y").and_then(serde_json::Value::as_f64),
+    ) {
+        return Ok(Rect::new(x, y, width, height));
+    }
+    let center = camera.screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
+    Ok(Rect::new(
+        center.x - width * 0.5,
+        center.y - height * 0.5,
+        width,
+        height,
+    ))
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -828,5 +1080,55 @@ fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
         tilt_x: 0.0,
         tilt_y: 0.0,
         is_predicted: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wasm_widget_and_ocr_helpers_round_trip_and_contain_errors() {
+        let mut wasm = WasmCanvas::new("wasm-test".to_owned());
+        let wid = wasm
+            .create_widget_inner(
+                r#"{"bundle_id":"ai.chart","title":"Sales","state_json":{"q":4},"bounds":{"x":10,"y":20,"width":260,"height":180}}"#,
+            )
+            .unwrap();
+        assert!(wasm.update_widget_state(&wid, r#"{"q":5}"#, Some("updated".to_owned())));
+        assert!(!wasm.update_widget_state(&wid, "{bad-json", None));
+        assert!(!wasm.update_widget_runtime(&wid, Some("javascript:alert(1)".to_owned()), None));
+        assert!(wasm.update_widget_runtime(
+            &wid,
+            Some("data:image/png;base64,iVBORw0KGgo=".to_owned()),
+            None,
+        ));
+        assert_eq!(
+            wasm.engine.visible_widgets(Vec2::new(800.0, 600.0)).len(),
+            1
+        );
+        assert!(
+            wasm.engine
+                .begin_widget_interaction_at(Vec2::new(40.0, 40.0))
+                .is_some()
+        );
+        wasm.end_widget_interaction();
+        assert!(wasm.engine.active_widget_session().is_none());
+
+        // Add ink stroke and write OCR via WasmCanvas::apply_ink_ocr.
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(10.0, 10.0, 100.0, 0.6);
+        wasm.pointer_move_batch(&[30.0, 15.0, 110.0, 0.7]);
+        wasm.pointer_up(50.0, 20.0, 120.0, 0.5);
+        let pending = wasm.engine.pending_ocr_strokes();
+        assert_eq!(pending.len(), 1);
+        assert!(wasm.apply_ink_ocr(
+            &pending[0].node_id,
+            "Hello OCR",
+            0.95,
+            Some("en".to_owned()),
+            999.0,
+        ));
+        assert!(wasm.engine.pending_ocr_strokes().is_empty());
     }
 }

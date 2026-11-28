@@ -18,6 +18,7 @@ mod resolve;
 mod select;
 mod semantic;
 mod state;
+mod widget;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -45,6 +46,7 @@ pub use select::{
 };
 pub use semantic::project_semantic_tree;
 pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
+pub use widget::{InkOcrResult, PendingOcrStroke, VisibleWidget, WidgetCreateSpec};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
 const MAX_ACTION_MRU: usize = 32;
@@ -315,6 +317,9 @@ impl CanvasEngine {
         if matches!(self.tool, ToolState::EditingText { .. }) {
             self.end_editing();
         }
+        if matches!(self.tool, ToolState::InteractingWidget { .. }) {
+            self.end_widget_interaction();
+        }
         if force_pan || self.space_pan_active || self.tool_mode == ToolMode::Hand {
             self.tool = ToolState::Panning {
                 last_screen: sample.screen,
@@ -448,6 +453,10 @@ impl CanvasEngine {
                 color: wet.color,
                 base_width: wet.base_width,
                 points: wet.points.clone(),
+                ocr_text: None,
+                ocr_confidence: None,
+                ocr_lang: None,
+                ocr_updated_at_ms: None,
             }),
             _ => None,
         };

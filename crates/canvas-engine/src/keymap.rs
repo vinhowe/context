@@ -69,6 +69,19 @@ pub fn handle_key_down(
         };
     }
 
+    if matches!(engine.tool, ToolState::InteractingWidget { .. })
+        && !has_primary
+        && (press.key == "Escape" || press.code == "Escape")
+    {
+        engine.end_widget_interaction();
+        return KeyOutcome {
+            handled: true,
+            effect: ActionEffect::Handled.as_str(),
+            action_id: None,
+            space_pan: None,
+        };
+    }
+
     if editing {
         if !has_primary
             && !has_shift

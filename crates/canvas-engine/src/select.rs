@@ -165,6 +165,9 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if matches!(engine.tool, ToolState::EditingText { .. }) {
         engine.end_editing();
     }
+    if matches!(engine.tool, ToolState::InteractingWidget { .. }) {
+        engine.end_widget_interaction();
+    }
     let world = engine.camera.screen_to_world(screen);
     let shift = (mods & MOD_SHIFT) != 0;
 
@@ -1896,7 +1899,12 @@ fn project_connector_snap_point(engine: &CanvasEngine, cam: Camera) -> Option<Ve
 fn single_selected_connector_handles(
     engine: &CanvasEngine,
 ) -> Option<(NodeId, ConnectorHandlesView)> {
-    if engine.selection.len() != 1 || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.len() != 1
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     let id = engine.selection.iter().next()?;
@@ -2021,7 +2029,12 @@ const fn cursor_for_handle(h: ResizeHandle) -> &'static str {
 }
 
 fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyle> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.is_empty()
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     for id in &engine.selection {
@@ -2037,7 +2050,12 @@ fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyle> {
 }
 
 fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.is_empty()
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     for id in &engine.selection {
@@ -2056,7 +2074,12 @@ fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
 }
 
 fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.is_empty()
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     for id in &engine.selection {
@@ -2076,7 +2099,12 @@ fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
 }
 
 fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.is_empty()
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     for id in &engine.selection {
@@ -2148,6 +2176,9 @@ pub fn prepare_context_menu_at(
         if matches!(engine.tool, ToolState::EditingText { .. }) {
             engine.end_editing();
         }
+        if matches!(engine.tool, ToolState::InteractingWidget { .. }) {
+            engine.end_widget_interaction();
+        }
         let world = engine.camera.screen_to_world(screen);
         let in_selection_box = selection_world_box(engine).is_some_and(|(b, rot)| {
             let local = world_to_node_local(world, b, rot);
@@ -2172,7 +2203,12 @@ pub fn prepare_context_menu_at(
 }
 
 fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if engine.selection.is_empty()
+        || matches!(
+            engine.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        )
+    {
         return None;
     }
     if engine.selection.len() == 1

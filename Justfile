@@ -74,7 +74,7 @@ restart-context-dev:
     systemctl --user restart context-server-dev.service
 
 # Switch the live canvas-dev.example.test workbench slot to main or a worktree (with isolated SQLite DB)
-canvas-dev-use target="status" *flags:
+canvas-dev-use target="status" *flags="":
     bash scripts/canvas-dev-use.sh "{{target}}" {{flags}}
 
 canvas-dev-status:

@@ -85,9 +85,10 @@ struct CanvasIPadApp: App {
               SectionOverlayView(bridge: bridge)
               ConnectorLabelOverlayView(bridge: bridge)
               CardLayoutOverlay(cards: bridge.renderedCards)
+              WidgetOverlayView(bridge: bridge)
               SelectionOverlayView(
                 overlay: bridge.selectionOverlay,
-                isEditing: bridge.editSession != nil
+                isEditing: bridge.editSession != nil || bridge.activeWidget != nil
               )
 
               if let editSession = bridge.editSession {

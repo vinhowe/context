@@ -303,14 +303,13 @@ struct CardLayoutOverlay: View {
           .frame(width: cardW, height: cardH, alignment: .topLeading)
           .rotationEffect(.radians(card.rotation_rad), anchor: .center)
           .offset(x: card.screen_x, y: card.screen_y)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(card.layout.spoken_text)
         }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .ignoresSafeArea()
     .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 
   private func runFont(_ run: CanvasLayoutRun, voice: String, zoom: Double) -> Font {

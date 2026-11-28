@@ -5,6 +5,7 @@
   import PeerCursors from "#lib/components/PeerCursors.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import SelectionLayer from "#lib/components/SelectionLayer.svelte";
+  import WidgetLayer from "#lib/components/WidgetLayer.svelte";
   import type {
     EditSessionView,
     MathLayout,
@@ -15,6 +16,7 @@
     VisibleConnector,
     VisibleSection,
   } from "#lib/wasm/bridge";
+  import type { WidgetLayerActions, WidgetViewState } from "#lib/widget-session";
 
   interface Props {
     readOnly: boolean;
@@ -23,6 +25,8 @@
     visibleConnectors: VisibleConnector[];
     editingConnectorId: string | null;
     visibleCards: RenderedCard[];
+    widgetView: WidgetViewState;
+    widgetActions: WidgetLayerActions;
     selectionOverlay: SelectionOverlayView;
     editSession: EditSessionView | null;
     remotePeers: PeerCursor[];
@@ -52,6 +56,15 @@
   onCancelEdit={p.onCancelConnectorEdit}
 />
 <CardLayer cards={p.visibleCards} />
+<WidgetLayer
+  widgets={p.widgetView.widgets}
+  activeWidget={p.widgetView.active}
+  sandboxNonce={p.widgetView.nonce}
+  readOnly={p.readOnly}
+  onMessage={p.widgetActions.onMessage}
+  onTimeout={p.widgetActions.onTimeout}
+  onDone={p.widgetActions.onDone}
+/>
 {#if !p.readOnly}
   <SelectionLayer overlay={p.selectionOverlay} editing={p.editSession !== null} />
 {/if}

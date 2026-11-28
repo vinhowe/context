@@ -3,12 +3,14 @@
   import type { BoardSessionManager } from "#lib/board-session";
   import type { BoardSummary, FolderSummary } from "#lib/boards-api";
   import {
+    applyCardTextSplice,
     type CanvasHudState,
     createKeyHandlers,
     createPrefsActions,
     createSelectionStyleActions,
     DEFAULT_HUD_STATE,
     executeCanvasAction,
+    filterPaletteActions,
   } from "#lib/canvas-actions";
   import { parseToolMode, resolveCanvasCursor } from "#lib/canvas-helpers";
   import {
@@ -28,13 +30,17 @@
   import { saveUserPrefs } from "#lib/prefs-sync";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
-    type ActionDescriptor,
     type CanvasBridge,
     type CanvasContextMenuState,
     DEFAULT_TOOL_PREFS,
-    type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
+  import {
+    bindWidgetController,
+    EMPTY_WIDGET_VIEW,
+    type WidgetLayerActions,
+    type WidgetViewState,
+  } from "#lib/widget-session";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let toolMode = $state<ToolMode>("select");
@@ -48,6 +54,7 @@
   let editingSectionId = $state<string | null>(null);
   let editingConnectorId = $state<string | null>(null);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
+  let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
   let shareOpen = $state(false);
   let meta = $state<{ boards: BoardSummary[]; folders: FolderSummary[]; title: string; deletedNotice: string | null }>({
@@ -73,7 +80,21 @@
     dirty = true;
   };
 
+  const widgetCtrl = bindWidgetController({
+    getBridge: () => bridge,
+    getViewport: () => (canvasEl ? { width: canvasEl.clientWidth, height: canvasEl.clientHeight } : null),
+    onViewChange: (next) => (widgetView = next),
+    onCommitUi: commitAndDirty,
+  });
+  const widgetActions: WidgetLayerActions = {
+    onMessage: (id, raw) => widgetCtrl.handleSandboxMessage(id, raw),
+    onTimeout: (id) => widgetCtrl.handleTimeout(id),
+    onDone: () => widgetCtrl.deactivate(),
+  };
+
   function resetOverlays(): void {
+    widgetCtrl.reset();
+    widgetView = EMPTY_WIDGET_VIEW;
     editingSectionId = editingConnectorId = contextMenu = hoverPos = null;
     paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
@@ -82,6 +103,7 @@
   function refreshOverlayProjection(): void {
     if (!bridge || !canvasEl) return;
     view = readOverlaySnapshot(bridge, canvasEl, view.semanticNodes);
+    widgetCtrl.refresh();
   }
 
   function syncUiSlice(): void {
@@ -91,6 +113,7 @@
     hud = readHudSlice(bridge, hud);
     toolPrefs = bridge.readToolPrefs();
     view = readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticTree().reading_order);
+    widgetCtrl.refresh();
     syncTransport?.flushOutbox();
   }
 
@@ -114,12 +137,6 @@
     });
   }
 
-  function searchPaletteActions(query: string): ActionDescriptor[] {
-    if (!bridge) return [];
-    const list = bridge.searchActions(query, isApple);
-    return bootSession.readOnly ? list.filter((item) => isActionAllowedInReadOnly(item.id)) : list;
-  }
-
   const prefsActions = createPrefsActions((fn) => {
     if (!bridge) return;
     fn(bridge.canvas);
@@ -127,7 +144,6 @@
     saveUserPrefs(toolPrefs);
     markDirty();
   });
-
   const styleActions = createSelectionStyleActions((fn) => {
     if (!bridge || bootSession.readOnly) return;
     fn(bridge.canvas);
@@ -147,6 +163,7 @@
       visibleConnectors: view.visibleConnectors,
       onEditSection: (id) => (editingSectionId = id),
       onEditConnector: (id) => (editingConnectorId = id),
+      onActivateWidget: (sx, sy) => widgetCtrl.activateAt(sx, sy),
       onEditSession: (s) => (view = { ...view, editSession: s }),
       refreshProjection: refreshOverlayProjection,
     });
@@ -159,12 +176,6 @@
     refreshOverlayProjection();
   }
 
-  function handleEditorSplice(splice: TextSpliceInput): void {
-    if (bootSession.readOnly || !bridge) return;
-    bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
-    commitAndDirty();
-  }
-
   function closeEditor(): void {
     if (!bridge || !view.editSession) return;
     bridge.canvas.endEditing();
@@ -172,7 +183,9 @@
     commitAndDirty();
   }
 
-  const isEditingAny = $derived(view.editSession !== null || editingSectionId !== null || editingConnectorId !== null);
+  const isEditingAny = $derived(
+    view.editSession !== null || editingSectionId !== null || editingConnectorId !== null || widgetView.active !== null,
+  );
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
@@ -241,6 +254,8 @@
     visibleConnectors={view.visibleConnectors}
     {editingConnectorId}
     visibleCards={view.visibleCards}
+    {widgetView}
+    {widgetActions}
     selectionOverlay={view.selectionOverlay}
     editSession={view.editSession}
     remotePeers={view.remotePeers}
@@ -258,7 +273,7 @@
       styleActions.setConnectorLabel(id, label);
     }}
     onCancelConnectorEdit={() => (editingConnectorId = null)}
-    onSplice={handleEditorSplice}
+    onSplice={(s) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={closeEditor}
   />
   <CanvasChrome
@@ -279,7 +294,7 @@
     folders={meta.folders}
     boardDeletedNotice={meta.deletedNotice}
     semanticNodes={view.semanticNodes}
-    {searchPaletteActions}
+    searchPaletteActions={(q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly)}
     onTogglePalette={(open: boolean) => (paletteOpen = open)}
     onToggleSwitcher={(open: boolean) => (switcherOpen = open)}
     onSelectBoard={(boardId: string) => {
