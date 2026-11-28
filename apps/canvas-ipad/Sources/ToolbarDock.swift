@@ -67,10 +67,29 @@ enum ToolbarDockGeometry {
     return candidates.min(by: { $0.1 < $1.1 })?.0 ?? .bottom
   }
 
+  /// True when a horizontally centered top-docked toolbar fits cleanly between the
+  /// split leading/trailing pills of `CanvasTopBarView` on a single top row.
+  static func topDockFitsInline(
+    viewportWidth: CGFloat,
+    dockWidth: CGFloat,
+    leadingBarWidth: CGFloat,
+    trailingBarWidth: CGFloat
+  ) -> Bool {
+    let edgeMargin: CGFloat = 16
+    let gap: CGFloat = 12
+    let maxSide = max(leadingBarWidth, trailingBarWidth)
+    let halfAvailable = viewportWidth * 0.5 - edgeMargin - maxSide - gap
+    return dockWidth * 0.5 <= halfAvailable
+  }
+
   /// Safe edge insets that keep the dock clear of `CanvasTopBarView` and corner utility pills.
-  static func dockInsets(for edge: ToolbarDockEdge) -> EdgeInsets {
+  /// When docked at `.top` on wide viewports, shares the top row flush at `top: 12` between
+  /// the split top-bar pills instead of hanging in a second row.
+  static func dockInsets(for edge: ToolbarDockEdge, topFitsInline: Bool = false) -> EdgeInsets {
     switch edge {
-    case .bottom, .top:
+    case .top:
+      EdgeInsets(top: topFitsInline ? 12 : topBarClearance, leading: 12, bottom: 12, trailing: 12)
+    case .bottom:
       EdgeInsets(top: topBarClearance, leading: 12, bottom: 12, trailing: 12)
     case .left, .right:
       EdgeInsets(top: topBarClearance, leading: 12, bottom: bottomUtilityClearance, trailing: 12)
@@ -164,6 +183,7 @@ struct DockGrabHandle: View {
 struct ToolbarDockGhostView: View {
   let edge: ToolbarDockEdge
   let size: CGSize
+  var topFitsInline: Bool = false
 
   var body: some View {
     ZStack(alignment: edge.alignment) {
@@ -178,7 +198,7 @@ struct ToolbarDockGhostView: View {
             )
         )
         .frame(width: size.width, height: size.height)
-        .padding(ToolbarDockGeometry.dockInsets(for: edge))
+        .padding(ToolbarDockGeometry.dockInsets(for: edge, topFitsInline: topFitsInline))
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .allowsHitTesting(false)

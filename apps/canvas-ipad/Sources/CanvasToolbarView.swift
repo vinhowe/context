@@ -51,9 +51,16 @@ struct FloatingBar<Content: View>: View {
 struct CanvasTopBarView: View {
   let bridge: CanvasEngineBridge
   let viewportWidth: CGFloat
+  var isTopDocked: Bool = false
+  var onMeasureLeading: ((CGFloat) -> Void)? = nil
+  var onMeasureTrailing: ((CGFloat) -> Void)? = nil
 
   private var isNarrow: Bool {
     viewportWidth < 560
+  }
+
+  private var isCompactSync: Bool {
+    isNarrow || (isTopDocked && viewportWidth < 960)
   }
 
   var body: some View {
@@ -72,7 +79,7 @@ struct CanvasTopBarView: View {
           HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
               .font(.body.weight(.medium))
-            if bridge.hasHardwareKeyboard && !isNarrow {
+            if bridge.hasHardwareKeyboard && !isCompactSync {
               Text("⌘K")
                 .font(.footnote.weight(.medium).monospaced())
                 .foregroundStyle(.secondary)
@@ -82,7 +89,7 @@ struct CanvasTopBarView: View {
         .buttonStyle(
           ConcentricBarButtonStyle(
             active: bridge.isPaletteOpen,
-            horizontalPadding: bridge.hasHardwareKeyboard && !isNarrow ? 10 : 0,
+            horizontalPadding: bridge.hasHardwareKeyboard && !isCompactSync ? 10 : 0,
             minWidth: 36
           )
         )
@@ -95,7 +102,7 @@ struct CanvasTopBarView: View {
           Circle()
             .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
             .frame(width: 7, height: 7)
-          if !isNarrow {
+          if !isCompactSync {
             Text(bridge.syncStatus == .online ? "Synced" : "Offline")
               .font(.subheadline)
               .foregroundStyle(.secondary)
@@ -108,9 +115,12 @@ struct CanvasTopBarView: View {
               .background(Color.primary.opacity(0.08), in: Capsule())
           }
         }
-        .padding(.horizontal, isNarrow ? 8 : 10)
+        .padding(.horizontal, isCompactSync ? 8 : 10)
         .frame(height: 36)
         .accessibilityLabel(bridge.syncStatus == .online ? "Synced" : "Offline")
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        onMeasureLeading?(width)
       }
 
       Spacer(minLength: 8)
@@ -158,6 +168,9 @@ struct CanvasTopBarView: View {
         .keyboardShortcut("0", modifiers: .command)
         .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
         .help("Reset zoom to 100% (⌘0)")
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        onMeasureTrailing?(width)
       }
     }
   }

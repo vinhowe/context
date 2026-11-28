@@ -11,10 +11,22 @@ struct CanvasChromeOverlay: View {
   @State private var dragOffset: CGSize = .zero
   @State private var previewEdge: ToolbarDockEdge?
   @State private var measuredDockSize: CGSize = .zero
+  @State private var measuredHorizontalWidth: CGFloat = 432
+  @State private var topLeadingWidth: CGFloat = 210
+  @State private var topTrailingWidth: CGFloat = 170
   @State private var suppressTapsUntil: Date = .distantPast
 
   private var isWideBottomRow: Bool {
     viewportSize.width >= 760
+  }
+
+  private var topFitsInline: Bool {
+    ToolbarDockGeometry.topDockFitsInline(
+      viewportWidth: viewportSize.width,
+      dockWidth: measuredHorizontalWidth,
+      leadingBarWidth: topLeadingWidth,
+      trailingBarWidth: topTrailingWidth
+    )
   }
 
   var body: some View {
@@ -29,7 +41,8 @@ struct CanvasChromeOverlay: View {
             currentEdge: dockEdge,
             measuredDock: measuredDockSize,
             viewport: viewportSize
-          )
+          ),
+          topFitsInline: topFitsInline
         )
         .animation(.spring(response: 0.24, dampingFraction: 0.84), value: target)
       }
@@ -43,9 +56,15 @@ struct CanvasChromeOverlay: View {
 
   private var staticChromeLayer: some View {
     VStack(spacing: 8) {
-      CanvasTopBarView(bridge: bridge, viewportWidth: viewportSize.width)
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+      CanvasTopBarView(
+        bridge: bridge,
+        viewportWidth: viewportSize.width,
+        isTopDocked: dockEdge == .top || previewEdge == .top,
+        onMeasureLeading: { topLeadingWidth = $0 },
+        onMeasureTrailing: { topTrailingWidth = $0 }
+      )
+      .padding(.horizontal, 16)
+      .padding(.top, 12)
 
       Spacer(minLength: 0)
 
@@ -126,9 +145,12 @@ struct CanvasChromeOverlay: View {
       .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
         if !isDragging {
           measuredDockSize = newSize
+          if !dockEdge.isVertical && newSize.width > 60 {
+            measuredHorizontalWidth = newSize.width
+          }
         }
       }
-      .padding(ToolbarDockGeometry.dockInsets(for: dockEdge))
+      .padding(ToolbarDockGeometry.dockInsets(for: dockEdge, topFitsInline: topFitsInline))
       .offset(dragOffset)
       .scaleEffect(isDragging ? 1.03 : 1.0)
       .shadow(
