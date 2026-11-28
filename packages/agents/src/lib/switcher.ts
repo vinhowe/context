@@ -45,7 +45,7 @@ export interface QuickAction {
   readonly keywords: string;
 }
 
-export type QuickItem = SwitchTarget | QuickAction;
+type QuickItem = SwitchTarget | QuickAction;
 export type QuickSection = "recent" | "issues" | "threads" | "actions";
 
 export interface RankedQuickItem {

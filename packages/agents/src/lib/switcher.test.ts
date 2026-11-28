@@ -108,6 +108,7 @@ describe("switcher catalog", () => {
               latestRunRequestedAt: { epochMilliseconds: 500 },
             },
           ] as unknown as ShellView["threads"],
+          archivedThreads: [],
         },
       ],
       [
@@ -126,6 +127,7 @@ describe("switcher catalog", () => {
               latestRunRequestedAt: { epochMilliseconds: 300 },
             },
           ] as unknown as ShellView["threads"],
+          archivedThreads: [],
         },
       ],
     ]);
@@ -149,6 +151,7 @@ describe("switcher catalog", () => {
           threads: [
             { id: tid("t1"), projectId: pid("p1"), title: "Solo", status: "idle" },
           ] as unknown as ShellView["threads"],
+          archivedThreads: [],
         },
       ],
     ]);

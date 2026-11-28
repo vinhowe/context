@@ -55,7 +55,7 @@
 -->
 {#if item.type === "user_message"}
   <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-[0.8125rem]/relaxed whitespace-pre-wrap">
-    {#if item.textOmitted || item.text.length > 0}
+    {#if (item.textOmitted ?? false) || item.text.length > 0}
       <div>{item.textOmitted ? omitted : item.text}</div>
     {/if}
     {#if item.attachments.length > 0}
