@@ -63,7 +63,9 @@
   const tabRows = $derived(tab === "copy" ? [] : issuesStore.issuesForTab(tab));
   const appCounts = $derived(countIssuesByApp(tabRows));
   const issueRows = $derived(appFilter ? tabRows.filter((i) => issueAppOf(i) === appFilter) : tabRows);
-  const verifyGroups = $derived(tab === "verify" ? groupVerifyIssues(issueRows, issuesStore.verifyStatuses) : null);
+  const verifyGroups = $derived(
+    tab === "verify" ? groupVerifyIssues(issueRows, issuesStore.verifyStatuses, appFilter) : null,
+  );
   const verifyExpanded = $derived({
     staged: stagedOverride ?? (verifyGroups !== null && verifyGroups.live.length === 0),
     notDeployed: notDeployedExpanded,
@@ -106,7 +108,7 @@
       route.openIssues(tabForIssue(target, issuesStore.byId), id);
     }
     if (target.status === "verify") {
-      const bucket = verifyBucketFor(issuesStore.verifyStatusFor(id));
+      const bucket = verifyBucketFor(issuesStore.verifyStatusFor(id), appFilter);
       if (bucket === "staged") stagedOverride = true;
       else if (bucket === "not_deployed") notDeployedExpanded = true;
     }
@@ -288,6 +290,7 @@
       {cursor}
       {active}
       showBorder={!compact}
+      {appFilter}
       {verifyGroups}
       {verifyExpanded}
       onToggleVerifyBucket={toggleVerifyBucket}

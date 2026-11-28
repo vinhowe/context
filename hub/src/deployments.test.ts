@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHub, type Hub } from "./hub.js";
 
@@ -29,16 +29,28 @@ function makeGitRepo() {
       },
     }).trim();
   git("init", "-b", "main");
-  const commit = (file: string, text: string, msg: string) => {
-    writeFileSync(join(repo, file), text);
-    git("add", file);
+  const commit = (files: Record<string, string>, msg: string) => {
+    for (const [rel, text] of Object.entries(files)) {
+      const full = join(repo, rel);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, text);
+      git("add", rel);
+    }
     git("commit", "-m", msg);
     return git("rev-parse", "HEAD");
   };
-  const c1 = commit("a.txt", "1\n", "c1");
-  const c2 = commit("a.txt", "2\n", "c2");
-  const c3 = commit("a.txt", "3\n", "c3");
-  return { gitDir: join(repo, ".git"), c1, c2, c3 };
+  const c1 = commit({ "packages/agents/src/a.ts": "export const a = 1;\n" }, "c1");
+  const c2 = commit({ "packages/agents/src/a.ts": "export const a = 2;\n" }, "c2");
+  const c2Web = commit({ "apps/canvas-web/src/w.ts": "export const w = 2;\n" }, "c2-web");
+  const c3 = commit({ "apps/canvas-ipad/App.swift": "// v3\n" }, "c3");
+  const c4 = commit(
+    {
+      "apps/sidebar/src/s.ts": "export const s = 4;\n",
+      "apps/canvas-web/src/w.ts": "export const w = 4;\n",
+    },
+    "c4",
+  );
+  return { gitDir: join(repo, ".git"), c1, c2, c2Web, c3, c4 };
 }
 
 async function startHubWithGit(gitDir: string, issuesDir?: string) {
@@ -51,118 +63,94 @@ async function startHubWithGit(gitDir: string, issuesDir?: string) {
   return { base: `http://127.0.0.1:${h.port}`, issuesDir: storeDir };
 }
 
+function postDep(base: string, body: unknown) {
+  return fetch(`${base}/issues/deployments`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+function makeVerifyOps(id: string, app: string | undefined, commit?: string, tags?: string[]) {
+  const ops: Record<string, unknown>[] = [
+    {
+      opId: `${id}-create`,
+      at: "2026-11-28T01:00:00Z",
+      actor: "vin",
+      device: "photon",
+      issueId: id,
+      type: "create",
+      title: `Issue ${id}`,
+      ...(app ? { app } : {}),
+      ...(tags ? { tags } : {}),
+    },
+    {
+      opId: `${id}-verify`,
+      at: "2026-11-28T01:01:00Z",
+      actor: "agent",
+      device: "neutron",
+      issueId: id,
+      type: "update",
+      status: "verify",
+      ...(commit ? { commit } : {}),
+    },
+  ];
+  return ops;
+}
+
+interface StatusPayload {
+  statuses: Record<
+    string,
+    {
+      state: string;
+      targetApp: string;
+      targets?: { app: string; state: string; runningSha?: string }[];
+    }
+  >;
+}
+
 describe("hub deployments & git-ancestry verify status", () => {
-  it("computes live, staged, not_deployed, and unknown across sidebar, canvas-web, and canvas-ipad", async () => {
-    const { gitDir, c1, c2, c3 } = makeGitRepo();
+  it("classifies live, staged, unreported-as-not_deployed, and SHA-less legacy as unknown", async () => {
+    const { gitDir, c1, c2, c2Web, c3 } = makeGitRepo();
     const { base, issuesDir } = await startHubWithGit(gitDir);
 
-    // Report deployments: sidebar running c1 with c2 staged; canvas-ipad running c1; canvas-web unreported.
-    const postDep = (body: unknown) =>
-      fetch(`${base}/issues/deployments`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    expect((await postDep({ app: "sidebar", device: "photon", runningSha: c1, stagedSha: c2 })).status).toBe(200);
-    expect((await postDep({ app: "canvas-ipad", device: "muon", runningSha: c1 })).status).toBe(200);
-    expect((await postDep({ app: "sidebar", runningSha: "not-a-sha" })).status).toBe(400);
+    expect((await postDep(base, { app: "sidebar", device: "photon", runningSha: c1, stagedSha: c2 })).status).toBe(200);
+    expect((await postDep(base, { app: "canvas-ipad", device: "muon", runningSha: c1 })).status).toBe(200);
+    expect((await postDep(base, { app: "sidebar", runningSha: "not-a-sha" })).status).toBe(400);
 
     const ops = [
-      {
-        opId: "o1",
-        at: "2026-11-28T01:00:00Z",
-        actor: "vin",
-        device: "photon",
-        issueId: "i-live",
-        type: "create",
-        title: "Live sidebar fix",
-        app: "sidebar",
-      },
-      {
-        opId: "o2",
-        at: "2026-11-28T01:01:00Z",
-        actor: "agent",
-        device: "neutron",
-        issueId: "i-live",
-        type: "update",
-        status: "verify",
-        commit: c1,
-      },
-      {
-        opId: "o3",
-        at: "2026-11-28T01:02:00Z",
-        actor: "vin",
-        device: "photon",
-        issueId: "i-staged",
-        type: "create",
-        title: "Staged agents fix",
-        app: "agents",
-      },
-      {
-        opId: "o4",
-        at: "2026-11-28T01:03:00Z",
-        actor: "agent",
-        device: "neutron",
-        issueId: "i-staged",
-        type: "update",
-        status: "verify",
-        commit: c2,
-      },
-      {
-        opId: "o5",
-        at: "2026-11-28T01:04:00Z",
-        actor: "vin",
-        device: "muon",
-        issueId: "i-ipad",
-        type: "create",
-        title: "Not installed on iPad",
-        app: "canvas-ipad",
-      },
-      {
-        opId: "o6",
-        at: "2026-11-28T01:05:00Z",
-        actor: "agent",
-        device: "neutron",
-        issueId: "i-ipad",
-        type: "update",
-        status: "verify",
-        commit: c3,
-      },
-      {
-        opId: "o7",
-        at: "2026-11-28T01:06:00Z",
-        actor: "vin",
-        device: "photon",
-        issueId: "i-web",
-        type: "create",
-        title: "Canvas web unknown",
-        app: "canvas",
-      },
-      {
-        opId: "o8",
-        at: "2026-11-28T01:07:00Z",
-        actor: "agent",
-        device: "neutron",
-        issueId: "i-web",
-        type: "update",
-        status: "verify",
-        commit: c2,
-      },
+      ...makeVerifyOps("i-live", "sidebar", c1),
+      ...makeVerifyOps("i-staged", "agents", c2),
+      ...makeVerifyOps("i-ipad-old", "canvas-ipad", c3),
+      ...makeVerifyOps("i-web-unreported", "canvas", c2Web),
+      ...makeVerifyOps("i-legacy", "sidebar"),
+      ...makeVerifyOps("i-bad-sha", "canvas", "deadbeef1234"),
     ];
     expect((await fetch(`${base}/issues/ops`, { method: "POST", body: JSON.stringify({ ops }) })).status).toBe(200);
 
-    const res = (await fetch(`${base}/issues/verify-status`).then((r) => r.json())) as {
-      statuses: Record<string, { state: string; targetApp: string }>;
-    };
+    const res = (await fetch(`${base}/issues/verify-status`).then((r) => r.json())) as StatusPayload;
     expect(res.statuses["i-live"]).toMatchObject({ state: "live", targetApp: "sidebar" });
     expect(res.statuses["i-staged"]).toMatchObject({ state: "staged", targetApp: "sidebar" });
-    expect(res.statuses["i-ipad"]).toMatchObject({ state: "not_deployed", targetApp: "canvas-ipad" });
-    expect(res.statuses["i-web"]).toMatchObject({ state: "unknown", targetApp: "canvas-web" });
+    expect(res.statuses["i-ipad-old"]).toMatchObject({ state: "not_deployed", targetApp: "canvas-ipad" });
+    // Target app with valid fixSha but no recorded deployment yet -> not_deployed (never unknown).
+    expect(res.statuses["i-web-unreported"]).toMatchObject({
+      state: "not_deployed",
+      targetApp: "canvas-web",
+      targets: [{ app: "canvas-web", state: "not_deployed" }],
+    });
+    // Legacy issue without fixSha -> unknown.
+    expect(res.statuses["i-legacy"]).toMatchObject({
+      state: "unknown",
+      targetApp: "sidebar",
+      targets: [{ app: "sidebar", state: "unknown" }],
+    });
+    // Unresolvable SHA with no deployment -> unknown.
+    expect(res.statuses["i-bad-sha"]).toMatchObject({ state: "unknown", targetApp: "canvas-web" });
 
     // Viewer query params override sidebar's runningSha cleanly (e.g. after restarting onto c2).
-    const afterRestart = (await fetch(`${base}/issues/verify-status?runningSha=${c2}`).then((r) => r.json())) as {
-      statuses: Record<string, { state: string }>;
-    };
+    const afterRestart = (await fetch(`${base}/issues/verify-status?runningSha=${c2}`).then((r) =>
+      r.json(),
+    )) as StatusPayload;
     expect(afterRestart.statuses["i-staged"]?.state).toBe("live");
 
     // Deployments persist across hub restarts.
@@ -171,5 +159,82 @@ describe("hub deployments & git-ancestry verify status", () => {
       deployments: { app: string; runningSha: string }[];
     };
     expect(persisted.deployments.map((d) => d.app).sort()).toEqual(["canvas-ipad", "sidebar"]);
+  });
+
+  it("derives multi-platform targets from app, tags, and git paths with AND-conjunction state", async () => {
+    const { gitDir, c1, c2Web, c4 } = makeGitRepo();
+    const { base } = await startHubWithGit(gitDir);
+
+    // canvas-web is live on c2Web; canvas-ipad has not reported any build yet; sidebar runs c1 with c4 staged.
+    expect((await postDep(base, { app: "canvas-web", runningSha: c2Web })).status).toBe(200);
+    expect((await postDep(base, { app: "sidebar", device: "photon", runningSha: c1, stagedSha: c4 })).status).toBe(200);
+
+    const ops = [
+      // Explicitly canvas-ipad, but fix commit c2Web touched apps/canvas-web/.
+      ...makeVerifyOps("i-cross", "canvas-ipad", c2Web),
+      // Commit c4 touched both apps/sidebar/ and apps/canvas-web/.
+      ...makeVerifyOps("i-desktop-web", undefined, c4),
+      // Tag adds canvas-ipad alongside commit c1 touching packages/agents/.
+      ...makeVerifyOps("i-tagged", undefined, c1, ["canvas-ipad"]),
+    ];
+    expect((await fetch(`${base}/issues/ops`, { method: "POST", body: JSON.stringify({ ops }) })).status).toBe(200);
+
+    const first = (await fetch(`${base}/issues/verify-status`).then((r) => r.json())) as StatusPayload;
+    expect(first.statuses["i-cross"]).toMatchObject({
+      state: "not_deployed",
+      targetApp: "canvas-ipad",
+      targets: [
+        { app: "canvas-web", state: "live", runningSha: c2Web },
+        { app: "canvas-ipad", state: "not_deployed" },
+      ],
+    });
+    expect(first.statuses["i-desktop-web"]).toMatchObject({
+      state: "not_deployed",
+      targetApp: "canvas-web",
+      targets: [
+        { app: "sidebar", state: "staged" },
+        { app: "canvas-web", state: "not_deployed" },
+      ],
+    });
+    expect(first.statuses["i-tagged"]).toMatchObject({
+      state: "not_deployed",
+      targetApp: "canvas-ipad",
+      targets: [
+        { app: "sidebar", state: "live" },
+        { app: "canvas-ipad", state: "not_deployed" },
+      ],
+    });
+
+    // Once canvas-ipad deploys c2Web and canvas-web deploys c4:
+    expect((await postDep(base, { app: "canvas-ipad", device: "muon", runningSha: c2Web })).status).toBe(200);
+    expect((await postDep(base, { app: "canvas-web", runningSha: c4 })).status).toBe(200);
+
+    const second = (await fetch(`${base}/issues/verify-status`).then((r) => r.json())) as StatusPayload;
+    // Both canvas-web and canvas-ipad are live -> overall live!
+    expect(second.statuses["i-cross"]).toMatchObject({
+      state: "live",
+      targetApp: "canvas-ipad",
+      targets: [
+        { app: "canvas-web", state: "live" },
+        { app: "canvas-ipad", state: "live" },
+      ],
+    });
+    // canvas-web is live on c4, sidebar is staged on c4 -> overall staged with targetApp sidebar!
+    expect(second.statuses["i-desktop-web"]).toMatchObject({
+      state: "staged",
+      targetApp: "sidebar",
+      targets: [
+        { app: "sidebar", state: "staged" },
+        { app: "canvas-web", state: "live" },
+      ],
+    });
+    // Both sidebar (c1) and canvas-ipad (c2, descendant of c1) are live -> overall live!
+    expect(second.statuses["i-tagged"]).toMatchObject({
+      state: "live",
+      targets: [
+        { app: "sidebar", state: "live" },
+        { app: "canvas-ipad", state: "live" },
+      ],
+    });
   });
 });
