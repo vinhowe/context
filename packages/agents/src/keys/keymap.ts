@@ -58,6 +58,8 @@ interface RegionActions {
     | "filterIssues"
     | "tabNext"
     | "tabPrev"
+    | "appNext"
+    | "appPrev"
     | "dismissIssue";
 }
 
@@ -151,6 +153,8 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("f /", "filterIssues", ["issues"]),
   ...bind("]", "tabNext", ["issues"]),
   ...bind("[", "tabPrev", ["issues"]),
+  ...bind("}", "appNext", ["issues"]),
+  ...bind("{", "appPrev", ["issues"]),
   ...bind("dd", "dismissIssue", ["issues"]),
 ];
 

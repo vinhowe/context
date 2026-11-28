@@ -175,3 +175,13 @@ export function countIssuesByApp(issues: readonly Pick<Issue, "app" | "tags">[])
   }
   return counts;
 }
+
+const APP_FILTER_STOPS: readonly (IssueAppId | null)[] = [null, ...ISSUE_APP_IDS];
+
+/** Step backward or forward through the App filter bar (`All` -> canonical apps -> wrap). */
+export function stepIssueApp(current: IssueAppId | null, delta: number): IssueAppId | null {
+  const idx = APP_FILTER_STOPS.indexOf(current);
+  const start = idx < 0 ? 0 : idx;
+  const len = APP_FILTER_STOPS.length;
+  return APP_FILTER_STOPS[(((start + delta) % len) + len) % len] ?? null;
+}

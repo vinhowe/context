@@ -853,6 +853,14 @@ template = "Restore the archived thread"
 status = "draft"
 template = "Up"
 
+[entries."agents.keys.appNext"]
+status = "draft"
+template = "Next app filter"
+
+[entries."agents.keys.appPrev"]
+status = "draft"
+template = "Previous app filter"
+
 [entries."agents.keys.approveIssue"]
 status = "draft"
 template = "Approve and close issue (or approve copy)"

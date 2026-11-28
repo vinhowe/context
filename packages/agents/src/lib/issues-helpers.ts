@@ -9,10 +9,33 @@ import {
   type IssueOp,
 } from "@context/issues/core";
 
-import type { IssueAppId } from "./issueApps";
+import { issueAppOf, type IssueAppId } from "./issueApps";
 
 export type IssueTab = "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "blocked", "later", "copy", "all"];
+
+export function stepIssueTab(tab: IssueTab, delta: number): IssueTab {
+  const idx = ISSUE_TABS.indexOf(tab);
+  return ISSUE_TABS[(idx + delta + ISSUE_TABS.length) % ISSUE_TABS.length] ?? tab;
+}
+
+export function editPromptModeFor(issue: Issue): IssuePromptMode {
+  return { kind: "edit", issueId: issue.id, title: issue.title, body: issue.body ?? "", app: issueAppOf(issue) };
+}
+
+export function newPromptModeFor(
+  tab: IssueTab,
+  appFilter: IssueAppId | null,
+  selected: Issue | null,
+  defaultBlocked: boolean,
+): IssuePromptMode {
+  return {
+    kind: "new",
+    defaultLater: tab === "later",
+    ...(appFilter ? { defaultApp: appFilter } : {}),
+    ...(selected ? { blocker: { id: selected.id, title: selected.title }, defaultBlocked } : {}),
+  };
+}
 
 export type IssuePromptMode =
   | {

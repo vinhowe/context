@@ -2,23 +2,19 @@
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
-  import { countIssuesByApp, issueAppOf, type IssueAppId } from "../lib/issueApps";
+  import { countIssuesByApp, issueAppOf, stepIssueApp, type IssueAppId } from "../lib/issueApps";
   import { approveIssueOrCopy, confirmDismissIssue, parkIssue, submitIssuePrompt } from "../lib/issues-actions";
   import {
+    editPromptModeFor,
+    newPromptModeFor,
+    stepIssueTab,
     tabForIssue,
     type IssuePromptMode,
     type IssuePromptSubmitPayload,
     type PromptImage,
   } from "../lib/issues-helpers";
   import { openIssueBlockersPicker, openIssueFilterPicker } from "../lib/issues-pickers";
-  import {
-    ISSUE_TABS,
-    issuesStore,
-    type CopyDecision,
-    type Issue,
-    type IssueTab,
-    type IssueThreadRef,
-  } from "../lib/issues.svelte";
+  import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "../lib/issues.svelte";
   import { layout, startEscapeListener } from "../lib/layout.svelte";
   import { mruStore } from "../lib/mru.svelte";
   import { route } from "../lib/route.svelte";
@@ -89,10 +85,10 @@
     if (focusId) nav.place("issues", focusId);
   }
 
-  function stepTab(delta: number): void {
-    const idx = ISSUE_TABS.indexOf(tab);
-    const next = ISSUE_TABS[(idx + delta + ISSUE_TABS.length) % ISSUE_TABS.length];
-    if (next) switchTab(next);
+  function stepApp(delta: number): void {
+    if (tab === "copy") return;
+    appFilter = stepIssueApp(appFilter, delta);
+    detailOpen = false;
   }
 
   function toggleVerifyBucket(bucket: "staged" | "notDeployed"): void {
@@ -116,6 +112,12 @@
     if (compact) detailOpen = true;
   }
 
+  function openSelected(issue: Issue | null): void {
+    const latest = issue?.threads?.at(-1);
+    if (latest) onOpenThread(latest);
+    else if (issue) nav.message = "No linked thread yet — press s to spawn one";
+  }
+
   function handleOpenAction(): void {
     if (compact && !detailOpen) {
       if (selectedIssue || selectedCopy) detailOpen = true;
@@ -124,27 +126,11 @@
     openSelected(selectedIssue);
   }
 
-  function openSelected(issue: Issue | null): void {
-    const latest = issue?.threads?.at(-1);
-    if (latest) onOpenThread(latest);
-    else if (issue) nav.message = "No linked thread yet — press s to spawn one";
-  }
-
   function openPrompt(mode: IssuePromptMode): void {
     restoredDraft = null;
     promptAutoFocus = true;
     promptMode = mode;
     promptFocusSeq += 1;
-  }
-
-  function openEditPrompt(issue: Issue): void {
-    openPrompt({
-      kind: "edit",
-      issueId: issue.id,
-      title: issue.title,
-      body: issue.body ?? "",
-      app: issueAppOf(issue),
-    });
   }
 
   function closePrompt(): void {
@@ -158,13 +144,7 @@
       promptFocusSeq += 1;
       return;
     }
-    const blocker = selectedIssue ? { id: selectedIssue.id, title: selectedIssue.title } : undefined;
-    openPrompt({
-      kind: "new",
-      defaultLater: tab === "later",
-      ...(appFilter ? { defaultApp: appFilter } : {}),
-      ...(blocker ? { blocker, defaultBlocked } : {}),
-    });
+    openPrompt(newPromptModeFor(tab, appFilter, selectedIssue, defaultBlocked));
   }
 
   async function handlePromptSubmit(payload: IssuePromptSubmitPayload): Promise<void> {
@@ -224,7 +204,7 @@
         newIssue: () => openNewPrompt(false),
         newBlockedIssue: () => openNewPrompt(true),
         editIssue: () => {
-          if (selectedIssue) openEditPrompt(selectedIssue);
+          if (selectedIssue) openPrompt(editPromptModeFor(selectedIssue));
         },
         noteIssue: () => {
           if (selectedIssue) openPrompt({ kind: "note", issueId: selectedIssue.id, title: selectedIssue.title });
@@ -237,8 +217,10 @@
             currentApp: appFilter,
             tabRows,
           }),
-        tabNext: () => stepTab(1),
-        tabPrev: () => stepTab(-1),
+        tabNext: () => switchTab(stepIssueTab(tab, 1)),
+        tabPrev: () => switchTab(stepIssueTab(tab, -1)),
+        appNext: () => stepApp(1),
+        appPrev: () => stepApp(-1),
         dismissIssue: () => confirmDismissIssue(selectedIssue),
       },
     }),
@@ -313,7 +295,7 @@
       onReject={(i: Issue) => openPrompt({ kind: "reject", issueId: i.id, title: i.title })}
       onPark={(i: Issue) => void parkIssue(i)}
       onBlock={(i: Issue) => openIssueBlockersPicker(i)}
-      onEdit={(i: Issue) => openEditPrompt(i)}
+      onEdit={(i: Issue) => openPrompt(editPromptModeFor(i))}
       onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
       onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
       {onRestartToUpdate}
