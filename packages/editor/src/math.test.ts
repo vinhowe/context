@@ -1,4 +1,5 @@
-import { EditorState } from "@codemirror/state";
+import { EditorState, type Range } from "@codemirror/state";
+import type { Decoration } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
 import {
   extractMathPlaceholders,
@@ -8,6 +9,17 @@ import {
   restoreMathPlaceholders,
 } from "./math";
 import { collectMathDecorations } from "./mdmath";
+import { MathWidget } from "./mdwidgets";
+
+interface WidgetDecoSpec {
+  readonly widget?: unknown;
+  readonly block?: boolean;
+  readonly side?: number;
+}
+
+function decoSpec(d: Range<Decoration> | undefined): WidgetDecoSpec {
+  return (d?.value.spec ?? {}) as WidgetDecoSpec;
+}
 
 describe("findMathSpans", () => {
   it("finds inline and display math spans", () => {
@@ -100,9 +112,9 @@ describe("findUnclosedDisplayMath & live math preview", () => {
     expect(findUnclosedDisplayMath("$$x^2$$ tail", 12)).toBeNull();
   });
 
-  it("renders untouched inline math on the same line and shows live preview while cursor is inside", () => {
-    const doc = "Area $a^2$ and $b^2$";
-    const state = EditorState.create({ doc, selection: { anchor: 8 } }); // inside $a^2$
+  it("renders untouched inline math on the same line and shows inline preview at span.to for active single-$ math", () => {
+    const doc = "Area $a^2$ and $b^2$ tail";
+    const state = EditorState.create({ doc, selection: { anchor: 8 } }); // inside $a^2$ (span 5..10)
     const res = collectMathDecorations({
       state,
       focused: true,
@@ -110,8 +122,58 @@ describe("findUnclosedDisplayMath & live math preview", () => {
       touched: (from, to) => state.selection.ranges.some((r) => r.from <= to && r.to >= from),
       htmlRanges: [],
     });
-    // $b^2$ on the same line is untouched -> replaced inline; $a^2$ is touched -> src mark + preview widget
+    // $b^2$ on the same line is untouched -> replaced inline immediately
     expect(res.ranges).toEqual([{ from: 15, to: 20 }]);
     expect(res.decos).toHaveLength(3);
+
+    const preview = res.decos.find((d) => d.from === d.to);
+    const previewSpec = decoSpec(preview);
+    expect(preview).toBeDefined();
+    expect(preview?.from).toBe(10); // right after closing `$` of `$a^2$`, not endLine.to (25)
+    expect(previewSpec.block).toBeUndefined();
+    expect(previewSpec.side).toBe(1);
+    expect(previewSpec.widget).toBeInstanceOf(MathWidget);
+    expect(previewSpec.widget).toMatchObject({ latex: "a^2", display: false, isPreview: true });
+
+    const replaced = res.decos.find((d) => d.from === 15 && d.to === 20);
+    const replacedSpec = decoSpec(replaced);
+    expect(replacedSpec.widget).toMatchObject({ latex: "b^2", display: false, isPreview: false });
+    expect(replacedSpec.block).toBeUndefined();
+  });
+
+  it("allows multiple active single-$ inline previews on the same line", () => {
+    const doc = "Sum $a^2$ + $b^2$";
+    const state = EditorState.create({ doc, selection: { anchor: 5, head: 16 } }); // touches both spans
+    const res = collectMathDecorations({
+      state,
+      focused: true,
+      enabled: true,
+      touched: (from, to) => state.selection.ranges.some((r) => r.from <= to && r.to >= from),
+      htmlRanges: [],
+    });
+    const previews = res.decos.filter((d) => d.from === d.to);
+    expect(previews).toHaveLength(2);
+    expect(previews.map((d) => d.from)).toEqual([9, 17]);
+    expect(previews.every((d) => !decoSpec(d).block)).toBe(true);
+  });
+
+  it("emits a block preview widget at endLine.to for active double-$$ display math", () => {
+    const doc = "Check $$\\frac{1}{2}$$ done";
+    const state = EditorState.create({ doc, selection: { anchor: 10 } }); // inside $$...$$ (6..21)
+    const res = collectMathDecorations({
+      state,
+      focused: true,
+      enabled: true,
+      touched: (from, to) => state.selection.ranges.some((r) => r.from <= to && r.to >= from),
+      htmlRanges: [],
+    });
+    expect(res.ranges).toEqual([]);
+    const preview = res.decos.find((d) => d.from === d.to);
+    const previewSpec = decoSpec(preview);
+    expect(preview).toBeDefined();
+    expect(preview?.from).toBe(doc.length); // endLine.to
+    expect(previewSpec.block).toBe(true);
+    expect(previewSpec.side).toBe(1);
+    expect(previewSpec.widget).toMatchObject({ latex: "\\frac{1}{2}", display: true, isPreview: true });
   });
 });

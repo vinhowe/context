@@ -79,6 +79,11 @@ export interface MathWidgetOptions {
   readonly isPreview?: boolean | undefined;
 }
 
+function mathClassName(display: boolean, isPreview: boolean): string {
+  if (isPreview) return display ? "cm-md-math-preview" : "cm-md-math-preview-inline";
+  return display ? "cm-md-math-block" : "cm-md-math";
+}
+
 export class MathWidget extends WidgetType {
   readonly latex: string;
   readonly display: boolean;
@@ -100,8 +105,8 @@ export class MathWidget extends WidgetType {
     );
   }
   override toDOM(view: EditorView): HTMLElement {
-    const el = document.createElement(this.isPreview || this.display ? "div" : "span");
-    el.className = this.isPreview ? "cm-md-math-preview" : this.display ? "cm-md-math-block" : "cm-md-math";
+    const el = document.createElement(this.display ? "div" : "span");
+    el.className = mathClassName(this.display, this.isPreview);
     el.dataset.liveMath = this.display ? "display" : "inline";
     if (this.isPreview) el.dataset.liveMathPreview = "true";
     el.innerHTML = renderKatex(this.latex, this.display);

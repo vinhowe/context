@@ -118,12 +118,24 @@ export const markdownTheme = EditorView.theme({
     overflowX: "auto",
     userSelect: "none",
   },
-  ".cm-md-math .katex, .cm-md-math-block .katex, .cm-md-math-preview .katex": {
+  ".cm-md-math-preview-inline": {
+    display: "inline-flex",
+    alignItems: "baseline",
+    marginLeft: "5px",
+    padding: "0 5px",
+    borderRadius: "var(--radius-sm)",
+    border: "1px solid var(--color-border)",
+    background: "color-mix(in oklab, var(--color-muted) 65%, transparent)",
+    verticalAlign: "baseline",
+    userSelect: "none",
+  },
+  ".cm-md-math .katex, .cm-md-math-block .katex, .cm-md-math-preview .katex, .cm-md-math-preview-inline .katex": {
     fontSizeAdjust: "none",
   },
-  ".cm-md-math .katex *, .cm-md-math-block .katex *, .cm-md-math-preview .katex *": {
-    borderColor: "currentColor",
-  },
+  ".cm-md-math .katex *, .cm-md-math-block .katex *, .cm-md-math-preview .katex *, .cm-md-math-preview-inline .katex *":
+    {
+      borderColor: "currentColor",
+    },
   ".cm-md-favicon": {
     display: "inline-block",
     width: "13px",
