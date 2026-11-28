@@ -1074,11 +1074,11 @@ status = "draft"
 template = "New thread"
 
 [entries."agents.sidebar.no_projects"]
-status = "draft"
+status = "approved"
 template = "No projects"
 
 [entries."agents.sidebar.no_threads"]
-status = "draft"
+status = "approved"
 template = "No threads"
 
 [entries."agents.sidebar.copied_branch"]
