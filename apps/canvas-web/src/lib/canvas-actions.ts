@@ -1,21 +1,7 @@
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
-import {
-  type CanvasBridge,
-  type CanvasContextMenuState,
-  type EditSessionView,
-  EMPTY_SELECTION_OVERLAY,
-  type EraserMode,
-  type PeerCursor,
-  type RenderedCard,
-  type SelectionOverlayView,
-  type SemanticNode,
-  type TextAlign,
-  type TextFont,
-  type ToolPrefsSnapshot,
-  type VisibleSection,
-} from "#lib/wasm/bridge";
+import type { CanvasBridge, EraserMode, TextAlign, TextFont, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export interface CanvasHudState {
   zoomPercent: number;
@@ -52,6 +38,7 @@ export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
   isReadOnly?: () => boolean;
   togglePalette: () => void;
+  onEditConnectorLabel: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
   markDirty: () => void;
@@ -76,6 +63,11 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
       }
       if (out.effect === "export_trace") {
         downloadFlightTrace(bridge);
+        return true;
+      }
+      if (out.effect === "edit_connector_label") {
+        cb.syncUiSlice();
+        cb.onEditConnectorLabel();
         return true;
       }
       if (out.space_pan !== null) {
@@ -106,93 +98,13 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
   };
 }
 
-/** Find a visible Section whose screen-space header pill contains `(sx, sy)`. */
-function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
-  return sections.find(
-    (s) =>
-      sx >= s.header_x && sx <= s.header_x + s.header_width && sy >= s.header_y && sy <= s.header_y + s.header_height,
-  );
-}
-
-export interface CanvasOverlaySnapshot {
-  remotePeers: PeerCursor[];
-  visibleCards: RenderedCard[];
-  visibleSections: VisibleSection[];
-  selectionOverlay: SelectionOverlayView;
-  editSession: EditSessionView | null;
-  semanticNodes: SemanticNode[];
-}
-
-export const EMPTY_OVERLAY_SNAPSHOT: CanvasOverlaySnapshot = {
-  remotePeers: [],
-  visibleCards: [],
-  visibleSections: [],
-  selectionOverlay: EMPTY_SELECTION_OVERLAY,
-  editSession: null,
-  semanticNodes: [],
-};
-
-/** Read screen-projected overlay slices from WASM, preserving existing semantic nodes. */
-export function readOverlaySnapshot(
-  bridge: CanvasBridge,
-  canvasEl: HTMLCanvasElement,
-  semanticNodes: SemanticNode[],
-): CanvasOverlaySnapshot {
-  return {
-    remotePeers: bridge.readRemotePeers(),
-    visibleCards: bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight),
-    visibleSections: bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight),
-    selectionOverlay: bridge.readSelectionOverlay(),
-    editSession: bridge.readActiveEditSession(),
-    semanticNodes,
-  };
-}
-
-/** Read updated HUD counters from the WASM canvas instance. */
-export function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudState {
-  const c = bridge.canvas;
-  return {
-    ...prev,
-    zoomPercent: Math.round(c.cameraZoom() * 100),
-    nodeCount: c.nodeCount(),
-    canUndo: c.canUndo(),
-    canRedo: c.canRedo(),
-  };
-}
-
-/** Resolve double-click hit into section-title edit or card focus-swap edit. */
-export function resolveDoubleClickEdit(
-  bridge: CanvasBridge,
-  canvasEl: HTMLCanvasElement,
-  visibleSections: VisibleSection[],
-  e: MouseEvent,
-): { sectionId: string | null; editSession: EditSessionView | null } {
-  const rect = canvasEl.getBoundingClientRect();
-  const sx = e.clientX - rect.left;
-  const sy = e.clientY - rect.top;
-  const hitSection = findSectionHeaderAt(visibleSections, sx, sy);
-  if (hitSection) return { sectionId: hitSection.node_id, editSession: null };
-  return { sectionId: null, editSession: bridge.beginEditingAt(sx, sy) };
-}
-
-/** Build context menu state at pointer location, or `null` when no actions apply. */
-export function buildContextMenuState(
-  bridge: CanvasBridge,
-  canvasEl: HTMLCanvasElement,
-  e: MouseEvent,
-  isApple: boolean,
-): CanvasContextMenuState | null {
-  const rect = canvasEl.getBoundingClientRect();
-  const actions = bridge.prepareContextMenuAt(e.clientX - rect.left, e.clientY - rect.top, isApple);
-  return actions.length > 0 ? { x: e.clientX, y: e.clientY, actions } : null;
-}
-
 export interface RunActionContext {
   bridge: CanvasBridge;
   viewportW: number;
   viewportH: number;
   getPrefs: () => ToolPrefsSnapshot;
   togglePalette: () => void;
+  onEditConnectorLabel: () => void;
   syncUiSlice: () => void;
   markDirty: () => void;
 }
@@ -210,6 +122,11 @@ export function executeCanvasAction(actionId: string, ctx: RunActionContext): vo
   }
   const prevVim = ctx.getPrefs().vim_mode;
   ctx.syncUiSlice();
+  if (effect === "edit_connector_label") {
+    ctx.onEditConnectorLabel();
+    ctx.markDirty();
+    return;
+  }
   const nextPrefs = ctx.getPrefs();
   if (nextPrefs.vim_mode !== prevVim || actionId.startsWith("eraser.") || actionId.startsWith("pen.")) {
     saveUserPrefs(nextPrefs);
@@ -239,6 +156,7 @@ export interface SelectionStyleActions {
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
   cycleConnectorCaps: () => void;
+  setConnectorLabel: (nodeId: string, label: string) => void;
 }
 
 /** Bind tool-preference mutations through a single persistence & redraw callback. */
@@ -270,5 +188,6 @@ export function createSelectionStyleActions(
     setConnectorColor: (l, ch, h) => mutate((c) => c.setSelectionConnectorColor(l, ch, h)),
     adjustConnectorWidth: (d) => mutate((c) => c.adjustSelectionConnectorWidth(d)),
     cycleConnectorCaps: () => mutate((c) => c.cycleSelectionConnectorCaps()),
+    setConnectorLabel: (id, label) => mutate((c) => c.setConnectorLabel(id, label)),
   };
 }

@@ -1,4 +1,5 @@
 use crate::CanvasEngine;
+use crate::connector::{connector_bounds, connector_midpoint, route_connector};
 use crate::geometry::{
     effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb, section_header_rect,
     selectable_unit_for, world_to_node_local,
@@ -57,6 +58,18 @@ pub struct VisibleSection {
     pub screen_y: f64,
     pub screen_width: f64,
     pub screen_height: f64,
+    pub zoom: f64,
+    pub is_selected: bool,
+}
+
+/// Visible `FigJam` Connector mid-line label anchor projected to screen coords for thin Web/iPad overlays.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct VisibleConnector {
+    pub node_id: String,
+    pub label: Option<String>,
+    pub mid_x: f64,
+    pub mid_y: f64,
+    pub color: Oklch,
     pub zoom: f64,
     pub is_selected: bool,
 }
@@ -326,6 +339,51 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
                 screen_y: tl.y,
                 screen_width: node.bounds.width * z,
                 screen_height: node.bounds.height * z,
+                zoom: z,
+                is_selected: engine.selection.contains(&node.id),
+            })
+        })
+        .collect()
+}
+
+/// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
+#[must_use]
+pub fn visible_connectors(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleConnector> {
+    let z = Camera::clamped_zoom(engine.camera.zoom);
+    let view_world = Rect::new(
+        engine.camera.origin.x,
+        engine.camera.origin.y,
+        (viewport.x / z).max(0.0),
+        (viewport.y / z).max(0.0),
+    );
+    let mut conns: Vec<&Node> = engine
+        .sync
+        .view_doc
+        .nodes
+        .values()
+        .filter(|n| matches!(n.kind, NodeKind::Connector { .. }))
+        .collect();
+    conns.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+    conns
+        .into_iter()
+        .filter_map(|node| {
+            let NodeKind::Connector { color, label, .. } = &node.kind else {
+                return None;
+            };
+            let bounds = connector_bounds(&engine.sync.view_doc, &engine.sync.text, node);
+            if !bounds.intersects(view_world) {
+                return None;
+            }
+            let route = route_connector(&engine.sync.view_doc, &engine.sync.text, node)?;
+            let mid_world = connector_midpoint(&route);
+            let mid_screen = engine.camera.world_to_screen(mid_world);
+            Some(VisibleConnector {
+                node_id: node.id.0.clone(),
+                label: label.clone(),
+                mid_x: mid_screen.x,
+                mid_y: mid_screen.y,
+                color: *color,
                 zoom: z,
                 is_selected: engine.selection.contains(&node.id),
             })

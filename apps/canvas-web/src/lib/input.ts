@@ -21,7 +21,7 @@ export interface PointerDownArgs {
   y: number;
   ts: number;
   pressure: number;
-  shift: boolean;
+  mods: number;
   forcePan: boolean;
 }
 
@@ -31,7 +31,7 @@ interface InputCallbacks {
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
   onPointerDown: (ev: PointerDownArgs) => void;
-  onPointerMoveBatch: (packed: Float64Array, shift: boolean) => void;
+  onPointerMoveBatch: (packed: Float64Array, mods: number) => void;
   onPointerUp: (x: number, y: number, ts: number, pressure: number) => void;
   onPointerCancel: () => void;
   onResetModifiers: () => void;
@@ -66,13 +66,18 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+function isUiTabTarget(e: KeyboardEvent): boolean {
+  if (e.code !== "Tab" || !(e.target instanceof HTMLElement)) return false;
+  return e.target.tagName === "BUTTON" || e.target.closest('[role="dialog"], [role="menu"]') !== null;
+}
+
 function shouldIgnoreKeyDown(e: KeyboardEvent, mods: number): boolean {
   const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
-  if (isTypingTarget(e.target) && !isPaletteToggle) return true;
+  if ((isTypingTarget(e.target) && !isPaletteToggle) || isUiTabTarget(e)) return true;
   return e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight";
 }
 
-function encodeMods(e: KeyboardEvent): number {
+function encodeMods(e: KeyboardEvent | PointerEvent): number {
   return (e.metaKey || e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
 
@@ -244,7 +249,7 @@ export class CanvasInputController {
       y: pt.y,
       ts: e.timeStamp,
       pressure: e.pressure,
-      shift: e.shiftKey,
+      mods: encodeMods(e),
       forcePan: e.button === 1,
     });
   }
@@ -306,7 +311,7 @@ export class CanvasInputController {
       this.sampleScratch[base + 2] = ev.timeStamp;
       this.sampleScratch[base + 3] = ev.pressure;
     }
-    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed), e.shiftKey);
+    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed), encodeMods(e));
   }
 
   private handlePointerUp(e: PointerEvent): void {

@@ -105,6 +105,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case "arrange.group": return "square.on.square.dashed"
     case "arrange.ungroup": return "rectangle.on.rectangle.slash"
     case "connector.cycle_caps": return "arrow.left.and.right"
+    case "connector.edit_label": return "tag"
     case "arrange.bring_forward", "edit.bring_forward": return "square.2.layers.3d.top.filled"
     case "arrange.send_backward", "edit.send_backward": return "square.2.layers.3d.bottom.filled"
     case "edit.edit_selected_card": return "pencil"
@@ -126,7 +127,13 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   override func didMoveToWindow() {
     super.didMoveToWindow()
     let hasModal = window?.rootViewController?.presentedViewController != nil
-    if window != nil && !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil {
+    if window != nil
+      && !hasModal
+      && !bridge.isPaletteOpen
+      && bridge.editSession == nil
+      && bridge.editingSectionId == nil
+      && bridge.editingConnectorId == nil
+    {
       becomeFirstResponder()
     }
   }
@@ -158,7 +165,37 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     )
     slashPalette.wantsPriorityOverSystemBehavior = true
     cmds.append(slashPalette)
+    let tabNext = UIKeyCommand(
+      title: "Select Next Sibling",
+      action: #selector(handleTabKeyCommand(_:)),
+      input: "\t",
+      modifierFlags: [],
+      propertyList: false
+    )
+    tabNext.wantsPriorityOverSystemBehavior = true
+    cmds.append(tabNext)
+    let tabPrev = UIKeyCommand(
+      title: "Select Previous Sibling",
+      action: #selector(handleTabKeyCommand(_:)),
+      input: "\t",
+      modifierFlags: .shift,
+      propertyList: true
+    )
+    tabPrev.wantsPriorityOverSystemBehavior = true
+    cmds.append(tabPrev)
     return cmds
+  }
+
+  @objc private func handleTabKeyCommand(_ sender: UIKeyCommand) {
+    let reverse = (sender.propertyList as? Bool) ?? false
+    _ = bridge.handleKeyDown(
+      key: "Tab",
+      code: "Tab",
+      mods: reverse ? 2 : 0,
+      nowMs: ProcessInfo.processInfo.systemUptime * 1000.0,
+      viewportW: bounds.width,
+      viewportH: bounds.height
+    )
   }
 
   @objc private func handleRegistryKeyCommand(_ sender: UIKeyCommand) {
@@ -166,16 +203,20 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     bridge.runAction(id: actionId, viewportW: bounds.width, viewportH: bounds.height)
   }
 
+  private static func encodeMods(_ flags: UIKeyModifierFlags?) -> UInt8 {
+    guard let flags else { return 0 }
+    var mods: UInt8 = 0
+    if flags.contains(.command) || flags.contains(.control) { mods |= 1 }
+    if flags.contains(.shift) { mods |= 2 }
+    if flags.contains(.alternate) { mods |= 4 }
+    return mods
+  }
+
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     var handledAny = false
     for press in presses {
       guard let uiKey = press.key else { continue }
-      var mods: UInt8 = 0
-      if uiKey.modifierFlags.contains(.command) || uiKey.modifierFlags.contains(.control) {
-        mods |= 1
-      }
-      if uiKey.modifierFlags.contains(.shift) { mods |= 2 }
-      if uiKey.modifierFlags.contains(.alternate) { mods |= 4 }
+      let mods = Self.encodeMods(uiKey.modifierFlags)
       let code = Self.physicalCode(for: uiKey)
       let keyStr = Self.logicalKey(for: uiKey, fallbackCode: code)
       if bridge.handleKeyDown(
@@ -211,6 +252,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch key.keyCode {
     case .keyboardReturnOrEnter, .keypadEnter: return "Enter"
     case .keyboardEscape: return "Escape"
+    case .keyboardTab: return "Tab"
     case .keyboardDeleteOrBackspace: return "Backspace"
     case .keyboardDeleteForward: return "Delete"
     case .keyboardLeftArrow: return "ArrowLeft"
@@ -226,11 +268,13 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private static func physicalCode(for key: UIKey) -> String {
     switch key.keyCode {
     case .keyboardSpacebar: return "Space"
+    case .keyboardTab: return "Tab"
     case .keyboard1: return "Digit1"
     case .keyboard2: return "Digit2"
     case .keyboard3: return "Digit3"
     case .keyboardOpenBracket: return "BracketLeft"
     case .keyboardCloseBracket: return "BracketRight"
+    case .keyboardC: return "KeyC"
     case .keyboardE: return "KeyE"
     case .keyboardP: return "KeyP"
     case .keyboardV: return "KeyV"
@@ -327,8 +371,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       return
     }
 
-    // Clicking/tapping anywhere outside the active card editor commits text cleanly (Figma semantics).
-    if bridge.editSession != nil {
+    // Clicking/tapping anywhere outside an active editor commits text cleanly (Figma semantics).
+    if bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil {
       window?.endEditing(true)
       if bridge.editSession != nil {
         bridge.endEditing()
@@ -338,13 +382,18 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
     }
     let hasModal = window?.rootViewController?.presentedViewController != nil
-    if !isFirstResponder && !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil
+    if !isFirstResponder
+      && !hasModal
+      && !bridge.isPaletteOpen
+      && bridge.editSession == nil
+      && bridge.editingSectionId == nil
+      && bridge.editingConnectorId == nil
       && window != nil
     {
       becomeFirstResponder()
     }
 
-    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
+    let mods = Self.encodeMods(event?.modifierFlags)
 
     if touch.type == .pencil {
       seenApplePencil = true
@@ -361,7 +410,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         y: pt.y,
         tsMs: touch.timestamp * 1000.0,
         pressure: pressure(of: touch),
-        shift: shiftHeld,
+        mods: mods,
         forcePan: true
       )
       return
@@ -381,7 +430,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       y: pt.y,
       tsMs: touch.timestamp * 1000.0,
       pressure: pressure(of: touch),
-      shift: shiftHeld,
+      mods: mods,
       forcePan: false
     )
   }
@@ -403,8 +452,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if bridge.toolMode == .eraser {
       renderer?.hoverPoint = active.location(in: self)
     }
-    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
-    bridge.pointerMoveUnifiedBatch(sampleScratch, shift: shiftHeld)
+    let mods = Self.encodeMods(event?.modifierFlags)
+    bridge.pointerMoveUnifiedBatch(sampleScratch, mods: mods)
     updatePredictedTip(from: active, event: event)
   }
 
@@ -552,7 +601,14 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
     let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
-    if !hasModal && !bridge.isPaletteOpen && bridge.editSession == nil && uiView.window != nil && !uiView.isFirstResponder {
+    if !hasModal
+      && !bridge.isPaletteOpen
+      && bridge.editSession == nil
+      && bridge.editingSectionId == nil
+      && bridge.editingConnectorId == nil
+      && uiView.window != nil
+      && !uiView.isFirstResponder
+    {
       uiView.becomeFirstResponder()
     }
   }

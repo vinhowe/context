@@ -142,6 +142,7 @@
   {#if showSelectionBar}
     <SelectionBar
       hasSelection={p.selectionOverlay.selected_ids.length > 0}
+      selectedCount={p.selectionOverlay.selected_ids.length}
       isEditing={p.isEditing}
       canGroup={p.selectionOverlay.can_group}
       canUngroup={p.selectionOverlay.can_ungroup}
@@ -151,6 +152,7 @@
       connectorStyle={p.isEditing ? null : p.selectionOverlay.active_connector_style}
       colorPresets={p.toolPrefs.color_presets}
       styleActions={p.styleActions}
+      onEditConnectorLabel={() => p.onRunAction("connector.edit_label")}
       onRunAction={p.onRunAction}
     />
   {:else if p.hud.nodeCount === 0}

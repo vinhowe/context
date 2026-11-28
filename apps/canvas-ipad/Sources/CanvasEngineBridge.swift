@@ -147,6 +147,8 @@ final class CanvasEngineBridge {
   var renderedCards: [CanvasRenderedCard] = []
   var renderedSections: [CanvasVisibleSection] = []
   var editingSectionId: String? = nil
+  var renderedConnectors: [CanvasVisibleConnector] = []
+  var editingConnectorId: String? = nil
   var selectionOverlay: CanvasSelectionOverlay = .empty
   var editSession: CanvasEditSession? = nil
   var eraserMode: CanvasEraserMode = .vectorSplit
@@ -234,11 +236,13 @@ final class CanvasEngineBridge {
     onBoardDeleted = nil
     editSession = nil
     editingSectionId = nil
+    editingConnectorId = nil
     isPaletteOpen = false
     isSpacePanning = false
     selectionOverlay = .empty
     renderedCards = []
     renderedSections = []
+    renderedConnectors = []
     remotePeers = []
     syncStatus = .offline
     let h = handle
@@ -351,6 +355,12 @@ final class CanvasEngineBridge {
       editingSectionId = hitSection.node_id
       return true
     }
+    if let h = handle, let connPtr = canvas_hit_test_connector_at(h, x, y) {
+      let cid = String(cString: connPtr)
+      canvas_free_string(connPtr)
+      editingConnectorId = cid
+      return true
+    }
     guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return false }
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
@@ -419,6 +429,19 @@ final class CanvasEngineBridge {
     if let data = json.data(using: .utf8) {
       let decoded = (try? JSONDecoder().decode([CanvasVisibleSection].self, from: data)) ?? []
       if decoded != renderedSections { renderedSections = decoded }
+    }
+  }
+
+  func refreshRenderedConnectors(viewportW: Double, viewportH: Double) {
+    guard let h = handle, let ptr = canvas_visible_connectors_json(h, viewportW, viewportH) else {
+      renderedConnectors = []
+      return
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    if let data = json.data(using: .utf8) {
+      let decoded = (try? JSONDecoder().decode([CanvasVisibleConnector].self, from: data)) ?? []
+      if decoded != renderedConnectors { renderedConnectors = decoded }
     }
   }
 
@@ -565,6 +588,19 @@ final class CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
+  func setConnectorLabel(nodeId: String, label: String) {
+    editingConnectorId = nil
+    guard let h = handle else { return }
+    nodeId.withCString { nid in
+      label.withCString { lbl in
+        _ = canvas_set_connector_label(h, nid, lbl)
+      }
+    }
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
   func prepareContextMenu(atX x: Double, y: Double) -> [CanvasContextAction] {
     guard let h = handle, let ptr = canvas_prepare_context_menu_at_json(h, x, y, true) else {
       return []
@@ -589,11 +625,11 @@ final class CanvasEngineBridge {
     y: Double,
     tsMs: Double,
     pressure: Float,
-    shift: Bool = false,
+    mods: UInt8 = 0,
     forcePan: Bool = false
   ) {
     guard let h = handle else { return }
-    canvas_pointer_down_unified(h, x, y, tsMs, pressure, shift, forcePan)
+    canvas_pointer_down_unified(h, x, y, tsMs, pressure, mods, forcePan)
     if !forcePan && !isSpacePanning && toolMode == .ink {
       canvas_queue_presence(h, x, y, true)
       lastPresenceSendTime = CACurrentMediaTime()
@@ -604,11 +640,11 @@ final class CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
-  func pointerMoveUnifiedBatch(_ packed: [Double], shift: Bool = false) {
+  func pointerMoveUnifiedBatch(_ packed: [Double], mods: UInt8 = 0) {
     guard let h = handle, packed.count >= 4 else { return }
     packed.withUnsafeBufferPointer { buf in
       if let base = buf.baseAddress {
-        canvas_pointer_move_unified_batch(h, base, buf.count, shift)
+        canvas_pointer_move_unified_batch(h, base, buf.count, mods)
       }
     }
     if toolMode == .ink {
@@ -659,6 +695,12 @@ final class CanvasEngineBridge {
       isPaletteOpen.toggle()
       return
     }
+    if effect == 4 {
+      refreshSelectionOverlay()
+      editingConnectorId = selectionOverlay.selected_ids.first
+      onNeedsRedraw?()
+      return
+    }
     if effect != 0 {
       syncAfterAction(id: id)
       refreshSelectionOverlay()
@@ -688,6 +730,11 @@ final class CanvasEngineBridge {
       return true
     case 4:
       isSpacePanning = true
+      onNeedsRedraw?()
+      return true
+    case 6:
+      refreshSelectionOverlay()
+      editingConnectorId = selectionOverlay.selected_ids.first
       onNeedsRedraw?()
       return true
     case 1, 3:
@@ -962,6 +1009,7 @@ final class CanvasEngineBridge {
     if view.can_redo != canRedo { canRedo = view.can_redo }
     refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
     refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
+    refreshRenderedConnectors(viewportW: viewportW, viewportH: viewportH)
     refreshSelectionOverlay()
     refreshEditSession()
     let now = CACurrentMediaTime()

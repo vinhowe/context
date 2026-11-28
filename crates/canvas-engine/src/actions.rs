@@ -1,12 +1,14 @@
+use crate::align::{AlignAxis, DistributeAxis, align_selection, distribute_selection};
+use crate::clipboard::{copy_selection, cut_selection, paste_clipboard};
 use crate::hierarchy::{
-    can_group_selection, can_ungroup_selection, cycle_selection_connector_caps, group_selection,
-    ungroup_selection,
+    can_group_selection, can_ungroup_selection, cycle_selection_connector_caps, cycle_sibling,
+    enter_selection, escape_context, group_selection, ungroup_selection,
 };
 use crate::select::{
     delete_selection, duplicate_selection, nudge_selection, reorder_selection,
     toggle_selected_chrome,
 };
-use crate::{CanvasEngine, ToolMode};
+use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::EraserMode;
 use serde::Serialize;
@@ -35,9 +37,21 @@ pub enum ActionId {
     ClearSelection,
     DeleteSelection,
     DuplicateSelection,
+    CopySelection,
+    CutSelection,
+    PasteSelection,
     GroupSelection,
     UngroupSelection,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignTop,
+    AlignMiddle,
+    AlignBottom,
+    DistributeHorizontal,
+    DistributeVertical,
     CycleConnectorCaps,
+    EditConnectorLabel,
     NudgeLeft,
     NudgeRight,
     NudgeUp,
@@ -50,6 +64,10 @@ pub enum ActionId {
     SendBackward,
     ToggleCardChrome,
     EditSelectedCard,
+    EnterSelection,
+    EscapeContext,
+    SelectNextSibling,
+    SelectPrevSibling,
     Undo,
     Redo,
     ZoomReset,
@@ -67,6 +85,7 @@ pub enum ActionEffect {
     Handled,
     OpenPalette,
     ExportTrace,
+    EditConnectorLabel,
 }
 
 impl ActionEffect {
@@ -77,6 +96,7 @@ impl ActionEffect {
             Self::Handled => 1,
             Self::OpenPalette => 2,
             Self::ExportTrace => 3,
+            Self::EditConnectorLabel => 4,
         }
     }
 
@@ -87,6 +107,7 @@ impl ActionEffect {
             Self::Handled => "handled",
             Self::OpenPalette => "open_palette",
             Self::ExportTrace => "export_trace",
+            Self::EditConnectorLabel => "edit_connector_label",
         }
     }
 }
@@ -398,6 +419,39 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 1,
     },
     ActionMeta {
+        id: ActionId::CopySelection,
+        key: "edit.copy",
+        copy_id: "clipboard.copy",
+        fallback_title: "Copy",
+        category: "Edit",
+        keywords: &["copy", "clipboard", "yank"],
+        default_chord: Some("Mod+C"),
+        ui_key_input: Some("c"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::CutSelection,
+        key: "edit.cut",
+        copy_id: "clipboard.cut",
+        fallback_title: "Cut",
+        category: "Edit",
+        keywords: &["cut", "clipboard", "move"],
+        default_chord: Some("Mod+X"),
+        ui_key_input: Some("x"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
+        id: ActionId::PasteSelection,
+        key: "edit.paste",
+        copy_id: "clipboard.paste",
+        fallback_title: "Paste",
+        category: "Edit",
+        keywords: &["paste", "clipboard", "insert"],
+        default_chord: Some("Mod+V"),
+        ui_key_input: Some("v"),
+        ui_key_mods: 1,
+    },
+    ActionMeta {
         id: ActionId::GroupSelection,
         key: "arrange.group",
         copy_id: "action.group_selection",
@@ -420,6 +474,94 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 3,
     },
     ActionMeta {
+        id: ActionId::AlignLeft,
+        key: "arrange.align_left",
+        copy_id: "align.left",
+        fallback_title: "Align Left",
+        category: "Arrange",
+        keywords: &["align", "left", "edge"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::AlignCenter,
+        key: "arrange.align_center",
+        copy_id: "align.center",
+        fallback_title: "Align Horizontal Centers",
+        category: "Arrange",
+        keywords: &["align", "center", "horizontal", "middle"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::AlignRight,
+        key: "arrange.align_right",
+        copy_id: "align.right",
+        fallback_title: "Align Right",
+        category: "Arrange",
+        keywords: &["align", "right", "edge"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::AlignTop,
+        key: "arrange.align_top",
+        copy_id: "align.top",
+        fallback_title: "Align Top",
+        category: "Arrange",
+        keywords: &["align", "top", "edge"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::AlignMiddle,
+        key: "arrange.align_middle",
+        copy_id: "align.middle",
+        fallback_title: "Align Vertical Centers",
+        category: "Arrange",
+        keywords: &["align", "middle", "vertical", "center"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::AlignBottom,
+        key: "arrange.align_bottom",
+        copy_id: "align.bottom",
+        fallback_title: "Align Bottom",
+        category: "Arrange",
+        keywords: &["align", "bottom", "edge"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::DistributeHorizontal,
+        key: "arrange.distribute_horizontal",
+        copy_id: "distribute.horizontal",
+        fallback_title: "Distribute Horizontally",
+        category: "Arrange",
+        keywords: &["distribute", "space", "horizontal", "even"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::DistributeVertical,
+        key: "arrange.distribute_vertical",
+        copy_id: "distribute.vertical",
+        fallback_title: "Distribute Vertically",
+        category: "Arrange",
+        keywords: &["distribute", "space", "vertical", "even"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::CycleConnectorCaps,
         key: "connector.cycle_caps",
         copy_id: "action.cycle_connector_caps",
@@ -427,6 +569,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         category: "Arrange",
         keywords: &["arrow", "arrowhead", "connector", "cap", "direction"],
         default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::EditConnectorLabel,
+        key: "connector.edit_label",
+        copy_id: "connector.edit_label",
+        fallback_title: "Edit Connector Label",
+        category: "Arrange",
+        keywords: &["connector", "label", "text", "arrow", "rename"],
+        default_chord: Some("Enter"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -561,10 +714,17 @@ impl ActionId {
 
     #[must_use]
     pub fn key(self) -> &'static str {
-        ALL_ACTIONS
-            .iter()
-            .find(|m| m.id == self)
-            .map_or("", |m| m.key)
+        if let Some(m) = ALL_ACTIONS.iter().find(|m| m.id == self) {
+            return m.key;
+        }
+        match self {
+            Self::EditSelectedCard => "edit.edit_selected_card",
+            Self::EnterSelection => "selection.enter",
+            Self::EscapeContext => "selection.escape",
+            Self::SelectNextSibling => "selection.next_sibling",
+            Self::SelectPrevSibling => "selection.prev_sibling",
+            _ => "",
+        }
     }
 }
 
@@ -577,6 +737,18 @@ fn has_selected_connector(engine: &CanvasEngine) -> bool {
             .get(id)
             .is_some_and(|n| matches!(n.kind, canvas_schema::NodeKind::Connector { .. }))
     })
+}
+
+fn is_single_selected_connector(engine: &CanvasEngine) -> bool {
+    engine.selection.len() == 1
+        && engine.selection.iter().next().is_some_and(|id| {
+            engine
+                .sync
+                .view_doc
+                .nodes
+                .get(id)
+                .is_some_and(|n| matches!(n.kind, canvas_schema::NodeKind::Connector { .. }))
+        })
 }
 
 /// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
@@ -600,17 +772,53 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
         ActionId::SelectEraserPreset(_) if engine.tool_mode != ToolMode::Eraser => {
             ActionAvailability::Hidden
         }
+        _ => selection_action_availability(engine, id),
+    }
+}
+
+fn selection_action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailability {
+    match id {
         ActionId::GroupSelection if !can_group_selection(engine) => {
             ActionAvailability::Disabled("action.reason_requires_multi_selection")
         }
         ActionId::UngroupSelection if !can_ungroup_selection(engine) => {
             ActionAvailability::Disabled("action.reason_requires_group")
         }
+        ActionId::AlignLeft
+        | ActionId::AlignCenter
+        | ActionId::AlignRight
+        | ActionId::AlignTop
+        | ActionId::AlignMiddle
+        | ActionId::AlignBottom
+            if engine.selection.len() < 2 =>
+        {
+            ActionAvailability::Disabled("align.reason_requires_two")
+        }
+        ActionId::DistributeHorizontal | ActionId::DistributeVertical
+            if engine.selection.len() < 3 =>
+        {
+            ActionAvailability::Disabled("distribute.reason_requires_three")
+        }
+        ActionId::PasteSelection if engine.clipboard.is_none() => {
+            ActionAvailability::Disabled("clipboard.reason_empty")
+        }
         ActionId::CycleConnectorCaps if !has_selected_connector(engine) => {
             ActionAvailability::Hidden
         }
+        ActionId::EditConnectorLabel if !is_single_selected_connector(engine) => {
+            ActionAvailability::Hidden
+        }
+        ActionId::EscapeContext
+            if matches!(engine.tool, ToolState::Idle)
+                && engine.entered_group.is_none()
+                && engine.selection.is_empty() =>
+        {
+            ActionAvailability::Disabled("action.reason_requires_selection")
+        }
         ActionId::DeleteSelection
         | ActionId::DuplicateSelection
+        | ActionId::CopySelection
+        | ActionId::CutSelection
         | ActionId::BringForward
         | ActionId::SendBackward
         | ActionId::ClearSelection
@@ -664,33 +872,6 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolSizeDecrease => adjust_active_tool_size(engine, -1.0),
         ActionId::ToolSizeIncrease => adjust_active_tool_size(engine, 1.0),
         ActionId::CreateCard => create_centered_card(engine, viewport),
-        ActionId::SelectAll => {
-            engine.selection = engine.sync.view_doc.nodes.keys().cloned().collect();
-        }
-        ActionId::ClearSelection => engine.selection.clear(),
-        ActionId::DeleteSelection => delete_selection(engine),
-        ActionId::DuplicateSelection => duplicate_selection(engine),
-        ActionId::GroupSelection => group_selection(engine),
-        ActionId::UngroupSelection => ungroup_selection(engine),
-        ActionId::CycleConnectorCaps => cycle_selection_connector_caps(engine),
-        ActionId::NudgeLeft => nudge_selection(engine, -1.0, 0.0),
-        ActionId::NudgeRight => nudge_selection(engine, 1.0, 0.0),
-        ActionId::NudgeUp => nudge_selection(engine, 0.0, -1.0),
-        ActionId::NudgeDown => nudge_selection(engine, 0.0, 1.0),
-        ActionId::NudgeLeftFast => nudge_selection(engine, -10.0, 0.0),
-        ActionId::NudgeRightFast => nudge_selection(engine, 10.0, 0.0),
-        ActionId::NudgeUpFast => nudge_selection(engine, 0.0, -10.0),
-        ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
-        ActionId::BringForward => reorder_selection(engine, true),
-        ActionId::SendBackward => reorder_selection(engine, false),
-        ActionId::ToggleCardChrome => toggle_selected_chrome(engine),
-        ActionId::EditSelectedCard => {
-            if engine.selection.len() == 1
-                && let Some(id) = engine.selection.iter().next().cloned()
-            {
-                let _ = engine.begin_editing_node(&id);
-            }
-        }
         ActionId::Undo => {
             let _ = engine.undo();
         }
@@ -705,6 +886,50 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         }
         ActionId::OpenCommandPalette => return ActionEffect::OpenPalette,
         ActionId::ExportFlightTrace => return ActionEffect::ExportTrace,
+        other => return apply_selection_action(engine, other),
+    }
+    ActionEffect::Handled
+}
+
+fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffect {
+    match id {
+        ActionId::SelectAll => {
+            engine.selection = engine.sync.view_doc.nodes.keys().cloned().collect();
+        }
+        ActionId::ClearSelection => engine.selection.clear(),
+        ActionId::DeleteSelection => delete_selection(engine),
+        ActionId::DuplicateSelection => duplicate_selection(engine),
+        ActionId::CopySelection => return copy_selection(engine),
+        ActionId::CutSelection => return cut_selection(engine),
+        ActionId::PasteSelection => return paste_clipboard(engine),
+        ActionId::GroupSelection => group_selection(engine),
+        ActionId::UngroupSelection => ungroup_selection(engine),
+        ActionId::AlignLeft => align_selection(engine, AlignAxis::Left),
+        ActionId::AlignCenter => align_selection(engine, AlignAxis::Center),
+        ActionId::AlignRight => align_selection(engine, AlignAxis::Right),
+        ActionId::AlignTop => align_selection(engine, AlignAxis::Top),
+        ActionId::AlignMiddle => align_selection(engine, AlignAxis::Middle),
+        ActionId::AlignBottom => align_selection(engine, AlignAxis::Bottom),
+        ActionId::DistributeHorizontal => distribute_selection(engine, DistributeAxis::Horizontal),
+        ActionId::DistributeVertical => distribute_selection(engine, DistributeAxis::Vertical),
+        ActionId::CycleConnectorCaps => cycle_selection_connector_caps(engine),
+        ActionId::EditConnectorLabel => return ActionEffect::EditConnectorLabel,
+        ActionId::NudgeLeft => nudge_selection(engine, -1.0, 0.0),
+        ActionId::NudgeRight => nudge_selection(engine, 1.0, 0.0),
+        ActionId::NudgeUp => nudge_selection(engine, 0.0, -1.0),
+        ActionId::NudgeDown => nudge_selection(engine, 0.0, 1.0),
+        ActionId::NudgeLeftFast => nudge_selection(engine, -10.0, 0.0),
+        ActionId::NudgeRightFast => nudge_selection(engine, 10.0, 0.0),
+        ActionId::NudgeUpFast => nudge_selection(engine, 0.0, -10.0),
+        ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
+        ActionId::BringForward => reorder_selection(engine, true),
+        ActionId::SendBackward => reorder_selection(engine, false),
+        ActionId::ToggleCardChrome => toggle_selected_chrome(engine),
+        ActionId::EditSelectedCard | ActionId::EnterSelection => return enter_selection(engine),
+        ActionId::EscapeContext => return escape_context(engine),
+        ActionId::SelectNextSibling => return cycle_sibling(engine, false),
+        ActionId::SelectPrevSibling => return cycle_sibling(engine, true),
+        _ => return ActionEffect::Ignored,
     }
     ActionEffect::Handled
 }

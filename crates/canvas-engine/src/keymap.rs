@@ -69,7 +69,20 @@ pub fn handle_key_down(
         };
     }
 
-    if editing && !has_primary {
+    if editing {
+        if !has_primary
+            && !has_shift
+            && (press.mods & MOD_ALT) == 0
+            && (press.key == "Escape" || press.code == "Escape")
+        {
+            let effect = run_action(engine, ActionId::EscapeContext, viewport);
+            return KeyOutcome {
+                handled: effect != ActionEffect::Ignored,
+                effect: effect.as_str(),
+                action_id: Some(ActionId::EscapeContext.key()),
+                space_pan: None,
+            };
+        }
         return KeyOutcome::ignored();
     }
 
@@ -205,6 +218,9 @@ fn resolve_primary_key(key: &str, shift: bool) -> Option<ActionId> {
         ("z", false) => Some(ActionId::Undo),
         ("z", true) | ("y", false) => Some(ActionId::Redo),
         ("a", false) => Some(ActionId::SelectAll),
+        ("c", false) => Some(ActionId::CopySelection),
+        ("x", false) => Some(ActionId::CutSelection),
+        ("v", false) => Some(ActionId::PasteSelection),
         ("d", false) => Some(ActionId::DuplicateSelection),
         ("g", false) => Some(ActionId::GroupSelection),
         ("g", true) => Some(ActionId::UngroupSelection),
@@ -219,6 +235,7 @@ fn resolve_primary_key(key: &str, shift: bool) -> Option<ActionId> {
 
 fn resolve_shift_key(key: &str) -> Option<ActionId> {
     match key {
+        "Tab" => Some(ActionId::SelectPrevSibling),
         "ArrowLeft" => Some(ActionId::NudgeLeftFast),
         "ArrowRight" => Some(ActionId::NudgeRightFast),
         "ArrowUp" => Some(ActionId::NudgeUpFast),
@@ -243,13 +260,17 @@ const fn resolve_positional_code(mode: ToolMode, code: &str) -> Option<ActionId>
 }
 
 fn resolve_selection_key(engine: &CanvasEngine, key: &str) -> Option<ActionId> {
+    match key {
+        "Escape" => return Some(ActionId::EscapeContext),
+        "Tab" => return Some(ActionId::SelectNextSibling),
+        _ => {}
+    }
     if engine.selection.is_empty() {
         return None;
     }
     match key {
-        "Escape" => Some(ActionId::ClearSelection),
         "Delete" | "Backspace" => Some(ActionId::DeleteSelection),
-        "Enter" if engine.selection.len() == 1 => Some(ActionId::EditSelectedCard),
+        "Enter" if engine.selection.len() == 1 => Some(ActionId::EnterSelection),
         "ArrowLeft" => Some(ActionId::NudgeLeft),
         "ArrowRight" => Some(ActionId::NudgeRight),
         "ArrowUp" => Some(ActionId::NudgeUp),

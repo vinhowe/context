@@ -340,7 +340,7 @@ pub unsafe extern "C" fn canvas_search_actions_json(
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-/// Execute a registered action by key (`0=ignored, 1=handled, 2=open_palette, 3=export_trace`).
+/// Execute a registered action by key (`0=ignored, 1=handled, 2=open_palette, 3=export_trace, 4=edit_connector_label`).
 ///
 /// # Safety
 /// `action_id` must be null or a valid NUL-terminated UTF-8 C string.
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn canvas_run_action(
     })
 }
 
-/// Resolve and execute a normalized hardware key-down (`0=ignored, 1=handled, 2=open_palette, 4=space_pan_on`).
+/// Resolve and execute a normalized hardware key-down (`0=ignored, 1=handled, 2=open_palette, 3=export_trace, 4=space_pan_on, 6=edit_connector_label`).
 ///
 /// # Safety
 /// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
@@ -407,6 +407,7 @@ pub unsafe extern "C" fn canvas_handle_key_down(
             "handled" => 1,
             "open_palette" => 2,
             "export_trace" => 3,
+            "edit_connector_label" => 6,
             _ => 0,
         }
     })
@@ -818,6 +819,57 @@ pub extern "C" fn canvas_cycle_selection_connector_caps(handle: *mut CanvasHandl
     with_handle(handle, CanvasEngine::cycle_selection_connector_caps);
 }
 
+/// Return visible `FigJam` Connectors with screen-space mid-line label anchors as JSON; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_visible_connectors_json(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.visible_connectors(Vec2::new(viewport_w, viewport_h)))
+            .unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Set or clear a Connector's mid-line label by ID.
+///
+/// # Safety
+/// `node_id` and `label` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_connector_label(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    label: *const c_char,
+) -> bool {
+    if node_id.is_null() || label.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let label_s = unsafe { CStr::from_ptr(label) }.to_str().unwrap_or("");
+    with_handle(handle, |eng| {
+        eng.set_connector_label(&NodeId(id.to_owned()), label_s)
+    })
+}
+
+/// Hit-test a connector at `(screen_x, screen_y)`; returns node ID C string or null (caller frees with `canvas_free_string`).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_hit_test_connector_at(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) -> *mut c_char {
+    let hit = with_handle(handle, |eng| {
+        eng.hit_test_connector_at(Vec2::new(screen_x, screen_y))
+            .map(|id| id.0)
+    });
+    match hit.and_then(|id| CString::new(id).ok()) {
+        Some(cs) => cs.into_raw(),
+        None => ptr::null_mut(),
+    }
+}
+
 /// Prepare selection at `(screen_x, screen_y)` and return canonical context-menu actions as JSON; caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_prepare_context_menu_at_json(
@@ -841,11 +893,11 @@ pub extern "C" fn canvas_pointer_down_unified(
     y: f64,
     ts_ms: f64,
     pressure: f32,
-    shift: bool,
+    mods: u8,
     force_pan: bool,
 ) {
     with_handle(handle, |eng| {
-        eng.pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+        eng.pointer_down_unified(make_sample(x, y, ts_ms, pressure), mods, force_pan);
     });
 }
 
@@ -858,7 +910,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
     handle: *mut CanvasHandle,
     packed_xy_ts_p: *const f64,
     len: usize,
-    shift: bool,
+    mods: u8,
 ) {
     if packed_xy_ts_p.is_null() || len < 4 {
         return;
@@ -873,7 +925,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
             }
         }
         if !samples.is_empty() {
-            eng.pointer_move_unified(&samples, shift);
+            eng.pointer_move_unified(&samples, mods);
         }
     });
 }

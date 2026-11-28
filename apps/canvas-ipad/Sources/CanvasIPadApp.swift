@@ -83,6 +83,7 @@ struct CanvasIPadApp: App {
                 .ignoresSafeArea()
 
               SectionOverlayView(bridge: bridge)
+              ConnectorLabelOverlayView(bridge: bridge)
               CardLayoutOverlay(cards: bridge.renderedCards)
               SelectionOverlayView(
                 overlay: bridge.selectionOverlay,
@@ -257,15 +258,18 @@ struct CanvasIPadApp: App {
             if let bridge = session.bridge,
               !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
             {
+              let inlineEditing =
+                bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil
               SelectionBarView(
                 hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
-                isEditing: bridge.editSession != nil,
+                selectedCount: bridge.selectionOverlay.selected_ids.count,
+                isEditing: inlineEditing,
                 canGroup: bridge.selectionOverlay.can_group,
                 canUngroup: bridge.selectionOverlay.can_ungroup,
                 textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
-                inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
-                sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
-                connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
+                inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
+                sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
+                connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
                 colors: bridge.colors,
                 onSetFont: { bridge.setSelectionFont($0) },
                 onSetAlign: { bridge.setSelectionAlign($0) },
@@ -277,6 +281,13 @@ struct CanvasIPadApp: App {
                 onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
                 onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
                 onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
+                onEditConnectorLabel: {
+                  bridge.runAction(
+                    id: "connector.edit_label",
+                    viewportW: geo.size.width,
+                    viewportH: geo.size.height
+                  )
+                },
                 onRunAction: { actionId in
                   bridge.runAction(
                     id: actionId,

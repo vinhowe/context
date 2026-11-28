@@ -8,7 +8,13 @@ import { resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { CanvasSyncTransport } from "#lib/sync";
-import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import {
+  type CanvasBridge,
+  createCanvasBridge,
+  DEFAULT_TOOL_PREFS,
+  type PeerCursor,
+  type ToolPrefsSnapshot,
+} from "#lib/wasm/bridge";
 
 export interface InputBindings {
   getBridge: () => CanvasBridge | null;
@@ -45,13 +51,13 @@ function buildPointerCallbacks(b: InputBindings) {
       const drawing = !ev.forcePan && !b.getSpacePanning() && mode === "ink";
       b.setDrawingInk(drawing);
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
-      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.shift, ev.forcePan);
+      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
       if (drawing) b.getSync()?.sendPresence(ev.x, ev.y, true, true);
       b.onOverlayChanged();
       b.markDirty();
     },
-    onPointerMoveBatch: (packed: Float64Array, shift: boolean) => {
-      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, shift);
+    onPointerMoveBatch: (packed: Float64Array, mods: number) => {
+      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
       updateMoveSideEffects(b, packed);
       b.onOverlayChanged();
       b.markDirty();
@@ -163,8 +169,7 @@ interface RenderFrameArgs {
   hideReticle: boolean;
 }
 
-/** Read a zero-copy GPU frame view from WASM and render it onto the active surface. */
-export function renderCanvasFrame(args: RenderFrameArgs): void {
+function renderCanvasFrame(args: RenderFrameArgs): void {
   const reticle = computeHoverReticle({
     bridge: args.bridge,
     hoverPos: args.hoverPos,
@@ -195,6 +200,32 @@ export function createBrowserBoardDeps(): BoardSessionDeps<CanvasBridge, Surface
     listFolders,
     createBoard: (input) => createBoard(input ?? {}),
   };
+}
+
+interface StepFrameArgs {
+  el: HTMLCanvasElement;
+  dtSecs: number;
+  isDark: boolean;
+  dirty: boolean;
+  bridge: CanvasBridge | null;
+  renderer: SurfaceRenderer | null;
+  hoverPos: { x: number; y: number } | null;
+  toolMode: ToolMode;
+  toolPrefs: ToolPrefsSnapshot;
+  hideReticle: boolean;
+  onPeers: (peers: PeerCursor[]) => void;
+}
+
+/** Step presence interpolation and render one dirty canvas frame; returns remaining dirty state. */
+export function stepCanvasFrame(args: StepFrameArgs): boolean {
+  if (!args.bridge) return args.dirty;
+  const step = args.bridge.canvas.stepPresence(args.dtSecs);
+  if ((step & 1) !== 0) args.onPeers(args.bridge.readRemotePeers());
+  let dirty = args.dirty || (step & 2) !== 0;
+  if (!dirty || !args.renderer) return dirty;
+  dirty = false;
+  renderCanvasFrame({ ...args, bridge: args.bridge, renderer: args.renderer });
+  return dirty;
 }
 
 interface LoopHooks {

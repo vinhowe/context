@@ -16,6 +16,7 @@
   } from "@lucide/svelte";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
   import { type OklchColor, oklchToCss } from "#lib/color";
+  import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
@@ -25,6 +26,7 @@
 
   interface Props {
     hasSelection: boolean;
+    selectedCount: number;
     isEditing: boolean;
     canGroup: boolean;
     canUngroup: boolean;
@@ -34,6 +36,7 @@
     connectorStyle: ConnectorStyleView | null;
     colorPresets: OklchColor[];
     styleActions: SelectionStyleActions;
+    onEditConnectorLabel: () => void;
     onRunAction: (actionId: string) => void;
   }
 
@@ -176,10 +179,14 @@
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
       onCycleConnectorCaps={p.styleActions.cycleConnectorCaps}
+      onEditConnectorLabel={p.onEditConnectorLabel}
     />
 
     {#if !p.isEditing && p.hasSelection}
-      {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null}
+      {#if p.selectedCount >= 2}
+        <SelectionAlignControls selectedCount={p.selectedCount} onRunAction={p.onRunAction} />
+      {/if}
+      {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
         <Separator />
       {/if}
       {#if p.canGroup}

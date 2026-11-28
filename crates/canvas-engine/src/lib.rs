@@ -3,6 +3,8 @@
 //! and Semantic Tree projection.
 
 mod actions;
+mod align;
+mod clipboard;
 mod connector;
 mod editing;
 mod eraser;
@@ -30,7 +32,7 @@ use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub use actions::{ActionDescriptor, ActionEffect, ActionId};
-pub use editing::{EditSessionView, RenderedCard, VisibleSection};
+pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
 pub use frame::{
     FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
 };
@@ -63,6 +65,8 @@ pub struct CanvasEngine {
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
     pub(crate) spring_hold: Option<SpringHold>,
+    pub(crate) clipboard: Option<clipboard::ClipboardPayload>,
+    pub(crate) smart_dup: Option<clipboard::SmartDuplicateState>,
     peers: PeerTracker,
     action_mru: Vec<ActionId>,
     next_id_seq: u64,
@@ -102,6 +106,8 @@ impl CanvasEngine {
             undo: UndoStack::default(),
             space_pan_active: false,
             spring_hold: None,
+            clipboard: None,
+            smart_dup: None,
             peers: PeerTracker::default(),
             action_mru: Vec::with_capacity(MAX_ACTION_MRU),
             next_id_seq: 1,
@@ -195,12 +201,12 @@ impl CanvasEngine {
 
     /// Pointer down in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_down(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_down(self, screen, shift);
+        select::pointer_down(self, screen, if shift { MOD_SHIFT } else { 0 });
     }
 
     /// Pointer move in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_move(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_move(self, screen, shift);
+        select::pointer_move(self, screen, if shift { MOD_SHIFT } else { 0 });
     }
 
     /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
@@ -264,13 +270,45 @@ impl CanvasEngine {
         editing::visible_sections(self, viewport)
     }
 
+    /// Set or clear a Connector's mid-line label atomically.
+    pub fn set_connector_label(&mut self, node_id: &NodeId, label: &str) -> bool {
+        hierarchy::set_connector_label(self, node_id, label)
+    }
+
+    /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
+    #[must_use]
+    pub fn visible_connectors(&self, viewport: Vec2) -> Vec<VisibleConnector> {
+        editing::visible_connectors(self, viewport)
+    }
+
+    /// Hit-test a connector (polyline or label pill) at `screen_pos`.
+    #[must_use]
+    pub fn hit_test_connector_at(&self, screen_pos: Vec2) -> Option<NodeId> {
+        if !screen_pos.is_finite() {
+            return None;
+        }
+        let world = self.camera.screen_to_world(screen_pos);
+        let hit = geometry::hit_test_deep_node(
+            &self.sync.view_doc,
+            &self.sync.text,
+            world,
+            self.camera.zoom,
+        )?;
+        self.sync
+            .view_doc
+            .nodes
+            .get(&hit)
+            .is_some_and(|n| matches!(n.kind, NodeKind::Connector { .. }))
+            .then_some(hit)
+    }
+
     /// Prepare selection at `screen` and return canonical context-menu actions from `ActionRegistry`.
     pub fn prepare_context_menu_at(&mut self, screen: Vec2, is_apple: bool) -> Vec<ContextAction> {
         select::prepare_context_menu_at(self, screen, is_apple)
     }
 
     /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Lasso`, `Section`, `Connector`, `Ink`, `Eraser`).
-    pub fn pointer_down_unified(&mut self, sample: StylusSample, shift: bool, force_pan: bool) {
+    pub fn pointer_down_unified(&mut self, sample: StylusSample, mods: u8, force_pan: bool) {
         if !sample.screen.is_finite() {
             return;
         }
@@ -288,14 +326,14 @@ impl CanvasEngine {
             | ToolMode::Text
             | ToolMode::Lasso
             | ToolMode::Section
-            | ToolMode::Connector => select::pointer_down(self, sample.screen, shift),
+            | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
             ToolMode::Ink | ToolMode::Eraser => self.handle_input(&InputEvent::PointerDown(sample)),
             ToolMode::Hand => {}
         }
     }
 
     /// Unified pointer move routing across all active tool states.
-    pub fn pointer_move_unified(&mut self, samples: &[StylusSample], shift: bool) {
+    pub fn pointer_move_unified(&mut self, samples: &[StylusSample], mods: u8) {
         if samples.is_empty() {
             return;
         }
@@ -313,7 +351,7 @@ impl CanvasEngine {
             ToolState::Lasso { .. } => {
                 for s in samples {
                     if !s.is_predicted {
-                        select::pointer_move(self, s.screen, shift);
+                        select::pointer_move(self, s.screen, mods);
                     }
                 }
             }
@@ -326,7 +364,7 @@ impl CanvasEngine {
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
                 if let Some(last) = samples.last() {
-                    select::pointer_move(self, last.screen, shift);
+                    select::pointer_move(self, last.screen, mods);
                 }
             }
             ToolState::Idle
@@ -1503,8 +1541,8 @@ mod tests {
         let mut engine = CanvasEngine::new(BoardId("unified-pointer".to_owned()));
 
         engine.set_tool_mode(ToolMode::Hand);
-        engine.pointer_down_unified(sample(100.0, 100.0, 10), false, false);
-        engine.pointer_move_unified(&[sample(140.0, 120.0, 18)], false);
+        engine.pointer_down_unified(sample(100.0, 100.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(140.0, 120.0, 18)], 0);
         assert_eq!(engine.selection_overlay().hover_cursor, "grabbing");
         engine.pointer_up_unified(sample(140.0, 120.0, 24));
         assert!((engine.camera.origin.x + 40.0).abs() < 1e-6);
@@ -1512,8 +1550,8 @@ mod tests {
         engine.reset_camera();
 
         engine.set_tool_mode(ToolMode::Ink);
-        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
-        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), 0, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], 0);
         engine.pointer_up_unified(sample(200.0, 100.0, 46));
         assert_eq!(engine.doc().nodes.len(), 1);
     }
@@ -1522,8 +1560,8 @@ mod tests {
     fn ink_selection_style_and_context_menu_project_from_rust() {
         let mut engine = CanvasEngine::new(BoardId("unified-context".to_owned()));
         engine.set_tool_mode(ToolMode::Ink);
-        engine.pointer_down_unified(sample(100.0, 100.0, 30), false, false);
-        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], false);
+        engine.pointer_down_unified(sample(100.0, 100.0, 30), 0, false);
+        engine.pointer_move_unified(&[sample(160.0, 100.0, 38)], 0);
         engine.pointer_up_unified(sample(200.0, 100.0, 46));
         let ink_id = engine.doc().nodes.keys().next().unwrap().clone();
 
@@ -1561,8 +1599,8 @@ mod tests {
             .create_card(Rect::new(500.0, 500.0, 120.0, 80.0), "Outside")
             .unwrap();
         engine.set_tool_mode(ToolMode::Ink);
-        engine.pointer_down_unified(sample(140.0, 220.0, 10), false, false);
-        engine.pointer_move_unified(&[sample(190.0, 220.0, 20)], false);
+        engine.pointer_down_unified(sample(140.0, 220.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(190.0, 220.0, 20)], 0);
         engine.pointer_up_unified(sample(190.0, 220.0, 30));
         let ink_in = engine
             .doc()
@@ -1585,14 +1623,14 @@ mod tests {
         assert!(key.handled);
         assert_eq!(engine.tool_mode, ToolMode::Lasso);
 
-        engine.pointer_down_unified(sample(60.0, 60.0, 60), false, false);
+        engine.pointer_down_unified(sample(60.0, 60.0, 60), 0, false);
         engine.pointer_move_unified(
             &[
                 sample(280.0, 60.0, 70),
                 sample(280.0, 280.0, 80),
                 sample(60.0, 280.0, 90),
             ],
-            false,
+            0,
         );
         assert!(engine.selection_overlay().lasso_polygon.len() >= 4);
         engine.pointer_up_unified(sample(60.0, 60.0, 100));
@@ -1641,9 +1679,9 @@ mod tests {
         );
 
         engine.selection.clear();
-        engine.pointer_down_unified(sample(110.0, 110.0, 110), false, false);
+        engine.pointer_down_unified(sample(110.0, 110.0, 110), 0, false);
         assert!(engine.selection.contains(&group_id));
-        engine.pointer_move_unified(&[sample(160.0, 140.0, 120)], false);
+        engine.pointer_move_unified(&[sample(160.0, 140.0, 120)], 0);
         engine.pointer_up_unified(sample(160.0, 140.0, 130));
         assert!((engine.doc().nodes.get(&a).unwrap().bounds.x - 130.0).abs() < 1e-4);
         assert!((engine.doc().nodes.get(&b).unwrap().bounds.x - 310.0).abs() < 1e-4);
@@ -1700,14 +1738,14 @@ mod tests {
             vp,
         );
         assert!(sec_key.handled);
-        engine.pointer_down_unified(sample(300.0, 100.0, 20), false, false);
-        engine.pointer_move_unified(&[sample(700.0, 400.0, 30)], false);
+        engine.pointer_down_unified(sample(300.0, 100.0, 20), 0, false);
+        engine.pointer_move_unified(&[sample(700.0, 400.0, 30)], 0);
         engine.pointer_up_unified(sample(700.0, 400.0, 40));
         let sec_id = engine.selection.iter().next().unwrap().clone();
 
         engine.selection.clear();
-        engine.pointer_down_unified(sample(80.0, 80.0, 50), false, false);
-        engine.pointer_move_unified(&[sample(420.0, 220.0, 60)], false);
+        engine.pointer_down_unified(sample(80.0, 80.0, 50), 0, false);
+        engine.pointer_move_unified(&[sample(420.0, 220.0, 60)], 0);
         engine.pointer_up_unified(sample(420.0, 220.0, 70));
         (engine, sec_id, card)
     }
@@ -1727,9 +1765,9 @@ mod tests {
         let hdr = &engine.visible_sections(vp)[0];
         let hdr_pt = Vec2::new(hdr.header_x + 15.0, hdr.header_y + 10.0);
         engine.selection.clear();
-        engine.pointer_down_unified(sample(hdr_pt.x, hdr_pt.y, 80), false, false);
+        engine.pointer_down_unified(sample(hdr_pt.x, hdr_pt.y, 80), 0, false);
         assert!(engine.selection.contains(&sec_id));
-        engine.pointer_move_unified(&[sample(hdr_pt.x + 40.0, hdr_pt.y + 30.0, 90)], false);
+        engine.pointer_move_unified(&[sample(hdr_pt.x + 40.0, hdr_pt.y + 30.0, 90)], 0);
         engine.pointer_up_unified(sample(hdr_pt.x + 40.0, hdr_pt.y + 30.0, 100));
         let card_after = engine.doc().nodes.get(&card).unwrap().bounds;
         assert!((card_after.x - (card_before.x + 40.0)).abs() < 1.0);
@@ -1749,8 +1787,8 @@ mod tests {
             .find(|h| h.kind == ResizeHandle::Se)
             .unwrap()
             .clone();
-        engine.pointer_down_unified(sample(se.x, se.y, 110), false, false);
-        engine.pointer_move_unified(&[sample(se.x + 120.0, se.y + 80.0, 120)], false);
+        engine.pointer_down_unified(sample(se.x, se.y, 110), 0, false);
+        engine.pointer_move_unified(&[sample(se.x + 120.0, se.y + 80.0, 120)], 0);
         engine.pointer_up_unified(sample(se.x + 120.0, se.y + 80.0, 130));
         assert_eq!(engine.doc().nodes.get(&card).unwrap().bounds, card_before);
         assert!(engine.doc().nodes.get(&sec_id).unwrap().bounds.width > 480.0);
@@ -1765,14 +1803,14 @@ mod tests {
 
         // Dragging empty interior space inside a populated Section starts a marquee & selects its child.
         engine.selection.clear();
-        engine.pointer_down_unified(sample(sec_b.x + 20.0, sec_b.y + 20.0, 200), false, false);
+        engine.pointer_down_unified(sample(sec_b.x + 20.0, sec_b.y + 20.0, 200), 0, false);
         engine.pointer_move_unified(
             &[sample(
                 card_b.x + card_b.width + 20.0,
                 card_b.y + card_b.height + 20.0,
                 210,
             )],
-            false,
+            0,
         );
         engine.pointer_up_unified(sample(
             card_b.x + card_b.width + 20.0,
@@ -1784,11 +1822,7 @@ mod tests {
 
         // Clicking the Section border selects the Section itself.
         engine.selection.clear();
-        engine.pointer_down_unified(
-            sample(sec_b.x + sec_b.width, sec_b.y + 80.0, 230),
-            false,
-            false,
-        );
+        engine.pointer_down_unified(sample(sec_b.x + sec_b.width, sec_b.y + 80.0, 230), 0, false);
         engine.pointer_up_unified(sample(sec_b.x + sec_b.width, sec_b.y + 80.0, 240));
         assert!(engine.selection.contains(&sec_id));
     }
@@ -1812,8 +1846,8 @@ mod tests {
             vp,
         );
         assert!(key.handled);
-        engine.pointer_down_unified(sample(220.0, 170.0, 20), false, false);
-        engine.pointer_move_unified(&[sample(400.0, 310.0, 30)], false);
+        engine.pointer_down_unified(sample(220.0, 170.0, 20), 0, false);
+        engine.pointer_move_unified(&[sample(400.0, 310.0, 30)], 0);
         assert!(engine.selection_overlay().connector_snap_point.is_some());
         assert!(engine.prepare_frame(vp).ink_segment_count() >= 3);
         engine.pointer_up_unified(sample(400.0, 310.0, 40));
@@ -1898,5 +1932,651 @@ mod tests {
         engine.selection.insert(a);
         engine.selection.insert(conn_id);
         assert!(!engine.selection_overlay().can_group);
+    }
+
+    #[test]
+    fn deep_select_and_shift_toggle_inside_group() {
+        let (mut engine, group_id, a, b) = setup_grouped_cards();
+        engine.selection.clear();
+
+        // Cmd/Ctrl+Click inside collapsed group selects leaf Card A directly without entering group.
+        engine.pointer_down_unified(sample(120.0, 110.0, 150), MOD_PRIMARY, false);
+        engine.pointer_up_unified(sample(120.0, 110.0, 160));
+        assert_eq!(engine.entered_group, None);
+        assert_eq!(engine.selection.len(), 1);
+        assert!(engine.selection.contains(&a));
+        assert!(!engine.selection.contains(&group_id));
+
+        // Cmd/Ctrl+Shift+Click adds leaf Card B to selection, and toggles it back off cleanly.
+        engine.pointer_down_unified(sample(300.0, 110.0, 170), MOD_PRIMARY | MOD_SHIFT, false);
+        engine.pointer_up_unified(sample(300.0, 110.0, 180));
+        assert_eq!(engine.selection.len(), 2);
+        assert!(engine.selection.contains(&a));
+        assert!(engine.selection.contains(&b));
+
+        engine.pointer_down_unified(sample(300.0, 110.0, 190), MOD_PRIMARY | MOD_SHIFT, false);
+        engine.pointer_up_unified(sample(300.0, 110.0, 200));
+        assert_eq!(engine.selection.len(), 1);
+        assert!(engine.selection.contains(&a));
+        assert!(!engine.selection.contains(&b));
+    }
+
+    #[test]
+    fn alt_drag_duplicates_and_alt_resize_from_center() {
+        let mut engine = CanvasEngine::new(BoardId("alt-matrix".to_owned()));
+        let card = engine
+            .create_card(Rect::new(100.0, 100.0, 160.0, 100.0), "Original")
+            .unwrap();
+        let orig_bounds = engine.doc().nodes.get(&card).unwrap().bounds;
+
+        // Alt+Drag creates a duplicate at new position while leaving original stationary.
+        engine.pointer_down_unified(sample(150.0, 140.0, 10), MOD_ALT, false);
+        engine.pointer_move_unified(&[sample(250.0, 180.0, 20)], MOD_ALT);
+        assert_eq!(engine.doc().nodes.len(), 2);
+        engine.pointer_up_unified(sample(250.0, 180.0, 30));
+        assert_eq!(engine.doc().nodes.len(), 2);
+        assert_eq!(engine.doc().nodes.get(&card).unwrap().bounds, orig_bounds);
+        let clone_id = engine.selection.iter().next().unwrap().clone();
+        assert_ne!(clone_id, card);
+        assert_eq!(engine.sync.text.get_text(&clone_id.0), "Original");
+        assert!((engine.doc().nodes.get(&clone_id).unwrap().bounds.x - 200.0).abs() < 1e-4);
+
+        // Undo removes the Alt+Drag duplicate cleanly.
+        assert!(engine.undo());
+        assert_eq!(engine.doc().nodes.len(), 1);
+
+        // Alt+Resize from SE handle keeps center fixed.
+        engine.selection.clear();
+        engine.selection.insert(card.clone());
+        let before_center = Vec2::new(
+            orig_bounds.x + orig_bounds.width * 0.5,
+            orig_bounds.y + orig_bounds.height * 0.5,
+        );
+        let se = engine
+            .selection_overlay()
+            .handles
+            .iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap()
+            .clone();
+        engine.pointer_down_unified(sample(se.x, se.y, 40), MOD_ALT, false);
+        engine.pointer_move_unified(&[sample(se.x + 40.0, se.y + 30.0, 50)], MOD_ALT);
+        engine.pointer_up_unified(sample(se.x + 40.0, se.y + 30.0, 60));
+        let resized = engine.doc().nodes.get(&card).unwrap().bounds;
+        let after_center = Vec2::new(
+            resized.x + resized.width * 0.5,
+            resized.y + resized.height * 0.5,
+        );
+        assert!((after_center.x - before_center.x).abs() < 1e-4);
+        assert!((after_center.y - before_center.y).abs() < 1e-4);
+        assert!((resized.width - (orig_bounds.width + 80.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn cmd_drag_suspends_snap_and_shift_locks_axis_resize_aspect_rotate_15deg() {
+        let mut engine = CanvasEngine::new(BoardId("mod-matrix".to_owned()));
+        let a = engine
+            .create_card(Rect::new(40.0, 40.0, 160.0, 80.0), "A")
+            .unwrap();
+        let _b = engine
+            .create_card(Rect::new(300.0, 40.0, 160.0, 80.0), "B")
+            .unwrap();
+
+        // Cmd/Ctrl+Drag suspends smart snapping even within snap threshold (dy = 3px).
+        engine.pointer_down_unified(sample(80.0, 70.0, 10), MOD_PRIMARY, false);
+        engine.pointer_move_unified(&[sample(80.0, 73.0, 20)], MOD_PRIMARY);
+        assert!(engine.selection_overlay().snap_guides.is_empty());
+        engine.pointer_up_unified(sample(80.0, 73.0, 30));
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.y - 43.0).abs() < 1e-4);
+
+        // Shift+Drag axis-locks dominant direction (dx=100, dy=12 -> pure horizontal).
+        let before_a = engine.doc().nodes.get(&a).unwrap().bounds;
+        engine.pointer_down_unified(sample(80.0, 73.0, 40), 0, false);
+        engine.pointer_move_unified(&[sample(180.0, 85.0, 50)], MOD_SHIFT);
+        engine.pointer_up_unified(sample(180.0, 85.0, 60));
+        let after_a = engine.doc().nodes.get(&a).unwrap().bounds;
+        assert!((after_a.x - (before_a.x + 100.0)).abs() < 1e-4);
+        assert!((after_a.y - before_a.y).abs() < 1e-4);
+
+        // Shift+Resize preserves aspect ratio (2:1).
+        let se = engine
+            .selection_overlay()
+            .handles
+            .iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap()
+            .clone();
+        engine.pointer_down_unified(sample(se.x, se.y, 70), MOD_SHIFT, false);
+        engine.pointer_move_unified(&[sample(se.x + 80.0, se.y + 10.0, 80)], MOD_SHIFT);
+        engine.pointer_up_unified(sample(se.x + 80.0, se.y + 10.0, 90));
+        let asp = engine.doc().nodes.get(&a).unwrap().bounds;
+        assert!((asp.width / asp.height - 2.0).abs() < 0.02);
+
+        // Shift+Rotate snaps delta to 15-degree increments (pi / 12).
+        let overlay = engine.selection_overlay();
+        let rh = overlay.rotate_handle.unwrap();
+        let sb = overlay.selection_box.unwrap();
+        let pivot = Vec2::new(sb.x + sb.width * 0.5, sb.y + sb.height * 0.5);
+        engine.pointer_down_unified(sample(rh.x, rh.y, 100), MOD_SHIFT, false);
+        let start_ang = (rh.y - pivot.y).atan2(rh.x - pivot.x);
+        let target_ang = start_ang + 20.0_f64.to_radians();
+        let r = 80.0;
+        let tgt = Vec2::new(
+            pivot.x + r * target_ang.cos(),
+            pivot.y + r * target_ang.sin(),
+        );
+        engine.pointer_move_unified(&[sample(tgt.x, tgt.y, 110)], MOD_SHIFT);
+        engine.pointer_up_unified(sample(tgt.x, tgt.y, 120));
+        let rot = engine.doc().nodes.get(&a).unwrap().rotation_rad;
+        let expected_15 = 15.0_f64.to_radians();
+        assert!((rot - expected_15).abs() < 1e-4);
+    }
+
+    fn press_handled(engine: &mut CanvasEngine, key: &str, code: &str, mods: u8, vp: Vec2) {
+        let out = engine.handle_key_down(
+            &KeyPress {
+                key,
+                code,
+                mods,
+                now_ms: 200,
+            },
+            vp,
+        );
+        assert!(out.handled, "expected {key} ({code}) to be handled");
+    }
+
+    #[test]
+    fn keyboard_hierarchy_enter_and_tab_navigation() {
+        let (mut engine, group_id, a, b) = setup_grouped_cards();
+        let vp = Vec2::new(1000.0, 700.0);
+
+        assert_eq!(engine.selection.iter().next(), Some(&group_id));
+        press_handled(&mut engine, "Enter", "Enter", 0, vp);
+        assert_eq!(engine.entered_group.as_ref(), Some(&group_id));
+        assert_eq!(engine.selection.iter().next(), Some(&a));
+
+        press_handled(&mut engine, "Tab", "Tab", 0, vp);
+        assert_eq!(engine.selection.iter().next(), Some(&b));
+        press_handled(&mut engine, "Tab", "Tab", MOD_SHIFT, vp);
+        assert_eq!(engine.selection.iter().next(), Some(&a));
+    }
+
+    #[test]
+    fn keyboard_hierarchy_esc_cascade() {
+        let (mut engine, group_id, _, _) = setup_grouped_cards();
+        let vp = Vec2::new(1000.0, 700.0);
+        press_handled(&mut engine, "Enter", "Enter", 0, vp);
+        press_handled(&mut engine, "Enter", "Enter", 0, vp);
+        assert!(matches!(engine.tool, ToolState::EditingText { .. }));
+
+        press_handled(&mut engine, "Escape", "Escape", 0, vp);
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert_eq!(engine.entered_group.as_ref(), Some(&group_id));
+
+        press_handled(&mut engine, "Escape", "Escape", 0, vp);
+        assert_eq!(engine.entered_group, None);
+        assert_eq!(engine.selection.iter().next(), Some(&group_id));
+
+        press_handled(&mut engine, "Escape", "Escape", 0, vp);
+        assert!(engine.selection.is_empty());
+    }
+
+    fn make_bound_conn(
+        id: &str,
+        parent: Option<NodeId>,
+        start: NodeId,
+        end: NodeId,
+        label: Option<&str>,
+    ) -> Node {
+        Node {
+            id: NodeId(id.to_owned()),
+            parent,
+            bounds: Rect::new(200.0, 100.0, 60.0, 40.0),
+            rotation_rad: 0.0,
+            z_order: "a00090".to_owned(),
+            kind: NodeKind::Connector {
+                start: canvas_schema::ConnectorEndpoint::Bound {
+                    node_id: start,
+                    anchor: Vec2::new(1.0, 0.5),
+                },
+                end: canvas_schema::ConnectorEndpoint::Bound {
+                    node_id: end,
+                    anchor: Vec2::new(0.0, 0.5),
+                },
+                color: Oklch::new(0.54, 0.0, 0.0, 1.0),
+                width: 2.5,
+                start_cap: canvas_schema::ConnectorCap::None,
+                end_cap: canvas_schema::ConnectorCap::Arrow,
+                label: label.map(str::to_owned),
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn structural_clipboard_preserves_internal_and_detaches_external() {
+        let (mut engine, group_id, a, b) = setup_grouped_cards();
+        let vp = Vec2::new(1200.0, 800.0);
+        let outside = engine
+            .create_card(Rect::new(500.0, 80.0, 120.0, 80.0), "Outside")
+            .unwrap();
+        let conn_int = make_bound_conn(
+            "conn-int",
+            Some(group_id.clone()),
+            a.clone(),
+            b,
+            Some("internal"),
+        );
+        let conn_ext = make_bound_conn("conn-ext", Some(group_id.clone()), a, outside, None);
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![conn_int, conn_ext],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        engine.selection.clear();
+        engine.selection.insert(group_id.clone());
+        press_handled(&mut engine, "x", "KeyX", MOD_PRIMARY, vp);
+        assert!(!engine.doc().nodes.contains_key(&group_id));
+        press_handled(&mut engine, "v", "KeyV", MOD_PRIMARY, vp);
+
+        let pasted_group = engine.selection.iter().next().unwrap().clone();
+        let pasted_cards: Vec<&Node> = engine
+            .doc()
+            .nodes
+            .values()
+            .filter(|n| {
+                n.parent.as_ref() == Some(&pasted_group) && matches!(n.kind, NodeKind::Card { .. })
+            })
+            .collect();
+        assert_eq!(pasted_cards.len(), 2);
+        assert!(
+            pasted_cards
+                .iter()
+                .any(|c| engine.sync.text.get_text(&c.id.0) == "Alpha")
+        );
+
+        let int_c = engine
+            .doc()
+            .nodes
+            .values()
+            .find(|n| {
+                n.parent.as_ref() == Some(&pasted_group)
+                    && matches!(&n.kind, NodeKind::Connector { label: Some(l), .. } if l == "internal")
+            })
+            .unwrap();
+        assert!(matches!(
+            &int_c.kind,
+            NodeKind::Connector { start, end, .. }
+                if start.bound_node_id().is_some() && end.bound_node_id().is_some()
+        ));
+
+        let ext_c = engine
+            .doc()
+            .nodes
+            .values()
+            .find(|n| {
+                n.parent.as_ref() == Some(&pasted_group)
+                    && matches!(&n.kind, NodeKind::Connector { label: None, .. })
+            })
+            .unwrap();
+        assert!(matches!(
+            &ext_c.kind,
+            NodeKind::Connector {
+                end: canvas_schema::ConnectorEndpoint::Free { .. },
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn smart_duplicate_repeats_nudge_and_alt_drag_offset() {
+        let mut engine = CanvasEngine::new(BoardId("smart-dup".to_owned()));
+        let vp = Vec2::new(1200.0, 800.0);
+        let s0 = engine
+            .create_card(Rect::new(40.0, 300.0, 100.0, 60.0), "S0")
+            .unwrap();
+        engine.selection.insert(s0);
+        let _ = engine.run_action(ActionId::DuplicateSelection, vp);
+        let s1 = engine.selection.iter().next().unwrap().clone();
+        for _ in 0..5 {
+            let _ = engine.run_action(ActionId::NudgeRightFast, vp);
+        }
+        let s1_x = engine.doc().nodes.get(&s1).unwrap().bounds.x;
+        let _ = engine.run_action(ActionId::DuplicateSelection, vp);
+        let s2 = engine.selection.iter().next().unwrap().clone();
+        let s2_x = engine.doc().nodes.get(&s2).unwrap().bounds.x;
+        assert!((s2_x - (s1_x + 50.0)).abs() < 1e-4);
+
+        engine.pointer_down_unified(sample(s2_x + 20.0, 320.0, 10), MOD_ALT, false);
+        engine.pointer_move_unified(&[sample(s2_x + 120.0, 320.0, 20)], MOD_ALT);
+        engine.pointer_up_unified(sample(s2_x + 120.0, 320.0, 30));
+        let s3 = engine.selection.iter().next().unwrap().clone();
+        let s3_x = engine.doc().nodes.get(&s3).unwrap().bounds.x;
+        let _ = engine.run_action(ActionId::DuplicateSelection, vp);
+        let s4 = engine.selection.iter().next().unwrap().clone();
+        let s4_x = engine.doc().nodes.get(&s4).unwrap().bounds.x;
+        assert!((s4_x - (s3_x + 100.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn multi_select_align_and_distribute_work_atomically_across_groups_and_ink() {
+        let mut engine = CanvasEngine::new(BoardId("align-3c".to_owned()));
+        let vp = Vec2::new(1200.0, 800.0);
+        let c1 = engine
+            .create_card(Rect::new(40.0, 40.0, 100.0, 60.0), "C1")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(220.0, 120.0, 100.0, 60.0), "C2")
+            .unwrap();
+
+        // Ink stroke at x=400..460, y=200.
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(400.0, 200.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(460.0, 200.0, 20)], 0);
+        engine.pointer_up_unified(sample(460.0, 200.0, 30));
+        let ink_id = engine
+            .doc()
+            .nodes
+            .keys()
+            .find(|id| id.0.starts_with("ink-"))
+            .unwrap()
+            .clone();
+
+        engine.set_tool_mode(ToolMode::Select);
+        engine.selection.clear();
+        engine.selection.insert(c1.clone());
+        engine.selection.insert(c2.clone());
+        engine.selection.insert(ink_id.clone());
+
+        // Distribute Horizontal spaces c2 evenly between c1 (40..140) and ink (~400..460).
+        let _ = engine.run_action(ActionId::DistributeHorizontal, vp);
+        let b1 = engine.doc().nodes.get(&c1).unwrap().bounds;
+        let b2 = engine.doc().nodes.get(&c2).unwrap().bounds;
+        let bi = engine.doc().nodes.get(&ink_id).unwrap().bounds;
+        let gap1 = b2.x - (b1.x + b1.width);
+        let gap2 = bi.x - (b2.x + b2.width);
+        assert!((gap1 - gap2).abs() < 1.0);
+
+        // Align Left moves all 3 to x = min_x (40.0), including InkStroke.origin!
+        let _ = engine.run_action(ActionId::AlignLeft, vp);
+        assert!((engine.doc().nodes.get(&c2).unwrap().bounds.x - 40.0).abs() < 1e-4);
+        if let NodeKind::Ink(stroke) = &engine.doc().nodes.get(&ink_id).unwrap().kind {
+            assert!((stroke.origin.x - 40.0).abs() < 6.0);
+        } else {
+            panic!("expected ink node");
+        }
+        assert!(engine.undo());
+        assert!((engine.doc().nodes.get(&c2).unwrap().bounds.x - b2.x).abs() < 1e-4);
+    }
+
+    fn assert_connector_endpoints_bound(
+        engine: &CanvasEngine,
+        conn_id: &NodeId,
+        a: &NodeId,
+        b: &NodeId,
+    ) {
+        let NodeKind::Connector { start, end, .. } = &engine.doc().nodes.get(conn_id).unwrap().kind
+        else {
+            panic!("expected connector");
+        };
+        assert_eq!(start.bound_node_id(), Some(a));
+        assert_eq!(end.bound_node_id(), Some(b));
+    }
+
+    #[test]
+    fn connector_label_and_body_drag_detach_and_semantic_projection() {
+        let (mut engine, conn_id, a, b) = setup_bound_connector();
+        let vp = Vec2::new(1200.0, 800.0);
+
+        assert!(engine.set_connector_label(&conn_id, "depends on"));
+        let vis = engine.visible_connectors(vp);
+        assert_eq!(vis.len(), 1);
+        assert_eq!(vis[0].label.as_deref(), Some("depends on"));
+        assert_eq!(
+            engine
+                .hit_test_connector_at(Vec2::new(vis[0].mid_x, vis[0].mid_y))
+                .as_ref(),
+            Some(&conn_id)
+        );
+        let sem = engine.semantic_tree();
+        let c_sem = sem.reading_order.iter().find(|n| n.id == conn_id).unwrap();
+        assert!(c_sem.label.contains("depends on"));
+        assert_eq!(c_sem.source_id, Some(a.clone()));
+        assert_eq!(c_sem.target_id, Some(b.clone()));
+
+        // Zero-movement click on connector midpoint must NOT detach Bound endpoints.
+        let mid = Vec2::new(vis[0].mid_x, vis[0].mid_y);
+        engine.pointer_down_unified(sample(mid.x, mid.y, 100), 0, false);
+        engine.pointer_up_unified(sample(mid.x, mid.y, 110));
+        assert_connector_endpoints_bound(&engine, &conn_id, &a, &b);
+
+        // Dragging connector body detaches Bound endpoints to Free and undoes back to Bound.
+        engine.pointer_down_unified(sample(mid.x, mid.y, 120), 0, false);
+        engine.pointer_move_unified(&[sample(mid.x + 60.0, mid.y + 40.0, 130)], 0);
+        engine.pointer_up_unified(sample(mid.x + 60.0, mid.y + 40.0, 140));
+        assert!(matches!(
+            &engine.doc().nodes.get(&conn_id).unwrap().kind,
+            NodeKind::Connector {
+                start: canvas_schema::ConnectorEndpoint::Free { .. },
+                end: canvas_schema::ConnectorEndpoint::Free { .. },
+                ..
+            }
+        ));
+
+        assert!(engine.undo());
+        assert_connector_endpoints_bound(&engine, &conn_id, &a, &b);
+    }
+
+    fn insert_media_node(engine: &mut CanvasEngine, id: &str, bounds: Rect) -> NodeId {
+        let node_id = NodeId(id.to_owned());
+        let node = Node {
+            id: node_id.clone(),
+            parent: None,
+            bounds,
+            rotation_rad: 0.0,
+            z_order: "a00099".to_owned(),
+            kind: NodeKind::Media {
+                source: canvas_schema::MediaSource::Image {
+                    blob: canvas_schema::BlobHash("sha256:test".to_owned()),
+                    mime: "image/png".to_owned(),
+                },
+                is_locked: false,
+            },
+            extra: BTreeMap::new(),
+        };
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![node],
+                agent_turn: None,
+            })
+            .unwrap();
+        node_id
+    }
+
+    fn drag_resize_handle(
+        engine: &mut CanvasEngine,
+        kind: ResizeHandle,
+        delta: Vec2,
+        mods: u8,
+    ) -> Rect {
+        let handle = engine
+            .selection_overlay()
+            .handles
+            .into_iter()
+            .find(|h| h.kind == kind)
+            .unwrap();
+        engine.pointer_down_unified(sample(handle.x, handle.y, 10), mods, false);
+        engine.pointer_move_unified(&[sample(handle.x + delta.x, handle.y + delta.y, 20)], mods);
+        engine.pointer_up_unified(sample(handle.x + delta.x, handle.y + delta.y, 30));
+        let id = engine.selection.iter().next().unwrap();
+        engine.doc().nodes.get(id).unwrap().bounds
+    }
+
+    fn assert_rect_approx(actual: Rect, expected: Rect) {
+        assert!(
+            (actual.x - expected.x).abs() < 1e-4,
+            "x: {actual:?} != {expected:?}"
+        );
+        assert!(
+            (actual.y - expected.y).abs() < 1e-4,
+            "y: {actual:?} != {expected:?}"
+        );
+        assert!(
+            (actual.width - expected.width).abs() < 1e-4,
+            "w: {actual:?} != {expected:?}"
+        );
+        assert!(
+            (actual.height - expected.height).abs() < 1e-4,
+            "h: {actual:?} != {expected:?}"
+        );
+    }
+
+    #[test]
+    fn shift_resize_shrink_media_preserves_aspect_ratio() {
+        let mut engine = CanvasEngine::new(BoardId("aspect-shrink-media".to_owned()));
+        let wide = insert_media_node(&mut engine, "m-wide", Rect::new(100.0, 100.0, 400.0, 100.0));
+        engine.selection.insert(wide);
+        let b = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(-370.0, -80.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(b, Rect::new(100.0, 100.0, 96.0, 24.0));
+
+        let tall = insert_media_node(&mut engine, "m-tall", Rect::new(100.0, 300.0, 100.0, 400.0));
+        engine.selection.clear();
+        engine.selection.insert(tall);
+        let bt = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Nw,
+            Vec2::new(85.0, 385.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(bt, Rect::new(176.0, 604.0, 24.0, 96.0));
+    }
+
+    #[test]
+    fn shift_resize_shrink_card_preserves_aspect_ratio() {
+        let mut engine = CanvasEngine::new(BoardId("aspect-shrink-card".to_owned()));
+        let wide_card = engine
+            .create_card(
+                Rect::new(600.0, 100.0, 400.0, 100.0),
+                "Hello world wide card text",
+            )
+            .unwrap();
+        engine.selection.insert(wide_card);
+        let bc = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(-300.0, -80.0),
+            MOD_SHIFT,
+        );
+        assert!(bc.width >= 120.0 - 1e-4);
+        assert!((bc.width / bc.height - 4.0).abs() < 1e-4);
+
+        let wide_wrap = engine
+            .create_card(
+                Rect::new(600.0, 300.0, 400.0, 100.0),
+                "A somewhat longer line of card text that wraps when narrowed",
+            )
+            .unwrap();
+        engine.selection.clear();
+        engine.selection.insert(wide_wrap);
+        let bw = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(0.0, -60.0),
+            MOD_SHIFT,
+        );
+        assert!(bw.width >= 120.0 - 1e-4);
+        assert!((bw.width / bw.height - 4.0).abs() < 1e-4);
+
+        let tall_card = engine
+            .create_card(Rect::new(1100.0, 100.0, 120.0, 480.0), "Tall")
+            .unwrap();
+        engine.selection.clear();
+        engine.selection.insert(tall_card);
+        let btc = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(-60.0, -300.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(btc, Rect::new(1100.0, 100.0, 120.0, 480.0));
+    }
+
+    #[test]
+    fn shift_resize_single_axis_corner_drag_scales_proportionally() {
+        let mut engine = CanvasEngine::new(BoardId("aspect-single-axis".to_owned()));
+        let card = engine
+            .create_card(Rect::new(200.0, 200.0, 120.0, 120.0), "Sq")
+            .unwrap();
+        let media = insert_media_node(&mut engine, "m-sq", Rect::new(500.0, 200.0, 100.0, 100.0));
+
+        engine.selection.insert(card);
+        let b1 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(0.0, 100.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(b1, Rect::new(200.0, 200.0, 220.0, 220.0));
+
+        engine.selection.clear();
+        engine.selection.insert(media);
+        let b2 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Nw,
+            Vec2::new(0.0, -100.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(b2, Rect::new(400.0, 100.0, 200.0, 200.0));
+        let b3 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Ne,
+            Vec2::new(100.0, 0.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(b3, Rect::new(400.0, 0.0, 300.0, 300.0));
+        let b4 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Sw,
+            Vec2::new(0.0, 100.0),
+            MOD_SHIFT,
+        );
+        assert_rect_approx(b4, Rect::new(300.0, 0.0, 400.0, 400.0));
+    }
+
+    #[test]
+    fn shift_alt_resize_single_axis_corner_drag_preserves_center() {
+        let mut engine = CanvasEngine::new(BoardId("aspect-single-axis-center".to_owned()));
+        let card = engine
+            .create_card(Rect::new(200.0, 200.0, 120.0, 120.0), "Sq")
+            .unwrap();
+        let media = insert_media_node(&mut engine, "m-sq", Rect::new(500.0, 200.0, 100.0, 100.0));
+
+        engine.selection.insert(card);
+        let b1 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(0.0, 100.0),
+            MOD_SHIFT | MOD_ALT,
+        );
+        assert_rect_approx(b1, Rect::new(100.0, 100.0, 320.0, 320.0));
+
+        engine.selection.clear();
+        engine.selection.insert(media);
+        let b2 = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Nw,
+            Vec2::new(-50.0, 0.0),
+            MOD_SHIFT | MOD_ALT,
+        );
+        assert_rect_approx(b2, Rect::new(450.0, 150.0, 200.0, 200.0));
     }
 }

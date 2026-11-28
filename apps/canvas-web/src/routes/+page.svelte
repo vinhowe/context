@@ -1,29 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
+  import type { BoardSessionManager } from "#lib/board-session";
   import type { BoardSummary, FolderSummary } from "#lib/boards-api";
   import {
-    buildContextMenuState,
     type CanvasHudState,
-    type CanvasOverlaySnapshot,
     createKeyHandlers,
     createPrefsActions,
     createSelectionStyleActions,
     DEFAULT_HUD_STATE,
-    EMPTY_OVERLAY_SNAPSHOT,
     executeCanvasAction,
+  } from "#lib/canvas-actions";
+  import { parseToolMode, resolveCanvasCursor } from "#lib/canvas-helpers";
+  import {
+    buildContextMenuState,
+    type CanvasOverlaySnapshot,
+    EMPTY_OVERLAY_SNAPSHOT,
     readHudSlice,
     readOverlaySnapshot,
-    resolveDoubleClickEdit,
-  } from "#lib/canvas-actions";
-  import {
-    buildInputController,
-    createBrowserBoardDeps,
-    createCanvasRafLoop,
-    parseToolMode,
-    renderCanvasFrame,
-    resolveCanvasCursor,
-  } from "#lib/canvas-helpers";
+    runCanvasDoubleClick,
+  } from "#lib/canvas-projection";
+  import { mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import type { SurfaceRenderer } from "#lib/gpu/types";
@@ -50,6 +46,7 @@
   let isApple = $state(false);
   let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let editingSectionId = $state<string | null>(null);
+  let editingConnectorId = $state<string | null>(null);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
   let shareOpen = $state(false);
@@ -77,7 +74,7 @@
   };
 
   function resetOverlays(): void {
-    editingSectionId = contextMenu = hoverPos = null;
+    editingSectionId = editingConnectorId = contextMenu = hoverPos = null;
     paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
   }
@@ -97,6 +94,11 @@
     syncTransport?.flushOutbox();
   }
 
+  function openSelectedConnectorLabel(): void {
+    const id = view.selectionOverlay.selected_ids[0];
+    if (id) editingConnectorId = id;
+  }
+
   function runAction(actionId: string): void {
     if (!bridge || !canvasEl || (bootSession.readOnly && !isActionAllowedInReadOnly(actionId))) return;
     contextMenu = null;
@@ -106,6 +108,7 @@
       viewportH: canvasEl.clientHeight,
       getPrefs: () => toolPrefs,
       togglePalette: () => (paletteOpen = !paletteOpen),
+      onEditConnectorLabel: openSelectedConnectorLabel,
       syncUiSlice,
       markDirty,
     });
@@ -133,11 +136,20 @@
   });
 
   function handleCanvasDblClick(e: MouseEvent): void {
-    if (bootSession.readOnly || !bridge || !canvasEl || toolMode !== "select") return;
-    const res = resolveDoubleClickEdit(bridge, canvasEl, view.visibleSections, e);
-    if (res.sectionId) editingSectionId = res.sectionId;
-    else if (res.editSession) view = { ...view, editSession: res.editSession };
-    refreshOverlayProjection();
+    if (!bridge || !canvasEl) return;
+    runCanvasDoubleClick({
+      e,
+      canvasEl,
+      bridge,
+      readOnly: bootSession.readOnly,
+      toolMode,
+      visibleSections: view.visibleSections,
+      visibleConnectors: view.visibleConnectors,
+      onEditSection: (id) => (editingSectionId = id),
+      onEditConnector: (id) => (editingConnectorId = id),
+      onEditSession: (s) => (view = { ...view, editSession: s }),
+      refreshProjection: refreshOverlayProjection,
+    });
   }
 
   function handleCanvasContextMenu(e: MouseEvent): void {
@@ -160,35 +172,44 @@
     commitAndDirty();
   }
 
-  function stepFrame(el: HTMLCanvasElement, dtSecs: number, isDark: boolean): void {
-    if (!bridge) return;
-    const step = bridge.canvas.stepPresence(dtSecs);
-    if ((step & 1) !== 0) view = { ...view, remotePeers: bridge.readRemotePeers() };
-    if ((step & 2) !== 0) dirty = true;
-    if (!dirty || !renderer) return;
-    dirty = false;
-    const hideReticle = spacePanning || isDrawingInk || paletteOpen || switcherOpen || view.editSession !== null;
-    renderCanvasFrame({ el, bridge, renderer, isDark, hoverPos, toolMode, toolPrefs, hideReticle });
-  }
+  const isEditingAny = $derived(view.editSession !== null || editingSectionId !== null || editingConnectorId !== null);
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
     isReadOnly: () => bootSession.readOnly,
     togglePalette: () => (paletteOpen = !paletteOpen),
+    onEditConnectorLabel: openSelectedConnectorLabel,
     setSpacePanning: (active) => (spacePanning = active),
     syncUiSlice,
     markDirty,
   });
 
-  function attachInput(el: HTMLCanvasElement): ReturnType<typeof buildInputController> {
-    const input = buildInputController(el, {
+  onMount(() => {
+    if (!canvasEl) return;
+    isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return mountCanvasRuntime(canvasEl, {
       getBridge: () => bridge,
+      getRenderer: () => renderer,
       getSync: () => syncTransport,
       getToolMode: () => toolMode,
       getSpacePanning: () => spacePanning,
       setSpacePanning: (active) => (spacePanning = active),
+      getHoverPos: () => hoverPos,
       setHoverPos: (pos) => (hoverPos = pos),
+      getHideReticle: () => spacePanning || isDrawingInk || paletteOpen || switcherOpen || isEditingAny,
       setDrawingInk: (drawing) => (isDrawingInk = drawing),
+      getDirty: () => dirty,
+      setDirty: (d) => (dirty = d),
+      getToolPrefs: () => toolPrefs,
+      onSessionResolved: (boot) => (bootSession = boot),
+      onResourcesChanged: (res) => ({ bridge, renderer, sync: syncTransport } = res),
+      onBoardReady: commitAndDirty,
+      onMetadataChanged: (m) => (meta = { ...meta, boards: m.boards, folders: m.folders, title: m.currentTitle }),
+      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
+      onBoardDeletedNotice: (title) => (meta = { ...meta, deletedNotice: title }),
+      onPeers: (remotePeers) => (view = { ...view, remotePeers }),
+      onSessionManagerReady: (mgr) => (sessionManager = mgr),
+      onResetOverlays: resetOverlays,
       onDismissMenu: () => (contextMenu = null),
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
@@ -199,47 +220,7 @@
       },
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
-      markDirty,
     });
-    input.attach();
-    return input;
-  }
-
-  onMount(() => {
-    if (!canvasEl) return;
-    const el = canvasEl;
-    isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const abort = new AbortController();
-    const input = attachInput(el);
-    const mgr = createBoardSessionManager(createBrowserBoardDeps(), {
-      getToolMode: () => toolMode,
-      onSessionResolved: (boot) => (bootSession = boot),
-      onResourcesChanged: (res) => ({ bridge, renderer, sync: syncTransport } = res),
-      onBoardReady: commitAndDirty,
-      onMetadataChanged: (m) => (meta = { ...meta, boards: m.boards, folders: m.folders, title: m.currentTitle }),
-      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
-      onRemoteUpdate: commitAndDirty,
-      onBoardDeletedNotice: (title) => (meta = { ...meta, deletedNotice: title }),
-      resetOverlays,
-      resetInput: () => input.resetForBoardSwitch(),
-    });
-    sessionManager = mgr;
-    const loop = createCanvasRafLoop({
-      signal: abort.signal,
-      input,
-      onDirty: markDirty,
-      onStep: (dtSecs, isDark) => stepFrame(el, dtSecs, isDark),
-    });
-    void mgr.start(el).then((ok) => {
-      if (ok && !abort.signal.aborted) loop.start();
-    });
-    return () => {
-      abort.abort();
-      loop.stop();
-      input.detach();
-      mgr.destroy();
-      sessionManager = null;
-    };
   });
 
   const canvasCursor = $derived(resolveCanvasCursor(spacePanning, toolMode, view.selectionOverlay.hover_cursor));
@@ -257,6 +238,8 @@
     readOnly={bootSession.readOnly}
     visibleSections={view.visibleSections}
     {editingSectionId}
+    visibleConnectors={view.visibleConnectors}
+    {editingConnectorId}
     visibleCards={view.visibleCards}
     selectionOverlay={view.selectionOverlay}
     editSession={view.editSession}
@@ -264,10 +247,17 @@
     vimMode={toolPrefs.vim_mode}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
     onCommitSectionTitle={(id: string, title: string) => {
+      if (editingSectionId !== id) return;
       editingSectionId = null;
       styleActions.setSectionTitle(id, title);
     }}
     onCancelSectionEdit={() => (editingSectionId = null)}
+    onCommitConnectorLabel={(id: string, label: string) => {
+      if (editingConnectorId !== id) return;
+      editingConnectorId = null;
+      styleActions.setConnectorLabel(id, label);
+    }}
+    onCancelConnectorEdit={() => (editingConnectorId = null)}
     onSplice={handleEditorSplice}
     onCloseEditor={closeEditor}
   />
@@ -276,7 +266,7 @@
     {toolMode}
     {toolPrefs}
     selectionOverlay={view.selectionOverlay}
-    isEditing={view.editSession !== null}
+    isEditing={isEditingAny}
     editingTextStyle={view.editSession?.style ?? null}
     {contextMenu}
     {isApple}
