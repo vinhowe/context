@@ -1,10 +1,12 @@
 <script lang="ts">
   import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import Clock from "@lucide/svelte/icons/clock";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 
   import { nav } from "../keys/nav.svelte";
+  import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
@@ -22,6 +24,7 @@
     copyRows,
     cursor,
     active,
+    appFilter = null,
     verifyGroups = null,
     verifyExpanded = { staged: false, notDeployed: false },
     onToggleVerifyBucket,
@@ -34,6 +37,7 @@
     copyRows: readonly CopyDecision[];
     cursor: string | null;
     active: boolean;
+    appFilter?: IssueAppId | null | undefined;
     verifyGroups?: VerifyGroups | null | undefined;
     verifyExpanded?: VerifyBucketExpanded | undefined;
     onToggleVerifyBucket?: ((bucket: "staged" | "notDeployed") => void) | undefined;
@@ -50,7 +54,7 @@
   const canRestartStaged = $derived(
     Boolean(onRestartToUpdate) &&
       verifyGroups !== null &&
-      hasRestartableStaged(verifyGroups.staged, issuesStore.verifyStatuses),
+      hasRestartableStaged(verifyGroups.staged, issuesStore.verifyStatuses, appFilter),
   );
 
   function triggerRestart(event: MouseEvent): void {
@@ -111,6 +115,21 @@
         <p class="border-b px-3 py-3 text-xs text-muted-foreground">Nothing live to verify in this build.</p>
       {/if}
     </div>
+
+    {#if verifyGroups.unchecked.length > 0}
+      <div data-verify-section="unchecked">
+        <div
+          class="flex items-center gap-1.5 border-b bg-muted/25 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
+        >
+          <CircleDashed class="size-3 shrink-0" />
+          <span>Unchecked</span>
+          <span class="ml-auto font-mono tabular-nums">{verifyGroups.unchecked.length}</span>
+        </div>
+        {#each verifyGroups.unchecked as item (item.id)}
+          <IssueListRow {item} {cursor} {active} showVerifyDot={false} {onOpen} />
+        {/each}
+      </div>
+    {/if}
 
     {#if verifyGroups.staged.length > 0}
       <div data-verify-section="staged">
