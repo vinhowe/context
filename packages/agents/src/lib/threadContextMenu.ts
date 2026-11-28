@@ -3,7 +3,7 @@ import type { SidebarThreadEntry } from "./sidebarSections";
 
 export type ThreadMenuActionId = "rename" | "archive" | "unarchive" | "copyBranch" | "copyId" | "delete";
 
-export type ThreadMenuIcon = "pencil" | "archive" | "archive-restore" | "git-branch" | "hash" | "trash";
+type ThreadMenuIcon = "pencil" | "archive" | "archive-restore" | "git-branch" | "hash" | "trash";
 
 export interface ThreadMenuItem {
   readonly id: ThreadMenuActionId;

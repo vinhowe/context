@@ -49,7 +49,7 @@ export function performRename(entry: SidebarThreadEntry, draft: string): void {
 }
 
 /** Deletes a thread, leaving it if currently open, and reports the result on the status line. */
-export function performDelete(entry: SidebarThreadEntry, opened: string | null): void {
+function performDelete(entry: SidebarThreadEntry, opened: string | null): void {
   const { title } = entry.thread;
   deleteThread(entry.environmentId, entry.thread.id).then(
     () => {
@@ -63,7 +63,7 @@ export function performDelete(entry: SidebarThreadEntry, opened: string | null):
 }
 
 /** Copies thread metadata text to the clipboard and reports feedback on the status line. */
-export function performCopyText(text: string, copiedCopyId: string): void {
+function performCopyText(text: string, copiedCopyId: string): void {
   navigator.clipboard.writeText(text).then(
     () => {
       nav.message = copy(copiedCopyId);
