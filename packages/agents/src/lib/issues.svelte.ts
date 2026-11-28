@@ -140,6 +140,7 @@ class IssuesClient {
     body?: string;
     status?: "open" | "later";
     app?: string;
+    blockedBy?: string[];
     attachments?: IssueAttachment[];
   }): Promise<string | null> {
     const title = input.title.trim();
@@ -156,6 +157,7 @@ class IssuesClient {
       ...(input.body?.trim() ? { body: input.body.trim() } : {}),
       status: input.status ?? "open",
       ...(input.app ? { app: input.app } : {}),
+      ...(input.blockedBy?.length ? { blockedBy: input.blockedBy } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
     };
     await this.#emit(op);

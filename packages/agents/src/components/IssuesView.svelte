@@ -164,10 +164,37 @@
     }
   }
 
+  function openNewPrompt(defaultBlocked = false): void {
+    const blocker = selectedIssue ? { id: selectedIssue.id, title: selectedIssue.title } : undefined;
+    promptMode = {
+      kind: "new",
+      defaultLater: tab === "later",
+      ...(blocker ? { blocker, defaultBlocked } : {}),
+    };
+  }
+
+  async function createFromPrompt(
+    payload: { title: string; body: string; later: boolean; blockedBy?: string[] },
+    attachment: Awaited<ReturnType<typeof issuesStore.uploadAsset>>,
+  ): Promise<void> {
+    const id = await issuesStore.create({
+      title: payload.title,
+      ...(payload.body ? { body: payload.body } : {}),
+      status: payload.later ? "later" : "open",
+      ...(payload.blockedBy?.length ? { blockedBy: payload.blockedBy } : {}),
+      ...(attachment ? { attachments: [attachment] } : {}),
+    });
+    if (!id) return;
+    const blocker = payload.blockedBy?.[0];
+    nav.message = blocker ? `Created ${id} (blocked by ${blocker})` : `Created ${id}`;
+    selectIssueById(id);
+  }
+
   async function handlePromptSubmit(payload: {
     title: string;
     body: string;
     later: boolean;
+    blockedBy?: string[];
     image?: PromptImage;
   }): Promise<void> {
     const mode = promptMode;
@@ -175,16 +202,7 @@
     if (!mode) return;
     const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
     if (mode.kind === "new") {
-      const id = await issuesStore.create({
-        title: payload.title,
-        ...(payload.body ? { body: payload.body } : {}),
-        status: payload.later ? "later" : "open",
-        ...(attachment ? { attachments: [attachment] } : {}),
-      });
-      if (id) {
-        nav.message = `Created ${id}`;
-        selectIssueById(id);
-      }
+      await createFromPrompt(payload, attachment);
       return;
     }
     await applyExistingPrompt(mode, payload);
@@ -216,7 +234,8 @@
         },
         parkIssue: () => void parkSelected(selectedIssue),
         blockIssue: () => openBlockersPicker(selectedIssue),
-        newIssue: () => (promptMode = { kind: "new", defaultLater: tab === "later" }),
+        newIssue: () => openNewPrompt(false),
+        newBlockedIssue: () => openNewPrompt(true),
         editIssue: () => {
           if (selectedIssue) {
             promptMode = {
@@ -239,11 +258,7 @@
   );
 </script>
 
-<IssuesHeader
-  {tab}
-  onSelectTab={(next: IssueTab) => switchTab(next)}
-  onNew={() => (promptMode = { kind: "new", defaultLater: tab === "later" })}
-/>
+<IssuesHeader {tab} onSelectTab={(next: IssueTab) => switchTab(next)} onNew={() => openNewPrompt(false)} />
 
 {#if promptMode}
   <IssuePromptBar mode={promptMode} {onCapture} onSubmit={handlePromptSubmit} onCancel={() => (promptMode = null)} />
