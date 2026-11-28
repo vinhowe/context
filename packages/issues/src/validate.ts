@@ -155,7 +155,7 @@ function parseUpdate(
     title: nonEmptyStr(r.title, 512),
     body: optStr(r.body),
     status,
-    app: nonEmptyStr(r.app, 64),
+    app: r.app === null ? null : nonEmptyStr(r.app, 64),
     addTags: optStringList(r.addTags),
     removeTags: optStringList(r.removeTags),
     context: parseContext(r.context),

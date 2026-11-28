@@ -160,6 +160,29 @@ describe("issues projection & dependency graph", () => {
       parseIssueOp({ opId: "o", at: "t", actor: "a", device: "d", issueId: "i", type: "create", title: "" }),
     ).toBeNull();
   });
+
+  it("supports updating and clearing an issue's app field via update ops", () => {
+    const setOp = parseIssueOp(
+      mkOp({ opId: "o2", at: "2026-11-26T10:01:00Z", issueId: "i-1", type: "update", app: "canvas-ipad" }),
+    );
+    const clearOp = parseIssueOp(
+      mkOp({ opId: "o3", at: "2026-11-26T10:02:00Z", issueId: "i-1", type: "update", app: null }),
+    );
+    expect(setOp).not.toBeNull();
+    expect(clearOp).not.toBeNull();
+
+    const createOp = mkOp({
+      opId: "o1",
+      at: "2026-11-26T10:00:00Z",
+      issueId: "i-1",
+      type: "create",
+      title: "App update test",
+      app: "canvas",
+    });
+
+    expect(projectIssues([createOp, setOp!]).get("i-1")?.app).toBe("canvas-ipad");
+    expect(projectIssues([createOp, setOp!, clearOp!]).get("i-1")?.app).toBeUndefined();
+  });
 });
 
 describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () => {
