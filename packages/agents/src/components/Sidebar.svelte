@@ -261,9 +261,11 @@
     {#each sections as section (section.machine.id)}
       <div data-machine={section.machine.id}>
         {#if several}
+          {@const note = machineNote(section.machine)}
+          {@const meta = section.phase === "connected" ? note : section.phase}
           <h2
             class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
-            title={[section.machine.label, plain(machineNote(section.machine)), section.phase].join(", ")}
+            title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
           >
             <span
               class={cn(
@@ -272,9 +274,9 @@
               )}
             ></span>
             <span class="truncate">{section.machine.label}</span>
-            <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">
-              {#if section.phase === "connected"}<Text text={machineNote(section.machine)} />{:else}{section.phase}{/if}
-            </span>
+            {#if meta}
+              <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+            {/if}
           </h2>
         {/if}
         {#each section.groups as group (group.project.id)}
