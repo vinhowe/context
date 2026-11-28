@@ -56,8 +56,11 @@ export class SidebarWindow {
     const prefs = o.prefs.get();
     this.layout = computeLayout(sidebarDisplay(), prefs.side, prefs.width);
     this.win = this.create();
-    const mouseDown = o.native?.mouseDown;
-    this.companionGuard = new CompanionStripGuard(this.win, mouseDown ? () => mouseDown() : undefined);
+    const native = o.native;
+    this.companionGuard = new CompanionStripGuard(
+      this.win,
+      native && "mouseDown" in native ? () => Boolean(native.mouseDown?.()) : undefined,
+    );
   }
 
   private get native(): NativeWM | null {

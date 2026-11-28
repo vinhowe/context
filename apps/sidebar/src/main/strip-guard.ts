@@ -19,6 +19,19 @@ interface StripRects {
   usable: Rectangle;
 }
 
+type ManagedWindow = Pick<
+  BrowserWindow,
+  | "isDestroyed"
+  | "isVisible"
+  | "isMinimized"
+  | "isFullScreen"
+  | "isMovable"
+  | "getBounds"
+  | "getMinimumSize"
+  | "setBounds"
+  | "on"
+>;
+
 interface TrackedWindow {
   original: Rectangle;
   applied: Rectangle;
@@ -117,13 +130,13 @@ function alreadyEnforced(f: Rectangle, t: TrackedWindow, rects: StripRects): boo
 export class CompanionStripGuard {
   private pinned = false;
   private rects: StripRects | null = null;
-  private readonly watched = new WeakSet<BrowserWindow>();
-  private readonly tracked = new Map<BrowserWindow, TrackedWindow>();
-  private readonly pending = new Map<BrowserWindow, ReturnType<typeof setTimeout>>();
-  private readonly setting = new Set<BrowserWindow>();
+  private readonly watched = new WeakSet<ManagedWindow>();
+  private readonly tracked = new Map<ManagedWindow, TrackedWindow>();
+  private readonly pending = new Map<ManagedWindow, ReturnType<typeof setTimeout>>();
+  private readonly setting = new Set<ManagedWindow>();
 
   constructor(
-    private readonly sidebarWin: BrowserWindow,
+    private readonly sidebarWin: ManagedWindow,
     private readonly isMouseDown?: () => boolean,
   ) {
     for (const win of BrowserWindow.getAllWindows()) this.watch(win);
@@ -154,7 +167,7 @@ export class CompanionStripGuard {
     }
   }
 
-  private watch(win: BrowserWindow): void {
+  private watch(win: ManagedWindow): void {
     if (win === this.sidebarWin || this.watched.has(win)) return;
     this.watched.add(win);
     const onMove = () => {
@@ -172,18 +185,18 @@ export class CompanionStripGuard {
     win.on("closed", () => this.forget(win));
   }
 
-  private clearPending(win: BrowserWindow): void {
+  private clearPending(win: ManagedWindow): void {
     const timer = this.pending.get(win);
     if (timer) clearTimeout(timer);
     this.pending.delete(win);
   }
 
-  private forget(win: BrowserWindow): void {
+  private forget(win: ManagedWindow): void {
     this.clearPending(win);
     this.tracked.delete(win);
   }
 
-  private schedule(win: BrowserWindow, fromMove: boolean): void {
+  private schedule(win: ManagedWindow, fromMove: boolean): void {
     if (!this.pinned || win.isDestroyed() || win === this.sidebarWin) return;
     if (!fromMove && !this.isMouseDown?.()) {
       this.clearPending(win);
@@ -193,7 +206,7 @@ export class CompanionStripGuard {
     this.defer(win);
   }
 
-  private defer(win: BrowserWindow): void {
+  private defer(win: ManagedWindow): void {
     if (this.isMouseDown) {
       if (this.pending.has(win)) return;
       const delay = this.isMouseDown() ? DRAG_POLL_MS : 0;
@@ -210,7 +223,7 @@ export class CompanionStripGuard {
     );
   }
 
-  private fire(win: BrowserWindow): void {
+  private fire(win: ManagedWindow): void {
     this.pending.delete(win);
     if (!this.pinned || win.isDestroyed()) return;
     if (this.isMouseDown?.()) {
@@ -223,7 +236,7 @@ export class CompanionStripGuard {
     this.enforce(win);
   }
 
-  private manageable(win: BrowserWindow): boolean {
+  private manageable(win: ManagedWindow): boolean {
     return (
       !win.isDestroyed() &&
       win !== this.sidebarWin &&
@@ -234,7 +247,7 @@ export class CompanionStripGuard {
     );
   }
 
-  private applyBounds(win: BrowserWindow, target: Rectangle): Rectangle {
+  private applyBounds(win: ManagedWindow, target: Rectangle): Rectangle {
     this.setting.add(win);
     try {
       win.setBounds(target);
@@ -244,7 +257,7 @@ export class CompanionStripGuard {
     }
   }
 
-  private trackedFor(win: BrowserWindow, f: Rectangle, rects: StripRects): TrackedWindow | null {
+  private trackedFor(win: ManagedWindow, f: Rectangle, rects: StripRects): TrackedWindow | null {
     const prev = this.tracked.get(win);
     if (prev && alreadyEnforced(f, prev, rects)) return null;
     if (prev && nearlyEqual(f, prev.applied)) return prev;
@@ -253,7 +266,7 @@ export class CompanionStripGuard {
     return next;
   }
 
-  private enforce(win: BrowserWindow): void {
+  private enforce(win: ManagedWindow): void {
     if (!this.pinned || !this.rects || !this.manageable(win)) return;
     const f = win.getBounds();
     const { strip, usable } = this.rects;
