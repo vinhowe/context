@@ -14,7 +14,6 @@ const KEEP_MS = 500;
 
 interface Kept {
   bounds?: Rectangle;
-  pinned?: boolean;
 }
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
@@ -28,8 +27,8 @@ function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
 export class AgentsWindow {
   private win: BrowserWindow | null = null;
   private bounds: Rectangle | undefined;
-  /** Stay above other apps when defocused so live Agents/Issues don't vanish behind them (⌘⇧P toggles). */
-  private pinned = true;
+  /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Agents behaves like a normal macOS window. */
+  private pinned = false;
   private pending: AgentsOpenTarget | null = null;
   private quitting = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -120,7 +119,6 @@ export class AgentsWindow {
         e.preventDefault();
         this.pinned = !this.pinned;
         win.setAlwaysOnTop(this.pinned, "floating");
-        this.keepSoon();
       }
     });
     win.on("close", (e) => {
@@ -138,7 +136,6 @@ export class AgentsWindow {
     try {
       const kept = JSON.parse(readFileSync(this.file, "utf8")) as Kept;
       if (kept.bounds) this.bounds = kept.bounds;
-      if (typeof kept.pinned === "boolean") this.pinned = kept.pinned;
     } catch {
       // First launch.
     }
@@ -151,7 +148,7 @@ export class AgentsWindow {
       if (!win) return;
       this.bounds = win.getBounds();
       try {
-        writeAtomic(this.file, JSON.stringify({ bounds: this.bounds, pinned: this.pinned }));
+        writeAtomic(this.file, JSON.stringify({ bounds: this.bounds }));
       } catch (e) {
         console.warn("[agents] couldn't keep the agents window bounds", e);
       }
