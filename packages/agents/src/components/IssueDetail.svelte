@@ -1,18 +1,17 @@
 <script lang="ts">
   import AlertTriangle from "@lucide/svelte/icons/alert-triangle";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import Check from "@lucide/svelte/icons/check";
   import FileText from "@lucide/svelte/icons/file-text";
   import Link2 from "@lucide/svelte/icons/link-2";
 
   import { nav } from "../keys/nav.svelte";
-  import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueActions from "./IssueActions.svelte";
+  import IssueCopyDetail from "./IssueCopyDetail.svelte";
   import IssueNotes from "./IssueNotes.svelte";
   import IssueProvenance from "./IssueProvenance.svelte";
   import Markdown from "./Markdown.svelte";
@@ -98,42 +97,7 @@
   {/if}
   <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-xs sm:px-5 sm:py-4">
     {#if copyItem}
-      <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase", statusTone(copyItem.status))}>
-            {copyItem.status}
-          </span>
-          <span class="font-mono break-all text-muted-foreground">{copyItem.copyId}</span>
-          {#if copyItem.app}<span class="text-muted-foreground">{copyItem.app}</span>{/if}
-          <span class="ml-auto text-muted-foreground">{copyItem.actor} {shortTime(copyItem.at)}</span>
-        </div>
-        {#if copyItem.template !== undefined}
-          <div class="rounded-panel border bg-card p-3 text-sm wrap-break-word text-foreground">
-            {copyItem.template}
-          </div>
-        {/if}
-        {#if copyItem.variants}
-          <div class="rounded-panel border bg-card p-3">
-            <div class="mb-2 text-[0.6875rem] font-medium text-muted-foreground uppercase">Variants</div>
-            <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-              {#each Object.entries(copyItem.variants) as [k, v] (k)}
-                <dt class="font-mono text-muted-foreground">{k}</dt>
-                <dd class="wrap-break-word text-foreground">{v}</dd>
-              {/each}
-            </dl>
-          </div>
-        {/if}
-        <div class="flex flex-wrap items-center gap-2">
-          {#if copyItem.status !== "approved"}
-            <Button variant="default" size="sm" tabindex={-1} onclick={() => onApproveCopy(copyItem)}>
-              <Check /> Approve <Kbd>a</Kbd>
-            </Button>
-          {/if}
-          <span class="text-muted-foreground">
-            Run <code class="font-mono">pnpm issue apply-copy</code> to write to catalog.toml
-          </span>
-        </div>
-      </div>
+      <IssueCopyDetail {copyItem} {onApproveCopy} />
     {:else if issue}
       <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
         <div class="flex min-w-0 flex-col gap-1.5">
@@ -186,6 +150,7 @@
               {#each problems as p (p.blockerId)}
                 <button
                   type="button"
+                  tabindex={-1}
                   class="text-left wrap-break-word underline-offset-2 hover:underline"
                   onclick={() => onSelectIssue(p.blockerId)}
                 >
@@ -248,6 +213,7 @@
             {#each issue.threads ?? [] as ref (`${ref.environmentId}/${ref.threadId}`)}
               <button
                 type="button"
+                tabindex={-1}
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onOpenThread(ref)}
               >
@@ -266,6 +232,7 @@
               {@const blocker = issuesStore.byId.get(blockerId)}
               <button
                 type="button"
+                tabindex={-1}
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onSelectIssue(blockerId)}
               >
@@ -280,6 +247,7 @@
             {#each dependents as dep (dep.id)}
               <button
                 type="button"
+                tabindex={-1}
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onSelectIssue(dep.id)}
               >

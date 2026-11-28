@@ -2,9 +2,52 @@
  * Action helpers for `IssuesView`: issue approval/parking/dismissal and prompt submission.
  */
 import { nav } from "../keys/nav.svelte";
+import type { IssueAppId } from "./issueApps";
 import type { IssuePromptMode, IssuePromptSubmitPayload } from "./issues-helpers";
-import { issuesStore, type CopyDecision, type Issue } from "./issues.svelte";
+import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "./issues.svelte";
 import { applyIssueUndo, issueUndoStack } from "./issueUndo";
+import { layout } from "./layout.svelte";
+import { mruStore } from "./mru.svelte";
+import {
+  hasRestartableStaged,
+  visibleVerifyNavIds,
+  type VerifyBucketExpanded,
+  type VerifyGroups,
+} from "./verify-groups";
+
+export function isIssuesViewIdle(promptOpen: boolean): boolean {
+  return (
+    !promptOpen && !nav.picker && !nav.help && !nav.confirm && mruStore.mode === "closed" && !layout.sidebarOverlay
+  );
+}
+
+export function openIssueLinkedThread(issue: Issue | null, onOpenThread: (ref: IssueThreadRef) => void): void {
+  const latest = issue?.threads?.at(-1);
+  if (latest) onOpenThread(latest);
+  else if (issue) nav.message = "No linked thread yet — press s to spawn one";
+}
+
+export function triggerVerifyRestart(
+  verifyGroups: VerifyGroups | null,
+  appFilter: IssueAppId | null,
+  onRestartToUpdate: (() => void) | undefined,
+): void {
+  if (!verifyGroups || !onRestartToUpdate) return;
+  if (!hasRestartableStaged(verifyGroups.staged, issuesStore.verifyStatuses, appFilter)) return;
+  nav.message = "Restarting to apply staged update…";
+  onRestartToUpdate();
+}
+
+export function issuesNavIds(
+  tab: IssueTab,
+  copyRows: readonly CopyDecision[],
+  visibleRows: readonly Issue[],
+  verify: { readonly groups: VerifyGroups | null; readonly expanded: VerifyBucketExpanded },
+): string[] {
+  if (tab === "copy") return copyRows.map((c) => `copy:${c.copyId}`);
+  if (verify.groups) return visibleVerifyNavIds(verify.groups, verify.expanded);
+  return visibleRows.map((i) => i.id);
+}
 
 export async function approveIssueOrCopy(issue: Issue | null, copyItem: CopyDecision | null): Promise<void> {
   if (copyItem) {

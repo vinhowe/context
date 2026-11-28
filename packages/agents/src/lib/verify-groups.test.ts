@@ -4,10 +4,14 @@ import {
   groupVerifyIssues,
   hasNonLiveVerify,
   hasRestartableStaged,
+  VERIFY_NOT_DEPLOYED_HEADER_ID,
+  VERIFY_STAGED_HEADER_ID,
   verifyBucketFor,
+  verifyBucketForNavId,
   verifyStateForFilter,
   verifyTabTooltip,
   visibleVerifyIssues,
+  visibleVerifyNavIds,
 } from "./verify-groups";
 import type { VerifyBuildStatus } from "./verify-status";
 
@@ -90,6 +94,33 @@ describe("verify-groups", () => {
       "i-1",
       "i-legacy",
       "i-2",
+      "i-3",
+    ]);
+
+    expect(verifyBucketForNavId(VERIFY_STAGED_HEADER_ID)).toBe("staged");
+    expect(verifyBucketForNavId(VERIFY_NOT_DEPLOYED_HEADER_ID)).toBe("notDeployed");
+    expect(verifyBucketForNavId("i-1")).toBeNull();
+    expect(verifyBucketForNavId(null)).toBeNull();
+
+    expect(visibleVerifyNavIds(groups, { staged: false, notDeployed: false })).toEqual([
+      "i-1",
+      "i-legacy",
+      VERIFY_STAGED_HEADER_ID,
+      VERIFY_NOT_DEPLOYED_HEADER_ID,
+    ]);
+    expect(visibleVerifyNavIds(groups, { staged: false, notDeployed: true })).toEqual([
+      "i-1",
+      "i-legacy",
+      VERIFY_STAGED_HEADER_ID,
+      VERIFY_NOT_DEPLOYED_HEADER_ID,
+      "i-3",
+    ]);
+    expect(visibleVerifyNavIds(groups, { staged: true, notDeployed: true })).toEqual([
+      "i-1",
+      "i-legacy",
+      VERIFY_STAGED_HEADER_ID,
+      "i-2",
+      VERIFY_NOT_DEPLOYED_HEADER_ID,
       "i-3",
     ]);
   });

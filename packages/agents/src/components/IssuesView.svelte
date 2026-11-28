@@ -6,8 +6,12 @@
   import {
     approveIssueOrCopy,
     confirmDismissIssue,
+    isIssuesViewIdle,
+    issuesNavIds,
+    openIssueLinkedThread,
     parkIssue,
     submitIssuePrompt,
+    triggerVerifyRestart,
     undoLastIssueAction,
   } from "../lib/issues-actions";
   import { startIssueUndoShortcut } from "../lib/issueUndo";
@@ -23,10 +27,9 @@
   import { openIssueBlockersPicker, openIssueFilterPicker } from "../lib/issues-pickers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "../lib/issues.svelte";
   import { layout, startEscapeListener } from "../lib/layout.svelte";
-  import { mruStore } from "../lib/mru.svelte";
   import { route } from "../lib/route.svelte";
   import { cn } from "../lib/utils";
-  import { groupVerifyIssues, verifyBucketFor, visibleVerifyIssues } from "../lib/verify-groups";
+  import { groupVerifyIssues, verifyBucketFor, verifyBucketForNavId, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
   import IssueList from "./IssueList.svelte";
   import IssuePromptBar from "./IssuePromptBar.svelte";
@@ -75,12 +78,15 @@
   });
   const visibleRows = $derived(verifyGroups ? visibleVerifyIssues(verifyGroups, verifyExpanded) : issueRows);
   const copyRows = $derived(tab === "copy" ? issuesStore.copyList : []);
-  const ids = $derived(tab === "copy" ? copyRows.map((c) => `copy:${c.copyId}`) : visibleRows.map((i) => i.id));
+  const ids = $derived(issuesNavIds(tab, copyRows, visibleRows, { groups: verifyGroups, expanded: verifyExpanded }));
   const cursor = $derived(nav.cursor("issues"));
   const active = $derived(nav.isActive("issues"));
+  const focusedVerifyBucket = $derived(verifyBucketForNavId(cursor));
 
   const selectedIssue = $derived<Issue | null>(
-    tab === "copy" ? null : (visibleRows.find((i) => i.id === cursor) ?? visibleRows[0] ?? issueRows[0] ?? null),
+    tab === "copy" || focusedVerifyBucket !== null
+      ? null
+      : (visibleRows.find((i) => i.id === cursor) ?? visibleRows[0] ?? issueRows[0] ?? null),
   );
   const selectedCopy = $derived<CopyDecision | null>(
     tab === "copy" ? (copyRows.find((c) => `copy:${c.copyId}` === cursor) ?? copyRows[0] ?? null) : null,
@@ -119,18 +125,18 @@
     if (compact) detailOpen = true;
   }
 
-  function openSelected(issue: Issue | null): void {
-    const latest = issue?.threads?.at(-1);
-    if (latest) onOpenThread(latest);
-    else if (issue) nav.message = "No linked thread yet — press s to spawn one";
-  }
-
   function handleOpenAction(): void {
+    if (focusedVerifyBucket) return toggleVerifyBucket(focusedVerifyBucket);
     if (compact && !detailOpen) {
       if (selectedIssue || selectedCopy) detailOpen = true;
       return;
     }
-    openSelected(selectedIssue);
+    openIssueLinkedThread(selectedIssue, onOpenThread);
+  }
+
+  function handleBackAction(): void {
+    if (compact && detailOpen) detailOpen = false;
+    else if (focusedVerifyBucket && verifyExpanded[focusedVerifyBucket]) toggleVerifyBucket(focusedVerifyBucket);
   }
 
   function openPrompt(mode: IssuePromptMode): void {
@@ -163,25 +169,17 @@
 
   let placedInitial: string | null = null;
   $effect(() => {
-    if (!initialIssueId || initialIssueId === placedInitial) return;
-    if (!issuesStore.byId.has(initialIssueId)) return;
+    if (!initialIssueId || initialIssueId === placedInitial || !issuesStore.byId.has(initialIssueId)) return;
     placedInitial = initialIssueId;
     selectIssueById(initialIssueId);
   });
 
   $effect(() => {
     if (initialIssueId && placedInitial !== initialIssueId) return;
-    const id = selectedIssue?.id;
-    if (id) route.rememberIssue(id);
+    if (selectedIssue?.id) route.rememberIssue(selectedIssue.id);
   });
 
-  const detailDismissable = (): boolean =>
-    promptMode === null &&
-    !nav.picker &&
-    !nav.help &&
-    !nav.confirm &&
-    mruStore.mode === "closed" &&
-    !layout.sidebarOverlay;
+  const canHandleShortcut = (): boolean => isIssuesViewIdle(promptMode !== null);
 
   function runUndo(): void {
     void undoLastIssueAction(selectIssueById, (copyId) => {
@@ -192,9 +190,9 @@
 
   $effect(() => {
     if (!compact) detailOpen = false;
-    else if (detailOpen) return startEscapeListener(detailDismissable, () => (detailOpen = false));
+    else if (detailOpen) return startEscapeListener(canHandleShortcut, () => (detailOpen = false));
   });
-  $effect(() => startIssueUndoShortcut(detailDismissable, runUndo));
+  $effect(() => startIssueUndoShortcut(canHandleShortcut, runUndo));
 
   $effect(() =>
     nav.register("issues", {
@@ -204,9 +202,11 @@
       },
       actions: {
         openIssue: handleOpenAction,
-        backToList: () => {
-          if (compact && detailOpen) detailOpen = false;
+        toggleSection: () => {
+          if (focusedVerifyBucket) toggleVerifyBucket(focusedVerifyBucket);
         },
+        restartBuild: () => triggerVerifyRestart(verifyGroups, appFilter, onRestartToUpdate),
+        backToList: handleBackAction,
         spawnIssue: () => {
           if (selectedIssue) onSpawn(selectedIssue);
         },
@@ -295,7 +295,7 @@
       {onRestartToUpdate}
       onListEl={(el: HTMLElement | undefined) => (listEl = el)}
       onSelectRow={() => (detailOpen = compact)}
-      onOpen={openSelected}
+      onOpen={(i: Issue) => openIssueLinkedThread(i, onOpenThread)}
     />
   {/if}
   {#if showDetail}
