@@ -7,6 +7,7 @@
   import { Kbd } from "../lib/components/ui/kbd";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
+  import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueActions from "./IssueActions.svelte";
 
   const {
@@ -39,6 +40,18 @@
 
   const problems = $derived(issue ? issuesStore.upstreamFor(issue.id) : []);
   const dependents = $derived(issue ? issuesStore.dependentsOf(issue.id) : []);
+  const lightboxItems = $derived<LightboxItem[]>(
+    (issue?.attachments ?? []).map((att) => ({
+      src: issuesStore.assetUrl(att),
+      label: `${att.sha.slice(0, 8)}.${att.ext}`,
+      caption: att.caption,
+    })),
+  );
+  let lightboxIndex = $state<number | null>(null);
+
+  $effect(() => {
+    if (issue?.id !== undefined || issue === null) lightboxIndex = null;
+  });
 
   function shortTime(iso: string): string {
     return iso.slice(0, 16).replace("T", " ");
@@ -167,23 +180,23 @@
             Attachments ({issue.attachments.length})
           </h3>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {#each issue.attachments as att (`${att.sha}.${att.ext}`)}
-              <a
-                href={issuesStore.assetUrl(att)}
-                target="_blank"
-                rel="noreferrer"
-                class="overflow-hidden rounded-panel border bg-card transition hover:border-primary"
+            {#each issue.attachments as att, idx (`${att.sha}.${att.ext}`)}
+              <button
+                type="button"
+                tabindex={-1}
+                class="cursor-zoom-in overflow-hidden rounded-panel border bg-card text-left transition hover:border-primary"
+                onclick={() => (lightboxIndex = idx)}
               >
                 <img
                   src={issuesStore.assetUrl(att)}
                   alt={att.caption ?? `${att.sha.slice(0, 8)}.${att.ext}`}
-                  class="max-h-56 w-full object-contain bg-muted/30"
+                  class="max-h-56 w-full bg-muted/30 object-contain"
                   loading="lazy"
                 />
                 {#if att.caption}
                   <div class="border-t px-2.5 py-1 text-[0.6875rem] text-muted-foreground">{att.caption}</div>
                 {/if}
-              </a>
+              </button>
             {/each}
           </div>
         </section>
@@ -270,3 +283,12 @@
     </div>
   {/if}
 </div>
+
+{#if lightboxIndex !== null && lightboxItems.length > 0}
+  <ImageLightbox
+    items={lightboxItems}
+    index={lightboxIndex}
+    onSelect={(next: number) => (lightboxIndex = next)}
+    onClose={() => (lightboxIndex = null)}
+  />
+{/if}

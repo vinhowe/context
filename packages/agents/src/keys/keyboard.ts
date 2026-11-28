@@ -30,7 +30,7 @@ const fresh = (event: KeyboardEvent) =>
   event.isTrusted &&
   !event.defaultPrevented &&
   !owned(event.target) &&
-  document.querySelector("[data-dev-shield]") === null;
+  document.querySelector("[data-dev-shield], [data-modal-dialog]") === null;
 
 /** Ctrl+C copies a selection; it stops a run only when there is nothing to copy. */
 const copies = (name: string) => name === "<C-c>" && textSelected();
