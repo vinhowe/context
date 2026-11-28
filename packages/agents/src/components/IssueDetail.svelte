@@ -2,13 +2,12 @@
   import AlertTriangle from "@lucide/svelte/icons/alert-triangle";
   import Check from "@lucide/svelte/icons/check";
   import Link2 from "@lucide/svelte/icons/link-2";
-  import Play from "@lucide/svelte/icons/play";
-  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
+  import IssueActions from "./IssueActions.svelte";
 
   const {
     issue,
@@ -139,28 +138,7 @@
         </div>
       {/if}
 
-      <div class="flex flex-wrap items-center gap-1.5">
-        <Button variant="default" size="sm" tabindex={-1} onclick={() => onSpawn(issue)}>
-          <Play /> Spawn <Kbd>s</Kbd>
-        </Button>
-        {#if issue.status === "verify" || issue.status === "open" || issue.status === "in_progress"}
-          <Button variant="outline" size="sm" tabindex={-1} onclick={() => onApprove(issue)}>
-            <Check /> Close <Kbd>a</Kbd>
-          </Button>
-        {/if}
-        {#if issue.status === "verify" || issue.status === "closed"}
-          <Button variant="outline" size="sm" tabindex={-1} onclick={() => onReject(issue)}>
-            <RotateCcw /> Reject <Kbd>r</Kbd>
-          </Button>
-        {/if}
-        <Button variant="ghost" size="sm" tabindex={-1} onclick={() => onPark(issue)}>
-          {issue.status === "later" ? "Promote" : "Later"}
-          <Kbd>p</Kbd>
-        </Button>
-        <Button variant="ghost" size="sm" tabindex={-1} onclick={() => onBlock(issue)}>Blockers <Kbd>b</Kbd></Button>
-        <Button variant="ghost" size="sm" tabindex={-1} onclick={() => onEdit(issue)}>Edit <Kbd>e</Kbd></Button>
-        <Button variant="ghost" size="sm" tabindex={-1} onclick={() => onNote(issue)}>Note <Kbd>c</Kbd></Button>
-      </div>
+      <IssueActions {issue} {onSpawn} {onApprove} {onReject} {onPark} {onBlock} {onEdit} {onNote} />
 
       {#if issue.body}
         <div class="rounded-panel border bg-card p-3 whitespace-pre-wrap text-foreground">{issue.body}</div>

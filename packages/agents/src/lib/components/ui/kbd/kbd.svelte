@@ -14,7 +14,7 @@
   bind:this={ref}
   data-slot="kbd"
   class={cn(
-    "bg-muted text-muted-foreground in-data-[slot=tooltip-content]:bg-background/20 in-data-[slot=tooltip-content]:text-background dark:in-data-[slot=tooltip-content]:bg-background/10 h-5 w-fit min-w-5 gap-1 rounded-sm px-1 font-sans text-[0.625rem] font-medium [&_svg:not([class*='size-'])]:size-3 pointer-events-none inline-flex items-center justify-center select-none",
+    "pointer-events-none inline-flex h-4 w-fit min-w-4 items-center justify-center gap-0.5 rounded-sm border border-border/75 bg-muted/65 px-1 font-sans text-[0.625rem] leading-none font-medium text-muted-foreground select-none in-data-[slot=button]:ml-0.5 in-data-[slot=tooltip-content]:border-transparent in-data-[slot=tooltip-content]:bg-background/20 in-data-[slot=tooltip-content]:text-background in-data-[variant=default]:border-primary-foreground/20 in-data-[variant=default]:bg-primary-foreground/12 in-data-[variant=default]:text-primary-foreground/80 dark:in-data-[slot=tooltip-content]:bg-background/10 [&_svg:not([class*='size-'])]:size-2.5",
     className,
   )}
   {...restProps}
