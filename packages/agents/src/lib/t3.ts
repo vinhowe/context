@@ -118,15 +118,36 @@ export interface ShellView {
   readonly status: string;
   readonly projects: readonly OrchestrationProjectShell[];
   readonly threads: readonly OrchestrationV2ThreadShell[];
+  readonly archivedThreads: readonly OrchestrationV2ThreadShell[];
+}
+
+function mergeArchivedThreads(
+  active: readonly OrchestrationV2ThreadShell[],
+  shellArchived: readonly OrchestrationV2ThreadShell[],
+  snapshotArchived: readonly OrchestrationV2ThreadShell[],
+): readonly OrchestrationV2ThreadShell[] {
+  const activeIds = new Set(active.map((t) => t.id));
+  const byId = new Map<ThreadId, OrchestrationV2ThreadShell>();
+  for (const thread of shellArchived) {
+    if (!activeIds.has(thread.id)) byId.set(thread.id, thread);
+  }
+  for (const thread of snapshotArchived) {
+    if (!activeIds.has(thread.id)) byId.set(thread.id, thread);
+  }
+  return [...byId.values()];
 }
 
 export function shellView(id: EnvironmentId): ShellView {
   const state = read(shell.stateValueAtom(id));
   const snapshot = Option.getOrUndefined(state.snapshot);
+  const threads = snapshot?.threads ?? [];
+  const archivedResult = read(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+  const archivedSnapshot = AsyncResult.getOrElse(archivedResult, () => null);
   return {
     status: state.status,
     projects: snapshot?.projects ?? [],
-    threads: snapshot?.threads ?? [],
+    threads,
+    archivedThreads: mergeArchivedThreads(threads, snapshot?.archivedThreads ?? [], archivedSnapshot?.threads ?? []),
   };
 }
 
@@ -237,8 +258,14 @@ export function answerQuestions(
   });
 }
 
-export function archiveThread(id: EnvironmentId, threadId: ThreadId) {
-  return dispatch(id, { type: "thread.archive", commandId: newCommandId(), threadId });
+export async function archiveThread(id: EnvironmentId, threadId: ThreadId) {
+  await dispatch(id, { type: "thread.archive", commandId: newCommandId(), threadId });
+  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+}
+
+export async function unarchiveThread(id: EnvironmentId, threadId: ThreadId) {
+  await dispatch(id, { type: "thread.unarchive", commandId: newCommandId(), threadId });
+  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }
 
 export async function startThread(

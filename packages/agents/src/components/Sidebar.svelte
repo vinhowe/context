@@ -1,21 +1,30 @@
 <script lang="ts">
-  import { nav } from "../keys/nav.svelte";
-  import { copy, plain } from "../lib/copy";
-  import { machineNote } from "../lib/formItems";
-  import Text from "./Text.svelte";
-  import { reveal } from "../keys/reveal";
-  import { route } from "../lib/route.svelte";
-  import { archiveThread, shellView, type EnvironmentId, type ThreadId, type ThreadShell } from "../lib/t3";
-  import { connectionPhase, machines } from "../lib/machines";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
+  import { SvelteSet } from "svelte/reactivity";
 
+  import { nav } from "../keys/nav.svelte";
+  import { reveal } from "../keys/reveal";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
+  import { copy, plain } from "../lib/copy";
+  import { machineNote } from "../lib/formItems";
   import { issuesStore } from "../lib/issues.svelte";
+  import { connectionPhase, machines } from "../lib/machines";
+  import { route } from "../lib/route.svelte";
+  import {
+    buildProjectGroups,
+    buildSidebarNav,
+    isArchiveSectionKey,
+    threadNavKey,
+    type SidebarMachineSection,
+    type SidebarThreadEntry,
+  } from "../lib/sidebarSections";
+  import { archiveThread, shellView, unarchiveThread, type EnvironmentId } from "../lib/t3";
   import { cn } from "../lib/utils";
-  import StatusDot from "./StatusDot.svelte";
+  import SidebarProject from "./SidebarProject.svelte";
+  import Text from "./Text.svelte";
 
   /** This app's own machine, where an old link without a machine points. */
   const {
@@ -28,62 +37,53 @@
     onExit?: (() => void) | undefined;
   } = $props();
 
-  /** A thread's cursor id: thread ids are only unique on their machine. */
-  const key = (environmentId: EnvironmentId, threadId: ThreadId) => `${environmentId}/${threadId}`;
-  interface Entry {
-    readonly key: string;
-    readonly environmentId: EnvironmentId;
-    readonly thread: ThreadShell;
-  }
+  /** Collapsed by default; tracks expanded per-project Archived sections by `archiveKey`. */
+  const expandedArchives = new SvelteSet<string>();
 
   const opened = $derived.by(() => {
     if (route.current.view !== "thread") return null;
     const env = route.current.environmentId ?? localId;
-    return env === null ? null : key(env, route.current.threadId);
+    return env === null ? null : threadNavKey(env, route.current.threadId);
   });
 
-  /** Each machine with its projects and their threads, most recently active first. */
-  const sections = $derived(
+  /** Each machine with its projects and active/archived threads, most recently active first. */
+  const sections = $derived<readonly SidebarMachineSection[]>(
     machines().map((machine) => {
       const shell = shellView(machine.id);
       return {
         machine,
         phase: connectionPhase(machine.id),
         status: shell.status,
-        groups: shell.projects
-          .filter((project) => !project.archivedAt)
-          .map((project) => ({
-            project,
-            entries: shell.threads
-              .filter((thread) => thread.projectId === project.id)
-              .toSorted((a, b) => activity(b) - activity(a))
-              .map((thread): Entry => ({ key: key(machine.id, thread.id), environmentId: machine.id, thread })),
-          })),
+        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
       };
     }),
   );
   const several = $derived(sections.length > 1);
-  /** Every thread in screen order: the cursor's list and the order J and K walk. */
-  const order = $derived(sections.flatMap((section) => section.groups.flatMap((g) => g.entries)));
-  const ids = $derived(order.map((entry) => entry.key));
+  const navIndex = $derived(buildSidebarNav(sections, expandedArchives));
+  const ids = $derived(navIndex.navIds);
+  const threadIds = $derived(navIndex.visibleThreads.map((entry) => entry.key));
   const cursor = $derived(nav.cursor("sidebar"));
   const active = $derived(nav.isActive("sidebar"));
 
   let list: HTMLElement;
 
-  function activity(thread: ThreadShell): number {
-    const at = thread.latestRunRequestedAt ?? thread.latestRunStartedAt;
-    return at ? at.epochMilliseconds : 0;
+  function toggleArchiveSection(archiveKey: string) {
+    if (expandedArchives.has(archiveKey)) expandedArchives.delete(archiveKey);
+    else expandedArchives.add(archiveKey);
   }
 
-  function open(id: string) {
-    const entry = order.find((candidate) => candidate.key === id);
-    if (entry) route.openThread(entry.environmentId, entry.thread.id);
+  function openEntry(entry: SidebarThreadEntry) {
+    route.openThread(entry.environmentId, entry.thread.id);
+  }
+
+  function openById(id: string) {
+    const entry = navIndex.threadsByKey.get(id);
+    if (entry) openEntry(entry);
   }
 
   function archive(id: string | null) {
-    const entry = order.find((candidate) => candidate.key === id);
-    if (!entry) return;
+    const entry = id ? navIndex.threadsByKey.get(id) : undefined;
+    if (!entry || entry.archived) return;
     const thread = entry.thread;
     nav.ask(copy("agents.sidebar.archive_ask", { title: thread.title }), () => {
       archiveThread(entry.environmentId, thread.id).then(
@@ -99,14 +99,32 @@
     });
   }
 
-  /** Opens the thread `delta` places from the open one; from no open thread, starts at the end. */
+  function unarchiveEntry(entry: SidebarThreadEntry) {
+    const thread = entry.thread;
+    unarchiveThread(entry.environmentId, thread.id).then(
+      () => {
+        nav.message = copy("agents.sidebar.unarchived", { title: thread.title });
+      },
+      (cause: unknown) => {
+        const error = cause instanceof Error ? cause.message : String(cause);
+        nav.message = copy("agents.sidebar.unarchive_failed", { error });
+      },
+    );
+  }
+
+  function unarchiveById(id: string | null) {
+    const entry = id ? navIndex.threadsByKey.get(id) : undefined;
+    if (entry?.archived) unarchiveEntry(entry);
+  }
+
+  /** Opens the visible thread `delta` places from the open one; from no open thread, starts at the end. */
   function step(delta: number) {
-    if (ids.length === 0) return;
-    const from = opened === null ? -1 : ids.indexOf(opened);
-    const start = from === -1 ? (delta > 0 ? -1 : ids.length) : from;
-    const id = ids[Math.max(0, Math.min(ids.length - 1, start + delta))];
+    if (threadIds.length === 0) return;
+    const from = opened === null ? -1 : threadIds.indexOf(opened);
+    const start = from === -1 ? (delta > 0 ? -1 : threadIds.length) : from;
+    const id = threadIds[Math.max(0, Math.min(threadIds.length - 1, start + delta))];
     if (id === undefined) return;
-    open(id);
+    openById(id);
     reveal(list, id);
   }
 
@@ -117,16 +135,32 @@
       actions: {
         open: (id) => {
           if (id === null) return;
-          open(id);
+          if (isArchiveSectionKey(id)) {
+            toggleArchiveSection(id);
+            return;
+          }
+          openById(id);
           nav.focus("transcript");
         },
-        preview: (id) => id !== null && open(id),
+        preview: (id) => {
+          if (id === null) return;
+          if (isArchiveSectionKey(id)) toggleArchiveSection(id);
+          else openById(id);
+        },
         archive,
+        unarchive: unarchiveById,
       },
     }),
   );
   $effect(() => nav.registerGlobal("threadNext", (count) => step(count)));
   $effect(() => nav.registerGlobal("threadPrevious", (count) => step(-count)));
+
+  // Auto-expand a project's Archived section if an archived thread is opened directly.
+  $effect(() => {
+    if (opened === null) return;
+    const archiveKey = navIndex.archiveKeyByThread.get(opened);
+    if (archiveKey && !expandedArchives.has(archiveKey)) expandedArchives.add(archiveKey);
+  });
 
   // The cursor starts on the open thread and moves to each thread that opens, once it is listed.
   let placedFor: string | null = null;
@@ -230,36 +264,23 @@
             </span>
           </h2>
         {/if}
-        {#each section.groups as { project, entries } (project.id)}
-          <section class="mt-2">
-            <h3
-              class="truncate px-3 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
-              title={project.workspaceRoot}
-            >
-              {project.title}
-            </h3>
-            {#each entries as entry (entry.key)}
-              <button
-                class={cn(
-                  "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs hover:bg-sidebar-accent/60",
-                  entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
-                  entry.key === cursor && (active ? "border-primary" : "border-muted-foreground/40"),
-                )}
-                data-nav-id={entry.key}
-                data-cursor={entry.key === cursor || undefined}
-                tabindex="-1"
-                onclick={() => {
-                  nav.point("sidebar", entry.key);
-                  open(entry.key);
-                }}
-              >
-                <StatusDot status={entry.thread.status} />
-                <span class="truncate">{entry.thread.title}</span>
-              </button>
-            {:else}
-              <p class="px-3 py-1 text-muted-foreground"><Text text={copy("agents.sidebar.no_threads")} /></p>
-            {/each}
-          </section>
+        {#each section.groups as group (group.project.id)}
+          <SidebarProject
+            {group}
+            {opened}
+            {cursor}
+            {active}
+            archiveExpanded={expandedArchives.has(group.archiveKey)}
+            onOpenThread={(entry) => {
+              nav.point("sidebar", entry.key);
+              openEntry(entry);
+            }}
+            onToggleArchive={(archiveKey) => {
+              nav.point("sidebar", archiveKey);
+              toggleArchiveSection(archiveKey);
+            }}
+            onUnarchive={unarchiveEntry}
+          />
         {:else}
           <p class="px-3 py-2 text-muted-foreground">
             <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />

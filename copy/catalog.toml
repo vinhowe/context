@@ -731,6 +731,10 @@ template = "Expand or collapse the item"
 status = "draft"
 template = "First"
 
+[entries."agents.keys.unarchive"]
+status = "draft"
+template = "Restore the archived thread"
+
 [entries."agents.keys.up"]
 status = "draft"
 template = "Up"
@@ -935,6 +939,22 @@ template = "Archive failed: {error}"
 status = "draft"
 template = "Archived “{title}”"
 
+[entries."agents.sidebar.archived_section"]
+status = "draft"
+template = "Archived"
+
+[entries."agents.sidebar.unarchive"]
+status = "draft"
+template = "Restore thread"
+
+[entries."agents.sidebar.unarchive_failed"]
+status = "draft"
+template = "Restore failed: {error}"
+
+[entries."agents.sidebar.unarchived"]
+status = "draft"
+template = "Restored “{title}”"
+
 [entries."agents.sidebar.connection"]
 status = "draft"
 template = "Connection: {phase}"
@@ -1020,6 +1040,10 @@ template = "Request waiting"
 [entries."agents.thread.archive"]
 status = "draft"
 template = "Archive"
+
+[entries."agents.thread.unarchive"]
+status = "draft"
+template = "Unarchive"
 
 [entries."agents.thread.copied"]
 status = "draft"
