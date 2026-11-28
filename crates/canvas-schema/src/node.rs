@@ -213,6 +213,8 @@ pub enum NodeKind {
         start_cap: ConnectorCap,
         #[serde(default = "default_connector_end_cap")]
         end_cap: ConnectorCap,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
     },
     Media {
         source: MediaSource,

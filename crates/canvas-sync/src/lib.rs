@@ -303,6 +303,7 @@ mod tests {
                 width: 2.5,
                 start_cap: canvas_schema::ConnectorCap::None,
                 end_cap: canvas_schema::ConnectorCap::Arrow,
+                label: None,
             },
             extra: BTreeMap::new(),
         };

@@ -151,6 +151,11 @@ impl SimPeer {
                 width: 2.5,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
+                label: if rng.range(3) == 0 {
+                    Some("edge".to_owned())
+                } else {
+                    None
+                },
             },
             extra: BTreeMap::new(),
         }
