@@ -147,19 +147,26 @@ fn describe_node(text: &impl TextCrdt, n: &Node, child_count: usize) -> NodeMeta
             };
             simple_meta(SemanticRole::Section, label, Some(2))
         }
-        NodeKind::Connector { start, end, .. } => {
+        NodeKind::Connector {
+            start, end, label, ..
+        } => {
             let src = start.bound_node_id().cloned();
             let dst = end.bound_node_id().cloned();
-            let label = match (&src, &dst) {
+            let base = match (&src, &dst) {
                 (Some(a), Some(b)) => format!("Connector from {} to {}", a.0, b.0),
                 (Some(a), None) => format!("Connector from {}", a.0),
                 (None, Some(b)) => format!("Connector to {}", b.0),
                 (None, None) => "Connector".to_owned(),
             };
+            let text_label = label
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map_or(base.clone(), |t| format!("{t} ({base})"));
             NodeMeta {
                 source_id: src,
                 target_id: dst,
-                ..simple_meta(SemanticRole::Connector, label, None)
+                ..simple_meta(SemanticRole::Connector, text_label, None)
             }
         }
         NodeKind::Media { .. } => simple_meta(SemanticRole::Media, "Media".to_owned(), None),

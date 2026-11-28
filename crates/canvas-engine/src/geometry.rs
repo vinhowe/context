@@ -303,6 +303,12 @@ pub fn point_near_rect_border(bounds: Rect, world: Vec2, band: f64) -> bool {
 /// 1) Section title pills, 2) Content nodes (resolved to outer `Group` unless drilled in),
 /// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
 ///    dragging empty space inside a populated Section starts a marquee selection).
+#[derive(Clone, Copy)]
+enum HitMode<'a> {
+    Scoped(Option<&'a NodeId>),
+    Deep,
+}
+
 #[must_use]
 pub fn hit_test_node(
     doc: &BoardDoc,
@@ -311,16 +317,45 @@ pub fn hit_test_node(
     zoom: f64,
     entered_group: Option<&NodeId>,
 ) -> Option<NodeId> {
+    hit_test_node_impl(doc, text, world, zoom, HitMode::Scoped(entered_group))
+}
+
+/// Hit-test the exact leaf node under `world` ignoring group aggregation (`⌘/Ctrl+Click` deep-select),
+/// while still keeping populated Section interiors marquee-able.
+#[must_use]
+pub fn hit_test_deep_node(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    world: Vec2,
+    zoom: f64,
+) -> Option<NodeId> {
+    hit_test_node_impl(doc, text, world, zoom, HitMode::Deep)
+}
+
+fn hit_test_node_impl(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    world: Vec2,
+    zoom: f64,
+    mode: HitMode<'_>,
+) -> Option<NodeId> {
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let mut nodes: Vec<&Node> = doc.nodes.values().collect();
     nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+    let resolve_hit = |id: &NodeId| -> NodeId {
+        match mode {
+            HitMode::Deep => id.clone(),
+            HitMode::Scoped(entered_group) => selectable_unit_for(doc, id, entered_group),
+        }
+    };
 
     // 1. Section headers take priority so users can always grab/rename a Section cleanly.
     for node in nodes.iter().rev() {
         if matches!(node.kind, NodeKind::Section { .. })
             && section_header_rect(node).contains_point(world)
         {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
+            return Some(resolve_hit(&node.id));
         }
     }
 
@@ -330,7 +365,7 @@ pub fn hit_test_node(
             continue;
         }
         if node_contains_world(doc, node, text, world, tol) {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
+            return Some(resolve_hit(&node.id));
         }
     }
 
@@ -341,7 +376,7 @@ pub fn hit_test_node(
             && (point_near_rect_border(node.bounds, world, border_band)
                 || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
         {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
+            return Some(resolve_hit(&node.id));
         }
     }
     None

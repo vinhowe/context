@@ -1,11 +1,12 @@
 //! Group (`⌘G` / `⇧⌘G`), `FigJam` Section (`⇧S`), and Connector mutation commands.
 
 use crate::CanvasEngine;
+use crate::actions::ActionEffect;
 use crate::geometry::{
     descendants_of, effective_node_bounds, is_descendant_or_self, rect_center, section_at_point,
     union_node_aabbs,
 };
-use crate::state::ToolMode;
+use crate::state::{ToolMode, ToolState};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{Command, ConnectorCap, Node, NodeId, NodeKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -361,6 +362,159 @@ fn mutate_selected_connectors(
             nodes: updated,
             agent_turn: None,
         });
+    }
+}
+
+/// Set or clear a Connector's mid-line label atomically.
+pub fn set_connector_label(engine: &mut CanvasEngine, node_id: &NodeId, label: &str) -> bool {
+    let Some(existing) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
+        return false;
+    };
+    let mut updated = existing;
+    let NodeKind::Connector {
+        label: ref mut cur, ..
+    } = updated.kind
+    else {
+        return false;
+    };
+    let clean = label.trim();
+    let next_label = (!clean.is_empty()).then(|| clean.to_owned());
+    if *cur == next_label {
+        return false;
+    }
+    *cur = next_label;
+    engine
+        .dispatch(&Command::UpdateNodes {
+            nodes: vec![updated],
+            agent_turn: None,
+        })
+        .is_ok()
+}
+
+/// `Enter` on single selection: drill into Group (selecting first child), edit Card, or request Connector label edit.
+pub fn enter_selection(engine: &mut CanvasEngine) -> ActionEffect {
+    if engine.selection.len() != 1 {
+        return ActionEffect::Ignored;
+    }
+    let Some(id) = engine.selection.iter().next().cloned() else {
+        return ActionEffect::Ignored;
+    };
+    let Some(kind) = engine.sync.view_doc.nodes.get(&id).map(|n| &n.kind) else {
+        return ActionEffect::Ignored;
+    };
+    match kind {
+        NodeKind::Group => {
+            let mut kids: Vec<&Node> = engine
+                .sync
+                .view_doc
+                .nodes
+                .values()
+                .filter(|n| n.parent.as_ref() == Some(&id))
+                .collect();
+            kids.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+            engine.entered_group = Some(id);
+            engine.selection.clear();
+            if let Some(first) = kids.first() {
+                engine.selection.insert(first.id.clone());
+            }
+            ActionEffect::Handled
+        }
+        NodeKind::Card { .. } => {
+            if engine.begin_editing_node(&id).is_some() {
+                ActionEffect::Handled
+            } else {
+                ActionEffect::Ignored
+            }
+        }
+        NodeKind::Connector { .. } => ActionEffect::EditConnectorLabel,
+        _ => ActionEffect::Ignored,
+    }
+}
+
+/// `Escape` cascade: exit `EditingText`/active tool -> exit `entered_group` (selecting exited Group) -> clear selection.
+pub fn escape_context(engine: &mut CanvasEngine) -> ActionEffect {
+    if matches!(engine.tool, ToolState::EditingText { .. }) {
+        engine.end_editing();
+        return ActionEffect::Handled;
+    }
+    if !matches!(engine.tool, ToolState::Idle) {
+        engine.cancel_active_tool();
+        return ActionEffect::Handled;
+    }
+    if let Some(gid) = engine.entered_group.take() {
+        let parent_group = engine
+            .sync
+            .view_doc
+            .nodes
+            .get(&gid)
+            .and_then(|n| n.parent.as_ref())
+            .filter(|pid| {
+                engine
+                    .sync
+                    .view_doc
+                    .nodes
+                    .get(*pid)
+                    .is_some_and(|p| matches!(p.kind, NodeKind::Group))
+            })
+            .cloned();
+        engine.entered_group = parent_group;
+        engine.selection.clear();
+        if engine.sync.view_doc.nodes.contains_key(&gid) {
+            engine.selection.insert(gid);
+        }
+        return ActionEffect::Handled;
+    }
+    if !engine.selection.is_empty() {
+        engine.selection.clear();
+        return ActionEffect::Handled;
+    }
+    ActionEffect::Ignored
+}
+
+/// `Tab` / `Shift+Tab` sibling cycling sorted deterministically by `(z_order, id.0)`.
+pub fn cycle_sibling(engine: &mut CanvasEngine, reverse: bool) -> ActionEffect {
+    let parent_scope = if engine.entered_group.is_some() {
+        engine.entered_group.clone()
+    } else if let Some(first) = engine.selection.iter().next() {
+        engine
+            .sync
+            .view_doc
+            .nodes
+            .get(first)
+            .and_then(|n| n.parent.clone())
+    } else {
+        None
+    };
+    let mut siblings: Vec<&Node> = engine
+        .sync
+        .view_doc
+        .nodes
+        .values()
+        .filter(|n| n.parent == parent_scope)
+        .collect();
+    if siblings.is_empty() {
+        return ActionEffect::Ignored;
+    }
+    siblings.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+    let len = siblings.len();
+    let cur_idx = engine
+        .selection
+        .iter()
+        .next()
+        .and_then(|sel| siblings.iter().position(|n| &n.id == sel));
+    let next_idx = match cur_idx {
+        Some(i) if reverse => (i + len - 1) % len,
+        Some(i) => (i + 1) % len,
+        None if reverse => len - 1,
+        None => 0,
+    };
+    if let Some(target) = siblings.get(next_idx) {
+        let next_id = target.id.clone();
+        engine.selection.clear();
+        engine.selection.insert(next_id);
+        ActionEffect::Handled
+    } else {
+        ActionEffect::Ignored
     }
 }
 

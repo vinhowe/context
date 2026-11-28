@@ -190,7 +190,37 @@ pub fn polyline_bounds(points: &[Vec2], pad: f64) -> Rect {
     )
 }
 
-/// Check if `world` hits a connector polyline within `tol`.
+/// World-space midpoint at 50% arc-length along a routed connector polyline.
+#[must_use]
+pub fn connector_midpoint(route: &ConnectorRoute) -> Vec2 {
+    let mut total = 0.0_f64;
+    for win in route.points.windows(2) {
+        if let [a, b] = *win {
+            total += (b - a).length_sq().sqrt();
+        }
+    }
+    if total <= 1e-6 {
+        return Vec2::new(
+            (route.start_pos.x + route.end_pos.x) * 0.5,
+            (route.start_pos.y + route.end_pos.y) * 0.5,
+        );
+    }
+    let half = total * 0.5;
+    let mut acc = 0.0_f64;
+    for win in route.points.windows(2) {
+        if let [a, b] = *win {
+            let seg = (b - a).length_sq().sqrt();
+            if acc + seg >= half && seg > 1e-9 {
+                let t = ((half - acc) / seg).clamp(0.0, 1.0);
+                return a + (b - a).scale(t);
+            }
+            acc += seg;
+        }
+    }
+    route.end_pos
+}
+
+/// Check if `world` hits a connector polyline (or its mid-line label pill) within `tol`.
 #[must_use]
 pub fn connector_near_point(
     doc: &BoardDoc,
@@ -199,7 +229,7 @@ pub fn connector_near_point(
     world: Vec2,
     tol: f64,
 ) -> bool {
-    let NodeKind::Connector { width, .. } = &node.kind else {
+    let NodeKind::Connector { width, label, .. } = &node.kind else {
         return false;
     };
     let Some(route) = route_connector(doc, text, node) else {
@@ -211,6 +241,16 @@ pub fn connector_near_point(
         if let [a, b] = *win
             && seg_dist_sq(world, a, b) <= r2
         {
+            return true;
+        }
+    }
+    if let Some(lbl) = label.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let mid = connector_midpoint(&route);
+        let scale = tol / 7.0;
+        #[allow(clippy::cast_precision_loss)]
+        let half_w = (lbl.chars().count() as f64 * 4.0 + 14.0).max(28.0) * scale;
+        let half_h = 14.0 * scale;
+        if (world.x - mid.x).abs() <= half_w && (world.y - mid.y).abs() <= half_h {
             return true;
         }
     }

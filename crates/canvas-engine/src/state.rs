@@ -113,12 +113,24 @@ pub struct ActiveErase {
     pub pending_removals: BTreeSet<NodeId>,
 }
 
+/// Ephemeral preview clones spawned when `Alt/Option+Drag` duplicates a selection.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AltDragClones {
+    pub clones: BTreeMap<NodeId, Node>,
+    pub root_ids: BTreeSet<NodeId>,
+    pub id_remap: BTreeMap<NodeId, NodeId>,
+    pub text_copies: Vec<(String, String)>,
+}
+
 /// Active drag-move gesture over selected nodes (committed atomically on `PointerUp`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DraggingState {
     pub anchor_world: Vec2,
     pub current_delta: Vec2,
     pub originals: BTreeMap<NodeId, Node>,
+    pub pre_detached_bases: BTreeMap<NodeId, Node>,
+    pub original_selection: BTreeSet<NodeId>,
+    pub alt_clones: Option<AltDragClones>,
     pub snap_guides: Vec<SnapGuide>,
 }
 
