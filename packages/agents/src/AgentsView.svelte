@@ -91,7 +91,7 @@
   /** An issue currently being spawned into a NewThread; cleared once the thread is created. */
   let spawningIssue = $state<Issue | null>(null);
   let draftSeed = $state<AgentDraftSeed | null>(null);
-  const activeDraft = $derived<AgentDraftSeed | null>(spawningIssue ? formatIssueDraft(spawningIssue) : draftSeed);
+  const activeDraft = $derived(spawningIssue ? formatIssueDraft(spawningIssue, issuesStore.byId) : draftSeed);
 
   /** The open thread's machine; saved machines register a moment after this app's own. */
   const threadMachine = $derived(route.current.view === "thread" ? (route.current.environmentId ?? id) : null);

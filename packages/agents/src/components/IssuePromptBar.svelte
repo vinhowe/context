@@ -245,7 +245,7 @@
     <span class="font-medium text-foreground">{heading}</span>
     <span class="flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
       {#if isCommitMode}<Kbd>@</Kbd> app{/if}
-      <Kbd>![</Kbd> cite <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
+      <Kbd>#</Kbd> issue <Kbd>![</Kbd> cite <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
       {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
       <Kbd>Esc</Kbd>
       {dirty ? "leave" : "cancel"}

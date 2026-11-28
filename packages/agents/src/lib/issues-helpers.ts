@@ -11,6 +11,7 @@ import {
 
 import type { IssueAppId } from "./issueApps";
 import { extractAssetRefs } from "./issueAttachments";
+import { extractIssueRefs } from "./issueRefs";
 
 export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
@@ -209,7 +210,27 @@ function formatAssetLines(issue: Issue): string[] {
   return out;
 }
 
-export function formatIssueDraft(issue: Issue): { readonly text: string; readonly entryTitle: string } {
+function formatReferencedIssueLines(issue: Issue, byId?: ReadonlyMap<string, Pick<Issue, "id" | "title">>): string[] {
+  const sources = [issue.title, issue.body, issue.reopenNote, ...issue.notes.map((n) => n.text)].filter(
+    (s): s is string => typeof s === "string" && s.includes("#"),
+  );
+  const seen = new Set<string>([issue.id.toLowerCase()]);
+  const refs: string[] = [];
+  for (const src of sources) {
+    for (const id of extractIssueRefs(src)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const found = byId?.get(id);
+      refs.push(found ? `${id} (${found.title})` : id);
+    }
+  }
+  return refs.length > 0 ? ["", `Referenced issues: ${refs.join(", ")}`] : [];
+}
+
+export function formatIssueDraft(
+  issue: Issue,
+  byId?: ReadonlyMap<string, Pick<Issue, "id" | "title">>,
+): { readonly text: string; readonly entryTitle: string } {
   const lines = [`Work on issue ${issue.id}: ${issue.title}`];
   if (issue.body) lines.push("", issue.body);
   const ctx = issue.context;
@@ -225,6 +246,7 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   const meta = metaPairs.filter((entry): entry is [string, string] => Boolean(entry[1])).map(([k, v]) => `${k}: ${v}`);
   if (meta.length > 0) lines.push("", ...meta);
   lines.push(...formatAssetLines(issue));
+  lines.push(...formatReferencedIssueLines(issue, byId));
   lines.push(
     "",
     `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, commit cleanly (never push), attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`), run \`pnpm issue done ${issue.id} --note "..." --commit <sha> --attach /tmp/after.png --caption "after"\`, and for desktop fixes (\`sidebar\`/\`agents\`/\`dev-review\`) run \`bash scripts/redeploy-sidebar.sh\` (without \`--now\`) to stage the update.`,
