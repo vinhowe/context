@@ -1,6 +1,9 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
+  import { X } from "@lucide/svelte";
+  import type { BoardSummary, FolderSummary } from "#lib/boards-api";
   import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
+  import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
@@ -33,9 +36,19 @@
     hud: CanvasHudState;
     shareOpen: boolean;
     paletteOpen: boolean;
+    switcherOpen: boolean;
+    currentBoardTitle: string;
+    boards: BoardSummary[];
+    folders: FolderSummary[];
+    boardDeletedNotice: string | null;
     semanticNodes: SemanticNode[];
     searchPaletteActions: (query: string) => ActionDescriptor[];
     onTogglePalette: (open: boolean) => void;
+    onToggleSwitcher: (open: boolean) => void;
+    onSelectBoard: (boardId: string) => void;
+    onDeletedActiveBoard: (boardId: string) => void;
+    onRefreshMetadata: () => Promise<void>;
+    onDismissDeletedNotice: () => void;
     onCloseContextMenu: () => void;
     onToggleShare: (open: boolean) => void;
     onRunAction: (actionId: string) => void;
@@ -65,10 +78,32 @@
     syncPending={p.hud.syncPending}
     isGuest={p.bootSession.isGuest}
     readOnly={p.bootSession.readOnly}
+    currentBoardTitle={p.currentBoardTitle}
+    onOpenBoardSwitcher={() => p.onToggleSwitcher(true)}
     onOpenPalette={() => p.onTogglePalette(true)}
     onOpenShare={() => p.onToggleShare(true)}
     onRunAction={p.onRunAction}
   />
+
+  {#if p.boardDeletedNotice}
+    <div class="pointer-events-auto flex justify-center">
+      <div
+        role="status"
+        class="inline-flex items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
+      >
+        <Copy id="boards.deleted_notice" params={{ title: p.boardDeletedNotice }} />
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-5"
+          aria-label="Dismiss notice"
+          onclick={p.onDismissDeletedNotice}
+        >
+          <X class="size-3" />
+        </Button>
+      </div>
+    </div>
+  {/if}
 
   {#if !p.bootSession.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
     <div class="flex justify-center md:justify-end">
@@ -139,12 +174,26 @@
 
 <CommandPalette
   open={p.paletteOpen}
+  isGuest={p.bootSession.isGuest}
+  boards={p.boards}
+  activeBoardId={p.bootSession.boardId}
   search={p.searchPaletteActions}
   onRun={p.onRunAction}
+  onSelectBoard={p.onSelectBoard}
   onClose={() => p.onTogglePalette(false)}
 />
 
 {#if !p.bootSession.isGuest}
+  <BoardSwitcher
+    open={p.switcherOpen}
+    activeBoardId={p.bootSession.boardId}
+    boards={p.boards}
+    folders={p.folders}
+    onSelectBoard={p.onSelectBoard}
+    onDeletedActiveBoard={p.onDeletedActiveBoard}
+    onRefreshMetadata={p.onRefreshMetadata}
+    onClose={() => p.onToggleSwitcher(false)}
+  />
   <ShareDialog open={p.shareOpen} boardId={p.bootSession.boardId} onClose={() => p.onToggleShare(false)} />
 {/if}
 

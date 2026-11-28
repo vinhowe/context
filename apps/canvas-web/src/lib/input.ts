@@ -125,6 +125,16 @@ export class CanvasInputController {
     this.touch.reset();
   }
 
+  /** Clear active pointer, multi-touch state, modifiers, and pending pan/zoom deltas on board switch. */
+  resetForBoardSwitch(): void {
+    this.pendingPanX = 0;
+    this.pendingPanY = 0;
+    this.pendingDirectLogZoom = 0;
+    this.springLogZoom = 0;
+    this.lastGestureScale = 1;
+    this.resetModifiers();
+  }
+
   /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
   flushFrame(nowMs: number): boolean {
     const dt = this.lastTickMs > 0 ? Math.min(48, Math.max(1, nowMs - this.lastTickMs)) : 16;
