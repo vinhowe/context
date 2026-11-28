@@ -4,7 +4,7 @@
 
   import { copy } from "../lib/copy";
   import { assetUrlState, type ChatAttachment, type EnvironmentId } from "../lib/t3";
-  import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
+  import ImageLightbox from "./ImageLightbox.svelte";
   import Text from "./Text.svelte";
 
   const {
@@ -35,7 +35,7 @@
 
   const files = $derived(attachments.filter((att) => !isImage(att)));
 
-  const lightboxItems = $derived<LightboxItem[]>(
+  const lightboxItems = $derived<{ readonly src: string; readonly label: string }[]>(
     resolvedImages.flatMap(({ attachment, state }) =>
       state._tag === "Success" && !failedIds.has(attachment.id) ? [{ src: state.url, label: attachment.name }] : [],
     ),
@@ -100,7 +100,9 @@
   <ImageLightbox
     items={lightboxItems}
     index={lightboxIndex}
-    onSelect={(next) => (lightboxIndex = next)}
+    onSelect={(next: number) => {
+      lightboxIndex = next;
+    }}
     onClose={() => (lightboxIndex = null)}
   />
 {/if}

@@ -9,7 +9,7 @@ export const threadNavKey = (environmentId: EnvironmentId, threadId: ThreadId): 
 export const archiveSectionKey = (environmentId: EnvironmentId, projectId: Project["id"]): string =>
   `archive:${environmentId}/${projectId}`;
 
-export const isArchiveSectionKey = (id: string | null): id is string => id !== null && id.startsWith("archive:");
+export const isArchiveSectionKey = (id: string | null): id is string => id?.startsWith("archive:") ?? false;
 
 export interface SidebarThreadEntry {
   readonly key: string;

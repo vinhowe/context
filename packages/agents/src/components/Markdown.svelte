@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
   import { copy, plain } from "../lib/copy";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
@@ -29,7 +29,7 @@
 
   const workspaceImages = $derived(extractMarkdownWorkspaceImages(source, workspaceRoot));
   const resolvedImages = $derived.by(() => {
-    const entries = new Map<string, ResolvedMarkdownImage>();
+    const entries = new SvelteMap<string, ResolvedMarkdownImage>();
     for (const img of workspaceImages) {
       const resource = img.relative
         ? ({ _tag: "media-file", threadId, path: img.path, hostOnly: true } as const)
@@ -74,10 +74,13 @@
     if (!src || !container) return;
     event.preventDefault();
     const imgs = [...container.querySelectorAll<HTMLImageElement>("img[data-lightbox-src]")];
-    const items: LightboxItem[] = imgs.map((img) => ({
-      src: img.getAttribute("data-lightbox-src") ?? img.currentSrc,
-      label: img.getAttribute("data-lightbox-alt") || "Image",
-    }));
+    const items: LightboxItem[] = imgs.map((img) => {
+      const alt = img.getAttribute("data-lightbox-alt") ?? "";
+      return {
+        src: img.getAttribute("data-lightbox-src") ?? img.currentSrc,
+        label: alt.length > 0 ? alt : "Image",
+      };
+    });
     const index = Math.max(0, imgs.indexOf(target));
     lightbox = { items: items.length > 0 ? items : [{ src, label: target.alt || "Image" }], index };
   }
@@ -96,7 +99,7 @@
   <ImageLightbox
     items={lightbox.items}
     index={lightbox.index}
-    onSelect={(next) => {
+    onSelect={(next: number) => {
       if (lightbox) lightbox = { ...lightbox, index: next };
     }}
     onClose={() => (lightbox = null)}

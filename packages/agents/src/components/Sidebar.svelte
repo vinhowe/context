@@ -271,11 +271,11 @@
             {cursor}
             {active}
             archiveExpanded={expandedArchives.has(group.archiveKey)}
-            onOpenThread={(entry) => {
+            onOpenThread={(entry: SidebarThreadEntry) => {
               nav.point("sidebar", entry.key);
               openEntry(entry);
             }}
-            onToggleArchive={(archiveKey) => {
+            onToggleArchive={(archiveKey: string) => {
               nav.point("sidebar", archiveKey);
               toggleArchiveSection(archiveKey);
             }}

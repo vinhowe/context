@@ -106,7 +106,7 @@ export function extractMarkdownWorkspaceImages(
   if (!source.includes("![")) return [];
   const found = new Map<string, WorkspaceImageRef>();
   const tokens = lexerMarked.lexer(source);
-  lexerMarked.walkTokens(tokens, (token: Token) => {
+  void lexerMarked.walkTokens(tokens, (token: Token) => {
     if (token.type !== "image" || typeof token.href !== "string") return;
     const classified = classifyMarkdownImageSource(token.href, workspaceRoot);
     if (classified._tag !== "WorkspaceFile") return;
