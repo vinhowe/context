@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { EditorView } from "@codemirror/view";
+  import type { Issue } from "@context/issues/core";
 
   import type { EditorControls } from "../keys/nav.svelte";
   import { filterAppCandidates, type ActiveAtQuery, type IssueAppId, type IssueAppSpec } from "../lib/issueApps";
@@ -24,10 +25,12 @@
     type MentionKeyAction,
   } from "../lib/issueCommit";
   import type { PromptEditorHandle } from "../lib/issuePromptHelpers";
+  import { IssueRefController } from "../lib/issueRefController.svelte";
   import { issuesStore } from "../lib/issues.svelte";
   import AppMentionPicker from "./AppMentionPicker.svelte";
   import AttachmentCitePicker from "./AttachmentCitePicker.svelte";
   import Editor from "./Editor.svelte";
+  import IssueRefPicker from "./IssueRefPicker.svelte";
 
   const {
     modeKey,
@@ -77,6 +80,13 @@
   let citeIndex = $state(0);
   let citePos = $state({ left: 0, top: 28 });
 
+  const issueRefs = new IssueRefController({
+    getView: () => editorView,
+    getWrap: () => wrapEl,
+    getCurrentIssueId: () => currentIssueId,
+    applyEdit,
+  });
+
   const visibleMention = $derived(
     commitMode && mentionQuery && mentionQuery.from !== dismissedAtFrom ? mentionQuery : null,
   );
@@ -89,14 +99,20 @@
   );
 
   const citeExt = createImageCiteExtension(handleCiteQuery);
-  const commitExtensions = [commitTitleExtension, createAtMentionExtension(handleMentionQuery), citeExt];
-  const noteExtensions = [citeExt];
+  const commitExtensions = [
+    commitTitleExtension,
+    createAtMentionExtension(handleMentionQuery),
+    citeExt,
+    ...issueRefs.extensions,
+  ];
+  const noteExtensions = [citeExt, ...issueRefs.extensions];
 
   const resolveImageUrl = (address: string): string | undefined =>
     issueAssetUrl(address, issuesStore.baseUrl, localPreviewMap);
 
   function clearPopups(): void {
     mentionQuery = dismissedAtFrom = citeQuery = dismissedCiteFrom = null;
+    issueRefs.clear();
   }
 
   function applyEdit(edit: TextEdit): void {
@@ -184,20 +200,23 @@
     }
   }
 
+  function activePopupKind(): "cite" | "mention" | "ref" | null {
+    if (visibleCite && citeCandidates.length > 0) return "cite";
+    if (visibleMention && mentionCandidates.length > 0) return "mention";
+    if (issueRefs.isOpen) return "ref";
+    return null;
+  }
+
   function handlePopupKey(event: KeyboardEvent): void {
-    const kind =
-      visibleCite && citeCandidates.length > 0
-        ? "cite"
-        : visibleMention && mentionCandidates.length > 0
-          ? "mention"
-          : null;
+    const kind = activePopupKind();
     if (!kind) return;
     const action = mentionKeyAction(event);
     if (action === "pass") return;
     event.preventDefault();
     event.stopPropagation();
     if (kind === "cite") applyCiteKey(action);
-    else applyMentionKey(action);
+    else if (kind === "mention") applyMentionKey(action);
+    else issueRefs.applyKey(action);
   }
 
   $effect(() => {
@@ -206,6 +225,8 @@
     wrap.addEventListener("keydown", handlePopupKey, true);
     return () => wrap.removeEventListener("keydown", handlePopupKey, true);
   });
+
+  $effect(() => issueRefs.syncLive());
 
   function handleEditorReady(controls: EditorControls): void {
     editor = controls;
@@ -252,6 +273,14 @@
       position={mentionPos}
       onHover={(next: number) => (mentionIndex = next)}
       onSelect={pickMention}
+    />
+  {:else if issueRefs.active}
+    <IssueRefPicker
+      candidates={issueRefs.candidates}
+      index={issueRefs.index}
+      position={issueRefs.position}
+      onHover={(next: number) => (issueRefs.index = next)}
+      onSelect={(issue: Issue) => issueRefs.pick(issue)}
     />
   {/if}
 </div>

@@ -5,6 +5,7 @@ import { describeMruPending, EMPTY_MRU_STATE, stepMruKey, type MruKeyState } fro
 import type { SwitchTarget } from "./switcher";
 
 const TEXT_INPUT_SELECTOR = '.cm-editor, input, textarea, select, [contenteditable="true"]';
+const EDITOR_POPUP_SELECTOR = "[data-issue-ref-picker], [data-app-mention-picker], [data-attachment-cite-picker]";
 
 export interface SwitcherKeyOptions {
   readonly getMruTargets: () => readonly SwitchTarget[];
@@ -53,6 +54,10 @@ function applyMruKey(event: KeyboardEvent, state: MruKeyState, opts: SwitcherKey
   return outcome.state;
 }
 
+function isModalOrPopupOpen(): boolean {
+  return nav.picker !== null || mruStore.mode !== "closed" || document.querySelector(EDITOR_POPUP_SELECTOR) !== null;
+}
+
 export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
   const mac = isMacPlatform();
   let mruKeyState: MruKeyState = EMPTY_MRU_STATE;
@@ -71,7 +76,7 @@ export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
       mruStore.stepMru(opts.getMruTargets(), event.shiftKey ? -1 : 1);
       return;
     }
-    const modalOpen = nav.picker !== null || mruStore.mode !== "closed";
+    const modalOpen = isModalOrPopupOpen();
     if (!event.repeat && isQuickSwitchTrigger(event, mac, modalOpen)) {
       event.preventDefault();
       event.stopPropagation();

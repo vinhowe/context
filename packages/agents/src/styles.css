@@ -93,6 +93,33 @@
   .prose .md-img-fallback {
     @apply my-1 inline-flex items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
   }
+  .prose .md-issue-ref {
+    @apply inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm border bg-muted/60 px-1.5 py-px align-baseline text-[0.75rem] leading-[1.35] text-foreground no-underline transition-colors hover:bg-accent;
+  }
+  .prose .md-issue-ref-dot {
+    @apply size-1.5 shrink-0 rounded-full bg-muted-foreground;
+  }
+  .prose .md-issue-ref[data-issue-status="in_progress"] .md-issue-ref-dot {
+    background-color: oklch(0.62 0.16 235);
+  }
+  .prose .md-issue-ref[data-issue-status="verify"] .md-issue-ref-dot {
+    background-color: oklch(0.72 0.16 75);
+  }
+  .prose .md-issue-ref[data-issue-status="closed"] .md-issue-ref-dot {
+    background-color: oklch(0.64 0.16 155);
+  }
+  .prose .md-issue-ref[data-issue-status="open"] .md-issue-ref-dot {
+    background-color: var(--color-foreground);
+  }
+  .prose .md-issue-ref[data-issue-status="unknown"] {
+    @apply opacity-75;
+  }
+  .prose .md-issue-ref-id {
+    @apply shrink-0 font-medium text-muted-foreground;
+  }
+  .prose .md-issue-ref-title {
+    @apply max-w-52 truncate font-medium text-foreground;
+  }
 
   .drag-region > * {
     -webkit-app-region: initial;

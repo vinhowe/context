@@ -110,6 +110,27 @@ describe("formatIssueDraft", () => {
     expect(draft.text).toContain(`Attachments: .git/issues/assets/${ownSha}.png`);
     expect(draft.text).toContain(`Referenced assets: .git/issues/assets/${otherSha}.jpg`);
   });
+
+  it("lists referenced #i-xxxxxx issues with titles when present, excluding self", () => {
+    const issue: Issue = {
+      id: "i-abc123",
+      title: "Fix chip overlap after #i-fc7c52",
+      body: "Related to #i-fc7c52, #i-abc123, and #i-99aabb.",
+      status: "open",
+      tags: [],
+      blockedBy: [],
+      attachments: [],
+      notes: [],
+      createdAt: "2026-11-28T00:00:00.000Z",
+      updatedAt: "2026-11-28T00:00:00.000Z",
+      createdBy: "vin",
+      device: "agents-ui",
+    };
+    const byId = new Map([["i-fc7c52", { id: "i-fc7c52", title: "Hash issue references" }]]);
+    const draft = formatIssueDraft(issue, byId);
+    expect(draft.text).toContain("Referenced issues: i-fc7c52 (Hash issue references), i-99aabb");
+    expect(draft.text).not.toContain("Referenced issues: i-abc123");
+  });
 });
 
 describe("blockedIssues", () => {
