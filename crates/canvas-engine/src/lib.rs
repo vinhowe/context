@@ -29,7 +29,7 @@ use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub use actions::{ActionDescriptor, ActionEffect, ActionId};
+pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard, VisibleSection};
 pub use frame::{
     FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
@@ -1915,7 +1915,13 @@ mod tests {
 
         let vim_before = find_action(&engine, "vim", "editor.toggle_vim_mode");
         assert_eq!(vim_before.fallback_title, "Vim mode");
-        assert_eq!(vim_before.checked, Some(false));
+        assert_eq!(
+            vim_before.check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: false,
+            })
+        );
         assert!(
             engine
                 .search_actions("toggle", true)
@@ -1925,28 +1931,61 @@ mod tests {
 
         let _ = engine.run_action(ActionId::ToggleVimMode, vp);
         assert_eq!(
-            find_action(&engine, "vim", "editor.toggle_vim_mode").checked,
-            Some(true)
+            find_action(&engine, "vim", "editor.toggle_vim_mode").check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: true,
+            })
         );
 
+        // One-shot and multi-way cycle actions carry no check indicator.
+        assert_eq!(find_action(&engine, "undo", "edit.undo").check, None);
         assert_eq!(
-            find_action(&engine, "eraser", "eraser.mode_pixel").checked,
-            Some(true)
+            find_action(&engine, "eraser", "eraser.toggle_mode").check,
+            None
+        );
+    }
+
+    #[test]
+    fn command_palette_radio_actions_are_mutually_exclusive() {
+        let mut engine = CanvasEngine::new(BoardId("palette-radio".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        let radio = |checked| {
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Radio,
+                checked,
+            })
+        };
+
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(true)
         );
         assert_eq!(
-            find_action(&engine, "eraser", "eraser.mode_stroke").checked,
-            Some(false)
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(false)
         );
+
+        let _ = engine.run_action(ActionId::SetEraserModeStroke, vp);
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(false)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(true)
+        );
+
         let _ = engine.run_action(ActionId::ToggleEraserMode, vp);
         assert_eq!(
-            find_action(&engine, "eraser", "eraser.mode_pixel").checked,
-            Some(false)
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(true)
         );
         assert_eq!(
-            find_action(&engine, "eraser", "eraser.mode_stroke").checked,
-            Some(true)
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(false)
         );
-        assert_eq!(find_action(&engine, "undo", "edit.undo").checked, None);
     }
 
     #[test]
@@ -1970,12 +2009,21 @@ mod tests {
 
         let frame_before = find_action(&engine, "card frame", "editor.toggle_card_chrome");
         assert_eq!(frame_before.fallback_title, "Card frame");
-        assert_eq!(frame_before.checked, Some(true));
+        assert_eq!(
+            frame_before.check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: true,
+            })
+        );
 
         let _ = engine.run_action(ActionId::ToggleCardChrome, vp);
         assert_eq!(
-            find_action(&engine, "card frame", "editor.toggle_card_chrome").checked,
-            Some(false)
+            find_action(&engine, "card frame", "editor.toggle_card_chrome").check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: false,
+            })
         );
     }
 }

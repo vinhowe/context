@@ -20,6 +20,16 @@ enum CanvasEraserMode: UInt8, Sendable {
   case wholeStroke = 1
 }
 
+enum CanvasActionCheckKind: String, Codable, Equatable, Sendable {
+  case checkbox
+  case radio
+}
+
+struct CanvasActionCheckState: Codable, Equatable, Sendable {
+  let kind: CanvasActionCheckKind
+  let checked: Bool
+}
+
 /// Mirror of Rust `canvas_engine::ActionDescriptor` returned by `canvas_search_actions_json`.
 struct CanvasActionDescriptor: Codable, Identifiable, Equatable, Sendable {
   let id: String
@@ -29,7 +39,7 @@ struct CanvasActionDescriptor: Codable, Identifiable, Equatable, Sendable {
   let shortcut: String?
   let enabled: Bool
   let disabled_reason_copy_id: String?
-  let checked: Bool?
+  let check: CanvasActionCheckState?
   let ui_key_input: String?
   let ui_key_mods: UInt8
 }

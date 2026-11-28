@@ -282,7 +282,7 @@ export interface ActionDescriptor {
   shortcut: string | null;
   enabled: boolean;
   disabled_reason_copy_id: string | null;
-  checked?: boolean | null;
+  check?: { kind: "checkbox" | "radio"; checked: boolean } | null;
 }
 
 export interface PeerCursor {

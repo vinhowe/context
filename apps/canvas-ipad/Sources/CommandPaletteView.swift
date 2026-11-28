@@ -117,26 +117,38 @@ struct CommandPaletteView: View {
   }
 
   private func paletteRow(item: CanvasActionDescriptor, highlighted: Bool) -> some View {
-    Button {
+    let check = item.check
+    return Button {
       execute(item)
     } label: {
       HStack(spacing: 10) {
-        if let checked = item.checked {
-          ZStack {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-              .fill(checked ? Color.primary : Color.clear)
-              .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                  .strokeBorder(Color.primary.opacity(checked ? 1.0 : 0.32), lineWidth: 1)
-              )
-            if checked {
+        if let check {
+          switch check.kind {
+          case .checkbox:
+            ZStack {
+              RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(check.checked ? Color.primary : Color.clear)
+                .overlay(
+                  RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(check.checked ? 1.0 : 0.32), lineWidth: 1)
+                )
+              if check.checked {
+                Image(systemName: "checkmark")
+                  .font(.system(size: 9, weight: .bold))
+                  .foregroundStyle(Color(uiColor: .systemBackground))
+              }
+            }
+            .frame(width: 15, height: 15)
+            .accessibilityHidden(true)
+
+          case .radio:
+            if check.checked {
               Image(systemName: "checkmark")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(Color(uiColor: .systemBackground))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .accessibilityHidden(true)
             }
           }
-          .frame(width: 15, height: 15)
-          .accessibilityHidden(true)
         }
 
         CopyText(id: item.copy_id, fallback: item.fallback_title)
@@ -172,7 +184,18 @@ struct CommandPaletteView: View {
     }
     .buttonStyle(.plain)
     .disabled(!item.enabled)
-    .accessibilityValue(item.checked.map { $0 ? "On" : "Off" } ?? "")
+    .accessibilityValue(accessibilityValue(for: check))
+    .accessibilityAddTraits(check?.kind == .radio && check?.checked == true ? .isSelected : [])
+  }
+
+  private func accessibilityValue(for check: CanvasActionCheckState?) -> String {
+    guard let check else { return "" }
+    switch check.kind {
+    case .checkbox:
+      return check.checked ? "On" : "Off"
+    case .radio:
+      return check.checked ? "Selected" : ""
+    }
   }
 
   private func runSelected() {

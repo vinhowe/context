@@ -99,6 +99,23 @@ pub enum ActionAvailability {
     Hidden,
 }
 
+/// Semantic indicator kind for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionCheckKind {
+    /// Independent boolean toggle (renders as an inline checkbox).
+    Checkbox,
+    /// Mutually exclusive 1-of-N mode (renders as an active-only borderless checkmark).
+    Radio,
+}
+
+/// Live state for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ActionCheckState {
+    pub kind: ActionCheckKind,
+    pub checked: bool,
+}
+
 /// Serializable descriptor returned to Web & iPad Command Palette / `UIKeyCommand` projectors.
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionDescriptor {
@@ -109,8 +126,8 @@ pub struct ActionDescriptor {
     pub shortcut: Option<String>,
     pub enabled: bool,
     pub disabled_reason_copy_id: Option<String>,
-    /// Live on/off state for inline checkbox items (`None` for one-shot commands).
-    pub checked: Option<bool>,
+    /// Live state for stateful Command Palette items (`None` for one-shot commands & cycles).
+    pub check: Option<ActionCheckState>,
     /// For modifier-chord actions: single-char key for iPadOS `UIKeyCommand`.
     pub ui_key_input: Option<String>,
     /// Bitmask for `UIKeyCommand`: `1 = Mod(⌘)`, `2 = Shift`, `4 = Alt`.
@@ -633,14 +650,26 @@ fn selection_has_card_chrome(engine: &CanvasEngine) -> bool {
     saw_card && all_card
 }
 
-/// Evaluate live on/off toggle state for inline checkbox Command Palette actions.
+/// Evaluate live toggle or mutually-exclusive mode state for Command Palette actions.
 #[must_use]
-pub fn action_checked(engine: &CanvasEngine, id: ActionId) -> Option<bool> {
+pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckState> {
     match id {
-        ActionId::ToggleVimMode => Some(engine.prefs.vim_mode),
-        ActionId::SetEraserModePixel => Some(engine.prefs.eraser_mode == EraserMode::VectorSplit),
-        ActionId::SetEraserModeStroke => Some(engine.prefs.eraser_mode == EraserMode::WholeStroke),
-        ActionId::ToggleCardChrome => Some(selection_has_card_chrome(engine)),
+        ActionId::ToggleVimMode => Some(ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: engine.prefs.vim_mode,
+        }),
+        ActionId::ToggleCardChrome => Some(ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: selection_has_card_chrome(engine),
+        }),
+        ActionId::SetEraserModePixel => Some(ActionCheckState {
+            kind: ActionCheckKind::Radio,
+            checked: engine.prefs.eraser_mode == EraserMode::VectorSplit,
+        }),
+        ActionId::SetEraserModeStroke => Some(ActionCheckState {
+            kind: ActionCheckKind::Radio,
+            checked: engine.prefs.eraser_mode == EraserMode::WholeStroke,
+        }),
         _ => None,
     }
 }
@@ -857,7 +886,7 @@ pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec
                 shortcut,
                 enabled,
                 disabled_reason_copy_id: disabled_reason,
-                checked: action_checked(engine, meta.id),
+                check: action_check(engine, meta.id),
                 ui_key_input: meta.ui_key_input.map(str::to_owned),
                 ui_key_mods: meta.ui_key_mods,
             },
