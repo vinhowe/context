@@ -50,6 +50,7 @@
   let restoredDraft = $state<IssuePromptDraft | null>(savedPrompt);
   let promptAutoFocus = $state(false);
   let promptFocusSeq = $state(0);
+  let citeIntoPrompt: ((att: Issue["attachments"][number]) => void) | undefined;
   let listEl: HTMLElement | undefined = $state();
   let appFilter = $state<IssueAppId | null>(null);
   let stagedOverride = $state<boolean | null>(null);
@@ -267,6 +268,9 @@
       setIssuePromptDraft(draft);
     }}
     {onCapture}
+    onCiteReady={(fn: ((att: Issue["attachments"][number]) => void) | undefined) => {
+      citeIntoPrompt = fn;
+    }}
     onSubmit={handlePromptSubmit}
     onCancel={closePrompt}
   />
@@ -313,6 +317,7 @@
       onEdit={(i: Issue) => openEditPrompt(i)}
       onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
       onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
+      onCite={promptMode ? (att: Issue["attachments"][number]) => citeIntoPrompt?.(att) : undefined}
       {onRestartToUpdate}
     />
   {/if}

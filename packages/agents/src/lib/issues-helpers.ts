@@ -10,6 +10,7 @@ import {
 } from "@context/issues/core";
 
 import type { IssueAppId } from "./issueApps";
+import { extractAssetRefs } from "./issueAttachments";
 
 export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
@@ -39,6 +40,7 @@ export interface IssuePromptSubmitPayload {
   readonly later: boolean;
   readonly blockedBy?: string[];
   readonly image?: PromptImage;
+  readonly attachments?: readonly IssueAttachment[];
   readonly keepOpen?: boolean;
 }
 
@@ -178,6 +180,35 @@ export function parseStreamOps(raw: string): { ops: IssueOp[]; cursor: number } 
   }
 }
 
+function extraReferencedAssets(issue: Issue): IssueAttachment[] {
+  const owned = new Set(issue.attachments.map((a) => attachmentName(a).toLowerCase()));
+  const sources = [issue.body, issue.reopenNote, ...issue.notes.map((n) => n.text)].filter(
+    (s): s is string => typeof s === "string" && s.includes("asset:"),
+  );
+  const extra: IssueAttachment[] = [];
+  for (const src of sources) {
+    for (const ref of extractAssetRefs(src)) {
+      const key = attachmentName(ref).toLowerCase();
+      if (owned.has(key)) continue;
+      owned.add(key);
+      extra.push(ref);
+    }
+  }
+  return extra;
+}
+
+function formatAssetLines(issue: Issue): string[] {
+  const out: string[] = [];
+  if (issue.attachments.length > 0) {
+    out.push("", `Attachments: ${issue.attachments.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`);
+  }
+  const cited = extraReferencedAssets(issue);
+  if (cited.length > 0) {
+    out.push("", `Referenced assets: ${cited.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`);
+  }
+  return out;
+}
+
 export function formatIssueDraft(issue: Issue): { readonly text: string; readonly entryTitle: string } {
   const lines = [`Work on issue ${issue.id}: ${issue.title}`];
   if (issue.body) lines.push("", issue.body);
@@ -193,12 +224,7 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   ];
   const meta = metaPairs.filter((entry): entry is [string, string] => Boolean(entry[1])).map(([k, v]) => `${k}: ${v}`);
   if (meta.length > 0) lines.push("", ...meta);
-  if (issue.attachments.length > 0) {
-    lines.push(
-      "",
-      `Attachments: ${issue.attachments.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`,
-    );
-  }
+  lines.push(...formatAssetLines(issue));
   lines.push(
     "",
     `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, commit cleanly (never push), attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`), run \`pnpm issue done ${issue.id} --note "..." --commit <sha> --attach /tmp/after.png --caption "after"\`, and for desktop fixes (\`sidebar\`/\`agents\`/\`dev-review\`) run \`bash scripts/redeploy-sidebar.sh\` (without \`--now\`) to stage the update.`,

@@ -6,6 +6,7 @@
  * page refreshes without ever throwing when storage is unavailable or full.
  */
 import type { NormBox, ShotMode } from "@context/dev-review";
+import type { IssueAttachment } from "@context/issues/core";
 
 import { normalizeIssueApp, type IssueAppId } from "./issueApps";
 import { formatIssueCommitText } from "./issueCommit";
@@ -19,6 +20,7 @@ export interface IssuePromptDraft {
   readonly createMore: boolean;
   readonly blockedBySelected: boolean;
   readonly image: PromptImage | null;
+  readonly attachments?: readonly IssueAttachment[] | undefined;
   readonly boxes: readonly NormBox[];
   readonly shotMode: ShotMode;
 }
@@ -188,12 +190,27 @@ function parseImage(raw: unknown): PromptImage | null {
   return bytes ? { bytes, ext: raw.ext } : null;
 }
 
+function parseAttachments(raw: unknown): IssueAttachment[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: IssueAttachment[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.sha !== "string" || typeof item.ext !== "string") continue;
+    out.push(
+      typeof item.caption === "string"
+        ? { sha: item.sha, ext: item.ext, caption: item.caption }
+        : { sha: item.sha, ext: item.ext },
+    );
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 function parseIssuePromptDraft(raw: unknown): IssuePromptDraft | null {
   if (!isRecord(raw)) return null;
   const mode = parsePromptMode(raw.mode);
   if (!mode) return null;
   const shotMode: ShotMode = raw.shotMode === "crop" ? "crop" : "highlight";
   const text = typeof raw.text === "string" ? raw.text : formatIssueCommitText(str(raw.title), str(raw.body));
+  const attachments = parseAttachments(raw.attachments);
   return {
     mode,
     text,
@@ -202,6 +219,7 @@ function parseIssuePromptDraft(raw: unknown): IssuePromptDraft | null {
     createMore: bool(raw.createMore),
     blockedBySelected: bool(raw.blockedBySelected),
     image: parseImage(raw.image),
+    ...(attachments ? { attachments } : {}),
     boxes: parseBoxes(raw.boxes),
     shotMode,
   };
@@ -216,6 +234,7 @@ function serializeIssuePromptDraft(draft: IssuePromptDraft, includeImage: boolea
     createMore: draft.createMore,
     blockedBySelected: draft.blockedBySelected,
     image: includeImage && draft.image ? { base64: bytesToBase64(draft.image.bytes), ext: draft.image.ext } : null,
+    ...(draft.attachments?.length ? { attachments: draft.attachments } : {}),
     boxes: includeImage && draft.image ? draft.boxes : [],
     shotMode: draft.shotMode,
   });
@@ -239,8 +258,12 @@ export function setIssuePromptDraft(draft: IssuePromptDraft | null): void {
   }
 }
 
-export function hasIssuePromptContent(draft: { readonly text: string; readonly image: PromptImage | null }): boolean {
-  return draft.text.trim() !== "" || draft.image !== null;
+export function hasIssuePromptContent(draft: {
+  readonly text: string;
+  readonly image: PromptImage | null;
+  readonly attachments?: readonly { readonly sha: string; readonly ext: string }[] | undefined;
+}): boolean {
+  return draft.text.trim() !== "" || draft.image !== null || (draft.attachments?.length ?? 0) > 0;
 }
 
 /** Resets in-memory caches so tests can simulate a fresh page reload. */

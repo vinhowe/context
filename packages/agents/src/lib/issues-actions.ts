@@ -1,6 +1,8 @@
 /**
  * Action helpers for `IssuesView`: issue approval/parking/dismissal and prompt submission.
  */
+import type { IssueAttachment } from "@context/issues/core";
+
 import { nav } from "../keys/nav.svelte";
 import type { IssuePromptMode, IssuePromptSubmitPayload } from "./issues-helpers";
 import { issuesStore, type CopyDecision, type Issue } from "./issues.svelte";
@@ -51,9 +53,24 @@ async function applyExistingPrompt(
   }
 }
 
+async function collectSubmitAttachments(payload: IssuePromptSubmitPayload): Promise<IssueAttachment[]> {
+  const list: IssueAttachment[] = [...(payload.attachments ?? [])];
+  if (payload.image) {
+    const uploaded = await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext);
+    if (uploaded) list.push(uploaded);
+  }
+  const seen = new Set<string>();
+  return list.filter((att) => {
+    const key = `${att.sha}.${att.ext}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function createNewIssue(
   payload: IssuePromptSubmitPayload,
-  attachment: Awaited<ReturnType<typeof issuesStore.uploadAsset>>,
+  attachments: readonly IssueAttachment[],
   onCreated: (id: string) => void,
 ): Promise<void> {
   const id = await issuesStore.create({
@@ -62,7 +79,7 @@ async function createNewIssue(
     ...(payload.app ? { app: payload.app } : {}),
     status: payload.later ? "later" : "open",
     ...(payload.blockedBy?.length ? { blockedBy: payload.blockedBy } : {}),
-    ...(attachment ? { attachments: [attachment] } : {}),
+    ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
   });
   if (!id) return;
   const blocker = payload.blockedBy?.[0];
@@ -75,11 +92,11 @@ export async function submitIssuePrompt(
   payload: IssuePromptSubmitPayload,
   onCreated: (id: string) => void,
 ): Promise<void> {
-  const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
+  const attachments = await collectSubmitAttachments(payload);
   if (mode.kind === "new") {
-    await createNewIssue(payload, attachment, onCreated);
+    await createNewIssue(payload, attachments, onCreated);
     return;
   }
   await applyExistingPrompt(mode, payload);
-  if (attachment) await issuesStore.attach(mode.issueId, attachment);
+  for (const att of attachments) await issuesStore.attach(mode.issueId, att);
 }

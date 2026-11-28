@@ -82,4 +82,31 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("<em>");
     expect(html).toContain("$5 and $10");
   });
+
+  it("resolves issue asset:<sha>.<ext> citations to clickable lightbox images and falls back safely", () => {
+    const sha = "a".repeat(64);
+    const md = `Still misaligned in ![after](asset:${sha}.png)`;
+    const resolved = renderMarkdown(md, {
+      resolveAssetUrl: (addr) => `http://127.0.0.1:9330/issues/assets/${addr.slice("asset:".length)}`,
+    });
+    expect(resolved).toMatch(
+      new RegExp(`<img src="http://127\\.0\\.0\\.1:9330/issues/assets/${sha}\\.png" alt="after"`),
+    );
+    expect(resolved).toMatch(new RegExp(`data-lightbox-src="http://127\\.0\\.0\\.1:9330/issues/assets/${sha}\\.png"`));
+
+    const relative = renderMarkdown(md, {
+      resolveAssetUrl: (addr) => `/issues/assets/${addr.slice("asset:".length)}`,
+    });
+    expect(relative).toMatch(new RegExp(`<img src="/issues/assets/${sha}\\.png" alt="after"`));
+
+    const unsafe = renderMarkdown(md, {
+      resolveAssetUrl: () => "javascript:alert(1)",
+    });
+    expect(unsafe).not.toMatch(/<img/);
+    expect(unsafe).toMatch(/Image unavailable: after/);
+
+    const missing = renderMarkdown(md);
+    expect(missing).not.toMatch(/<img/);
+    expect(missing).toMatch(/Image unavailable: after/);
+  });
 });

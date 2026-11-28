@@ -1,6 +1,7 @@
+import type { Issue } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
-import { isIssueBlocked, tabForIssue, tabForStatus } from "./issues-helpers";
+import { formatIssueDraft, isIssueBlocked, tabForIssue, tabForStatus } from "./issues-helpers";
 
 describe("tabForStatus", () => {
   it("routes open unblocked issues to ready and blocked open issues to all", () => {
@@ -47,5 +48,35 @@ describe("tabForIssue", () => {
     expect(tabForIssue({ status: "verify", blockedBy: ["i-open"] }, byId)).toBe("verify");
     expect(tabForIssue({ status: "in_progress", blockedBy: ["i-open"] }, byId)).toBe("active");
     expect(tabForIssue({ status: "later", blockedBy: ["i-open"] }, byId)).toBe("later");
+  });
+});
+
+describe("formatIssueDraft", () => {
+  it("lists cross-issue asset:<sha>.<ext> citations from body and notes as .git/issues/assets paths", () => {
+    const ownSha = "1".repeat(64);
+    const otherSha = "2".repeat(64);
+    const issue: Issue = {
+      id: "i-abc123",
+      title: "Fix chip overlap",
+      body: `Compare ![own](asset:${ownSha}.png) with ![other](asset:${otherSha}.jpg)`,
+      status: "open",
+      tags: [],
+      blockedBy: [],
+      attachments: [{ sha: ownSha, ext: "png", caption: "own" }],
+      notes: [
+        {
+          at: "2026-11-28T00:00:00.000Z",
+          actor: "vin",
+          text: `Still broken vs ![other](asset:${otherSha}.jpg)`,
+        },
+      ],
+      createdAt: "2026-11-28T00:00:00.000Z",
+      updatedAt: "2026-11-28T00:00:00.000Z",
+      createdBy: "vin",
+      device: "agents-ui",
+    };
+    const draft = formatIssueDraft(issue);
+    expect(draft.text).toContain(`Attachments: .git/issues/assets/${ownSha}.png`);
+    expect(draft.text).toContain(`Referenced assets: .git/issues/assets/${otherSha}.jpg`);
   });
 });
