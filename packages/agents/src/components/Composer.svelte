@@ -15,6 +15,7 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 
   import { Button } from "../lib/components/ui/button";
+  import { Kbd } from "../lib/components/ui/kbd";
   import { copy, type Text as Shown } from "../lib/copy";
   import type { EditorControls } from "../keys/nav.svelte";
   import Editor from "./Editor.svelte";
@@ -99,7 +100,11 @@
       >
         {#if sending.has(draftKey)}<LoaderCircle class="animate-spin" /><Text
             text={copy("agents.composer.sending")}
-          />{:else}<CornerDownLeft /><Text text={copy("agents.composer.send")} />{/if}
+          />{:else}<CornerDownLeft /><Text text={copy("agents.composer.send")} /><Kbd
+            class="bg-primary-foreground/15 text-primary-foreground"
+          >
+            Cmd+Enter
+          </Kbd>{/if}
       </Button>
     </div>
   </div>

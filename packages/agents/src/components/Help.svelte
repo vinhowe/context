@@ -32,8 +32,8 @@
   const EDITOR_ROWS: readonly Row[] = [
     { keys: ["Esc"], help: copy("agents.help.editor_normal") },
     { keys: ["Esc"], help: copy("agents.help.editor_leave") },
-    { keys: ["Enter"], help: copy("agents.help.editor_send") },
-    { keys: ["Shift+Enter"], help: copy("agents.help.editor_newline") },
+    { keys: ["Cmd+Enter", "Ctrl+Enter"], help: copy("agents.help.editor_send") },
+    { keys: ["Enter"], help: copy("agents.help.editor_newline") },
     { keys: ["…"], help: copy("agents.help.editor_vim") },
   ];
 </script>
