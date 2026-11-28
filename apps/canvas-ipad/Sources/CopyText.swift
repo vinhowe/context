@@ -9,6 +9,7 @@ struct CopyText: View {
   let id: String
   let fallback: String
   var textStyle: Font.TextStyle = .body
+  var params: [String: String] = [:]
 
   private var resolvedEntry: CopyEntry? {
     review?.entry(id: id)
@@ -19,7 +20,8 @@ struct CopyText: View {
   }
 
   private var shownText: String {
-    resolvedEntry?.template ?? fallback
+    let template = resolvedEntry?.template ?? fallback
+    return ReviewStore.interpolate(template, params: params)
   }
 
   private var inReviewMode: Bool {

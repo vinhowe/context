@@ -66,7 +66,7 @@ private struct BarButton: View {
 @main
 struct CanvasIPadApp: App {
   @Environment(\.scenePhase) private var scenePhase
-  @State private var bridge = CanvasEngineBridge(boardId: "home")
+  @State private var session = BoardSessionController()
   @State private var review = ReviewStore()
 
   init() {
@@ -77,82 +77,92 @@ struct CanvasIPadApp: App {
     WindowGroup {
       GeometryReader { geo in
         ZStack {
-          MetalCanvasRepresentable(bridge: bridge)
-            .ignoresSafeArea()
+          if let bridge = session.bridge {
+            ZStack {
+              MetalCanvasRepresentable(bridge: bridge)
+                .ignoresSafeArea()
 
-          SectionOverlayView(bridge: bridge)
-          CardLayoutOverlay(cards: bridge.renderedCards)
-          SelectionOverlayView(overlay: bridge.selectionOverlay, isEditing: bridge.editSession != nil)
-
-          if let session = bridge.editSession {
-            let isLoose = session.style.chrome == "loose"
-            let z = max(session.zoom, 0.2)
-            let extraW = session.style.sizing == "auto_width" ? 28.0 * z : 0.0
-            let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
-            let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
-            let cornerR = isLoose ? 4.0 * z : 12.0 * z
-            let originX = session.use_upright_lens
-              ? session.screen_x + (session.screen_width - editW) * 0.5
-              : session.screen_x
-            let originY = session.use_upright_lens
-              ? session.screen_y + (session.screen_height - editH) * 0.5
-              : session.screen_y
-            ZStack(alignment: .topLeading) {
-              NativeCardTextView(
-                session: session,
-                onSplice: { nid, start, del, ins, caret in
-                  bridge.applyTextSplice(
-                    nodeId: nid,
-                    start: start,
-                    delLen: del,
-                    insert: ins,
-                    nextCaret: caret
-                  )
-                },
-                onClose: { bridge.endEditing() }
+              SectionOverlayView(bridge: bridge)
+              CardLayoutOverlay(cards: bridge.renderedCards)
+              SelectionOverlayView(
+                overlay: bridge.selectionOverlay,
+                isEditing: bridge.editSession != nil
               )
-              .frame(width: editW, height: editH)
-              .background(
-                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                  .fill(isLoose ? Color.clear : Color(uiColor: .secondarySystemBackground))
-                  .overlay(
-                    RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                      .strokeBorder(
-                        Color.primary.opacity(isLoose ? 0.30 : 0.32),
-                        lineWidth: isLoose ? 1.0 : 1.5
+
+              if let editSession = bridge.editSession {
+                let isLoose = editSession.style.chrome == "loose"
+                let z = max(editSession.zoom, 0.2)
+                let extraW = editSession.style.sizing == "auto_width" ? 28.0 * z : 0.0
+                let editW = max(editSession.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
+                let editH = max(editSession.screen_height, isLoose ? 32.0 * z : 130.0 * z)
+                let cornerR = isLoose ? 4.0 * z : 12.0 * z
+                let originX = editSession.use_upright_lens
+                  ? editSession.screen_x + (editSession.screen_width - editW) * 0.5
+                  : editSession.screen_x
+                let originY = editSession.use_upright_lens
+                  ? editSession.screen_y + (editSession.screen_height - editH) * 0.5
+                  : editSession.screen_y
+                ZStack(alignment: .topLeading) {
+                  NativeCardTextView(
+                    session: editSession,
+                    onSplice: { nid, start, del, ins, caret in
+                      bridge.applyTextSplice(
+                        nodeId: nid,
+                        start: start,
+                        delLen: del,
+                        insert: ins,
+                        nextCaret: caret
                       )
+                    },
+                    onClose: { bridge.endEditing() }
                   )
-                  .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
-              )
-              .offset(x: originX, y: originY)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .ignoresSafeArea()
-          }
-
-          ZStack(alignment: .topLeading) {
-            ForEach(bridge.remotePeers) { peer in
-              if let x = peer.screen_x, let y = peer.screen_y {
-                let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
-                HStack(spacing: 4) {
-                  Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(accent)
-                  Text(peer.display_name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(accent, in: Capsule())
+                  .frame(width: editW, height: editH)
+                  .background(
+                    RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                      .fill(isLoose ? Color.clear : Color(uiColor: .secondarySystemBackground))
+                      .overlay(
+                        RoundedRectangle(cornerRadius: cornerR, style: .continuous)
+                          .strokeBorder(
+                            Color.primary.opacity(isLoose ? 0.30 : 0.32),
+                            lineWidth: isLoose ? 1.0 : 1.5
+                          )
+                      )
+                      .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
+                  )
+                  .offset(x: originX, y: originY)
                 }
-                .offset(x: x, y: y)
-                .allowsHitTesting(false)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .ignoresSafeArea()
               }
+
+              ZStack(alignment: .topLeading) {
+                ForEach(bridge.remotePeers) { peer in
+                  if let x = peer.screen_x, let y = peer.screen_y {
+                    let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
+                    HStack(spacing: 4) {
+                      Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(accent)
+                      Text(peer.display_name)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(accent, in: Capsule())
+                    }
+                    .offset(x: x, y: y)
+                    .allowsHitTesting(false)
+                  }
+                }
+              }
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+              .ignoresSafeArea()
+              .allowsHitTesting(false)
             }
+            .id("\(bridge.boardId)-\(session.boardEpoch)")
+          } else {
+            emptyOfflineFallbackView
           }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .ignoresSafeArea()
-          .allowsHitTesting(false)
 
           VStack(spacing: 8) {
             HStack {
@@ -163,29 +173,48 @@ struct CanvasIPadApp: App {
                   .frame(height: 36)
                 Divider().frame(height: 18)
                 Button {
-                  bridge.isPaletteOpen = true
+                  session.isBoardSwitcherOpen = true
+                } label: {
+                  HStack(spacing: 6) {
+                    Image(systemName: "square.stack")
+                      .font(.body.weight(.medium))
+                    Text(session.currentBoardTitle)
+                      .font(.subheadline.weight(.medium))
+                      .lineLimit(1)
+                      .frame(maxWidth: 160, alignment: .leading)
+                  }
+                }
+                .buttonStyle(ConcentricBarButtonStyle(active: session.isBoardSwitcherOpen))
+                .accessibilityLabel(review.text(id: "boards.switcher_button", fallback: "Boards"))
+                Divider().frame(height: 18)
+                Button {
+                  session.bridge?.isPaletteOpen = true
                 } label: {
                   HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                       .font(.body.weight(.medium))
-                    if bridge.hasHardwareKeyboard {
+                    if session.bridge?.hasHardwareKeyboard == true {
                       Text("⌘K")
                         .font(.footnote.weight(.medium).monospaced())
                         .foregroundStyle(.secondary)
                     }
                   }
                 }
-                .buttonStyle(ConcentricBarButtonStyle(active: bridge.isPaletteOpen))
+                .buttonStyle(ConcentricBarButtonStyle(active: session.bridge?.isPaletteOpen == true))
+                .disabled(session.bridge == nil)
+                .opacity(session.bridge == nil ? 0.38 : 1.0)
                 Divider().frame(height: 18)
                 HStack(spacing: 6) {
+                  let isOnline = session.bridge?.syncStatus == .online
+                  let peerCount = session.bridge?.remotePeers.count ?? 0
                   Circle()
-                    .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
+                    .fill(isOnline ? Color.green : Color.secondary.opacity(0.4))
                     .frame(width: 7, height: 7)
-                  Text(bridge.syncStatus == .online ? "Synced" : "Offline")
+                  Text(isOnline ? "Synced" : "Offline")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                  if !bridge.remotePeers.isEmpty {
-                    Text("+\(bridge.remotePeers.count)")
+                  if peerCount > 0 {
+                    Text("+\(peerCount)")
                       .font(.caption.weight(.medium).monospacedDigit())
                       .padding(.horizontal, 6)
                       .padding(.vertical, 2)
@@ -198,17 +227,24 @@ struct CanvasIPadApp: App {
 
               Spacer(minLength: 8)
 
-              ViewThatFits(in: .horizontal) {
-                toolBarContent(viewportSize: geo.size)
-                ScrollView(.horizontal, showsIndicators: false) {
-                  toolBarContent(viewportSize: geo.size)
+              if let bridge = session.bridge {
+                ViewThatFits(in: .horizontal) {
+                  toolBarContent(bridge: bridge, viewportSize: geo.size)
+                  ScrollView(.horizontal, showsIndicators: false) {
+                    toolBarContent(bridge: bridge, viewportSize: geo.size)
+                  }
                 }
               }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
 
-            if bridge.toolMode == .ink || bridge.toolMode == .eraser {
+            if let noticeTitle = session.deletedNotice {
+              deletedNoticeBanner(title: noticeTitle)
+                .padding(.horizontal, 16)
+            }
+
+            if let bridge = session.bridge, bridge.toolMode == .ink || bridge.toolMode == .eraser {
               HStack {
                 Spacer()
                 ToolConfigBar(bridge: bridge)
@@ -218,7 +254,9 @@ struct CanvasIPadApp: App {
 
             Spacer()
 
-            if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
+            if let bridge = session.bridge,
+              !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
+            {
               SelectionBarView(
                 hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
                 isEditing: bridge.editSession != nil,
@@ -251,38 +289,42 @@ struct CanvasIPadApp: App {
             }
 
             HStack {
-              FloatingBar {
-                Button {
-                  bridge.resetCamera()
-                } label: {
-                  Text("\(bridge.zoomPercent)%")
-                    .font(.subheadline.weight(.medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 68, minHeight: 36)
-                    .padding(.horizontal, 6)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+              if let bridge = session.bridge {
+                FloatingBar {
+                  Button {
+                    bridge.resetCamera()
+                  } label: {
+                    Text("\(bridge.zoomPercent)%")
+                      .font(.subheadline.weight(.medium).monospacedDigit())
+                      .foregroundStyle(.secondary)
+                      .frame(minWidth: 68, minHeight: 36)
+                      .padding(.horizontal, 6)
+                      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                  }
+                  .buttonStyle(.plain)
+                  .keyboardShortcut("0", modifiers: .command)
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut("0", modifiers: .command)
               }
               Spacer()
 
               HStack(spacing: 8) {
                 #if DEBUG
-                  FloatingBar {
-                    HStack(spacing: 8) {
-                      if bridge.isIdle {
-                        Text("idle")
-                          .foregroundStyle(.secondary)
-                      } else {
-                        Text("\(bridge.fps) fps")
-                        Text(String(format: "%.2f ms", bridge.rustPrepMs))
-                          .foregroundStyle(.secondary)
+                  if let bridge = session.bridge {
+                    FloatingBar {
+                      HStack(spacing: 8) {
+                        if bridge.isIdle {
+                          Text("idle")
+                            .foregroundStyle(.secondary)
+                        } else {
+                          Text("\(bridge.fps) fps")
+                          Text(String(format: "%.2f ms", bridge.rustPrepMs))
+                            .foregroundStyle(.secondary)
+                        }
                       }
+                      .font(.footnote.weight(.medium).monospacedDigit())
+                      .padding(.horizontal, 10)
+                      .frame(height: 36)
                     }
-                    .font(.footnote.weight(.medium).monospacedDigit())
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
                   }
                 #endif
 
@@ -293,8 +335,8 @@ struct CanvasIPadApp: App {
             .padding(.bottom, 16)
           }
 
-          if bridge.isPaletteOpen {
-            CommandPaletteView(bridge: bridge, viewportSize: geo.size)
+          if let bridge = session.bridge, bridge.isPaletteOpen {
+            CommandPaletteView(bridge: bridge, session: session, viewportSize: geo.size)
           }
 
           if review.isCapturingRegion {
@@ -303,19 +345,105 @@ struct CanvasIPadApp: App {
         }
       }
       .environment(review)
+      .sheet(isPresented: $session.isBoardSwitcherOpen) {
+        BoardSwitcherView(session: session)
+          .environment(review)
+      }
       .task {
-        await review.sync()
+        async let reviewSync: Void = review.sync()
+        async let workspaceBoot: Void = session.bootstrapWorkspace()
+        _ = await (reviewSync, workspaceBoot)
       }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active {
           Task { await review.sync() }
+          Task { await session.refreshWorkspaceMetadata() }
         }
       }
     }
   }
 
+  private var emptyOfflineFallbackView: some View {
+    ZStack {
+      Color(uiColor: .systemBackground)
+        .ignoresSafeArea()
+      VStack(spacing: 14) {
+        if session.isRecovering {
+          ProgressView()
+            .controlSize(.regular)
+          CopyText(id: "search.searching", fallback: "Searching boards...", textStyle: .body)
+            .foregroundStyle(.secondary)
+        } else {
+          Image(systemName: "square.stack")
+            .font(.largeTitle)
+            .foregroundStyle(.secondary)
+          Text(session.emptyOfflineNotice ?? review.text(id: "boards.empty", fallback: "No boards match"))
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 320)
+          HStack(spacing: 10) {
+            Button {
+              session.isBoardSwitcherOpen = true
+            } label: {
+              CopyText(id: "boards.switcher_button", fallback: "Boards", textStyle: .subheadline)
+                .fontWeight(.medium)
+            }
+            .buttonStyle(ConcentricBarButtonStyle(active: false))
+            .overlay(
+              RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
+            )
+
+            Button {
+              Task { await session.retryBoardRecovery() }
+            } label: {
+              CopyText(id: "boards.new_board", fallback: "New board", textStyle: .subheadline)
+                .fontWeight(.medium)
+            }
+            .buttonStyle(ConcentricBarButtonStyle(active: true))
+          }
+        }
+      }
+      .padding(24)
+    }
+  }
+
+  private func deletedNoticeBanner(title: String) -> some View {
+    HStack(spacing: 8) {
+      Image(systemName: "info.circle")
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.secondary)
+      CopyText(
+        id: "boards.deleted_notice",
+        fallback: "Active board was deleted. Switched to {title}.",
+        textStyle: .subheadline,
+        params: ["title": title]
+      )
+      .lineLimit(2)
+      Button {
+        session.deletedNotice = nil
+      } label: {
+        Image(systemName: "xmark")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.secondary)
+          .frame(width: 24, height: 24)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+    )
+    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+  }
+
   @ViewBuilder
-  private func toolBarContent(viewportSize: CGSize) -> some View {
+  private func toolBarContent(bridge: CanvasEngineBridge, viewportSize: CGSize) -> some View {
     FloatingBar {
       BarButton(
         systemImage: "cursorarrow",

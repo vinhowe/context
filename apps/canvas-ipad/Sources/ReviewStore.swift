@@ -106,6 +106,20 @@ final class ReviewStore {
     catalog[id]
   }
 
+  func text(id: String, fallback: String, params: [String: String] = [:]) -> String {
+    let template = entry(id: id)?.template ?? fallback
+    return Self.interpolate(template, params: params)
+  }
+
+  nonisolated static func interpolate(_ template: String, params: [String: String]) -> String {
+    guard !params.isEmpty else { return template }
+    var out = template
+    for (key, value) in params {
+      out = out.replacingOccurrences(of: "{\(key)}", with: value)
+    }
+    return out
+  }
+
   func localAssetURL(for attachment: IssueAttachment) -> URL {
     assetsDir.appendingPathComponent(attachment.fileName)
   }

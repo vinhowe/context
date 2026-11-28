@@ -19,46 +19,117 @@ enum CanvasSyncStatus: Equatable, Sendable {
   case online
 }
 
+private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate,
+  @unchecked Sendable
+{
+  private let onCloseCode: @Sendable (ObjectIdentifier, Int) -> Void
+  private let onHTTPStatus: @Sendable (ObjectIdentifier, Int) -> Void
+
+  init(
+    onCloseCode: @escaping @Sendable (ObjectIdentifier, Int) -> Void,
+    onHTTPStatus: @escaping @Sendable (ObjectIdentifier, Int) -> Void
+  ) {
+    self.onCloseCode = onCloseCode
+    self.onHTTPStatus = onHTTPStatus
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    webSocketTask: URLSessionWebSocketTask,
+    didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
+    reason: Data?
+  ) {
+    onCloseCode(ObjectIdentifier(webSocketTask), closeCode.rawValue)
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    didCompleteWithError error: Error?
+  ) {
+    if let http = task.response as? HTTPURLResponse {
+      onHTTPStatus(ObjectIdentifier(task), http.statusCode)
+    }
+  }
+}
+
 /// Thin native `URLSessionWebSocketTask` transport driving Rust's sans-IO `SyncClient`
 /// plus HTTP `/api/prefs` preference synchronization with `canvas-server`.
 @MainActor
 final class CanvasSyncClient {
+  private static let boardDeletedCloseCode = 4004
+
+  let boardId: String
   private weak var bridge: CanvasEngineBridge?
-  private let session = URLSession(configuration: .default)
+  private let onBoardDeleted: (@MainActor (String) -> Void)?
+  private var session: URLSession?
   private var task: URLSessionWebSocketTask?
+  private var activeTaskId: ObjectIdentifier?
   private var reconnectTask: Task<Void, Never>?
   private var receiveTask: Task<Void, Never>?
   private var backoffSec: Double = 0.5
   private var isStopped = false
+  private var didNotifyBoardDeleted = false
 
-  init(bridge: CanvasEngineBridge) {
+  init(bridge: CanvasEngineBridge, onBoardDeleted: (@MainActor (String) -> Void)? = nil) {
+    self.boardId = bridge.boardId
     self.bridge = bridge
+    self.onBoardDeleted = onBoardDeleted
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(clientId: clientId, displayName: UIDevice.current.name)
+
+    let delegate = WebSocketSessionDelegate(
+      onCloseCode: { [weak self] taskId, code in
+        Task { @MainActor [weak self] in
+          self?.handleDelegateCloseCode(taskId: taskId, closeCode: code)
+        }
+      },
+      onHTTPStatus: { [weak self] taskId, status in
+        Task { @MainActor [weak self] in
+          self?.handleDelegateHTTPStatus(taskId: taskId, statusCode: status)
+        }
+      }
+    )
+    self.session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
   }
 
-  static func serverBaseString() -> String {
-    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")
-    let base = custom ?? "wss://neutron.tailnet.ts.net:6175"
+  nonisolated static func serverBaseString() -> String {
+    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let base = (custom?.isEmpty == false ? custom! : "wss://neutron.tailnet.ts.net:6175")
     return base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
   }
 
-  static func prefsURL() -> URL? {
+  nonisolated static func wsBaseString() -> String {
     let base = serverBaseString()
-    let httpBase: String
-    if base.hasPrefix("wss://") {
-      httpBase = "https://" + base.dropFirst("wss://".count)
-    } else if base.hasPrefix("ws://") {
-      httpBase = "http://" + base.dropFirst("ws://".count)
-    } else {
-      httpBase = base
+    if base.hasPrefix("https://") {
+      return "wss://" + base.dropFirst("https://".count)
     }
-    return URL(string: "\(httpBase)/api/prefs")
+    if base.hasPrefix("http://") {
+      return "ws://" + base.dropFirst("http://".count)
+    }
+    return base
   }
 
-  func loadToolPrefsJson() async -> String? {
-    guard let url = Self.prefsURL() else { return nil }
+  nonisolated static func httpBaseString() -> String {
+    let base = serverBaseString()
+    if base.hasPrefix("wss://") {
+      return "https://" + base.dropFirst("wss://".count)
+    }
+    if base.hasPrefix("ws://") {
+      return "http://" + base.dropFirst("ws://".count)
+    }
+    return base
+  }
+
+  nonisolated static func prefsURL() -> URL? {
+    URL(string: "\(httpBaseString())/api/prefs")
+  }
+
+  nonisolated static func fetchToolPrefsJson(session: URLSession = .shared) async -> String? {
+    guard let url = prefsURL() else { return nil }
     var req = URLRequest(url: url)
+    req.cachePolicy = .reloadIgnoringLocalCacheData
     req.timeoutInterval = 3.0
     do {
       let (data, resp) = try await session.data(for: req)
@@ -69,8 +140,13 @@ final class CanvasSyncClient {
     }
   }
 
+  func loadToolPrefsJson() async -> String? {
+    guard let session else { return nil }
+    return await Self.fetchToolPrefsJson(session: session)
+  }
+
   func saveToolPrefsJson(_ json: String) async {
-    guard let url = Self.prefsURL(), let body = json.data(using: .utf8) else { return }
+    guard let session, let url = Self.prefsURL(), let body = json.data(using: .utf8) else { return }
     var req = URLRequest(url: url)
     req.httpMethod = "PUT"
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -80,16 +156,22 @@ final class CanvasSyncClient {
   }
 
   func start() {
+    guard session != nil else { return }
     isStopped = false
     connect()
   }
 
   func stop() {
     isStopped = true
+    activeTaskId = nil
     reconnectTask?.cancel()
+    reconnectTask = nil
     receiveTask?.cancel()
+    receiveTask = nil
     task?.cancel(with: .goingAway, reason: nil)
     task = nil
+    session?.invalidateAndCancel()
+    session = nil
   }
 
   func flushOutbox() {
@@ -100,15 +182,20 @@ final class CanvasSyncClient {
   }
 
   private func socketURL(boardId: String) -> URL? {
-    let trimmed = Self.serverBaseString()
-    let encoded = boardId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? boardId
+    let trimmed = Self.wsBaseString()
+    var allowed = CharacterSet.urlPathAllowed
+    allowed.remove(charactersIn: "/")
+    let encoded = boardId.addingPercentEncoding(withAllowedCharacters: allowed) ?? boardId
     return URL(string: "\(trimmed)/ws/board/\(encoded)")
   }
 
   private func connect() {
-    guard !isStopped, let bridge, let url = socketURL(boardId: bridge.boardId) else { return }
+    guard !isStopped, let session, let bridge, let url = socketURL(boardId: boardId) else {
+      return
+    }
     let ws = session.webSocketTask(with: url)
     task = ws
+    activeTaskId = ObjectIdentifier(ws)
     ws.resume()
     backoffSec = 0.5
     bridge.syncConnected()
@@ -139,13 +226,51 @@ final class CanvasSyncClient {
     handleDisconnect(ws: ws)
   }
 
-  private func handleDisconnect(ws: URLSessionWebSocketTask) {
-    guard task === ws else { return }
+  private func handleDelegateCloseCode(taskId: ObjectIdentifier, closeCode: Int) {
+    guard !isStopped, taskId == activeTaskId, closeCode == Self.boardDeletedCloseCode else {
+      return
+    }
+    handleBoardDeletedSignal()
+  }
+
+  private func handleDelegateHTTPStatus(taskId: ObjectIdentifier, statusCode: Int) {
+    guard !isStopped, taskId == activeTaskId, statusCode == 404 else { return }
+    handleBoardDeletedSignal()
+  }
+
+  private func handleBoardDeletedSignal() {
+    guard !didNotifyBoardDeleted else { return }
+    didNotifyBoardDeleted = true
+    isStopped = true
+    activeTaskId = nil
+    reconnectTask?.cancel()
+    reconnectTask = nil
+    receiveTask?.cancel()
+    receiveTask = nil
+    task?.cancel(with: .normalClosure, reason: nil)
     task = nil
     bridge?.syncDisconnected()
     bridge?.syncStatus = .offline
     bridge?.remotePeers = []
-    guard !isStopped else { return }
+    if let onBoardDeleted {
+      onBoardDeleted(boardId)
+    } else {
+      bridge?.notifyBoardDeleted()
+    }
+  }
+
+  private func handleDisconnect(ws: URLSessionWebSocketTask) {
+    guard !isStopped, task === ws else { return }
+    if ws.closeCode.rawValue == Self.boardDeletedCloseCode
+      || (ws.response as? HTTPURLResponse)?.statusCode == 404
+    {
+      handleBoardDeletedSignal()
+      return
+    }
+    task = nil
+    bridge?.syncDisconnected()
+    bridge?.syncStatus = .offline
+    bridge?.remotePeers = []
     let delay = backoffSec
     backoffSec = min(backoffSec * 2.0, 8.0)
     reconnectTask?.cancel()

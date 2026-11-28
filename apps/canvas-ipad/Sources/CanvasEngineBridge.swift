@@ -128,10 +128,14 @@ struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
 @MainActor
 @Observable
 final class CanvasEngineBridge {
-  @ObservationIgnored nonisolated(unsafe) private let handle: OpaquePointer?
+  @ObservationIgnored nonisolated(unsafe) private var handle: OpaquePointer?
   @ObservationIgnored var onNeedsRedraw: (@MainActor () -> Void)?
+  @ObservationIgnored var onBoardDeleted: (@MainActor (String) -> Void)?
+  @ObservationIgnored private var isDisposed = false
+  @ObservationIgnored private var hasStartedSync = false
   @ObservationIgnored private var kbObservers: [NSObjectProtocol] = []
   @ObservationIgnored private var syncClient: CanvasSyncClient?
+  @ObservationIgnored private var prefsLoadTask: Task<Void, Never>?
   @ObservationIgnored private var prefsSaveTask: Task<Void, Never>?
   @ObservationIgnored private var lastPresenceStepTime: CFTimeInterval = CACurrentMediaTime()
   @ObservationIgnored private var lastPresenceSendTime: CFTimeInterval = 0
@@ -165,7 +169,7 @@ final class CanvasEngineBridge {
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
 
-  init(boardId: String = "home") {
+  init(boardId: String = "home", autoStartSync: Bool = true) {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
     hydratePrefsFromRust()
@@ -180,11 +184,67 @@ final class CanvasEngineBridge {
         Task { @MainActor in self?.hasHardwareKeyboard = GCKeyboard.coalesced != nil }
       }
     )
-    let client = CanvasSyncClient(bridge: self)
-    syncClient = client
-    client.start()
-    Task { [weak self] in
+    syncClient = CanvasSyncClient(bridge: self)
+    if autoStartSync {
+      startSync()
+    }
+  }
+
+  func startSync() {
+    guard !isDisposed, !hasStartedSync else { return }
+    hasStartedSync = true
+    syncClient?.start()
+    prefsLoadTask?.cancel()
+    prefsLoadTask = Task { [weak self] in
       await self?.loadRemotePrefs()
+    }
+  }
+
+  @discardableResult
+  func applyToolPrefsJson(_ json: String) -> Bool {
+    guard !isDisposed, let h = handle else { return false }
+    let applied = json.withCString { canvas_apply_tool_prefs_json(h, $0) }
+    if applied {
+      hydratePrefsFromRust()
+      onNeedsRedraw?()
+    }
+    return applied
+  }
+
+  func notifyBoardDeleted() {
+    guard !isDisposed else { return }
+    onBoardDeleted?(boardId)
+  }
+
+  func dispose() {
+    guard !isDisposed else { return }
+    isDisposed = true
+    prefsLoadTask?.cancel()
+    prefsLoadTask = nil
+    prefsSaveTask?.cancel()
+    prefsSaveTask = nil
+    syncClient?.stop()
+    syncClient = nil
+    let nc = NotificationCenter.default
+    for observer in kbObservers {
+      nc.removeObserver(observer)
+    }
+    kbObservers.removeAll()
+    onNeedsRedraw = nil
+    onBoardDeleted = nil
+    editSession = nil
+    editingSectionId = nil
+    isPaletteOpen = false
+    isSpacePanning = false
+    selectionOverlay = .empty
+    renderedCards = []
+    renderedSections = []
+    remotePeers = []
+    syncStatus = .offline
+    let h = handle
+    handle = nil
+    if let h {
+      canvas_destroy(h)
     }
   }
 
@@ -209,14 +269,11 @@ final class CanvasEngineBridge {
   }
 
   private func loadRemotePrefs() async {
-    guard let client = syncClient, let json = await client.loadToolPrefsJson(), let h = handle else {
+    guard !isDisposed, let client = syncClient, let json = await client.loadToolPrefsJson() else {
       return
     }
-    let applied = json.withCString { canvas_apply_tool_prefs_json(h, $0) }
-    if applied {
-      hydratePrefsFromRust()
-      onNeedsRedraw?()
-    }
+    guard !Task.isCancelled, !isDisposed else { return }
+    _ = applyToolPrefsJson(json)
   }
 
   private func scheduleSavePrefs() {
