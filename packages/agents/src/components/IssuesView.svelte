@@ -3,7 +3,14 @@
   import { reveal } from "../keys/reveal";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
   import { countIssuesByApp, issueAppOf, stepIssueApp, type IssueAppId } from "../lib/issueApps";
-  import { approveIssueOrCopy, confirmDismissIssue, parkIssue, submitIssuePrompt } from "../lib/issues-actions";
+  import {
+    approveIssueOrCopy,
+    confirmDismissIssue,
+    parkIssue,
+    submitIssuePrompt,
+    undoLastIssueAction,
+  } from "../lib/issues-actions";
+  import { startIssueUndoShortcut } from "../lib/issueUndo";
   import {
     editPromptModeFor,
     newPromptModeFor,
@@ -176,10 +183,18 @@
     mruStore.mode === "closed" &&
     !layout.sidebarOverlay;
 
+  function runUndo(): void {
+    void undoLastIssueAction(selectIssueById, (copyId) => {
+      switchTab("copy");
+      nav.point("issues", `copy:${copyId}`);
+    });
+  }
+
   $effect(() => {
     if (!compact) detailOpen = false;
     else if (detailOpen) return startEscapeListener(detailDismissable, () => (detailOpen = false));
   });
+  $effect(() => startIssueUndoShortcut(detailDismissable, runUndo));
 
   $effect(() =>
     nav.register("issues", {
@@ -222,6 +237,7 @@
         appNext: () => stepApp(1),
         appPrev: () => stepApp(-1),
         dismissIssue: () => confirmDismissIssue(selectedIssue),
+        undoIssue: runUndo,
       },
     }),
   );

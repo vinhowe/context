@@ -929,6 +929,10 @@ template = "Next issues tab"
 status = "draft"
 template = "Previous issues tab"
 
+[entries."agents.keys.undoIssue"]
+status = "draft"
+template = "Undo last issue action"
+
 [entries."agents.keys.yank"]
 status = "draft"
 template = "Copy the item's text"

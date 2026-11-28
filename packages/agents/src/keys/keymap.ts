@@ -60,7 +60,8 @@ interface RegionActions {
     | "tabPrev"
     | "appNext"
     | "appPrev"
-    | "dismissIssue";
+    | "dismissIssue"
+    | "undoIssue";
 }
 
 export type RegionAction = RegionActions[Region];
@@ -156,6 +157,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("}", "appNext", ["issues"]),
   ...bind("{", "appPrev", ["issues"]),
   ...bind("dd", "dismissIssue", ["issues"]),
+  ...bind("u", "undoIssue", ["issues"]),
 ];
 
 /** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */
