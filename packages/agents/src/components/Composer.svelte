@@ -98,8 +98,8 @@
       initial={startText}
       {placeholder}
       onChange={change}
-      onSubmit={(text) => dispatchText(text, onSend)}
-      onAlternateSubmit={alternate ? (text) => dispatchText(text, alternate.onSend) : undefined}
+      onSubmit={(text: string) => dispatchText(text, onSend)}
+      onAlternateSubmit={alternate ? (text: string) => dispatchText(text, alternate.onSend) : undefined}
     />
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">

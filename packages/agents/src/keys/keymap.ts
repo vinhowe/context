@@ -33,7 +33,16 @@ interface RegionActions {
   readonly transcript:
     "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
   readonly requests: "activate";
-  readonly form: "choose" | "pickProject" | "pickProvider" | "pickModel" | "pickAccess" | "addProject" | "pickMachine";
+  readonly form:
+    | "choose"
+    | "pickProject"
+    | "pickWorkspace"
+    | "pickBranch"
+    | "pickProvider"
+    | "pickModel"
+    | "pickAccess"
+    | "addProject"
+    | "pickMachine";
   readonly issues:
     | "openIssue"
     | "spawnIssue"
@@ -117,6 +126,8 @@ export const BINDINGS: readonly Binding[] = [
 
   ...bind("<CR> l", "choose", ["form"]),
   ...bind("p", "pickProject", ["form"]),
+  ...bind("w", "pickWorkspace", ["form"]),
+  ...bind("b", "pickBranch", ["form"]),
   ...bind("v", "pickProvider", ["form"]),
   ...bind("m", "pickModel", ["form"]),
   ...bind("a", "pickAccess", ["form"]),

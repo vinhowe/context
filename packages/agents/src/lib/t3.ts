@@ -23,6 +23,7 @@ import {
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2ThreadShell,
   type ProjectId,
   type ProviderApprovalDecision,
@@ -41,6 +42,7 @@ import { settle } from "./commands";
 import { runtime } from "./runtime";
 
 export { addProject, folderListing, scratchProject, unarchiveProject, type FolderListing } from "./t3Projects";
+export { repoRefs, type VcsRef } from "./vcs";
 
 export {
   buildPendingUserInputAnswers,
@@ -50,6 +52,7 @@ export type {
   EnvironmentId,
   OrchestrationProjectShell as Project,
   OrchestrationV2ProjectedTurnItem as TranscriptItem,
+  OrchestrationV2ThreadLaunchWorkspaceStrategy as WorkspaceStrategy,
   OrchestrationV2ThreadShell as ThreadShell,
   ServerProvider,
   ThreadId,
@@ -227,6 +230,7 @@ export async function startThread(
     modelSelection: ModelSelection;
     runtimeMode: RuntimeMode;
     text: string;
+    workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy;
   },
 ): Promise<ThreadId> {
   const result = await settle(
@@ -241,7 +245,7 @@ export async function startThread(
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: "default",
-        workspaceStrategy: { type: "root" },
+        workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
         initialMessage: { text: input.text, attachments: [] },
       },
     }),

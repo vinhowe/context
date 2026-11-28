@@ -9,6 +9,8 @@ export interface Choice {
   readonly instanceId: string;
   readonly model: string;
   readonly runtimeMode: string;
+  readonly workspaceMode?: string;
+  readonly baseRef?: string;
 }
 
 const STORAGE_KEY = "t3-lite:new-thread";
@@ -30,7 +32,7 @@ function write(key: string, value: string) {
   }
 }
 
-const FIELDS = ["projectId", "instanceId", "model", "runtimeMode"] as const;
+const FIELDS = ["projectId", "instanceId", "model", "runtimeMode", "workspaceMode", "baseRef"] as const;
 
 /** The stored choice's string fields; anything else stored there is ignored. */
 function parse(raw: string | null): Partial<Choice> {

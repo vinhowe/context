@@ -25,6 +25,7 @@
   import { copy, isCopy } from "../lib/copy";
   import { route } from "../lib/route.svelte";
   import Archive from "@lucide/svelte/icons/archive";
+  import GitBranch from "@lucide/svelte/icons/git-branch";
   import Square from "@lucide/svelte/icons/square";
 
   import { Badge } from "../lib/components/ui/badge";
@@ -174,6 +175,15 @@
   </h1>
   {#if shellThread?.modelSelection.model}
     <Badge variant="outline">{shellThread.modelSelection.model}</Badge>
+  {/if}
+  {#if shellThread?.branch}
+    <Badge
+      variant="outline"
+      title={shellThread.worktreePath ?? undefined}
+      data-worktree-badge={shellThread.worktreePath ? "" : undefined}
+    >
+      <GitBranch class="size-3" />{shellThread.branch}
+    </Badge>
   {/if}
   {#if remote}
     <Badge variant="secondary" title={remote.address ?? undefined} data-machine-badge>
