@@ -29,7 +29,7 @@ export const DEFAULT_HUD_STATE: CanvasHudState = {
 };
 
 /** Trigger a browser download of the Flight Recorder JSON trace. */
-export function downloadFlightTrace(bridge: CanvasBridge | null): void {
+function downloadFlightTrace(bridge: CanvasBridge | null): void {
   if (!bridge) return;
   const json = bridge.canvas.exportFlightTraceJson();
   const blob = new Blob([json], { type: "application/json" });

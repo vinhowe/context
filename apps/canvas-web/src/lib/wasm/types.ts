@@ -132,9 +132,9 @@ export interface InkStyleView {
   base_width: number;
 }
 
-export type ConnectorCap = "none" | "arrow";
+type ConnectorCap = "none" | "arrow";
 
-export interface ConnectorHandlesView {
+interface ConnectorHandlesView {
   start: { x: number; y: number };
   end: { x: number; y: number };
   start_bound: boolean;

@@ -18,8 +18,6 @@ export type {
   ActionDescriptor,
   CanvasContextMenuState,
   CardStyle,
-  ConnectorCap,
-  ConnectorHandlesView,
   ConnectorStyleView,
   EditSessionView,
   EraserMode,
