@@ -714,6 +714,47 @@ impl WasmCanvas {
         self.engine.cycle_selection_connector_caps();
     }
 
+    /// Return all visible `FigJam` Connectors with screen-space mid-line label anchors as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = visibleConnectorsJson)]
+    pub fn visible_connectors_json(
+        &self,
+        viewport_w: f64,
+        viewport_h: f64,
+    ) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            let conns = self
+                .engine
+                .visible_connectors(Vec2::new(viewport_w, viewport_h));
+            serde_json::to_string(&conns)
+                .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+        }))
+        .unwrap_or_else(|_| Err(JsValue::from_str("internal connector projection panic")))
+    }
+
+    #[wasm_bindgen(js_name = setConnectorLabel)]
+    pub fn set_connector_label(&mut self, node_id: &str, label: &str) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .set_connector_label(&NodeId(node_id.to_owned()), label)
+        }))
+        .unwrap_or(false)
+    }
+
+    #[must_use]
+    #[wasm_bindgen(js_name = hitTestConnectorAt)]
+    pub fn hit_test_connector_at(&self, screen_x: f64, screen_y: f64) -> Option<String> {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .hit_test_connector_at(Vec2::new(screen_x, screen_y))
+                .map(|id| id.0)
+        }))
+        .ok()
+        .flatten()
+    }
+
     /// Prepare selection at `(screen_x, screen_y)` and return canonical Rust context-menu actions as JSON.
     ///
     /// # Errors
@@ -740,25 +781,29 @@ impl WasmCanvas {
         y: f64,
         ts_ms: f64,
         pressure: f32,
-        shift: bool,
+        mods: u8,
         force_pan: bool,
     ) {
-        self.engine
-            .pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .pointer_down_unified(make_sample(x, y, ts_ms, pressure), mods, force_pan);
+        }));
     }
 
     #[wasm_bindgen(js_name = pointerMoveUnifiedBatch)]
-    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], shift: bool) {
-        let mut samples = Vec::with_capacity(packed.len() / 4);
-        for chunk in packed.chunks_exact(4) {
-            if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
-                samples.push(make_sample(x, y, ts_ms, pressure as f32));
+    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], mods: u8) {
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let mut samples = Vec::with_capacity(packed.len() / 4);
+            for chunk in packed.chunks_exact(4) {
+                if let [x, y, ts_ms, pressure] = *chunk {
+                    #[allow(clippy::cast_possible_truncation)]
+                    samples.push(make_sample(x, y, ts_ms, pressure as f32));
+                }
             }
-        }
-        if !samples.is_empty() {
-            self.engine.pointer_move_unified(&samples, shift);
-        }
+            if !samples.is_empty() {
+                self.engine.pointer_move_unified(&samples, mods);
+            }
+        }));
     }
 
     #[wasm_bindgen(js_name = pointerUpUnified)]

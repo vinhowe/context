@@ -120,6 +120,9 @@ void canvas_set_selection_section_fill(CanvasHandle *handle, float l, float c, f
 void canvas_set_selection_connector_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_connector_width(CanvasHandle *handle, float delta);
 void canvas_cycle_selection_connector_caps(CanvasHandle *handle);
+char *canvas_visible_connectors_json(CanvasHandle *handle, double viewport_w, double viewport_h);
+bool canvas_set_connector_label(CanvasHandle *handle, const char *node_id, const char *label);
+char *canvas_hit_test_connector_at(CanvasHandle *handle, double screen_x, double screen_y);
 char *canvas_prepare_context_menu_at_json(
     CanvasHandle *handle,
     double screen_x,
@@ -132,14 +135,14 @@ void canvas_pointer_down_unified(
     double y,
     double ts_ms,
     float pressure,
-    bool shift,
+    uint8_t mods,
     bool force_pan
 );
 void canvas_pointer_move_unified_batch(
     CanvasHandle *handle,
     const double *packed_xy_ts_p,
     size_t len,
-    bool shift
+    uint8_t mods
 );
 void canvas_pointer_up_unified(
     CanvasHandle *handle,
