@@ -70,3 +70,89 @@ enum CanvasFonts {
     return italic ? base.italic() : base
   }
 }
+
+/// Canonical card typography metrics mirroring Rust `crates/canvas-layout` (`markdown.rs` & `metrics.rs`)
+/// so `NativeCardTextView` (editing) and `CardLayoutOverlay` (at rest) share the exact same glyph baselines.
+enum CanvasCardMetrics {
+  static let cardPadX: Double = 16.0
+  static let cardPadY: Double = 14.0
+  static let loosePadX: Double = 6.0
+  static let loosePadY: Double = 4.0
+  private static let proseSizeAdjust: Double = 0.517 / 0.475
+
+  struct EditorLayout {
+    let font: UIFont
+    let insets: UIEdgeInsets
+    let lineSpacing: CGFloat
+    let alignment: NSTextAlignment
+  }
+
+  static func padding(chrome: String) -> (x: Double, y: Double) {
+    chrome == "loose" ? (loosePadX, loosePadY) : (cardPadX, cardPadY)
+  }
+
+  static func bodyFontSize(for style: CanvasCardStyle) -> Double {
+    let raw = style.base_font_size > 0 ? style.base_font_size : 14.0
+    return min(128.0, max(10.0, raw))
+  }
+
+  /// Distance from the top of a Rust `LayoutRun` (CSS `leading-none` box) to its typographic baseline.
+  static func baselineFromTop(kind: String, fontSize: Double) -> Double {
+    switch kind {
+    case "heading":
+      return 0.5 * fontSize + 0.5 * (0.92 - 0.26) * fontSize
+    case "code", "math_fallback":
+      return 0.5 * fontSize + 0.5 * (0.90 - 0.25) * fontSize
+    default:
+      let effective = fontSize * proseSizeAdjust
+      return 0.5 * fontSize + 0.5 * (0.918 - 0.335) * effective
+    }
+  }
+
+  /// First-line baseline distance below `padY` in Rust prose layout (`baseline_from_top + 0.16 * fontSize`).
+  static func proseFirstLineAscent(fontSize: Double) -> Double {
+    baselineFromTop(kind: "prose", fontSize: fontSize) + fontSize * 0.16
+  }
+
+  /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`ascent + 0.42 * fontSize`).
+  static func proseLinePitch(fontSize: Double) -> Double {
+    proseFirstLineAscent(fontSize: fontSize) + fontSize * 0.42
+  }
+
+  /// Compute `UITextView` font, insets, alignment, and `lineSpacing` so Line 0 and every subsequent
+  /// line match Rust's canonical baselines identically while empty, typing, and after commit.
+  static func editorLayout(style: CanvasCardStyle, zoom: Double) -> EditorLayout {
+    let z = max(zoom, 0.01)
+    let base = bodyFontSize(for: style)
+    let scaledSize = CGFloat(max(1.0, base * z))
+    let font = CanvasFonts.uiFont(voice: style.font, size: scaledSize)
+    let pad = padding(chrome: style.chrome)
+    let targetBaseline0 = CGFloat((pad.y + proseFirstLineAscent(fontSize: base)) * z)
+    let insetTop = targetBaseline0 - font.ascender
+    let rustPitch = CGFloat(proseLinePitch(fontSize: base) * z)
+    let lineSpacing = max(0, rustPitch - font.lineHeight)
+    let alignment: NSTextAlignment = switch style.align {
+    case "center": .center
+    case "right": .right
+    default: .left
+    }
+    let insets = UIEdgeInsets(
+      top: insetTop,
+      left: CGFloat(pad.x * z),
+      bottom: CGFloat(pad.y * z),
+      right: CGFloat(pad.x * z)
+    )
+    return EditorLayout(font: font, insets: insets, lineSpacing: lineSpacing, alignment: alignment)
+  }
+
+  static func typingAttributes(for layout: EditorLayout) -> [NSAttributedString.Key: Any] {
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = layout.alignment
+    paragraph.lineSpacing = layout.lineSpacing
+    return [
+      .font: layout.font,
+      .foregroundColor: UIColor.label,
+      .paragraphStyle: paragraph,
+    ]
+  }
+}
