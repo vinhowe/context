@@ -18,8 +18,10 @@ class FakeBrowserWindow extends EventEmitter {
   readonly options: Record<string, unknown>;
   readonly webContents: FakeWebContents;
   visible = false;
+  focused = false;
   destroyed = false;
   showCount = 0;
+  showInactiveCount = 0;
   focusCount = 0;
   loadedUrl = "";
 
@@ -52,18 +54,30 @@ class FakeBrowserWindow extends EventEmitter {
     return this.visible;
   }
 
+  isFocused(): boolean {
+    return this.focused;
+  }
+
   show(): void {
     this.visible = true;
     this.showCount++;
     this.emit("show");
   }
 
+  showInactive(): void {
+    this.visible = true;
+    this.showInactiveCount++;
+    this.emit("show");
+  }
+
   hide(): void {
     this.visible = false;
+    this.focused = false;
     this.emit("hide");
   }
 
   focus(): void {
+    this.focused = true;
     this.focusCount++;
   }
 
@@ -189,5 +203,33 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
 
     ipcBus.emit("agents:ready", { sender: win.webContents });
     expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+  });
+
+  it("persists open/focused state on flush and restores it on next launch", () => {
+    const { agents: first } = makeAgents();
+    first.show({ kind: "focus" });
+    const win1 = FakeBrowserWindow.instances[0];
+    expect(win1).toBeDefined();
+    if (!win1) return;
+    win1.emit("ready-to-show");
+    first.flush();
+
+    FakeBrowserWindow.instances = [];
+    const { agents: second } = makeAgents();
+    expect(second.restore()).toBe(true);
+    const win2 = FakeBrowserWindow.instances[0];
+    expect(win2).toBeDefined();
+    if (!win2) return;
+    win2.emit("ready-to-show");
+    expect(win2.visible).toBe(true);
+    expect(win2.showCount).toBe(1);
+    expect(win2.focusCount).toBe(1);
+
+    win2.hide();
+    second.flush();
+    FakeBrowserWindow.instances = [];
+    const { agents: third } = makeAgents();
+    expect(third.restore()).toBe(false);
+    expect(FakeBrowserWindow.instances).toHaveLength(0);
   });
 });

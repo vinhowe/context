@@ -38,7 +38,54 @@ function parseRoute(hash: string): Route {
   };
 }
 
+const STORAGE_KEY = "context-agents:route";
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
+function parseSavedRoute(parsed: Record<string, unknown>): Route | null {
+  if (parsed.view === "new") return { view: "new" };
+  if (parsed.view === "issues") {
+    const rawTab = nonEmptyString(parsed.tab);
+    const tab: IssueTab = isIssueTab(rawTab) ? rawTab : "ready";
+    const issueId = nonEmptyString(parsed.issueId);
+    return { view: "issues", tab, ...(issueId ? { issueId } : {}) };
+  }
+  if (parsed.view === "thread") {
+    const threadId = nonEmptyString(parsed.threadId);
+    if (!threadId) return null;
+    const env = nonEmptyString(parsed.environmentId);
+    return {
+      view: "thread",
+      environmentId: (env as EnvironmentId | undefined) ?? null,
+      threadId: threadId as ThreadId,
+    };
+  }
+  return null;
+}
+
+function loadSavedRoute(): Route | null {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return typeof parsed === "object" && parsed !== null ? parseSavedRoute(parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveRoute(next: Route): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota / disabled storage.
+  }
+}
+
 let hashRouting = true;
+let hydratedEmbedded = false;
 let current = $state<Route>(parseRoute(typeof window === "undefined" ? "" : window.location.hash));
 
 if (typeof window !== "undefined") {
@@ -50,6 +97,11 @@ if (typeof window !== "undefined") {
 /** Disable URL-hash routing when embedded inside a host window that owns `window.location.hash`. */
 export function setHashRouting(enabled: boolean): void {
   hashRouting = enabled;
+  if (!enabled && !hydratedEmbedded) {
+    hydratedEmbedded = true;
+    const saved = loadSavedRoute();
+    if (saved) current = saved;
+  }
 }
 
 export const route = {
@@ -58,18 +110,26 @@ export const route = {
   },
   openThread(environmentId: EnvironmentId, threadId: ThreadId) {
     current = { view: "thread", environmentId, threadId };
+    saveRoute(current);
     if (hashRouting && typeof window !== "undefined") {
       window.location.hash = `t/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
     }
   },
   openIssues(tab: IssueTab = "ready", issueId?: string) {
     current = { view: "issues", tab, ...(issueId ? { issueId } : {}) };
+    saveRoute(current);
     if (hashRouting && typeof window !== "undefined") {
       window.location.hash = issueId ? `issues/${tab}/${encodeURIComponent(issueId)}` : `issues/${tab}`;
     }
   },
+  rememberIssue(issueId: string | undefined) {
+    if (current.view !== "issues" || current.issueId === issueId) return;
+    current = { view: "issues", tab: current.tab, ...(issueId ? { issueId } : {}) };
+    saveRoute(current);
+  },
   openNew() {
     current = { view: "new" };
+    saveRoute(current);
     if (hashRouting && typeof window !== "undefined") {
       window.location.hash = "";
     }

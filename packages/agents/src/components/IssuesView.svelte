@@ -217,6 +217,12 @@
     selectIssueById(initialIssueId);
   });
 
+  $effect(() => {
+    if (initialIssueId && placedInitial !== initialIssueId) return;
+    const id = selectedIssue?.id;
+    if (id) route.rememberIssue(id);
+  });
+
   $effect(() =>
     nav.register("issues", {
       ids: () => ids,

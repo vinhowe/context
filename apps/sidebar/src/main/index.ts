@@ -145,7 +145,10 @@ function startUsage(dir: string, device: string): UsageLog {
 }
 
 /** The secondary real macOS windows (Writing + Agents) and the local T3 backend behind Agents. */
-function startCompanionWindows(sidebar: SidebarWindow, test: boolean): WritingWindows {
+function startCompanionWindows(
+  sidebar: SidebarWindow,
+  test: boolean,
+): { writing: WritingWindows; agents: AgentsWindow } {
   let writing: WritingWindows | null = null;
   let agentsWin: AgentsWindow | null = null;
   const syncDock = () => {
@@ -171,14 +174,7 @@ function startCompanionWindows(sidebar: SidebarWindow, test: boolean): WritingWi
     onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
-  if (!test) {
-    const scheduleWarm = () => {
-      setTimeout(() => agents.warm(), AGENTS_WARM_DELAY_MS).unref();
-    };
-    if (sidebar.win.webContents.isLoading()) sidebar.win.webContents.once("did-finish-load", scheduleWarm);
-    else scheduleWarm();
-  }
-  return writing;
+  return { writing, agents };
 }
 
 function start(): void {
@@ -209,20 +205,30 @@ function start(): void {
     holdOpen: () => cycle?.active ?? false,
   });
   cycle = new Cycle(sidebar, native);
-  const writing = startCompanionWindows(sidebar, place.test);
-  startPopOuts(here);
+  const { writing, agents } = startCompanionWindows(sidebar, place.test);
+  const popouts = startPopOuts(here, app.getPath("userData"));
   watchReminders(
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
   );
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
   registerUpdateIpc(here, async () => {
+    agents.flush();
+    popouts.flush();
     usage?.flush();
     globalShortcut.unregisterAll();
     await agentsBackend?.stop();
   });
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device));
   writing.restore(); // the writing windows that were open, back where they were
+  popouts.restore();
+  if (!agents.restore() && !place.test) {
+    const scheduleWarm = () => {
+      setTimeout(() => agents.warm(), AGENTS_WARM_DELAY_MS).unref();
+    };
+    if (sidebar.win.webContents.isLoading()) sidebar.win.webContents.once("did-finish-load", scheduleWarm);
+    else scheduleWarm();
+  }
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();

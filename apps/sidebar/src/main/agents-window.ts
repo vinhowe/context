@@ -15,6 +15,8 @@ const KEEP_MS = 500;
 
 interface Kept {
   bounds?: Rectangle;
+  shown?: boolean;
+  focused?: boolean;
 }
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
@@ -28,12 +30,14 @@ function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
 export class AgentsWindow {
   private win: BrowserWindow | null = null;
   private bounds: Rectangle | undefined;
+  private keptShown = false;
+  private keptFocused = false;
   /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Agents behaves like a normal macOS window. */
   private pinned = false;
   private pending: AgentsOpenTarget | null = null;
   private readyToShow = false;
   private rendererReady = false;
-  private showWhenReady = false;
+  private showWhenReady: "focus" | "inactive" | false = false;
   private quitting = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly file: string;
@@ -69,6 +73,27 @@ export class AgentsWindow {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 
+  /** Reopen the window as it was before restart (focused or inactive). Returns true if restored. */
+  restore(): boolean {
+    if (!this.keptShown) return false;
+    const win = this.window();
+    win.webContents.setBackgroundThrottling(false);
+    const mode = this.keptFocused ? "focus" : "inactive";
+    if (this.readyToShow) {
+      if (mode === "focus") this.raise(win);
+      else this.showInactive(win);
+    } else {
+      this.showWhenReady = mode;
+    }
+    return true;
+  }
+
+  /** Synchronously flush current visibility, focus, and bounds (called right before restart). */
+  flush(): void {
+    clearTimeout(this.keepTimer);
+    this.saveState();
+  }
+
   /** Pre-create the hidden window in the background so the first `gi` / `ga` opens immediately. */
   warm(): void {
     if (this.win && !this.win.isDestroyed()) return;
@@ -81,7 +106,7 @@ export class AgentsWindow {
     if (this.rendererReady) this.navigate(win, target);
     else if (target.kind !== "focus") this.pending = target;
     if (this.readyToShow) this.raise(win);
-    else this.showWhenReady = true;
+    else this.showWhenReady = "focus";
   }
 
   private navigate(win: BrowserWindow, target: AgentsOpenTarget): void {
@@ -90,12 +115,11 @@ export class AgentsWindow {
 
   private onReadyToShow(win: BrowserWindow): void {
     this.readyToShow = true;
-    if (this.showWhenReady) {
-      this.showWhenReady = false;
-      this.raise(win);
-    } else {
-      this.maybeThrottleHidden(win);
-    }
+    const mode = this.showWhenReady;
+    this.showWhenReady = false;
+    if (mode === "focus") this.raise(win);
+    else if (mode === "inactive") this.showInactive(win);
+    else this.maybeThrottleHidden(win);
   }
 
   private onRendererReady(win: BrowserWindow): void {
@@ -117,6 +141,13 @@ export class AgentsWindow {
     this.rendererReady = false;
     this.showWhenReady = false;
     this.pending = null;
+  }
+
+  private showInactive(win: BrowserWindow): void {
+    if (win.isDestroyed()) return;
+    win.webContents.setBackgroundThrottling(false);
+    win.setAlwaysOnTop(this.pinned, "floating");
+    win.showInactive();
   }
 
   private raise(win: BrowserWindow): void {
@@ -183,10 +214,14 @@ export class AgentsWindow {
     win.on("closed", () => {
       if (this.win === win) this.resetWindow();
     });
-    win.on("show", () => this.o.onVisibilityChange());
+    win.on("show", () => {
+      this.o.onVisibilityChange();
+      this.saveState();
+    });
     win.on("hide", () => {
       if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
       this.o.onVisibilityChange();
+      this.saveState();
     });
     win.on("moved", () => this.keepSoon());
     win.on("resized", () => this.keepSoon());
@@ -196,22 +231,29 @@ export class AgentsWindow {
     try {
       const kept = JSON.parse(readFileSync(this.file, "utf8")) as Kept;
       if (kept.bounds) this.bounds = kept.bounds;
+      if (typeof kept.shown === "boolean") this.keptShown = kept.shown;
+      if (typeof kept.focused === "boolean") this.keptFocused = kept.focused;
     } catch {
       // First launch.
+    }
+  }
+
+  private saveState(): void {
+    const win = this.win && !this.win.isDestroyed() ? this.win : null;
+    if (win) this.bounds = win.getBounds();
+    const shown = Boolean(win?.isVisible());
+    const focused = shown && Boolean(win?.isFocused());
+    try {
+      writeAtomic(this.file, JSON.stringify({ bounds: this.bounds, shown, focused }));
+    } catch (e) {
+      console.warn("[agents] couldn't keep the agents window state", e);
     }
   }
 
   private keepSoon(): void {
     clearTimeout(this.keepTimer);
     this.keepTimer = setTimeout(() => {
-      const win = this.win && !this.win.isDestroyed() ? this.win : null;
-      if (!win) return;
-      this.bounds = win.getBounds();
-      try {
-        writeAtomic(this.file, JSON.stringify({ bounds: this.bounds }));
-      } catch (e) {
-        console.warn("[agents] couldn't keep the agents window bounds", e);
-      }
+      this.saveState();
     }, KEEP_MS);
   }
 }
