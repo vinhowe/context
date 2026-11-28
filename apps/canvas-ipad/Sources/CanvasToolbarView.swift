@@ -49,6 +49,8 @@ struct FloatingBar<Content: View>: View {
 /// Slim split top bar: brand/search/sync on top-left, undo/redo/zoom on top-right.
 /// Stays compact and overflow-free across landscape, portrait, and Split View widths.
 struct CanvasTopBarView: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
   let bridge: CanvasEngineBridge
   let viewportWidth: CGFloat
   var isTopDocked: Bool = false
@@ -74,6 +76,7 @@ struct CanvasTopBarView: View {
         Divider().frame(height: 18)
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.isPaletteOpen = true
         } label: {
           Image(systemName: "magnifyingglass")
@@ -125,6 +128,7 @@ struct CanvasTopBarView: View {
 
       FloatingBar {
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.undo()
         } label: {
           Image(systemName: "arrow.uturn.backward")
@@ -144,6 +148,7 @@ struct CanvasTopBarView: View {
         )
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.redo()
         } label: {
           Image(systemName: "arrow.uturn.forward")
@@ -165,6 +170,7 @@ struct CanvasTopBarView: View {
         Divider().frame(height: 18)
 
         Button {
+          tooltipCoordinator?.dismiss()
           bridge.resetCamera()
         } label: {
           Text("\(bridge.zoomPercent)%")
@@ -193,6 +199,7 @@ struct CanvasTopBarView: View {
 
 private struct DockToolButton: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
   let systemImage: String
   let copyId: String
@@ -212,7 +219,10 @@ private struct DockToolButton: View {
   }
 
   var body: some View {
-    Button(action: action) {
+    Button {
+      tooltipCoordinator?.dismiss()
+      action()
+    } label: {
       HStack(spacing: 6) {
         Image(systemName: systemImage)
           .font(.body.weight(.medium))
@@ -257,6 +267,8 @@ struct CanvasToolDockView: View {
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
+  @State private var measuredHorizontalToolsWidth: CGFloat = 401
+  @State private var measuredVerticalToolsHeight: CGFloat = 365
 
   private static let toolSpecs: [DockToolSpec] = [
     DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
@@ -273,6 +285,19 @@ struct CanvasToolDockView: View {
     dock.edge.isVertical
   }
 
+  private var maxToolsSpan: CGFloat {
+    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: dock.edge, in: viewportSize)
+    // 8pt FloatingBar padding + 18pt DockGrabHandle + 4pt stack spacing
+    let chromeOverhead: CGFloat = 30
+    let axisMax = isVertical ? maxSpan.height : maxSpan.width
+    return max(80, axisMax - chromeOverhead)
+  }
+
+  private var needsScroll: Bool {
+    let measured = isVertical ? measuredVerticalToolsHeight : measuredHorizontalToolsWidth
+    return measured > maxToolsSpan + 0.5
+  }
+
   var body: some View {
     FloatingBar(axis: dock.edge.axis) {
       DockGrabHandle(
@@ -282,18 +307,34 @@ struct CanvasToolDockView: View {
       )
       .gesture(dockDragGesture(minimumDistance: 4))
 
-      ViewThatFits(in: isVertical ? .vertical : .horizontal) {
-        toolsContent
-          .simultaneousGesture(dockDragGesture(minimumDistance: 14))
-        ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
-          toolsContent
-        }
-      }
+      toolsContainer
     }
     .onChange(of: isGestureActive) { _, active in
       if !active && dock.isDragging {
         dock.onEvent(.cancelled)
       }
+    }
+  }
+
+  @ViewBuilder
+  private var toolsContainer: some View {
+    if needsScroll {
+      if isVertical {
+        ScrollView(.vertical, showsIndicators: false) {
+          toolsContent
+        }
+        .frame(height: maxToolsSpan)
+        .fixedSize(horizontal: true, vertical: false)
+      } else {
+        ScrollView(.horizontal, showsIndicators: false) {
+          toolsContent
+        }
+        .frame(width: maxToolsSpan)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+    } else {
+      toolsContent
+        .simultaneousGesture(dockDragGesture(minimumDistance: 14))
     }
   }
 
@@ -340,6 +381,17 @@ struct CanvasToolDockView: View {
           viewportW: viewportSize.width,
           viewportH: viewportSize.height
         )
+      }
+    }
+    .fixedSize()
+    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+      guard newSize.width > 10, newSize.height > 10 else { return }
+      if isVertical {
+        guard newSize.height >= newSize.width else { return }
+        measuredVerticalToolsHeight = newSize.height
+      } else {
+        guard newSize.width >= newSize.height else { return }
+        measuredHorizontalToolsWidth = newSize.width
       }
     }
   }

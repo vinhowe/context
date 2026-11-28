@@ -11,12 +11,16 @@ struct CanvasChromeOverlay: View {
   @State private var dragStartCenter: CGPoint?
   @State private var liveDragCenter: CGPoint?
   @State private var previewEdge: ToolbarDockEdge?
-  @State private var measuredHorizontalSize = CGSize(width: 432, height: 44)
-  @State private var measuredVerticalSize = CGSize(width: 48, height: 412)
+  @State private var measuredHorizontalSize = CGSize(width: 431, height: 44)
+  @State private var measuredVerticalSize = CGSize(width: 48, height: 395)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   @State private var suppressTapsUntil: Date = .distantPast
   @State private var tooltipCoordinator = CanvasTooltipCoordinator()
+
+  private var hasValidViewport: Bool {
+    viewportSize.width > 0 && viewportSize.height > 0
+  }
 
   private var isWideBottomRow: Bool {
     viewportSize.width >= 760
@@ -52,16 +56,20 @@ struct CanvasChromeOverlay: View {
 
   var body: some View {
     ZStack {
-      staticChromeLayer
+      if hasValidViewport {
+        staticChromeLayer
 
-      if isDragging, let target = previewEdge {
-        let targetSize = cachedDockSize(for: target)
-        let targetCenter = restCenter(for: target)
-        ToolbarDockGhostView(center: targetCenter, size: targetSize)
-          .animation(.spring(response: 0.24, dampingFraction: 0.84), value: target)
+        if isDragging, let target = previewEdge {
+          let targetSize = cachedDockSize(for: target)
+          let targetCenter = restCenter(for: target)
+          ToolbarDockGhostView(center: targetCenter, size: targetSize)
+            .animation(.spring(response: 0.24, dampingFraction: 0.84), value: target)
+        }
+
+        dockLayer
+
+        CanvasHoverTooltipOverlay(viewportSize: viewportSize)
       }
-
-      dockLayer
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
     .coordinateSpace(name: ToolbarDockGeometry.coordinateSpaceName)
@@ -144,8 +152,7 @@ struct CanvasChromeOverlay: View {
   }
 
   private var dockLayer: some View {
-    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: dockEdge, in: viewportSize)
-    return CanvasToolDockView(
+    CanvasToolDockView(
       bridge: bridge,
       viewportSize: viewportSize,
       dock: DockInteraction(
@@ -155,12 +162,13 @@ struct CanvasChromeOverlay: View {
         onEvent: { handleDockEvent($0) }
       )
     )
-    .frame(maxWidth: maxSpan.width, maxHeight: maxSpan.height)
     .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
-      guard !isDragging, newSize.width > 20, newSize.height > 20 else { return }
+      guard hasValidViewport, !isDragging, newSize.width > 20, newSize.height > 20 else { return }
       if dockEdge.isVertical {
+        guard newSize.width < 100 else { return }
         measuredVerticalSize = newSize
       } else {
+        guard newSize.height < 100 else { return }
         measuredHorizontalSize = newSize
       }
     }
@@ -219,6 +227,7 @@ struct CanvasChromeOverlay: View {
         previewEdge = nil
       }
     case .selectEdge(let edge):
+      tooltipCoordinator.dismiss()
       dragStartCenter = nil
       snapTo(edge)
     }
