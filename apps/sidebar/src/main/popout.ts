@@ -46,6 +46,13 @@ export class PopOuts {
     });
   }
 
+  hasVisible(): boolean {
+    for (const win of this.wins.keys()) {
+      if (!win.isDestroyed() && win.isVisible() && !win.isMinimized()) return true;
+    }
+    return false;
+  }
+
   /** Reopen pop-out thread windows that were open before restart. */
   restore(): void {
     const raw = this.session.readRaw();

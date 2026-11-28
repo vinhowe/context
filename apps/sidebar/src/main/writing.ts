@@ -216,6 +216,16 @@ export class WritingWindows {
     return Boolean(this.win && !this.win.isDestroyed() && this.win.isVisible());
   }
 
+  isMinimized(): boolean {
+    return Boolean(this.win && !this.win.isDestroyed() && this.win.isMinimized());
+  }
+
+  focus(): void {
+    if (!this.win || this.win.isDestroyed()) return;
+    if (this.win.isMinimized()) this.win.restore();
+    this.raise(this.win);
+  }
+
   /** In the Dock while the window's up (its icon is context.app's own: context-app.sh). */
   private dock(): void {
     if (this.o.onVisibilityChange) this.o.onVisibilityChange();

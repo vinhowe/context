@@ -22,6 +22,7 @@ import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
 import { AgentsBackend } from "./agents-backend.js";
 import { AgentsWindow } from "./agents-window.js";
+import { handleAppActivate, type ActivateTargets } from "./activate.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
@@ -133,6 +134,7 @@ function answerAt(sidebar: SidebarWindow, entry: Id): void {
 /** Which features get used, on this device (usage.ts); dev and test data keep their own. */
 let usage: UsageLog | null = null;
 let agentsBackend: AgentsBackend | null = null;
+let sidebarWin: SidebarWindow | null = null;
 
 function startUsage(dir: string, device: string): UsageLog {
   const u = new UsageLog(dir, device);
@@ -178,6 +180,14 @@ function startCompanionWindows(
   return { writing, agents };
 }
 
+function watchActivate(targets: ActivateTargets): void {
+  const onActivate = () => {
+    handleAppActivate(targets);
+  };
+  app.on("activate", onActivate);
+  app.on("second-instance", onActivate);
+}
+
 function start(): void {
   startReached("ready");
   watchMainStalls();
@@ -205,9 +215,11 @@ function start(): void {
     page: pageUrl(),
     holdOpen: () => cycle?.active ?? false,
   });
+  sidebarWin = sidebar;
   cycle = new Cycle(sidebar, native);
   const { writing, agents } = startCompanionWindows(sidebar, place.test);
   const popouts = startPopOuts(here, app.getPath("userData"));
+  watchActivate({ agents, writing, popouts, sidebar });
   watchReminders(
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
@@ -257,7 +269,8 @@ async function prepareShutdown(): Promise<void> {
   flushAllSessions();
   usage?.flush();
   globalShortcut.unregisterAll();
-  native?.unpin(!restarting(), true); // give windows back their space (skipped on restart)
+  if (sidebarWin) sidebarWin.unpin(!restarting(), true);
+  else native?.unpin(!restarting(), true); // give windows back their space (skipped on restart)
   await agentsBackend?.stop();
 }
 

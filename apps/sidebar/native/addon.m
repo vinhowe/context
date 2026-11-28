@@ -48,6 +48,12 @@ static napi_value ModifierFlags(napi_env env, napi_callback_info info) {
   return out;
 }
 
+/** mouseDown(): boolean — whether the primary mouse button is pressed (no permissions needed). */
+static napi_value MouseDown(napi_env env, napi_callback_info info) {
+  (void)info;
+  return toJs(env, @((BOOL)CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft)));
+}
+
 /** pin({ strip, usable }) — start (or update) keeping the strip clear. Returns at once; the work
  *  is the Accessibility thread's (axloop.m). */
 static napi_value Pin(napi_env env, napi_callback_info info) {
@@ -236,6 +242,7 @@ static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"trusted", NULL, Trusted, NULL, NULL, NULL, napi_default, NULL},
       {"modifierFlags", NULL, ModifierFlags, NULL, NULL, NULL, napi_default, NULL},
+      {"mouseDown", NULL, MouseDown, NULL, NULL, NULL, napi_default, NULL},
       {"pin", NULL, Pin, NULL, NULL, NULL, napi_default, NULL},
       {"unpin", NULL, Unpin, NULL, NULL, NULL, napi_default, NULL},
       {"panelBehavior", NULL, PanelBehavior, NULL, NULL, NULL, napi_default, NULL},

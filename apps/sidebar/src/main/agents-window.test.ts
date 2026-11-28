@@ -19,10 +19,12 @@ class FakeBrowserWindow extends EventEmitter {
   readonly webContents: FakeWebContents;
   visible = false;
   focused = false;
+  minimized = false;
   destroyed = false;
   showCount = 0;
   showInactiveCount = 0;
   focusCount = 0;
+  restoreCount = 0;
   loadedUrl = "";
 
   constructor(options: Record<string, unknown>) {
@@ -56,6 +58,16 @@ class FakeBrowserWindow extends EventEmitter {
 
   isFocused(): boolean {
     return this.focused;
+  }
+
+  isMinimized(): boolean {
+    return this.minimized;
+  }
+
+  restore(): void {
+    this.minimized = false;
+    this.restoreCount++;
+    this.emit("restore");
   }
 
   show(): void {
@@ -250,5 +262,21 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     const { agents: fourth } = makeAgents();
     expect(fourth.restore()).toBe(false);
     expect(FakeBrowserWindow.instances).toHaveLength(0);
+  });
+
+  it("restores a minimized Agents window when shown again", () => {
+    const { agents } = makeAgents();
+    agents.show({ kind: "focus" });
+    const win = FakeBrowserWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+    win.emit("ready-to-show");
+    win.minimized = true;
+    expect(agents.isMinimized()).toBe(true);
+
+    agents.show({ kind: "focus" });
+    expect(win.minimized).toBe(false);
+    expect(win.restoreCount).toBe(1);
+    expect(win.focusCount).toBe(2);
   });
 });

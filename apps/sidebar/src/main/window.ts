@@ -9,6 +9,7 @@ import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
+import { CompanionStripGuard } from "./strip-guard.js";
 import { computeLayout, sidebarDisplay, widened, type Layout, type NativeWM } from "./wm.js";
 
 const TRUST_POLL_MS = 2000;
@@ -49,11 +50,14 @@ export class SidebarWindow {
   private trustPoll: NodeJS.Timeout | null = null;
   /** How many panes wide the window is (one: the strip). */
   private columns = 1;
+  private readonly companionGuard: CompanionStripGuard;
 
   constructor(private readonly o: WindowOptions) {
     const prefs = o.prefs.get();
     this.layout = computeLayout(sidebarDisplay(), prefs.side, prefs.width);
     this.win = this.create();
+    const mouseDown = o.native?.mouseDown;
+    this.companionGuard = new CompanionStripGuard(this.win, mouseDown ? () => mouseDown() : undefined);
   }
 
   private get native(): NativeWM | null {
@@ -220,10 +224,15 @@ export class SidebarWindow {
     this.place();
     if (prefs.hidden) {
       this.win.hide(); // gone first; giving windows back their space happens after, in the background
-      this.native?.unpin(true);
+      this.unpin(true);
     } else if (prefs.pinned) this.applyPinned();
-    else this.native?.unpin(true);
+    else this.unpin(true);
     this.push("wm:changed", this.status());
+  }
+
+  unpin(restore = true, quitting = false): void {
+    this.companionGuard.unpin(restore);
+    this.native?.unpin(restore, quitting);
   }
 
   private applyPinned(): void {
@@ -231,9 +240,11 @@ export class SidebarWindow {
     if (!this.underFullscreen && !this.win.isVisible()) this.win.showInactive();
     if (this.underFullscreen && this.win.isVisible() && !this.hasKeyboard()) this.win.hide();
     this.assertPanel();
+    const rects = { strip: this.layout.strip, usable: this.layout.usable };
+    this.companionGuard.pin(rects);
     if (!this.native) return;
     // Queued natively (one task per app), so showing the sidebar never waits on other apps.
-    if (this.native.trusted(false)) this.native.pin({ strip: this.layout.strip, usable: this.layout.usable });
+    if (this.native.trusted(false)) this.native.pin(rects);
     else this.waitForTrust(this.native);
   }
 
