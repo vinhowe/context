@@ -18,5 +18,10 @@
 {@render children()}
 
 {#if import.meta.env.DEV}
-  <DevOverlay app="canvas" commit={buildCommit} transport={reviewTransport} />
+  <DevOverlay
+    app="canvas"
+    commit={buildCommit}
+    transport={reviewTransport}
+    class="max-md:!top-[3.875rem] max-md:!right-3 max-md:!bottom-auto"
+  />
 {/if}

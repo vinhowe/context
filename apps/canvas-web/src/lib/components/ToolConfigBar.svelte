@@ -61,7 +61,29 @@
 </script>
 
 {#if toolMode === "ink"}
-  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
+  <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
+    {#if editingPenSlot !== null}
+      {@const slot = editingPenSlot}
+      {@const val = prefs.pen_presets[slot] ?? 4}
+      <div
+        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
+      >
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium"><Copy id="tool.pen_size" /></span>
+          <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
+        </div>
+        <input
+          type="range"
+          min="1"
+          max="24"
+          step="0.5"
+          value={val}
+          class="w-full accent-foreground"
+          oninput={(e) => onSetPenPresetWidth(slot, Number(e.currentTarget.value))}
+        />
+      </div>
+    {/if}
+
     <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
       {#each prefs.pen_presets as width, idx (idx)}
         {@const active = prefs.active_pen_preset === idx}
@@ -106,31 +128,31 @@
         <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
       </label>
     </FloatingBar>
-
-    {#if editingPenSlot !== null}
-      {@const slot = editingPenSlot}
-      {@const val = prefs.pen_presets[slot] ?? 4}
+  </div>
+{:else if toolMode === "eraser"}
+  <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
+    {#if editingEraserSlot !== null}
+      {@const slot = editingEraserSlot}
+      {@const val = prefs.eraser_presets[slot] ?? 16}
       <div
         class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
       >
         <div class="flex items-center justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.pen_size" /></span>
-          <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
+          <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
+          <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
         </div>
         <input
           type="range"
-          min="1"
-          max="24"
-          step="0.5"
+          min="4"
+          max="64"
+          step="1"
           value={val}
           class="w-full accent-foreground"
-          oninput={(e) => onSetPenPresetWidth(slot, Number(e.currentTarget.value))}
+          oninput={(e) => onSetEraserPresetRadius(slot, Number(e.currentTarget.value))}
         />
       </div>
     {/if}
-  </div>
-{:else if toolMode === "eraser"}
-  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
+
     <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
       {#each prefs.eraser_presets as radius, idx (idx)}
         {@const active = prefs.active_eraser_preset === idx}
@@ -168,27 +190,5 @@
         <Copy id="eraser.mode_stroke" />
       </Button>
     </FloatingBar>
-
-    {#if editingEraserSlot !== null}
-      {@const slot = editingEraserSlot}
-      {@const val = prefs.eraser_presets[slot] ?? 16}
-      <div
-        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
-      >
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
-          <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
-        </div>
-        <input
-          type="range"
-          min="4"
-          max="64"
-          step="1"
-          value={val}
-          class="w-full accent-foreground"
-          oninput={(e) => onSetEraserPresetRadius(slot, Number(e.currentTarget.value))}
-        />
-      </div>
-    {/if}
   </div>
 {/if}
