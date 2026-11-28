@@ -54,7 +54,7 @@
       type="button"
       class="dr-rec-cancel"
       title="Discard recording (Esc)"
-      onclick={() => devFeedback.cancelAreaVideo()}
+      onclick={() => devFeedback.cancelCapture()}
     >
       Cancel
     </button>

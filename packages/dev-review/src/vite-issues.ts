@@ -63,6 +63,12 @@ export function copyDecisionsToCatalog(decisions: ReadonlyMap<string, CopyDecisi
   return out;
 }
 
+interface CreatePinImageBody {
+  base64?: string;
+  ext?: string;
+  caption?: string;
+}
+
 export interface CreatePinBody {
   app?: string;
   branch?: string;
@@ -74,7 +80,8 @@ export interface CreatePinBody {
   svelteLoc?: string | null;
   selector?: string;
   text?: string;
-  image?: { base64?: string; ext?: string; caption?: string };
+  image?: CreatePinImageBody;
+  images?: readonly CreatePinImageBody[];
 }
 
 export interface PinFallbackMeta {
@@ -82,7 +89,7 @@ export interface PinFallbackMeta {
   commit?: string | undefined;
 }
 
-function storeBase64Image(store: IssueStore, img: CreatePinBody["image"]): IssueAttachment | null {
+function storeBase64Image(store: IssueStore, img: CreatePinImageBody | undefined): IssueAttachment | null {
   if (!img?.base64) return null;
   const bytes = Buffer.from(img.base64, "base64");
   if (bytes.length === 0) return null;
@@ -90,6 +97,17 @@ function storeBase64Image(store: IssueStore, img: CreatePinBody["image"]): Issue
   const sha = createHash("sha256").update(bytes).digest("hex");
   store.assets.put(`${sha}.${ext}`, bytes);
   return img.caption ? { sha, ext, caption: img.caption } : { sha, ext };
+}
+
+function storeBase64Images(store: IssueStore, body: CreatePinBody): IssueAttachment[] {
+  const raw: readonly CreatePinImageBody[] =
+    body.images && body.images.length > 0 ? body.images : body.image ? [body.image] : [];
+  const attachments: IssueAttachment[] = [];
+  for (const img of raw) {
+    const att = storeBase64Image(store, img);
+    if (att) attachments.push(att);
+  }
+  return attachments;
 }
 
 type ContextTextKey = "branch" | "commit" | "svelteLoc" | "selector" | "copyId" | "text";
@@ -113,7 +131,7 @@ function buildPinContext(body: CreatePinBody, fallback?: PinFallbackMeta): Issue
 function buildCreatePinOp(
   id: string,
   body: CreatePinBody,
-  attachment: IssueAttachment | null,
+  attachments: readonly IssueAttachment[],
   context: IssueContext | undefined,
 ): CreateIssueOp {
   const intent: FeedbackIntent = body.intent && INTENTS.has(body.intent) ? body.intent : "note";
@@ -131,14 +149,15 @@ function buildCreatePinOp(
     ...(body.app ? { app: body.app } : {}),
     tags: [intent],
     ...(context ? { context } : {}),
-    ...(attachment ? { attachments: [attachment] } : {}),
+    ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
   };
 }
 
 /** Append a new UI pin / quick issue op to `store` and return its FeedbackPin projection. */
 export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallback?: PinFallbackMeta): FeedbackPin {
   const id = newIssueId();
-  const op = buildCreatePinOp(id, body, storeBase64Image(store, body.image), buildPinContext(body, fallback));
+  const attachments = storeBase64Images(store, body);
+  const op = buildCreatePinOp(id, body, attachments, buildPinContext(body, fallback));
   store.append([op]);
   const created = store.project().get(id);
   if (created) return issueToPin(created);
@@ -149,6 +168,7 @@ export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallbac
     intent: intentOf({ tags: op.tags ?? [] } as Issue),
     note: op.title,
     ...pinContextFields(op.context),
+    ...(attachments.length > 0 ? { attachmentCount: attachments.length } : {}),
   };
 }
 

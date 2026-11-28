@@ -47,6 +47,7 @@ export interface ReviewPinInput {
   selector?: string | undefined;
   text?: string | undefined;
   image?: ReviewImageInput | undefined;
+  images?: readonly ReviewImageInput[] | undefined;
 }
 
 export interface ReviewSnapshot {
@@ -102,19 +103,26 @@ export function cycleContainerTab(e: KeyboardEvent, container: HTMLElement | nul
   nodes[next]?.focus();
 }
 
-/** Extract the first pasted image file from a ClipboardEvent, if any. */
-export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
+/** Extract all pasted image files from a ClipboardEvent, in order. */
+export async function readPastedImages(event: ClipboardEvent): Promise<ReviewImageInput[]> {
   const items = event.clipboardData?.items;
-  if (!items) return null;
+  if (!items) return [];
+  const out: ReviewImageInput[] = [];
   for (const item of items) {
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
     const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
     const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
   }
-  return null;
+  return out;
+}
+
+/** Extract the first pasted image file from a ClipboardEvent, if any. */
+export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
+  const images = await readPastedImages(event);
+  return images[0] ?? null;
 }
 
 const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
@@ -142,19 +150,23 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   };
 }
 
+function serializePinImage(img: ReviewImageInput): { base64: string; ext: string; caption?: string } {
+  return {
+    base64: bytesToBase64(img.bytes),
+    ext: img.ext,
+    ...(img.caption ? { caption: img.caption } : {}),
+  };
+}
+
 async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): Promise<FeedbackPin | null> {
   if (!feedbackEndpoint) return null;
-  const image = input.image
-    ? {
-        base64: bytesToBase64(input.image.bytes),
-        ext: input.image.ext,
-        ...(input.image.caption ? { caption: input.image.caption } : {}),
-      }
-    : undefined;
+  const { image, images, ...rest } = input;
+  const rawImages = images && images.length > 0 ? images : image ? [image] : [];
+  const serialized = rawImages.map(serializePinImage);
   const res = await fetch(feedbackEndpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...input, ...(image ? { image } : {}) }),
+    body: JSON.stringify({ ...rest, ...(serialized.length > 0 ? { images: serialized } : {}) }),
   });
   if (!res.ok) return null;
   const data = (await res.json()) as { pin?: FeedbackPin };

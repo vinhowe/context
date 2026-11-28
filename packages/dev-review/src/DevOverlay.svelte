@@ -52,8 +52,7 @@
 
   function stopInspect(): void {
     devFeedback.stopInspect();
-    devFeedback.regionCapturing = false;
-    devFeedback.captureMode = "screenshot";
+    devFeedback.cancelCapture();
     dragStart = null;
     dragRect = null;
     if (activeCopy) activeCopy.reviewMode = false;
@@ -110,15 +109,19 @@
   }
 
   function startRegionCapture(): void {
-    stopInspect();
-    devFeedback.startRegionCapture("screenshot");
+    const returnToDrawer = devFeedback.drawerOpen;
+    devFeedback.stopInspect();
+    dragStart = null;
+    dragRect = null;
+    if (activeCopy) activeCopy.reviewMode = false;
+    devFeedback.startRegionCapture("screenshot", returnToDrawer);
   }
 
   function handleEscape(e: KeyboardEvent): void {
     if (devFeedback.isRecording) {
       e.preventDefault();
       e.stopPropagation();
-      devFeedback.cancelAreaVideo();
+      devFeedback.cancelCapture();
     } else if (devFeedback.selected) {
       e.preventDefault();
       e.stopPropagation();

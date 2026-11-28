@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Plus from "@lucide/svelte/icons/plus";
   import { Button } from "../lib/components/ui/button";
   import type { IssueAppId } from "../lib/issueApps";
   import type { IssuePromptMode } from "../lib/issues-helpers";
@@ -80,7 +81,12 @@
   {/if}
   {#if onCapture}
     <Button variant="outline" size="sm" type="button" onclick={onCapture}>
-      {hasImage ? "Retake shot" : "Shot"}
+      {#if hasImage}
+        <Plus class="size-3.5" />
+        Add shot
+      {:else}
+        Shot
+      {/if}
     </Button>
   {/if}
   <Button variant="ghost" size="sm" type="button" onclick={onCancel}>{dirty ? "Discard" : "Cancel"}</Button>

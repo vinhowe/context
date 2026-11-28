@@ -13,9 +13,10 @@
     onBoxesChange: (next: NormBox[]) => void;
     onModeChange: (next: ShotMode) => void;
     onRemove: () => void;
+    onReplace?: (() => void) | undefined;
   }
 
-  const { image, boxes, mode, maxHeightPx = 124, onBoxesChange, onModeChange, onRemove }: Props = $props();
+  const { image, boxes, mode, maxHeightPx = 124, onBoxesChange, onModeChange, onRemove, onReplace }: Props = $props();
 
   let previewUrl = $state<string | null>(null);
   let expanded = $state(false);
@@ -57,7 +58,7 @@
 </script>
 
 {#if previewUrl && isVideo}
-  <VideoShotPreview {previewUrl} video={image} {maxHeightPx} {onRemove} />
+  <VideoShotPreview {previewUrl} video={image} {maxHeightPx} {onRemove} {onReplace} />
 {:else if previewUrl}
   <div class="dr-shot-card">
     <ShotCanvas {previewUrl} {boxes} {mode} {maxHeightPx} onAddBox={addBox} />
@@ -83,8 +84,26 @@
         <button type="button" class="dr-sbtn" onclick={() => onBoxesChange([])}>Clear</button>
       {/if}
       <span class="dr-shot-spacer"></span>
+      {#if onReplace}
+        <button type="button" class="dr-sbtn" title="Replace this screenshot" onclick={onReplace}>Retake</button>
+      {/if}
       <button type="button" class="dr-sbtn" onclick={() => (expanded = true)}>Expand</button>
-      <button type="button" class="dr-sbtn dr-sbtn-rm" aria-label="Remove screenshot" onclick={onRemove}>×</button>
+      <button type="button" class="dr-sbtn dr-sbtn-rm" aria-label="Remove screenshot" onclick={onRemove}>
+        <svg
+          viewBox="0 0 24 24"
+          width="11"
+          height="11"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
     </div>
   </div>
 {/if}
@@ -156,6 +175,9 @@
     flex: 1;
   }
   .dr-sbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     height: 20px;
     padding: 0 6px;
     border-radius: 4px;

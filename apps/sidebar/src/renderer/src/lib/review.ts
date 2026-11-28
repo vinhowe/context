@@ -1,8 +1,8 @@
 // Renderer-side ReviewTransport bridging @context/dev-review over window.sidebar IPC (plain values only).
-import type { ReviewPinInput, ReviewTransport } from "@context/dev-review";
-import type { ReviewPinCreate } from "$shared/ipc";
+import type { ReviewImageInput, ReviewPinInput, ReviewTransport } from "@context/dev-review";
+import type { ReviewPinCreate, ReviewPinImage } from "$shared/ipc";
 
-function cloneReviewImage(image: ReviewPinInput["image"]): ReviewPinCreate["image"] {
+function cloneReviewImage(image: ReviewImageInput | undefined): ReviewPinImage | undefined {
   if (!image) return undefined;
   return {
     bytes: new Uint8Array(image.bytes),
@@ -23,8 +23,9 @@ function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
   if (input.status) out.status = input.status;
   if (input.copyId !== undefined) out.copyId = input.copyId;
   if (input.svelteLoc !== undefined) out.svelteLoc = input.svelteLoc;
-  const image = cloneReviewImage(input.image);
-  if (image) out.image = image;
+  const rawImages = input.images && input.images.length > 0 ? input.images : input.image ? [input.image] : [];
+  const cloned = rawImages.map(cloneReviewImage).filter((img): img is ReviewPinImage => img !== undefined);
+  if (cloned.length > 0) out.images = cloned;
   return out;
 }
 
