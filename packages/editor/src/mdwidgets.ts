@@ -1,7 +1,7 @@
 // Live-preview widgets and favicon cache used by mdlive.ts: rendered HTML blocks, inline images,
 // KaTeX math expressions, and site favicons before web links.
 import type { EditorState, Range } from "@codemirror/state";
-import { Decoration, WidgetType } from "@codemirror/view";
+import { Decoration, type EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import type { FetchLinkIcon } from "./links";
 import { renderKatex } from "./math";
@@ -72,22 +72,53 @@ export function picture(
   return src ? Decoration.replace({ widget: new PictureWidget(src) }).range(n.from, n.to) : undefined;
 }
 
+export interface MathWidgetOptions {
+  readonly latex: string;
+  readonly display: boolean;
+  readonly caretTarget: number | null;
+  readonly isPreview?: boolean | undefined;
+}
+
 export class MathWidget extends WidgetType {
   readonly latex: string;
   readonly display: boolean;
-  constructor(latex: string, display: boolean) {
+  readonly caretTarget: number | null;
+  readonly isPreview: boolean;
+  constructor(opts: MathWidgetOptions) {
     super();
-    this.latex = latex;
-    this.display = display;
+    this.latex = opts.latex;
+    this.display = opts.display;
+    this.caretTarget = opts.caretTarget;
+    this.isPreview = opts.isPreview ?? false;
   }
   override eq(other: MathWidget): boolean {
-    return other.latex === this.latex && other.display === this.display;
+    return (
+      other.latex === this.latex &&
+      other.display === this.display &&
+      other.caretTarget === this.caretTarget &&
+      other.isPreview === this.isPreview
+    );
   }
-  override toDOM(): HTMLElement {
-    const el = document.createElement("span");
-    el.className = this.display ? "cm-md-math-block" : "cm-md-math";
+  override toDOM(view: EditorView): HTMLElement {
+    const el = document.createElement(this.isPreview || this.display ? "div" : "span");
+    el.className = this.isPreview ? "cm-md-math-preview" : this.display ? "cm-md-math-block" : "cm-md-math";
+    el.dataset.liveMath = this.display ? "display" : "inline";
+    if (this.isPreview) el.dataset.liveMathPreview = "true";
     el.innerHTML = renderKatex(this.latex, this.display);
+    if (!this.isPreview && this.caretTarget !== null) {
+      el.style.cursor = "text";
+      const target = this.caretTarget;
+      el.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const clamped = Math.min(target, view.state.doc.length);
+        view.dispatch({ selection: { anchor: clamped } });
+        view.focus();
+      });
+    }
     return el;
+  }
+  override ignoreEvent(): boolean {
+    return true;
   }
 }
 

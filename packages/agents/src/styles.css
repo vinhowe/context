@@ -52,6 +52,12 @@
     vertical-align: -0.15em;
     border-radius: 2px;
   }
+  .prose .katex {
+    font-size-adjust: none;
+  }
+  .prose .katex * {
+    border-color: currentColor;
+  }
   .prose .katex-display {
     margin: 0.5em 0;
     overflow-x: auto;

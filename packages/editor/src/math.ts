@@ -157,6 +157,48 @@ export function findMathSpans(text: string): MathSpan[] {
   return spans;
 }
 
+function skipFenceAt(text: string, i: number): number {
+  return i === 0 || text[i - 1] === "\n" ? skipFencedBlock(text, i) : -1;
+}
+
+function stepBeforeHead(text: string, i: number, head: number): { next: number; abort?: true; openAt?: number } {
+  const fencedEnd = skipFenceAt(text, i);
+  if (fencedEnd >= 0) return head < fencedEnd ? { next: fencedEnd, abort: true } : { next: fencedEnd };
+  const ch = text[i];
+  if (ch === "`") {
+    const end = skipInlineCode(text, i);
+    return head < end ? { next: end, abort: true } : { next: end };
+  }
+  if (ch === "\\") return { next: i + 2 };
+  if (ch === "$" && text[i + 1] === "$") {
+    const closed = scanDisplayMath(text, i);
+    return closed ? { next: closed.to } : { next: i + 2, openAt: i };
+  }
+  return { next: i + 1 };
+}
+
+/**
+ * Find an unclosed `$$...` display math block containing `head`, so live preview can render as
+ * the user types before closing `$$`. Returns null if `head` is inside code or no open `$$` exists.
+ */
+export function findUnclosedDisplayMath(text: string, head: number): MathSpan | null {
+  if (!text.includes("$$")) return null;
+  let openStart = -1;
+  for (let i = 0; i < text.length && i <= head;) {
+    const step = stepBeforeHead(text, i, head);
+    if (step.abort) return null;
+    if (step.openAt !== undefined) {
+      openStart = step.openAt;
+      break;
+    }
+    i = step.next;
+  }
+  if (openStart < 0 || head < openStart + 2) return null;
+  const end = Math.max(head, findLineEnd(text, head));
+  const latex = text.slice(openStart + 2, end).trim();
+  return latex.length > 0 ? { from: openStart, to: end, latex, display: true } : null;
+}
+
 const katexCache = new Map<string, string>();
 const MAX_KATEX_CACHE = 1000;
 

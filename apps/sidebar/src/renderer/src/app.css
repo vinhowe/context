@@ -183,6 +183,12 @@ body {
   margin: 0 4px 0 0;
   vertical-align: -1px;
 }
+.prose-entry .katex {
+  font-size-adjust: none;
+}
+.prose-entry .katex * {
+  border-color: currentColor;
+}
 .prose-entry .katex-display {
   margin: 0.35em 0;
   overflow-x: auto;

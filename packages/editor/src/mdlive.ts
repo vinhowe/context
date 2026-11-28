@@ -6,18 +6,9 @@ import { StateEffect, StateField, type EditorState, type Extension, type Range }
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import type { FetchLinkIcon } from "./links";
-import { findMathSpans } from "./math";
+import { collectMathDecorations, type TextSpan } from "./mdmath";
 import { Bullet, Check } from "./mdstyle";
-import {
-  cachedFavicon,
-  FaviconWidget,
-  htmlLines,
-  isHtml,
-  linesOf,
-  loadFavicon,
-  MathWidget,
-  picture,
-} from "./mdwidgets";
+import { cachedFavicon, FaviconWidget, htmlLines, isHtml, linesOf, loadFavicon, picture } from "./mdwidgets";
 
 export interface LivePreviewOptions {
   /** Render sanitized HTML for inline/block HTML nodes off the cursor's lines. */
@@ -205,22 +196,9 @@ function mergeSpans(spans: Span[]): Span[] {
   return merged;
 }
 
-function collectMathDecorations(w: Walk, htmlRanges: readonly Span[]): { ranges: Span[]; decos: Range<Decoration>[] } {
-  if (w.options.math === false) return { ranges: [], decos: [] };
-  const ranges: Span[] = [];
-  const decos: Range<Decoration>[] = [];
-  for (const span of findMathSpans(w.state.doc.toString())) {
-    if (editedIn(w, span) || w.touched(span.from, span.to)) continue;
-    if (htmlRanges.some((h) => span.from < h.to && span.to > h.from)) continue;
-    ranges.push({ from: span.from, to: span.to });
-    decos.push(Decoration.replace({ widget: new MathWidget(span.latex, span.display) }).range(span.from, span.to));
-  }
-  return { ranges, decos };
-}
-
-function overlapsReplaced(d: Range<Decoration>, html: readonly Span[], math: readonly Span[]): boolean {
+function overlapsReplaced(d: Range<Decoration>, html: readonly Span[], math: readonly TextSpan[]): boolean {
   if (html.some((r) => d.from >= r.from && d.from <= r.to)) return true;
-  return math.some((r) => d.from >= r.from && d.to <= r.to && (d.from < d.to || d.from > r.from));
+  return math.some((r) => (d.from < d.to ? d.from < r.to && d.to > r.from : d.from > r.from && d.from <= r.to));
 }
 
 function build(
@@ -250,7 +228,13 @@ function build(
   });
   const renderHtml = options.renderHtml;
   const mergedHtml = renderHtml ? mergeSpans(html) : [];
-  const math = collectMathDecorations(w, mergedHtml);
+  const math = collectMathDecorations({
+    state,
+    focused,
+    enabled: options.math !== false,
+    touched: w.touched,
+    htmlRanges: mergedHtml,
+  });
   const kept = w.out.filter((d) => !overlapsReplaced(d, mergedHtml, math.ranges));
   const htmlDecos = renderHtml ? mergedHtml.map((r) => htmlLines(state, r.from, r.to, renderHtml)) : [];
   return { deco: Decoration.set([...kept, ...htmlDecos, ...math.decos], true), pendingUrls: w.pendingUrls };

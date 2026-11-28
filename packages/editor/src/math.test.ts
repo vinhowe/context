@@ -1,5 +1,13 @@
+import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { extractMathPlaceholders, findMathSpans, renderKatex, restoreMathPlaceholders } from "./math";
+import {
+  extractMathPlaceholders,
+  findMathSpans,
+  findUnclosedDisplayMath,
+  renderKatex,
+  restoreMathPlaceholders,
+} from "./math";
+import { collectMathDecorations } from "./mdmath";
 
 describe("findMathSpans", () => {
   it("finds inline and display math spans", () => {
@@ -78,5 +86,32 @@ describe("renderKatex and placeholders", () => {
     expect(restored).toContain("katex");
     expect(restored).toContain("katex-display");
     expect(restored).toContain("KATEXPH literal");
+  });
+});
+
+describe("findUnclosedDisplayMath & live math preview", () => {
+  it("finds unclosed $$ display math while typing and ignores code blocks", () => {
+    const doc = "Check:\n$$\\frac{1}{2}";
+    const span = findUnclosedDisplayMath(doc, doc.length);
+    expect(span).toEqual({ from: 7, to: doc.length, latex: "\\frac{1}{2}", display: true });
+
+    const inCode = "```\n$$x^2";
+    expect(findUnclosedDisplayMath(inCode, inCode.length)).toBeNull();
+    expect(findUnclosedDisplayMath("$$x^2$$ tail", 12)).toBeNull();
+  });
+
+  it("renders untouched inline math on the same line and shows live preview while cursor is inside", () => {
+    const doc = "Area $a^2$ and $b^2$";
+    const state = EditorState.create({ doc, selection: { anchor: 8 } }); // inside $a^2$
+    const res = collectMathDecorations({
+      state,
+      focused: true,
+      enabled: true,
+      touched: (from, to) => state.selection.ranges.some((r) => r.from <= to && r.to >= from),
+      htmlRanges: [],
+    });
+    // $b^2$ on the same line is untouched -> replaced inline; $a^2$ is touched -> src mark + preview widget
+    expect(res.ranges).toEqual([{ from: 15, to: 20 }]);
+    expect(res.decos).toHaveLength(3);
   });
 });
