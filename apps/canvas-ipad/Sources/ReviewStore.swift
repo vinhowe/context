@@ -31,9 +31,17 @@ final class ReviewStore {
   var reviewMode: Bool = false
   var isSheetOpen: Bool = false
   var isCapturingRegion: Bool = false
+  var startRegionCaptureInVideoMode: Bool = false
   var autoAttachPendingShot: Bool = false
   var selectedCopyId: String?
   var pendingScreenshot: Data?
+  var pendingAttachmentExt: String = "png"
+
+  let videoRecorder = AreaVideoRecorder()
+
+  var isRecordingVideo: Bool {
+    videoRecorder.isRecording
+  }
 
   private(set) var issues: [ProjectedIssue] = []
   private(set) var catalog: [String: CopyEntry] = [:]
@@ -190,9 +198,24 @@ final class ReviewStore {
     Task { await sync() }
   }
 
-  func startRegionCapture() {
-    pendingScreenshot = captureKeyWindowPNG()
+  func startRegionCapture(videoMode: Bool = false) {
+    videoRecorder.cancel()
+    startRegionCaptureInVideoMode = videoMode
+    pendingAttachmentExt = "png"
+    pendingScreenshot = videoMode ? nil : captureKeyWindowPNG()
     isCapturingRegion = true
+  }
+
+  func startVideoRecording(rect: CGRect) {
+    isCapturingRegion = false
+    startRegionCaptureInVideoMode = false
+    videoRecorder.start(rect: rect) { [weak self] data in
+      guard let self, let data, !data.isEmpty else { return }
+      self.pendingScreenshot = data
+      self.pendingAttachmentExt = "mp4"
+      self.autoAttachPendingShot = true
+      self.isSheetOpen = true
+    }
   }
 
   func captureKeyWindowPNG() -> Data? {
@@ -271,7 +294,7 @@ final class ReviewStore {
       var putReq = URLRequest(url: url)
       putReq.httpMethod = "PUT"
       putReq.httpBody = bytes
-      putReq.timeoutInterval = 20
+      putReq.timeoutInterval = 60
       let (_, putResp) = try await URLSession.shared.data(for: putReq)
       let code = (putResp as? HTTPURLResponse)?.statusCode ?? 500
       if code != 200 && code != 201 {

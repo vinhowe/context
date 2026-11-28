@@ -5,29 +5,22 @@
 //   GET  /issues/stream?after=N      Server-Sent Events live stream (POST + fs.watch)
 //   PUT|GET|HEAD /issues/assets/<sha>.<ext>   isolated attachment blobs
 // Completely separate from hub.db (personal notes) and personal AssetStore.
-import { createReadStream, statSync, watch, type FSWatcher } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
+import { assetMimeType, ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
 import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.js";
+import { serveFileWithRange } from "./range.js";
 
 export interface IssuesHttpContext {
   store: IssueStore;
   deployments: DeploymentTracker;
 }
 
-const ASSET_TYPES: Partial<Record<string, string>> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-};
-
 const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, PUT, HEAD, OPTIONS",
-  "access-control-allow-headers": "content-type",
+  "access-control-allow-headers": "content-type, range",
+  "access-control-expose-headers": "content-range, accept-ranges, content-length",
 };
 
 const WATCH_DEBOUNCE_MS = 30;
@@ -154,20 +147,17 @@ function sendJson(res: ServerResponse, code: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
-function serveIssueAsset(store: IssueStore, name: string, method: string, res: ServerResponse): void {
+function serveIssueAsset(store: IssueStore, name: string, req: IncomingMessage, res: ServerResponse): void {
   if (!store.assets.has(name)) {
     sendJson(res, 404, { error: "no such asset" });
     return;
   }
-  const path = store.assets.path(name);
   const ext = name.slice(name.lastIndexOf(".") + 1);
-  res.writeHead(200, {
-    ...CORS_HEADERS,
-    "content-type": ASSET_TYPES[ext] ?? "application/octet-stream",
-    "content-length": statSync(path).size,
+  serveFileWithRange(req, res, {
+    path: store.assets.path(name),
+    contentType: assetMimeType(ext),
+    headers: CORS_HEADERS,
   });
-  if (method === "HEAD") return void res.end();
-  createReadStream(path).pipe(res);
 }
 
 async function handleIssueAsset(
@@ -187,7 +177,7 @@ async function handleIssueAsset(
     return;
   }
   if (req.method === "GET" || req.method === "HEAD") {
-    serveIssueAsset(store, name, req.method, res);
+    serveIssueAsset(store, name, req, res);
     return;
   }
   sendJson(res, 405, { error: "method" });

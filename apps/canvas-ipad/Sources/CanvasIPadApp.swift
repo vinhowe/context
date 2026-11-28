@@ -101,6 +101,10 @@ struct CanvasIPadApp: App {
           if review.isCapturingRegion {
             RegionCaptureOverlay()
           }
+
+          if review.isRecordingVideo {
+            VideoRecordingOverlayView()
+          }
         }
       }
       .environment(review)

@@ -15,6 +15,11 @@ enum ShotAnnotateMode: String, CaseIterable, Sendable {
   case crop = "Crop"
 }
 
+private enum CaptureKind: String, CaseIterable, Sendable {
+  case screenshot = "Shot"
+  case video = "Video"
+}
+
 /// Bakes gold spotlight highlight boxes or crops to the highlighted region (matching Web `shot-annotate.ts`).
 enum ShotAnnotatorRenderer {
   static func render(pngData: Data, boxes: [NormHighlightBox], mode: ShotAnnotateMode) -> Data? {
@@ -89,43 +94,50 @@ struct RegionCaptureOverlay: View {
   @State private var boxes: [NormHighlightBox] = []
   @State private var activeDrag: CGRect?
   @State private var mode: ShotAnnotateMode = .highlight
+  @State private var captureKind: CaptureKind = .screenshot
 
   private let gold = Color(red: 251.0 / 255.0, green: 191.0 / 255.0, blue: 36.0 / 255.0)
 
   var body: some View {
     GeometryReader { geo in
       let size = geo.size
+      let isVideo = captureKind == .video
       ZStack(alignment: .top) {
-        if let data = review.pendingScreenshot, let uiImg = UIImage(data: data) {
+        if !isVideo, let data = review.pendingScreenshot, let uiImg = UIImage(data: data) {
           Image(uiImage: uiImg)
             .resizable()
             .aspectRatio(contentMode: .fill)
             .frame(width: size.width, height: size.height)
             .clipped()
         } else {
-          Color.black.opacity(0.2)
+          Color.black.opacity(isVideo ? 0.14 : 0.2)
         }
 
         // Dimmed spotlight backdrop with cutouts for every drawn highlight box
         Canvas { ctx, canvasSize in
           var path = Path()
           path.addRect(CGRect(origin: .zero, size: canvasSize))
-          for b in boxes {
-            path.addRect(CGRect(x: b.x * canvasSize.width, y: b.y * canvasSize.height, width: b.w * canvasSize.width, height: b.h * canvasSize.height))
+          if !isVideo {
+            for b in boxes {
+              path.addRect(CGRect(x: b.x * canvasSize.width, y: b.y * canvasSize.height, width: b.w * canvasSize.width, height: b.h * canvasSize.height))
+            }
           }
           if let drag = activeDrag {
             path.addRect(drag)
           }
-          ctx.fill(path, with: .color(.black.opacity(boxes.isEmpty && activeDrag == nil ? 0.18 : 0.38)), style: FillStyle(eoFill: true))
+          let dimAlpha = (isVideo ? (activeDrag == nil ? 0.14 : 0.34) : (boxes.isEmpty && activeDrag == nil ? 0.18 : 0.38))
+          ctx.fill(path, with: .color(.black.opacity(dimAlpha)), style: FillStyle(eoFill: true))
 
-          for b in boxes {
-            let r = CGRect(x: b.x * canvasSize.width, y: b.y * canvasSize.height, width: b.w * canvasSize.width, height: b.h * canvasSize.height)
-            ctx.stroke(Path(r), with: .color(.black.opacity(0.7)), lineWidth: 5)
-            ctx.stroke(Path(r), with: .color(gold), lineWidth: 2.5)
+          if !isVideo {
+            for b in boxes {
+              let r = CGRect(x: b.x * canvasSize.width, y: b.y * canvasSize.height, width: b.w * canvasSize.width, height: b.h * canvasSize.height)
+              ctx.stroke(Path(r), with: .color(.black.opacity(0.7)), lineWidth: 5)
+              ctx.stroke(Path(r), with: .color(gold), lineWidth: 2.5)
+            }
           }
           if let drag = activeDrag {
             ctx.stroke(Path(drag), with: .color(.black.opacity(0.7)), lineWidth: 5)
-            ctx.stroke(Path(drag), with: .color(gold), lineWidth: 2.5)
+            ctx.stroke(Path(drag), with: .color(isVideo ? Color.red : gold), lineWidth: 2.5)
           }
         }
         .contentShape(Rectangle())
@@ -140,6 +152,23 @@ struct RegionCaptureOverlay: View {
             .onEnded { value in
               let r = normalizedDragRect(start: value.startLocation, current: value.location)
               activeDrag = nil
+              if isVideo {
+                let recordRect: CGRect
+                if r.width >= 24 && r.height >= 24 {
+                  recordRect = r
+                } else {
+                  let sideW: CGFloat = min(320, size.width)
+                  let sideH: CGFloat = min(220, size.height)
+                  recordRect = CGRect(
+                    x: max(0, min(size.width - sideW, value.location.x - sideW * 0.5)),
+                    y: max(0, min(size.height - sideH, value.location.y - sideH * 0.5)),
+                    width: sideW,
+                    height: sideH
+                  )
+                }
+                review.startVideoRecording(rect: recordRect)
+                return
+              }
               let boxRect: CGRect
               if r.width >= 12 || r.height >= 12 {
                 boxRect = r
@@ -165,66 +194,94 @@ struct RegionCaptureOverlay: View {
 
         // Top floating instruction & action bar
         FloatingBar {
-          Text(boxes.isEmpty ? "Tap or drag to highlight issue" : "\(boxes.count) region\(boxes.count == 1 ? "" : "s")")
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 10)
-
-          Divider().frame(height: 18)
-
-          Picker("Mode", selection: $mode) {
-            ForEach(ShotAnnotateMode.allCases, id: \.self) { m in
-              Text(m.rawValue).tag(m)
+          Picker("Capture", selection: $captureKind) {
+            ForEach(CaptureKind.allCases, id: \.self) { kind in
+              Text(kind.rawValue).tag(kind)
             }
           }
           .pickerStyle(.segmented)
-          .frame(width: 170)
+          .frame(width: 132)
 
-          if !boxes.isEmpty {
-            Button {
-              _ = boxes.popLast()
-            } label: {
-              Image(systemName: "arrow.uturn.backward")
-                .font(.body.weight(.medium))
+          Divider().frame(height: 18)
+
+          if isVideo {
+            Text("Drag area to record")
+              .font(.subheadline.weight(.medium))
+              .padding(.horizontal, 8)
+          } else {
+            Text(boxes.isEmpty ? "Tap or drag to highlight" : "\(boxes.count) region\(boxes.count == 1 ? "" : "s")")
+              .font(.subheadline.weight(.medium))
+              .padding(.horizontal, 8)
+
+            Divider().frame(height: 18)
+
+            Picker("Mode", selection: $mode) {
+              ForEach(ShotAnnotateMode.allCases, id: \.self) { m in
+                Text(m.rawValue).tag(m)
+              }
             }
-            .buttonStyle(ConcentricBarButtonStyle(active: false))
-            .accessibilityLabel("Undo highlight")
+            .pickerStyle(.segmented)
+            .frame(width: 164)
+
+            if !boxes.isEmpty {
+              Button {
+                _ = boxes.popLast()
+              } label: {
+                Image(systemName: "arrow.uturn.backward")
+                  .font(.body.weight(.medium))
+              }
+              .buttonStyle(ConcentricBarButtonStyle(active: false))
+              .accessibilityLabel("Undo highlight")
+            }
           }
 
           Divider().frame(height: 18)
 
           Button {
             review.isCapturingRegion = false
+            review.startRegionCaptureInVideoMode = false
           } label: {
             Text("Cancel")
               .font(.body)
           }
           .buttonStyle(ConcentricBarButtonStyle(active: false))
 
-          Button {
-            finishCapture(openSheet: true, viewport: size)
-          } label: {
-            Text("Add Note")
-              .font(.body.weight(.medium))
-          }
-          .buttonStyle(ConcentricBarButtonStyle(active: false))
-
-          Button {
-            finishCapture(openSheet: false, viewport: size)
-          } label: {
-            HStack(spacing: 6) {
-              Image(systemName: "paperplane.fill")
-                .font(.subheadline.weight(.semibold))
-              Text("Send Shot")
-                .font(.body.weight(.semibold))
+          if !isVideo {
+            Button {
+              finishCapture(openSheet: true, viewport: size)
+            } label: {
+              Text("Add Note")
+                .font(.body.weight(.medium))
             }
+            .buttonStyle(ConcentricBarButtonStyle(active: false))
+
+            Button {
+              finishCapture(openSheet: false, viewport: size)
+            } label: {
+              HStack(spacing: 6) {
+                Image(systemName: "paperplane.fill")
+                  .font(.subheadline.weight(.semibold))
+                Text("Send Shot")
+                  .font(.body.weight(.semibold))
+              }
+            }
+            .buttonStyle(ConcentricBarButtonStyle(active: true))
           }
-          .buttonStyle(ConcentricBarButtonStyle(active: true))
         }
         .padding(.top, 18)
         .padding(.horizontal, 16)
       }
     }
     .ignoresSafeArea()
+    .onAppear {
+      captureKind = review.startRegionCaptureInVideoMode ? .video : .screenshot
+      review.startRegionCaptureInVideoMode = false
+    }
+    .onChange(of: captureKind) { _, next in
+      if next == .screenshot && review.pendingScreenshot == nil {
+        review.pendingScreenshot = review.captureKeyWindowPNG()
+      }
+    }
   }
 
   private func normalizedDragRect(start: CGPoint, current: CGPoint) -> CGRect {

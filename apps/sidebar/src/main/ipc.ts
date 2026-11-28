@@ -1,5 +1,5 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
-import { BrowserWindow, clipboard, ipcMain, shell, type WebContents } from "electron";
+import { BrowserWindow, clipboard, ipcMain, session, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@context/hub/protocol";
 import type { Commands, Requests, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, type Assets } from "./assets.js";
@@ -50,8 +50,23 @@ export function registerLinkIpc(icons: Icons): void {
   answer("link:icon", (url) => icons.of(url));
 }
 
+const OWN_PAGE_ORIGIN = /^(?:app:\/\/|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$))/;
+
+/** Zero-picker WebContents capture for own top-level Electron windows (area video issues). */
+function registerDisplayMediaCapture(): void {
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const frame = request.frame;
+    if (!frame || frame.isDestroyed() || frame !== frame.top || !OWN_PAGE_ORIGIN.test(frame.url)) {
+      callback({});
+      return;
+    }
+    callback({ video: frame });
+  });
+}
+
 /** Offline-first issue pins & copy approvals (issues.ts). */
 export function registerReviewIpc(review: ReviewSync): void {
+  registerDisplayMediaCapture();
   answer("review:load", () => review.load());
   answer("review:create", (input) => review.createPin(input));
   answer("review:dismiss", (id) => review.dismissPin(id));

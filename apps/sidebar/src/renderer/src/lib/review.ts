@@ -57,6 +57,12 @@ export function createSidebarReviewTransport(): ReviewTransport {
     captureScreenshot(rect) {
       return window.sidebar.reviewCapture(rect);
     },
+    async acquireVideoStream() {
+      const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
+      if (!mediaDevices || typeof mediaDevices.getDisplayMedia !== "function") return null;
+      const stream = await mediaDevices.getDisplayMedia({ video: true, audio: false });
+      return { stream, owned: true };
+    },
     openTracker(issueId) {
       window.sidebar.openAgents({ kind: "issues", ...(issueId ? { issueId } : {}) });
     },

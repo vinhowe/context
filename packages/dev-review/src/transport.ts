@@ -25,6 +25,14 @@ export interface ReviewImageInput {
   bytes: Uint8Array;
   ext: string;
   caption?: string | undefined;
+  /** Optional clip length in milliseconds for short area video attachments. */
+  durationMs?: number | undefined;
+}
+
+export interface ReviewVideoSource {
+  stream: MediaStream;
+  /** When false, the stream is shared/cached by the host and must not be stopped by the recorder. */
+  owned?: boolean | undefined;
 }
 
 export interface ReviewPinInput {
@@ -66,13 +74,17 @@ export interface ReviewTransport {
     meta?: { app?: string | undefined; branch?: string | undefined },
   ): Promise<CopyEntry | null>;
   captureScreenshot?(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null>;
+  acquireVideoStream?(): Promise<ReviewVideoSource | null>;
   openTracker?(issueId?: string): void;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary);
+  const CHUNK = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
+  }
+  return btoa(parts.join(""));
 }
 
 /** Keep Tab / Shift+Tab cycling inside a popover or dialog container. */

@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import CaptureHud from "./CaptureHud.svelte";
   import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
   import DevFeedbackDrawer from "./DevFeedbackDrawer.svelte";
   import DevInspectorPopover from "./DevInspectorPopover.svelte";
   import DevPill from "./DevPill.svelte";
   import { devFeedback, type PillAnchor, type PillOffset } from "./feedback.svelte";
   import { pickInspectTarget } from "./inspect";
-  import { resolveOverlayShortcut } from "./shortcuts.ts";
+  import { isEditableTarget, resolveOverlayShortcut } from "./shortcuts.ts";
   import { rectFromDrag, viewportRectToNormBox } from "./shot-annotate.ts";
   import { createHttpReviewTransport, type ReviewTransport } from "./transport.ts";
+  import { MIN_VIDEO_RECT_PX } from "./video-recorder.ts";
+  import VideoRecordingHud from "./VideoRecordingHud.svelte";
 
   interface Props {
     copy?: CopyReviewAdapter | undefined;
@@ -50,6 +53,7 @@
   function stopInspect(): void {
     devFeedback.stopInspect();
     devFeedback.regionCapturing = false;
+    devFeedback.captureMode = "screenshot";
     dragStart = null;
     dragRect = null;
     if (activeCopy) activeCopy.reviewMode = false;
@@ -73,15 +77,24 @@
     devFeedback.hovered = pickInspectTarget(e.clientX, e.clientY);
   }
 
+  function finishDragBox(box: { x: number; y: number; width: number; height: number } | null): boolean {
+    if (devFeedback.regionCapturing && devFeedback.captureMode === "video") {
+      if (box && box.width >= MIN_VIDEO_RECT_PX && box.height >= MIN_VIDEO_RECT_PX) {
+        void devFeedback.startAreaVideo(box);
+      }
+      return true;
+    }
+    if (!box || box.width < 8 || box.height < 8) return false;
+    void devFeedback.openQuickWithHighlight(viewportRectToNormBox(box));
+    return true;
+  }
+
   function handleOverlayUp(e: PointerEvent): void {
     const start = dragStart;
     const box = dragRect;
     dragStart = null;
     dragRect = null;
-    if (box && box.width >= 8 && box.height >= 8) {
-      void devFeedback.openQuickWithHighlight(viewportRectToNormBox(box));
-      return;
-    }
+    if (finishDragBox(box)) return;
     if (!start || !devFeedback.inspecting) return;
     const picked = pickInspectTarget(e.clientX, e.clientY);
     devFeedback.selectTarget(picked);
@@ -98,11 +111,15 @@
 
   function startRegionCapture(): void {
     stopInspect();
-    devFeedback.regionCapturing = true;
+    devFeedback.startRegionCapture("screenshot");
   }
 
   function handleEscape(e: KeyboardEvent): void {
-    if (devFeedback.selected) {
+    if (devFeedback.isRecording) {
+      e.preventDefault();
+      e.stopPropagation();
+      devFeedback.cancelAreaVideo();
+    } else if (devFeedback.selected) {
       e.preventDefault();
       e.stopPropagation();
       devFeedback.selectTarget(null);
@@ -117,11 +134,30 @@
     }
   }
 
-  function handleWindowKeyDown(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      handleEscape(e);
-      return;
+  function canToggleVideoMode(e: KeyboardEvent): boolean {
+    return devFeedback.regionCapturing && !dragStart && devFeedback.canCaptureVideo && e.key.toLowerCase() === "v";
+  }
+
+  function handleActiveCaptureKey(e: KeyboardEvent): boolean {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    if (devFeedback.isRecording && e.key === "Enter" && !isEditableTarget(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      void devFeedback.stopAreaVideo();
+      return true;
     }
+    if (canToggleVideoMode(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      devFeedback.setCaptureMode(devFeedback.captureMode === "video" ? "screenshot" : "video");
+      return true;
+    }
+    return false;
+  }
+
+  function handleWindowKeyDown(e: KeyboardEvent): void {
+    if (e.key === "Escape") return handleEscape(e);
+    if (handleActiveCaptureKey(e)) return;
     const action = resolveOverlayShortcut(e);
     if (!action) return;
     e.preventDefault();
@@ -161,17 +197,16 @@
       dragStart = null;
       dragRect = null;
     }}
-  >
-    {#if devFeedback.regionCapturing && !dragRect}
-      <div class="dr-region-hint">Drag to highlight a region (Esc to cancel)</div>
-    {/if}
-  </div>
+  ></div>
 {/if}
+
+<CaptureHud dragging={dragRect !== null} onCancel={stopInspect} />
+<VideoRecordingHud />
 
 {#if dragRect}
   <div
     data-dev-overlay="true"
-    class="dr-highlight dr-drag-box"
+    class="dr-highlight dr-drag-box {devFeedback.captureMode === 'video' ? 'dr-drag-video' : ''}"
     style="left: {dragRect.x}px; top: {dragRect.y}px; width: {dragRect.width}px; height: {dragRect.height}px;"
   ></div>
 {:else if devFeedback.inspecting && (devFeedback.selected ?? devFeedback.hovered)}
@@ -212,10 +247,7 @@
   {offset}
   {wrapperClass}
   onToggleInspect={toggleInspect}
-  onRegionCapture={() => {
-    stopInspect();
-    devFeedback.regionCapturing = true;
-  }}
+  onRegionCapture={startRegionCapture}
   onQuickIssue={() => void devFeedback.openQuickIssue(true)}
   onToggleDrawer={() => {
     devFeedback.drawerOpen = !devFeedback.drawerOpen;
@@ -232,27 +264,12 @@
     user-select: none;
     touch-action: none;
   }
-  .dr-region-hint {
-    position: fixed;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    border-radius: 9999px;
-    border: 1px solid #3f3f46;
-    background: rgba(9, 9, 11, 0.92);
-    color: #f4f4f5;
-    padding: 5px 12px;
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    font-size: 12px;
-    pointer-events: none;
-  }
   .dr-drag-box {
     box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
     background: transparent;
+  }
+  .dr-drag-video {
+    border-color: #ef4444;
   }
   .dr-highlight {
     pointer-events: none;
