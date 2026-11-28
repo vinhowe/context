@@ -35,6 +35,14 @@ import {
   type IssueTab,
 } from "./issues-helpers";
 import { fetchVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
+import {
+  createVerifyStatusCache,
+  recordVerifyStatuses,
+  resolveVerifyStatuses,
+  withVerifyBuildInfo,
+  withVerifyDeploymentsEvent,
+  type VerifyStatusCacheState,
+} from "./verify-status-cache";
 
 type IssuesConnection = "idle" | "connecting" | "live" | "offline";
 
@@ -42,9 +50,9 @@ class IssuesClient {
   ops = $state<IssueOp[]>([]);
   connection = $state<IssuesConnection>("idle");
   baseUrl = $state("");
-  verifyStatuses = $state<Record<string, VerifyBuildStatus>>({});
   buildCommit: string | undefined = defaultBuildCommit();
 
+  #verifyCache = $state<VerifyStatusCacheState>(createVerifyStatusCache());
   #buildInfo: BuildInfo | null = null;
   #verifyTimer: ReturnType<typeof setTimeout> | null = null;
   #cursor = 0;
@@ -56,6 +64,7 @@ class IssuesClient {
   readonly byId = $derived(projectIssues(this.ops));
   readonly copyDecisions = $derived(projectCopy(this.ops));
   readonly verify = $derived(verifyQueue(this.byId));
+  readonly verifyStatuses = $derived(resolveVerifyStatuses(this.verify, this.#verifyCache));
   readonly ready = $derived(readyIssues(this.byId));
   readonly active = $derived(listIssues(this.byId, { status: "in_progress" }));
   readonly blocked = $derived(blockedIssues(this.byId));
@@ -91,6 +100,7 @@ class IssuesClient {
 
   setBuildInfo(info: BuildInfo | null): void {
     this.#buildInfo = info;
+    this.#verifyCache = withVerifyBuildInfo(this.#verifyCache, info);
     if (info?.runningSha) this.buildCommit = info.runningSha;
     this.#scheduleVerifyRefresh();
   }
@@ -120,7 +130,8 @@ class IssuesClient {
       this.connection = "live";
       this.#scheduleVerifyRefresh();
     });
-    source.addEventListener("deployments", () => {
+    source.addEventListener("deployments", (event: MessageEvent<string>) => {
+      this.#verifyCache = withVerifyDeploymentsEvent(this.#verifyCache, event.data);
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("error", () => {
@@ -150,15 +161,7 @@ class IssuesClient {
   }
 
   async attach(id: string, attachment: IssueAttachment): Promise<void> {
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "attach",
-      attachment,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "attach", attachment });
   }
 
   async create(input: CreateIssueInput): Promise<string | null> {
@@ -170,16 +173,7 @@ class IssuesClient {
 
   async setStatus(id: string, status: IssueStatus, note?: string): Promise<void> {
     const clean = note?.trim();
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "update",
-      status,
-      ...(clean ? { note: clean } : {}),
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "update", status, ...(clean ? { note: clean } : {}) });
   }
 
   async reject(id: string, note: string): Promise<AffectedDependents> {
@@ -201,10 +195,7 @@ class IssuesClient {
     const exists = issue.blockedBy.includes(blockerId);
     if (!exists && wouldCreateCycle(this.byId, id, blockerId)) return "cycle";
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       issueId: id,
       type: exists ? "unlink" : "link",
       kind: "blockedBy",
@@ -216,10 +207,7 @@ class IssuesClient {
   async edit(id: string, patch: { title?: string; body?: string; app?: string | null }): Promise<void> {
     const title = patch.title?.trim();
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       issueId: id,
       type: "update",
       ...(title ? { title } : {}),
@@ -231,40 +219,25 @@ class IssuesClient {
   async addNote(id: string, text: string): Promise<void> {
     const clean = text.trim();
     if (!clean) return;
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "note",
-      text: clean,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "note", text: clean });
   }
 
   async linkThread(id: string, thread: IssueThreadRef): Promise<void> {
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "update",
-      thread,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "update", thread });
   }
 
   async saveCopy(copyId: string, status: CopyStatus, template?: string): Promise<void> {
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       type: "copy",
       copyId,
       status,
       ...(template !== undefined ? { template } : {}),
     });
+  }
+
+  #opBase() {
+    return { opId: newOpId(), at: nowIso(), actor: this.#actor, device: this.#device };
   }
 
   #closeStream(): void {
@@ -286,8 +259,11 @@ class IssuesClient {
 
   async #refreshVerifyStatuses(): Promise<void> {
     if (typeof fetch === "undefined" || this.verify.length === 0) return;
-    const next = await fetchVerifyStatuses(this.baseUrl, this.#buildInfo);
-    if (next) this.verifyStatuses = next;
+    const reqBuildInfo = this.#buildInfo;
+    const snapshot = await fetchVerifyStatuses(this.baseUrl, reqBuildInfo);
+    if (snapshot && this.#buildInfo === reqBuildInfo) {
+      this.#verifyCache = recordVerifyStatuses(this.#verifyCache, this.byId, snapshot);
+    }
   }
 
   #mergeOps(incoming: readonly IssueOp[]): void {
@@ -302,6 +278,7 @@ class IssuesClient {
 
   async #emit(op: IssueOp): Promise<void> {
     this.#mergeOps([op]);
+    if (op.type === "update" && (op.status === "verify" || op.app !== undefined)) this.#scheduleVerifyRefresh();
     try {
       const res = await fetch(`${this.baseUrl}/issues/ops`, {
         method: "POST",
