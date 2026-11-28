@@ -90,6 +90,12 @@ struct CanvasIPadApp: App {
             let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
             let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
             let cornerR = isLoose ? 4.0 * z : 12.0 * z
+            let originX = session.use_upright_lens
+              ? session.screen_x + (session.screen_width - editW) * 0.5
+              : session.screen_x
+            let originY = session.use_upright_lens
+              ? session.screen_y + (session.screen_height - editH) * 0.5
+              : session.screen_y
             ZStack(alignment: .topLeading) {
               NativeCardTextView(
                 session: session,
@@ -117,7 +123,7 @@ struct CanvasIPadApp: App {
                   )
                   .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
               )
-              .offset(x: session.screen_x, y: session.screen_y)
+              .offset(x: originX, y: originY)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
