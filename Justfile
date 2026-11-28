@@ -66,6 +66,13 @@ deploy-ipad:
     bash scripts/build-ipad.sh device
 
 # Deploy helpers
+deploy-share-dev:
+    bash ops/deploy-share-dev.sh
+
+restart-canvas-dev:
+    cargo build -p canvas-server
+    systemctl --user restart canvas-server-dev.service
+
 redeploy-overlay:
     bash scripts/redeploy.sh
 
