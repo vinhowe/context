@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { revealElement } from "../keys/reveal";
 import {
   deletePrevWord,
   describeQuickPending,
@@ -160,6 +161,46 @@ describe("quickVim normal mode", () => {
 
     // Stray keys in normal mode are swallowed rather than passed through.
     expect(stepQuickVim(normal(2), key("z"), 10)).toEqual({ kind: "handled", state: normal(2) });
+  });
+
+  it("steps every repeated j/k keydown synchronously across large bursts without dropping repeats", () => {
+    const downBurst = Array.from({ length: 12 }, (_, idx) => key("j", { repeat: idx > 0 }));
+    const afterDown = runKeys(normal(0), downBurst, 20);
+    expect(afterDown.state.selected).toBe(12);
+
+    const upBurst = Array.from({ length: 5 }, (_, idx) => key("k", { repeat: idx > 0 }));
+    const afterUp = runKeys(afterDown.state, upBurst, 20);
+    expect(afterUp.state.selected).toBe(7);
+  });
+});
+
+describe("revealElement", () => {
+  const rect = (top: number, height: number): DOMRect => ({
+    top,
+    bottom: top + height,
+    height,
+    left: 0,
+    right: 100,
+    width: 100,
+    x: 0,
+    y: top,
+    toJSON: () => ({}),
+  });
+
+  it("adjusts scrollTop synchronously to reveal out-of-view rows without touching visible ones", () => {
+    const scroller = { scrollTop: 50, getBoundingClientRect: () => rect(100, 200) } as unknown as HTMLElement;
+    const below = { getBoundingClientRect: () => rect(320, 28) } as unknown as HTMLElement;
+    revealElement(scroller, below, 6);
+    expect(scroller.scrollTop).toBe(50 + (348 - 300 + 6));
+
+    const visible = { getBoundingClientRect: () => rect(150, 28) } as unknown as HTMLElement;
+    const before = scroller.scrollTop;
+    revealElement(scroller, visible, 6);
+    expect(scroller.scrollTop).toBe(before);
+
+    const above = { getBoundingClientRect: () => rect(80, 28) } as unknown as HTMLElement;
+    revealElement(scroller, above, 6);
+    expect(scroller.scrollTop).toBe(before + (80 - 100 - 6));
   });
 });
 
