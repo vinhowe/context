@@ -108,6 +108,8 @@ private struct ReviewDrawerSheet: View {
   @State private var title: String = ""
   @State private var intent: FeedbackIntent = .change
   @State private var later: Bool = false
+  @State private var createMore: Bool = false
+  @State private var queuedCount: Int = 0
   @State private var attachScreenshot: Bool = false
   @State private var customImageData: Data?
   @State private var customImageExt: String = "png"
@@ -189,10 +191,22 @@ private struct ReviewDrawerSheet: View {
       }
       .background {
         if tab == .issues && canSubmitIssue {
-          Button("") {
-            submitIssue()
+          Group {
+            Button("") {
+              submitIssue()
+            }
+            .keyboardShortcut(.return, modifiers: .control)
+
+            Button("") {
+              submitIssue(keepOpen: true)
+            }
+            .keyboardShortcut(.return, modifiers: [.command, .shift])
+
+            Button("") {
+              submitIssue(keepOpen: true)
+            }
+            .keyboardShortcut(.return, modifiers: [.control, .shift])
           }
-          .keyboardShortcut(.return, modifiers: .control)
           .opacity(0)
           .frame(width: 0, height: 0)
           .accessibilityHidden(true)
@@ -203,6 +217,7 @@ private struct ReviewDrawerSheet: View {
     .presentationDetents([.large])
     .onAppear {
       hasSubmitted = false
+      queuedCount = 0
       if review.autoAttachPendingShot && review.pendingScreenshot != nil {
         attachScreenshot = true
         review.autoAttachPendingShot = false
@@ -240,7 +255,7 @@ private struct ReviewDrawerSheet: View {
           .focused($isTitleFocused)
           .onKeyPress(phases: .down) { press in
             guard isSubmitIssueKeyPress(press), canSubmitIssue else { return .ignored }
-            submitIssue()
+            submitIssue(keepOpen: press.modifiers.contains(.shift))
             return .handled
           }
 
@@ -265,8 +280,28 @@ private struct ReviewDrawerSheet: View {
           }
         }
 
+        Toggle("Create more", isOn: $createMore)
+          .font(.system(size: 14))
+
         Toggle("Park for later (excluded from agent ready queue)", isOn: $later)
           .font(.system(size: 14))
+
+        if GCKeyboard.coalesced != nil || queuedCount > 0 {
+          HStack(spacing: 12) {
+            if GCKeyboard.coalesced != nil {
+              Text("⌘↵ File")
+              Text("⌘⇧↵ File and create another")
+            }
+            Spacer()
+            if queuedCount > 0 {
+              Text("Queued \(queuedCount)")
+                .fontWeight(.medium)
+                .foregroundStyle(.primary)
+            }
+          }
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        }
 
         HStack(spacing: 10) {
           if review.pendingScreenshot != nil {
@@ -466,9 +501,12 @@ private struct ReviewDrawerSheet: View {
     }
   }
 
-  private func submitIssue() {
-    guard canSubmitIssue, !hasSubmitted else { return }
-    hasSubmitted = true
+  private func submitIssue(keepOpen: Bool = false) {
+    let stayOpen = keepOpen || createMore
+    guard canSubmitIssue, stayOpen || !hasSubmitted else { return }
+    if !stayOpen {
+      hasSubmitted = true
+    }
     let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? "Visual issue (canvas screenshot)" : cleanTitle
     review.createIssue(
@@ -480,11 +518,19 @@ private struct ReviewDrawerSheet: View {
       viewport: viewportSize
     )
     title = ""
-    later = false
     attachScreenshot = false
     customImageData = nil
     pickedPhoto = nil
-    dismiss()
+    if stayOpen {
+      queuedCount += 1
+      isTitleFocused = true
+      DispatchQueue.main.async {
+        isTitleFocused = true
+      }
+    } else {
+      later = false
+      dismiss()
+    }
   }
 }
 
