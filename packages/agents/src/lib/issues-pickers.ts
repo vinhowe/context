@@ -1,7 +1,8 @@
 /**
- * Picker dialogs for `IssuesView`: choosing blockers for an issue and jumping to a tab or issue.
+ * Picker dialogs for `IssuesView`: choosing blockers for an issue and filtering by app, tab, or issue.
  */
 import { nav } from "../keys/nav.svelte";
+import { countIssuesByApp, ISSUE_APPS, normalizeIssueApp, type IssueAppId } from "./issueApps";
 import { TAB_LABELS } from "./issues-helpers";
 import { ISSUE_TABS, issuesStore, type Issue, type IssueTab } from "./issues.svelte";
 
@@ -32,7 +33,28 @@ export function openIssueBlockersPicker(issue: Issue | null): void {
   });
 }
 
-export function openIssueFilterPicker(onTab: (tab: IssueTab) => void, onIssue: (id: string) => void): void {
+export interface IssueFilterPickerOptions {
+  readonly onTab: (tab: IssueTab) => void;
+  readonly onIssue: (id: string) => void;
+  readonly onApp: (app: IssueAppId | null) => void;
+  readonly currentApp: IssueAppId | null;
+  readonly tabRows: readonly Issue[];
+}
+
+export function openIssueFilterPicker(opts: IssueFilterPickerOptions): void {
+  const counts = countIssuesByApp(opts.tabRows);
+  const appItems = [
+    {
+      value: "app:all",
+      label: "App: All",
+      detail: opts.currentApp === null ? `${String(opts.tabRows.length)} active` : String(opts.tabRows.length),
+    },
+    ...ISSUE_APPS.map((spec) => ({
+      value: `app:${spec.id}`,
+      label: `App: ${spec.label}`,
+      detail: opts.currentApp === spec.id ? `${String(counts[spec.id])} active` : String(counts[spec.id]),
+    })),
+  ];
   const tabItems = ISSUE_TABS.map((t) => ({
     value: `tab:${t}`,
     label: `Tab: ${TAB_LABELS[t]}`,
@@ -44,11 +66,13 @@ export function openIssueFilterPicker(onTab: (tab: IssueTab) => void, onIssue: (
     detail: i.status,
   }));
   nav.openPicker({
-    title: "Jump to issue or tab",
-    items: [...tabItems, ...issueItems],
+    title: "Filter by app, tab, or issue",
+    items: [...appItems, ...tabItems, ...issueItems],
     onPick: (value) => {
-      if (value.startsWith("tab:")) onTab(value.slice(4) as IssueTab);
-      else if (value.startsWith("issue:")) onIssue(value.slice(6));
+      if (value === "app:all") opts.onApp(null);
+      else if (value.startsWith("app:")) opts.onApp(normalizeIssueApp(value.slice(4)));
+      else if (value.startsWith("tab:")) opts.onTab(value.slice(4) as IssueTab);
+      else if (value.startsWith("issue:")) opts.onIssue(value.slice(6));
     },
   });
 }
