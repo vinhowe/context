@@ -98,6 +98,8 @@ async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; cl
   });
   await serve(page, o.root);
   await page.goto("http://sidebar.test/");
+  // Dev-review's floating pill sits over the composer chips at 340px and isn't part of sidebar behavior.
+  await page.addStyleTag({ content: "[data-dev-overlay] { display: none !important; }" });
   await settle(page, 500);
   // (Until the store is open: LiveStore's boot runs on timers, which move only as the clock does.)
   for (let n = 0; n < 50 && (await page.evaluate(() => !!document.querySelector("[data-loading]"))); n++)

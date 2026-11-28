@@ -29,6 +29,8 @@ interface TestHooks {
   newId: () => string;
   /** What the page fetches or keeps through main (installContentApi). */
   contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
+  /** The dev-review IPC stand-ins (installReviewApi). */
+  reviewApi?: Pick<SidebarApi, "reviewLoad" | "reviewCreate" | "reviewDismiss" | "reviewCopy" | "reviewCapture">;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
   taskApi?: Pick<
@@ -190,13 +192,15 @@ function installContentApi(): void {
   };
 }
 
-const reviewStubApi = () => ({
-  reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
-  reviewCreate: () => Promise.resolve(null),
-  reviewDismiss: () => Promise.resolve(true),
-  reviewCopy: () => Promise.resolve(null),
-  reviewCapture: () => Promise.resolve(null),
-});
+function installReviewApi(): void {
+  window.__test.reviewApi = {
+    reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
+    reviewCreate: () => Promise.resolve(null),
+    reviewDismiss: () => Promise.resolve(true),
+    reviewCopy: () => Promise.resolve(null),
+    reviewCapture: () => Promise.resolve(null),
+  };
+}
 
 function installWindowApi(): void {
   const test = window.__test;
@@ -204,12 +208,13 @@ function installWindowApi(): void {
   const tell = (name: string) => (args: unknown) => {
     test.record(name, args);
   };
-  if (!test.storeApi || !test.taskApi || !test.contentApi)
-    throw new Error("installStoreApi, installTaskApi and installContentApi run first");
+  if (!test.storeApi || !test.taskApi || !test.contentApi || !test.reviewApi)
+    throw new Error("installStoreApi, installTaskApi, installContentApi and installReviewApi run first");
   const api: SidebarApi = {
     ...test.storeApi,
     ...test.taskApi,
     ...test.contentApi,
+    ...test.reviewApi,
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },
@@ -241,7 +246,6 @@ function installWindowApi(): void {
     status: () => Promise.resolve(status),
     onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
-    ...reviewStubApi(),
     report: tell("report"),
     // How long a frame took depends on the machine running the test, not on the sidebar.
     reportStall: () => undefined,
@@ -269,5 +273,6 @@ export const STUB = [
   installStoreApi,
   installTaskApi,
   installContentApi,
+  installReviewApi,
   installWindowApi,
 ];
