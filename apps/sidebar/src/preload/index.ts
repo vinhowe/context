@@ -50,6 +50,7 @@ const api = {
   onWarm: on("win:warm"),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
   openAgents: (target: Commands["agents:open"][0]) => tell("agents:open", target),
+  agentsReady: () => tell("agents:ready"),
   onAgentsNavigate: on("agents:navigate"),
   popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
   inPrivate: (on: boolean) => tell("attention:private", on),

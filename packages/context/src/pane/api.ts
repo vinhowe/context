@@ -48,6 +48,7 @@ export const panelApi: SidebarApi = {
   onWarm: on("win:warm"),
   openWriting: nothing,
   openAgents: nothing,
+  agentsReady: nothing,
   onAgentsNavigate: on("agents:navigate"),
   popOut: nothing, // (a pane in the browser panel has no windows of its own)
   inPrivate: nothing,

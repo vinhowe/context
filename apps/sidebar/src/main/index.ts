@@ -37,6 +37,8 @@ const NATIVE_LOG_MS = 1500;
 const USAGE_WRITE_MS = 60_000;
 /** How often the page goes over what a key will need, so macOS keeps it in memory (warm.ts). */
 const WARM_MS = 5000;
+/** Delay after the Sidebar finishes loading before pre-warming the hidden Agents window. */
+const AGENTS_WARM_DELAY_MS = 1500;
 
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 startReached("modules");
@@ -168,6 +170,13 @@ function startCompanionWindows(sidebar: SidebarWindow, test: boolean): WritingWi
     onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
+  if (!test) {
+    const scheduleWarm = () => {
+      setTimeout(() => agents.warm(), AGENTS_WARM_DELAY_MS).unref();
+    };
+    if (sidebar.win.webContents.isLoading()) sidebar.win.webContents.once("did-finish-load", scheduleWarm);
+    else scheduleWarm();
+  }
   return writing;
 }
 

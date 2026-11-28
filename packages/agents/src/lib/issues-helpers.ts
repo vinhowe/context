@@ -5,7 +5,12 @@ export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
 export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
 
 export type IssuePromptMode =
-  | { readonly kind: "new"; readonly defaultLater: boolean }
+  | {
+      readonly kind: "new";
+      readonly defaultLater: boolean;
+      readonly blocker?: { readonly id: string; readonly title: string } | undefined;
+      readonly defaultBlocked?: boolean | undefined;
+    }
   | { readonly kind: "edit"; readonly issueId: string; readonly title: string; readonly body: string }
   | { readonly kind: "reject"; readonly issueId: string; readonly title: string }
   | { readonly kind: "note"; readonly issueId: string; readonly title: string };

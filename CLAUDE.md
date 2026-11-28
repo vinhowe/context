@@ -10,8 +10,8 @@ Read the design doc for whatever you touch before changing it.
 ## How we work
 
 - **Leave it better than you found it, in small honest steps.** One topic per commit. Commit a
-  baseline before a big refactor, so the refactor's diff can be read on its own. Commit only
-  when asked.
+  baseline before a big refactor, so the refactor's diff can be read on its own. Committing local
+  work is always allowed (and expected per issue/task); never push unless asked.
 - **Build with the grain (Conceptual Integrity & Orthogonal Primitives).**
   - *Express features as general capabilities, never special cases:* strip the feature name off the
     requirement and strengthen the underlying primitive so the behavior falls out cleanly (e.g.,

@@ -171,6 +171,8 @@ export interface Commands {
   "write:tab-closed": [entry: Id];
   /** Open or focus the dedicated Agents window, optionally jumping to a thread or seeding a draft. */
   "agents:open": [target: AgentsOpenTarget];
+  /** The Agents window's page mounted and is listening for `agents:navigate`. */
+  "agents:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** How many panes are on screen: the window that many strips wide (main/wm.ts widened). */

@@ -42,6 +42,7 @@ interface RegionActions {
     | "parkIssue"
     | "blockIssue"
     | "newIssue"
+    | "newBlockedIssue"
     | "editIssue"
     | "noteIssue"
     | "filterIssues"
@@ -129,6 +130,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("p", "parkIssue", ["issues"]),
   ...bind("b", "blockIssue", ["issues"]),
   ...bind("n", "newIssue", ["issues"]),
+  ...bind("N", "newBlockedIssue", ["issues"]),
   ...bind("e", "editIssue", ["issues"]),
   ...bind("c", "noteIssue", ["issues"]),
   ...bind("f /", "filterIssues", ["issues"]),

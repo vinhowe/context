@@ -759,6 +759,10 @@ template = "Go to verify queue"
 status = "draft"
 template = "New issue"
 
+[entries."agents.keys.newBlockedIssue"]
+status = "draft"
+template = "New issue blocked by selected"
+
 [entries."agents.keys.noteIssue"]
 status = "draft"
 template = "Add a note to the issue"

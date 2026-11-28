@@ -29,15 +29,20 @@ window.addEventListener("unhandledrejection", (e) => {
   });
 });
 import { mount } from "svelte";
-import App from "./App.svelte";
-import AgentsWindowApp from "./lib/AgentsWindowApp.svelte";
-import WritingApp from "./lib/writing/WritingApp.svelte";
 import { watchStalls } from "./lib/stalls";
 
 watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-// Dedicated windows share this renderer bundle via hash (#write, #agents).
-const page = location.hash === "#write" ? WritingApp : location.hash === "#agents" ? AgentsWindowApp : App;
-export default mount(page, { target });
+// Dedicated windows share index.html via hash (#write, #agents), code-split so each window only
+// parses and evaluates its own app and dependencies.
+const loadPage = () =>
+  location.hash === "#write"
+    ? import("./lib/writing/WritingApp.svelte")
+    : location.hash === "#agents"
+      ? import("./lib/AgentsWindowApp.svelte")
+      : import("./App.svelte");
+
+const { default: Page } = await loadPage();
+export default mount(Page, { target });

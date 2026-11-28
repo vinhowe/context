@@ -14,13 +14,20 @@
   }: {
     mode: IssuePromptMode;
     onCapture?: (() => Promise<PromptImage | null>) | undefined;
-    onSubmit: (payload: { title: string; body: string; later: boolean; image?: PromptImage }) => Promise<void> | void;
+    onSubmit: (payload: {
+      title: string;
+      body: string;
+      later: boolean;
+      blockedBy?: string[];
+      image?: PromptImage;
+    }) => Promise<void> | void;
     onCancel: () => void;
   } = $props();
 
   let title = $state("");
   let body = $state("");
   let later = $state(false);
+  let blockedBySelected = $state(false);
   let image = $state<PromptImage | null>(null);
   let boxes = $state<NormBox[]>([]);
   let shotMode = $state<ShotMode>("highlight");
@@ -33,14 +40,17 @@
       title = "";
       body = "";
       later = mode.defaultLater;
+      blockedBySelected = Boolean(mode.blocker && mode.defaultBlocked);
     } else if (mode.kind === "edit") {
       title = mode.title;
       body = mode.body;
       later = false;
+      blockedBySelected = false;
     } else {
       title = "";
       body = "";
       later = false;
+      blockedBySelected = false;
     }
     image = null;
     boxes = [];
@@ -53,7 +63,9 @@
 
   const heading = $derived(
     mode.kind === "new"
-      ? "New issue"
+      ? blockedBySelected && mode.blocker
+        ? `New issue (blocked by ${mode.blocker.id})`
+        : "New issue"
       : mode.kind === "edit"
         ? `Edit ${mode.issueId}`
         : mode.kind === "reject"
@@ -91,7 +103,14 @@
     saving = true;
     try {
       const baked = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
-      await onSubmit({ title: title.trim(), body: body.trim(), later, ...(baked ? { image: baked } : {}) });
+      const blockedBy = mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
+      await onSubmit({
+        title: title.trim(),
+        body: body.trim(),
+        later,
+        ...(blockedBy ? { blockedBy } : {}),
+        ...(baked ? { image: baked } : {}),
+      });
       nav.leaveEditor();
     } finally {
       saving = false;
@@ -186,10 +205,18 @@
     {/if}
     <div class="flex items-center justify-end gap-2">
       {#if mode.kind === "new"}
-        <label class="mr-auto flex cursor-pointer items-center gap-1.5 text-muted-foreground select-none">
-          <input type="checkbox" bind:checked={later} class="accent-primary" />
-          <span>Park for later</span>
-        </label>
+        <div class="mr-auto flex flex-wrap items-center gap-3 text-muted-foreground">
+          <label class="flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" bind:checked={later} class="accent-primary" />
+            <span>Park for later</span>
+          </label>
+          {#if mode.blocker}
+            <label class="flex cursor-pointer items-center gap-1.5 select-none" title={mode.blocker.title}>
+              <input type="checkbox" bind:checked={blockedBySelected} class="accent-primary" />
+              <span>Blocked by <span class="font-medium text-foreground">{mode.blocker.id}</span></span>
+            </label>
+          {/if}
+        </div>
       {/if}
       {#if onCapture}
         <Button variant="outline" size="sm" type="button" onclick={() => void handleCapture()}>

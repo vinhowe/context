@@ -252,6 +252,7 @@ function installWindowApi(): void {
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
     openAgents: tell("openAgents"),
+    agentsReady: () => undefined,
     onAgentsNavigate: test.on("agents:navigate"),
     popOut: tell("popOut"),
     copy: tell("copy"),

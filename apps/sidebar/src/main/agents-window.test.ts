@@ -1,0 +1,193 @@
+import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+interface FakeWebContents extends EventEmitter {
+  sent: { channel: string; payload: unknown }[];
+  throttled: boolean;
+  focused: number;
+  send: (channel: string, payload: unknown) => void;
+  focus: () => void;
+  setBackgroundThrottling: (allowed: boolean) => void;
+}
+
+class FakeBrowserWindow extends EventEmitter {
+  static instances: FakeBrowserWindow[] = [];
+  readonly options: Record<string, unknown>;
+  readonly webContents: FakeWebContents;
+  visible = false;
+  destroyed = false;
+  showCount = 0;
+  focusCount = 0;
+  loadedUrl = "";
+
+  constructor(options: Record<string, unknown>) {
+    super();
+    this.options = options;
+    const wc = Object.assign(new EventEmitter(), {
+      sent: [] as { channel: string; payload: unknown }[],
+      throttled: false,
+      focused: 0,
+      send(channel: string, payload: unknown) {
+        this.sent.push({ channel, payload });
+      },
+      focus() {
+        this.focused++;
+      },
+      setBackgroundThrottling(allowed: boolean) {
+        this.throttled = allowed;
+      },
+    });
+    this.webContents = wc;
+    FakeBrowserWindow.instances.push(this);
+  }
+
+  isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
+  isVisible(): boolean {
+    return this.visible;
+  }
+
+  show(): void {
+    this.visible = true;
+    this.showCount++;
+    this.emit("show");
+  }
+
+  hide(): void {
+    this.visible = false;
+    this.emit("hide");
+  }
+
+  focus(): void {
+    this.focusCount++;
+  }
+
+  setAlwaysOnTop(): void {
+    // no-op
+  }
+
+  setBackgroundColor(): void {
+    // no-op
+  }
+
+  getBounds() {
+    return { x: 0, y: 0, width: 1120, height: 760 };
+  }
+
+  loadURL(url: string): Promise<void> {
+    this.loadedUrl = url;
+    return Promise.resolve();
+  }
+}
+
+const ipcBus = new EventEmitter();
+const appBus = Object.assign(new EventEmitter(), { focus: vi.fn() });
+const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+
+vi.mock("electron", () => ({
+  app: appBus,
+  BrowserWindow: FakeBrowserWindow,
+  ipcMain: ipcBus,
+  nativeTheme: themeBus,
+}));
+
+const { AgentsWindow } = await import("./agents-window");
+
+describe("AgentsWindow pre-warm and readiness lifecycle", () => {
+  let dir = "";
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "agents-win-"));
+    FakeBrowserWindow.instances = [];
+    ipcBus.removeAllListeners();
+    appBus.removeAllListeners();
+    appBus.focus.mockClear();
+    themeBus.removeAllListeners();
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function makeAgents() {
+    const onVisibilityChange = vi.fn();
+    const agents = new AgentsWindow({
+      preload: "/preload.mjs",
+      page: "app://sidebar/index.html",
+      dir,
+      onVisibilityChange,
+    });
+    return { agents, onVisibilityChange };
+  }
+
+  it("pre-warms hidden unthrottled, throttles once idle, and opens immediately on gi", () => {
+    const { agents } = makeAgents();
+    agents.warm();
+    const win = FakeBrowserWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+
+    expect(win.loadedUrl).toBe("app://sidebar/index.html#agents");
+    expect(win.visible).toBe(false);
+    expect(win.webContents.throttled).toBe(false);
+
+    win.emit("ready-to-show");
+    expect(win.visible).toBe(false);
+    expect(win.webContents.throttled).toBe(false);
+
+    ipcBus.emit("agents:ready", { sender: win.webContents });
+    expect(win.visible).toBe(false);
+    expect(win.webContents.throttled).toBe(true);
+
+    agents.show({ kind: "issues" });
+    expect(win.webContents.throttled).toBe(false);
+    expect(win.visible).toBe(true);
+    expect(win.showCount).toBe(1);
+    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+
+    win.hide();
+    expect(win.webContents.throttled).toBe(true);
+  });
+
+  it("raises immediately when ready-to-show already fired before agents:ready", () => {
+    const { agents } = makeAgents();
+    agents.warm();
+    const win = FakeBrowserWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+
+    win.emit("ready-to-show");
+    agents.show({ kind: "issues" });
+
+    expect(win.visible).toBe(true);
+    expect(win.showCount).toBe(1);
+    expect(win.webContents.sent).toEqual([]);
+
+    ipcBus.emit("agents:ready", { sender: win.webContents });
+    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+    expect(win.webContents.throttled).toBe(false);
+  });
+
+  it("raises once and preserves a pending issues target across duplicate opens while loading", () => {
+    const { agents } = makeAgents();
+    agents.show({ kind: "issues" });
+    agents.show({ kind: "focus" });
+
+    const win = FakeBrowserWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+    expect(win.visible).toBe(false);
+
+    win.emit("ready-to-show");
+    expect(win.showCount).toBe(1);
+    expect(win.visible).toBe(true);
+
+    ipcBus.emit("agents:ready", { sender: win.webContents });
+    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+  });
+});
