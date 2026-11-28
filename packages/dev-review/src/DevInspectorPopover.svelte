@@ -1,9 +1,18 @@
 <script lang="ts">
   import CopyProvenanceSection from "./CopyProvenanceSection.svelte";
   import type { CopyReviewAdapter } from "./copy-store.svelte";
+  import DrIcon from "./DrIcon.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
-  import type { InspectedTarget } from "./inspect";
-  import { cycleContainerTab, readPastedImage, type ReviewImageInput } from "./transport.ts";
+  import { computePopoverPosition, paddedCaptureRect, type InspectedTarget } from "./inspect";
+  import {
+    appendPendingShot,
+    appendPendingShots,
+    createPendingShotsState,
+    removePendingShot,
+    type PendingShotsState,
+  } from "./pending-shots.ts";
+  import PopoverShotChips from "./PopoverShotChips.svelte";
+  import { cycleContainerTab, readPastedImages } from "./transport.ts";
 
   const INTENTS: { id: FeedbackIntent; label: string }[] = [
     { id: "remove", label: "Remove" },
@@ -25,7 +34,7 @@
   let intent = $state<FeedbackIntent>("change");
   let note = $state("");
   let later = $state(false);
-  let image = $state<ReviewImageInput | null>(null);
+  let shotsState = $state<PendingShotsState>(createPendingShotsState());
   let saving = $state(false);
   let popoverEl: HTMLDivElement | undefined = $state();
   let noteEl: HTMLTextAreaElement | undefined = $state();
@@ -35,42 +44,28 @@
     intent = "change";
     note = "";
     later = false;
-    image = null;
+    shotsState = createPendingShotsState();
     queueMicrotask(() => noteEl?.focus());
   });
 
-  const popoverPos = $derived.by(() => {
-    const margin = 8;
-    const width = Math.min(360, window.innerWidth - margin * 2);
-    const approxHeight = copyEntry ? 410 : 250;
-    const maxX = Math.max(margin, window.innerWidth - width - margin);
-    const maxY = Math.max(margin, window.innerHeight - approxHeight - margin);
-    const preferBelow = target.rect.y + target.rect.height + 10;
-    const y = preferBelow <= maxY ? preferBelow : Math.max(margin, target.rect.y - approxHeight - 10);
-    const x = Math.min(maxX, Math.max(margin, target.rect.x));
-    return { x, y };
-  });
+  const popoverPos = $derived(computePopoverPosition(target.rect, Boolean(copyEntry)));
 
   async function onPaste(e: ClipboardEvent): Promise<void> {
-    const pasted = await readPastedImage(e);
-    if (pasted) image = pasted;
+    const pasted = await readPastedImages(e);
+    if (pasted.length > 0) shotsState = appendPendingShots(shotsState, pasted);
   }
 
   async function captureElementShot(): Promise<void> {
-    const pad = 24;
-    const x = Math.max(0, Math.floor(target.rect.x - pad));
-    const y = Math.max(0, Math.floor(target.rect.y - pad));
-    const width = Math.min(window.innerWidth - x, Math.ceil(target.rect.width + pad * 2));
-    const height = Math.min(window.innerHeight - y, Math.ceil(target.rect.height + pad * 2));
-    const shot = await devFeedback.captureScreenshot(width > 16 && height > 16 ? { x, y, width, height } : undefined);
-    if (shot) image = shot;
+    const shot = await devFeedback.captureScreenshot(paddedCaptureRect(target.rect));
+    if (shot) shotsState = appendPendingShot(shotsState, shot);
   }
 
   async function submitFeedback(): Promise<void> {
     if (saving) return;
     saving = true;
     try {
-      await devFeedback.addPin(target, intent, note, { later, ...(image ? { image } : {}) });
+      const images = shotsState.shots.map((s) => s.image);
+      await devFeedback.addPin(target, intent, note, { later, ...(images.length > 0 ? { images } : {}) });
       devFeedback.selectTarget(null);
     } finally {
       saving = false;
@@ -113,9 +108,7 @@
       class="dr-icon-btn"
       onclick={() => devFeedback.selectTarget(null)}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
-        <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
-      </svg>
+      <DrIcon name="x" size={14} strokeWidth={1.8} />
     </button>
   </div>
 
@@ -142,15 +135,24 @@
     <textarea
       bind:this={noteEl}
       rows="2"
-      placeholder="Describe change or bug (⌘Enter to add, paste image)"
+      placeholder="Describe change or bug (⌘Enter to add, paste images)"
       class="dr-textarea"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
+    <PopoverShotChips
+      shots={shotsState.shots}
+      onRemove={(id: string) => (shotsState = removePendingShot(shotsState, id))}
+    />
     <div class="dr-actions">
-      {#if image}
-        <button type="button" class="dr-chip" onclick={() => (image = null)}>Image ({image.ext}) ×</button>
-      {:else if devFeedback.canCapture}
-        <button type="button" class="dr-chip" onclick={() => void captureElementShot()}>Shot</button>
+      {#if devFeedback.canCapture}
+        <button type="button" class="dr-chip dr-chip-flex" onclick={() => void captureElementShot()}>
+          {#if shotsState.shots.length > 0}
+            <DrIcon name="plus" size={12} strokeWidth={2.2} />
+            <span>Add shot</span>
+          {:else}
+            <span>Shot</span>
+          {/if}
+        </button>
       {/if}
       <button
         type="button"
@@ -270,6 +272,11 @@
     color: #d4d4d8;
     font-size: 12px;
     cursor: pointer;
+  }
+  .dr-chip-flex {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .dr-chip:hover {
     background: #27272a;

@@ -51,4 +51,30 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     const afterDismiss = await second.load();
     expect(afterDismiss.pins[0]?.status).toBe("dismissed");
   });
+
+  it("persists multiple image attachments on a single pin atomically", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sidebar-review-multi-"));
+    dirs.push(dir);
+    const firstImg = new Uint8Array(Buffer.from("screenshot-one"));
+    const secondImg = new Uint8Array(Buffer.from("screenshot-two"));
+
+    const sync = new ReviewSync(dir, null, "photon");
+    const created = sync.createPin({
+      app: "agents",
+      intent: "note",
+      note: "Compare two screenshots",
+      images: [
+        { bytes: firstImg, ext: "png", caption: "shot 1" },
+        { bytes: secondImg, ext: "jpg", caption: "shot 2" },
+      ],
+    });
+
+    expect(created).not.toBeNull();
+    expect(created?.attachmentCount).toBe(2);
+
+    const sha1 = createHash("sha256").update(Buffer.from(firstImg)).digest("hex");
+    const sha2 = createHash("sha256").update(Buffer.from(secondImg)).digest("hex");
+    expect(readFileSync(join(dir, "assets", `${sha1}.png`)).equals(Buffer.from(firstImg))).toBe(true);
+    expect(readFileSync(join(dir, "assets", `${sha2}.jpg`)).equals(Buffer.from(secondImg))).toBe(true);
+  });
 });

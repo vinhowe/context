@@ -1,5 +1,6 @@
 <script lang="ts">
   import { devFeedback } from "./feedback.svelte";
+  import { quickDraft } from "./quick-draft.svelte.ts";
 
   interface Props {
     dragging: boolean;
@@ -7,6 +8,16 @@
   }
 
   const { dragging, onCancel }: Props = $props();
+
+  const captureHint = $derived.by(() => {
+    const isVideo = devFeedback.captureMode === "video";
+    if (quickDraft.isReplacing) return isVideo ? "Drag area to re-record" : "Drag to replace shot";
+    if (quickDraft.count > 0) {
+      const nextNum = quickDraft.count + 1;
+      return isVideo ? `Drag area to add video #${String(nextNum)}` : `Drag to add shot #${String(nextNum)}`;
+    }
+    return isVideo ? "Drag area to record" : "Drag to highlight";
+  });
 </script>
 
 {#if devFeedback.regionCapturing && !dragging}
@@ -68,13 +79,7 @@
         </button>
       </div>
     {/if}
-    <span class="dr-cap-hint">
-      {#if devFeedback.captureMode === "video"}
-        Drag area to record
-      {:else}
-        Drag to highlight
-      {/if}
-    </span>
+    <span class="dr-cap-hint">{captureHint}</span>
     {#if devFeedback.canCaptureVideo}
       <kbd class="dr-kbd" title="Press V to toggle Screenshot / Video">V</kbd>
     {/if}

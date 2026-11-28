@@ -1,4 +1,6 @@
+import { captureWithoutOverlays, formatPinsForAgent } from "./feedback-helpers.ts";
 import type { InspectedTarget } from "./inspect";
+import { quickDraft } from "./quick-draft.svelte.ts";
 import type { NormBox } from "./shot-annotate.ts";
 import type { CopyEntry } from "./toml.js";
 import {
@@ -41,6 +43,7 @@ interface FeedbackConfig {
 interface PinOptions {
   later?: boolean | undefined;
   image?: ReviewImageInput | undefined;
+  images?: readonly ReviewImageInput[] | undefined;
 }
 
 class DevFeedbackStore {
@@ -51,8 +54,6 @@ class DevFeedbackStore {
   recordingElapsedMs = $state(0);
   captureError = $state<string | null>(null);
   drawerOpen = $state(false);
-  pendingShot = $state<ReviewImageInput | null>(null);
-  pendingBoxes = $state<NormBox[]>([]);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -108,12 +109,26 @@ class DevFeedbackStore {
     }, 5000);
   }
 
-  startRegionCapture(mode: CaptureMode = "screenshot"): void {
+  startRegionCapture(mode: CaptureMode = "screenshot", returnToDrawer = false): void {
+    const reopen = returnToDrawer || this.drawerOpen;
     this.cancelAreaVideo();
     this.stopInspect();
     this.clearCaptureError();
+    if (this.drawerOpen) this.drawerOpen = false;
+    quickDraft.reopenOnCancel = reopen;
     this.captureMode = mode === "video" && this.canCaptureVideo ? "video" : "screenshot";
     this.regionCapturing = true;
+  }
+
+  cancelCapture(): void {
+    this.cancelAreaVideo();
+    this.regionCapturing = false;
+    this.captureMode = "screenshot";
+    quickDraft.cancelReplace();
+    if (quickDraft.reopenOnCancel) {
+      quickDraft.reopenOnCancel = false;
+      this.drawerOpen = true;
+    }
   }
 
   setCaptureMode(mode: CaptureMode): void {
@@ -179,10 +194,15 @@ class DevFeedbackStore {
 
   private finishVideoSession(clip: ReviewImageInput | null): void {
     this.resetVideoState();
-    if (!clip) return;
-    this.pendingBoxes = [];
-    this.pendingShot = clip;
-    this.drawerOpen = true;
+    const shouldReopen = quickDraft.reopenOnCancel;
+    quickDraft.reopenOnCancel = false;
+    if (clip) {
+      quickDraft.append(clip);
+      this.drawerOpen = true;
+      return;
+    }
+    quickDraft.cancelReplace();
+    if (shouldReopen) this.drawerOpen = true;
   }
 
   async openQuickIssue(autoShot = true): Promise<void> {
@@ -190,9 +210,11 @@ class DevFeedbackStore {
     this.stopInspect();
     this.regionCapturing = false;
     this.captureMode = "screenshot";
-    this.pendingBoxes = [];
-    if (autoShot && this.canCapture && !this.drawerOpen) {
-      this.pendingShot = await this.captureScreenshot();
+    quickDraft.reopenOnCancel = false;
+    quickDraft.cancelReplace();
+    if (autoShot && this.canCapture && !this.drawerOpen && quickDraft.count === 0) {
+      const shot = await this.captureScreenshot();
+      if (shot) quickDraft.append(shot);
     }
     this.drawerOpen = true;
   }
@@ -201,22 +223,17 @@ class DevFeedbackStore {
     this.stopInspect();
     this.regionCapturing = false;
     this.captureMode = "screenshot";
-    this.pendingBoxes = [box];
-    if (this.canCapture) this.pendingShot = await this.captureScreenshot();
+    quickDraft.reopenOnCancel = false;
+    if (this.canCapture) {
+      const shot = await this.captureScreenshot();
+      if (shot) quickDraft.append(shot, [box]);
+    }
+    quickDraft.cancelReplace();
     this.drawerOpen = true;
   }
 
-  async captureScreenshot(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {
-    if (!this.canCapture) return null;
-    const overlays = [...document.querySelectorAll<HTMLElement>("[data-dev-overlay]")];
-    const prev = overlays.map((el) => el.style.visibility);
-    for (const el of overlays) el.style.visibility = "hidden";
-    try {
-      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-      return (await this.transport.captureScreenshot?.(rect)) ?? null;
-    } finally {
-      for (const [i, el] of overlays.entries()) el.style.visibility = prev[i] ?? "";
-    }
+  captureScreenshot(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {
+    return captureWithoutOverlays(this.transport, rect);
   }
 
   configure(config: FeedbackConfig): void {
@@ -259,6 +276,11 @@ class DevFeedbackStore {
     }
   }
 
+  private pinAttachments(opts: PinOptions): { images?: readonly ReviewImageInput[]; image?: ReviewImageInput } {
+    if (opts.images && opts.images.length > 0) return { images: opts.images };
+    return opts.image ? { image: opts.image } : {};
+  }
+
   async addPin(target: InspectedTarget, intent: FeedbackIntent, note: string, opts: PinOptions = {}): Promise<void> {
     const cleanNote = note.trim() || `${intent} this control`;
     const created = await this.transport.createPin({
@@ -272,7 +294,7 @@ class DevFeedbackStore {
       svelteLoc: target.svelteLoc,
       selector: target.selector,
       text: target.text,
-      ...(opts.image ? { image: opts.image } : {}),
+      ...this.pinAttachments(opts),
     });
     if (created) this.pins = [...this.pins, created];
   }
@@ -287,7 +309,7 @@ class DevFeedbackStore {
       intent: "note",
       note: clean,
       status: opts.later ? "later" : "open",
-      ...(opts.image ? { image: opts.image } : {}),
+      ...this.pinAttachments(opts),
     });
     if (created) this.pins = [...this.pins, created];
   }
@@ -302,17 +324,7 @@ class DevFeedbackStore {
   }
 
   formatPromptForAgent(): string {
-    const open = this.openPins;
-    if (open.length === 0) return "No open UI feedback items.";
-    const lines = [`Address these open issues (see \`pnpm issue ready\`):`, ""];
-    for (const [i, pin] of open.entries()) {
-      const tag = pin.app ? `[${pin.app}] ` : "";
-      const loc = pin.svelteLoc ? ` (${pin.svelteLoc})` : "";
-      const copy = pin.copyId ? ` [copy: ${pin.copyId}]` : "";
-      const target = pin.selector ? ` — target \`${pin.selector}\` ("${pin.text}")` : "";
-      lines.push(`${i + 1}. ${tag}${pin.id} **${pin.intent.toUpperCase()}**${loc}${copy}: ${pin.note}${target}`);
-    }
-    return lines.join("\n");
+    return formatPinsForAgent(this.openPins);
   }
 }
 

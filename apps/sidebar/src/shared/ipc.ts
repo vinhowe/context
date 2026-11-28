@@ -106,6 +106,12 @@ export interface ReviewPin {
   attachmentCount?: number;
 }
 
+export interface ReviewPinImage {
+  bytes: Uint8Array;
+  ext: string;
+  caption?: string;
+}
+
 export interface ReviewPinCreate {
   app?: string;
   branch?: string;
@@ -117,7 +123,8 @@ export interface ReviewPinCreate {
   svelteLoc?: string | null;
   selector?: string;
   text?: string;
-  image?: { bytes: Uint8Array; ext: string; caption?: string };
+  image?: ReviewPinImage;
+  images?: ReviewPinImage[];
 }
 
 interface ReviewCaptureRect {

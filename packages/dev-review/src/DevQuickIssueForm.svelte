@@ -1,59 +1,90 @@
 <script lang="ts">
+  import { isVideoAssetExt } from "@context/issues/core";
   import { onMount } from "svelte";
+  import DrIcon from "./DrIcon.svelte";
   import { devFeedback } from "./feedback.svelte";
-  import { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
+  import { bakePendingShots, readImageFiles } from "./pending-shots.ts";
+  import { quickDraft } from "./quick-draft.svelte.ts";
+  import type { NormBox, ShotMode } from "./shot-annotate.ts";
   import ShotPreview from "./ShotPreview.svelte";
-  import { cycleContainerTab, readPastedImage, type ReviewImageInput } from "./transport.ts";
+  import ShotStrip from "./ShotStrip.svelte";
+  import { cycleContainerTab, readPastedImages } from "./transport.ts";
 
-  let draftNote = $state("");
-  let later = $state(false);
-  let image = $state<ReviewImageInput | null>(null);
-  let boxes = $state<NormBox[]>([]);
-  let shotMode = $state<ShotMode>("highlight");
   let saving = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
+  let fileInputEl: HTMLInputElement | undefined = $state();
 
-  $effect(() => {
-    if (devFeedback.pendingShot) {
-      image = devFeedback.pendingShot;
-      boxes = [...devFeedback.pendingBoxes];
-      shotMode = "highlight";
-      devFeedback.pendingShot = null;
-      devFeedback.pendingBoxes = [];
-    }
-  });
+  const activeShot = $derived(quickDraft.activeShot);
 
   onMount(() => {
     inputEl?.focus();
   });
 
   async function onPaste(e: ClipboardEvent): Promise<void> {
-    const pasted = await readPastedImage(e);
-    if (pasted) {
-      image = pasted;
-      boxes = [];
+    const pasted = await readPastedImages(e);
+    if (pasted.length > 0) {
+      quickDraft.cancelReplace();
+      quickDraft.appendMany(pasted);
     }
   }
 
-  async function captureWindowShot(): Promise<void> {
-    const shot = await devFeedback.captureScreenshot();
-    if (shot) {
-      image = shot;
-      boxes = [];
+  async function onFilesPicked(e: Event): Promise<void> {
+    const input = e.currentTarget as HTMLInputElement;
+    if (!input.files?.length) return;
+    const picked = await readImageFiles(input.files);
+    input.value = "";
+    if (picked.length > 0) quickDraft.appendMany(picked);
+  }
+
+  async function addWindowShot(): Promise<void> {
+    quickDraft.cancelReplace();
+    if (!devFeedback.canCapture) {
+      fileInputEl?.click();
+      return;
     }
+    const shot = await devFeedback.captureScreenshot();
+    if (shot) quickDraft.append(shot);
+  }
+
+  function addRegionShot(): void {
+    quickDraft.cancelReplace();
+    devFeedback.startRegionCapture("screenshot", true);
+  }
+
+  function addVideoShot(): void {
+    quickDraft.cancelReplace();
+    devFeedback.startRegionCapture("video", true);
+  }
+
+  async function replaceActiveShot(): Promise<void> {
+    const current = quickDraft.activeShot;
+    if (!current) return;
+    if (isVideoAssetExt(current.image.ext)) {
+      if (!devFeedback.canCaptureVideo) return;
+      quickDraft.beginReplace(current.id);
+      devFeedback.startRegionCapture("video", true);
+      return;
+    }
+    if (!devFeedback.canCapture) {
+      quickDraft.beginReplace(current.id);
+      fileInputEl?.click();
+      return;
+    }
+    const shot = await devFeedback.captureScreenshot();
+    if (shot) quickDraft.replaceImage(current.id, shot);
   }
 
   async function submitQuick(): Promise<void> {
-    if (!draftNote.trim() || saving) return;
+    if (!quickDraft.note.trim() || saving) return;
     saving = true;
     try {
-      const finalImage = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
-      await devFeedback.addQuickIssue(draftNote, { later, ...(finalImage ? { image: finalImage } : {}) });
-      draftNote = "";
-      later = false;
-      image = null;
-      boxes = [];
+      const baked = await bakePendingShots(quickDraft.shots);
+      await devFeedback.addQuickIssue(quickDraft.note, {
+        later: quickDraft.later,
+        ...(baked.length > 0 ? { images: baked } : {}),
+      });
+      quickDraft.reset();
     } finally {
       saving = false;
     }
@@ -70,6 +101,13 @@
       cycleContainerTab(e, formEl);
     }
   }
+
+  $effect(() => {
+    const form = formEl;
+    if (!form) return;
+    form.addEventListener("keydown", onKeydown);
+    return () => form.removeEventListener("keydown", onKeydown);
+  });
 </script>
 
 <form
@@ -79,62 +117,111 @@
     e.preventDefault();
     void submitQuick();
   }}
-  onkeydown={onKeydown}
+  onpaste={(e) => {
+    if (e.target !== inputEl) void onPaste(e);
+  }}
 >
   <input
     bind:this={inputEl}
     type="text"
-    placeholder="File an issue or idea (⌘Enter to add, paste image)"
+    placeholder="File an issue or idea (⌘Enter to add, paste images)"
     class="dr-input"
-    bind:value={draftNote}
+    bind:value={quickDraft.note}
     onpaste={(e) => void onPaste(e)}
   />
-  {#if image}
+  <input
+    bind:this={fileInputEl}
+    type="file"
+    accept="image/*"
+    multiple
+    class="dr-file-hidden"
+    tabindex={-1}
+    aria-hidden="true"
+    onchange={(e) => void onFilesPicked(e)}
+    oncancel={() => quickDraft.cancelReplace()}
+  />
+  {#if quickDraft.count > 0 && activeShot}
+    <ShotStrip
+      shots={quickDraft.shots}
+      activeId={activeShot.id}
+      canCapture={devFeedback.canCapture}
+      onSelect={(id: string) => quickDraft.select(id)}
+      onRemove={(id: string) => quickDraft.remove(id)}
+      onAdd={() => void addWindowShot()}
+    />
     <ShotPreview
-      {image}
-      {boxes}
-      mode={shotMode}
-      onBoxesChange={(next: NormBox[]) => {
-        boxes = next;
-      }}
-      onModeChange={(next: ShotMode) => {
-        shotMode = next;
-      }}
-      onRemove={() => {
-        image = null;
-        boxes = [];
-      }}
+      image={activeShot.image}
+      boxes={activeShot.boxes}
+      mode={activeShot.mode}
+      onBoxesChange={(next: NormBox[]) => quickDraft.setBoxes(activeShot.id, next)}
+      onModeChange={(next: ShotMode) => quickDraft.setMode(activeShot.id, next)}
+      onRemove={() => quickDraft.remove(activeShot.id)}
+      onReplace={devFeedback.canCapture || !isVideoAssetExt(activeShot.image.ext)
+        ? () => void replaceActiveShot()
+        : undefined}
     />
   {/if}
   <div class="dr-quick-row">
     {#if devFeedback.canCapture}
-      <button type="button" class="dr-chip" onclick={() => void captureWindowShot()}>
-        {image ? "Retake" : "Shot"}
+      <button
+        type="button"
+        class="dr-chip dr-chip-icon"
+        data-add-shot-btn="true"
+        title={quickDraft.count > 0 ? "Capture and attach another screenshot" : "Capture a screenshot of this window"}
+        onclick={() => void addWindowShot()}
+      >
+        {#if quickDraft.count > 0}
+          <DrIcon name="plus" strokeWidth={2.2} />
+          <span>Add shot</span>
+        {:else}
+          <DrIcon name="camera" />
+          <span>Shot</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="dr-chip dr-chip-icon"
+        data-add-region-btn="true"
+        title="Drag a region on the page to attach a highlighted screenshot"
+        onclick={addRegionShot}
+      >
+        <DrIcon name="scan" />
+        <span>Region</span>
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="dr-chip dr-chip-icon"
+        data-add-shot-btn="true"
+        title="Attach image files (or paste with ⌘V)"
+        onclick={() => fileInputEl?.click()}
+      >
+        <DrIcon name="plus" strokeWidth={2.2} />
+        <span>{quickDraft.count > 0 ? "Add image" : "Image"}</span>
       </button>
     {/if}
     {#if devFeedback.canCaptureVideo}
       <button
         type="button"
-        class="dr-chip"
+        class="dr-chip dr-chip-icon"
         title="Record a short cropped video of an area"
-        onclick={() => {
-          devFeedback.drawerOpen = false;
-          devFeedback.startRegionCapture("video");
-        }}
+        onclick={addVideoShot}
       >
-        Video
+        <DrIcon name="video" />
+        <span>Video</span>
       </button>
     {/if}
+    <span class="dr-row-spacer"></span>
     <button
       type="button"
-      aria-pressed={later}
-      class="dr-chip {later ? 'dr-chip-active' : ''}"
-      onclick={() => (later = !later)}
+      aria-pressed={quickDraft.later}
+      class="dr-chip {quickDraft.later ? 'dr-chip-active' : ''}"
+      onclick={() => (quickDraft.later = !quickDraft.later)}
     >
       Later
     </button>
-    <button type="submit" disabled={saving || !draftNote.trim()} class="dr-add">
-      {later ? "Park" : "Add"}
+    <button type="submit" disabled={saving || !quickDraft.note.trim()} class="dr-add">
+      {quickDraft.later ? "Park" : "Add"}
     </button>
   </div>
 </form>
@@ -145,6 +232,9 @@
     flex-direction: column;
     gap: 6px;
     margin-bottom: 10px;
+  }
+  .dr-file-hidden {
+    display: none;
   }
   .dr-input {
     width: 100%;
@@ -161,8 +251,10 @@
   .dr-quick-row {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
+    gap: 5px;
+  }
+  .dr-row-spacer {
+    flex: 1;
   }
   .dr-chip {
     height: 24px;
@@ -171,8 +263,20 @@
     border: 1px solid #3f3f46;
     background: transparent;
     color: #d4d4d8;
+    font-family: inherit;
     font-size: 11px;
     cursor: pointer;
+    white-space: nowrap;
+  }
+  .dr-chip:hover {
+    background: #27272a;
+    color: #ffffff;
+  }
+  .dr-chip-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 7px;
   }
   .dr-chip-active {
     background: #f4f4f5;
@@ -187,6 +291,7 @@
     border: none;
     background: #f4f4f5;
     color: #09090b;
+    font-family: inherit;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
