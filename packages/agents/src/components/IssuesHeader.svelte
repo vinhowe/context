@@ -7,6 +7,7 @@
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
+  import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
 
   const {
     tab,
@@ -17,6 +18,8 @@
     onSelectTab: (next: IssueTab) => void;
     onNew: () => void;
   } = $props();
+
+  const verifyTooltip = $derived(verifyTabTooltip(groupVerifyIssues(issuesStore.verify, issuesStore.verifyStatuses)));
 </script>
 
 <header class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b px-4">
@@ -26,6 +29,7 @@
       <button
         type="button"
         tabindex={-1}
+        title={item === "verify" ? verifyTooltip : undefined}
         onclick={() => {
           onSelectTab(item);
           nav.focus("issues");

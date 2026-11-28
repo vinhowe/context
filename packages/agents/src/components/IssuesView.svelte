@@ -13,6 +13,7 @@
     type IssueThreadRef,
   } from "../lib/issues.svelte";
   import { route } from "../lib/route.svelte";
+  import { groupVerifyIssues, verifyBucketFor, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
   import IssuesHeader from "./IssuesHeader.svelte";
   import IssueList from "./IssueList.svelte";
@@ -40,15 +41,23 @@
   let promptAutoFocus = $state(false);
   let promptFocusSeq = $state(0);
   let listEl: HTMLElement | undefined = $state();
+  let stagedOverride = $state<boolean | null>(null);
+  let notDeployedExpanded = $state(false);
 
   const issueRows = $derived(tab === "copy" ? [] : issuesStore.issuesForTab(tab));
+  const verifyGroups = $derived(tab === "verify" ? groupVerifyIssues(issueRows, issuesStore.verifyStatuses) : null);
+  const verifyExpanded = $derived({
+    staged: stagedOverride ?? (verifyGroups !== null && verifyGroups.live.length === 0),
+    notDeployed: notDeployedExpanded,
+  });
+  const visibleRows = $derived(verifyGroups ? visibleVerifyIssues(verifyGroups, verifyExpanded) : issueRows);
   const copyRows = $derived(tab === "copy" ? issuesStore.copyList : []);
-  const ids = $derived(tab === "copy" ? copyRows.map((c) => `copy:${c.copyId}`) : issueRows.map((i) => i.id));
+  const ids = $derived(tab === "copy" ? copyRows.map((c) => `copy:${c.copyId}`) : visibleRows.map((i) => i.id));
   const cursor = $derived(nav.cursor("issues"));
   const active = $derived(nav.isActive("issues"));
 
   const selectedIssue = $derived<Issue | null>(
-    tab === "copy" ? null : (issueRows.find((i) => i.id === cursor) ?? issueRows[0] ?? null),
+    tab === "copy" ? null : (visibleRows.find((i) => i.id === cursor) ?? visibleRows[0] ?? issueRows[0] ?? null),
   );
   const selectedCopy = $derived<CopyDecision | null>(
     tab === "copy" ? (copyRows.find((c) => `copy:${c.copyId}` === cursor) ?? copyRows[0] ?? null) : null,
@@ -65,11 +74,21 @@
     if (next) switchTab(next);
   }
 
+  function toggleVerifyBucket(bucket: "staged" | "notDeployed"): void {
+    if (bucket === "staged") stagedOverride = !verifyExpanded.staged;
+    else notDeployedExpanded = !notDeployedExpanded;
+  }
+
   function selectIssueById(id: string): void {
     const target = issuesStore.byId.get(id);
     if (!target) return;
     if (tab === "copy" || !issueRows.some((i) => i.id === id)) {
       route.openIssues(tabForIssue(target, issuesStore.byId), id);
+    }
+    if (target.status === "verify") {
+      const bucket = verifyBucketFor(issuesStore.verifyStatusFor(id));
+      if (bucket === "staged") stagedOverride = true;
+      else if (bucket === "not_deployed") notDeployedExpanded = true;
     }
     nav.point("issues", id);
   }
@@ -275,6 +294,10 @@
     {copyRows}
     {cursor}
     {active}
+    {verifyGroups}
+    {verifyExpanded}
+    onToggleVerifyBucket={toggleVerifyBucket}
+    {onRestartToUpdate}
     onListEl={(el: HTMLElement | undefined) => {
       listEl = el;
     }}
