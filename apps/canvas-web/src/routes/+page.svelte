@@ -15,7 +15,7 @@
   import CardLayer from "#lib/components/CardLayer.svelte";
   import PeerCursors from "#lib/components/PeerCursors.svelte";
   import SelectionLayer from "#lib/components/SelectionLayer.svelte";
-  import type { RendererBackend, SurfaceRenderer } from "#lib/gpu/types";
+  import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
   import { saveUserPrefs } from "#lib/prefs-sync";
@@ -36,7 +36,6 @@
   } from "#lib/wasm/bridge";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
-  let backend = $state<RendererBackend>("booting");
   let toolMode = $state<ToolMode>("select");
   let toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   let spacePanning = $state(false);
@@ -227,7 +226,6 @@
     }).then((session) => {
       if (!session) return;
       ({ bridge, renderer, sync: syncTransport } = session);
-      backend = renderer.backend;
       syncUiSlice();
       markDirty();
       startLoop();
@@ -285,7 +283,6 @@
   <PeerCursors peers={remotePeers} />
   <CanvasChrome
     boardId={bootSession.boardId}
-    {backend}
     {toolMode}
     {toolPrefs}
     hasSelection={selectionOverlay.selected_ids.length > 0}
@@ -300,7 +297,6 @@
     {canRedo}
     {syncStatus}
     {syncPending}
-    peerCount={remotePeers.length}
     isGuest={bootSession.isGuest}
     readOnly={bootSession.readOnly}
     guestError={bootSession.guestError}

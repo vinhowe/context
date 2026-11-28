@@ -9,7 +9,6 @@
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import type { RendererBackend } from "#lib/gpu/types";
   import type { GuestAuthError } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
@@ -24,7 +23,6 @@
 
   interface Props {
     boardId: string;
-    backend: RendererBackend;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
     hasSelection: boolean;
@@ -39,7 +37,6 @@
     canRedo: boolean;
     syncStatus: SyncStatus;
     syncPending: number;
-    peerCount: number;
     isGuest: boolean;
     readOnly: boolean;
     guestError: GuestAuthError | null;
@@ -60,14 +57,12 @@
 
 <header class="pointer-events-none fixed inset-x-0 top-4 z-20 flex flex-col gap-2 px-4">
   <CanvasToolbar
-    backend={p.backend}
     toolMode={p.toolMode}
     isApple={p.isApple}
     canUndo={p.canUndo}
     canRedo={p.canRedo}
     syncStatus={p.syncStatus}
     syncPending={p.syncPending}
-    peerCount={p.peerCount}
     isGuest={p.isGuest}
     readOnly={p.readOnly}
     onOpenPalette={() => p.onTogglePalette(true)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import {
     Download,
     Eraser,
@@ -17,19 +17,16 @@
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
-  import type { RendererBackend } from "#lib/gpu/types";
   import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
 
   interface Props {
-    backend: RendererBackend;
     toolMode: ToolMode;
     isApple: boolean;
     canUndo: boolean;
     canRedo: boolean;
     syncStatus: SyncStatus;
     syncPending: number;
-    peerCount: number;
     isGuest: boolean;
     readOnly: boolean;
     onOpenPalette: () => void;
@@ -38,20 +35,23 @@
   }
 
   const {
-    backend,
     toolMode,
     isApple,
     canUndo,
     canRedo,
     syncStatus,
     syncPending,
-    peerCount,
     isGuest,
     readOnly,
     onOpenPalette,
     onOpenShare,
     onRunAction,
   }: Props = $props();
+
+  const copyStore = getCopyStore();
+  const syncLabel = $derived(
+    copyText(copyStore, "status.sync", { variant: syncStatus, params: { pending: syncPending } }),
+  );
 
   const syncDotClass = $derived(
     syncStatus === "online"
@@ -64,8 +64,15 @@
 
 <div class="flex flex-wrap items-center justify-between gap-2">
   <FloatingBar>
-    <span class="inline-flex h-7 items-center px-2.5 text-xs font-semibold">
+    <span class="inline-flex h-7 items-center gap-2 px-2.5 text-xs font-semibold">
       <Copy id="app.title" />
+      <span
+        role="status"
+        aria-label={syncLabel.text}
+        title={syncLabel.text}
+        data-sync-status={syncStatus}
+        class="size-2 shrink-0 rounded-full {syncDotClass}"
+      ></span>
     </span>
     <Separator />
     <Button
@@ -76,19 +83,6 @@
       <Search class="size-3.5" />
       <kbd class="font-mono text-[10px]">{isApple ? "⌘K" : "Ctrl+K"}</kbd>
     </Button>
-    <Separator />
-    <span class="inline-flex h-7 items-center px-2 text-xs text-muted-foreground">
-      <Copy id="status.renderer" variant={backend} />
-    </span>
-    <span class="inline-flex h-7 items-center gap-1.5 pr-2.5 text-xs text-muted-foreground">
-      <span class="size-1.5 rounded-full {syncDotClass}" aria-hidden="true"></span>
-      <Copy id="status.sync" variant={syncStatus} params={{ pending: syncPending }} />
-      {#if peerCount > 0}
-        <span class="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-foreground">
-          +{peerCount}
-        </span>
-      {/if}
-    </span>
   </FloatingBar>
 
   <FloatingBar>

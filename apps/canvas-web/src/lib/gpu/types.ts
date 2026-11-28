@@ -1,5 +1,3 @@
-export type RendererBackend = "booting" | "webgpu" | "fallback";
-
 export interface HoverReticle {
   x: number;
   y: number;
