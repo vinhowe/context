@@ -131,6 +131,12 @@ export interface ReviewLoadResult {
   label?: string;
 }
 
+export interface PendingUpdate {
+  sha: string;
+  subject: string;
+  builtAt: string;
+}
+
 /** Renderer asks, main answers. */
 export interface Requests {
   /** Where the store keeps the log and syncs it. */
@@ -154,6 +160,8 @@ export interface Requests {
   "review:dismiss": { args: [id: string]; result: boolean };
   "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
   "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
+  /** Staged build waiting in `out.next/update.json` (main/update.ts). */
+  "update:pending": { args: []; result: PendingUpdate | null };
 }
 
 /** Renderer tells main. */
@@ -194,6 +202,8 @@ export interface Commands {
   /** The reminders due here to show as notifications now (main shows each once). */
   "remind:up": [ups: RemindUp[]];
   "usage:record": [counts: Count[]];
+  /** Apply the staged update by restarting via launchd (main/update.ts). */
+  "update:restart": [];
 }
 
 /** The writing window's tabs (main/writing.ts). */
@@ -239,4 +249,6 @@ export interface Pushes {
   /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */
   "win:warm": null;
   "win:cycle": CyclePhase;
+  /** Staged desktop update appeared or changed (main/update.ts). */
+  "update:changed": PendingUpdate | null;
 }

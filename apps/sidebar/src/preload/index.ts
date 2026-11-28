@@ -77,6 +77,9 @@ const api = {
   openAsset: (name: string) => tell("open:asset", name),
   copy: (text: string) => tell("clipboard:write", text),
   recordUsage: (counts: Commands["usage:record"][0]) => tell("usage:record", counts),
+  pendingUpdate: () => invoke("update:pending"),
+  onUpdateChanged: on("update:changed"),
+  restartToUpdate: () => tell("update:restart"),
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

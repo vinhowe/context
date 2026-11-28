@@ -26,6 +26,7 @@ import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
+import { registerUpdateIpc } from "./update.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -215,6 +216,11 @@ function start(): void {
     (said) => sidebar.push("remind:said", said),
   );
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
+  registerUpdateIpc(here, async () => {
+    usage?.flush();
+    globalShortcut.unregisterAll();
+    await agentsBackend?.stop();
+  });
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), place.hub ? httpOf(place.hub) : null, device));
   writing.restore(); // the writing windows that were open, back where they were
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));

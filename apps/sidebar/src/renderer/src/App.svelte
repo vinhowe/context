@@ -15,6 +15,7 @@
   import ModeLine from "$lib/ModeLine.svelte";
   import Overlays from "$lib/Overlays.svelte";
   import Pane from "$lib/Pane.svelte";
+  import UpdateBubble from "$lib/UpdateBubble.svelte";
   import { panes } from "$lib/panes.svelte";
 
   const reviewTransport = createSidebarReviewTransport();
@@ -70,6 +71,7 @@
 
   <!-- overlays sit over the log -->
   <Overlays />
+  <UpdateBubble bottom={68} right={10} />
   <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 28 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}

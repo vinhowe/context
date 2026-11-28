@@ -72,4 +72,7 @@ export const panelApi: SidebarApi = {
   openAsset: (name) => void chrome.tabs.create({ url: `${HUB}/assets/${encodeURIComponent(name)}` }),
   copy: (text) => void navigator.clipboard.writeText(text),
   recordUsage: nothing,
+  pendingUpdate: () => Promise.resolve(null),
+  onUpdateChanged: on("update:changed"),
+  restartToUpdate: nothing,
 };

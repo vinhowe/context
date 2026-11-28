@@ -7,6 +7,7 @@
   import type { Id } from "$shared/model";
   import { copyStore } from "./copy";
   import { createSidebarReviewTransport } from "./review";
+  import UpdateBubble from "./UpdateBubble.svelte";
 
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
@@ -85,5 +86,6 @@
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
   />
+  <UpdateBubble bottom={98} right={16} />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />
 </div>

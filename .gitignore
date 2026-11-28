@@ -5,6 +5,9 @@ node_modules/
 # Build outputs
 dist/
 out/
+out.next/
+out.staging/
+out.prev/
 build/
 target/
 .svelte-kit/

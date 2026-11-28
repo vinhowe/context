@@ -30,7 +30,17 @@ interface TestHooks {
   /** What the page fetches or keeps through main (installContentApi). */
   contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
   /** The dev-review IPC stand-ins (installReviewApi). */
-  reviewApi?: Pick<SidebarApi, "reviewLoad" | "reviewCreate" | "reviewDismiss" | "reviewCopy" | "reviewCapture">;
+  reviewApi?: Pick<
+    SidebarApi,
+    | "reviewLoad"
+    | "reviewCreate"
+    | "reviewDismiss"
+    | "reviewCopy"
+    | "reviewCapture"
+    | "pendingUpdate"
+    | "onUpdateChanged"
+    | "restartToUpdate"
+  >;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
   taskApi?: Pick<
@@ -199,6 +209,11 @@ function installReviewApi(): void {
     reviewDismiss: () => Promise.resolve(true),
     reviewCopy: () => Promise.resolve(null),
     reviewCapture: () => Promise.resolve(null),
+    pendingUpdate: () => Promise.resolve(null),
+    onUpdateChanged: window.__test.on("update:changed"),
+    restartToUpdate: () => {
+      window.__test.record("restartToUpdate", null);
+    },
   };
 }
 

@@ -6,6 +6,11 @@
 export SIDEBAR_LAUNCHED_AT="$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')"
 export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 cd "$HOME/dev/note-agent/apps/sidebar" || exit 1
+# Apply any staged update built into out.next before starting Electron.
+if [ -f out.next/update.json ]; then
+  rm -rf out.prev && [ -d out ] && mv out out.prev
+  mv out.next out && rm -rf out.prev
+fi
 export SIDEBAR_DEBUG=1 SIDEBAR_DEBUG_PORT=9334
 # Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log while testing).
 [ -f "$HOME/.note-sidebar.env" ] && set -a && . "$HOME/.note-sidebar.env" && set +a
