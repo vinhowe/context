@@ -1,16 +1,13 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Download, Eye, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
-  import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
-  import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
 
   interface Props {
-    toolMode: ToolMode;
     isApple: boolean;
     zoomPercent: number;
     canUndo: boolean;
@@ -25,7 +22,6 @@
   }
 
   const {
-    toolMode,
     isApple,
     zoomPercent,
     canUndo,
@@ -76,67 +72,54 @@
     </Button>
   </FloatingBar>
 
-  <!-- Compact mobile top-right quick bar (zoom, undo/redo, share) so 375px screens never wrap or clip -->
-  <FloatingBar class="md:hidden">
+  <FloatingBar>
     <Button
       title="Reset zoom to 100%"
-      class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground"
+      class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:h-7 md:w-14 md:px-0"
       onclick={() => onRunAction("view.zoom_reset")}
     >
       <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
     </Button>
+
+    <Separator />
+
     {#if readOnly}
-      <Separator />
-      <span class="inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
+      <span
+        class="inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground md:h-7 md:px-2.5"
+      >
         <Eye class="size-3.5" />
         <Copy id="toolbar.view_only" />
       </span>
     {:else}
-      <Separator />
-      <Button disabled={!canUndo} title="Undo" class="size-8 p-0" onclick={() => onRunAction("edit.undo")}>
-        <Undo2 class="size-4" />
-      </Button>
-      <Button disabled={!canRedo} title="Redo" class="size-8 p-0" onclick={() => onRunAction("edit.redo")}>
-        <Redo2 class="size-4" />
-      </Button>
-      {#if !isGuest}
-        <Button variant="outline" title="Share board" class="size-8 p-0" onclick={onOpenShare}>
-          <Share2 class="size-4" />
-          <span class="sr-only"><Copy id="toolbar.share" /></span>
-        </Button>
-      {/if}
-    {/if}
-  </FloatingBar>
-
-  <!-- Full labeled desktop toolbar (md+) -->
-  <FloatingBar class="no-scrollbar hidden max-w-full overflow-x-auto touch-pan-x md:inline-flex">
-    {#if readOnly}
-      <span class="inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground">
-        <Eye class="size-3.5" />
-        <Copy id="toolbar.view_only" />
-      </span>
-    {:else}
-      <CanvasToolButtons {toolMode} {onRunAction} />
-
-      <Button disabled={!canUndo} title="Undo" size="icon" onclick={() => onRunAction("edit.undo")}>
-        <Undo2 class="size-3.5" />
+      <Button
+        disabled={!canUndo}
+        title="Undo ({isApple ? '⌘Z' : 'Ctrl+Z'})"
+        class="size-8 p-0 md:size-7"
+        onclick={() => onRunAction("edit.undo")}
+      >
+        <Undo2 class="size-4 md:size-3.5" />
       </Button>
 
-      <Button disabled={!canRedo} title="Redo" size="icon" onclick={() => onRunAction("edit.redo")}>
-        <Redo2 class="size-3.5" />
+      <Button
+        disabled={!canRedo}
+        title="Redo ({isApple ? '⇧⌘Z' : 'Ctrl+Shift+Z'})"
+        class="size-8 p-0 md:size-7"
+        onclick={() => onRunAction("edit.redo")}
+      >
+        <Redo2 class="size-4 md:size-3.5" />
       </Button>
 
       {#if !isGuest}
         <Separator />
 
-        <Button title="Export Trace" class="px-2" onclick={() => onRunAction("dev.export_trace")}>
+        <Button title="Export Trace" class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
           <Download class="size-3.5" />
           <Copy id="toolbar.export_trace" />
         </Button>
 
-        <Button variant="outline" title="Share board" class="px-2" onclick={onOpenShare}>
-          <Share2 class="size-3.5" />
-          <Copy id="toolbar.share" />
+        <Button variant="outline" title="Share board" class="size-8 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
+          <Share2 class="size-4 md:size-3.5" />
+          <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
         </Button>
       {/if}
     {/if}

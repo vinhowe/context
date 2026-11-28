@@ -1,67 +1,5 @@
 import SwiftUI
 
-/// Tactile press feedback + opaque hit region for iPad touch & Apple Pencil.
-struct ConcentricBarButtonStyle: ButtonStyle {
-  let active: Bool
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .padding(.horizontal, 12)
-      .frame(minHeight: 36)
-      .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
-      .background(
-        active
-          ? Color.primary
-          : (configuration.isPressed ? Color.primary.opacity(0.12) : Color.clear),
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      .opacity(configuration.isPressed && active ? 0.85 : 1.0)
-  }
-}
-
-/// Concentric floating bar scaled for iPad touch targets (44pt total height):
-/// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
-struct FloatingBar<Content: View>: View {
-  @ViewBuilder let content: Content
-
-  var body: some View {
-    HStack(spacing: 4) {
-      content
-    }
-    .padding(4)
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-    )
-    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
-  }
-}
-
-private struct BarButton: View {
-  let systemImage: String
-  let copyId: String
-  let fallback: String
-  var active = false
-  var disabled = false
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 6) {
-        Image(systemName: systemImage)
-          .font(.body.weight(.medium))
-        CopyText(id: copyId, fallback: fallback)
-      }
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: active))
-    .disabled(disabled)
-    .opacity(disabled ? 0.38 : 1.0)
-  }
-}
-
 /// Pure native SwiftUI shell over the headless Rust core (`crates/canvas-ffi`) and 120Hz Metal canvas.
 @main
 struct CanvasIPadApp: App {
@@ -155,142 +93,79 @@ struct CanvasIPadApp: App {
           .allowsHitTesting(false)
 
           VStack(spacing: 8) {
-            HStack {
-              FloatingBar {
-                CopyText(id: "app.title", fallback: "Canvas")
-                  .fontWeight(.semibold)
-                  .padding(.horizontal, 12)
-                  .frame(height: 36)
-                Divider().frame(height: 18)
-                Button {
-                  bridge.isPaletteOpen = true
-                } label: {
-                  HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                      .font(.body.weight(.medium))
-                    if bridge.hasHardwareKeyboard {
-                      Text("⌘K")
-                        .font(.footnote.weight(.medium).monospaced())
-                        .foregroundStyle(.secondary)
-                    }
-                  }
-                }
-                .buttonStyle(ConcentricBarButtonStyle(active: bridge.isPaletteOpen))
-                Divider().frame(height: 18)
-                HStack(spacing: 6) {
-                  Circle()
-                    .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
-                    .frame(width: 7, height: 7)
-                  Text(bridge.syncStatus == .online ? "Synced" : "Offline")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                  if !bridge.remotePeers.isEmpty {
-                    Text("+\(bridge.remotePeers.count)")
-                      .font(.caption.weight(.medium).monospacedDigit())
-                      .padding(.horizontal, 6)
-                      .padding(.vertical, 2)
-                      .background(Color.primary.opacity(0.08), in: Capsule())
-                  }
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 36)
-              }
-
-              Spacer(minLength: 8)
-
-              ViewThatFits(in: .horizontal) {
-                toolBarContent(viewportSize: geo.size)
-                ScrollView(.horizontal, showsIndicators: false) {
-                  toolBarContent(viewportSize: geo.size)
-                }
-              }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-
-            if bridge.toolMode == .ink || bridge.toolMode == .eraser {
-              HStack {
-                Spacer()
-                ToolConfigBar(bridge: bridge)
-              }
+            CanvasTopBarView(bridge: bridge, viewportWidth: geo.size.width)
               .padding(.horizontal, 16)
-            }
+              .padding(.top, 12)
 
             Spacer()
 
-            if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
-              SelectionBarView(
-                hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
-                isEditing: bridge.editSession != nil,
-                canGroup: bridge.selectionOverlay.can_group,
-                canUngroup: bridge.selectionOverlay.can_ungroup,
-                textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
-                inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
-                sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
-                connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
-                colors: bridge.colors,
-                onSetFont: { bridge.setSelectionFont($0) },
-                onSetAlign: { bridge.setSelectionAlign($0) },
-                onAdjustSize: { bridge.adjustSelectionFontSize($0) },
-                onToggleChrome: { bridge.toggleSelectionChrome() },
-                onSetInkColor: { bridge.setSelectionInkColor($0) },
-                onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
-                onSetSectionFill: { bridge.setSelectionSectionFill($0) },
-                onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
-                onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
-                onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
-                onRunAction: { actionId in
-                  bridge.runAction(
-                    id: actionId,
-                    viewportW: geo.size.width,
-                    viewportH: geo.size.height
-                  )
-                }
-              )
-              .padding(.horizontal, 16)
-            }
-
-            HStack {
-              FloatingBar {
-                Button {
-                  bridge.resetCamera()
-                } label: {
-                  Text("\(bridge.zoomPercent)%")
-                    .font(.subheadline.weight(.medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 68, minHeight: 36)
-                    .padding(.horizontal, 6)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut("0", modifiers: .command)
+            VStack(spacing: 8) {
+              if bridge.toolMode == .ink || bridge.toolMode == .eraser {
+                ToolConfigBar(bridge: bridge)
+                  .padding(.horizontal, 16)
               }
-              Spacer()
 
-              HStack(spacing: 8) {
-                #if DEBUG
-                  FloatingBar {
-                    HStack(spacing: 8) {
-                      if bridge.isIdle {
-                        Text("idle")
-                          .foregroundStyle(.secondary)
-                      } else {
-                        Text("\(bridge.fps) fps")
-                        Text(String(format: "%.2f ms", bridge.rustPrepMs))
-                          .foregroundStyle(.secondary)
-                      }
-                    }
-                    .font(.footnote.weight(.medium).monospacedDigit())
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
+              if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
+                SelectionBarView(
+                  hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
+                  isEditing: bridge.editSession != nil,
+                  canGroup: bridge.selectionOverlay.can_group,
+                  canUngroup: bridge.selectionOverlay.can_ungroup,
+                  textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
+                  inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
+                  sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
+                  connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
+                  colors: bridge.colors,
+                  onSetFont: { bridge.setSelectionFont($0) },
+                  onSetAlign: { bridge.setSelectionAlign($0) },
+                  onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+                  onToggleChrome: { bridge.toggleSelectionChrome() },
+                  onSetInkColor: { bridge.setSelectionInkColor($0) },
+                  onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
+                  onSetSectionFill: { bridge.setSelectionSectionFill($0) },
+                  onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
+                  onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
+                  onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
+                  onRunAction: { actionId in
+                    bridge.runAction(
+                      id: actionId,
+                      viewportW: geo.size.width,
+                      viewportH: geo.size.height
+                    )
                   }
-                #endif
+                )
+                .padding(.horizontal, 16)
+              }
 
-                ReviewFloatingTrigger(viewportSize: geo.size)
+              if geo.size.width >= 760 {
+                ZStack {
+                  #if DEBUG
+                    HStack {
+                      debugPerfPill
+                      Spacer()
+                    }
+                  #endif
+
+                  CanvasToolDockView(bridge: bridge, viewportSize: geo.size)
+
+                  HStack {
+                    Spacer()
+                    ReviewFloatingTrigger(viewportSize: geo.size, compact: geo.size.width < 980)
+                  }
+                }
+                .padding(.horizontal, 16)
+              } else {
+                VStack(spacing: 8) {
+                  HStack {
+                    Spacer()
+                    ReviewFloatingTrigger(viewportSize: geo.size, compact: true)
+                  }
+                  CanvasToolDockView(bridge: bridge, viewportSize: geo.size)
+                }
+                .padding(.horizontal, 12)
               }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            .padding(.bottom, 12)
           }
 
           if bridge.isPaletteOpen {
@@ -314,110 +189,23 @@ struct CanvasIPadApp: App {
     }
   }
 
-  @ViewBuilder
-  private func toolBarContent(viewportSize: CGSize) -> some View {
-    FloatingBar {
-      BarButton(
-        systemImage: "cursorarrow",
-        copyId: "toolbar.tool_select",
-        fallback: "Select",
-        active: bridge.toolMode == .select
-      ) {
-        bridge.setToolMode(.select)
+  #if DEBUG
+    private var debugPerfPill: some View {
+      FloatingBar {
+        HStack(spacing: 8) {
+          if bridge.isIdle {
+            Text("idle")
+              .foregroundStyle(.secondary)
+          } else {
+            Text("\(bridge.fps) fps")
+            Text(String(format: "%.2f ms", bridge.rustPrepMs))
+              .foregroundStyle(.secondary)
+          }
+        }
+        .font(.footnote.weight(.medium).monospacedDigit())
+        .padding(.horizontal, 10)
+        .frame(height: 36)
       }
-
-      BarButton(
-        systemImage: "lasso",
-        copyId: "toolbar.tool_lasso",
-        fallback: "Lasso",
-        active: bridge.toolMode == .lasso
-      ) {
-        bridge.setToolMode(.lasso)
-      }
-
-      BarButton(
-        systemImage: "hand.raised",
-        copyId: "toolbar.tool_hand",
-        fallback: "Hand",
-        active: bridge.toolMode == .hand
-      ) {
-        bridge.setToolMode(.hand)
-      }
-
-      BarButton(
-        systemImage: "textformat",
-        copyId: "toolbar.tool_text",
-        fallback: "Text",
-        active: bridge.toolMode == .text
-      ) {
-        bridge.setToolMode(.text)
-      }
-
-      BarButton(
-        systemImage: "rectangle.dashed",
-        copyId: "toolbar.tool_section",
-        fallback: "Section",
-        active: bridge.toolMode == .section
-      ) {
-        bridge.setToolMode(.section)
-      }
-
-      BarButton(
-        systemImage: "arrow.turn.down.right",
-        copyId: "toolbar.tool_connector",
-        fallback: "Connect",
-        active: bridge.toolMode == .connector
-      ) {
-        bridge.setToolMode(.connector)
-      }
-
-      BarButton(
-        systemImage: "pencil.tip",
-        copyId: "toolbar.tool_ink",
-        fallback: "Ink",
-        active: bridge.toolMode == .ink
-      ) {
-        bridge.setToolMode(.ink)
-      }
-
-      BarButton(
-        systemImage: "eraser",
-        copyId: "toolbar.tool_eraser",
-        fallback: "Erase",
-        active: bridge.toolMode == .eraser
-      ) {
-        bridge.setToolMode(.eraser)
-      }
-
-      Divider().frame(height: 18)
-
-      BarButton(systemImage: "plus", copyId: "toolbar.add_card", fallback: "New Card") {
-        bridge.runAction(
-          id: "board.create_card",
-          viewportW: viewportSize.width,
-          viewportH: viewportSize.height
-        )
-      }
-
-      BarButton(
-        systemImage: "arrow.uturn.backward",
-        copyId: "toolbar.undo",
-        fallback: "Undo",
-        disabled: !bridge.canUndo
-      ) {
-        bridge.undo()
-      }
-      .keyboardShortcut("z", modifiers: .command)
-
-      BarButton(
-        systemImage: "arrow.uturn.forward",
-        copyId: "toolbar.redo",
-        fallback: "Redo",
-        disabled: !bridge.canRedo
-      ) {
-        bridge.redo()
-      }
-      .keyboardShortcut("z", modifiers: [.command, .shift])
     }
-  }
+  #endif
 }
