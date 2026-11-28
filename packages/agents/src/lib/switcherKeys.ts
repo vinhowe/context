@@ -15,14 +15,14 @@ function isMacPlatform(): boolean {
 }
 
 function inTextInput(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(TEXT_INPUT_SELECTOR) !== null;
+  return typeof Element !== "undefined" && target instanceof Element && target.closest(TEXT_INPUT_SELECTOR) !== null;
 }
 
-function isQuickSwitchTrigger(event: KeyboardEvent, mac: boolean): boolean {
+export function isQuickSwitchTrigger(event: KeyboardEvent, mac: boolean, modalOpen: boolean): boolean {
   if (event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return false;
   if (event.metaKey && !event.ctrlKey) return true;
   if (!event.ctrlKey || event.metaKey) return false;
-  if (nav.picker !== null) return false;
+  if (modalOpen) return false;
   return !mac || !inTextInput(event.target);
 }
 
@@ -85,7 +85,8 @@ export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
       mruStore.stepMru(opts.getMruTargets(), event.shiftKey ? -1 : 1);
       return;
     }
-    if (!event.repeat && isQuickSwitchTrigger(event, mac)) {
+    const modalOpen = nav.picker !== null || mruStore.mode !== "closed";
+    if (!event.repeat && isQuickSwitchTrigger(event, mac, modalOpen)) {
       event.preventDefault();
       event.stopPropagation();
       const wasOpen = mruStore.mode === "quick";
