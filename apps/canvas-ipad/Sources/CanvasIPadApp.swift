@@ -52,7 +52,7 @@ private struct BarButton: View {
     Button(action: action) {
       HStack(spacing: 6) {
         Image(systemName: systemImage)
-          .font(.system(size: 14, weight: .medium))
+          .font(.body.weight(.medium))
         CopyText(id: copyId, fallback: fallback)
       }
     }
@@ -148,10 +148,10 @@ struct CanvasIPadApp: App {
                 } label: {
                   HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                      .font(.system(size: 14, weight: .medium))
+                      .font(.body.weight(.medium))
                     if bridge.hasHardwareKeyboard {
                       Text("⌘K")
-                        .font(.system(size: 12, weight: .medium).monospaced())
+                        .font(.footnote.weight(.medium).monospaced())
                         .foregroundStyle(.secondary)
                     }
                   }
@@ -163,11 +163,11 @@ struct CanvasIPadApp: App {
                     .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
                     .frame(width: 7, height: 7)
                   Text(bridge.syncStatus == .online ? "Synced" : "Offline")
-                    .font(.system(size: 13))
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                   if !bridge.remotePeers.isEmpty {
                     Text("+\(bridge.remotePeers.count)")
-                      .font(.system(size: 11, weight: .medium).monospacedDigit())
+                      .font(.caption.weight(.medium).monospacedDigit())
                       .padding(.horizontal, 6)
                       .padding(.vertical, 2)
                       .background(Color.primary.opacity(0.08), in: Capsule())
@@ -257,9 +257,10 @@ struct CanvasIPadApp: App {
                   bridge.resetCamera()
                 } label: {
                   Text("\(bridge.zoomPercent)%")
-                    .font(.system(size: 13, weight: .medium).monospacedDigit())
+                    .font(.subheadline.weight(.medium).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .frame(width: 64, height: 36)
+                    .frame(minWidth: 68, minHeight: 36)
+                    .padding(.horizontal, 6)
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -280,7 +281,7 @@ struct CanvasIPadApp: App {
                           .foregroundStyle(.secondary)
                       }
                     }
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .font(.footnote.weight(.medium).monospacedDigit())
                     .padding(.horizontal, 10)
                     .frame(height: 36)
                   }
@@ -295,6 +296,10 @@ struct CanvasIPadApp: App {
 
           if bridge.isPaletteOpen {
             CommandPaletteView(bridge: bridge, viewportSize: geo.size)
+          }
+
+          if review.isCapturingRegion {
+            RegionCaptureOverlay()
           }
         }
       }

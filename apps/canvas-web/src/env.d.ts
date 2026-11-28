@@ -89,6 +89,15 @@ declare module "$canvas-wasm" {
     ): boolean;
     visibleCardsJson(viewportW: number, viewportH: number): string;
     layoutMathJson(latex: string, displayMode: boolean): string;
+    updateHoverScreen(screenX: number, screenY: number): void;
+    selectPointerDown(screenX: number, screenY: number, shift: boolean): void;
+    selectPointerMove(screenX: number, screenY: number, shift: boolean): void;
+    selectPointerUp(screenX: number, screenY: number): void;
+    selectionOverlayJson(): string;
+    setSelectionFont(font: string): void;
+    setSelectionAlign(align: string): void;
+    adjustSelectionFontSize(deltaPx: number): void;
+    toggleSelectionChrome(): void;
   }
 
   export default function init(): Promise<InitOutput>;

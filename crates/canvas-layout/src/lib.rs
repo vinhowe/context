@@ -7,7 +7,7 @@ mod metrics;
 
 pub use markdown::{
     CardLayout, LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, layout_card_markdown,
-    layout_card_with_math,
+    layout_card_styled, layout_card_styled_with_math, layout_card_with_math,
 };
 pub use math::{BuiltInMathLayouter, MathLayout, MathLayouter, MathRule, MathRun};
 

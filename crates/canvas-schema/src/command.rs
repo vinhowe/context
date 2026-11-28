@@ -1,6 +1,14 @@
 use crate::{AgentTurnId, Node, NodeId};
-use canvas_math::Vec2;
+use canvas_math::{Rect, Vec2};
 use serde::{Deserialize, Serialize};
+
+/// Target bounds and rotation for a single node inside `Command::TransformNodes`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NodeTransform {
+    pub id: NodeId,
+    pub bounds: Rect,
+    pub rotation_rad: f64,
+}
 
 /// Every mutation enters the engine as a typed `Command`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -17,6 +25,14 @@ pub enum Command {
     TranslateNodes {
         ids: Vec<NodeId>,
         delta: Vec2,
+        agent_turn: Option<AgentTurnId>,
+    },
+    TransformNodes {
+        updates: Vec<NodeTransform>,
+        agent_turn: Option<AgentTurnId>,
+    },
+    UpdateNodes {
+        nodes: Vec<Node>,
         agent_turn: Option<AgentTurnId>,
     },
     ReparentNode {

@@ -1,8 +1,9 @@
 use crate::CanvasEngine;
+use crate::select::{hit_test_node, world_to_node_local};
 use crate::state::ToolState;
-use canvas_layout::{CardLayout, layout_card_markdown};
+use canvas_layout::{CardLayout, layout_card_styled};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind};
+use canvas_schema::{CardChrome, CardStyle, Node, NodeId, NodeKind, TextAlign, TextSizing};
 use canvas_sync::{TextCrdt, Utf16Splice};
 use serde::Serialize;
 
@@ -21,9 +22,10 @@ pub struct EditSessionView {
     pub zoom: f64,
     pub text: String,
     pub caret_utf16: usize,
+    pub style: CardStyle,
 }
 
-/// Visible card with Rust-computed portable Markdown + LaTeX layout projected to screen coords.
+/// Visible card or loose text node with Rust-computed layout projected to screen coords.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RenderedCard {
     pub node_id: String,
@@ -34,33 +36,28 @@ pub struct RenderedCard {
     pub rotation_rad: f64,
     pub zoom: f64,
     pub is_editing: bool,
+    pub style: CardStyle,
     pub layout: CardLayout,
 }
 
-/// Hit-test the top-most card containing `screen_pos` and enter `ToolState::EditingText`
+/// Hit-test the top-most card/loose-text containing `screen_pos` and enter `ToolState::EditingText`
 /// with the caret positioned on the clicked character via `CardLayout::hit_test_utf16`.
 pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<EditSessionView> {
     if !screen_pos.is_finite() {
         return None;
     }
     let world = engine.camera.screen_to_world(screen_pos);
-    let mut candidates: Vec<&Node> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Card { .. }) && point_in_rect(world, n.bounds))
-        .collect();
-    candidates.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    let target = candidates.pop()?.clone();
-    let text_key = card_text_key(&target)?;
+    let hit_id = hit_test_node(&engine.sync.view_doc, world, engine.camera.zoom)?;
+    let target = engine.sync.view_doc.nodes.get(&hit_id)?.clone();
+    let (text_key, style) = card_text_and_style(&target)?;
     let text = engine.sync.text.get_text(text_key);
-    let layout = layout_card_markdown(&text, target.bounds.width);
-    let local_x = world.x - target.bounds.x;
-    let local_y = world.y - target.bounds.y;
-    let caret_utf16 = layout.hit_test_utf16(&text, local_x, local_y);
+    let layout = layout_card_styled(&text, target.bounds.width, &style);
+    let local = world_to_node_local(world, target.bounds, target.rotation_rad);
+    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
+    engine.selection.clear();
+    engine.selection.insert(target.id.clone());
     engine.tool = ToolState::EditingText {
-        node_id: target.id.clone(),
+        node_id: target.id,
         caret_utf16,
     };
     active_edit_session(engine)
@@ -79,6 +76,32 @@ pub fn begin_editing_node(engine: &mut CanvasEngine, node_id: &NodeId) -> Option
     active_edit_session(engine)
 }
 
+/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish).
+pub fn end_editing(engine: &mut CanvasEngine) {
+    let ToolState::EditingText { node_id, .. } = &engine.tool else {
+        return;
+    };
+    let node_id = node_id.clone();
+    engine.tool = ToolState::Idle;
+    let is_empty_loose = engine
+        .sync
+        .view_doc
+        .nodes
+        .get(&node_id)
+        .and_then(card_text_and_style)
+        .is_some_and(|(key, style)| {
+            style.chrome == CardChrome::Loose && engine.sync.text.get_text(key).trim().is_empty()
+        });
+    if is_empty_loose {
+        let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
+            ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
+            inverse: Vec::new(),
+            agent_turn: None,
+        });
+        engine.selection.remove(&node_id);
+    }
+}
+
 /// Project the active Focus-Swap edit session into screen coordinates (or `None` if not editing).
 #[must_use]
 pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
@@ -90,7 +113,7 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         return None;
     };
     let node = engine.sync.view_doc.nodes.get(node_id)?;
-    let text_key = card_text_key(node)?;
+    let (text_key, style) = card_text_and_style(node)?;
     let text = engine.sync.text.get_text(text_key);
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let top_left = engine
@@ -107,10 +130,11 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         zoom: z,
         text,
         caret_utf16: *caret_utf16,
+        style,
     })
 }
 
-/// Apply a UTF-16 splice from the Focus-Swap native editor into `Loro` and update card height.
+/// Apply a UTF-16 splice from the Focus-Swap native editor into `Loro` and update card/loose bounds.
 pub fn apply_text_splice(
     engine: &mut CanvasEngine,
     node_id: &NodeId,
@@ -137,12 +161,12 @@ pub fn apply_text_splice(
         *caret_utf16 = next_caret;
     }
     if changed {
-        fit_card_height_to_layout(engine, node_id, &text_key);
+        fit_card_bounds_to_layout(engine, node_id, &text_key);
     }
     changed
 }
 
-/// Project all visible cards with their deterministic Rust Markdown + LaTeX layouts.
+/// Project all visible cards and loose text nodes with their deterministic Rust layouts.
 #[must_use]
 pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<RenderedCard> {
     let z = Camera::clamped_zoom(engine.camera.zoom);
@@ -168,21 +192,32 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
     cards
         .into_iter()
         .filter_map(|node| {
-            let text_key = card_text_key(node)?;
+            let (text_key, style) = card_text_and_style(node)?;
             let text = engine.sync.text.get_text(text_key);
-            let layout = layout_card_markdown(&text, node.bounds.width);
+            let layout = layout_card_styled(&text, node.bounds.width, &style);
             let top_left = engine
                 .camera
                 .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+            let world_w = if style.sizing == TextSizing::AutoWidth {
+                layout.size_width.max(node.bounds.width)
+            } else {
+                node.bounds.width
+            };
+            let world_h = if style.sizing == TextSizing::Fixed {
+                node.bounds.height
+            } else {
+                node.bounds.height.max(layout.size_height)
+            };
             Some(RenderedCard {
                 node_id: node.id.0.clone(),
                 screen_x: top_left.x,
                 screen_y: top_left.y,
-                screen_width: node.bounds.width * z,
-                screen_height: node.bounds.height.max(layout.size_height) * z,
+                screen_width: world_w * z,
+                screen_height: world_h * z,
                 rotation_rad: node.rotation_rad,
                 zoom: z,
                 is_editing: editing_id == Some(&node.id),
+                style,
                 layout,
             })
         })
@@ -196,25 +231,56 @@ pub(crate) fn card_text_key(node: &Node) -> Option<&str> {
     }
 }
 
-fn fit_card_height_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_key: &str) {
+pub(crate) fn card_text_and_style(node: &Node) -> Option<(&str, CardStyle)> {
+    match &node.kind {
+        NodeKind::Card {
+            text_key, style, ..
+        } => Some((text_key.as_str(), *style)),
+        _ => None,
+    }
+}
+
+fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_key: &str) {
     let Some(existing) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
         return;
     };
+    let Some((_, style)) = card_text_and_style(&existing) else {
+        return;
+    };
+    if style.sizing == TextSizing::Fixed {
+        return;
+    }
     let text = engine.sync.text.get_text(text_key);
-    let layout = layout_card_markdown(&text, existing.bounds.width);
-    let needed_h = layout.size_height.max(130.0);
-    if (needed_h - existing.bounds.height).abs() < 4.0 {
+    let layout = layout_card_styled(&text, existing.bounds.width, &style);
+    let min_h = match style.chrome {
+        CardChrome::Card => 130.0,
+        CardChrome::Loose => 24.0,
+    };
+    let needed_h = layout.size_height.max(min_h);
+    let needed_w = if style.sizing == TextSizing::AutoWidth {
+        layout.size_width.max(24.0)
+    } else {
+        existing.bounds.width
+    };
+    let dw = needed_w - existing.bounds.width;
+    let dh = needed_h - existing.bounds.height;
+    if dw.abs() < 2.0 && dh.abs() < 3.0 {
         return;
     }
     let mut resized = existing.clone();
+    resized.bounds.width = needed_w;
     resized.bounds.height = needed_h;
+    // Figma AutoWidth growth anchor: expand right (Left), outward (Center), or left (Right).
+    if style.sizing == TextSizing::AutoWidth && dw.abs() >= 2.0 {
+        match style.align {
+            TextAlign::Left => {}
+            TextAlign::Center => resized.bounds.x -= dw * 0.5,
+            TextAlign::Right => resized.bounds.x -= dw,
+        }
+    }
     let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
         ops: vec![canvas_schema::NodeOp::Upsert(resized)],
         inverse: vec![canvas_schema::NodeOp::Upsert(existing)],
         agent_turn: None,
     });
-}
-
-fn point_in_rect(p: Vec2, r: Rect) -> bool {
-    p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height
 }

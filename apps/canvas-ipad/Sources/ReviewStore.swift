@@ -30,6 +30,8 @@ final class ReviewStore {
 
   var reviewMode: Bool = false
   var isSheetOpen: Bool = false
+  var isCapturingRegion: Bool = false
+  var autoAttachPendingShot: Bool = false
   var selectedCopyId: String?
   var pendingScreenshot: Data?
 
@@ -180,6 +182,11 @@ final class ReviewStore {
     op.app = "canvas-ipad"
     appendOps([op])
     Task { await sync() }
+  }
+
+  func startRegionCapture() {
+    pendingScreenshot = captureKeyWindowPNG()
+    isCapturingRegion = true
   }
 
   func captureKeyWindowPNG() -> Data? {

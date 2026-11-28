@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Download, Eraser, Hand, PenTool, Plus, Redo2, Search, Undo2 } from "@lucide/svelte";
+  import { Download, Eraser, Hand, MousePointer2, PenTool, Plus, Redo2, Search, Type, Undo2 } from "@lucide/svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
@@ -76,11 +76,31 @@
     <Button
       variant={toolMode === "select" ? "default" : "ghost"}
       aria-pressed={toolMode === "select"}
-      title="Pan / Select (V)"
+      title="Select (V)"
       onclick={() => onRunAction("tool.select")}
     >
-      <Hand class="size-3.5" />
+      <MousePointer2 class="size-3.5" />
       <Copy id="toolbar.tool_select" />
+    </Button>
+
+    <Button
+      variant={toolMode === "hand" ? "default" : "ghost"}
+      aria-pressed={toolMode === "hand"}
+      title="Hand / Pan (H)"
+      onclick={() => onRunAction("tool.hand")}
+    >
+      <Hand class="size-3.5" />
+      <Copy id="toolbar.tool_hand" />
+    </Button>
+
+    <Button
+      variant={toolMode === "text" ? "default" : "ghost"}
+      aria-pressed={toolMode === "text"}
+      title="Text (T)"
+      onclick={() => onRunAction("tool.text")}
+    >
+      <Type class="size-3.5" />
+      <Copy id="toolbar.tool_text" />
     </Button>
 
     <Button

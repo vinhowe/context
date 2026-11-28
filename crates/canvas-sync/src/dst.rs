@@ -80,6 +80,7 @@ impl SimPeer {
             kind: NodeKind::Card {
                 text_key: id.0,
                 fill: Oklch::new(0.7, 0.05, 220.0, 1.0),
+                style: canvas_schema::CardStyle::default(),
             },
             extra: BTreeMap::new(),
         }

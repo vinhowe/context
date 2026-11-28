@@ -10,20 +10,21 @@ mod ink;
 mod keymap;
 mod presence;
 mod resolve;
+mod select;
 mod state;
 
-use canvas_layout::layout_card_markdown;
+use canvas_layout::layout_card_styled;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, ClientId, Command, InputEvent, Node, NodeId, NodeKind, Rejection,
-    SemanticNode, SemanticRole, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
-    ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, Command, InputEvent, Node, NodeId, NodeKind,
+    Rejection, SemanticNode, SemanticRole, SemanticTree, StylusSample, SyncClientMsg,
+    SyncServerMsg, TextAlign, TextFont, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, TextCrdt, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
 use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub use actions::{ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard};
@@ -33,7 +34,8 @@ pub use frame::{
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
 pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
-pub use state::{ActiveErase, ToolMode, ToolState, WetInkStroke};
+pub use select::{ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView};
+pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
 const MAX_ACTION_MRU: usize = 32;
@@ -46,6 +48,9 @@ pub struct CanvasEngine {
     pub tool_mode: ToolMode,
     pub previous_tool: ToolMode,
     pub tool: ToolState,
+    pub selection: BTreeSet<NodeId>,
+    pub(crate) hovered_node: Option<NodeId>,
+    pub(crate) hover_screen: Option<Vec2>,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
@@ -81,6 +86,9 @@ impl CanvasEngine {
             tool_mode: ToolMode::Select,
             previous_tool: ToolMode::Eraser,
             tool: ToolState::Idle,
+            selection: BTreeSet::new(),
+            hovered_node: None,
+            hover_screen: None,
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
             space_pan_active: false,
@@ -166,11 +174,51 @@ impl CanvasEngine {
         editing::begin_editing_node(self, node_id)
     }
 
-    /// Exit Focus-Swap editing back to `ToolState::Idle`.
+    /// Exit Focus-Swap editing back to `ToolState::Idle` (auto-deleting empty loose text).
     pub fn end_editing(&mut self) {
-        if matches!(self.tool, ToolState::EditingText { .. }) {
-            self.tool = ToolState::Idle;
-        }
+        editing::end_editing(self);
+    }
+
+    /// Update pointer hover hit-test for selection handles & loose-text outlines.
+    pub fn update_hover_screen(&mut self, screen: Vec2) {
+        select::update_hover(self, screen);
+    }
+
+    /// Pointer down in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
+    pub fn select_pointer_down(&mut self, screen: Vec2, shift: bool) {
+        select::pointer_down(self, screen, shift);
+    }
+
+    /// Pointer move in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
+    pub fn select_pointer_move(&mut self, screen: Vec2, shift: bool) {
+        select::pointer_move(self, screen, shift);
+    }
+
+    /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
+    pub fn select_pointer_up(&mut self, screen: Vec2) {
+        select::pointer_up(self, screen);
+    }
+
+    /// Project selection box, 8 resize handles, rotation handle, hover outline, marquee, & snap guides.
+    #[must_use]
+    pub fn selection_overlay(&self) -> SelectionOverlayView {
+        select::project_selection_overlay(self)
+    }
+
+    pub fn set_selection_font(&mut self, font: TextFont) {
+        select::set_selected_font(self, font);
+    }
+
+    pub fn set_selection_align(&mut self, align: TextAlign) {
+        select::set_selected_align(self, align);
+    }
+
+    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
+        select::adjust_selected_font_size(self, delta_px);
+    }
+
+    pub fn toggle_selection_chrome(&mut self) {
+        select::toggle_selected_chrome(self);
     }
 
     /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
@@ -205,11 +253,7 @@ impl CanvasEngine {
         let cursor_world = screen_pos
             .filter(|p| p.is_finite())
             .map(|p| self.camera.screen_to_world(p));
-        let tool = match self.tool_mode {
-            ToolMode::Select => "select",
-            ToolMode::Ink => "ink",
-            ToolMode::Eraser => "eraser",
-        };
+        let tool = self.tool_mode.as_str();
         let wet_ink = match &self.tool {
             ToolState::DrawingInk(wet) => Some(canvas_schema::InkStroke {
                 origin: wet.origin,
@@ -324,6 +368,19 @@ impl CanvasEngine {
     /// # Errors
     /// Returns [`Rejection`] if geometry is non-finite.
     pub fn create_card(&mut self, bounds: Rect, label: &str) -> Result<NodeId, Rejection> {
+        self.create_styled_card(bounds, label, CardStyle::default())
+    }
+
+    /// Deterministically create a styled Card or Loose Text node through `Command::CreateNode`.
+    ///
+    /// # Errors
+    /// Returns [`Rejection`] if geometry is non-finite.
+    pub fn create_styled_card(
+        &mut self,
+        bounds: Rect,
+        label: &str,
+        style: CardStyle,
+    ) -> Result<NodeId, Rejection> {
         let id = self.alloc_node_id("card");
         let z_order = format!("a{:06}", self.next_id_seq);
         let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
@@ -336,6 +393,7 @@ impl CanvasEngine {
             kind: NodeKind::Card {
                 text_key: id.0.clone(),
                 fill,
+                style,
             },
             extra: BTreeMap::new(),
         };
@@ -343,14 +401,16 @@ impl CanvasEngine {
             node,
             agent_turn: None,
         })?;
-        let _ = self.sync.apply_local_text_splice(
-            &id.0,
-            &Utf16Splice {
-                utf16_start: 0,
-                utf16_delete_len: 0,
-                insert_text: label.to_owned(),
-            },
-        );
+        if !label.is_empty() {
+            let _ = self.sync.apply_local_text_splice(
+                &id.0,
+                &Utf16Splice {
+                    utf16_start: 0,
+                    utf16_delete_len: 0,
+                    insert_text: label.to_owned(),
+                },
+            );
+        }
         Ok(id)
     }
 
@@ -472,7 +532,7 @@ impl CanvasEngine {
         match prev {
             ToolState::Erasing(erase) => cancel_erase(erase, &mut self.sync.view_doc),
             ToolState::DrawingInk(_) => self.queue_presence_screen(None),
-            _ => {}
+            other => select::cancel_select_gesture(self, other),
         }
     }
 
@@ -519,7 +579,7 @@ impl CanvasEngine {
                 });
                 self.tool = ToolState::Erasing(active);
             }
-            ToolMode::Select => {}
+            ToolMode::Select | ToolMode::Hand | ToolMode::Text => {}
         }
     }
 
@@ -546,7 +606,11 @@ impl CanvasEngine {
                 }
             }
             ToolState::Idle
-            | ToolState::Translating { .. }
+            | ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. }
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
         }
@@ -582,7 +646,11 @@ impl CanvasEngine {
                 }
             }
             ToolState::Idle
-            | ToolState::Translating { .. }
+            | ToolState::Marquee { .. }
+            | ToolState::Dragging(_)
+            | ToolState::Resizing(_)
+            | ToolState::Rotating(_)
+            | ToolState::CreatingText { .. }
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
         }
@@ -600,9 +668,11 @@ impl CanvasEngine {
             n.bounds.height * z,
         );
         let (role, label, heading_level, spoken_math, math_ml, markdown_source) = match &n.kind {
-            NodeKind::Card { text_key, .. } => {
+            NodeKind::Card {
+                text_key, style, ..
+            } => {
                 let text = self.sync.text.get_text(text_key);
-                let layout = layout_card_markdown(&text, n.bounds.width);
+                let layout = layout_card_styled(&text, n.bounds.width, style);
                 let label = if layout.spoken_text.is_empty() {
                     "Empty card".to_owned()
                 } else {
@@ -1115,5 +1185,97 @@ mod tests {
                 .as_deref()
                 .is_some_and(|m| m.contains("<msup>"))
         );
+    }
+
+    #[test]
+    fn select_marquee_drag_snap_and_duplicate_work_atomically() {
+        let mut engine = CanvasEngine::new(BoardId("select-3a".to_owned()));
+        let a = engine
+            .create_card(Rect::new(40.0, 40.0, 120.0, 80.0), "Card A")
+            .unwrap();
+        let b = engine
+            .create_card(Rect::new(240.0, 40.0, 120.0, 80.0), "Card B")
+            .unwrap();
+
+        // Marquee over both cards selects both.
+        engine.set_tool_mode(ToolMode::Select);
+        engine.select_pointer_down(Vec2::new(10.0, 10.0), false);
+        engine.select_pointer_move(Vec2::new(380.0, 140.0), false);
+        engine.select_pointer_up(Vec2::new(380.0, 140.0));
+        assert_eq!(engine.selection.len(), 2);
+
+        // Nudge right shifts both by 1px and undoes atomically.
+        let _ = engine.run_action(ActionId::NudgeRight, Vec2::new(800.0, 600.0));
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.x - 41.0).abs() < 1e-6);
+        assert!((engine.doc().nodes.get(&b).unwrap().bounds.x - 241.0).abs() < 1e-6);
+        assert!(engine.undo());
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.x - 40.0).abs() < 1e-6);
+
+        // Clear selection, then drag Card A so its top aligns with Card B (within 3px -> snaps cleanly to y=40.0).
+        let _ = engine.run_action(ActionId::ClearSelection, Vec2::new(800.0, 600.0));
+        engine.select_pointer_down(Vec2::new(80.0, 70.0), false);
+        engine.select_pointer_move(Vec2::new(80.0, 73.0), false);
+        let overlay = engine.selection_overlay();
+        assert!(!overlay.snap_guides.is_empty());
+        engine.select_pointer_up(Vec2::new(80.0, 73.0));
+        assert!((engine.doc().nodes.get(&a).unwrap().bounds.y - 40.0).abs() < 1e-6);
+
+        // Duplicate clones node and Loro text cleanly.
+        let _ = engine.run_action(ActionId::DuplicateSelection, Vec2::new(800.0, 600.0));
+        assert_eq!(engine.doc().nodes.len(), 3);
+        let dup_id = engine.selection.iter().next().unwrap().clone();
+        assert_ne!(dup_id, a);
+        assert_eq!(engine.sync.text.get_text(&dup_id.0), "Card A");
+    }
+
+    #[test]
+    fn loose_text_click_auto_width_drag_auto_height_and_empty_auto_delete() {
+        use canvas_schema::{CardChrome, TextAlign, TextFont, TextSizing};
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("loose-text".to_owned()));
+        // 1. Click with Text tool creates AutoWidth loose text and enters editing.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!(session.style.chrome, CardChrome::Loose);
+        assert_eq!(session.style.sizing, TextSizing::AutoWidth);
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+
+        // Leaving an empty loose text node auto-deletes it on end_editing.
+        engine.end_editing();
+        assert!(engine.doc().nodes.is_empty());
+
+        // 2. Drag with Text tool creates fixed-width AutoHeight loose text.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(50.0, 50.0), false);
+        engine.select_pointer_move(Vec2::new(260.0, 90.0), false);
+        engine.select_pointer_up(Vec2::new(260.0, 90.0));
+        let session2 = engine.active_edit_session().unwrap();
+        assert_eq!(session2.style.sizing, TextSizing::AutoHeight);
+        let node_id = NodeId(session2.node_id);
+        let _ = engine.apply_text_splice(
+            &node_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "IBM Plex Mono note".to_owned(),
+            },
+            18,
+        );
+        engine.end_editing();
+        assert_eq!(engine.doc().nodes.len(), 1);
+
+        // 3. Font voice, align, size, and Card <-> Loose toggle work through selection APIs.
+        engine.set_selection_font(TextFont::Mono);
+        engine.set_selection_align(TextAlign::Center);
+        engine.adjust_selection_font_size(4.0);
+        engine.toggle_selection_chrome();
+        let style = engine.selection_overlay().active_text_style.unwrap();
+        assert_eq!(style.font, TextFont::Mono);
+        assert_eq!(style.align, TextAlign::Center);
+        assert!((style.base_font_size - 20.0).abs() < 1e-6);
+        assert_eq!(style.chrome, CardChrome::Card);
     }
 }

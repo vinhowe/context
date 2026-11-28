@@ -208,6 +208,7 @@ mod tests {
             kind: NodeKind::Card {
                 text_key: "AI Summary".to_owned(),
                 fill: Oklch::new(0.7, 0.1, 240.0, 1.0),
+                style: canvas_schema::CardStyle::default(),
             },
             extra: BTreeMap::new(),
         };

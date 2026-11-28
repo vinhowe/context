@@ -7,7 +7,7 @@ use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
-    SyncServerMsg,
+    SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -37,6 +37,8 @@ impl WasmCanvas {
         let next = match mode {
             "ink" => ToolMode::Ink,
             "eraser" => ToolMode::Eraser,
+            "hand" => ToolMode::Hand,
+            "text" => ToolMode::Text,
             _ => ToolMode::Select,
         };
         self.engine.set_tool_mode(next);
@@ -45,11 +47,7 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = toolMode)]
     #[must_use]
     pub fn tool_mode(&self) -> String {
-        match self.engine.tool_mode {
-            ToolMode::Select => "select".to_owned(),
-            ToolMode::Ink => "ink".to_owned(),
-            ToolMode::Eraser => "eraser".to_owned(),
-        }
+        self.engine.tool_mode.as_str().to_owned()
     }
 
     #[wasm_bindgen(js_name = toggleEraser)]
@@ -586,6 +584,71 @@ impl WasmCanvas {
         let laid = BuiltInMathLayouter.layout_math(latex, display_mode);
         serde_json::to_string(&laid)
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = updateHoverScreen)]
+    pub fn update_hover_screen(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine
+            .update_hover_screen(Vec2::new(screen_x, screen_y));
+    }
+
+    #[wasm_bindgen(js_name = selectPointerDown)]
+    pub fn select_pointer_down(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
+        self.engine
+            .select_pointer_down(Vec2::new(screen_x, screen_y), shift);
+    }
+
+    #[wasm_bindgen(js_name = selectPointerMove)]
+    pub fn select_pointer_move(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
+        self.engine
+            .select_pointer_move(Vec2::new(screen_x, screen_y), shift);
+    }
+
+    #[wasm_bindgen(js_name = selectPointerUp)]
+    pub fn select_pointer_up(&mut self, screen_x: f64, screen_y: f64) {
+        self.engine.select_pointer_up(Vec2::new(screen_x, screen_y));
+    }
+
+    /// Return current Rust-projected selection box, handles, hover outline, marquee, & snap guides.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = selectionOverlayJson)]
+    pub fn selection_overlay_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.engine.selection_overlay())
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = setSelectionFont)]
+    pub fn set_selection_font(&mut self, font: &str) {
+        let parsed = match font {
+            "sans" => TextFont::Sans,
+            "rounded" => TextFont::Rounded,
+            "sketch" => TextFont::Sketch,
+            "mono" => TextFont::Mono,
+            _ => TextFont::Serif,
+        };
+        self.engine.set_selection_font(parsed);
+    }
+
+    #[wasm_bindgen(js_name = setSelectionAlign)]
+    pub fn set_selection_align(&mut self, align: &str) {
+        let parsed = match align {
+            "center" => TextAlign::Center,
+            "right" => TextAlign::Right,
+            _ => TextAlign::Left,
+        };
+        self.engine.set_selection_align(parsed);
+    }
+
+    #[wasm_bindgen(js_name = adjustSelectionFontSize)]
+    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
+        self.engine.adjust_selection_font_size(delta_px);
+    }
+
+    #[wasm_bindgen(js_name = toggleSelectionChrome)]
+    pub fn toggle_selection_chrome(&mut self) {
+        self.engine.toggle_selection_chrome();
     }
 }
 

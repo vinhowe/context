@@ -2,18 +2,6 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-interface CdpTarget {
-  webSocketDebuggerUrl?: string;
-  type?: string;
-}
-
-interface CdpMessage {
-  id?: number;
-  method?: string;
-  params?: Record<string, unknown>;
-  result?: Record<string, unknown>;
-}
-
 interface CdpSession {
   send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
   evalJson: <T>(expression: string) => Promise<T>;
@@ -26,26 +14,15 @@ const CHROME_BIN = process.env.CHROME_BIN ?? "/usr/local/bin/google-chrome";
 const BASE_URL = process.env.CANVAS_WEB_URL ?? "http://127.0.0.1:5175";
 const SHOT_PATH = process.env.CANVAS_VERIFY_SHOT ?? "/tmp/canvas-web-verify.png";
 const BOARD_ID = `verify-${Date.now()}`;
-
-const SAMPLE_CARD = [
-  "# Card Verify",
-  "",
-  "Write Markdown or $E = mc^2$ !",
-  "",
-  "$$",
-  "\\begin{aligned}",
-  "a &= b + c \\\\",
-  "x + y &= \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
-  "\\end{aligned}",
-  "$$",
-].join("\n");
+const SAMPLE_CARD =
+  "# Card Verify\n\nWrite Markdown or $E = mc^2$ !\n\n$$\n\\begin{aligned}\na &= b + c \\\\\nx + y &= \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\n\\end{aligned}\n$$";
 
 async function waitForPageTarget(port: number): Promise<string> {
   const deadline = Date.now() + 8000;
   while (Date.now() < deadline) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-      const tabs = (await res.json()) as CdpTarget[];
+      const tabs = (await res.json()) as { webSocketDebuggerUrl?: string; type?: string }[];
       const page = tabs.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
       if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
     } catch {
@@ -62,33 +39,29 @@ async function connectCdp(wsUrl: string): Promise<CdpSession> {
     ws.addEventListener("open", () => resolve(), { once: true });
     ws.addEventListener("error", () => reject(new Error("CDP WebSocket failed")), { once: true });
   });
-
   let nextId = 1;
   const pending = new Map<number, (result: Record<string, unknown>) => void>();
   const errors: string[] = [];
-
   ws.addEventListener("message", (ev) => {
-    const msg = JSON.parse(String(ev.data)) as CdpMessage;
+    const msg = JSON.parse(String(ev.data)) as {
+      id?: number;
+      method?: string;
+      params?: Record<string, unknown>;
+      result?: Record<string, unknown>;
+    };
     if (msg.id !== undefined) {
-      const cb = pending.get(msg.id);
-      if (cb) {
-        pending.delete(msg.id);
-        cb(msg.result ?? {});
-      }
+      pending.get(msg.id)?.(msg.result ?? {});
+      pending.delete(msg.id);
       return;
     }
-    if (msg.method === "Runtime.exceptionThrown") {
-      errors.push(`exception: ${JSON.stringify(msg.params)}`);
-    }
+    if (msg.method === "Runtime.exceptionThrown") errors.push(`exception: ${JSON.stringify(msg.params)}`);
     if (msg.method === "Runtime.consoleAPICalled" && msg.params?.type === "error") {
       errors.push(`console.error: ${JSON.stringify(msg.params.args)}`);
     }
   });
-
   const send = (method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
     new Promise((resolve, reject) => {
-      const id = nextId;
-      nextId += 1;
+      const id = nextId++;
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(`CDP timeout on ${method}`));
@@ -99,13 +72,10 @@ async function connectCdp(wsUrl: string): Promise<CdpSession> {
       });
       ws.send(JSON.stringify({ id, method, params }));
     });
-
   const evalJson = async <T>(expression: string): Promise<T> => {
     const res = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-    const val = (res.result as { value?: T } | undefined)?.value;
-    return val as T;
+    return (res.result as { value?: T } | undefined)?.value as T;
   };
-
   return { send, evalJson, errors, close: () => ws.close() };
 }
 
@@ -229,6 +199,47 @@ async function verifyVimModeFlow(cdp: CdpSession): Promise<string> {
   return `${initialMode}->${afterI}->${afterFirstEsc}->closed`;
 }
 
+async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: number; looseFont: string }> {
+  const center = await cdp.evalJson<{ x: number; y: number }>(
+    `(() => { const r = document.querySelector("[data-card-id]").getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; })()`,
+  );
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: center.x,
+    y: center.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: center.x,
+    y: center.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await waitForSelector(cdp, "[data-selection-box]");
+  const handles = await cdp.evalJson<number>(`document.querySelectorAll("[data-selection-handle]").length`);
+  if (handles !== 8) throw new Error(`Expected 8 resize handles, got ${handles}`);
+
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT", text: "t" });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT" });
+  await delay(100);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 110, y: 180, button: "left", clickCount: 1 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 110, y: 180, button: "left", clickCount: 1 });
+  await waitForSelector(cdp, '[data-card-editor][data-card-chrome="loose"]');
+  await cdp.send("Input.insertText", { text: "Loose IBM Plex Mono" });
+  await delay(120);
+  await cdp.evalJson(`document.querySelector('[data-font-choice="mono"]')?.click()`);
+  await delay(120);
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await waitForSelector(cdp, '[data-card-chrome="loose"][data-card-font="mono"]');
+  await delay(200);
+  const looseFont = await cdp.evalJson<string>(
+    `document.querySelector('[data-card-chrome="loose"]')?.getAttribute("data-card-font") ?? ""`,
+  );
+  return { handles, looseFont };
+}
+
 async function runVerification(cdp: CdpSession): Promise<void> {
   await cdp.send("Runtime.enable");
   await cdp.send("Page.enable");
@@ -236,6 +247,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
   await delay(1200);
 
   const { liveMathWidgets, report } = await verifyLivePreviewAndOverlap(cdp);
+  const selectReport = await verifySelectAndLooseText(cdp);
   const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
   if (typeof shot.data === "string") {
     writeFileSync(SHOT_PATH, Buffer.from(shot.data, "base64"));
@@ -247,8 +259,8 @@ async function runVerification(cdp: CdpSession): Promise<void> {
   await waitForSelector(cdp, "[data-card-id]", 8000);
   await delay(500);
   const afterReload = await checkRenderedCardDom(cdp);
-  if (afterReload.cardCount < 1 || afterReload.runCount < 5) {
-    throw new Error(`Card did not persist after reload: ${JSON.stringify(afterReload)}`);
+  if (afterReload.cardCount < 2 || afterReload.runCount < 6) {
+    throw new Error(`Nodes did not persist after reload: ${JSON.stringify(afterReload)}`);
   }
   if (cdp.errors.length > 0) {
     throw new Error(`Browser errors detected:\n${cdp.errors.join("\n")}`);
@@ -259,9 +271,11 @@ async function runVerification(cdp: CdpSession): Promise<void> {
       ok: true,
       board: BOARD_ID,
       liveMathWidgets,
+      ...selectReport,
       vimFlow,
       cardRuns: report.runCount,
       overlaps: report.overlaps.length,
+      persistedCardsAfterReload: afterReload.cardCount,
       persistedRunsAfterReload: afterReload.runCount,
       screenshot: SHOT_PATH,
     }),

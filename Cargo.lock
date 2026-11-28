@@ -207,6 +207,7 @@ name = "canvas-layout"
 version = "0.1.0"
 dependencies = [
  "canvas-math",
+ "canvas-schema",
  "pulldown-cmark",
  "serde",
 ]

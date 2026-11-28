@@ -1,12 +1,14 @@
 use crate::math::{BuiltInMathLayouter, MathLayouter};
-use crate::metrics::{baseline_from_top, measure_text};
+use crate::metrics::{FontSpec, baseline_from_top, measure_text, measure_text_styled};
 use canvas_math::Rect;
+use canvas_schema::{CardChrome, CardStyle, TextAlign, TextSizing};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 
 const CARD_PAD_X: f64 = 16.0;
 const CARD_PAD_Y: f64 = 14.0;
-const BODY_FONT_SIZE: f64 = 14.0;
+const LOOSE_PAD_X: f64 = 6.0;
+const LOOSE_PAD_Y: f64 = 4.0;
 
 /// Exact mapping from UTF-8 byte range in Markdown/LaTeX source to rendered local box.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -124,7 +126,13 @@ impl CardLayout {
 /// Lay out a Markdown + LaTeX card deterministically using `pulldown-cmark` + `BuiltInMathLayouter`.
 #[must_use]
 pub fn layout_card_markdown(markdown: &str, max_width: f64) -> CardLayout {
-    layout_card_with_math(markdown, max_width, &BuiltInMathLayouter)
+    layout_card_styled(markdown, max_width, &CardStyle::default())
+}
+
+/// Lay out a Card or Loose Text node honoring its `CardStyle` (chrome padding, auto-width, align, font, size).
+#[must_use]
+pub fn layout_card_styled(markdown: &str, max_width: f64, style: &CardStyle) -> CardLayout {
+    layout_card_styled_with_math(markdown, max_width, style, &BuiltInMathLayouter)
 }
 
 /// Lay out a Markdown + LaTeX card with any [`MathLayouter`] implementation.
@@ -134,8 +142,27 @@ pub fn layout_card_with_math(
     max_width: f64,
     math: &dyn MathLayouter,
 ) -> CardLayout {
-    let inner_w = (max_width - CARD_PAD_X * 2.0).max(80.0);
-    let mut ctx = LayoutBuilder::new(inner_w, math);
+    layout_card_styled_with_math(markdown, max_width, &CardStyle::default(), math)
+}
+
+/// Lay out a styled Card or Loose Text node with any [`MathLayouter`] implementation.
+#[must_use]
+pub fn layout_card_styled_with_math(
+    markdown: &str,
+    max_width: f64,
+    style: &CardStyle,
+    math: &dyn MathLayouter,
+) -> CardLayout {
+    let (pad_x, pad_y) = match style.chrome {
+        CardChrome::Card => (CARD_PAD_X, CARD_PAD_Y),
+        CardChrome::Loose => (LOOSE_PAD_X, LOOSE_PAD_Y),
+    };
+    let inner_w = if style.sizing == TextSizing::AutoWidth {
+        10_000.0
+    } else {
+        (max_width - pad_x * 2.0).max(40.0)
+    };
+    let mut ctx = LayoutBuilder::new(inner_w, pad_x, pad_y, *style, math);
     let parser = Parser::new_ext(
         markdown,
         Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH,
@@ -161,9 +188,13 @@ struct LineState {
 
 struct LayoutBuilder<'a> {
     inner_w: f64,
+    pad_x: f64,
+    pad_y: f64,
+    style: CardStyle,
     math: &'a dyn MathLayouter,
     cursor_x: f64,
     cursor_y: f64,
+    max_content_x: f64,
     indent: f64,
     bold: bool,
     italic: bool,
@@ -180,12 +211,22 @@ struct LayoutBuilder<'a> {
 }
 
 impl<'a> LayoutBuilder<'a> {
-    fn new(inner_w: f64, math: &'a dyn MathLayouter) -> Self {
+    fn new(
+        inner_w: f64,
+        pad_x: f64,
+        pad_y: f64,
+        style: CardStyle,
+        math: &'a dyn MathLayouter,
+    ) -> Self {
         Self {
             inner_w,
+            pad_x,
+            pad_y,
+            style,
             math,
-            cursor_x: CARD_PAD_X,
-            cursor_y: CARD_PAD_Y,
+            cursor_x: pad_x,
+            cursor_y: pad_y,
+            max_content_x: pad_x,
             indent: 0.0,
             bold: false,
             italic: false,
@@ -200,6 +241,10 @@ impl<'a> LayoutBuilder<'a> {
             spoken_parts: Vec::new(),
             math_mls: Vec::new(),
         }
+    }
+
+    fn body_size(&self) -> f64 {
+        self.style.base_font_size.clamp(10.0, 128.0)
     }
 
     fn handle_event(&mut self, event: &Event<'_>, byte_start: usize, byte_end: usize) {
@@ -219,14 +264,25 @@ impl<'a> LayoutBuilder<'a> {
             Event::InlineMath(latex) => self.emit_math(latex.as_ref(), false, byte_start, byte_end),
             Event::DisplayMath(latex) => self.emit_math(latex.as_ref(), true, byte_start, byte_end),
             Event::Code(code) => self.emit_inline_code(code.as_ref(), byte_start, byte_end),
-            Event::SoftBreak => self.emit_space(),
+            Event::SoftBreak => {
+                if self.style.sizing == TextSizing::AutoWidth {
+                    self.flush_line(0.0);
+                } else {
+                    self.emit_space();
+                }
+            }
             Event::HardBreak => self.flush_line(0.0),
             Event::Rule => {
                 self.flush_line(4.0);
+                let rule_w = if self.style.sizing == TextSizing::AutoWidth {
+                    (self.max_content_x - self.pad_x).max(80.0)
+                } else {
+                    self.inner_w
+                };
                 self.rules.push(LayoutRule {
-                    x: CARD_PAD_X,
+                    x: self.pad_x,
                     y: self.cursor_y + 4.0,
-                    width: self.inner_w,
+                    width: rule_w,
                     thickness: 1.0,
                 });
                 self.cursor_y += 12.0;
@@ -263,15 +319,16 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_list_bullet(&mut self) {
-        let base = baseline_from_top(RunKind::Prose, BODY_FONT_SIZE);
-        let x = CARD_PAD_X + self.indent - 12.0;
-        self.record_line_metrics(base + 2.0, BODY_FONT_SIZE * 0.45);
+        let body = self.body_size();
+        let base = baseline_from_top(RunKind::Prose, body);
+        let x = self.pad_x + self.indent - 12.0;
+        self.record_line_metrics(base + 2.0, body * 0.45);
         self.runs.push(LayoutRun {
             x,
             y: -base,
             width: 8.0,
-            height: BODY_FONT_SIZE,
-            font_size: BODY_FONT_SIZE,
+            height: body,
+            font_size: body,
             bold: false,
             italic: false,
             kind: RunKind::Prose,
@@ -279,7 +336,7 @@ impl<'a> LayoutBuilder<'a> {
             byte_start: 0,
             byte_end: 0,
         });
-        self.cursor_x = CARD_PAD_X + self.indent;
+        self.cursor_x = self.pad_x + self.indent;
         self.line.pending_space = false;
     }
 
@@ -303,11 +360,12 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn current_font_size(&self) -> f64 {
+        let body = self.body_size();
         match self.heading {
-            Some(1) => 21.0,
-            Some(2) => 17.5,
-            Some(_) => 15.0,
-            None => BODY_FONT_SIZE,
+            Some(1) => body * 1.5,
+            Some(2) => body * 1.25,
+            Some(_) => body * 1.08,
+            None => body,
         }
     }
 
@@ -320,12 +378,15 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn current_space_width(&self) -> f64 {
-        measure_text(
+        measure_text_styled(
             " ",
-            self.current_run_kind(),
-            self.current_font_size(),
-            self.bold,
-            self.italic,
+            FontSpec {
+                kind: self.current_run_kind(),
+                font: self.style.font,
+                font_size: self.current_font_size(),
+                bold: self.bold,
+                italic: self.italic,
+            },
         )
     }
 
@@ -337,32 +398,38 @@ impl<'a> LayoutBuilder<'a> {
 
     fn flush_line(&mut self, extra_gap: f64) {
         if self.line.has_content {
+            self.max_content_x = self.max_content_x.max(self.cursor_x);
             let baseline_y = self.cursor_y + self.line.ascent;
+            let align_dx = self.line_align_dx();
             if let Some(slice) = self.runs.get_mut(self.line.start_run..) {
                 for run in slice {
+                    run.x += align_dx;
                     run.y += baseline_y;
                 }
             }
             if let Some(slice) = self.rules.get_mut(self.line.start_rule..) {
                 for rule in slice {
+                    rule.x += align_dx;
                     rule.y += baseline_y;
                 }
             }
             if let Some(slice) = self.pills.get_mut(self.line.start_pill..) {
                 for pill in slice {
+                    pill.rect.x += align_dx;
                     pill.rect.y += baseline_y;
                 }
             }
             if let Some(slice) = self.glyph_boxes.get_mut(self.line.start_box..) {
                 for b in slice {
+                    b.rect.x += align_dx;
                     b.rect.y += baseline_y;
                 }
             }
             self.cursor_y += self.line.ascent + self.line.descent + extra_gap;
-        } else if extra_gap > 0.0 && self.cursor_y > CARD_PAD_Y {
+        } else if extra_gap > 0.0 && self.cursor_y > self.pad_y {
             self.cursor_y += extra_gap;
         }
-        self.cursor_x = CARD_PAD_X + self.indent;
+        self.cursor_x = self.pad_x + self.indent;
         self.line = LineState {
             pending_space: false,
             has_content: false,
@@ -373,6 +440,19 @@ impl<'a> LayoutBuilder<'a> {
             start_pill: self.pills.len(),
             start_box: self.glyph_boxes.len(),
         };
+    }
+
+    fn line_align_dx(&self) -> f64 {
+        if self.style.sizing == TextSizing::AutoWidth {
+            return 0.0;
+        }
+        let line_w = (self.cursor_x - (self.pad_x + self.indent)).max(0.0);
+        let avail = (self.inner_w - self.indent).max(0.0);
+        match self.style.align {
+            TextAlign::Left => 0.0,
+            TextAlign::Center => ((avail - line_w) * 0.5).max(0.0),
+            TextAlign::Right => (avail - line_w).max(0.0),
+        }
     }
 
     fn emit_space(&mut self) {
@@ -455,7 +535,16 @@ impl<'a> LayoutBuilder<'a> {
             let trimmed = word.trim_end_matches(' ');
             let trailing_space = word.len() > trimmed.len();
             if !trimmed.is_empty() {
-                let width = measure_text(trimmed, kind, font_size, self.bold, self.italic);
+                let width = measure_text_styled(
+                    trimmed,
+                    FontSpec {
+                        kind,
+                        font: self.style.font,
+                        font_size,
+                        bold: self.bold,
+                        italic: self.italic,
+                    },
+                );
                 let space_w = if self.line.pending_space {
                     self.current_space_width()
                 } else {
@@ -551,7 +640,11 @@ impl<'a> LayoutBuilder<'a> {
         }
 
         let origin_x = if display {
-            CARD_PAD_X + ((self.inner_w - laid.width) * 0.5).max(0.0)
+            if self.style.sizing == TextSizing::AutoWidth {
+                self.pad_x
+            } else {
+                self.pad_x + ((self.inner_w - laid.width) * 0.5).max(0.0)
+            }
         } else {
             self.cursor_x
         };
@@ -598,9 +691,10 @@ impl<'a> LayoutBuilder<'a> {
         });
         self.spoken_parts.push(laid.spoken_label);
         self.math_mls.push(laid.math_ml);
-        let descent = (laid.height - laid.baseline).max(BODY_FONT_SIZE * 0.35);
+        let descent = (laid.height - laid.baseline).max(self.body_size() * 0.35);
         self.record_line_metrics(laid.baseline + 2.0, descent);
         if display {
+            self.max_content_x = self.max_content_x.max(origin_x + laid.width);
             self.flush_line(8.0);
         } else {
             self.cursor_x = origin_x + laid.width + 1.5;
@@ -608,7 +702,10 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn wrap_if_needed(&mut self, next_w: f64) {
-        let right_edge = CARD_PAD_X + self.inner_w;
+        if self.style.sizing == TextSizing::AutoWidth {
+            return;
+        }
+        let right_edge = self.pad_x + self.inner_w;
         if self.line.has_content && self.cursor_x + next_w > right_edge {
             self.flush_line(0.0);
         }
@@ -627,9 +724,22 @@ impl<'a> LayoutBuilder<'a> {
         } else {
             Some(self.math_mls.join(" "))
         };
+        let min_w = match self.style.chrome {
+            CardChrome::Card => 120.0,
+            CardChrome::Loose => 24.0,
+        };
+        let min_h = match self.style.chrome {
+            CardChrome::Card => 52.0,
+            CardChrome::Loose => (self.body_size() * 1.45 + self.pad_y * 2.0).max(24.0),
+        };
+        let size_width = if self.style.sizing == TextSizing::AutoWidth {
+            (self.max_content_x + self.pad_x).max(min_w)
+        } else {
+            max_width.max(min_w)
+        };
         CardLayout {
-            size_width: max_width.max(120.0),
-            size_height: (max_y + CARD_PAD_Y).max(52.0),
+            size_width,
+            size_height: (max_y + self.pad_y).max(min_h),
             runs: self.runs,
             rules: self.rules,
             pills: self.pills,

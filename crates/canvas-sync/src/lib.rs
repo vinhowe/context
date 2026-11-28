@@ -161,6 +161,7 @@ mod tests {
             kind: NodeKind::Card {
                 text_key: id.to_owned(),
                 fill: Oklch::new(0.95, 0.01, 240.0, 1.0),
+                style: canvas_schema::CardStyle::default(),
             },
             extra: BTreeMap::new(),
         }

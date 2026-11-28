@@ -51,6 +51,96 @@ pub enum MediaSource {
     PdfPage { blob: BlobHash, page_index: u32 },
 }
 
+/// Surface chrome for text/card nodes (`Card` box vs. borderless `Loose` canvas text).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CardChrome {
+    #[default]
+    Card,
+    Loose,
+}
+
+/// Figma-style text sizing mode (`AutoWidth` hugs lines, `AutoHeight` wraps at width, `Fixed` explicit).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextSizing {
+    #[default]
+    AutoHeight,
+    AutoWidth,
+    Fixed,
+}
+
+/// Horizontal text alignment inside cards and loose text nodes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+/// Curated 5-voice typography set shared across Web (`@context/ui-theme`) and iPad.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextFont {
+    #[default]
+    Serif,
+    Sans,
+    Rounded,
+    Sketch,
+    Mono,
+}
+
+/// Styling properties for `NodeKind::Card` (backwards-compatible via `#[serde(default)]`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CardStyle {
+    #[serde(default)]
+    pub chrome: CardChrome,
+    #[serde(default)]
+    pub sizing: TextSizing,
+    #[serde(default)]
+    pub align: TextAlign,
+    #[serde(default)]
+    pub font: TextFont,
+    #[serde(default = "default_font_size")]
+    pub base_font_size: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<Oklch>,
+}
+
+const fn default_font_size() -> f64 {
+    14.0
+}
+
+impl Default for CardStyle {
+    fn default() -> Self {
+        Self {
+            chrome: CardChrome::Card,
+            sizing: TextSizing::AutoHeight,
+            align: TextAlign::Left,
+            font: TextFont::Serif,
+            base_font_size: default_font_size(),
+            text_color: None,
+        }
+    }
+}
+
+impl CardStyle {
+    /// Loose borderless canvas text (`T` tool) defaulting to `AutoWidth` and crisp sans/serif voice.
+    #[must_use]
+    pub fn loose(sizing: TextSizing) -> Self {
+        Self {
+            chrome: CardChrome::Loose,
+            sizing,
+            align: TextAlign::Left,
+            font: TextFont::Sans,
+            base_font_size: 16.0,
+            text_color: None,
+        }
+    }
+}
+
 /// Canonical canvas node variants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -59,6 +149,8 @@ pub enum NodeKind {
     Card {
         text_key: String,
         fill: Oklch,
+        #[serde(default)]
+        style: CardStyle,
     },
     Media {
         source: MediaSource,

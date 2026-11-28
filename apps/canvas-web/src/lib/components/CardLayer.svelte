@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { RenderedCard, RunKind } from "#lib/wasm/bridge";
+  import { fontClassForVoice } from "#lib/live-preview-theme";
+  import type { RenderedCard, RunKind, TextFont } from "#lib/wasm/bridge";
 
   interface Props {
     cards: RenderedCard[];
@@ -7,11 +8,14 @@
 
   const { cards }: Props = $props();
 
-  function fontClass(kind: RunKind): string {
-    if (kind === "heading") return "font-sans tracking-tight text-foreground";
+  function fontClass(kind: RunKind, voice: TextFont): string {
+    if (kind === "heading") {
+      const cls = voice === "serif" ? "font-sans" : fontClassForVoice(voice);
+      return `${cls} tracking-tight text-foreground`;
+    }
     if (kind === "code") return "font-mono text-foreground";
     if (kind === "math_fallback") return "font-mono text-destructive";
-    return "font-prose text-foreground";
+    return `${fontClassForVoice(voice)} text-foreground`;
   }
 </script>
 
@@ -19,12 +23,15 @@
   {#each cards as card (card.node_id)}
     {#if !card.is_editing}
       {@const z = card.zoom}
+      {@const isLoose = card.style.chrome === "loose"}
       <div
         data-card-id={card.node_id}
-        class="absolute top-0 left-0 origin-top-left border border-border bg-surface shadow-sm"
-        style:width="{card.layout.size_width * z}px"
+        data-card-chrome={card.style.chrome}
+        data-card-font={card.style.font}
+        class="absolute top-0 left-0 origin-center {isLoose ? '' : 'border border-border bg-surface shadow-sm'}"
+        style:width="{Math.max(card.screen_width, card.layout.size_width * z)}px"
         style:height="{Math.max(card.screen_height, card.layout.size_height * z)}px"
-        style:border-radius="{12 * z}px"
+        style:border-radius="{isLoose ? 0 : 12 * z}px"
         style:transform="translate3d({card.screen_x}px, {card.screen_y}px, 0) rotate({card.rotation_rad}rad)"
       >
         {#each card.layout.pills as pill, i (i)}
@@ -51,7 +58,7 @@
         {#each card.layout.runs as run, i (i)}
           <span
             data-card-run={run.kind}
-            class="absolute whitespace-pre leading-none {fontClass(run.kind)}"
+            class="absolute whitespace-pre leading-none {fontClass(run.kind, card.style.font)}"
             class:font-semibold={run.bold}
             class:italic={run.italic}
             style:left="{run.x * z}px"

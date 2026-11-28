@@ -1,154 +1,34 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
-import type { OklchColor } from "#lib/color";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
+import {
+  type ActionDescriptor,
+  type EditSessionView,
+  EMPTY_SELECTION_OVERLAY,
+  type MathLayout,
+  type PeerCursor,
+  type RenderedCard,
+  type SelectionOverlayView,
+  type SemanticTree,
+  type ToolPrefsSnapshot,
+} from "#lib/wasm/types";
 
-export interface SemanticNode {
-  id: string;
-  role: string;
-  label: string;
-  heading_level?: number | null;
-  spoken_math?: string | null;
-  math_ml?: string | null;
-  markdown_source?: string | null;
-}
-
-export type RunKind = "prose" | "heading" | "code" | "math" | "math_fallback";
-
-export interface TextSpliceInput {
-  nodeId: string;
-  start: number;
-  delLen: number;
-  insert: string;
-  nextCaret: number;
-}
-
-interface LayoutRun {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  font_size: number;
-  bold: boolean;
-  italic: boolean;
-  kind: RunKind;
-  text: string;
-  byte_start: number;
-  byte_end: number;
-}
-
-interface LayoutRule {
-  x: number;
-  y: number;
-  width: number;
-  thickness: number;
-}
-
-interface LayoutPill {
-  rect: { x: number; y: number; width: number; height: number };
-  is_error: boolean;
-}
-
-interface MathRun {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  font_size: number;
-  text: string;
-  italic: boolean;
-  is_mono: boolean;
-}
-
-interface MathRule {
-  x: number;
-  y: number;
-  width: number;
-  thickness: number;
-}
-
-export interface MathLayout {
-  width: number;
-  height: number;
-  baseline: number;
-  runs: MathRun[];
-  rules: MathRule[];
-  spoken_label: string;
-  math_ml: string;
-  is_fallback: boolean;
-}
-
-interface CardLayout {
-  size_width: number;
-  size_height: number;
-  runs: LayoutRun[];
-  rules: LayoutRule[];
-  pills: LayoutPill[];
-  heading_level: number | null;
-  spoken_text: string;
-  math_ml: string | null;
-}
-
-export interface RenderedCard {
-  node_id: string;
-  screen_x: number;
-  screen_y: number;
-  screen_width: number;
-  screen_height: number;
-  rotation_rad: number;
-  zoom: number;
-  is_editing: boolean;
-  layout: CardLayout;
-}
-
-export interface EditSessionView {
-  node_id: string;
-  screen_x: number;
-  screen_y: number;
-  screen_width: number;
-  screen_height: number;
-  rotation_rad: number;
-  use_upright_lens: boolean;
-  zoom: number;
-  text: string;
-  caret_utf16: number;
-}
-
-interface SemanticTree {
-  reading_order: SemanticNode[];
-}
-
-export type EraserMode = "vector_split" | "whole_stroke";
-
-export interface ToolPrefsSnapshot {
-  pen_presets: [number, number, number];
-  active_pen_preset: number;
-  eraser_presets: [number, number, number];
-  active_eraser_preset: number;
-  eraser_mode: EraserMode;
-  color_presets: OklchColor[];
-  active_color_index: number;
-  vim_mode: boolean;
-}
-
-export interface ActionDescriptor {
-  id: string;
-  copy_id: string;
-  fallback_title: string;
-  category: string;
-  shortcut: string | null;
-  enabled: boolean;
-  disabled_reason_copy_id: string | null;
-}
-
-export interface PeerCursor {
-  client_id: string;
-  display_name: string;
-  is_agent: boolean;
-  screen_x: number | null;
-  screen_y: number | null;
-  tool: string;
-  hue: number;
-}
+export type {
+  ActionDescriptor,
+  CardStyle,
+  EditSessionView,
+  EraserMode,
+  MathLayout,
+  PeerCursor,
+  RenderedCard,
+  RunKind,
+  SelectionOverlayView,
+  SemanticNode,
+  TextAlign,
+  TextFont,
+  TextSpliceInput,
+  ToolPrefsSnapshot,
+} from "#lib/wasm/types";
+export { EMPTY_SELECTION_OVERLAY } from "#lib/wasm/types";
 
 interface KeyOutcome {
   handled: boolean;
@@ -203,6 +83,7 @@ export interface CanvasBridge {
   readToolPrefs(): ToolPrefsSnapshot;
   readRemotePeers(): PeerCursor[];
   readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
+  readSelectionOverlay(): SelectionOverlayView;
   readActiveEditSession(): EditSessionView | null;
   beginEditingAt(screenX: number, screenY: number): EditSessionView | null;
   layoutMath(latex: string, displayMode: boolean): MathLayout | null;
@@ -259,6 +140,7 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
     readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
     readVisibleCards: (viewportW, viewportH) =>
       parseJson<RenderedCard[]>(canvas.visibleCardsJson(viewportW, viewportH), []),
+    readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
     readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
     beginEditingAt: (screenX, screenY) =>
       parseJson<EditSessionView | null>(canvas.beginEditingAt(screenX, screenY), null),

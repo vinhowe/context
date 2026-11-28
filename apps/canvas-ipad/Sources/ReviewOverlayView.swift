@@ -10,14 +10,29 @@ struct ReviewFloatingTrigger: View {
   var body: some View {
     FloatingBar {
       Button {
+        review.startRegionCapture()
+      } label: {
+        HStack(spacing: 5) {
+          Image(systemName: "viewfinder")
+            .font(.body.weight(.medium))
+          Text("Capture")
+            .font(.subheadline.weight(.medium))
+        }
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: review.isCapturingRegion))
+      .accessibilityLabel("Tap or drag to capture issue region")
+
+      Divider().frame(height: 18)
+
+      Button {
         review.reviewMode.toggle()
       } label: {
         HStack(spacing: 5) {
           Image(systemName: review.reviewMode ? "checkmark.circle.fill" : "textformat.abc.dottedunderline")
-            .font(.system(size: 14, weight: .medium))
+            .font(.body.weight(.medium))
           if review.reviewMode {
             Text("Review")
-              .font(.system(size: 12, weight: .semibold))
+              .font(.subheadline.weight(.semibold))
           }
         }
       }
@@ -28,14 +43,15 @@ struct ReviewFloatingTrigger: View {
 
       Button {
         review.pendingScreenshot = review.captureKeyWindowPNG()
+        review.autoAttachPendingShot = true
         review.isSheetOpen = true
       } label: {
         HStack(spacing: 5) {
           Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
-            .font(.system(size: 14, weight: .medium))
+            .font(.body.weight(.medium))
           if review.ipadOpenCount > 0 {
             Text("\(review.ipadOpenCount)")
-              .font(.system(size: 12, weight: .semibold).monospacedDigit())
+              .font(.footnote.weight(.semibold).monospacedDigit())
           }
         }
       }
@@ -130,6 +146,12 @@ private struct ReviewDrawerSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+    .onAppear {
+      if review.autoAttachPendingShot && review.pendingScreenshot != nil {
+        attachScreenshot = true
+        review.autoAttachPendingShot = false
+      }
+    }
     .onChange(of: pickedPhoto) { _, item in
       guard let item else { return }
       Task {
@@ -230,11 +252,24 @@ private struct ReviewDrawerSheet: View {
         }
 
         if let data = activeImageData, let uiImg = UIImage(data: data) {
-          Image(uiImage: uiImg)
-            .resizable()
-            .scaledToFit()
-            .frame(maxHeight: 140)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+          VStack(alignment: .leading, spacing: 6) {
+            Image(uiImage: uiImg)
+              .resizable()
+              .scaledToFit()
+              .frame(maxHeight: 160)
+              .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Button {
+              review.pendingScreenshot = data
+              review.isSheetOpen = false
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                review.isCapturingRegion = true
+              }
+            } label: {
+              Label("Highlight / Crop Region", systemImage: "viewfinder")
+                .font(.subheadline.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+          }
         }
 
         Button {

@@ -1,0 +1,115 @@
+import {
+  createHttpReviewTransport,
+  type ReviewCaptureRect,
+  type ReviewImageInput,
+  type ReviewTransport,
+} from "@context/dev-review";
+
+interface CachedTabStream {
+  stream: MediaStream;
+  video: HTMLVideoElement;
+}
+
+let cachedCapture: CachedTabStream | null = null;
+
+function clearCachedCapture(): void {
+  if (!cachedCapture) return;
+  for (const track of cachedCapture.stream.getTracks()) track.stop();
+  cachedCapture.video.srcObject = null;
+  cachedCapture = null;
+}
+
+async function ensureTabStream(): Promise<CachedTabStream | null> {
+  const existing = cachedCapture;
+  if (existing?.stream.getVideoTracks().some((t) => t.readyState === "live")) {
+    return existing;
+  }
+  clearCachedCapture();
+  const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
+  if (!mediaDevices || typeof mediaDevices.getDisplayMedia !== "function") return null;
+  try {
+    const opts = {
+      video: { displaySurface: "browser" },
+      audio: false,
+      preferCurrentTab: true,
+      selfBrowserSurface: "include",
+    } as DisplayMediaStreamOptions;
+    const stream = await mediaDevices.getDisplayMedia(opts);
+    const track = stream.getVideoTracks()[0];
+    if (!track) {
+      for (const t of stream.getTracks()) t.stop();
+      return null;
+    }
+    track.addEventListener("ended", clearCachedCapture, { once: true });
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    await video.play();
+    cachedCapture = { stream, video };
+    return cachedCapture;
+  } catch {
+    return null;
+  }
+}
+
+function canvasToPng(canvas: HTMLCanvasElement): Promise<ReviewImageInput | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return resolve(null);
+      void blob.arrayBuffer().then((buf) => resolve({ bytes: new Uint8Array(buf), ext: "png" }));
+    }, "image/png");
+  });
+}
+
+async function grabVideoFrame(video: HTMLVideoElement, rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {
+  await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (vw <= 0 || vh <= 0) return null;
+  const scaleX = vw / Math.max(1, window.innerWidth);
+  const scaleY = vh / Math.max(1, window.innerHeight);
+  const sx = rect ? Math.max(0, Math.round(rect.x * scaleX)) : 0;
+  const sy = rect ? Math.max(0, Math.round(rect.y * scaleY)) : 0;
+  const sw = rect ? Math.min(vw - sx, Math.max(1, Math.round(rect.width * scaleX))) : vw;
+  const sh = rect ? Math.min(vh - sy, Math.max(1, Math.round(rect.height * scaleY))) : vh;
+  const out = document.createElement("canvas");
+  out.width = sw;
+  out.height = sh;
+  const ctx = out.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+  return canvasToPng(out);
+}
+
+async function captureCanvasElementFallback(): Promise<ReviewImageInput | null> {
+  const el = document.querySelector("canvas");
+  if (!(el instanceof HTMLCanvasElement) || el.width === 0 || el.height === 0) return null;
+  return canvasToPng(el);
+}
+
+async function captureBrowserTab(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {
+  const live = await ensureTabStream();
+  if (live) {
+    const frame = await grabVideoFrame(live.video, rect);
+    if (frame) return frame;
+  }
+  return captureCanvasElementFallback();
+}
+
+function openIssuesTracker(issueId?: string): void {
+  const isTailscale = window.location.hostname.endsWith(".ts.net");
+  const base = isTailscale ? `https://${window.location.hostname}:5834` : "http://127.0.0.1:5834";
+  const hash = issueId ? `#issues/ready/${encodeURIComponent(issueId)}` : "#issues/ready";
+  window.open(`${base}/${hash}`, "context-issues");
+}
+
+/** ReviewTransport for Canvas Web with live tab screenshot capture and Issues tracker deep-link. */
+export function createCanvasReviewTransport(): ReviewTransport {
+  const base = createHttpReviewTransport("/__dev/feedback", "/__copy/review");
+  return {
+    ...base,
+    captureScreenshot: captureBrowserTab,
+    openTracker: openIssuesTracker,
+  };
+}

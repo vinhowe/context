@@ -73,6 +73,11 @@ impl Vec2 {
             y: self.y * factor,
         }
     }
+
+    #[must_use]
+    pub fn length_sq(self) -> f64 {
+        self.x * self.x + self.y * self.y
+    }
 }
 
 impl core::ops::Add for Vec2 {

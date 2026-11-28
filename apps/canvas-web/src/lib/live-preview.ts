@@ -4,6 +4,7 @@ import { Decoration, type DecorationSet, EditorView, keymap } from "@codemirror/
 import { getCM, vim } from "@replit/codemirror-vim";
 import { findMathSpans, type LayoutMathFn, LiveMathWidget, type MathSpan } from "#lib/live-preview-math";
 import { buildLivePreviewTheme } from "#lib/live-preview-theme";
+import type { CardStyle } from "#lib/wasm/bridge";
 
 /** Extension compartment for live-toggling `@replit/codemirror-vim` without remounting the editor. */
 const vimCompartment = new Compartment();
@@ -13,6 +14,7 @@ export type VimSubMode = "normal" | "insert" | "visual" | "visual-line" | "visua
 export interface LivePreviewConfig {
   layoutMath: LayoutMathFn;
   zoom: number;
+  style: CardStyle;
   vimMode: boolean;
   onClose: () => void;
 }
@@ -254,6 +256,6 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
     keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     liveField,
-    buildLivePreviewTheme(config.zoom),
+    buildLivePreviewTheme(config.zoom, config.style),
   ];
 }

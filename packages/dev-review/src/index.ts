@@ -9,6 +9,7 @@ export {
   type FeedbackIntent,
   type FeedbackPin,
   type FeedbackStatus,
+  type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewPinInput,
   type ReviewSnapshot,

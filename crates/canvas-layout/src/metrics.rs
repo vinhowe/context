@@ -5,6 +5,7 @@
 //! `@context/ui-theme`'s `@utility font-prose { font-size-adjust: 0.517; }`.
 
 use crate::markdown::RunKind;
+use canvas_schema::TextFont;
 
 /// CSS `font-size-adjust: 0.517` scale factor for Source Serif Pro (`xHeight / UPM = 0.475`).
 const PROSE_SIZE_ADJUST: f64 = 0.517 / 0.475;
@@ -72,30 +73,83 @@ pub fn baseline_from_top(kind: RunKind, font_size: f64) -> f64 {
     }
 }
 
-/// Measure horizontal advance width of `text` in CSS pixels for the given run style.
+/// Styled font parameters for text width measurement.
+#[derive(Debug, Clone, Copy)]
+pub struct FontSpec {
+    pub kind: RunKind,
+    pub font: TextFont,
+    pub font_size: f64,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+/// Measure horizontal advance width of `text` in CSS pixels for the given run style (default serif prose).
 #[must_use]
 pub fn measure_text(text: &str, kind: RunKind, font_size: f64, bold: bool, italic: bool) -> f64 {
+    measure_text_styled(
+        text,
+        FontSpec {
+            kind,
+            font: TextFont::Serif,
+            font_size,
+            bold,
+            italic,
+        },
+    )
+}
+
+/// Measure horizontal advance width of `text` in CSS pixels honoring the curated 5-voice `TextFont`.
+#[must_use]
+pub fn measure_text_styled(text: &str, spec: FontSpec) -> f64 {
+    let FontSpec {
+        kind,
+        font,
+        font_size,
+        bold,
+        italic,
+    } = spec;
     match kind {
-        RunKind::Code | RunKind::MathFallback => {
-            let count = f64::from(u32::try_from(text.chars().count()).unwrap_or(u32::MAX));
-            count * font_size * 0.61
-        }
-        RunKind::Heading => {
-            let mut sum = 0.0_f64;
-            let mut n = 0_u32;
-            for ch in text.chars() {
-                sum += sans_char_em(ch);
-                n = n.saturating_add(1);
+        RunKind::Code | RunKind::MathFallback => measure_mono(text, font_size),
+        RunKind::Math => measure_serif(text, font_size, false, italic),
+        RunKind::Heading => match font {
+            TextFont::Mono => measure_mono(text, font_size),
+            TextFont::Rounded => measure_sans(text, font_size, 1.03, -0.01),
+            TextFont::Sketch => measure_sans(text, font_size, 1.06, 0.0),
+            TextFont::Serif | TextFont::Sans => {
+                measure_sans(text, font_size, 1.0, HEADING_TRACKING_EM)
             }
-            let tracking = f64::from(n.saturating_sub(1)) * HEADING_TRACKING_EM;
-            (sum + tracking).max(0.0) * font_size
-        }
-        RunKind::Prose | RunKind::Math => {
-            let effective = font_size * PROSE_SIZE_ADJUST;
-            let table = serif_table(bold, italic);
-            text.chars().map(|ch| serif_char_em(ch, table)).sum::<f64>() * effective
-        }
+        },
+        RunKind::Prose => match font {
+            TextFont::Serif => measure_serif(text, font_size, bold, italic),
+            TextFont::Sans => measure_sans(text, font_size, if bold { 1.01 } else { 0.96 }, 0.0),
+            TextFont::Rounded => measure_sans(text, font_size, if bold { 1.04 } else { 1.0 }, 0.0),
+            TextFont::Sketch => measure_sans(text, font_size, if bold { 1.08 } else { 1.04 }, 0.0),
+            TextFont::Mono => measure_mono(text, font_size),
+        },
     }
+}
+
+fn measure_mono(text: &str, font_size: f64) -> f64 {
+    // IBM Plex Mono has an exact 600/1000 UPM advance width across regular, italic, and semibold.
+    let count = f64::from(u32::try_from(text.chars().count()).unwrap_or(u32::MAX));
+    count * font_size * 0.60
+}
+
+fn measure_serif(text: &str, font_size: f64, bold: bool, italic: bool) -> f64 {
+    let effective = font_size * PROSE_SIZE_ADJUST;
+    let table = serif_table(bold, italic);
+    text.chars().map(|ch| serif_char_em(ch, table)).sum::<f64>() * effective
+}
+
+fn measure_sans(text: &str, font_size: f64, scale: f64, tracking_em: f64) -> f64 {
+    let mut sum = 0.0_f64;
+    let mut n = 0_u32;
+    for ch in text.chars() {
+        sum += sans_char_em(ch);
+        n = n.saturating_add(1);
+    }
+    let tracking = f64::from(n.saturating_sub(1)) * tracking_em;
+    (sum * scale + tracking).max(0.0) * font_size
 }
 
 /// Small right-side italic overhang correction (TeX italic correction) for slanted math glyphs.

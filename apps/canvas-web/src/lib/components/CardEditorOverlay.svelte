@@ -63,7 +63,7 @@
       doc: current.text,
       selection: { anchor: caret },
       extensions: [
-        ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, vimMode, onClose }),
+        ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, style: current.style, vimMode, onClose }),
         EditorView.updateListener.of((update) => {
           forwardChangesToLoro(update, nodeId);
           if (vimMode) vimSubMode = readVimSubMode(update.view);
@@ -78,7 +78,8 @@
   $effect(() => {
     const host = hostEl;
     if (!host) return;
-    const key = `${session.node_id}:${Math.round(session.zoom * 100)}`;
+    const s = session.style;
+    const key = `${session.node_id}:${Math.round(session.zoom * 100)}:${s.chrome}:${s.font}:${s.align}:${Math.round(s.base_font_size)}`;
     if (key !== mountedKey) {
       mountedKey = key;
       mountEditor(host, session);
@@ -122,18 +123,31 @@
     }
   }
 
-  const boxStyle = $derived(
-    session.use_upright_lens
-      ? `left:${session.screen_x + session.screen_width * 0.5}px;top:${session.screen_y + session.screen_height * 0.5}px;width:${Math.max(session.screen_width, 280)}px;min-height:${Math.max(session.screen_height, 140)}px;border-radius:${12 * session.zoom}px;transform:translate(-50%,-50%);`
-      : `left:${session.screen_x}px;top:${session.screen_y}px;width:${Math.max(session.screen_width, 220 * session.zoom)}px;min-height:${Math.max(session.screen_height, 120 * session.zoom)}px;border-radius:${12 * session.zoom}px;`,
-  );
+  const isLoose = $derived(session.style.chrome === "loose");
+
+  const boxStyle = $derived.by(() => {
+    const z = session.zoom;
+    const radius = isLoose ? 4 * z : 12 * z;
+    const extraW = session.style.sizing === "auto_width" ? 28 * z : 0;
+    const minW = isLoose ? 48 * z : 220 * z;
+    const minH = isLoose ? 28 * z : 120 * z;
+    const width = Math.max(session.screen_width + extraW, minW);
+    const height = Math.max(session.screen_height, minH);
+    if (session.use_upright_lens) {
+      return `left:${session.screen_x + session.screen_width * 0.5}px;top:${session.screen_y + session.screen_height * 0.5}px;width:${Math.max(width, 280)}px;min-height:${Math.max(height, 44)}px;border-radius:${radius}px;transform:translate(-50%,-50%);`;
+    }
+    return `left:${session.screen_x}px;top:${session.screen_y}px;width:${width}px;min-height:${height}px;border-radius:${radius}px;`;
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={hostEl}
   data-card-editor={session.node_id}
-  class="fixed z-15 border border-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10"
+  data-card-chrome={session.style.chrome}
+  class="fixed z-15 {isLoose
+    ? 'border border-foreground/30 bg-transparent'
+    : 'border border-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
   style={boxStyle}
   onmousedown={handleHostMouseDown}
   onfocusout={handleFocusOut}

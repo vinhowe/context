@@ -5,7 +5,7 @@
 // - Per-frame rAF coalescing for pan/zoom + getCoalescedEvents() for high-Hz vector ink
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
-export type ToolMode = "select" | "ink" | "eraser";
+export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser";
 
 export interface RawKeyEvent {
   key: string;
@@ -21,6 +21,9 @@ interface InputCallbacks {
   onZoom: (anchorX: number, anchorY: number, factor: number) => void;
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
+  onSelectPointerDown: (x: number, y: number, shift: boolean) => void;
+  onSelectPointerMove: (x: number, y: number, shift: boolean) => void;
+  onSelectPointerUp: (x: number, y: number) => void;
   onPointerDown: (x: number, y: number, ts: number, pressure: number) => void;
   onPointerMoveBatch: (packed: Float64Array) => void;
   onPointerUp: (x: number, y: number, ts: number, pressure: number) => void;
@@ -47,23 +50,24 @@ function normalizeWheelDelta(e: WheelEvent): { dx: number; dy: number } {
 }
 
 function isDiscreteMouseWheel(e: WheelEvent, dy: number): boolean {
-  if (e.deltaMode !== 0) return true;
-  const absY = Math.abs(dy);
-  return absY >= 48 && Number.isInteger(dy);
+  return e.deltaMode !== 0 || (Math.abs(dy) >= 48 && Number.isInteger(dy));
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+  );
+}
+
+function shouldIgnoreKeyDown(e: KeyboardEvent, mods: number): boolean {
+  const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
+  if (isTypingTarget(e.target) && !isPaletteToggle) return true;
+  return e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight";
 }
 
 function encodeMods(e: KeyboardEvent): number {
-  let mods = 0;
-  if (e.metaKey || e.ctrlKey) mods |= 1;
-  if (e.shiftKey) mods |= 2;
-  if (e.altKey) mods |= 4;
-  return mods;
+  return (e.metaKey || e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
 }
 
 /** Owns platform gesture arbitration and per-frame spring/coalescing state. */
@@ -75,6 +79,7 @@ export class CanvasInputController {
   private zoomAnchorX = 0;
   private zoomAnchorY = 0;
   private handPanPointerId: number | null = null;
+  private selectPointerId: number | null = null;
   private inkPointerId: number | null = null;
   private lastPanX = 0;
   private lastPanY = 0;
@@ -213,23 +218,32 @@ export class CanvasInputController {
     this.pendingDirectLogZoom += Math.log(ratio);
   }
 
+  private wantsHandPan(e: PointerEvent, mode: ToolMode): boolean {
+    return e.button === 1 || (e.button === 0 && (this.cb.isSpacePanning() || mode === "hand"));
+  }
+
   private handlePointerDown(e: PointerEvent): void {
     const pt = this.canvasPoint(e.clientX, e.clientY);
-    const wantsHandPan = e.button === 1 || (e.button === 0 && this.cb.isSpacePanning());
-    if (wantsHandPan) {
+    const mode = this.cb.getToolMode();
+    if (this.wantsHandPan(e, mode)) {
       this.handPanPointerId = e.pointerId;
       this.lastPanX = pt.x;
       this.lastPanY = pt.y;
       this.canvas.setPointerCapture(e.pointerId);
       return;
     }
+    if (e.button !== 0) return;
 
-    const mode = this.cb.getToolMode();
-    if (e.button === 0 && (mode === "ink" || mode === "eraser")) {
-      this.inkPointerId = e.pointerId;
+    if (mode === "select" || mode === "text") {
+      this.selectPointerId = e.pointerId;
       this.canvas.setPointerCapture(e.pointerId);
-      this.cb.onPointerDown(pt.x, pt.y, e.timeStamp, e.pressure);
+      this.cb.onSelectPointerDown(pt.x, pt.y, e.shiftKey);
+      return;
     }
+
+    this.inkPointerId = e.pointerId;
+    this.canvas.setPointerCapture(e.pointerId);
+    this.cb.onPointerDown(pt.x, pt.y, e.timeStamp, e.pressure);
   }
 
   private handlePointerMove(e: PointerEvent): void {
@@ -239,6 +253,11 @@ export class CanvasInputController {
       this.pendingPanY += pt.y - this.lastPanY;
       this.lastPanX = pt.x;
       this.lastPanY = pt.y;
+      return;
+    }
+
+    if (this.selectPointerId === e.pointerId) {
+      this.cb.onSelectPointerMove(pt.x, pt.y, e.shiftKey);
       return;
     }
 
@@ -271,6 +290,12 @@ export class CanvasInputController {
       this.handPanPointerId = null;
       return;
     }
+    if (this.selectPointerId === e.pointerId) {
+      this.selectPointerId = null;
+      const pt = this.canvasPoint(e.clientX, e.clientY);
+      this.cb.onSelectPointerUp(pt.x, pt.y);
+      return;
+    }
     if (this.inkPointerId === e.pointerId) {
       this.inkPointerId = null;
       const pt = this.canvasPoint(e.clientX, e.clientY);
@@ -283,6 +308,11 @@ export class CanvasInputController {
       this.handPanPointerId = null;
       return;
     }
+    if (this.selectPointerId === e.pointerId) {
+      this.selectPointerId = null;
+      this.cb.onPointerCancel();
+      return;
+    }
     if (this.inkPointerId === e.pointerId) {
       this.inkPointerId = null;
       this.cb.onPointerCancel();
@@ -290,12 +320,9 @@ export class CanvasInputController {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
+    if (e.defaultPrevented) return;
     const mods = encodeMods(e);
-    const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
-    if (isTypingTarget(e.target) && !isPaletteToggle) return;
-    if (e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight") {
-      return;
-    }
+    if (shouldIgnoreKeyDown(e, mods)) return;
     if (this.cb.onKeyDown({ key: e.key, code: e.code, mods, nowMs: e.timeStamp })) {
       e.preventDefault();
     }
@@ -308,7 +335,8 @@ export class CanvasInputController {
 
   private resetModifiers(): void {
     this.handPanPointerId = null;
-    if (this.inkPointerId !== null) {
+    if (this.selectPointerId !== null || this.inkPointerId !== null) {
+      this.selectPointerId = null;
       this.inkPointerId = null;
       this.cb.onPointerCancel();
     }

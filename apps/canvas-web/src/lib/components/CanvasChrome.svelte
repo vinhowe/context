@@ -2,18 +2,28 @@
   import { Copy } from "@context/dev-review";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import TextInspectorBar from "#lib/components/TextInspectorBar.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { RendererBackend } from "#lib/gpu/types";
   import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
-  import type { ActionDescriptor, EraserMode, SemanticNode, ToolPrefsSnapshot } from "#lib/wasm/bridge";
+  import type {
+    ActionDescriptor,
+    CardStyle,
+    EraserMode,
+    SemanticNode,
+    TextAlign,
+    TextFont,
+    ToolPrefsSnapshot,
+  } from "#lib/wasm/bridge";
 
   interface Props {
     backend: RendererBackend;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
+    activeTextStyle: CardStyle | null;
     isApple: boolean;
     zoomPercent: number;
     nodeCount: number;
@@ -34,6 +44,10 @@
     onSetEraserMode: (mode: EraserMode) => void;
     onSelectColor: (index: number) => void;
     onAddColorOklch: (l: number, c: number, h: number) => void;
+    onSetTextFont: (font: TextFont) => void;
+    onSetTextAlign: (align: TextAlign) => void;
+    onAdjustTextSize: (deltaPx: number) => void;
+    onToggleTextChrome: () => void;
   }
 
   const p: Props = $props();
@@ -82,7 +96,15 @@
   </FloatingBar>
 </div>
 
-{#if p.nodeCount === 0}
+{#if p.activeTextStyle}
+  <TextInspectorBar
+    style={p.activeTextStyle}
+    onSetFont={p.onSetTextFont}
+    onSetAlign={p.onSetTextAlign}
+    onAdjustSize={p.onAdjustTextSize}
+    onToggleChrome={p.onToggleTextChrome}
+  />
+{:else if p.nodeCount === 0}
   <div
     class="pointer-events-none fixed inset-x-0 bottom-5 z-10 flex justify-center px-4 text-center text-xs text-muted-foreground"
   >
